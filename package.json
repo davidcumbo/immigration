@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "build:web": "vite build",
     "cf:dev": "wrangler dev",
     "cf:deploy": "vite build && wrangler deploy"
   },
