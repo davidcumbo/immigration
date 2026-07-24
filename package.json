@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "build:web": "vite build",
     "cf:dev": "wrangler dev",
     "cf:deploy": "vite build && wrangler deploy"
@@ -64,6 +66,7 @@
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
+    "vitest": "^3.2.4",
     "wrangler": "^4.20.0"
   }
 }

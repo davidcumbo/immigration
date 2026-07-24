@@ -87,14 +87,14 @@ async function allowRequest(userId: string, env: Env): Promise<boolean> {
 }
 
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
-function normalizeContents(contents: any): any[] {
+export function normalizeContents(contents: any): any[] {
   if (typeof contents === "string") return [{ role: "user", parts: [{ text: contents }] }];
   if (Array.isArray(contents)) return contents;
   if (contents && contents.parts) return [{ role: "user", parts: contents.parts }];
   return [contents];
 }
 
-function buildRestBody(contents: any, config: any): any {
+export function buildRestBody(contents: any, config: any): any {
   const body: any = { contents: normalizeContents(contents) };
   const gc: any = {};
   if (config?.temperature != null) gc.temperature = config.temperature;
@@ -170,7 +170,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   return json({ error: lastError?.message || "Failed to generate content." }, 500);
 }
 
-function extFromName(name: string): string {
+export function extFromName(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot >= 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "bin";
 }
@@ -192,13 +192,13 @@ function encodeKeyPath(key: string): string {
   return key.split("/").map(encodeURIComponent).join("/");
 }
 
-async function makeSignedUrl(origin: string, key: string, env: Env, ttl = SIGNED_URL_TTL): Promise<string> {
+export async function makeSignedUrl(origin: string, key: string, env: Env, ttl = SIGNED_URL_TTL): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + ttl;
   const sig = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
   return `${origin}/private/${encodeKeyPath(key)}?exp=${exp}&sig=${sig}`;
 }
 
-async function verifySignature(key: string, exp: string | null, sig: string | null, env: Env): Promise<boolean> {
+export async function verifySignature(key: string, exp: string | null, sig: string | null, env: Env): Promise<boolean> {
   if (!exp || !sig || !/^\d+$/.test(exp)) return false;
   if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
   const expected = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
