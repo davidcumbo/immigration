@@ -384,7 +384,7 @@ export function ChatGroupPage() {
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');
         setGroupCategory(data.category || '');
-        setGroupCreatorId(data.created_by || data.user_id || data.owner_id || null);
+        setGroupCreatorId(data.created_by || null);
       }
     } catch (err) {
       console.error('Error fetching group name:', err);

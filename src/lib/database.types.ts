@@ -528,6 +528,7 @@ export type Database = {
           color: string | null
           country_code: string | null
           created_at: string | null
+          created_by: string | null
           description: string | null
           flag: string | null
           id: string
@@ -541,6 +542,7 @@ export type Database = {
           color?: string | null
           country_code?: string | null
           created_at?: string | null
+          created_by?: string | null
           description?: string | null
           flag?: string | null
           id?: string
@@ -554,6 +556,7 @@ export type Database = {
           color?: string | null
           country_code?: string | null
           created_at?: string | null
+          created_by?: string | null
           description?: string | null
           flag?: string | null
           id?: string
@@ -1789,6 +1792,7 @@ export type Database = {
           created_at: string | null
           id: string
           image_url: string | null
+          is_turismo: boolean | null
           title: string | null
           youtube_url: string | null
         }
@@ -1799,6 +1803,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           image_url?: string | null
+          is_turismo?: boolean | null
           title?: string | null
           youtube_url?: string | null
         }
@@ -1809,6 +1814,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           image_url?: string | null
+          is_turismo?: boolean | null
           title?: string | null
           youtube_url?: string | null
         }
@@ -2535,6 +2541,7 @@ export type Database = {
           views_count: number
         }[]
       }
+      get_user_stats: { Args: { p_user_id: string }; Returns: Json }
       increment_turismo_reactions: {
         Args: { post_id: string }
         Returns: undefined

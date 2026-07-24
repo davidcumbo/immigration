@@ -576,10 +576,10 @@ export function AdminPage() {
         ] = await Promise.all([
           supabase.from('profiles').select('id, created_at, full_name').order('created_at'),
           supabase.from('business_profiles').select('created_at, category').order('created_at'),
-          supabase.from('posts').select('created_at, author_id, category, media_url').order('created_at'),
+          supabase.from('posts').select('created_at, author_id, is_turismo, media_url').order('created_at'),
           supabase.from('services').select('created_at, title').order('created_at'),
           supabase.from('bookings').select('created_at').order('created_at'),
-          supabase.from('group_members').select('created_at, group_id').order('created_at'),
+          supabase.from('group_members').select('group_id'),
           supabase.from('admin_user_messages').select('created_at').order('created_at'),
           supabase.from('community_groups').select('id, name'),
           supabase.from('advertisements').select('id, status')
@@ -621,7 +621,7 @@ export function AdminPage() {
         const communityInsights = Object.values(groupCounts).sort((a, b) => b.count - a.count).slice(0, 6);
 
         // Tourism incidence
-        const tourismIncidence = posts?.filter(p => p.category === 'turismo' || p.category === 'turismo_angola').length || 0;
+        const tourismIncidence = posts?.filter(p => p.is_turismo === true).length || 0;
 
         setAnalyticsData({
           userRegistrations: processTimeSeries(profiles),

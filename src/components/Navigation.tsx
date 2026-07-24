@@ -1021,6 +1021,19 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               {/* Utility / Session control Footer */}
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-2 gap-3">
+                  {(authProfile?.role === 'admin' || profile?.role === 'admin') && (
+                    <Link
+                      to="/admin"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        if (onClose) onClose();
+                      }}
+                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/40 hover:bg-[#1d9bf0]/20 text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] transition-all italic group"
+                    >
+                      <Shield size={15} className="text-[#1d9bf0] shrink-0" />
+                      <span>{t('adminPanel') || 'Painel de Administração'}</span>
+                    </Link>
+                  )}
                   <Link
                     to="/profile"
                     onClick={() => {
