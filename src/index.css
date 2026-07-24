@@ -1,0 +1,130 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Playfair Display", serif;
+
+  --color-primary: #18191a; /* Facebook Dark Background */
+  --color-secondary: #242526; /* Facebook Dark Card */
+  --color-accent: #2e89ff; /* Facebook Blue */
+  
+  --color-card: #242526;
+  --color-card-blue: #242526; 
+  --color-card-foreground: #e4e6eb;
+  
+  --color-muted: #64748B;
+  --color-muted-foreground: #94A3B8;
+
+  --color-milk: #fdfcf0;
+}
+
+@layer base {
+  body {
+    @apply bg-primary text-white font-sans;
+  }
+}
+
+/* Custom scrollbar for dark theme */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #fdfcf0; /* Milk white scrollbar thumb */
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #f5f5dc;
+}
+
+/* Pre-loading optimizations */
+.preloading-container .animate-spin,
+.preloading-container .loader,
+.preloading-container [role="status"],
+.preloading-container [aria-busy="true"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.preloading-container {
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+/* Utility to hide scrollbar */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Table styles for prose */
+.prose table {
+  border-collapse: collapse !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  width: 100% !important;
+  margin: 1rem 0 !important;
+}
+
+.prose table th {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  font-weight: bold !important;
+}
+
+.prose table th,
+.prose table td {
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  padding: 8px !important;
+}
+
+.prose sub {
+  vertical-align: sub;
+  font-size: smaller;
+}
+
+.prose sup {
+  vertical-align: super;
+  font-size: smaller;
+}
+
+/* Full-screen focus logic - Hides app bars when TikTok-style modals are active */
+body.no-nav nav, 
+body.no-nav [role="navigation"],
+body.no-nav .fixed.bottom-6,
+body.no-nav aside {
+  display: none !important;
+}
+
+body.no-nav main {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  max-width: none !important;
+}
+
+body.no-nav {
+  overflow: hidden !important;
+}

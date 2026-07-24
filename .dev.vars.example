@@ -1,0 +1,4 @@
+# Copy to `.dev.vars` for local `wrangler dev`. These are the Worker's server-side secrets.
+# In production set them with: wrangler secret put <NAME>
+GEMINI_API_KEY=
+SUPABASE_ANON_KEY=

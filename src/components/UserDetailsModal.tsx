@@ -1,0 +1,35 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import { X } from 'lucide-react';
+
+export default function UserDetailsModal({ userId, onClose }: { userId: string, onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+      />
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        className="relative bg-[#1A1A1B] border border-white/10 w-full max-w-lg rounded-2xl p-8 shadow-2xl"
+      >
+        <button 
+          onClick={onClose}
+          className="absolute right-6 top-6 p-2 text-[#818384] hover:text-white"
+        >
+          <X size={20} />
+        </button>
+        <h2 className="text-xl font-black text-white italic uppercase tracking-tighter">Member <span className="text-[#D93A00]">Profile</span></h2>
+        <div className="mt-6 space-y-4">
+          <p className="text-[#818384] text-sm">Loading detailed data for member ID: <span className="text-white font-mono">{userId}</span></p>
+          <div className="h-40 bg-[#272729] rounded-xl animate-pulse" />
+        </div>
+      </motion.div>
+    </div>
+  );
+}

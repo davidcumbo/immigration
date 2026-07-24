@@ -1,0 +1,40 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npm audit *)",
+      "Bash(npm run *)",
+      "Bash(npx tsc *)",
+      "Bash(npx eslint *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(git stash *)",
+      "Bash(git checkout *)",
+      "Bash(git log *)",
+      "Bash(git merge-base *)",
+      "Bash(gh run *)",
+      "Bash(gh auth *)",
+      "Bash(gh --version)",
+      "Bash(grep *)",
+      "Bash(curl -s *)",
+      "Bash(node *)",
+      "Bash(npx supabase *)",
+      "Bash(supabase status *)",
+      "Bash(cat)",
+      "Bash(echo *)",
+      "Bash(ls *)",
+      "Bash(find *)",
+      "Bash(xargs *)",
+      "Bash(awk *)",
+      "Read(//tmp/**)",
+      "Read(//c/tmp/**)",
+      "Read(//c/Users/**)",
+      "WebSearch",
+      "WebFetch(*)",
+      "Skill(update-config)",
+      "Skill(update-config:*)"
+    ]
+  }
+}

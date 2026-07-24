@@ -1,0 +1,17 @@
+# Styling and Branding Guidelines
+
+Always respect the following design instructions to maintain a cohesive, professional visual identity:
+
+- **Primary Colors**:
+  - Main Accent Color: Twitter/X Blue (`#1d9bf0`) and Hover Blue (`#1a8cd8`).
+  - Text & Lettering: High-contrast Crisp White (`#ffffff`) and soft slate gray (`#818384` / `#d7dadc`) for secondary content.
+  - Backgrounds: Flat slate-black colors (`#1a1a1b` and `#272729`) for a clean, sleek dark mode experience.
+
+- **No Shining/Glowing Colors**:
+  - **No Yellow/Gold**: Do not use any yellow or gold colors, indicators, or highlights.
+  - **No Red**: Do not use red alerts, highlights, or accents.
+  - **No Colorful Gradients or Neon Glows**: Do not use multi-color gradients (such as green-to-blue, purple-to-indigo) or glowing colored drop-shadows.
+
+- **Contrast Rules**:
+  - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
+  - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.

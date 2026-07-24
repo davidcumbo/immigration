@@ -1,0 +1,114 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { PostCard } from '../components/PostCard';
+import { Loader2, ArrowLeft } from 'lucide-react';
+import { useLanguage } from '../lib/LanguageContext';
+import { PostSkeleton } from '../components/ui/Skeleton';
+
+export function PostPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const [post, setPost] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState<any>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+    });
+    if (id) {
+      fetchPost();
+    }
+  }, [id]);
+
+  const fetchPost = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('posts')
+        .select(`
+          *,
+          author:profiles(name:full_name, avatar:avatar_url, role, username),
+          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
+          stamps:stamps(author_id),
+          comments:comments(id)
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        const isBusinessPost = !!data.business_id && !!data.business;
+        const authorName = isBusinessPost ? data.business.name : (data.author?.name || 'Anonymous');
+        const handle = isBusinessPost ? `@${data.business.name.toLowerCase().replace(/\s+/g, '')}` : `@${data.author?.username || 'user'}`;
+        const isStamped = session ? data.stamps?.some((s: any) => s.author_id === session.user.id) : false;
+
+        setPost({
+          id: data.id,
+          author: {
+            id: isBusinessPost ? data.business.id : data.author_id,
+            name: authorName,
+            handle: handle,
+            avatar: isBusinessPost ? data.business.avatar : data.author?.avatar,
+            isVerified: isBusinessPost ? data.business.is_verified : data.author?.role === 'admin',
+            isBusiness: isBusinessPost
+          },
+          content: data.content,
+          image: data.image_url,
+          likes: data.stamps?.length || 0,
+          comments: data.comments?.length || 0,
+          timestamp: data.created_at,
+          isTurismo: data.is_turismo,
+          isStamped
+        });
+      }
+    } catch (err) {
+      console.error('Error fetching post:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0b] pt-24 pb-32">
+        <div className="max-w-2xl mx-auto px-4">
+          <PostSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (!post) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0b] flex flex-col items-center justify-center text-white p-4">
+        <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
+        <button 
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 bg-[#272729] px-6 py-2 rounded-full font-bold hover:bg-[#343536] transition-colors"
+        >
+          <ArrowLeft size={20} /> {t('goBack') || 'Voltar'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0b] pt-20 pb-20">
+      <div className="max-w-2xl mx-auto px-4">
+        <button 
+          onClick={() => navigate(-1)}
+          className="flex items-center gap-2 text-slate-400 hover:text-white mb-6 transition-colors group"
+        >
+          <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
+          <span className="font-bold text-sm">{t('backToFeed') || 'Voltar ao Feed'}</span>
+        </button>
+        
+        <PostCard post={post} session={session} />
+      </div>
+    </div>
+  );
+}

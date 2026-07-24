@@ -1,0 +1,19 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.mcp.json
+
+# Cloudflare / Wrangler
+.dev.vars
+.wrangler/
+
+# Claude Code local overrides
+.claude/settings.local.json
+
+# Supabase CLI temp
+supabase/.temp/

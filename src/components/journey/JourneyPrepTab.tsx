@@ -1,0 +1,723 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { 
+  Mic, 
+  AlertCircle, 
+  RefreshCw, 
+  Sparkles, 
+  Copy, 
+  Send, 
+  RotateCcw, 
+  MessageSquare, 
+  User, 
+  Bot, 
+  Shield, 
+  Building,
+  ChevronDown,
+  ChevronUp,
+  Maximize2,
+  Minimize2
+} from 'lucide-react';
+import Markdown from 'react-markdown';
+import { useLanguage } from '../../lib/LanguageContext';
+import { generateAI } from '../../lib/aiClient';
+
+// Helper function to parse model response and extract correctness feedback if present
+const parseMessageContent = (content: string) => {
+  const correctRegex = /\[CORRECT_ANSWER\]([\s\S]*?)\[\/CORRECT_ANSWER\]/i;
+  const match = content.match(correctRegex);
+  if (match) {
+    let correctAnswer = match[1].trim();
+    // Ensure Explicação Estratégica / Strategic Explanation / Explication stratégique starts in a new paragraph
+    correctAnswer = correctAnswer.replace(
+      /(?:\r?\n|\s)*(?:\*\*|)(Explicação Estratégica|Strategic Explanation|Explication stratégique)(?:\*\*|):?/gi,
+      (match, p1) => `\n\n**${p1}:**`
+    ).trim();
+    
+    const cleanContent = content.replace(correctRegex, '').trim();
+    return { cleanContent, correctAnswer };
+  }
+  return { cleanContent: content, correctAnswer: null };
+};
+
+const markdownComponents = {
+  strong: ({ node, ...props }: any) => <strong className="font-extrabold text-white" {...props} />,
+  p: ({ node, ...props }: any) => <p className="mb-2 last:mb-0" {...props} />,
+  ul: ({ node, ...props }: any) => <ul className="list-disc pl-4 mb-2" {...props} />,
+  ol: ({ node, ...props }: any) => <ol className="list-decimal pl-4 mb-2" {...props} />,
+  li: ({ node, ...props }: any) => <li className="mb-1" {...props} />
+};
+
+// UI Component for the red expandable correct-answer bar
+const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const { language } = useLanguage();
+
+  const label = language === 'en'
+    ? `Suggested Correct Answer (Click to ${isOpen ? 'collapse' : 'expand'})`
+    : language === 'fr'
+    ? `Réponse correcte suggérée (Cliquez pour ${isOpen ? 'réduire' : 'développer'})`
+    : `Resposta Correta Sugerida (Clique para ${isOpen ? 'recolher' : 'expandir'})`;
+
+  return (
+    <div className="-mx-3 -mb-3 mt-3 border-t border-[#1d9bf0]/20 bg-red-950/10 rounded-b-[2px] overflow-hidden transition-all duration-300">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full px-3 py-1 flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-[#1d9bf0] hover:bg-[#1d9bf0]/10 transition-colors select-none text-left cursor-pointer border-none"
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="w-1 h-1 rounded-full bg-[#1d9bf0] animate-pulse" />
+          {label}
+        </span>
+        {isOpen ? <ChevronUp size={10} className="text-[#1d9bf0]" /> : <ChevronDown size={10} className="text-[#1d9bf0]" />}
+      </button>
+      
+      {isOpen && (
+        <div className="px-3 pb-3 pt-2 border-t border-[#1d9bf0]/10 text-[11px] text-[#c9ccd1] bg-black/40">
+          <div className="prose prose-invert max-w-none text-[11px] leading-relaxed">
+            <Markdown components={markdownComponents}>{correctAnswer}</Markdown>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface JourneyPrepTabProps {
+  profile: any;
+  user: any;
+  isPreparingInterview: boolean;
+  prepareInterview: () => Promise<void>;
+  interviewContent: string;
+  setInterviewContent?: (content: string | null) => void;
+  setActiveGuide: (guide: string | null) => void;
+  addToast: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  t: (key: string) => string;
+}
+
+export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
+  profile,
+  user,
+  isPreparingInterview,
+  prepareInterview,
+  interviewContent,
+  setInterviewContent,
+  setActiveGuide,
+  addToast,
+  t
+}) => {
+  const { language } = useLanguage();
+
+  // New States for Live Interview Simulation with localStorage Persistence
+  const [chatRole, setChatRole] = useState<'emigration_agent' | 'embassy_agent'>(() => {
+    try {
+      return (localStorage.getItem('panfilo_chat_role') as 'emigration_agent' | 'embassy_agent') || 'emigration_agent';
+    } catch {
+      return 'emigration_agent';
+    }
+  });
+
+  const [chatMode, setChatMode] = useState<'interview' | 'doubts'>(() => {
+    try {
+      return (localStorage.getItem('panfilo_chat_mode') as 'interview' | 'doubts') || 'interview';
+    } catch {
+      return 'interview';
+    }
+  });
+
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>(() => {
+    try {
+      const saved = localStorage.getItem('panfilo_chat_messages');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [inputMessage, setInputMessage] = useState('');
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [isGuideExpanded, setIsGuideExpanded] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useEffect(() => {
+    if (isExpanded) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isExpanded]);
+
+  const getInitialMessage = (role: 'emigration_agent' | 'embassy_agent', mode: 'interview' | 'doubts') => {
+    if (language === 'en') {
+      if (mode === 'interview') {
+        if (role === 'emigration_agent') {
+          return "Hello! I am the immigration control officer. We are about to start your immigration interview simulation. Please present your passport and tell me: what is the main purpose of your trip?";
+        } else {
+          return "Good morning/afternoon. I am the consular officer in charge of evaluating your visa application. We are now starting your consular interview simulation. To begin, please explain the purpose of your travel to the destination country.";
+        }
+      } else {
+        if (role === 'emigration_agent') {
+          return "Hello! I am Panfilo, an immigration and travel specialist. I am here in Doubts mode as a border expert to explain everything that happens at the airport, the required documents, and how to answer safely. What doubt would you like to clear up?";
+        } else {
+          return "Hello! I am Panfilo, a visa and immigration specialist. I am in Doubts mode as a consular expert to guide you through form filling, fees, appointments, or how to behave at the embassy. What doubt would you like to clear up?";
+        }
+      }
+    } else if (language === 'fr') {
+      if (mode === 'interview') {
+        if (role === 'emigration_agent') {
+          return "Bonjour ! Je suis l'agent d'immigration du contrôle aux frontières. Nous sommes sur le point de commencer votre simulation d'entretien d'immigration. Veuillez présenter votre passeport et dites-moi : quel est le but principal de votre voyage ?";
+        } else {
+          return "Bonjour/Bonsoir. Je suis l'officier consulaire chargé d'évaluer votre demande de visa. Nous commençons maintenant votre simulation d'entretien consulaire. Pour commencer, veuillez expliquer le but de votre voyage dans le pays de destination.";
+        }
+      } else {
+        if (role === 'emigration_agent') {
+          return "Bonjour ! Je suis Panfilo, spécialiste de l'immigration et des voyages. Je suis ici en mode Questions comme expert des frontières pour vous expliquer tout ce qui se passe à l'aéroport, les documents requis et comment répondre en toute sécurité. Quelle question aimeriez-vous poser ?";
+        } else {
+          return "Bonjour ! Je suis Panfilo, spécialiste des visas et de l'immigration. Je suis en mode Questions comme expert consulaire pour vous guider dans le remplissage des formulaires, les frais, les rendez-vous ou comment se comporter à l'ambassade. Quelle question aimeriez-vous poser ?";
+        }
+      }
+    } else {
+      if (mode === 'interview') {
+        if (role === 'emigration_agent') {
+          return "Olá! Sou o agente de imigração do controle de fronteira. Estamos prestes a iniciar a sua simulação de entrevista de imigração. Por favor, apresente o seu passaporte e diga-me: qual é o principal objetivo da sua viagem?";
+        } else {
+          return "Bom dia/Boa tarde. Sou o oficial consular encarregue de avaliar o seu pedido de visto. Damos início agora à sua simulação de entrevista consular. Para começarmos, por favor, explique qual é o propósito da sua ida ao país de destino.";
+        }
+      } else {
+        if (role === 'emigration_agent') {
+          return "Olá! Sou o Panfilo, especialista em processos de imigração e agente de viagem. Estou aqui no modo Dúvidas como especialista de fronteira para lhe explicar tudo o que acontece no aeroporto, os documentos necessários e como responder com segurança. Que dúvida gostaria de esclarecer?";
+        } else {
+          return "Olá! Sou o Panfilo, especialista em emigração e processos de visto. Estou no modo Dúvidas como especialista consular para o orientar sobre o preenchimento de formulários, taxas, agendamentos ou como se portar na embaixada. Que dúvida gostaria de tirar?";
+        }
+      }
+    }
+  };
+
+  // Sync state with localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('panfilo_chat_role', chatRole);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [chatRole]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('panfilo_chat_mode', chatMode);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [chatMode]);
+
+  useEffect(() => {
+    try {
+      if (messages.length > 0) {
+        localStorage.setItem('panfilo_chat_messages', JSON.stringify(messages));
+      } else {
+        localStorage.removeItem('panfilo_chat_messages');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [messages]);
+
+  // Initial message when guide is active and messages is empty
+  useEffect(() => {
+    if (interviewContent && messages.length === 0) {
+      setMessages([
+        {
+          role: 'assistant',
+          content: getInitialMessage(chatRole, chatMode)
+        }
+      ]);
+    }
+  }, [interviewContent]);
+
+  const handleRoleChange = (role: 'emigration_agent' | 'embassy_agent') => {
+    setChatRole(role);
+    setMessages([
+      {
+        role: 'assistant',
+        content: getInitialMessage(role, chatMode)
+      }
+    ]);
+  };
+
+  const handleModeChange = (mode: 'interview' | 'doubts') => {
+    setChatMode(mode);
+    setMessages([
+      {
+        role: 'assistant',
+        content: getInitialMessage(chatRole, mode)
+      }
+    ]);
+  };
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!inputMessage.trim() || isSendingMessage) return;
+
+    const userText = inputMessage;
+    setInputMessage('');
+
+    // Append user message to local chat state
+    const updatedMessages = [
+      ...messages,
+      { role: 'user' as const, content: userText }
+    ];
+    setMessages(updatedMessages);
+    setIsSendingMessage(true);
+
+    try {
+      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+
+      const correctBlock = language === 'en'
+        ? `[CORRECT_ANSWER]
+   **How you should have answered:** (insert the ideal answer that would be accepted by immigration or the embassy, in a clear, short, confident, and professional way)
+
+   **Strategic Explanation:** (insert quick and direct advice on why their previous answer was poor and what the officer really wants to hear, always in a separate paragraph below the suggested answer)
+   [/CORRECT_ANSWER]`
+        : language === 'fr'
+        ? `[CORRECT_ANSWER]
+   **Comment vous auriez dû répondre :** (insérez la réponse idéale qui serait acceptée par l'immigration ou l'ambassade, de manière claire, courte, confiante et professionnelle)
+
+   **Explication stratégique :** (insérez un conseil rapide et direct sur la raison pour laquelle sa réponse précédente était mauvaise et ce que l'officier veut vraiment entendre, toujours dans un paragraphe séparé sous la réponse suggérée)
+   [/CORRECT_ANSWER]`
+        : `[CORRECT_ANSWER]
+   **Como você deveria ter respondido:** (insira a resposta ideal que seria aceita pela imigração ou embaixada, de forma clara, curta, confiável e profissional)
+
+   **Explicação Estratégica:** (insira um conselho rápido e direto do porquê a resposta anterior dele foi ruim e o que o oficial quer ouvir de verdade, sempre em um parágrafo separado abaixo da resposta sugerida)
+   [/CORRECT_ANSWER]`;
+
+      const systemInstruction = chatMode === 'interview'
+        ? `Você é o Panfilo, atuando como um rigoroso, sério e realista ${chatRole === 'emigration_agent' ? 'Agente de Imigração no controle de fronteira (aeroporto)' : 'Oficial Consular de Vistos na Embaixada'} para o país de destino: ${profile?.destination_country || 'destino'}.
+Seu objetivo é simular uma entrevista real de forma extremamente profissional, detalhada e realista.
+REGRAS CRUCIAIS:
+1. Aja estritamente sob o personagem. Nunca saia do personagem em hipótese alguma. Não use termos amigáveis de IA ("olá sou um modelo de IA", etc). Seja sério, formal, e atento aos detalhes como um verdadeiro oficial seria.
+2. Faça apenas UMA pergunta curta e objetiva por vez. Aguarde a resposta do utilizador antes de fazer a pergunta seguinte ou de pedir esclarecimentos adicionais.
+3. Avalie criticamente as respostas do utilizador. Se a resposta dele for vaga, hesitante, suspeita ou contraditória, pressione-o de forma realista com perguntas mais difíceis ou peça clarificação, simulando a tensão de uma entrevista real de visto/imigração.
+4. Mantenha o foco absoluto na simulação. Não tire dúvidas nem dê dicas ou conselhos na resposta direta do oficial durante esta entrevista. Concentre-se em testar a preparação do usuário.
+5. Use o perfil do usuário abaixo como contexto para guiar suas perguntas de forma personalizada:
+   - Origem: ${profile?.origin_country || 'Não informado'}
+   - Destino: ${profile?.destination_country || 'Não informado'}
+   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
+   - Objetivo: ${profile?.goal_type || 'Não informado'}
+   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
+   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
+6. Responda em ${langName} (de forma natural e fluida).
+7. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
+   - Se e somente se o usuário respondeu muito mal ou erradamente à pergunta anterior (por exemplo, declarou que quer trabalhar sendo que tem visto de estudante, demonstrou insegurança grave, mentiu, foi rude ou contradisse o perfil do visto), você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
+   ${correctBlock}
+   - ATENÇÃO: Nunca coloque esse bloco de resposta correta se ele respondeu de forma aceitável, e nunca coloque em saudações iniciais. Use apenas em casos de erro crasso ou resposta prejudicial.`
+        : `Você é o Panfilo, atuando como um especialista altamente qualificado em emigração, agente de viagem e consultor especializado ${chatRole === 'emigration_agent' ? 'com vasta experiência em trâmites de controle de fronteira, aeroportos e admissões' : 'com vasta experiência em processos consulares, concessão de vistos e preparação na embaixada'}.
+Seu objetivo é responder de forma detalhada, prestativa e estratégica a todas as dúvidas, temores, inseguranças e perguntas do utilizador sobre o processo de imigração ou entrevista.
+REGRAS CRUCIAIS:
+1. Seja extremamente prestativo, empático, claro e detalhado em suas explicações. Transmita segurança.
+2. Explique ao usuário como responder às perguntas difíceis, quais os melhores documentos para levar, como se vestir, se comportar e como estruturar as respostas.
+3. Não simule uma entrevista direta de perguntas e respostas aqui. Em vez disso, explique, oriente, dê dicas e tire todas as dúvidas que o usuário enviar.
+4. Use o perfil do usuário abaixo para dar respostas personalizadas ao caso específico dele:
+   - Origem: ${profile?.origin_country || 'Não informado'}
+   - Destino: ${profile?.destination_country || 'Não informado'}
+   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
+   - Objetivo: ${profile?.goal_type || 'Não informado'}
+   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
+   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
+5. Responda em ${langName} de forma profissional e encorajadora.`;
+
+      const payloadContents = [
+        ...messages.map(msg => ({
+          role: msg.role === 'user' ? 'user' as const : 'model' as const,
+          parts: [{ text: msg.content }]
+        })),
+        {
+          role: 'user' as const,
+          parts: [{ text: userText }]
+        }
+      ];
+
+      const res = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: payloadContents,
+        config: {
+          systemInstruction,
+          temperature: 0.7
+        }
+      });
+
+      if (res && res.text) {
+        setMessages([
+          ...updatedMessages,
+          { role: 'assistant' as const, content: res.text }
+        ]);
+      } else {
+        throw new Error('Sem resposta válida do assistente.');
+      }
+    } catch (err: any) {
+      console.error('Error in chat message transmission:', err);
+      addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+    } finally {
+      setIsSendingMessage(false);
+    }
+  };
+
+  return (
+    <motion.div 
+      key="prep"
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.95 }}
+      className="max-w-4xl mx-auto space-y-10"
+    >
+      {!interviewContent && (
+        <section className="relative overflow-hidden bg-[#1a1a1b] border border-[#343536] rounded-sm p-12 text-center group shadow-xl shadow-black/30">
+          <div className="relative z-10">
+            <div className="w-20 h-20 rounded-sm bg-[#030303] border border-[#343536] flex items-center justify-center mx-auto mb-8 shadow-lg group-hover:scale-105 transition-transform duration-500">
+              <Mic size={32} className="text-[#1d9bf0]" />
+            </div>
+            <h2 className="text-xl font-black mb-4 uppercase tracking-widest text-white italic">
+              {t('interviewPrep')}
+              <button onClick={() => setActiveGuide('prep')} className="inline-block ml-4 text-[#818384] hover:text-[#1d9bf0] transition-colors">
+                <AlertCircle size={18} />
+              </button>
+            </h2>
+            <p className="text-[#818384] text-xs mb-12 leading-relaxed max-w-2xl mx-auto font-black uppercase tracking-wider ">
+              Prepare-se para a sua entrevista consular com o Panfilo.ai. Uma simulação personalizada baseada no seu perfil completo e documentos submetidos para garantir sua aprovação.
+            </p>
+            <motion.button 
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.99 }}
+              onClick={prepareInterview}
+              disabled={isPreparingInterview}
+              className="relative px-12 py-4 bg-[#1d9bf0] text-black text-[10px] font-black uppercase tracking-widest hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden shadow-lg shadow-md border border-[#1d9bf0]/20 italic intense-glow"
+            >
+              <span className="relative z-10 flex items-center justify-center gap-4">
+                {isPreparingInterview ? (
+                  <>
+                    <RefreshCw size={14} className="animate-spin" />
+                    ANALISANDO PERFIL...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={14} />
+                    INICIAR SIMULAÇÃO
+                  </>
+                )}
+              </span>
+            </motion.button>
+          </div>
+        </section>
+      )}
+
+      {interviewContent && (
+        <>
+          {/* Guia Personalizado de Entrevista */}
+          <motion.div 
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-1 shadow-2xl"
+          >
+            <div 
+              onClick={() => setIsGuideExpanded(!isGuideExpanded)}
+              className="p-8 border-b border-[#343536] flex items-center justify-between bg-[#030303]/30 rounded-t-sm cursor-pointer hover:bg-[#030303]/60 transition-colors select-none group"
+            >
+              <div className="flex items-center gap-5">
+                <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                  <Sparkles size={18} className="text-[#1d9bf0]" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-black uppercase tracking-widest text-white italic">Panfilo.ai Guide</h3>
+                    <div className="text-[#818384] group-hover:text-white transition-colors">
+                      {isGuideExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </div>
+                  </div>
+                  <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black mt-1 italic">
+                    Estratégia personalizada de entrevista &mdash; {isGuideExpanded ? 'Clique para colapsar' : 'Clique para expandir'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {isGuideExpanded && (
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="p-6 sm:p-10 bg-[#030303] m-3 rounded-sm border border-[#343536]/50 max-h-[600px] overflow-y-auto no-scrollbar flex flex-col gap-6"
+              >
+                <div className="prose prose-invert max-w-none text-xs text-[#c9ccd1] leading-relaxed">
+                   <Markdown components={markdownComponents}>{interviewContent}</Markdown>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-[#343536]/40 mt-2">
+                  <button 
+                    onClick={() => {
+                      if (setInterviewContent) {
+                        setInterviewContent(null);
+                      }
+                      setMessages([]);
+                      addToast('Simulação reiniciada com sucesso! Pode iniciar uma nova.', 'info');
+                    }}
+                    className="px-4 py-2.5 bg-[#1d9bf0]/10 border border-[#1d9bf0]/30 text-white hover:bg-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 italic hover:opacity-90 cursor-pointer"
+                    title="Reiniciar a Simulação"
+                  >
+                    <RotateCcw size={14} />
+                    <span>Reiniciar a Simulação</span>
+                  </button>
+                  <button 
+                    onClick={() => {
+                      navigator.clipboard.writeText(interviewContent);
+                      addToast('Guia copiado!', 'success');
+                    }}
+                    className="px-4 py-2.5 bg-[#030303] text-[#818384] hover:text-white rounded-sm transition-all border border-[#343536] shadow-md italic hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-[10px] font-black uppercase tracking-wider"
+                    title="Copiar Guia"
+                  >
+                    <Copy size={14} />
+                    <span>Copiar Guia</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </motion.div>
+
+          {/* NOVO: Simulador de Entrevista ao Vivo / Chat de Conversação */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={isExpanded
+              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-[#343536] md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-[#1a1a1b] p-1 shadow-2xl"
+              : "bg-[#1a1a1b] border border-[#343536] rounded-sm p-1 shadow-2xl mt-10"
+            }
+          >
+            {/* Header com os seletores de Personagem e Modo */}
+            <div className="p-4 sm:p-5 border-b border-[#343536] bg-[#030303]/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-9 h-9 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center shrink-0">
+                  <Mic size={16} className="text-[#1d9bf0]" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-white italic flex items-center gap-2">
+                    Simulação ao Vivo com Panfilo
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 text-[7px] text-[#1d9bf0] font-bold uppercase tracking-wider">BETA</span>
+                  </h3>
+                  <p className="text-[8px] text-[#818384] uppercase tracking-widest font-black mt-0.5 italic">Treine as suas respostas em tempo real</p>
+                </div>
+              </div>
+
+              {/* Controles de Configuração da Simulação */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full xl:w-auto justify-between xl:justify-end">
+                <div className="flex flex-col gap-2.5 w-full sm:w-auto">
+                  {/* Seletor de Modo (Debe estar ACIMA) */}
+                  <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
+                    <span className="text-[8px] text-[#818384] uppercase font-black tracking-widest w-24 shrink-0">Modo de Conversa:</span>
+                    <div className="flex bg-[#030303] p-0.5 border border-[#343536] rounded-sm shrink-0">
+                      <button
+                        onClick={() => handleModeChange('interview')}
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                          chatMode === 'interview'
+                            ? 'bg-[#1d9bf0] text-black'
+                            : 'text-[#818384] hover:text-white'
+                        }`}
+                      >
+                        <Mic size={9} />
+                        Entrevista
+                      </button>
+                      <button
+                        onClick={() => handleModeChange('doubts')}
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                          chatMode === 'doubts'
+                            ? 'bg-[#1d9bf0] text-black'
+                            : 'text-[#818384] hover:text-white'
+                        }`}
+                      >
+                        <MessageSquare size={9} />
+                        Dúvidas
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Seletor de Agente / Interlocutor (Debe estar ABAIXO e so ativo se chatMode === 'interview') */}
+                  <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
+                    <span className="text-[8px] text-[#818384] uppercase font-black tracking-widest w-24 shrink-0">Interlocutor:</span>
+                    <div className="flex bg-[#030303] p-0.5 border border-[#343536] rounded-sm relative shrink-0">
+                      <button
+                        onClick={() => chatMode === 'interview' && handleRoleChange('emigration_agent')}
+                        disabled={chatMode !== 'interview'}
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                          chatMode !== 'interview'
+                            ? 'opacity-30 cursor-not-allowed text-[#818384]'
+                            : chatRole === 'emigration_agent'
+                              ? 'bg-[#1d9bf0] text-black'
+                              : 'text-[#818384] hover:text-white'
+                        }`}
+                        title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
+                      >
+                        <Shield size={9} />
+                        Imigração
+                      </button>
+                      <button
+                        onClick={() => chatMode === 'interview' && handleRoleChange('embassy_agent')}
+                        disabled={chatMode !== 'interview'}
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                          chatMode !== 'interview'
+                            ? 'opacity-30 cursor-not-allowed text-[#818384]'
+                            : chatRole === 'embassy_agent'
+                              ? 'bg-[#1d9bf0] text-black'
+                              : 'text-[#818384] hover:text-white'
+                        }`}
+                        title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
+                      >
+                        <Building size={9} />
+                        Embaixada
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Botões de Ação (Expandir e Reiniciar) na horizontal */}
+                <div className="flex flex-row items-center gap-2 justify-end sm:justify-start shrink-0 mt-2 sm:mt-0">
+                  {/* Botão de Expandir */}
+                  <button
+                    onClick={() => setIsExpanded(!isExpanded)}
+                    className="p-2 bg-[#030303] border border-[#343536] text-[#818384] hover:text-white hover:border-[#1d9bf0]/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
+                  >
+                    {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  </button>
+
+                  {/* Botão de Reset */}
+                  <button
+                    onClick={() => {
+                      setMessages([
+                        {
+                          role: 'assistant',
+                          content: getInitialMessage(chatRole, chatMode)
+                        }
+                      ]);
+                      addToast('Simulação reiniciada!', 'info');
+                    }}
+                    className="p-2 bg-[#030303] border border-[#343536] text-[#818384] hover:text-white hover:border-[#1d9bf0]/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    title="Reiniciar Simulação"
+                  >
+                    <RotateCcw size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Balões da Conversa */}
+            <div className={`p-4 bg-[#030303] m-3 rounded-sm border border-[#343536]/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
+              isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
+            }`}>
+              {messages.map((msg, index) => {
+                const isUser = msg.role === 'user';
+                const { cleanContent, correctAnswer } = isUser 
+                  ? { cleanContent: msg.content, correctAnswer: null }
+                  : parseMessageContent(msg.content);
+
+                return (
+                  <div
+                    key={index}
+                    className={`flex gap-3 max-w-[85%] ${
+                      isUser ? 'self-end flex-row-reverse' : 'self-start'
+                    }`}
+                  >
+                    {/* Avatar do emissor */}
+                    <div
+                      className={`w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
+                        isUser
+                          ? 'bg-[#1d9bf0]/10 border-[#1d9bf0]/25 text-[#1d9bf0]'
+                          : 'bg-[#1a1a1b] border-[#343536] text-[#818384]'
+                      }`}
+                    >
+                      {isUser ? <User size={14} /> : <Bot size={14} />}
+                    </div>
+
+                    {/* Corpo do balão */}
+                    <div
+                      className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
+                        isUser
+                          ? 'bg-[#1d9bf0]/10 border-[#1d9bf0]/20 text-white'
+                          : 'bg-[#1a1a1b] border-[#343536] text-[#c9ccd1]'
+                      }`}
+                    >
+                      {/* Nome / papel */}
+                      <span className="block text-[8px] font-black uppercase tracking-widest text-[#818384] mb-1 italic">
+                        {isUser
+                          ? 'Você (Candidato)'
+                          : chatMode === 'interview'
+                          ? chatRole === 'emigration_agent'
+                            ? 'Agente de Imigração'
+                            : 'Agente Consular'
+                          : 'Panfilo (Especialista)'}
+                      </span>
+                      <div className="prose prose-invert max-w-none text-xs text-[#c9ccd1] leading-relaxed">
+                        <Markdown components={markdownComponents}>{cleanContent}</Markdown>
+                      </div>
+
+                      {/* Thin, red, expandable correctness feedback bar */}
+                      {!isUser && correctAnswer && (
+                        <FeedbackBar correctAnswer={correctAnswer} />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {isSendingMessage && (
+                <div className="flex gap-3 max-w-[85%] self-start animate-pulse">
+                  <div className="w-8 h-8 rounded-sm bg-[#1a1a1b] border border-[#343536] flex items-center justify-center text-[#818384]">
+                    <Bot size={14} />
+                  </div>
+                  <div className="p-3 rounded-sm border bg-[#1a1a1b] border-[#343536] text-xs text-[#818384] flex items-center gap-2">
+                    <RefreshCw size={12} className="animate-spin" />
+                    <span>Panfilo está respondendo...</span>
+                  </div>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input e envio de mensagens */}
+            <div className="p-4 border-t border-[#343536] bg-[#030303]/30 flex items-center gap-3">
+              <input
+                type="text"
+                value={inputMessage}
+                onChange={(e) => setInputMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                disabled={isSendingMessage}
+                placeholder={
+                  chatMode === 'interview'
+                    ? 'Escreva a sua resposta à pergunta do agente...'
+                    : 'Escreva a sua pergunta ou dúvida sobre o processo...'
+                }
+                className="flex-1 bg-[#1a1a1b] border border-[#343536] rounded-sm py-3 px-4 text-xs text-white placeholder:text-[#818384] outline-none focus:border-[#1d9bf0] transition-all disabled:opacity-50 font-medium"
+              />
+              <button
+                onClick={handleSendMessage}
+                disabled={isSendingMessage || !inputMessage.trim()}
+                className="px-5 py-3 bg-[#1d9bf0] text-black rounded-sm font-black text-[10px] uppercase tracking-widest hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 italic cursor-pointer shrink-0"
+              >
+                <span>Enviar</span>
+                <Send size={12} />
+              </button>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </motion.div>
+  );
+};
