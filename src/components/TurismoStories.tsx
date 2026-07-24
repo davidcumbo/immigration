@@ -125,7 +125,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   // Mutations
   const reactionMutation = useMutation({
     mutationFn: async (postId: string) => {
-      const { error } = await supabase.rpc('increment_turismo_reactions', { p_post_id: postId });
+      const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: postId });
       if (error) throw error;
     },
     onSuccess: () => {

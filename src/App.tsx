@@ -125,8 +125,6 @@ function BusinessPageWrapper() {
         cover: businessData.cover_url,
         bio: businessData.bio || t('mockBusinessBio'),
         location: businessData.address || t('portugal'),
-        continent: businessData.continent,
-        country: businessData.country,
         continent_id: businessData.continent_id,
         country_id: businessData.country_id,
         experience: '10+ Years',
