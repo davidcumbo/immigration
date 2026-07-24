@@ -1,7 +1,7 @@
 {
-  // Cloudflare Worker for EDX Immigration (serves the SPA + backend API).
+  // Cloudflare Worker for Immigration (serves the SPA + backend API).
   // Deploy: npm run cf:deploy   |   Local: npm run cf:dev
-  "name": "edx-immigration",
+  "name": "immigration",
   "main": "worker/index.ts",
   "compatibility_date": "2025-06-05",
   "compatibility_flags": ["nodejs_compat"],
@@ -16,12 +16,12 @@
 
   // R2 bucket for all user media (replaces Supabase Storage).
   "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "edx-media" }
+    { "binding": "MEDIA", "bucket_name": "immigration-media" }
   ],
 
   // KV namespace backing per-user AI rate limiting.
   "kv_namespaces": [
-    { "binding": "RATE_LIMIT", "id": "d9afb1e18308468db1024b26d0ca87f5" }
+    { "binding": "RATE_LIMIT", "id": "5a03fe2e957b48b6bc9e8a06c97e361a" }
   ],
 
   // Non-secret var. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY) go via `wrangler secret put`.
