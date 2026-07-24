@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
+import { sanitizeHtml } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -79,8 +80,11 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
   const processedContent = React.useMemo(() => {
     if (!displayContent) return '';
-    // Detect EDXIMMIG-USR-XXXXX and wrap in a styled span
-    return displayContent.replace(/(EDXIMMIG-USR-[A-Z0-9]+)/g, (match) => {
+    // Sanitize first (content may originate from a direct API write, not just the
+    // editor UI) — only then inject the highlight span, whose template is a fixed
+    // safe string with just the regex-matched alphanumeric ID interpolated.
+    const safe = sanitizeHtml(displayContent);
+    return safe.replace(/(EDXIMMIG-USR-[A-Z0-9]+)/g, (match) => {
       return `<strong class="public-id-link text-[#0866ff] hover:underline cursor-pointer font-black tracking-tight" data-public-id="${match}">${match}</strong>`;
     });
   }, [displayContent]);

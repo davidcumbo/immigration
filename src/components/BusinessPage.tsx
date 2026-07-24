@@ -7,6 +7,7 @@ import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
@@ -145,7 +146,7 @@ function PostItem({
             "text-base text-[#d7dadc] leading-relaxed font-medium prose prose-invert max-w-none transition-all",
             !isExpanded && "line-clamp-[7]"
           )}
-          dangerouslySetInnerHTML={{ __html: post.content }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
         />
 
         {isTruncated && !isExpanded && (

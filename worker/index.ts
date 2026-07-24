@@ -314,6 +314,11 @@ export default {
     }
 
     // Fallback: static SPA assets (with SPA not-found handling from wrangler).
-    return env.ASSETS.fetch(request);
+    // Re-emit with baseline security headers (clickjacking/MIME/referrer/HSTS) —
+    // ASSETS responses don't carry them otherwise.
+    const assetRes = await env.ASSETS.fetch(request);
+    const res = new Response(assetRes.body, assetRes);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    return res;
   },
 };
