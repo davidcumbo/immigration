@@ -1,15 +1,17 @@
 /**
- * EDX Immigration — Cloudflare Worker (production backend)
+ * Immigration — Cloudflare Worker (production backend)
  *
  * Replaces the Express `server.ts` in production. Responsibilities:
  *   - POST /api/generate  → authenticated Gemini proxy (JWT + KV rate limit, model cascade)
- *   - POST /api/upload    → authenticated file upload to R2, returns a same-origin /media URL
+ *   - POST /api/upload    → authenticated upload to R2 (public → /media, or private → signed URL)
+ *   - POST /api/sign      → authenticated: mint a short-lived signed URL for an own private object
  *   - POST /api/delete    → authenticated delete of an own R2 object
- *   - GET  /media/<key>   → serve an R2 object (long-cache, immutable)
+ *   - GET  /media/<key>   → serve a PUBLIC R2 object (long-cache); refuses private/ keys
+ *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
  * Bindings (see wrangler.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMIT (KV).
- * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY.
+ * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY, SIGNING_SECRET.
  * Vars: SUPABASE_URL.
  */
 
@@ -20,10 +22,13 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
   GEMINI_API_KEY: string;
+  SIGNING_SECRET: string;
 }
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per file
+const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
+const PRIVATE_PREFIX = "private/";
 const ALLOWED_UPLOAD_TYPES = [
   "image/jpeg",
   "image/png",
@@ -31,6 +36,7 @@ const ALLOWED_UPLOAD_TYPES = [
   "image/gif",
   "image/avif",
   "image/jfif",
+  "image/heic",
   "video/mp4",
   "video/webm",
   "video/quicktime",
@@ -39,6 +45,8 @@ const ALLOWED_UPLOAD_TYPES = [
   "audio/mpeg",
   "audio/mp4",
   "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -162,12 +170,45 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   return json({ error: lastError?.message || "Failed to generate content." }, 500);
 }
 
-// --- Uploads: multipart form { file, bucket, path? } → R2 → { url } ---
 function extFromName(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot >= 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "bin";
 }
 
+// --- HMAC-signed, time-limited URLs for PRIVATE objects (e.g. documents) ---
+async function hmacHex(data: string, secret: string): Promise<string> {
+  const k = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(data));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function encodeKeyPath(key: string): string {
+  return key.split("/").map(encodeURIComponent).join("/");
+}
+
+async function makeSignedUrl(origin: string, key: string, env: Env, ttl = SIGNED_URL_TTL): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + ttl;
+  const sig = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
+  return `${origin}/private/${encodeKeyPath(key)}?exp=${exp}&sig=${sig}`;
+}
+
+async function verifySignature(key: string, exp: string | null, sig: string | null, env: Env): Promise<boolean> {
+  if (!exp || !sig || !/^\d+$/.test(exp)) return false;
+  if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
+  const expected = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
+  if (expected.length !== sig.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
+// --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
   const userId = await getUserId(request, env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
@@ -175,7 +216,7 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   const form = await request.formData();
   const file = form.get("file");
   const bucket = String(form.get("bucket") || "misc").replace(/[^a-zA-Z0-9_-]/g, "");
-  const subPath = String(form.get("path") || "").replace(/^\/+|\.\./g, "");
+  const isPrivate = String(form.get("visibility") || "public") === "private";
 
   if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
@@ -184,15 +225,28 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
     return json({ error: `Unsupported file type: ${contentType}` }, 415);
   }
 
-  // Key always namespaced by user so deletes/ownership are enforceable.
-  const name = subPath || `${crypto.randomUUID()}.${extFromName(file.name)}`;
-  const key = `${bucket}/${userId}/${name}`;
+  // Keys are namespaced by user so deletes/ownership are enforceable.
+  const name = `${crypto.randomUUID()}.${extFromName(file.name)}`;
+  const key = isPrivate ? `${PRIVATE_PREFIX}${bucket}/${userId}/${name}` : `${bucket}/${userId}/${name}`;
 
-  await env.MEDIA.put(key, file.stream(), {
-    httpMetadata: { contentType },
-  });
+  await env.MEDIA.put(key, file.stream(), { httpMetadata: { contentType } });
 
+  if (isPrivate) {
+    return json({ key, url: await makeSignedUrl(origin, key, env) });
+  }
   return json({ key, url: `${origin}/media/${key}` });
+}
+
+// --- Mint a fresh signed URL for an own private object ---
+async function handleSign(request: Request, env: Env, origin: string): Promise<Response> {
+  const userId = await getUserId(request, env);
+  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+  const { key } = (await request.json()) as { key?: string };
+  if (!key) return json({ error: "Missing key." }, 400);
+  if (!key.startsWith(PRIVATE_PREFIX) || !key.includes(`/${userId}/`)) {
+    return json({ error: "Forbidden." }, 403);
+  }
+  return json({ url: await makeSignedUrl(origin, key, env) });
 }
 
 async function handleDelete(request: Request, env: Env): Promise<Response> {
@@ -207,13 +261,27 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
 }
 
 async function serveMedia(key: string, env: Env): Promise<Response> {
-  if (!key) return new Response("Not found", { status: 404 });
+  // Public route must never serve private objects.
+  if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
   const obj = await env.MEDIA.get(key);
   if (!obj) return new Response("Not found", { status: 404 });
   const headers = new Headers(SECURITY_HEADERS);
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return new Response(obj.body, { headers });
+}
+
+async function servePrivate(key: string, url: URL, env: Env): Promise<Response> {
+  if (!key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
+  const ok = await verifySignature(key, url.searchParams.get("exp"), url.searchParams.get("sig"), env);
+  if (!ok) return new Response("Forbidden or link expired", { status: 403 });
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return new Response("Not found", { status: 404 });
+  const headers = new Headers(SECURITY_HEADERS);
+  obj.writeHttpMetadata(headers);
+  headers.set("etag", obj.httpEtag);
+  headers.set("Cache-Control", "private, max-age=3600");
   return new Response(obj.body, { headers });
 }
 
@@ -229,11 +297,17 @@ export default {
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);
       }
+      if (pathname === "/api/sign" && request.method === "POST") {
+        return await handleSign(request, env, origin);
+      }
       if (pathname === "/api/delete" && request.method === "POST") {
         return await handleDelete(request, env);
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
         return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env);
+      }
+      if (pathname.startsWith("/private/") && request.method === "GET") {
+        return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);
       }
     } catch (error: any) {
       return json({ error: error?.message || "Server error." }, 500);

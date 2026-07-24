@@ -54,6 +54,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { generateAI } from '../lib/aiClient';
+import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
 import { JourneyPrepTab } from '../components/journey/JourneyPrepTab';
@@ -510,22 +511,11 @@ export function MyJourneyPage() {
       console.log(`Found ${docsData.length} documents for ${targetUid}`);
       
       const resolvedDocs = await Promise.all(docsData.map(async (doc) => {
-        if (doc.image_url) {
+        // image_url holds a private R2 key; mint a fresh signed URL for display.
+        if (doc.image_url && !doc.image_url.startsWith('http') && !doc.image_url.startsWith('data:') && !doc.image_url.startsWith('blob:')) {
           try {
-            let path = doc.image_url;
-            if (path.startsWith('http')) {
-              const parts = path.split('/journey/');
-              if (parts.length > 1) {
-                path = parts[1].split('?')[0];
-              } else {
-                return doc;
-              }
-            }
-            
-            const { data, error } = await supabase.storage.from('journey').createSignedUrl(path, 3600);
-            if (!error && data) {
-              return { ...doc, image_url: data.signedUrl, storage_path: path };
-            }
+            const signedUrl = await getSignedUrl(doc.image_url);
+            return { ...doc, image_url: signedUrl, storage_path: doc.image_url };
           } catch (e) {
             console.warn('Storage error for doc:', doc.id);
           }
@@ -644,39 +634,21 @@ export function MyJourneyPage() {
   const handleUploadDocument = async (docId: string, file: File) => {
     if (!user) return;
     try {
-      // Check if there's an existing document to delete
+      // Delete the previous private object (if any) before replacing.
       const existingDoc = documents.find(d => d.id === docId);
-      if (existingDoc?.image_url) {
-        try {
-          let oldPath = '';
-          if (existingDoc.image_url.startsWith('http')) {
-            const urlParts = existingDoc.image_url.split('/journey/');
-            if (urlParts.length > 1) {
-              oldPath = urlParts[1].split('?')[0];
-            }
-          } else {
-            oldPath = existingDoc.image_url;
-          }
-          
-          if (oldPath) {
-            await supabase.storage.from('journey').remove([oldPath]);
-          }
-        } catch (deleteErr) {
+      const oldKey = existingDoc?.storage_path
+        || (existingDoc?.image_url && !existingDoc.image_url.startsWith('http') ? existingDoc.image_url : '');
+      if (oldKey) {
+        try { await deleteFromR2(oldKey); } catch (deleteErr) {
           console.warn('Could not delete old document file:', deleteErr);
         }
       }
 
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/${docId}-${Date.now()}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('journey').upload(fileName, file);
-      if (uploadError) throw uploadError;
+      // Upload the document privately to R2; store the key, display via a signed URL.
+      const { key, url: signedUrl } = await uploadToR2('journey', file, { private: true });
 
-      // Get a signed URL for immediate display
-      const { data: signedData, error: signedError } = await supabase.storage.from('journey').createSignedUrl(fileName, 3600);
-      if (signedError) throw signedError;
-      
-      const { error: updateError } = await supabase.from('journey_documents').update({ 
-        image_url: fileName, // Store path in DB
+      const { error: updateError } = await supabase.from('journey_documents').update({
+        image_url: key, // Store the private R2 key in DB
         status: 'uploaded',
         is_completed: false,
         ai_feedback: null,
@@ -684,17 +656,18 @@ export function MyJourneyPage() {
       }).eq('id', docId);
       if (updateError) throw updateError;
 
-      setDocuments(documents.map(d => d.id === docId ? { 
-        ...d, 
-        image_url: signedData.signedUrl, 
+      setDocuments(documents.map(d => d.id === docId ? {
+        ...d,
+        image_url: signedUrl,
+        storage_path: key,
         status: 'uploaded',
         is_completed: false,
         ai_feedback: null,
         ai_suggestions: null
       } : d));
-      
+
       // Automatic analysis trigger
-      analyzeDocument(docId, signedData.signedUrl);
+      analyzeDocument(docId, signedUrl);
     } catch (err) {
       console.error('Error uploading document:', err);
     }
@@ -762,25 +735,14 @@ export function MyJourneyPage() {
       let finalMimeType = 'image/png';
 
       try {
-        let fetched = false;
-        const path = targetDoc.storage_path || targetDoc.image_url;
-        if (path && !path.startsWith('http') && !path.startsWith('data:') && !path.startsWith('blob:')) {
-          try {
-            const { data, error } = await supabase.storage.from('journey').download(path);
-            if (!error && data) {
-              blob = data;
-              fetched = true;
-            }
-          } catch (downloadErr) {
-            console.warn('Supabase storage download failed, trying fetch:', downloadErr);
-          }
+        // Re-sign from the stored private key so the link is always fresh.
+        let fetchUrl = imageUrl;
+        if (targetDoc.storage_path && !targetDoc.storage_path.startsWith('http')) {
+          try { fetchUrl = await getSignedUrl(targetDoc.storage_path); } catch {}
         }
-        
-        if (!fetched) {
-          const response = await fetch(imageUrl);
-          if (!response.ok) throw new Error(`HTTP error ${response.status}`);
-          blob = await response.blob();
-        }
+        const response = await fetch(fetchUrl);
+        if (!response.ok) throw new Error(`HTTP error ${response.status}`);
+        blob = await response.blob();
         finalMimeType = blob.type;
       } catch (fetchErr) {
         console.warn('Failed to fetch original file, using high-quality virtual document fallback:', fetchErr);
@@ -1144,20 +1106,19 @@ export function MyJourneyPage() {
           const docsToDelete = documents.filter(d => !d.is_pinned);
           
           if (docsToDelete && docsToDelete.length > 0) {
-            const pathsToDelete = docsToDelete
+            const keysToDelete = docsToDelete
               .map(doc => {
-                if (!doc.image_url) return null;
-                const urlParts = doc.image_url.split('/journey/');
-                let path = urlParts.length > 1 ? urlParts[1] : doc.image_url;
-                if (path.includes('?')) {
-                  path = path.split('?')[0];
+                if (doc.storage_path) return doc.storage_path;
+                if (doc.image_url && !doc.image_url.startsWith('http')) return doc.image_url;
+                if (doc.image_url && doc.image_url.includes('/private/')) {
+                  return decodeURIComponent(doc.image_url.split('/private/')[1].split('?')[0]);
                 }
-                return path;
+                return null;
               })
-              .filter((path): path is string => path !== null);
+              .filter((k): k is string => k !== null);
 
-            if (pathsToDelete.length > 0) {
-              await supabase.storage.from('journey').remove(pathsToDelete);
+            if (keysToDelete.length > 0) {
+              await Promise.all(keysToDelete.map(k => deleteFromR2(k).catch(() => {})));
             }
 
             const idsToDelete = docsToDelete.map(d => d.id);
@@ -1306,20 +1267,19 @@ export function MyJourneyPage() {
       
       if (docsToDelete && docsToDelete.length > 0) {
         // 2. Delete files from storage
-        const pathsToDelete = docsToDelete
+        const keysToDelete = docsToDelete
           .map(doc => {
-            if (!doc.image_url) return null;
-            const urlParts = doc.image_url.split('/journey/');
-            let path = urlParts.length > 1 ? urlParts[1] : doc.image_url;
-            if (path.includes('?')) {
-              path = path.split('?')[0];
+            if (doc.storage_path) return doc.storage_path;
+            if (doc.image_url && !doc.image_url.startsWith('http')) return doc.image_url;
+            if (doc.image_url && doc.image_url.includes('/private/')) {
+              return decodeURIComponent(doc.image_url.split('/private/')[1].split('?')[0]);
             }
-            return path;
+            return null;
           })
-          .filter((path): path is string => path !== null);
+          .filter((k): k is string => k !== null);
 
-        if (pathsToDelete.length > 0) {
-          await supabase.storage.from('journey').remove(pathsToDelete);
+        if (keysToDelete.length > 0) {
+          await Promise.all(keysToDelete.map(k => deleteFromR2(k).catch(() => {})));
         }
 
         // 3. Delete records from database

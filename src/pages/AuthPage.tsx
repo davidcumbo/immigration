@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera, MapPin, Loader2, Info, Phone } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useLanguage, Language } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -40,6 +41,8 @@ export function AuthPage() {
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [signUpSuccess, setSignUpSuccess] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState('');
 
   useEffect(() => {
     if (!isLogin) {
@@ -143,6 +146,15 @@ export function AuthPage() {
         if (error) throw error;
 
         if (data.user) {
+          // If a session exists (email confirmation disabled), persist the chosen avatar to R2.
+          if (data.session && avatarFile) {
+            try {
+              const { url } = await uploadToR2('avatars', avatarFile);
+              await supabase.from('profiles').update({ avatar_url: url }).eq('id', data.user.id);
+            } catch (avatarErr) {
+              console.warn('Could not upload avatar at signup:', avatarErr);
+            }
+          }
           setSignUpSuccess(true);
           addToast(t('checkEmailConfirmation'), 'info');
         }
@@ -323,8 +335,8 @@ export function AuthPage() {
                       <div className="flex items-center gap-4 py-2">
                         <div className="relative group">
                           <div className="w-16 h-16 bg-[#1a1a1b] rounded-sm border border-[#343536] overflow-hidden flex items-center justify-center">
-                            {formData.avatar_url ? (
-                              <img src={formData.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                            {(avatarPreview || formData.avatar_url) ? (
+                              <img src={avatarPreview || formData.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
                               <User size={26} className="text-[#818384]" />
                             )}
@@ -335,29 +347,13 @@ export function AuthPage() {
                               type="file" 
                               accept="image/*"
                               className="hidden"
-                              onChange={async (e) => {
+                              onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (!file) return;
-                                
-                                const fileExt = file.name.split('.').pop();
-                                const fileName = `${Math.random()}.${fileExt}`;
-                                const filePath = `avatars/${fileName}`;
-                                
-                                const { error: uploadError } = await supabase.storage
-                                  .from('avatars')
-                                  .upload(filePath, file);
-                                
-                                if (uploadError) {
-                                  console.error('Error uploading avatar:', uploadError);
-                                  addToast(t('errorUploadingAvatar'), 'error');
-                                  return;
-                                }
-                                
-                                const { data: { publicUrl } } = supabase.storage
-                                  .from('avatars')
-                                  .getPublicUrl(filePath);
-                                  
-                                setFormData({ ...formData, avatar_url: publicUrl });
+                                // Preview only; the avatar is uploaded to R2 after signup
+                                // (or later in Settings), since R2 uploads require a session.
+                                setAvatarFile(file);
+                                setAvatarPreview(URL.createObjectURL(file));
                               }}
                             />
                           </label>

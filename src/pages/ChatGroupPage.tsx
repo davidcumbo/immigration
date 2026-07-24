@@ -1105,7 +1105,7 @@ export function ChatGroupPage() {
 
     setIsUploading(true);
     try {
-      const { url: publicUrl } = await uploadToR2('audios', audioBlob, 'audio.ogg');
+      const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: 'audio.ogg' });
 
       const { error } = await supabase
         .from('messages')
