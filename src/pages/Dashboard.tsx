@@ -332,7 +332,7 @@ export function Dashboard() {
 
   if (!user || loadingStats) {
     return (
-      <div className="p-4 md:p-6 pb-20 bg-[#0a0a0b] min-h-screen text-white">
+      <div className="p-4 md:p-6 pb-20 bg-background min-h-screen text-foreground">
         <DashboardSkeleton />
       </div>
     );
@@ -417,7 +417,7 @@ export function Dashboard() {
   const USER_STATS = [
     { label: t('bookings'), value: (stats?.bookings || 0).toString(), icon: Calendar, color: 'text-blue-500' },
     { label: t('messages'), value: (stats?.messages || 0).toString(), icon: MessageSquare, color: 'text-blue-500' },
-    { label: t('groups'), value: (stats?.groups || 0).toString(), icon: LayoutDashboard, color: 'text-[#1d9bf0]' },
+    { label: t('groups'), value: (stats?.groups || 0).toString(), icon: LayoutDashboard, color: 'text-accent' },
   ];
 
   const RECENT_BOOKINGS = [
@@ -426,15 +426,15 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="p-4 md:p-6 pb-20 bg-[#0a0a0b] min-h-screen text-white overflow-x-hidden">
+    <div className="p-4 md:p-6 pb-20 bg-background min-h-screen text-foreground overflow-x-hidden">
       {/* Tab Switcher if has Business Profile */}
       {businessProfile && (
-        <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 mb-12 bg-[#1a1a1b] p-1.5 rounded-sm border border-[#343536] w-fit">
+        <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 mb-12 bg-surface p-1.5 rounded-sm border border-border w-fit">
           <button 
             onClick={() => setActiveTab('user')}
             className={cn(
-              "px-6 py-3 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all italic border",
-              activeTab === 'user' ? "bg-white border-white text-black shadow-sm" : "bg-transparent border-transparent text-[#818384] hover:text-white"
+              "px-6 py-3 rounded-sm font-semibold text-[10px] transition-all border",
+              activeTab === 'user' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             Dashboard Cliente
@@ -442,8 +442,8 @@ export function Dashboard() {
           <button 
             onClick={() => setActiveTab('professional')}
             className={cn(
-              "px-6 py-3 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all italic border",
-              activeTab === 'professional' ? "bg-[#1d9bf0] border-[#1d9bf0] text-black shadow-sm" : "bg-transparent border-transparent text-[#818384] hover:text-black"
+              "px-6 py-3 rounded-sm font-semibold text-[10px] transition-all border",
+              activeTab === 'professional' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             Painel Profissional
@@ -457,30 +457,30 @@ export function Dashboard() {
           animate={{ opacity: 1, y: 0 }}
           className="max-w-6xl mx-auto"
         >
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-[#343536] pb-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-[#1d9bf0]/5 to-transparent pointer-events-none" />
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-border pb-8 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
             <div className="flex items-center gap-5">
-              <div className="p-4 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 shadow-inner">
+              <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 shadow-inner">
                 <LayoutDashboard size={28} />
               </div>
               <div>
-                <h1 className="text-[15px] font-black uppercase tracking-widest text-white italic">Painel Profissional</h1>
+                <h1 className="text-[15px] font-semibold text-foreground">Painel Profissional</h1>
                 <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 bg-[#1d9bf0] rounded-full animate-pulse" />
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-85 italic">{businessProfile.name}</p>
+                  <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
+                  <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{businessProfile.name}</p>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="px-6 py-4 bg-[#1a1a1b] hover:bg-[#272729] text-white rounded-sm font-black text-[10px] uppercase tracking-widest transition-all border border-[#343536] flex items-center gap-2 italic"
+                className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-[10px] transition-all border border-border flex items-center gap-2"
               >
                 <Settings size={14} /> Configurações
               </button>
               <button 
                 onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all shadow-sm active:scale-95 italic"
+                className="px-8 py-4 bg-accent text-accent-foreground hover:opacity-90 rounded-sm font-semibold text-[10px] transition-all shadow-sm active:scale-95"
               >
                 Ver Página Pública
               </button>
@@ -491,81 +491,81 @@ export function Dashboard() {
             <div 
               onClick={() => setProfessionalSubTab('services')}
               className={cn(
-                "bg-[#1a1a1b] border rounded-sm p-6 group transition-all cursor-pointer",
-                professionalSubTab === 'services' ? "border-[#1d9bf0] bg-[#1d9bf0]/5 shadow-sm" : "border-[#343536] hover:border-[#1d9bf0]/30"
+                "bg-surface border rounded-sm p-6 group transition-all cursor-pointer",
+                professionalSubTab === 'services' ? "border-accent bg-accent/5 shadow-sm" : "border-border hover:border-accent/30"
               )}
             >
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] w-fit rounded-sm border border-[#1d9bf0]/20 mb-6 group-hover:scale-105 transition-transform text-left">
+              <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-6 group-hover:scale-105 transition-transform text-left">
                 <Zap size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 text-left italic">{services?.length || 0}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black text-left italic">{t('services') || 'Serviços'}</div>
+              <div className="font-sans text-3xl font-semibold mb-1 text-left">{services?.length || 0}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold text-left">{t('services') || 'Serviços'}</div>
             </div>
             <div 
               onClick={() => setProfessionalSubTab('bookings')}
               className={cn(
-                "bg-[#1a1a1b] border rounded-sm p-6 group transition-all cursor-pointer",
-                professionalSubTab === 'bookings' ? "border-[#1d9bf0] bg-[#1d9bf0]/5 shadow-sm" : "border-[#343536] hover:border-[#1d9bf0]/30"
+                "bg-surface border rounded-sm p-6 group transition-all cursor-pointer",
+                professionalSubTab === 'bookings' ? "border-accent bg-accent/5 shadow-sm" : "border-border hover:border-accent/30"
               )}
             >
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] w-fit rounded-sm border border-[#1d9bf0]/20 mb-6 group-hover:scale-105 transition-transform text-left">
+              <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-6 group-hover:scale-105 transition-transform text-left">
                 <Calendar size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 text-left italic">{bookings?.length || 0}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black text-left italic">{t('appointments') || 'Agendamentos'}</div>
+              <div className="font-sans text-3xl font-semibold mb-1 text-left">{bookings?.length || 0}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold text-left">{t('appointments') || 'Agendamentos'}</div>
             </div>
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all">
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] w-fit rounded-sm border border-[#1d9bf0]/20 mb-6 group-hover:scale-105 transition-transform text-left">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all">
+              <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-6 group-hover:scale-105 transition-transform text-left">
                 <Star size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 text-left italic">{averageRating}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black text-left italic">{t('rating') || 'Média Viral'}</div>
+              <div className="font-sans text-3xl font-semibold mb-1 text-left">{averageRating}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold text-left">{t('rating') || 'Média Viral'}</div>
             </div>
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all bg-[#1d9bf0]/5 text-left">
-              <div className="p-3 bg-[#1d9bf0]/20 text-[#1d9bf0] w-fit rounded-sm border border-[#1d9bf0]/30 mb-6 group-hover:scale-105 transition-transform text-left">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all bg-accent/5 text-left">
+              <div className="p-3 bg-accent/20 text-accent w-fit rounded-sm border border-accent/30 mb-6 group-hover:scale-105 transition-transform text-left">
                 <Check size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 text-left italic">{businessProfile.is_verified ? (t('verified') || 'VIVO') : (t('pending') || 'Pendente')}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black text-left italic">{t('verificationStatus') || 'Status Verificação'}</div>
+              <div className="font-sans text-3xl font-semibold mb-1 text-left">{businessProfile.is_verified ? (t('verified') || 'VIVO') : (t('pending') || 'Pendente')}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold text-left">{t('verificationStatus') || 'Status Verificação'}</div>
             </div>
           </div>
 
           {/* Sub-Tab Navigation */}
-          <div className="flex gap-8 mb-10 border-b border-[#343536] px-2 overflow-x-auto scrollbar-hide">
+          <div className="flex gap-8 mb-10 border-b border-border px-2 overflow-x-auto scrollbar-hide">
               <button 
                 onClick={() => setProfessionalSubTab('services')}
                 className={cn(
-                  "pb-5 px-2 text-[10px] font-black uppercase tracking-widest transition-all relative whitespace-nowrap italic",
-                  professionalSubTab === 'services' ? "text-[#1d9bf0]" : "text-[#818384] hover:text-white"
+                  "pb-5 px-2 text-[10px] font-semibold transition-all relative whitespace-nowrap",
+                  professionalSubTab === 'services' ? "text-accent" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {t('services')}
                 {professionalSubTab === 'services' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[#1d9bf0] shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
                 )}
               </button>
               <button 
                 onClick={() => setProfessionalSubTab('bookings')}
                 className={cn(
-                  "pb-5 px-2 text-[10px] font-black uppercase tracking-widest transition-all relative whitespace-nowrap italic",
-                  professionalSubTab === 'bookings' ? "text-[#1d9bf0]" : "text-[#818384] hover:text-white"
+                  "pb-5 px-2 text-[10px] font-semibold transition-all relative whitespace-nowrap",
+                  professionalSubTab === 'bookings' ? "text-accent" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {t('appointments')}
                 {professionalSubTab === 'bookings' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[#1d9bf0] shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
                 )}
               </button>
               <button 
                 onClick={() => setProfessionalSubTab('menu')}
                 className={cn(
-                  "pb-5 px-2 text-[10px] font-black uppercase tracking-widest transition-all relative whitespace-nowrap italic",
-                  professionalSubTab === 'menu' ? "text-[#1d9bf0]" : "text-[#818384] hover:text-white"
+                  "pb-5 px-2 text-[10px] font-semibold transition-all relative whitespace-nowrap",
+                  professionalSubTab === 'menu' ? "text-accent" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {t('menu')}
                 {professionalSubTab === 'menu' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[#1d9bf0] shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
                 )}
               </button>
           </div>
@@ -580,50 +580,50 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-2xl">
-                    <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#272729]/30">
+                  <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+                    <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                       <div className="flex items-center gap-4">
-                        <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20">
+                        <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
                           <Calendar size={20} />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black text-white tracking-widest uppercase text-left italic">{t('appointments')}</h3>
-                          <p className="text-[9px] text-left text-[#818384] font-black uppercase tracking-widest italic">{t('manageAppointments')}</p>
+                          <h3 className="text-sm font-semibold text-foreground text-left">{t('appointments')}</h3>
+                          <p className="text-[9px] text-left text-muted-foreground font-semibold">{t('manageAppointments')}</p>
                         </div>
                       </div>
                     </div>
                     <div className="p-6 space-y-8">
                       {bookings && bookings.filter((b: any) => b.status === 'pending').length > 0 && (
                         <div className="space-y-3">
-                          <p className="text-[10px] font-black text-[#1d9bf0] text-left uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('pendingRequests')}</p>
+                          <p className="text-[10px] font-semibold text-accent text-left tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                           {bookings.filter((b: any) => b.status === 'pending').map((booking: any) => (
-                            <div key={booking.id} className="bg-[#272729] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                               <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-sm overflow-hidden bg-[#1a1a1b] border border-[#343536]">
-                                  <User className="w-full h-full p-2 text-[#818384]" />
+                                <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
+                                  <User className="w-full h-full p-2 text-muted-foreground" />
                                 </div>
                                 <div className="text-left font-medium">
-                                  <p className="text-[11px] font-black text-white uppercase tracking-widest italic">{booking.user?.full_name}</p>
-                                  <p className="text-[9px] text-[#818384] uppercase tracking-widest italic">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                                  <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
+                                  <p className="text-[9px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
                                 <button 
                                   onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${businessProfile.id}`)}
-                                  className="p-2.5 text-[#818384] hover:text-[#1d9bf0] hover:bg-white/5 border border-transparent hover:border-[#343536] rounded-sm transition-all"
+                                  className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
                                   title={t('message')}
                                 >
                                   <MessageSquare size={16} />
                                 </button>
                                 <button 
                                   onClick={() => updateBookingStatus(booking.id, 'approved')}
-                                  className="bg-[#1d9bf0] text-black px-4 py-3 rounded-sm text-[9px] font-black uppercase tracking-widest hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-[#1d9bf0]/20 italic"
+                                  className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-[9px] font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
                                 >
                                   <Check size={14} /> {t('approve')}
                                 </button>
                                 <button 
                                   onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                                  className="bg-white/5 text-[#818384] border border-[#343536] px-4 py-3 rounded-sm text-[9px] font-black uppercase tracking-widest hover:bg-[#1d9bf0]/10 hover:text-[#1d9bf0] hover:border-[#1d9bf0]/30 transition-all flex items-center gap-1.5 active:scale-95 italic"
+                                  className="bg-foreground/5 text-muted-foreground border border-border px-4 py-3 rounded-sm text-[9px] font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
                                 >
                                   <X size={14} /> {t('reject')}
                                 </button>
@@ -635,16 +635,16 @@ export function Dashboard() {
 
                       {bookings && bookings.filter((b: any) => b.status === 'approved').length > 0 && (
                         <div className="space-y-3">
-                          <p className="text-[10px] font-black text-[#1d9bf0] text-left uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('confirmedAppointments')}</p>
+                          <p className="text-[10px] font-semibold text-accent text-left tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                           {bookings.filter((b: any) => b.status === 'approved').reverse().slice(0, 10).map((booking: any) => (
-                            <div key={booking.id} className="bg-[#272729] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
+                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
                               <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-sm overflow-hidden bg-[#1a1a1b] border border-[#343536]">
-                                  <User className="w-full h-full p-2 text-[#818384]" />
+                                <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
+                                  <User className="w-full h-full p-2 text-muted-foreground" />
                                 </div>
                                 <div className="text-left font-medium">
-                                  <p className="text-[11px] font-black text-white uppercase tracking-widest italic">{booking.user?.full_name}</p>
-                                  <div className="flex items-center gap-2 text-[9px] text-[#818384] uppercase tracking-widest italic">
+                                  <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
+                                  <div className="flex items-center gap-2 text-[9px] text-muted-foreground">
                                     <span>{booking.service?.title}</span>
                                     <span className="w-1 h-1 bg-slate-600 rounded-full" />
                                     <span>{booking.booking_date} {booking.booking_time}</span>
@@ -654,17 +654,17 @@ export function Dashboard() {
                               <div className="flex items-center gap-2">
                                 <button 
                                   onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${businessProfile.id}`)}
-                                  className="p-2.5 text-[#818384] hover:text-[#1d9bf0] hover:bg-white/5 border border-transparent hover:border-[#343536] rounded-sm transition-all"
+                                  className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
                                   title={t('message')}
                                 >
                                   <MessageSquare size={16} />
                                 </button>
-                                <span className="flex items-center gap-1.5 text-[9px] font-black text-[#1d9bf0] bg-[#1d9bf0]/10 px-3 py-1.5 rounded-sm uppercase tracking-widest border border-[#1d9bf0]/20 italic">
+                                <span className="flex items-center gap-1.5 text-[9px] font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20">
                                   <CheckCircle2 size={12} /> {t('confirmed')}
                                 </span>
                                 <button 
                                   onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                                  className="p-2 text-slate-400 hover:text-[#1d9bf0] transition-colors opacity-0 group-hover:opacity-100"
+                                  className="p-2 text-slate-400 hover:text-accent transition-colors opacity-0 group-hover:opacity-100"
                                   title={t('cancel')}
                                 >
                                   <X size={16} />
@@ -676,9 +676,9 @@ export function Dashboard() {
                       )}
 
                       {(!bookings || bookings.length === 0) && (
-                        <div className="py-20 text-center text-[#818384]">
-                          <Calendar size={64} className="mx-auto mb-6 opacity-30 text-[#1d9bf0]" />
-                          <p className="text-[10px] font-black uppercase tracking-widest opacity-80 italic">{t('noBookingsYet')}</p>
+                        <div className="py-20 text-center text-muted-foreground">
+                          <Calendar size={64} className="mx-auto mb-6 opacity-30 text-accent" />
+                          <p className="text-[10px] font-semibold opacity-80">{t('noBookingsYet')}</p>
                         </div>
                       )}
                     </div>
@@ -694,46 +694,46 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-2xl text-left">
-                    <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#272729]/30">
+                  <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl text-left">
+                    <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                       <div className="flex items-center gap-4">
-                        <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 text-left">
+                        <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 text-left">
                           <Zap size={20} />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black text-white tracking-widest uppercase text-left italic">{t('services')}</h3>
-                          <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest text-left italic">{t('manageServices') || 'Gerenciar Serviços'}</p>
+                          <h3 className="text-sm font-semibold text-foreground text-left">{t('services')}</h3>
+                          <p className="text-[9px] text-muted-foreground font-semibold text-left">{t('manageServices') || 'Gerenciar Serviços'}</p>
                         </div>
                       </div>
                       <button 
                         onClick={() => setShowCreateService(true)}
-                        className="px-6 py-4 bg-[#1d9bf0] text-black rounded-sm font-black text-[10px] uppercase tracking-widest hover:opacity-90 transition-all border border-[#1d9bf0]/20 flex items-center gap-2 italic"
+                        className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                       >
                         <Plus size={16} /> {t('createService')}
                       </button>
                     </div>
                     <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                       {services?.map((service: any) => (
-                        <div key={service.id} className="p-6 bg-[#272729]/40 border border-[#343536] rounded-sm group hover:border-[#1d9bf0]/40 transition-all text-left">
+                        <div key={service.id} className="p-6 bg-surface-2/40 border border-border rounded-sm group hover:border-accent/40 transition-all text-left">
                           <div className="flex justify-between items-start mb-4">
-                            <h4 className="font-black text-white uppercase tracking-widest text-[12px] italic leading-tight text-left">{service.title}</h4>
+                            <h4 className="font-semibold text-foreground text-[12px] leading-tight text-left">{service.title}</h4>
                             <div className="flex items-center gap-2">
-                               <button className="p-2.5 hover:bg-white/5 border border-transparent hover:border-[#343536] text-[#818384] hover:text-white rounded-sm transition-all"><Edit3 size={14} /></button>
-                               <button onClick={() => {}} className="p-2.5 hover:bg-[#1d9bf0]/10 border border-transparent hover:border-[#1d9bf0]/20 text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all"><Trash2 size={14} /></button>
+                               <button className="p-2.5 hover:bg-foreground/5 border border-transparent hover:border-border text-muted-foreground hover:text-foreground rounded-sm transition-all"><Edit3 size={14} /></button>
+                               <button onClick={() => {}} className="p-2.5 hover:bg-accent/10 border border-transparent hover:border-accent/20 text-muted-foreground hover:text-accent rounded-sm transition-all"><Trash2 size={14} /></button>
                             </div>
                           </div>
-                          <div className="flex items-center gap-4 text-[9px] font-black uppercase tracking-widest mb-6 italic">
-                            <span className="text-[#1d9bf0] bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
-                            <span className="text-[#343536]">•</span>
-                            <span className="text-[#818384] flex items-center gap-1.5"><Clock size={12} className="text-[#1d9bf0]/60" /> {service.duration}</span>
+                          <div className="flex items-center gap-4 text-[9px] font-semibold mb-6">
+                            <span className="text-accent bg-accent/10 border border-accent/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
+                            <span className="text-border">•</span>
+                            <span className="text-muted-foreground flex items-center gap-1.5"><Clock size={12} className="text-accent/60" /> {service.duration}</span>
                           </div>
-                          <p className="text-[10px] text-left text-[#818384] font-black uppercase tracking-widest opacity-90 italic leading-relaxed">{service.description}</p>
+                          <p className="text-[10px] text-left text-muted-foreground font-semibold opacity-90 leading-relaxed">{service.description}</p>
                         </div>
                       ))}
                       {(!services || services.length === 0) && (
-                        <div className="col-span-full py-20 text-center text-[#818384]">
-                          <Zap size={64} className="mx-auto mb-6 opacity-30 text-[#1d9bf0]" />
-                          <p className="text-[10px] font-black uppercase tracking-widest opacity-80 italic">Nenhum serviço disponível</p>
+                        <div className="col-span-full py-20 text-center text-muted-foreground">
+                          <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
+                          <p className="text-[10px] font-semibold opacity-80">Nenhum serviço disponível</p>
                         </div>
                       )}
                     </div>
@@ -749,31 +749,31 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-[#272729] border border-[#343536] rounded-sm p-8 relative overflow-hidden group shadow-sm bg-[#272729] text-left">
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-[#1d9bf0]/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-[#1d9bf0]/10 transition-all duration-700" />
+                  <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group shadow-sm bg-surface-2 text-left">
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
                     <div className="relative z-10 w-full max-w-xl text-left">
                       <div className="flex items-center gap-4 mb-8">
-                        <div className="p-4 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 group-hover:scale-105 transition-transform shadow-inner text-left">
+                        <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform shadow-inner text-left">
                           <FileText size={24} />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black text-white tracking-widest uppercase text-left italic">{t('menu')}</h3>
-                          <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest text-left italic">{t('interactiveMenu') || 'Cardápio Interativo'}</p>
+                          <h3 className="text-sm font-semibold text-foreground text-left">{t('menu')}</h3>
+                          <p className="text-[9px] text-muted-foreground font-semibold text-left">{t('interactiveMenu') || 'Cardápio Interativo'}</p>
                         </div>
                       </div>
-                      <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest leading-relaxed mb-8 opacity-90 italic text-left">
+                      <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90 text-left">
                         {t('menuDescription') || 'Crie um cardápio interativo com planos de assessoria, checklist de imigração e fluxograma de processos para converter mais leads em clientes.'}
                       </p>
                       <button 
                         onClick={() => setShowMenuEditor(true)}
-                        className="w-full md:w-fit px-12 py-4.5 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 font-black rounded-sm text-[10px] uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2 italic"
+                        className="w-full md:w-fit px-12 py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
                       >
-                        <Zap size={14} className="fill-current animate-pulse text-white" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
+                        <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                       </button>
                       {interactiveMenu && (
-                        <div className="mt-8 flex items-center gap-3 justify-center bg-[#1d9bf0]/5 py-3.5 rounded-sm border border-[#1d9bf0]/10 w-fit px-6 mx-auto md:mx-0">
-                           <div className="w-2 h-2 bg-[#1d9bf0] rounded-full animate-pulse shadow-sm" />
-                           <span className="text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest italic">Cardápio Estratégico Ativo</span>
+                        <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10 w-fit px-6 mx-auto md:mx-0">
+                           <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
+                           <span className="text-[9px] font-semibold text-accent">Cardápio Estratégico Ativo</span>
                         </div>
                       )}
                     </div>
@@ -785,16 +785,16 @@ export function Dashboard() {
         </motion.div>
       ) : (
         <>
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-[#343536] max-w-6xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-border max-w-6xl mx-auto">
         <div>
-          <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-1 italic">DASHBOARD</h1>
-          <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest opacity-85 italic">{t('manageJourney')}</p>
+          <h1 className="text-[15px] font-semibold text-foreground mb-1">DASHBOARD</h1>
+          <p className="text-muted-foreground text-[10px] font-semibold opacity-85">{t('manageJourney')}</p>
         </div>
         <div className="flex items-center gap-3">
-          <button className="px-6 py-4 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm font-black text-[10px] uppercase tracking-widest text-white transition-all flex items-center gap-2 italic">
+          <button className="px-6 py-4 bg-surface border border-border hover:bg-surface-2 rounded-sm font-semibold text-[10px] text-foreground transition-all flex items-center gap-2">
             <Settings size={14} /> {t('settings')}
           </button>
-          <button className="px-6 py-4 bg-[#1d9bf0]/10 text-[#1d9bf0] border border-[#1d9bf0]/20 hover:bg-[#1d9bf0] hover:text-white rounded-sm font-black text-[10px] uppercase tracking-widest transition-all flex items-center gap-2 italic">
+          <button className="px-6 py-4 bg-accent/10 text-accent border border-accent/20 hover:bg-accent hover:text-foreground rounded-sm font-semibold text-[10px] transition-all flex items-center gap-2">
             <LogOut size={14} /> {t('logout')}
           </button>
         </div>
@@ -808,48 +808,48 @@ export function Dashboard() {
             {USER_STATS.map((stat) => (
               <div 
                 key={stat.label} 
-                className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 cursor-pointer hover:border-[#1d9bf0]/30 transition-all active:scale-95 shadow-sm group"
+                className="bg-surface border border-border rounded-sm p-6 cursor-pointer hover:border-accent/30 transition-all active:scale-95 shadow-sm group"
                 onClick={() => stat.label === t('messages') && setShowChat(true)}
               >
-                <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] w-fit rounded-sm border border-[#1d9bf0]/20 mb-4 transition-transform group-hover:scale-105">
+                <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-4 transition-transform group-hover:scale-105">
                   <stat.icon size={20} />
                 </div>
-                <div className="text-3xl font-black mb-1 text-white italic">{stat.value}</div>
-                <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black opacity-85 italic">{stat.label}</div>
+                <div className="text-3xl font-semibold mb-1 text-foreground">{stat.value}</div>
+                <div className="text-[9px] text-muted-foreground font-semibold opacity-85">{stat.label}</div>
               </div>
             ))}
           </div>
 
           {/* Recent Bookings */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 relative overflow-hidden">
+          <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden">
             <div className="flex items-center justify-between mb-8 relative z-10">
-              <h3 className="text-sm font-black text-white tracking-widest uppercase italic">{t('upcomingConsultations')}</h3>
-              <Link to="/bookings" className="text-[10px] text-[#1d9bf0] font-black uppercase tracking-widest hover:text-[#1d9bf0]/80 transition-colors border-b border-[#1d9bf0]/20 pb-0.5 italic">{t('viewAll')}</Link>
+              <h3 className="text-sm font-semibold text-foreground">{t('upcomingConsultations')}</h3>
+              <Link to="/bookings" className="text-[10px] text-accent font-semibold hover:text-accent/80 transition-colors border-b border-accent/20 pb-0.5">{t('viewAll')}</Link>
             </div>
             <div className="space-y-4 relative z-10">
               {RECENT_BOOKINGS.map((booking) => (
-                <div key={booking.id} className="p-5 bg-[#272729]/30 border border-[#343536] rounded-sm flex items-center justify-between group hover:border-[#1d9bf0]/30 transition-all">
+                <div key={booking.id} className="p-5 bg-surface-2/30 border border-border rounded-sm flex items-center justify-between group hover:border-accent/30 transition-all">
                   <div className="flex items-center gap-5">
-                    <div className="w-14 h-14 rounded-sm bg-[#1a1a1b] flex items-center justify-center text-[#1d9bf0] border border-[#343536]">
+                    <div className="w-14 h-14 rounded-sm bg-surface flex items-center justify-center text-accent border border-border">
                       <Calendar size={24} />
                     </div>
                     <div>
-                      <div className="font-black text-white group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest text-[11px] italic">{booking.specialist}</div>
-                      <div className="text-[10px] text-[#818384] font-black uppercase tracking-widest flex items-center gap-2 mt-1 italic">
-                        <Clock size={12} className="text-[#1d9bf0]" />
+                      <div className="font-semibold text-foreground group-hover:text-accent transition-colors text-[11px]">{booking.specialist}</div>
+                      <div className="text-[10px] text-muted-foreground font-semibold flex items-center gap-2 mt-1">
+                        <Clock size={12} className="text-accent" />
                         {booking.date} {t('at')} {booking.time}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-6">
                     <div className={cn(
-                      "px-3 py-1.5 rounded-sm text-[9px] font-black uppercase tracking-widest flex items-center gap-2 border italic",
-                      booking.status === 'approved' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" : "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                      "px-3 py-1.5 rounded-sm text-[9px] font-semibold flex items-center gap-2 border",
+                      booking.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" : "bg-accent/10 text-accent border-accent/20"
                     )}>
                       {booking.status === 'approved' ? <CheckCircle2 size={12} /> : <Clock size={12} />}
                       {booking.status === 'approved' ? t('confirmed') : t('pending')}
                     </div>
-                    <ChevronRight size={18} className="text-[#818384] group-hover:text-white group-hover:translate-x-1 transition-all" />
+                    <ChevronRight size={18} className="text-muted-foreground group-hover:text-foreground group-hover:translate-x-1 transition-all" />
                   </div>
                 </div>
               ))}
@@ -859,12 +859,12 @@ export function Dashboard() {
 
         {/* Right Column: Business Pages */}
         <div className="space-y-8 text-left">
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 relative overflow-hidden">
+          <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden">
             <div className="flex items-center justify-between mb-8 relative z-10">
-              <h3 className="text-sm font-black text-white tracking-widest uppercase italic">{t('businessPages')}</h3>
+              <h3 className="text-sm font-semibold text-foreground">{t('businessPages')}</h3>
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="p-2.5 bg-[#1d9bf0] hover:opacity-90 border border-[#1d9bf0]/20 text-black rounded-sm transition-all active:scale-90"
+                className="p-2.5 bg-accent hover:opacity-90 border border-accent/20 text-accent-foreground rounded-sm transition-all active:scale-90"
               >
                 <Plus size={16} />
               </button>
@@ -872,30 +872,30 @@ export function Dashboard() {
             
             <div className="space-y-4 mb-8 relative z-10">
               {MY_BUSINESS_PAGES.map((page) => (
-                <div key={page.id} className="p-6 bg-[#272729]/30 border border-[#343536] rounded-sm group hover:border-[#1d9bf0]/30 transition-all">
+                <div key={page.id} className="p-6 bg-surface-2/30 border border-border rounded-sm group hover:border-accent/30 transition-all">
                   <div className="flex items-center justify-between mb-4 gap-2">
-                    <div className="font-black text-white text-md group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest italic">{page.name}</div>
-                    <div className="px-3 py-1 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm text-[9px] font-black uppercase tracking-widest border border-[#1d9bf0]/20 italic shrink-0">
+                    <div className="font-semibold text-foreground text-md group-hover:text-accent transition-colors">{page.name}</div>
+                    <div className="px-3 py-1 bg-accent/10 text-accent rounded-sm text-[9px] font-semibold border border-accent/20 shrink-0">
                       {page.status}
                     </div>
                   </div>
-                  <div className="text-[9px] text-[#818384] font-black uppercase tracking-widest mb-6 opacity-85 italic">{page.category} • {page.id_code}</div>
-                  <Link to={`/specialists/${page.id}`} className="w-full py-4 bg-[#1a1a1b] hover:bg-[#272729] text-white rounded-sm text-[10px] font-black uppercase tracking-widest flex items-center justify-center transition-all active:scale-95 border border-[#343536] italic">
+                  <div className="text-[9px] text-muted-foreground font-semibold mb-6 opacity-85">{page.category} • {page.id_code}</div>
+                  <Link to={`/specialists/${page.id}`} className="w-full py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm text-[10px] font-semibold flex items-center justify-center transition-all active:scale-95 border border-border">
                     {t('managePage')}
                   </Link>
                 </div>
               ))}
             </div>
 
-            <div className="p-6 bg-[#1d9bf0]/5 border border-[#1d9bf0]/15 rounded-sm relative z-10">
-              <div className="flex items-center gap-3 mb-3 text-[#1d9bf0]">
+            <div className="p-6 bg-accent/5 border border-accent/15 rounded-sm relative z-10">
+              <div className="flex items-center gap-3 mb-3 text-accent">
                 <Shield size={18} />
-                <span className="font-black text-[10px] uppercase tracking-widest italic">{t('verificationRequired')}</span>
+                <span className="font-semibold text-[10px]">{t('verificationRequired')}</span>
               </div>
-              <p className="text-[10px] text-[#818384] leading-relaxed mb-6 font-black uppercase tracking-widest italic opacity-85">{t('uploadDocsDesc')}</p>
+              <p className="text-[10px] text-muted-foreground leading-relaxed mb-6 font-semibold opacity-85">{t('uploadDocsDesc')}</p>
               <button 
                 onClick={() => addToast('Verificação indisponível temporariamente', 'info')}
-                className="w-full py-4 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 font-black rounded-sm text-[10px] uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 italic"
+                className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all active:scale-95"
               >
                 {t('uploadDocs')}
               </button>
@@ -949,89 +949,89 @@ export function Dashboard() {
             <motion.div 
               initial={{ scale: 0.95, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              className="relative w-full max-w-md mx-4 bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-md mx-4 bg-surface border border-border rounded-sm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             >
-              <div className="flex items-center justify-between p-6 border-b border-[#343536] flex-none bg-[#1a1a1b]">
+              <div className="flex items-center justify-between p-6 border-b border-border flex-none bg-surface">
                 <div className="flex items-center gap-3">
-                  <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20">
+                  <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
                     <Zap size={20} />
                   </div>
-                  <h3 className="text-[12px] font-black uppercase tracking-widest text-white italic">{t('createNewService') || 'Criar Novo Serviço'}</h3>
+                  <h3 className="text-[12px] font-semibold text-foreground">{t('createNewService') || 'Criar Novo Serviço'}</h3>
                 </div>
-                <button onClick={() => setShowCreateService(false)} className="text-[#818384] hover:text-white p-2 hover:bg-white/5 rounded-sm border border-transparent hover:border-[#343536] transition-all">
+                <button onClick={() => setShowCreateService(false)} className="text-muted-foreground hover:text-foreground p-2 hover:bg-foreground/5 rounded-sm border border-transparent hover:border-border transition-all">
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="p-8 flex-1 overflow-y-auto custom-scrollbar space-y-6 bg-[#1a1a1b]">
+              <div className="p-8 flex-1 overflow-y-auto custom-scrollbar space-y-6 bg-surface">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('serviceName') || 'Nome do Serviço'}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('serviceName') || 'Nome do Serviço'}</label>
                   <input 
                     value={newService.name}
                     onChange={e => setNewService({ ...newService, name: e.target.value })}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all italic placeholder-[#818384]"
+                    className="w-full bg-surface border border-border rounded-sm px-4 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all placeholder-muted-foreground"
                     placeholder="Ex: Consultoria de Visto D7"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('serviceDescription') || 'Descrição'}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('serviceDescription') || 'Descrição'}</label>
                   <textarea 
                     value={newService.description}
                     onChange={e => setNewService({ ...newService, description: e.target.value })}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all h-32 resize-none italic placeholder-[#818384]"
+                    className="w-full bg-surface border border-border rounded-sm px-4 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all h-32 resize-none placeholder-muted-foreground"
                     placeholder="Descreva o que está incluído no serviço..."
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('price') || 'Preço'}</label>
+                    <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('price') || 'Preço'}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.currency}
                         onChange={e => setNewService({ ...newService, currency: e.target.value })}
-                        className="bg-[#1a1a1b] border border-[#343536] rounded-sm px-3 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] transition-all italic appearance-none"
+                        className="bg-surface border border-border rounded-sm px-3 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent transition-all appearance-none"
                       >
-                        <option value="Euro" className="bg-[#1a1a1b] text-white">Euro (€)</option>
-                        <option value="Dollar" className="bg-[#1a1a1b] text-white">Dollar ($)</option>
-                        <option value="Real" className="bg-[#1a1a1b] text-white">Real (R$)</option>
-                        <option value="Kwanza" className="bg-[#1a1a1b] text-white">Kwanza (AOA)</option>
+                        <option value="Euro" className="bg-surface text-foreground">Euro (€)</option>
+                        <option value="Dollar" className="bg-surface text-foreground">Dollar ($)</option>
+                        <option value="Real" className="bg-surface text-foreground">Real (R$)</option>
+                        <option value="Kwanza" className="bg-surface text-foreground">Kwanza (AOA)</option>
                       </select>
                       <input 
                         type="number"
                         value={newService.price}
                         onChange={e => setNewService({ ...newService, price: e.target.value })}
-                        className="flex-1 bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all italic placeholder-[#818384]"
+                        className="flex-1 bg-surface border border-border rounded-sm px-4 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all placeholder-muted-foreground"
                         placeholder="0.00"
                       />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('duration') || 'Duração'}</label>
+                    <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('duration') || 'Duração'}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.durationUnit}
                         onChange={e => setNewService({ ...newService, durationUnit: e.target.value })}
-                        className="bg-[#1a1a1b] border border-[#343536] rounded-sm px-3 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] transition-all italic appearance-none"
+                        className="bg-surface border border-border rounded-sm px-3 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent transition-all appearance-none"
                       >
-                        <option value="minutes" className="bg-[#1a1a1b] text-white">{t('minutes')}</option>
-                        <option value="hours" className="bg-[#1a1a1b] text-white">{t('hours')}</option>
-                        <option value="days" className="bg-[#1a1a1b] text-white">{t('days')}</option>
+                        <option value="minutes" className="bg-surface text-foreground">{t('minutes')}</option>
+                        <option value="hours" className="bg-surface text-foreground">{t('hours')}</option>
+                        <option value="days" className="bg-surface text-foreground">{t('days')}</option>
                       </select>
                       <input 
                         type="number"
                         value={newService.durationValue}
                         onChange={e => setNewService({ ...newService, durationValue: e.target.value })}
-                        className="flex-1 bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-4 text-[10px] text-white font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all italic placeholder-[#818384]"
+                        className="flex-1 bg-surface border border-border rounded-sm px-4 py-4 text-[10px] text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all placeholder-muted-foreground"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('availableDays') || 'Dias Disponíveis'}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('availableDays') || 'Dias Disponíveis'}</label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <label key={day} className="flex items-center gap-2 p-3 bg-[#272729] border border-[#343536] rounded-sm cursor-pointer hover:border-[#1d9bf0]/30 transition-all">
+                      <label key={day} className="flex items-center gap-2 p-3 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/30 transition-all">
                         <input 
                           type="checkbox" 
                           checked={newService.availableDays.includes(day)}
@@ -1041,21 +1041,21 @@ export function Dashboard() {
                               : newService.availableDays.filter(d => d !== day);
                             setNewService({ ...newService, availableDays: days });
                           }}
-                          className="w-4 h-4 rounded-sm border-[#343536] bg-[#1a1a1b] text-[#1d9bf0] focus:ring-[#1d9bf0] focus:ring-offset-0 focus:ring-offset-transparent"
+                          className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent focus:ring-offset-0 focus:ring-offset-transparent"
                         />
-                        <span className="text-[9px] font-black text-white uppercase tracking-widest italic">{t(day.toLowerCase()) || day}</span>
+                        <span className="text-[9px] font-semibold text-foreground">{t(day.toLowerCase()) || day}</span>
                       </label>
                     ))}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic mb-3 block">{t('availableHours') || 'Horários Disponíveis'}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('availableHours') || 'Horários Disponíveis'}</label>
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 custom-scrollbar">
                     {Array.from({ length: 24 }).map((_, i) => {
                       const hour = `${i.toString().padStart(2, '0')}:00`;
                       return (
-                        <label key={hour} className="flex items-center gap-2 p-2 bg-[#272729] border border-[#343536] rounded-sm cursor-pointer hover:border-[#1d9bf0]/30 transition-all">
+                        <label key={hour} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/30 transition-all">
                           <input 
                             type="checkbox" 
                             checked={newService.availableHours.includes(hour)}
@@ -1065,9 +1065,9 @@ export function Dashboard() {
                                 : newService.availableHours.filter(h => h !== hour);
                               setNewService({ ...newService, availableHours: hours });
                             }}
-                            className="w-4 h-4 rounded-sm border-[#343536] bg-[#1a1a1b] text-[#1d9bf0] focus:ring-[#1d9bf0] focus:ring-offset-0 focus:ring-offset-transparent"
+                            className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent focus:ring-offset-0 focus:ring-offset-transparent"
                           />
-                          <span className="text-[9px] font-bold text-white">{hour}</span>
+                          <span className="text-[9px] font-bold text-foreground">{hour}</span>
                         </label>
                       );
                     })}
@@ -1075,19 +1075,19 @@ export function Dashboard() {
                 </div>
               </div>
 
-              <div className="p-8 border-t border-[#343536] flex-none bg-[#1a1a1b] flex gap-4">
+              <div className="p-8 border-t border-border flex-none bg-surface flex gap-4">
                 <button 
                   onClick={() => setShowCreateService(false)}
-                  className="flex-1 py-4 bg-transparent border border-[#343536] hover:bg-white/5 text-[10px] font-black uppercase tracking-widest text-[#818384] hover:text-white rounded-sm transition-all italic"
+                  className="flex-1 py-4 bg-transparent border border-border hover:bg-foreground/5 text-[10px] font-semibold text-muted-foreground hover:text-foreground rounded-sm transition-all"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting}
-                  className="flex-[2] py-4 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 font-black text-[10px] uppercase tracking-widest rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50 shadow-sm italic"
+                  className="flex-[2] py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50 shadow-sm"
                 >
-                  {isSubmitting ? <Loader2 size={18} className="animate-spin text-white" /> : <PlusCircle size={18} className="text-white" />}
+                  {isSubmitting ? <Loader2 size={18} className="animate-spin text-accent-foreground" /> : <PlusCircle size={18} className="text-accent-foreground" />}
                   {t('createService')}
                 </button>
               </div>
@@ -1100,31 +1100,31 @@ export function Dashboard() {
         {showChat && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowChat(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-[#242526] border border-white/10 rounded-lg flex flex-col h-[80vh] overflow-hidden shadow-2xl">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-lg flex flex-col h-[80vh] overflow-hidden shadow-2xl">
               {/* Header */}
-              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-[#18191a]/30">
+              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface/30">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
                     <Shield size={24} className="text-white" />
                   </div>
                   <div>
-                    <h3 className="font-black text-white">{t('supportLabel')}</h3>
-                    <p className="text-[10px] text-blue-500 font-black uppercase tracking-widest">{t('administration')}</p>
+                    <h3 className="font-semibold text-foreground">{t('supportLabel')}</h3>
+                    <p className="text-[10px] text-blue-500 font-semibold">{t('administration')}</p>
                   </div>
                 </div>
-                <button onClick={() => setShowChat(false)} className="p-2 hover:bg-white/5 rounded-full transition-colors text-slate-500 hover:text-white">
+                <button onClick={() => setShowChat(false)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors text-slate-500 hover:text-foreground">
                   <XCircle size={28} />
                 </button>
               </div>
 
               {/* Chat Area */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-[#18191a]/10">
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-surface/10">
                 {loadingMessages ? (
                   <MessageSkeleton />
                 ) : messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-slate-500 space-y-4">
                     <MessageSquare size={64} className="opacity-10" />
-                    <p className="text-sm font-black uppercase tracking-widest opacity-50 italic">{t('startConversationWithAdmin')}</p>
+                    <p className="text-sm font-semibold opacity-50">{t('startConversationWithAdmin')}</p>
                   </div>
                 ) : (
                   messages.map((msg) => {
@@ -1133,10 +1133,10 @@ export function Dashboard() {
                       <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                         <div className={cn(
                           "max-w-[80%] p-4 rounded-lg space-y-2 relative",
-                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-[#3a3b3c] border border-white/5 rounded-tl-none px-5"
+                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-white/5 rounded-tl-none px-5"
                         )}>
                           {!isMe && (
-                            <p className="text-[9px] font-black text-blue-500 uppercase tracking-widest">
+                            <p className="text-[9px] font-semibold text-blue-500">
                               {t('teamLabel')}
                             </p>
                           )}
@@ -1146,7 +1146,7 @@ export function Dashboard() {
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}
-                          <p className={cn("text-[8px] uppercase tracking-widest font-black opacity-50", isMe ? "text-right" : "text-left")}>
+                          <p className={cn("text-[8px] font-semibold opacity-50", isMe ? "text-right" : "text-left")}>
                             {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
@@ -1158,7 +1158,7 @@ export function Dashboard() {
               </div>
 
               {/* Input Area */}
-              <div className="p-6 border-t border-white/10 bg-[#18191a]/30">
+              <div className="p-6 border-t border-white/10 bg-surface/30">
                 <div className="flex items-end gap-3">
                   <div className="flex-1 relative">
                     <textarea 
@@ -1170,11 +1170,11 @@ export function Dashboard() {
                           sendMessage();
                         }
                       }}
-                      className="w-full px-5 py-4 bg-[#3a3b3c] border border-white/10 rounded-2xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 shadow-inner placeholder:text-slate-500 placeholder:italic"
+                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 shadow-inner placeholder:text-slate-500 placeholder:italic"
                       rows={1}
                       placeholder={t('writeMessage')}
                     />
-                    <label className="absolute right-3 bottom-3 p-2 hover:bg-white/10 rounded-xl cursor-pointer transition-all active:scale-95">
+                    <label className="absolute right-3 bottom-3 p-2 hover:bg-foreground/10 rounded-xl cursor-pointer transition-all active:scale-95">
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
                       {uploadingImage ? <Loader2 className="animate-spin text-blue-500" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
                     </label>

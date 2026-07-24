@@ -455,13 +455,13 @@ export function SearchPage() {
       });
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white">
+    <div className="min-h-screen bg-background text-white">
       {/* Search Header */}
-      <div className="bg-[#0a0a0b] border-b border-[#343536] sticky top-12 z-40 shadow-sm">
+      <div className="bg-background border-b border-border sticky top-12 z-40 shadow-sm">
         <div className="max-w-5xl mx-auto px-4 py-8">
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 group">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384] group-focus-within:text-[#1d9bf0] transition-colors">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors">
                 <SearchIcon size={20} />
               </div>
               <input 
@@ -471,12 +471,12 @@ export function SearchPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
                 placeholder={t('searchPlaceholder')} 
-                className="w-full bg-[#1a1a1b] border border-[#343536] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:border-[#1d9bf0] rounded-sm py-4 pl-12 pr-12 text-[10px] font-black uppercase tracking-widest text-white placeholder-[#818384] outline-none transition-all shadow-inner italic"
+                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-[10px] font-semibold text-white placeholder-muted-foreground outline-none transition-all shadow-inner"
               />
               {query && (
                 <button 
                   onClick={() => setQuery('')} 
-                  className="absolute right-4 top-1/2 -translate-y-1/2 p-1 hover:bg-white/10 rounded-sm text-[#818384]"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 p-1 hover:bg-foreground/10 rounded-sm text-muted-foreground"
                 >
                   <X size={16} />
                 </button>
@@ -484,7 +484,7 @@ export function SearchPage() {
             </div>
             <button 
               onClick={() => handleSearch(query)}
-              className="bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black px-8 py-4 rounded-sm font-black text-[10px] uppercase tracking-widest hover:opacity-90 transition-all shadow-md active:scale-95 italic"
+              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all shadow-md active:scale-95"
             >
               {t('search')}
             </button>
@@ -497,10 +497,10 @@ export function SearchPage() {
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
                 className={cn(
-                  "px-5 py-2.5 rounded-sm text-[9px] font-black uppercase tracking-widest whitespace-nowrap transition-all border italic",
+                  "px-5 py-2.5 rounded-sm text-[9px] font-semibold whitespace-nowrap transition-all border",
                   activeCategory === cat.id 
-                    ? "bg-[#1d9bf0] border-[#1d9bf0] text-black shadow-sm" 
-                    : "bg-[#1a1a1b] border-[#343536] text-[#818384] hover:bg-[#272729] active:scale-95"
+                    ? "bg-accent border-accent text-accent-foreground shadow-sm" 
+                    : "bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95"
                 )}
               >
                 {cat.label}
@@ -509,15 +509,15 @@ export function SearchPage() {
           </div>
 
           {/* Sort & Time Filters */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 flex flex-col sm:flex-row gap-4 items-center justify-between shadow-md mt-4">
+          <div className="bg-surface border border-border rounded-sm p-4 flex flex-col sm:flex-row gap-4 items-center justify-between shadow-md mt-4">
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-[#272729] px-3 py-1.5 rounded-sm border border-[#343536]">
-                <Filter size={13} className="text-[#1d9bf0]" />
+              <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
+                <Filter size={13} className="text-accent" />
                 {t('filters') || 'Filtrar por:'}
               </span>
 
               {/* Sort By Filter */}
-              <div className="flex items-center gap-2 bg-[#1a1a1b] border border-[#343536] hover:border-gray-500 rounded-sm px-3 py-1.5">
+              <div className="flex items-center gap-2 bg-surface border border-border hover:border-gray-500 rounded-sm px-3 py-1.5">
                 <span className="text-gray-400 text-xs">{t('sortBy') || 'Ordenar:'}</span>
                 <select 
                   value={sortBy}
@@ -525,14 +525,14 @@ export function SearchPage() {
                   className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
                 >
                   {SORT_OPTIONS.map(opt => (
-                    <option key={opt.id} value={opt.id} className="bg-[#1a1a1b]">{opt.label}</option>
+                    <option key={opt.id} value={opt.id} className="bg-surface">{opt.label}</option>
                   ))}
                 </select>
               </div>
 
               {/* Time Filter */}
               {activeCategory === 'posts' && (
-                <div className="flex items-center gap-2 bg-[#1a1a1b] border border-[#343536] hover:border-gray-500 rounded-sm px-3 py-1.5">
+                <div className="flex items-center gap-2 bg-surface border border-border hover:border-gray-500 rounded-sm px-3 py-1.5">
                   <span className="text-gray-400 text-xs">{t('time') || 'Tempo:'}</span>
                   <select 
                     value={timeFilter}
@@ -540,7 +540,7 @@ export function SearchPage() {
                     className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
                   >
                     {TIME_OPTIONS.map(opt => (
-                      <option key={opt.id} value={opt.id} className="bg-[#1a1a1b]">{opt.label}</option>
+                      <option key={opt.id} value={opt.id} className="bg-surface">{opt.label}</option>
                     ))}
                   </select>
                 </div>
@@ -565,10 +565,10 @@ export function SearchPage() {
           >
             <button 
               onClick={() => setSelectedResult(null)}
-              className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors mb-6 group"
+              className="flex items-center gap-2 text-slate-400 hover:text-foreground transition-colors mb-6 group"
             >
               <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-              <span className="font-bold text-sm uppercase tracking-widest">{t('back')}</span>
+              <span className="font-bold text-sm">{t('back')}</span>
             </button>
 
             <FullResultView result={selectedResult} />
@@ -590,11 +590,11 @@ export function SearchPage() {
                       setSelectedResult(result);
                     }
                   }}
-                  className="block p-4 bg-[#242526] border border-white/5 rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer shadow-sm"
+                  className="block p-4 bg-surface-2 border border-white/5 rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer shadow-sm"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-[#3a3b3c] rounded-lg flex items-center justify-center overflow-hidden border border-white/10 shadow-inner">
+                      <div className="w-12 h-12 bg-border rounded-lg flex items-center justify-center overflow-hidden border border-white/10 shadow-inner">
                         {result.image ? (
                           <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
@@ -603,7 +603,7 @@ export function SearchPage() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded">
+                          <span className="text-[10px] font-semibold text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded">
                             {result.type === 'post' ? t('post') :
                              result.type === 'community' ? t('community') :
                              result.type === 'business' ? t('business') :
@@ -617,7 +617,7 @@ export function SearchPage() {
                         </h4>
                       </div>
                     </div>
-                    <ArrowRight size={18} className="text-slate-600 group-hover:text-white transition-all transform group-hover:translate-x-1" />
+                    <ArrowRight size={18} className="text-slate-600 group-hover:text-foreground transition-all transform group-hover:translate-x-1" />
                   </div>
                 </div>
               </motion.div>
@@ -625,7 +625,7 @@ export function SearchPage() {
           </div>
         ) : query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-[#242526] rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-white mb-2">
@@ -637,7 +637,7 @@ export function SearchPage() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-[#242526] rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-white mb-2">
@@ -667,7 +667,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="flex items-center gap-2 mr-2">
                   <button 
                     onClick={() => openBooking(result.data?.business_id, result.id)}
-                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-[10px] font-black uppercase tracking-widest hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/5"
+                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-[10px] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/5"
                   >
                     <Calendar size={14} className="shrink-0" />
                     <span className="hidden md:inline">{t('bookNow')}</span>
@@ -675,17 +675,17 @@ function FullResultView({ result }: { result: SearchResult }) {
                   </button>
                   <Link 
                     to={`/specialists/${result.data?.business_id}?tab=menu`}
-                    className="px-4 py-2 bg-white text-black border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/90 transition-all flex items-center justify-center gap-2"
+                    className="px-4 py-2 bg-white text-black border border-white/10 rounded-lg text-[10px] font-bold hover:bg-white/90 transition-all flex items-center justify-center gap-2"
                   >
-                    <Zap size={14} className="text-[#1d9bf0]" /> {t('viewServiceMenu') || 'Ver Menu de Serviços'}
+                    <Zap size={14} className="text-accent" /> {t('viewServiceMenu') || 'Ver Menu de Serviços'}
                   </Link>
                 </div>
 
-                <div className="text-[10px] uppercase tracking-widest font-bold text-[#1d9bf0]">
+                <div className="text-[10px] font-bold text-accent">
                   {result.data?.category || t('service')}
                 </div>
                 <div className="px-2 py-0.5 bg-black/40 backdrop-blur-md rounded text-[10px] font-bold flex items-center gap-1 border border-white/5">
-                  <Star size={10} className="fill-[#1d9bf0] text-[#1d9bf0]" /> 
+                  <Star size={10} className="fill-accent text-accent" /> 
                   {result.data?.business_profiles?.rating || '5.0'}
                 </div>
               </div>
@@ -704,12 +704,12 @@ function FullResultView({ result }: { result: SearchResult }) {
             <div className="flex flex-wrap items-center gap-8 pt-6 border-t border-white/5">
               <div className="flex items-center gap-2 text-slate-400">
                 <Clock size={18} className="text-blue-400" />
-                <span className="text-sm font-bold uppercase tracking-widest">{t('duration')}:</span>
+                <span className="text-sm font-bold">{t('duration')}:</span>
                 <span className="text-lg font-bold text-white">{result.data?.duration}</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-400 uppercase tracking-widest">{t('price')}:</span>
-                <span className="text-3xl font-black text-[#1d9bf0]">
+                <span className="text-sm font-bold text-slate-400">{t('price')}:</span>
+                <span className="text-3xl font-semibold text-accent">
                   {result.data?.currency === 'Euro' ? '€' : result.data?.currency === 'Kwanza' ? 'Kz' : '$'}
                   {result.data?.price}
                 </span>
@@ -721,18 +721,18 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'job':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-8 relative">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-[#1d9bf0]" />
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-accent" />
           
           <div className="flex justify-between items-start mb-8">
             <div className="flex gap-6">
-              <div className="w-20 h-20 rounded-2xl bg-[#272729] border border-[#343536] flex items-center justify-center">
-                <Briefcase size={40} className="text-[#1d9bf0]" />
+              <div className="w-20 h-20 rounded-2xl bg-surface-2 border border-border flex items-center justify-center">
+                <Briefcase size={40} className="text-accent" />
               </div>
               <div>
                 <h2 className="text-3xl font-bold text-white mb-2">{result.title}</h2>
                 <div className="flex flex-wrap gap-4 text-slate-400">
-                  <span className="flex items-center gap-1.5 text-[#1d9bf0] font-bold">
+                  <span className="flex items-center gap-1.5 text-accent font-bold">
                     <Globe size={18} />
                     {result.data?.company}
                   </span>
@@ -748,10 +748,10 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="space-y-8">
             <div>
               <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-                <div className="w-1.5 h-6 bg-[#1d9bf0] rounded-full" />
+                <div className="w-1.5 h-6 bg-accent rounded-full" />
                 {t('jobDescription')}
               </h3>
-              <div className="text-slate-300 leading-relaxed whitespace-pre-wrap text-lg font-serif italic tracking-wide bg-[#272729]/50 p-6 rounded-xl border border-[#343536]">
+              <div className="text-slate-300 leading-relaxed whitespace-pre-wrap text-lg font-serif tracking-wide bg-surface-2/50 p-6 rounded-xl border border-border">
                 {result.data?.description}
               </div>
             </div>
@@ -759,12 +759,12 @@ function FullResultView({ result }: { result: SearchResult }) {
             <div className="flex gap-4">
               <Link
                 to={result.link}
-                className="flex-1 bg-[#1d9bf0] text-black font-black py-4 rounded-xl hover:bg-emerald-400 transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-lg shadow-md"
+                className="flex-1 bg-accent text-accent-foreground font-semibold py-4 rounded-xl hover:bg-emerald-400 transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
               >
                 {t('apply') || 'Candidatar-se'}
                 <ArrowRight size={20} />
               </Link>
-              <button className="p-4 bg-[#272729] border border-[#343536] rounded-xl hover:bg-[#343536] transition-colors text-white">
+              <button className="p-4 bg-surface-2 border border-border rounded-xl hover:bg-border transition-colors text-white">
                 <Star size={24} />
               </button>
             </div>
@@ -774,7 +774,7 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'accommodation':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
           <div className="flex flex-col md:flex-row">
             <div className="w-full md:w-1/2 aspect-video md:aspect-auto relative bg-black">
               <img 
@@ -784,13 +784,13 @@ function FullResultView({ result }: { result: SearchResult }) {
                 referrerPolicy="no-referrer"
               />
               <div className="absolute top-4 left-4">
-                <span className="bg-blue-600 text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
+                <span className="bg-blue-600 text-black text-[10px] font-semibold px-3 py-1 rounded-full">
                   {result.data?.property_type}
                 </span>
               </div>
             </div>
             <div className="w-full md:w-1/2 p-8 flex flex-col">
-              <div className="flex items-center gap-2 text-blue-500 text-xs font-bold uppercase tracking-widest mb-4">
+              <div className="flex items-center gap-2 text-blue-500 text-xs font-bold mb-4">
                 <MapPin size={14} />
                 <span>{result.data?.location_city}, {result.data?.location_country}</span>
               </div>
@@ -798,16 +798,16 @@ function FullResultView({ result }: { result: SearchResult }) {
               <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">{result.title}</h2>
               
               <div className="flex items-baseline gap-2 mb-8">
-                <span className="text-4xl font-black text-white">{result.data?.currency} {result.data?.price}</span>
+                <span className="text-4xl font-semibold text-white">{result.data?.currency} {result.data?.price}</span>
                 <span className="text-slate-500">/ {t('month')}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4 mb-8">
-                <div className="p-4 bg-[#272729] rounded-xl border border-[#343536] flex flex-col items-center text-center">
+                <div className="p-4 bg-surface-2 rounded-xl border border-border flex flex-col items-center text-center">
                   <Bed className="text-blue-500 mb-2" size={24} />
                   <span className="text-sm font-bold text-white">{result.data?.rooms} {t('rooms')}</span>
                 </div>
-                <div className="p-4 bg-[#272729] rounded-xl border border-[#343536] flex flex-col items-center text-center">
+                <div className="p-4 bg-surface-2 rounded-xl border border-border flex flex-col items-center text-center">
                   <Bath className="text-blue-500 mb-2" size={24} />
                   <span className="text-sm font-bold text-white">{result.data?.bathrooms} {t('bathrooms')}</span>
                 </div>
@@ -817,9 +817,9 @@ function FullResultView({ result }: { result: SearchResult }) {
                 {result.data?.description}
               </p>
 
-              <div className="mt-auto pt-6 border-t border-[#343536] flex items-center justify-between">
+              <div className="mt-auto pt-6 border-t border-border flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full border border-[#343536] overflow-hidden">
+                  <div className="w-10 h-10 rounded-full border border-border overflow-hidden">
                     <Avatar 
                       src={result.data?.profiles?.avatar_url} 
                       className="w-full h-full"
@@ -829,7 +829,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 </div>
                 <Link 
                   to={result.link}
-                  className="px-6 py-3 bg-blue-600 text-black font-black rounded-xl hover:bg-blue-700 transition-all text-xs uppercase tracking-widest"
+                  className="px-6 py-3 bg-blue-600 text-black font-semibold rounded-xl hover:bg-blue-700 transition-all text-xs"
                 >
                   {t('viewDetails')}
                 </Link>
@@ -841,16 +841,16 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'scholarship':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-8 relative">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-[#1d9bf0]" />
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8 relative">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-accent" />
           
           <div className="flex gap-6 mb-8">
-            <div className="w-20 h-20 rounded-2xl bg-[#272729] border border-[#343536] flex items-center justify-center">
-              <GraduationCap size={40} className="text-[#1d9bf0]" />
+            <div className="w-20 h-20 rounded-2xl bg-surface-2 border border-border flex items-center justify-center">
+              <GraduationCap size={40} className="text-accent" />
             </div>
             <div>
               <h2 className="text-3xl font-bold text-white mb-2">{result.title}</h2>
-              <div className="flex items-center gap-2 text-[#1d9bf0] font-bold">
+              <div className="flex items-center gap-2 text-accent font-bold">
                 <Building2 size={18} />
                 <span>{result.data?.institution}</span>
               </div>
@@ -860,34 +860,34 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
             <div className="space-y-6">
               <div>
-                <h3 className="text-sm font-black uppercase tracking-widest text-slate-500 mb-3">{t('description')}</h3>
+                <h3 className="text-sm font-semibold text-slate-500 mb-3">{t('description')}</h3>
                 <p className="text-slate-300 leading-relaxed">{result.data?.description}</p>
               </div>
               <div>
-                <h3 className="text-sm font-black uppercase tracking-widest text-slate-500 mb-3">{t('requirements')}</h3>
-                <div className="p-4 bg-[#272729] rounded-xl border border-[#343536] text-slate-300 text-sm">
+                <h3 className="text-sm font-semibold text-slate-500 mb-3">{t('requirements')}</h3>
+                <div className="p-4 bg-surface-2 rounded-xl border border-border text-slate-300 text-sm">
                   {result.data?.requirements}
                 </div>
               </div>
             </div>
             <div className="space-y-6">
-              <div className="p-6 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-2xl">
-                <h3 className="text-sm font-black uppercase tracking-widest text-[#1d9bf0] mb-4">Benefícios</h3>
+              <div className="p-6 bg-accent/5 border border-accent/10 rounded-2xl">
+                <h3 className="text-sm font-semibold text-accent mb-4">Benefícios</h3>
                 <ul className="space-y-2">
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-[#1d9bf0]" /> Cobertura total de propinas
+                    <CheckCircle2 size={16} className="text-accent" /> Cobertura total de propinas
                   </li>
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-[#1d9bf0]" /> Subsídio de alojamento
+                    <CheckCircle2 size={16} className="text-accent" /> Subsídio de alojamento
                   </li>
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-[#1d9bf0]" /> Seguro de saúde incluído
+                    <CheckCircle2 size={16} className="text-accent" /> Seguro de saúde incluído
                   </li>
                 </ul>
               </div>
               <Link 
                 to={result.link}
-                className="w-full py-4 bg-[#1d9bf0] text-black font-black uppercase tracking-widest rounded-xl hover:bg-[#1d9bf0] transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
+                className="w-full py-4 bg-accent text-accent-foreground font-semibold rounded-xl hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
               >
                 Candidatar-se Agora <ArrowRight size={20} />
               </Link>
@@ -898,11 +898,11 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'community':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden">
-          <div className="h-32 bg-[#1d9bf0] relative">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden">
+          <div className="h-32 bg-accent relative">
             <div className="absolute -bottom-12 left-8">
-              <div className="w-24 h-24 rounded-2xl bg-[#1A1A1B] p-1 border-4 border-[#1A1A1B] overflow-hidden">
-                <div className="w-full h-full bg-[#272729] rounded-xl flex items-center justify-center">
+              <div className="w-24 h-24 rounded-2xl bg-surface p-1 border-4 border-surface overflow-hidden">
+                <div className="w-full h-full bg-surface-2 rounded-xl flex items-center justify-center">
                   {result.image ? (
                     <img src={result.image} alt="" className="w-full h-full object-cover" />
                   ) : (
@@ -927,7 +927,7 @@ function FullResultView({ result }: { result: SearchResult }) {
               </div>
               <Link 
                 to={result.link}
-                className="px-8 py-3 bg-white text-black font-black rounded-full hover:bg-slate-200 transition-all uppercase tracking-widest text-sm"
+                className="px-8 py-3 bg-white text-black font-semibold rounded-full hover:bg-slate-200 transition-all text-sm"
               >
                 Aderir à Comunidade
               </Link>
@@ -941,9 +941,9 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'profile':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8">
           <div className="flex flex-col md:flex-row gap-8 items-start">
-            <div className="w-32 h-32 rounded-full border-4 border-[#343536] overflow-hidden shrink-0">
+            <div className="w-32 h-32 rounded-full border-4 border-border overflow-hidden shrink-0">
               <Avatar 
                 src={result.image} 
                 className="w-full h-full"
@@ -953,18 +953,18 @@ function FullResultView({ result }: { result: SearchResult }) {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
                   <h2 className="text-3xl font-bold text-white mb-1">{result.title}</h2>
-                  <p className="text-[#1d9bf0] font-bold">@{result.data?.username}</p>
+                  <p className="text-accent font-bold">@{result.data?.username}</p>
                 </div>
                 <div className="flex gap-3">
                   <Link 
                     to={result.link}
-                    className="px-6 py-2 bg-blue-500 text-black font-black rounded-full hover:bg-blue-600 transition-all text-sm uppercase tracking-widest"
+                    className="px-6 py-2 bg-blue-500 text-black font-semibold rounded-full hover:bg-blue-600 transition-all text-sm"
                   >
                     Seguir
                   </Link>
                   <Link 
                     to={result.link}
-                    className="px-6 py-2 bg-[#272729] text-white font-black rounded-full hover:bg-[#343536] transition-all text-sm uppercase tracking-widest border border-[#343536]"
+                    className="px-6 py-2 bg-surface-2 text-white font-semibold rounded-full hover:bg-border transition-all text-sm border border-border"
                   >
                     Mensagem
                   </Link>
@@ -973,16 +973,16 @@ function FullResultView({ result }: { result: SearchResult }) {
               
               <div className="flex gap-8 mb-8">
                 <div className="text-center">
-                  <p className="text-xl font-black text-white">0</p>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Seguidores</p>
+                  <p className="text-xl font-semibold text-white">0</p>
+                  <p className="text-[10px] font-bold text-slate-500">Seguidores</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xl font-black text-white">0</p>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Seguindo</p>
+                  <p className="text-xl font-semibold text-white">0</p>
+                  <p className="text-[10px] font-bold text-slate-500">Seguindo</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xl font-black text-white">0</p>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Posts</p>
+                  <p className="text-xl font-semibold text-white">0</p>
+                  <p className="text-[10px] font-bold text-slate-500">Posts</p>
                 </div>
               </div>
 
@@ -997,9 +997,9 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'post':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-6">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full border border-[#343536] overflow-hidden">
+            <div className="w-10 h-10 rounded-full border border-border overflow-hidden">
               <Avatar 
                 src={result.image} 
                 className="w-full h-full"
@@ -1007,7 +1007,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <h4 className="font-bold text-white">{result.subtitle}</h4>
-              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{t('recentlyPublished')}</p>
+              <p className="text-[10px] text-slate-500 font-bold">{t('recentlyPublished')}</p>
             </div>
           </div>
           
@@ -1016,12 +1016,12 @@ function FullResultView({ result }: { result: SearchResult }) {
           </div>
 
           {result.image && (
-            <div className="rounded-xl overflow-hidden border border-[#343536] mb-6">
+            <div className="rounded-xl overflow-hidden border border-border mb-6">
               <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             </div>
           )}
 
-          <div className="flex items-center gap-4 pt-6 border-t border-[#343536]">
+          <div className="flex items-center gap-4 pt-6 border-t border-border">
             <Link to={result.link} className="text-blue-500 font-bold text-sm hover:underline flex items-center gap-1">
               {t('viewFullDiscussion')} <ArrowRight size={16} />
             </Link>
@@ -1031,9 +1031,9 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'business':
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8">
           <div className="flex items-center gap-6 mb-8">
-            <div className="w-24 h-24 bg-[#272729] rounded-2xl flex items-center justify-center border border-[#343536] overflow-hidden">
+            <div className="w-24 h-24 bg-surface-2 rounded-2xl flex items-center justify-center border border-border overflow-hidden">
               {result.image ? (
                 <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
               ) : (
@@ -1042,7 +1042,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] bg-[#D4AF37]/10 px-2 py-1 rounded">
+                <span className="text-[10px] font-semibold text-[#D4AF37] bg-[#D4AF37]/10 px-2 py-1 rounded">
                   {t('business')}
                 </span>
                 <span className="text-[10px] text-slate-500 font-bold">• {result.subtitle}</span>
@@ -1054,13 +1054,13 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="flex gap-4">
             <Link
               to={`${result.link}?tab=menu`}
-              className="px-8 py-3 bg-[#1d9bf0] text-black font-black rounded-full hover:bg-[#1d9bf0] transition-all uppercase tracking-widest text-sm flex items-center gap-2"
+              className="px-8 py-3 bg-accent text-accent-foreground font-semibold rounded-full hover:bg-accent transition-all text-sm flex items-center gap-2"
             >
               <Zap size={18} /> {t('viewServiceMenu')}
             </Link>
             <Link
               to={result.link}
-              className="px-8 py-3 bg-white/5 border border-white/10 text-white font-bold rounded-full hover:bg-white/10 transition-all uppercase tracking-widest text-sm"
+              className="px-8 py-3 bg-white/5 border border-white/10 text-white font-bold rounded-full hover:bg-foreground/10 transition-all text-sm"
             >
               {t('viewProfile')}
             </Link>
@@ -1070,9 +1070,9 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     default:
       return (
-        <div className="bg-[#1A1A1B] border border-[#343536] rounded-xl overflow-hidden p-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8">
           <div className="flex items-center gap-6 mb-8">
-            <div className="w-24 h-24 bg-[#272729] rounded-2xl flex items-center justify-center border border-[#343536] overflow-hidden">
+            <div className="w-24 h-24 bg-surface-2 rounded-2xl flex items-center justify-center border border-border overflow-hidden">
               {result.image ? (
                 <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
               ) : (
@@ -1081,7 +1081,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-2 py-1 rounded">
+                <span className="text-[10px] font-semibold text-blue-500 bg-blue-500/10 px-2 py-1 rounded">
                   {result.type}
                 </span>
                 <span className="text-[10px] text-slate-500 font-bold">• {result.subtitle}</span>
@@ -1093,7 +1093,7 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="flex gap-4">
             <Link
               to={result.link}
-              className="px-8 py-3 bg-blue-500 text-black font-black rounded-full hover:bg-blue-600 transition-all uppercase tracking-widest text-sm"
+              className="px-8 py-3 bg-blue-500 text-black font-semibold rounded-full hover:bg-blue-600 transition-all text-sm"
             >
               {t('viewFullPage')}
             </Link>
@@ -1107,12 +1107,12 @@ function ResultIcon({ type }: { type: string }) {
   switch (type) {
     case 'post': return <FileText size={20} className="text-slate-400" />;
     case 'community': return <Users size={20} className="text-blue-500" />;
-    case 'profile': return <User size={20} className="text-[#1d9bf0]" />;
+    case 'profile': return <User size={20} className="text-accent" />;
     case 'business': return <Briefcase size={20} className="text-amber-500" />;
-    case 'service': return <Briefcase size={20} className="text-[#1d9bf0]" />;
+    case 'service': return <Briefcase size={20} className="text-accent" />;
     case 'accommodation': return <Home size={20} className="text-rose-500" />;
-    case 'scholarship': return <GraduationCap size={20} className="text-[#1d9bf0]" />;
-    case 'job': return <Briefcase size={20} className="text-[#1d9bf0]" />;
+    case 'scholarship': return <GraduationCap size={20} className="text-accent" />;
+    case 'job': return <Briefcase size={20} className="text-accent" />;
     case 'country': return <Globe size={20} className="text-blue-400" />;
     default: return <SearchIcon size={20} className="text-slate-400" />;
   }

@@ -22,7 +22,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <h1 className="text-2xl font-bold text-white mb-4">Something went wrong.</h1>
             <button 
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-[#1d9bf0] text-black rounded-md hover:bg-emerald-700 transition-colors"
+              className="px-4 py-2 bg-accent text-accent-foreground rounded-md hover:bg-emerald-700 transition-colors"
             >
               Reload Page
             </button>

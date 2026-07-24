@@ -419,11 +419,11 @@ export function QuizzesPage() {
     const progress = ((currentQuestionIndex + 1) / activeQuiz.questions.length) * 100;
 
     return (
-      <div className="min-h-screen bg-[#0a0a0b] text-white p-4 md:p-8 flex flex-col items-center">
+      <div className="min-h-screen bg-background text-white p-4 md:p-8 flex flex-col items-center">
         <div className="w-full max-w-4xl bg-black border border-white/5 rounded-xl overflow-hidden">
           {/* Header */}
           <div className="p-6 flex items-center justify-between border-b border-white/5">
-            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-[10px] font-bold text-white uppercase tracking-widest">
+            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-[10px] font-bold text-white">
               Questão {currentQuestionIndex + 1} de {activeQuiz.questions.length}
             </div>
             <div className="flex items-center gap-4">
@@ -461,14 +461,14 @@ export function QuizzesPage() {
                     "w-full p-5 rounded-xl border transition-all flex items-center gap-4 group text-left",
                     answers[currentQuestionIndex] === option.id
                       ? "bg-white/10 border-white/20"
-                      : "bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10"
+                      : "bg-white/5 border-white/10 hover:border-white/20 hover:bg-foreground/10"
                   )}
                 >
                   <div className={cn(
                     "w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition-colors",
                     answers[currentQuestion.id] === option.id
                       ? "bg-white text-black"
-                      : "bg-white/10 text-muted-foreground group-hover:bg-white/20"
+                      : "bg-white/10 text-muted-foreground group-hover:bg-foreground/20"
                   )}>
                     {option.letter}
                   </div>
@@ -483,7 +483,7 @@ export function QuizzesPage() {
             <button
               onClick={handlePrevious}
               disabled={currentQuestionIndex === 0}
-              className="flex items-center gap-2 px-6 py-3 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed rounded-md font-bold text-sm transition-all"
+              className="flex items-center gap-2 px-6 py-3 bg-white/5 hover:bg-foreground/10 disabled:opacity-30 disabled:cursor-not-allowed rounded-md font-bold text-sm transition-all"
             >
               <ArrowLeft size={18} /> Anterior
             </button>
@@ -519,7 +519,7 @@ export function QuizzesPage() {
     const correctCount = getCorrectCount();
 
     return (
-      <div className="min-h-screen bg-[#0a0a0b] text-white p-4 md:p-8 flex flex-col items-center overflow-y-auto custom-scrollbar">
+      <div className="min-h-screen bg-background text-white p-4 md:p-8 flex flex-col items-center overflow-y-auto custom-scrollbar">
         <div className="w-full max-w-4xl space-y-8">
           <div className="bg-black border border-white/5 rounded-xl overflow-hidden p-12 text-center">
             <div className="w-24 h-24 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-white/20">
@@ -529,21 +529,21 @@ export function QuizzesPage() {
             <p className="text-muted-foreground mb-12">Parabéns por testar os seus conhecimentos</p>
 
             <div className="bg-black/40 rounded-2xl p-10 border border-white/5 mb-12 max-w-md mx-auto">
-              <div className="text-7xl font-black mb-4 text-white">
+              <div className="text-7xl font-semibold mb-4 text-white">
                 {score}%
               </div>
               <p className="text-lg font-medium text-slate-300 mb-6">{correctCount} de {activeQuiz.questions.length} questões corretas</p>
-              <div className="flex items-center justify-center gap-2 text-white font-bold uppercase tracking-widest text-xs">
+              <div className="flex items-center justify-center gap-2 text-white font-bold text-xs">
                 <Brain size={16} /> Continue a praticar!
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground mb-8 italic">A aguardar publicidade...</p>
+            <p className="text-xs text-muted-foreground mb-8">A aguardar publicidade...</p>
 
             <div className="flex flex-col md:flex-row items-center justify-center gap-4">
               <button 
                 onClick={handleBackToList}
-                className="w-full md:w-auto px-10 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-md font-bold text-sm transition-all flex items-center justify-center gap-2"
+                className="w-full md:w-auto px-10 py-4 bg-white/5 hover:bg-foreground/10 border border-white/10 rounded-md font-bold text-sm transition-all flex items-center justify-center gap-2"
               >
                 <ArrowLeft size={18} /> Voltar aos Quizzes
               </button>
@@ -588,7 +588,7 @@ export function QuizzesPage() {
                           </p>
                         )}
                       </div>
-                      <p className="text-xs text-white/60 italic leading-relaxed">
+                      <p className="text-xs text-white/60 leading-relaxed">
                         {q.explanation}
                       </p>
                     </div>
@@ -617,19 +617,19 @@ export function QuizzesPage() {
   }
 
   return (
-    <div className="p-4 md:p-10 pb-24 bg-[#0a0a0b] min-h-screen text-white overflow-y-auto custom-scrollbar">
+    <div className="p-4 md:p-10 pb-24 bg-background min-h-screen text-white overflow-y-auto custom-scrollbar">
       {/* Header Panel */}
       <div className="max-w-7xl mx-auto mb-12">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-[#343536]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-border">
           <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center border border-[#1d9bf0]/20">
-              <Brain size={32} className="text-[#1d9bf0]" />
+            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+              <Brain size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">
+              <h1 className="text-[15px] font-semibold text-white mb-2">
                 Quizzes sobre Emigração
               </h1>
-              <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed">
+              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
                 {filteredQuizzes.length} quizzes disponíveis • Teste os seus conhecimentos sobre vistos e processos!
               </p>
             </div>
@@ -638,30 +638,30 @@ export function QuizzesPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-[#272729] p-3 rounded-sm border border-[#343536] max-w-2xl shadow-sm mb-12">
+      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl shadow-sm mb-12">
         <div className="relative group">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-[#818384] group-focus-within:text-[#1d9bf0] transition-colors" size={20} />
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
           <input 
             type="text" 
             placeholder="Procurar quizzes por título ou descrição..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-14 pr-6 py-5 bg-[#1a1a1b] border border-[#343536] rounded-sm text-white focus:outline-none focus:ring-1 focus:ring-[#1d9bf0]/50 focus:border-[#1d9bf0]/50 transition-all placeholder:text-[#818384] font-medium shadow-inner uppercase text-[10px] tracking-widest font-black italic"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-white focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-[10px] font-semibold"
           />
         </div>
       </div>
 
       {/* Main filters inside a nice card */}
-      <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 mb-10 shadow-xl shadow-black/20">
+      <div className="bg-surface border border-border rounded-sm p-8 mb-10 shadow-xl shadow-black/20">
         {/* Categories */}
         <div className="relative z-10">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-200">Categoria</h3>
+            <h3 className="text-sm font-bold text-slate-200">Categoria</h3>
             <button 
               onClick={() => setSelectedCategory('Todos')}
               className={cn(
                 "px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2",
-                selectedCategory === 'Todos' ? "bg-white text-black" : "bg-white/5 text-slate-400 hover:bg-white/10"
+                selectedCategory === 'Todos' ? "bg-white text-black" : "bg-white/5 text-slate-400 hover:bg-foreground/10"
               )}
             >
               Todos
@@ -676,7 +676,7 @@ export function QuizzesPage() {
                   "px-4 py-3 rounded-xl border text-xs font-bold transition-all truncate",
                   selectedCategory === cat 
                     ? "bg-white/10 border-white/20 text-white" 
-                    : "bg-black/40 border-white/5 text-slate-400 hover:border-white/10 hover:bg-white/5"
+                    : "bg-black/40 border-white/5 text-slate-400 hover:border-white/10 hover:bg-foreground/5"
                 )}
               >
                 {cat}
@@ -687,7 +687,7 @@ export function QuizzesPage() {
 
         {/* Difficulty */}
         <div className="mt-10 relative z-10">
-          <h3 className="text-sm font-bold uppercase tracking-widest text-slate-200 mb-6">Dificuldade</h3>
+          <h3 className="text-sm font-bold text-slate-200 mb-6">Dificuldade</h3>
           <div className="flex flex-wrap gap-4">
             {['Todas', 'Fácil', 'Médio', 'Difícil'].map(diff => (
               <button
@@ -697,7 +697,7 @@ export function QuizzesPage() {
                   "px-8 py-3 rounded-xl border text-sm font-bold transition-all min-w-[120px]",
                   selectedDifficulty === diff 
                     ? "bg-white text-black border-white" 
-                    : "bg-black/40 border-white/5 text-slate-400 hover:border-white/10 hover:bg-white/5"
+                    : "bg-black/40 border-white/5 text-slate-400 hover:border-white/10 hover:bg-foreground/5"
                 )}
               >
                 {diff}
@@ -722,7 +722,7 @@ export function QuizzesPage() {
                 <FileText size={24} className="text-white" />
               </div>
               <div className={cn(
-                "px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest",
+                "px-3 py-1 rounded-md text-[10px] font-bold",
                 quiz.difficulty === 'Fácil' ? "bg-white/10 text-white border border-white/20" :
                 quiz.difficulty === 'Médio' ? "bg-white/10 text-white border border-white/20" :
                 "bg-white/10 text-white border border-white/20"
@@ -731,14 +731,14 @@ export function QuizzesPage() {
               </div>
             </div>
 
-            <h3 className="text-xl font-bold mb-3 group-hover:text-white transition-colors">{quiz.title}</h3>
+            <h3 className="text-xl font-bold mb-3 group-hover:text-foreground transition-colors">{quiz.title}</h3>
             <p className="text-slate-400 text-sm mb-8 line-clamp-2 leading-relaxed">{quiz.description}</p>
             
             <div className="flex items-center gap-6 mb-8 mt-auto">
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-bold uppercase tracking-widest">
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-bold">
                 <Brain size={16} /> {quiz.questions.length} questões
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-bold uppercase tracking-widest">
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-bold">
                 <Timer size={16} /> {quiz.timeLimit} min
               </div>
             </div>
@@ -754,7 +754,7 @@ export function QuizzesPage() {
       </div>
 
       {/* Floating Help Button */}
-      <button className="fixed bottom-6 right-6 w-12 h-12 bg-white/5 backdrop-blur-md border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all z-40">
+      <button className="fixed bottom-6 right-6 w-12 h-12 bg-white/5 backdrop-blur-md border border-white/10 rounded-full flex items-center justify-center text-slate-400 hover:text-foreground hover:bg-foreground/10 transition-all z-40">
         <HelpCircle size={24} />
       </button>
     </div>

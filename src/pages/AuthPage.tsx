@@ -167,14 +167,14 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-[#d7dadc] flex flex-col justify-between font-sans relative overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between font-sans relative overflow-hidden">
       {/* Top Header / Language Switcher */}
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white rounded-sm border border-[#343536] flex items-center justify-center p-1.5 shadow-md">
+          <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5 shadow-md">
             <img src={logoImg} alt="Logo" className="w-full h-full object-contain" />
           </div>
-          <span className="font-black italic tracking-widest text-lg uppercase text-white hidden sm:inline">
+          <span className="font-semibold text-lg text-foreground hidden sm:inline">
             IMMIGRATION7
           </span>
         </Link>
@@ -183,9 +183,9 @@ export function AuthPage() {
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1b] hover:bg-[#272729] rounded-sm border border-[#343536] transition-colors text-xs font-black text-white uppercase tracking-widest italic shadow-lg"
+            className="flex items-center gap-2 px-4 py-2 bg-surface hover:bg-surface-2 rounded-sm border border-border transition-colors text-xs font-semibold text-foreground shadow-lg"
           >
-            <Globe size={15} className="text-[#1d9bf0]" />
+            <Globe size={15} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
           </button>
 
@@ -195,7 +195,7 @@ export function AuthPage() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-44 bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden z-50 p-1"
+                className="absolute right-0 mt-2 w-44 bg-surface border border-border rounded-sm shadow-2xl overflow-hidden z-50 p-1"
               >
                 {languages.map((lang) => (
                   <button
@@ -205,13 +205,13 @@ export function AuthPage() {
                       setShowLangMenu(false);
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-2.5 text-xs font-black uppercase tracking-widest italic rounded-sm transition-colors",
-                      language === lang.code ? "text-[#1d9bf0] bg-[#1d9bf0]/10 border border-[#1d9bf0]/20" : "text-[#818384] hover:bg-[#272729] hover:text-white"
+                      "w-full flex items-center gap-3 px-4 py-2.5 text-xs font-semibold rounded-sm transition-colors",
+                      language === lang.code ? "text-accent bg-accent/10 border border-accent/20" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >
                     <span className="text-base">{lang.flag}</span>
-                    <span className="tracking-widest uppercase">{lang.label}</span>
-                    {language === lang.code && <CheckCircle2 size={13} className="ml-auto text-[#1d9bf0]" />}
+                    <span className="">{lang.label}</span>
+                    {language === lang.code && <CheckCircle2 size={13} className="ml-auto text-accent" />}
                   </button>
                 ))}
               </motion.div>
@@ -225,11 +225,11 @@ export function AuthPage() {
         
         {/* Left Form & CTA Column */}
         <div className="flex flex-col justify-center max-w-md w-full mx-auto lg:mx-0">
-          <h1 className="text-xl sm:text-2xl font-black italic uppercase tracking-widest text-white mb-2">
+          <h1 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
             {language === 'pt' ? 'Acontecendo agora.' : language === 'fr' ? 'Ça se passe maintenant.' : 'Happening now.'}
           </h1>
 
-          <h2 className="text-xs sm:text-sm font-black uppercase tracking-widest text-[#818384] italic mb-6">
+          <h2 className="text-xs sm:text-sm font-semibold text-muted-foreground mb-6">
             {isForgotPassword 
               ? t('resetPassword') 
               : isLogin 
@@ -243,11 +243,11 @@ export function AuthPage() {
                 key="reset-success"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-[#1a1a1b] p-6 rounded-sm border border-[#343536] text-center"
+                className="bg-surface p-6 rounded-sm border border-border text-center"
               >
-                <CheckCircle2 size={44} className="text-[#1d9bf0] mx-auto mb-4" />
-                <h3 className="text-lg font-black italic uppercase tracking-widest mb-2 text-white">{t('checkEmailConfirmationTitle')}</h3>
-                <p className="text-[#818384] text-xs font-black uppercase tracking-widest italic mb-6 leading-relaxed">
+                <CheckCircle2 size={44} className="text-accent mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2 text-foreground">{t('checkEmailConfirmationTitle')}</h3>
+                <p className="text-muted-foreground text-xs font-semibold mb-6 leading-relaxed">
                   {t('resetEmailSent')}
                 </p>
                 <button 
@@ -256,7 +256,7 @@ export function AuthPage() {
                     setIsForgotPassword(false);
                     setIsLogin(true);
                   }}
-                  className="w-full py-3.5 bg-[#1d9bf0] text-black font-black rounded-sm hover:bg-[#1a8cd8] transition-colors text-xs uppercase tracking-widest italic"
+                  className="w-full py-3.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent-hover transition-colors text-xs"
                 >
                   {t('backToLogin')}
                 </button>
@@ -266,11 +266,11 @@ export function AuthPage() {
                 key="success"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-[#1a1a1b] p-6 rounded-sm border border-[#343536] text-center"
+                className="bg-surface p-6 rounded-sm border border-border text-center"
               >
-                <Mail size={44} className="text-[#1d9bf0] mx-auto mb-4" />
-                <h3 className="text-lg font-black italic uppercase tracking-widest mb-2 text-white">{t('checkEmailConfirmationTitle')}</h3>
-                <p className="text-[#818384] text-xs font-black uppercase tracking-widest italic mb-6 leading-relaxed">
+                <Mail size={44} className="text-accent mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2 text-foreground">{t('checkEmailConfirmationTitle')}</h3>
+                <p className="text-muted-foreground text-xs font-semibold mb-6 leading-relaxed">
                   {t('checkEmailConfirmation')}
                 </p>
                 <button 
@@ -278,7 +278,7 @@ export function AuthPage() {
                     setSignUpSuccess(false);
                     setIsLogin(true);
                   }}
-                  className="w-full py-3.5 bg-[#1d9bf0] text-black font-black rounded-sm hover:bg-[#1a8cd8] transition-colors text-xs uppercase tracking-widest italic"
+                  className="w-full py-3.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent-hover transition-colors text-xs"
                 >
                   {t('backToLogin')}
                 </button>
@@ -293,7 +293,7 @@ export function AuthPage() {
                     <button
                       type="button"
                       onClick={handleGoogleLogin}
-                      className="w-full py-3.5 px-4 bg-white hover:bg-slate-100 text-black font-black rounded-sm border border-[#343536] transition-all flex items-center justify-center gap-3 text-xs uppercase tracking-widest italic shadow-md active:scale-[0.99]"
+                      className="w-full py-3.5 px-4 bg-white hover:bg-slate-100 text-black font-semibold rounded-sm border border-border transition-all flex items-center justify-center gap-3 text-xs shadow-md active:scale-[0.99]"
                     >
                       <svg className="w-5 h-5" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -308,18 +308,18 @@ export function AuthPage() {
 
                     {/* Divider */}
                     <div className="flex items-center gap-4 my-4">
-                      <div className="flex-1 h-[1px] bg-[#343536]" />
-                      <span className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">
+                      <div className="flex-1 h-[1px] bg-border" />
+                      <span className="text-[10px] text-muted-foreground font-semibold">
                         {language === 'pt' ? 'ou' : language === 'fr' ? 'ou' : 'or'}
                       </span>
-                      <div className="flex-1 h-[1px] bg-[#343536]" />
+                      <div className="flex-1 h-[1px] bg-border" />
                     </div>
                   </div>
                 )}
 
                 {/* Info / Notice Banner */}
                 {error && (
-                  <div className="p-3 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm text-[#1d9bf0] text-xs font-black uppercase tracking-widest italic flex items-center gap-2">
+                  <div className="p-3 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold flex items-center gap-2">
                     <Info size={16} className="shrink-0" />
                     <span>{error}</span>
                   </div>
@@ -334,14 +334,14 @@ export function AuthPage() {
                       {/* Avatar Upload */}
                       <div className="flex items-center gap-4 py-2">
                         <div className="relative group">
-                          <div className="w-16 h-16 bg-[#1a1a1b] rounded-sm border border-[#343536] overflow-hidden flex items-center justify-center">
+                          <div className="w-16 h-16 bg-surface rounded-sm border border-border overflow-hidden flex items-center justify-center">
                             {(avatarPreview || formData.avatar_url) ? (
                               <img src={avatarPreview || formData.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
-                              <User size={26} className="text-[#818384]" />
+                              <User size={26} className="text-muted-foreground" />
                             )}
                           </div>
-                          <label className="absolute bottom-0 right-0 p-1.5 bg-[#1d9bf0] rounded-sm cursor-pointer hover:bg-[#1a8cd8] transition-colors shadow-lg">
+                          <label className="absolute bottom-0 right-0 p-1.5 bg-accent rounded-sm cursor-pointer hover:bg-accent-hover transition-colors shadow-lg">
                             <Camera size={12} className="text-black" />
                             <input 
                               type="file" 
@@ -358,18 +358,18 @@ export function AuthPage() {
                             />
                           </label>
                         </div>
-                        <span className="text-xs font-black text-[#818384] uppercase tracking-widest italic">{t('uploadAvatar')}</span>
+                        <span className="text-xs font-semibold text-muted-foreground">{t('uploadAvatar')}</span>
                       </div>
 
                       {/* Name input */}
-                      <div className="relative rounded-sm bg-[#030303] border border-[#343536] focus-within:border-[#1d9bf0] transition-all p-3">
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-[#818384] mb-1 italic">
+                      <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
+                        <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
                           {t('fullNamePlaceholder')}
                         </label>
                         <input 
                           type="text" 
                           required
-                          className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none placeholder-[#818384]/50"
+                          className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
                           placeholder={t('fullNamePlaceholder')}
                           value={formData.name}
                           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -378,33 +378,33 @@ export function AuthPage() {
 
                       {/* Continent / Country */}
                       <div className="grid grid-cols-2 gap-3">
-                        <div className="rounded-sm bg-[#030303] border border-[#343536] focus-within:border-[#1d9bf0] transition-all p-2.5">
-                          <label className="block text-[9px] font-black uppercase text-[#818384] mb-1 italic">{t('continent')}</label>
+                        <div className="rounded-sm bg-background border border-border focus-within:border-accent transition-all p-2.5">
+                          <label className="block text-[9px] font-semibold text-muted-foreground mb-1">{t('continent')}</label>
                           <select
                             required
-                            className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none cursor-pointer"
+                            className="w-full bg-transparent text-xs font-semibold text-foreground outline-none cursor-pointer"
                             value={formData.continent}
                             onChange={handleContinentChange}
                           >
-                            <option value="" className="bg-[#1a1a1b]">{t('continent')}</option>
+                            <option value="" className="bg-surface">{t('continent')}</option>
                             {continents.map(c => (
-                              <option key={c.id} value={c.name} className="bg-[#1a1a1b]">{c.name}</option>
+                              <option key={c.id} value={c.name} className="bg-surface">{c.name}</option>
                             ))}
                           </select>
                         </div>
 
-                        <div className="rounded-sm bg-[#030303] border border-[#343536] focus-within:border-[#1d9bf0] transition-all p-2.5">
-                          <label className="block text-[9px] font-black uppercase text-[#818384] mb-1 italic">{t('country')}</label>
+                        <div className="rounded-sm bg-background border border-border focus-within:border-accent transition-all p-2.5">
+                          <label className="block text-[9px] font-semibold text-muted-foreground mb-1">{t('country')}</label>
                           <select
                             required
                             disabled={!formData.continent || loadingLocations}
-                            className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none cursor-pointer disabled:opacity-40"
+                            className="w-full bg-transparent text-xs font-semibold text-foreground outline-none cursor-pointer disabled:opacity-40"
                             value={formData.country}
                             onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                           >
-                            <option value="" className="bg-[#1a1a1b]">{t('country')}</option>
+                            <option value="" className="bg-surface">{t('country')}</option>
                             {countries.map(c => (
-                              <option key={c.id} value={c.name} className="bg-[#1a1a1b]">{c.name}</option>
+                              <option key={c.id} value={c.name} className="bg-surface">{c.name}</option>
                             ))}
                           </select>
                         </div>
@@ -413,8 +413,8 @@ export function AuthPage() {
                   )}
 
                   {/* Main Input Box (Email or Phone) */}
-                  <div className="relative rounded-sm bg-[#030303] border border-[#343536] focus-within:border-[#1d9bf0] transition-all p-3">
-                    <label className="block text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] mb-1 italic">
+                  <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
+                    <label className="block text-[10px] font-semibold text-accent mb-1">
                       {usePhone 
                         ? (language === 'pt' ? 'Número de telefone' : 'Phone number') 
                         : (language === 'pt' ? 'E-mail ou nome de utilizador' : language === 'fr' ? 'E-mail ou nom d\'utilisateur' : 'Email or username')}
@@ -423,7 +423,7 @@ export function AuthPage() {
                       <input 
                         type="tel" 
                         required
-                        className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none placeholder-[#818384]/50"
+                        className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
                         placeholder="+351 910 000 000"
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -432,7 +432,7 @@ export function AuthPage() {
                       <input 
                         type="email" 
                         required
-                        className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none placeholder-[#818384]/50"
+                        className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
                         placeholder="exemplo@email.com"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -442,16 +442,16 @@ export function AuthPage() {
 
                   {/* Password Input (if not forgot password) */}
                   {!isForgotPassword && (
-                    <div className="relative rounded-sm bg-[#030303] border border-[#343536] focus-within:border-[#1d9bf0] transition-all p-3">
+                    <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">
+                        <label className="block text-[10px] font-semibold text-accent">
                           {t('password')}
                         </label>
                         {isLogin && (
                           <button 
                             type="button" 
                             onClick={() => setIsForgotPassword(true)}
-                            className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-widest italic"
+                            className="text-[10px] font-semibold text-accent hover:underline"
                           >
                             {t('forgot')}
                           </button>
@@ -460,7 +460,7 @@ export function AuthPage() {
                       <input 
                         type="password" 
                         required
-                        className="w-full bg-transparent text-xs font-black uppercase tracking-widest italic text-white outline-none placeholder-[#818384]/50"
+                        className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
                         placeholder="••••••••"
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -473,7 +473,7 @@ export function AuthPage() {
                     <button 
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3.5 px-2 bg-[#1d9bf0] hover:bg-[#1a8cd8] text-black font-black rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs uppercase tracking-widest italic shadow-lg active:scale-[0.98]"
+                      className="w-full py-3.5 px-2 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs shadow-lg active:scale-[0.98]"
                     >
                       {loading ? (
                         <Loader2 className="w-5 h-5 animate-spin text-black" />
@@ -492,7 +492,7 @@ export function AuthPage() {
                       <button 
                         type="button"
                         onClick={() => setIsForgotPassword(false)}
-                        className="w-full py-3.5 px-2 bg-transparent border border-[#343536] text-white font-black rounded-sm hover:bg-[#272729] transition-colors text-xs uppercase tracking-widest italic"
+                        className="w-full py-3.5 px-2 bg-transparent border border-border text-foreground font-semibold rounded-sm hover:bg-surface-2 transition-colors text-xs"
                       >
                         {t('backToLogin')}
                       </button>
@@ -503,7 +503,7 @@ export function AuthPage() {
                           setIsLogin(!isLogin);
                           setError(null);
                         }}
-                        className="w-full py-3.5 px-2 bg-transparent border border-[#1d9bf0] text-[#1d9bf0] font-black rounded-sm hover:bg-[#1d9bf0]/10 transition-colors text-xs uppercase tracking-widest italic"
+                        className="w-full py-3.5 px-2 bg-transparent border border-accent text-accent font-semibold rounded-sm hover:bg-accent/10 transition-colors text-xs"
                       >
                         {isLogin 
                           ? (language === 'pt' ? 'Inscrever-se' : 'Sign up') 
@@ -514,49 +514,49 @@ export function AuthPage() {
                 </form>
 
                 {/* Legal notice */}
-                <p className="text-[11px] font-medium text-[#818384] leading-relaxed mt-4 italic">
+                <p className="text-[11px] font-medium text-muted-foreground leading-relaxed mt-4">
                   {language === 'pt' ? (
                     <>
                       Ao continuar, concordas com os nossos{' '}
-                      <Link to="/terms" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/terms" className="text-accent font-semibold hover:underline">
                         Termos de Serviço
                       </Link>
                       ,{' '}
-                      <Link to="/privacy" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
                         Política de Privacidade
                       </Link>{' '}
                       e{' '}
-                      <Link to="/cookies" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
                         Uso de cookies
                       </Link>.
                     </>
                   ) : language === 'fr' ? (
                     <>
                       En continuant, vous acceptez nos{' '}
-                      <Link to="/terms" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/terms" className="text-accent font-semibold hover:underline">
                         Conditions d'utilisation
                       </Link>
                       ,{' '}
-                      <Link to="/privacy" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
                         Politique de Confidentialité
                       </Link>{' '}
                       et{' '}
-                      <Link to="/cookies" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
                         Utilisation des cookies
                       </Link>.
                     </>
                   ) : (
                     <>
                       By continuing, you agree to our{' '}
-                      <Link to="/terms" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/terms" className="text-accent font-semibold hover:underline">
                         Terms of Service
                       </Link>
                       ,{' '}
-                      <Link to="/privacy" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
                         Privacy Policy
                       </Link>{' '}
                       and{' '}
-                      <Link to="/cookies" className="text-[#1d9bf0] font-black hover:underline">
+                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
                         Cookie Use
                       </Link>.
                     </>
@@ -571,10 +571,10 @@ export function AuthPage() {
         {/* Right Airplane Brand Emblem Column (Desktop) */}
         <div className="hidden lg:flex items-center justify-center relative min-h-[500px]">
           {/* Subtle radial glow */}
-          <div className="absolute w-96 h-96 bg-[#1d9bf0]/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute w-96 h-96 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
 
           {/* Giant Airplane Logo Badge */}
-          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(29,155,240,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
+          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(76,141,196,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
             <img 
               src={logoImg} 
               alt="Airplane Logo" 
@@ -586,9 +586,9 @@ export function AuthPage() {
       </div>
 
       {/* Footer Links */}
-      <footer className="p-6 text-center text-xs text-[#818384] z-20 border-t border-[#343536] max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 font-black uppercase tracking-widest italic">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[10px] text-[#818384]">
-          <Link to="/about" className="hover:underline hover:text-white transition-colors">
+      <footer className="p-6 text-center text-xs text-muted-foreground z-20 border-t border-border max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 font-semibold">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[10px] text-muted-foreground">
+          <Link to="/about" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Sobre' : language === 'fr' ? 'À propos' : 'About'}
           </Link>
 
@@ -603,7 +603,7 @@ export function AuthPage() {
                 'info'
               );
             }} 
-            className="hover:underline hover:text-white transition-colors"
+            className="hover:underline hover:text-foreground transition-colors"
           >
             {language === 'pt' ? 'Descarregar a aplicação' : language === 'fr' ? 'Télécharger l\'application' : 'Download App'}
           </a>
@@ -619,28 +619,28 @@ export function AuthPage() {
                 'info'
               );
             }} 
-            className="hover:underline hover:text-white transition-colors"
+            className="hover:underline hover:text-foreground transition-colors"
           >
             {language === 'pt' ? 'Centro de Ajuda' : language === 'fr' ? 'Centre d\'aide' : 'Help Center'}
           </a>
 
-          <Link to="/terms" className="hover:underline hover:text-white transition-colors">
+          <Link to="/terms" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Termos de Serviço' : language === 'fr' ? 'Conditions d\'utilisation' : 'Terms of Service'}
           </Link>
 
-          <Link to="/privacy" className="hover:underline hover:text-white transition-colors">
+          <Link to="/privacy" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Política de Privacidade' : language === 'fr' ? 'Politique de Confidentialité' : 'Privacy Policy'}
           </Link>
 
-          <Link to="/cookies" className="hover:underline hover:text-white transition-colors">
+          <Link to="/cookies" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Política de cookies' : language === 'fr' ? 'Utilisation des cookies' : 'Cookie Policy'}
           </Link>
 
-          <Link to="/accessibility" className="hover:underline hover:text-white transition-colors">
+          <Link to="/accessibility" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Acessibilidade' : language === 'fr' ? 'Accessibilité' : 'Accessibility'}
           </Link>
         </div>
-        <div className="text-[10px] text-[#818384] w-full sm:w-auto">
+        <div className="text-[10px] text-muted-foreground w-full sm:w-auto">
           © {new Date().getFullYear()} IMMIGRATION7, Inc.
         </div>
       </footer>

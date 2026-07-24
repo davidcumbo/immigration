@@ -85,7 +85,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
     // safe string with just the regex-matched alphanumeric ID interpolated.
     const safe = sanitizeHtml(displayContent);
     return safe.replace(/(EDXIMMIG-USR-[A-Z0-9]+)/g, (match) => {
-      return `<strong class="public-id-link text-[#0866ff] hover:underline cursor-pointer font-black tracking-tight" data-public-id="${match}">${match}</strong>`;
+      return `<strong class="public-id-link text-accent hover:underline cursor-pointer font-semibold tracking-tight" data-public-id="${match}">${match}</strong>`;
     });
   }, [displayContent]);
 
@@ -332,7 +332,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden mb-4 shadow-none flex flex-col group hover:border-[#818384] transition-colors", className)}
+      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 shadow-none flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-w-0 flex flex-col">
       <AnimatePresence>
@@ -349,20 +349,20 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-[#1a1a1b] rounded-sm p-6 border border-[#343536] shadow-2xl overflow-hidden"
+              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border shadow-2xl overflow-hidden"
             >
               <div className="text-center">
-                <div className="w-16 h-16 bg-[#272729] rounded-sm border border-[#343536] flex items-center justify-center mx-auto mb-4">
-                  <AlertCircle className="text-[#1d9bf0]" size={32} />
+                <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
+                  <AlertCircle className="text-accent" size={32} />
                 </div>
-                <h3 className="text-xl font-black text-white mb-2 uppercase italic tracking-tighter">{t('noMenuAvailable')}</h3>
-                <p className="text-[#818384] text-sm leading-relaxed mb-6 font-semibold">
+                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('noMenuAvailable')}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
                   {t('noMenuContactInfo')}
                 </p>
                 <div className="flex flex-col gap-3">
                   <button 
                     onClick={() => setShowNoMenuModal(false)}
-                    className="w-full py-3 bg-[#272729] text-white font-black uppercase tracking-widest text-[10px] rounded-sm hover:bg-[#343536] transition-colors border border-[#343536]"
+                    className="w-full py-3 bg-surface-2 text-foreground font-semibold text-[10px] rounded-sm hover:bg-border transition-colors border border-border"
                   >
                     {t('close')}
                   </button>
@@ -378,25 +378,25 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
         <div className="flex items-center gap-2">
           <div className="relative">
             <div 
-              className="w-8 h-8 rounded-full overflow-hidden border border-[#343536] cursor-pointer bg-[#272729]"
+              className="w-8 h-8 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
               onClick={handleAuthorClick}
             >
               <Avatar 
                 src={post.author.avatar} 
                 className="w-full h-full"
-                iconClassName="text-white"
+                iconClassName="text-muted-foreground"
               />
             </div>
             {post.author.isVerified && (
-              <div className="absolute -bottom-0.5 -right-0.5 bg-[#1a1a1b] rounded-full p-0.5">
-                <CheckCircle2 className="w-3 h-3 text-[#0866ff] fill-[#0866ff] stroke-[#1a1a1b] stroke-1" />
+              <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
               </div>
             )}
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span 
-                className="font-bold text-[13px] text-[#d7dadc] hover:underline cursor-pointer"
+                className="font-bold text-[13px] text-foreground hover:underline cursor-pointer"
                 onClick={handleAuthorClick}
               >
                 {post.author.isBusiness ? post.author.name : (() => {
@@ -404,8 +404,8 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                   return `u/${clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()}`;
                 })()}
               </span>
-              <span className="text-[#818384] text-[13px]">•</span>
-              <span className="text-[13px] text-[#818384]">
+              <span className="text-muted-foreground text-[13px]">•</span>
+              <span className="text-[13px] text-muted-foreground">
                 {formatTime(post.timestamp)}
               </span>
             </div>
@@ -418,9 +418,9 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                e.stopPropagation();
                handleAction(() => openBooking(post.author.id!));
              }}
-             className="px-2.5 md:px-4 py-1.5 md:py-1 bg-[#1d9bf0] text-[#1a1a1b] font-bold rounded-full text-[12px] hover:bg-[#1a8cd8] transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
+             className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-[12px] hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
           >
-            <Calendar size={14} className="shrink-0 text-[#1a1a1b]" />
+            <Calendar size={14} className="shrink-0 text-surface" />
             <span className="hidden md:inline">{t('bookNow')}</span>
           </button>
         )}
@@ -428,7 +428,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
       {post.title && (
         <div className="px-3 pb-2">
-          <h3 className="text-[18px] font-bold text-[#d7dadc] leading-snug tracking-tight">
+          <h3 className="text-[18px] font-bold text-foreground leading-snug tracking-tight">
             {post.title}
           </h3>
         </div>
@@ -447,7 +447,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
           </div>
         ) : post.image ? (
           <div 
-            className="w-full bg-[#030303] flex items-center justify-center cursor-pointer"
+            className="w-full bg-background flex items-center justify-center cursor-pointer"
             onClick={() => setShowDescriptionModal(true)}
           >
             <img 
@@ -463,7 +463,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
             onClick={() => setShowDescriptionModal(true)}
           >
             <div 
-              className="text-[14px] leading-relaxed text-[#d7dadc] prose prose-invert max-w-none line-clamp-6"
+              className="text-[14px] leading-relaxed text-foreground prose dark:prose-invert max-w-none line-clamp-6"
               dangerouslySetInnerHTML={{ __html: processedContent }}
             />
           </div>
@@ -472,19 +472,19 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
       {/* Actions (Simplified Reddit Style) */}
       <div className="px-2 py-1 flex items-center gap-1">
-        <div className="flex items-center bg-[#272729] rounded-sm mr-2">
+        <div className="flex items-center bg-surface-2 rounded-sm mr-2">
           <button 
             onClick={handleStamp}
             className={cn(
-              "p-2 hover:bg-[#343536] transition-colors rounded-sm",
-              isStamped ? "text-[#1d9bf0]" : "text-[#818384]"
+              "p-2 hover:bg-border transition-colors rounded-sm",
+              isStamped ? "text-accent" : "text-muted-foreground"
             )}
           >
-             <CheckCircle2 size={18} className={cn(isStamped && "fill-[#1d9bf0] text-white")} />
+             <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-white")} />
           </button>
-          <span className="text-[12px] font-bold text-[#d7dadc] px-1">{stampsCount}</span>
+          <span className="text-[12px] font-bold text-foreground px-1">{stampsCount}</span>
           <button 
-            className="p-2 hover:bg-[#343536] transition-colors rounded-sm text-[#818384]"
+            className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground"
           >
              <AlertCircle size={18} className="rotate-180" />
           </button>
@@ -492,7 +492,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
         <button 
           onClick={() => setShowComments(!showComments)}
-          className="flex items-center gap-2 p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]"
+          className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
           <MessageCircle size={18} />
           <span className="text-[12px] font-bold">{post.comments} {t('comments') || 'Comments'}</span>
@@ -500,7 +500,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
         <button 
           onClick={() => setShowShareMenu(true)}
-          className="flex items-center gap-2 p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]"
+          className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
           <Share2 size={18} />
           <span className="text-[12px] font-bold hidden md:inline">{t('share') || 'Share'}</span>
@@ -509,11 +509,11 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
         <button 
           onClick={handleToggleSave}
           className={cn(
-            "p-2 hover:bg-[#272729] rounded-sm transition-colors ml-auto",
-            isSaved ? "text-[#0866ff]" : "text-[#818384]"
+            "p-2 hover:bg-surface-2 rounded-sm transition-colors ml-auto",
+            isSaved ? "text-accent" : "text-muted-foreground"
           )}
         >
-          <Bookmark size={18} className={cn(isSaved && "fill-[#0866ff]")} />
+          <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
         </button>
       </div>
 
@@ -533,33 +533,33 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-2xl bg-[#1a1a1b] rounded-sm border border-[#343536] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-2xl bg-surface rounded-sm border border-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
             >
-              <div className="p-4 border-b border-[#343536] flex items-center justify-between bg-[#151516]">
-                <h3 className="text-sm font-black text-white uppercase italic tracking-widest truncate pr-8">{post.title || t('postDescription')}</h3>
+              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
+                <h3 className="text-sm font-semibold text-foreground truncate pr-8">{post.title || t('postDescription')}</h3>
                 <button 
                   onClick={() => setShowDescriptionModal(false)}
-                  className="p-1.5 hover:bg-[#272729] rounded-sm transition-colors text-[#818384] hover:text-white"
+                  className="p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground hover:text-foreground"
                 >
                   <X size={18} />
                 </button>
               </div>
               <div className="p-6 overflow-y-auto scrollbar-hide">
                 <div 
-                  className="text-[14px] leading-relaxed text-[#d7dadc] prose prose-invert max-w-none font-medium"
+                  className="text-[14px] leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
                   dangerouslySetInnerHTML={{ __html: processedContent }}
                 />
                 
                 {post.content && (
-                  <div className="mt-8 pt-6 border-t border-[#343536]">
+                  <div className="mt-8 pt-6 border-t border-border">
                     <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2 text-[#818384] text-[10px] font-black uppercase tracking-widest">
-                        <Globe size={14} className="text-[#1d9bf0]" />
+                      <div className="flex items-center gap-2 text-muted-foreground text-[10px] font-semibold">
+                        <Globe size={14} className="text-accent" />
                         <span>{t('showingTranslation')}</span>
                       </div>
                       <button
                         onClick={handleTranslate}
-                        className="px-6 py-2 rounded-sm transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-[#272729] text-white hover:bg-[#343536] border border-[#343536] italic"
+                        className="px-6 py-2 rounded-sm transition-all flex items-center gap-2 text-[10px] font-semibold bg-surface-2 text-foreground hover:bg-border border border-border"
                       >
                         <Globe size={16} />
                         {t('translate')}

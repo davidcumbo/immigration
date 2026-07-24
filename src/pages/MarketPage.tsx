@@ -704,18 +704,18 @@ export function MarketPage() {
   const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 font-[Inter] bg-[#0a0a0b] text-[#d7dadc] min-h-screen">
+    <div className="max-w-7xl mx-auto px-4 font-[Inter] bg-background text-foreground min-h-screen">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-[#343536]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
-          <div className="w-16 h-16 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center border border-[#1d9bf0]/20">
-            <ShoppingBag size={32} className="text-[#1d9bf0]" />
+          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+            <ShoppingBag size={32} className="text-accent" />
           </div>
           <div>
-            <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">
+            <h1 className="text-[15px] font-semibold text-white mb-2">
               Mercado de Emigrantes
             </h1>
-            <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed">
+            <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
               O ecossistema de soluções de apoio e serviços práticos da comunidade IMMIGRATION7.
             </p>
           </div>
@@ -726,20 +726,20 @@ export function MarketPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         
         {/* Welcome and store introduction */}
-        <div className="lg:col-span-2 bg-[#1a1a1b] border border-[#343536] p-6 rounded-sm flex flex-col justify-between relative overflow-hidden">
+        <div className="lg:col-span-2 bg-surface border border-border p-6 rounded-sm flex flex-col justify-between relative overflow-hidden">
           <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-12 translate-y-12">
-            <ShoppingBag size={240} className="text-[#1d9bf0]" />
+            <ShoppingBag size={240} className="text-accent" />
           </div>
           <div className="relative z-10 space-y-2">
-            <div className="flex items-center gap-2 text-[#1d9bf0] text-xs font-black uppercase tracking-widest italic">
+            <div className="flex items-center gap-2 text-accent text-xs font-semibold">
               <Sparkles size={14} />
               <span>Mercado Central de Serviços e Guias</span>
             </div>
-            <h1 className="text-xl md:text-2xl font-black text-white uppercase italic tracking-tight">
+            <h1 className="text-xl md:text-2xl font-semibold text-white tracking-tight">
               MERCADO DE EMIGRANTES
             </h1>
-            <p className="text-xs text-[#818384] max-w-xl leading-relaxed">
-              O ecossistema de soluções de apoio e serviços práticos da comunidade <span className="text-[#1d9bf0] font-bold">IMMIGRATION7</span>. Adquira guias de mobilidade e imigração, agende consultorias de vistos, contrate serviços de tradução certificada de documentos, ou anuncie as suas próprias soluções profissionais utilizando a moeda simulada de apoio **EmigrantCoins (E)**.
+            <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
+              O ecossistema de soluções de apoio e serviços práticos da comunidade <span className="text-accent font-bold">IMMIGRATION7</span>. Adquira guias de mobilidade e imigração, agende consultorias de vistos, contrate serviços de tradução certificada de documentos, ou anuncie as suas próprias soluções profissionais utilizando a moeda simulada de apoio **EmigrantCoins (E)**.
             </p>
           </div>
           
@@ -747,8 +747,8 @@ export function MarketPage() {
             <button 
               onClick={() => setActiveTab('browse')}
               className={cn(
-                "px-4 py-2 border rounded-sm text-xs font-black uppercase tracking-widest transition-all",
-                activeTab === 'browse' ? "bg-white text-black border-white" : "border-[#343536] hover:bg-[#272729] text-[#818384] hover:text-white"
+                "px-4 py-2 border rounded-sm text-xs font-semibold transition-all",
+                activeTab === 'browse' ? "bg-white text-black border-white" : "border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground"
               )}
             >
               Comprar Produtos
@@ -756,8 +756,8 @@ export function MarketPage() {
             <button 
               onClick={() => setActiveTab('sell')}
               className={cn(
-                "px-4 py-2 border rounded-sm text-xs font-black uppercase tracking-widest transition-all",
-                activeTab === 'sell' ? "bg-white text-black border-white" : "border-[#343536] hover:bg-[#272729] text-[#818384] hover:text-white"
+                "px-4 py-2 border rounded-sm text-xs font-semibold transition-all",
+                activeTab === 'sell' ? "bg-white text-black border-white" : "border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground"
               )}
             >
               Anunciar Algo
@@ -765,8 +765,8 @@ export function MarketPage() {
             <button 
               onClick={() => setActiveTab('my-shop')}
               className={cn(
-                "px-4 py-2 border rounded-sm text-xs font-black uppercase tracking-widest transition-all",
-                activeTab === 'my-shop' ? "bg-white text-black border-white" : "border-[#343536] hover:bg-[#272729] text-[#818384] hover:text-white"
+                "px-4 py-2 border rounded-sm text-xs font-semibold transition-all",
+                activeTab === 'my-shop' ? "bg-white text-black border-white" : "border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground"
               )}
             >
               Painel de Vendas
@@ -775,28 +775,28 @@ export function MarketPage() {
         </div>
 
         {/* Wallet Balance Tracker Card */}
-        <div className="bg-[#1a1a1b] border border-[#1d9bf0]/30 shadow-lg p-6 rounded-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-[#1a1a1b] to-[#1e1d15]">
+        <div className="bg-surface border border-accent/30 shadow-lg p-6 rounded-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface to-[#1e1d15]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wallet className="text-[#1d9bf0]" size={20} />
+              <Wallet className="text-accent" size={20} />
               <div>
-                <span className="text-[9px] font-black uppercase tracking-widest text-[#1d9bf0]">Sua Carteira Digital</span>
-                <h3 className="text-xs font-bold text-white uppercase italic">Moeda Social Ativa</h3>
+                <span className="text-[9px] font-semibold text-accent">Sua Carteira Digital</span>
+                <h3 className="text-xs font-bold text-white">Moeda Social Ativa</h3>
               </div>
             </div>
-            <div className="px-2 py-0.5 bg-[#1d9bf0]/10 text-[#1d9bf0] text-[8px] font-black tracking-widest uppercase rounded-sm border border-[#1d9bf0]/20">
+            <div className="px-2 py-0.5 bg-accent/10 text-accent text-[8px] font-semibold rounded-sm border border-accent/20">
               EmigrantCoins
             </div>
           </div>
 
           <div className="my-5">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xs font-black text-[#1d9bf0] italic">E</span>
-              <span className="text-3xl font-black text-white tracking-tighter italic">
+              <span className="text-xs font-semibold text-accent">E</span>
+              <span className="text-3xl font-semibold text-white tracking-tighter">
                 {walletBalance.toFixed(2)}
               </span>
             </div>
-            <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black mt-1">
+            <p className="text-[10px] text-muted-foreground font-semibold mt-1">
               Equivalente simulado a saldo de consultorias
             </p>
           </div>
@@ -804,14 +804,14 @@ export function MarketPage() {
           <div className="space-y-2">
             <button 
               onClick={handleClaimFreeCoins}
-              className="w-full py-2 bg-[#1d9bf0] hover:bg-[#1a8cd8] text-black text-center text-[10px] font-black uppercase tracking-widest rounded-sm transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2 bg-accent hover:bg-accent-hover text-accent-foreground text-center text-[10px] font-semibold rounded-sm transition-colors flex items-center justify-center gap-2"
             >
               <PlusCircle size={14} />
               <span>Resgatar Auxílio de E 250</span>
             </button>
             <button 
               onClick={() => setActiveTab('purchases')}
-              className="w-full py-1.5 border border-[#343536] hover:bg-[#272729] text-[#818384] hover:text-white text-center text-[9px] font-black uppercase tracking-widest rounded-sm transition-colors"
+              className="w-full py-1.5 border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground text-center text-[9px] font-semibold rounded-sm transition-colors"
             >
               Ver minhas compras ({purchasedItems.length})
             </button>
@@ -820,7 +820,7 @@ export function MarketPage() {
       </div>
 
       {/* Tabs Controller Block */}
-      <div className="flex border-b border-[#343536] mb-6 overflow-x-auto whitespace-nowrap scrollbar-none">
+      <div className="flex border-b border-border mb-6 overflow-x-auto whitespace-nowrap scrollbar-none">
         {[
           { id: 'browse', label: 'Explorar Mercado', icon: Store },
           { id: 'sell', label: 'Publicar Anúncio', icon: Plus },
@@ -831,10 +831,10 @@ export function MarketPage() {
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             className={cn(
-              "flex items-center gap-2 px-6 py-3 text-xs font-black uppercase tracking-widest border-b-2 transition-all shrink-0",
+              "flex items-center gap-2 px-6 py-3 text-xs font-semibold border-b-2 transition-all shrink-0",
               activeTab === tab.id 
-                ? "border-[#1d9bf0] text-[#1d9bf0] bg-[#1d9bf0]/5" 
-                : "border-transparent text-[#818384] hover:text-white hover:bg-[#1a1a1b]/50"
+                ? "border-accent text-accent bg-accent/5" 
+                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-surface/50"
             )}
           >
             <tab.icon size={15} />
@@ -857,10 +857,10 @@ export function MarketPage() {
             <div className="space-y-6">
               
               {/* Filters header and search */}
-              <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md">
+              <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md">
                 <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                  <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-[#272729] px-3 py-1.5 rounded-sm border border-[#343536]">
-                    <Filter size={13} className="text-[#1d9bf0]" />
+                  <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
+                    <Filter size={13} className="text-accent" />
                     {language === 'pt' ? 'Filtrar por:' : 'Filters:'}
                   </span>
                   
@@ -868,7 +868,7 @@ export function MarketPage() {
                   <select 
                     value={categoryFilter} 
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="bg-[#1a1a1b] border border-[#343536] hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-[#1d9bf0] cursor-pointer"
+                    className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                   >
                     <option value="all">{language === 'pt' ? 'Todos os Produtos' : 'All Products'}</option>
                     {ECOMMERCE_CATEGORIES.map(cat => (
@@ -885,10 +885,10 @@ export function MarketPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={language === 'pt' ? 'Pesquisar itens, guias...' : 'Search items, guides...'}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] hover:border-gray-500 focus:border-[#1d9bf0] focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+                    className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
                   />
                   {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white">
+                    <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
                       <X size={12} />
                     </button>
                   )}
@@ -897,20 +897,20 @@ export function MarketPage() {
 
               {/* Products list grid */}
               {isLoadingItems ? (
-                <div className="text-center py-24 bg-[#1a1a1b] border border-[#343536] rounded-sm flex flex-col items-center justify-center">
-                  <div className="w-10 h-10 border-4 border-[#1d9bf0] border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-xs uppercase tracking-widest font-black text-[#818384]">Buscando anúncios reais no banco de dados...</p>
+                <div className="text-center py-24 bg-surface border border-border rounded-sm flex flex-col items-center justify-center">
+                  <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
+                  <p className="text-xs font-semibold text-muted-foreground">Buscando anúncios reais no banco de dados...</p>
                 </div>
               ) : filteredItems.length === 0 ? (
-                <div className="text-center py-16 bg-[#1a1a1b] border border-[#343536] rounded-sm">
-                  <ShoppingBag className="text-[#1d9bf0] mx-auto mb-4" size={32} />
-                  <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-1">Nenhum produto encontrado</h3>
-                  <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black max-w-sm mx-auto mb-4">
+                <div className="text-center py-16 bg-surface border border-border rounded-sm">
+                  <ShoppingBag className="text-accent mx-auto mb-4" size={32} />
+                  <h3 className="text-sm font-semibold text-white mb-1">Nenhum produto encontrado</h3>
+                  <p className="text-[10px] text-muted-foreground font-semibold max-w-sm mx-auto mb-4">
                     Não encontramos resultados correspondentes ao seu filtro ou pesquisa atual.
                   </p>
                   <button
                     onClick={() => setActiveTab('sell')}
-                    className="px-4 py-2 bg-white hover:bg-[#1d9bf0] text-black text-[10px] font-black uppercase tracking-widest rounded-sm transition-colors"
+                    className="px-4 py-2 bg-white hover:bg-accent text-accent-foreground text-[10px] font-semibold rounded-sm transition-colors"
                   >
                     Seja o primeiro a publicar um anúncio!
                   </button>
@@ -920,12 +920,12 @@ export function MarketPage() {
                   {filteredItems.map(item => (
                     <div 
                       key={item.id}
-                      className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex flex-col justify-between group hover:border-[#1d9bf0]/40 transition-all shadow-md hover:shadow-[#1d9bf0]/5"
+                      className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between group hover:border-accent/40 transition-all shadow-md hover:shadow-accent/5"
                     >
                       {/* Product image block */}
                       <div 
                         onClick={() => setSelectedItemDetail(item)}
-                        className="h-48 bg-[#0a0a0b] relative overflow-hidden border-b border-[#343536] cursor-pointer"
+                        className="h-48 bg-background relative overflow-hidden border-b border-border cursor-pointer"
                       >
                         <img 
                           src={item.image} 
@@ -934,12 +934,12 @@ export function MarketPage() {
                         />
                         <div className="absolute top-2 right-2 flex gap-1">
                           <span className={cn(
-                            "px-2 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-sm text-white",
-                            item.isDigital ? "bg-blue-600/80" : "bg-[#1d9bf0]/80"
+                            "px-2 py-0.5 text-[8px] font-semibold rounded-sm text-white",
+                            item.isDigital ? "bg-blue-600/80" : "bg-accent/80"
                           )}>
                             {item.isDigital ? 'Digital' : 'Físico'}
                           </span>
-                          <span className="px-2 py-0.5 text-[8px] font-black uppercase tracking-wider rounded-sm bg-black/70 text-[#1d9bf0]">
+                          <span className="px-2 py-0.5 text-[8px] font-semibold rounded-sm bg-black/70 text-accent">
                             ★ {item.rating}
                           </span>
                         </div>
@@ -952,49 +952,49 @@ export function MarketPage() {
                           className="space-y-1.5 cursor-pointer"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-[8px] font-black uppercase tracking-widest text-[#818384]">
+                            <span className="text-[8px] font-semibold text-muted-foreground">
                               {getCategoryLabel(item.displayCategory, item.category)}
                             </span>
-                            <span className="text-[10px] text-[#818384] font-bold">
+                            <span className="text-[10px] text-muted-foreground font-bold">
                               {item.salesCount} vendas
                             </span>
                           </div>
                           
-                          <h3 className="text-sm font-black text-white group-hover:text-[#1d9bf0] uppercase italic tracking-tight line-clamp-1 transition-colors">
+                          <h3 className="text-sm font-semibold text-white group-hover:text-accent tracking-tight line-clamp-1 transition-colors">
                             {item.name}
                           </h3>
                           
-                          <p className="text-[11px] text-[#818384] line-clamp-2 leading-relaxed">
+                          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
                             {item.description}
                           </p>
                         </div>
 
                         {/* Price and Action row */}
-                        <div className="pt-4 border-t border-[#343536] flex items-center justify-between mt-auto">
+                        <div className="pt-4 border-t border-border flex items-center justify-between mt-auto">
                           <div>
-                            <span className="text-[9px] font-bold text-[#818384] uppercase tracking-wider block">Preço</span>
+                            <span className="text-[9px] font-bold text-muted-foreground block">Preço</span>
                             <div className="flex flex-col">
                               <div className="flex items-baseline gap-1">
                                 {item.currency && item.currency !== 'E' ? (
                                   <>
-                                    <span className="text-[10px] font-black text-[#1d9bf0] italic">
+                                    <span className="text-[10px] font-semibold text-accent">
                                       {getCurrencyObj(item.currency).symbol}
                                     </span>
-                                    <span className="text-lg font-black text-white italic tracking-tighter">
+                                    <span className="text-lg font-semibold text-white tracking-tighter">
                                       {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
                                     </span>
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-[10px] font-black text-[#1d9bf0] italic">E</span>
-                                    <span className="text-lg font-black text-white italic tracking-tighter">
+                                    <span className="text-[10px] font-semibold text-accent">E</span>
+                                    <span className="text-lg font-semibold text-white tracking-tighter">
                                       {item.price.toFixed(1)}
                                     </span>
                                   </>
                                 )}
                               </div>
                               {item.currency && item.currency !== 'E' && (
-                                <span className="text-[8px] text-[#818384] font-bold -mt-0.5">
+                                <span className="text-[8px] text-muted-foreground font-bold -mt-0.5">
                                   Equiv. E {item.price.toFixed(1)}
                                 </span>
                               )}
@@ -1004,14 +1004,14 @@ export function MarketPage() {
                           {item.seller.id === session?.user.id ? (
                             <button 
                               disabled
-                              className="px-3 py-1.5 bg-[#272729] text-[#818384] text-[9px] font-black uppercase tracking-widest rounded-sm border border-[#343536] cursor-not-allowed"
+                              className="px-3 py-1.5 bg-surface-2 text-muted-foreground text-[9px] font-semibold rounded-sm border border-border cursor-not-allowed"
                             >
                               Seu Item
                             </button>
                           ) : (
                             <button 
                               onClick={() => handleOpenCheckout(item)}
-                              className="px-4 py-2 bg-white text-black text-[9px] font-black uppercase tracking-widest rounded-sm hover:bg-[#1d9bf0] hover:text-black transition-all flex items-center gap-1.5"
+                              className="px-4 py-2 bg-white text-accent-foreground text-[9px] font-semibold rounded-sm hover:bg-accent hover:text-foreground transition-all flex items-center gap-1.5"
                             >
                               <span>Adquirir</span>
                               <ArrowRight size={12} />
@@ -1021,18 +1021,18 @@ export function MarketPage() {
                       </div>
 
                       {/* Footer Seller profile card */}
-                      <div className="px-4 py-2 bg-[#151516] border-t border-[#343536] flex items-center justify-between text-[10px] text-[#818384]">
+                      <div className="px-4 py-2 bg-[#151516] border-t border-border flex items-center justify-between text-[10px] text-muted-foreground">
                         <div className="flex items-center gap-1.5 truncate">
                           <span className="shrink-0">Por:</span>
-                          <span className="font-bold text-[#d7dadc] truncate">{item.seller.name}</span>
+                          <span className="font-bold text-foreground truncate">{item.seller.name}</span>
                           {item.seller.isVerified && (
-                            <Check size={14} className="text-[#1d9bf0] shrink-0" />
+                            <Check size={14} className="text-accent shrink-0" />
                           )}
                         </div>
                         {item.seller.id === session?.user.id && (
                           <button 
                             onClick={(e) => handleRemoveItem(item.id, e)}
-                            className="text-[#1d9bf0] hover:text-[#1d9bf0] p-1 rounded transition-colors shrink-0"
+                            className="text-accent hover:text-accent p-1 rounded transition-colors shrink-0"
                             title="Remover produto anunciado"
                           >
                             <Trash2 size={13} />
@@ -1048,14 +1048,14 @@ export function MarketPage() {
 
           {/* TAB 2: SELL ITEM FORM */}
           {activeTab === 'sell' && (
-            <div className="max-w-2xl mx-auto bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden p-6">
-              <div className="border-b border-[#343536] pb-4 mb-6">
-                <div className="flex items-center gap-2 text-[#1d9bf0] text-xs font-bold uppercase tracking-widest italic">
+            <div className="max-w-2xl mx-auto bg-surface border border-border rounded-sm overflow-hidden p-6">
+              <div className="border-b border-border pb-4 mb-6">
+                <div className="flex items-center gap-2 text-accent text-xs font-bold">
                   <Store size={14} />
                   <span>Anunciar novo produto ou serviço</span>
                 </div>
-                <h2 className="text-md font-black text-white uppercase italic mt-1">CRIAR ANÚNCIO NO MERCADO DE EMIGRANTES</h2>
-                <p className="text-[11px] text-[#818384] uppercase tracking-widest font-black mt-0.5">
+                <h2 className="text-md font-semibold text-white mt-1">CRIAR ANÚNCIO NO MERCADO DE EMIGRANTES</h2>
+                <p className="text-[11px] text-muted-foreground font-semibold mt-0.5">
                   Publique serviços, guias ou soluções de apoio e ganhe EmigrantCoins com o comércio entre emigrantes.
                 </p>
               </div>
@@ -1064,8 +1064,8 @@ export function MarketPage() {
                 
                 {/* Item Name */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                    Nome do Item <span className="text-[#1d9bf0]">*</span>
+                  <label className="text-[10px] font-semibold text-white">
+                    Nome do Item <span className="text-accent">*</span>
                   </label>
                   <input 
                     type="text"
@@ -1073,20 +1073,20 @@ export function MarketPage() {
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
                     placeholder="Ex: Sapatilhas Nike Air, iPhone 15 Pro, Blazer Slim, Vestido..."
-                    className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
+                    className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
                   />
                 </div>
 
                 {/* Grid Category & Price */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                      Categoria <span className="text-[#1d9bf0]">*</span>
+                    <label className="text-[10px] font-semibold text-white">
+                      Categoria <span className="text-accent">*</span>
                     </label>
                     <select 
                       value={newItemCategory}
                       onChange={(e) => setNewItemCategory(e.target.value)}
-                      className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
+                      className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
                     >
                       {ECOMMERCE_CATEGORIES.map(cat => (
                         <option key={cat.id} value={cat.id}>{cat.label}</option>
@@ -1095,23 +1095,23 @@ export function MarketPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                      Preço & Moeda <span className="text-[#1d9bf0]">*</span>
+                    <label className="text-[10px] font-semibold text-white">
+                      Preço & Moeda <span className="text-accent">*</span>
                     </label>
                     <div className="flex gap-2">
                       <select
                         value={newItemCurrency}
                         onChange={(e) => setNewItemCurrency(e.target.value)}
-                        className="bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-2 text-xs text-[#1d9bf0] font-black italic outline-none transition-all cursor-pointer"
+                        className="bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-2 text-xs text-accent font-semibold outline-none transition-all cursor-pointer"
                       >
                         {ECOMMERCE_CURRENCIES.map(cur => (
-                          <option key={cur.id} value={cur.id} className="text-white bg-[#1a1a1b]">
+                          <option key={cur.id} value={cur.id} className="text-white bg-surface">
                             {cur.symbol} ({cur.id})
                           </option>
                         ))}
                       </select>
                       <div className="relative flex-1">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#1d9bf0] font-black text-xs italic">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-accent font-semibold text-xs">
                           {getCurrencyObj(newItemCurrency).symbol}
                         </span>
                         <input 
@@ -1122,33 +1122,33 @@ export function MarketPage() {
                           value={newItemPrice}
                           onChange={(e) => setNewItemPrice(e.target.value)}
                           placeholder="Ex: 45.00"
-                          className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 pl-8 pr-3 text-xs text-white outline-none transition-all"
+                          className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 pl-8 pr-3 text-xs text-white outline-none transition-all"
                         />
                       </div>
                     </div>
                     {newItemCurrency !== 'E' && newItemPrice && !isNaN(parseFloat(newItemPrice)) && (
-                      <div className="text-[10px] text-[#1d9bf0]/80 font-bold flex items-center gap-1 mt-1">
+                      <div className="text-[10px] text-accent/80 font-bold flex items-center gap-1 mt-1">
                         <span>💡 Convertido para transação:</span>
-                        <span className="font-black text-[#1d9bf0]">E {(parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate).toFixed(1)} EmigrantCoins</span>
+                        <span className="font-semibold text-accent">E {(parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate).toFixed(1)} EmigrantCoins</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Digital Item Checkbox */}
-                <div className="flex items-center gap-3 bg-[#272729]/40 p-3 border border-[#343536] rounded-sm">
+                <div className="flex items-center gap-3 bg-surface-2/40 p-3 border border-border rounded-sm">
                   <input 
                     type="checkbox"
                     id="isDigital"
                     checked={isDigital}
                     onChange={(e) => setIsDigital(e.target.checked)}
-                    className="w-4 h-4 text-[#1d9bf0] bg-[#272729] border-[#343536] rounded focus:ring-0"
+                    className="w-4 h-4 text-accent bg-surface-2 border-border rounded focus:ring-0"
                   />
                   <div className="text-left">
-                    <label htmlFor="isDigital" className="text-[11px] font-black uppercase tracking-widest text-white cursor-pointer block">
+                    <label htmlFor="isDigital" className="text-[11px] font-semibold text-white cursor-pointer block">
                       Este é um item digital (eBook, link ou agendamento)?
                     </label>
-                    <span className="text-[10px] text-[#818384] leading-relaxed block mt-0.5">
+                    <span className="text-[10px] text-muted-foreground leading-relaxed block mt-0.5">
                       Itens digitais não exigem endereço de envio no momento do checkout e são ativados instantaneamente.
                     </span>
                   </div>
@@ -1156,8 +1156,8 @@ export function MarketPage() {
 
                 {/* Description */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                    Descrição Detalhada do Item <span className="text-[#1d9bf0]">*</span>
+                  <label className="text-[10px] font-semibold text-white">
+                    Descrição Detalhada do Item <span className="text-accent">*</span>
                   </label>
                   <textarea 
                     required
@@ -1165,23 +1165,23 @@ export function MarketPage() {
                     value={newItemDesc}
                     onChange={(e) => setNewItemDesc(e.target.value)}
                     placeholder="Descreva o produto ou serviço, prazos de entrega ou o que está incluído na consultoria..."
-                    className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-3 text-xs text-white outline-none transition-all resize-none"
+                    className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-white outline-none transition-all resize-none"
                   />
                 </div>
 
                 {/* Image Selection & Upload Section */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-[#343536] pb-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                      Imagem de Capa do Anúncio <span className="text-[#1d9bf0]">*</span>
+                  <div className="flex items-center justify-between border-b border-border pb-2">
+                    <label className="text-[10px] font-semibold text-white">
+                      Imagem de Capa do Anúncio <span className="text-accent">*</span>
                     </label>
                     <div className="flex gap-2">
                       <button 
                         type="button"
                         onClick={() => setCustomImageActive(true)}
                         className={cn(
-                          "text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-sm transition-colors",
-                          customImageActive ? "bg-[#1d9bf0] text-black" : "text-[#818384] hover:text-black"
+                          "text-[9px] font-semibold px-2.5 py-1 rounded-sm transition-colors",
+                          customImageActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Fazer Upload
@@ -1190,8 +1190,8 @@ export function MarketPage() {
                         type="button"
                         onClick={() => setCustomImageActive(false)}
                         className={cn(
-                          "text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-sm transition-colors",
-                          !customImageActive ? "bg-[#1d9bf0] text-black" : "text-[#818384] hover:text-black"
+                          "text-[9px] font-semibold px-2.5 py-1 rounded-sm transition-colors",
+                          !customImageActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         Usar Preset
@@ -1202,16 +1202,16 @@ export function MarketPage() {
                   {customImageActive ? (
                     <div className="space-y-3">
                       {customImageUrl ? (
-                        <div className="relative aspect-video rounded-sm overflow-hidden border border-[#343536] bg-[#1a1a1b]">
+                        <div className="relative aspect-video rounded-sm overflow-hidden border border-border bg-surface">
                           <img src={customImageUrl} alt="Capa carregada" className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-between p-3">
-                            <span className="text-[9px] font-black uppercase tracking-widest text-[#1d9bf0] bg-black/80 px-2.5 py-1 rounded-sm border border-[#1d9bf0]/20">
+                            <span className="text-[9px] font-semibold text-accent bg-black/80 px-2.5 py-1 rounded-sm border border-accent/20">
                               Upload concluído
                             </span>
                             <button
                               type="button"
                               onClick={() => setCustomImageUrl('')}
-                              className="p-1.5 bg-[#1d9bf0] hover:bg-[#1d9bf0] text-black rounded transition-colors"
+                              className="p-1.5 bg-accent hover:bg-accent text-accent-foreground rounded transition-colors"
                               title="Remover imagem"
                             >
                               <X size={14} />
@@ -1226,7 +1226,7 @@ export function MarketPage() {
                           onDrop={handleDrop}
                           className={cn(
                             "border-2 border-dashed rounded-sm p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[160px]",
-                            dragActive ? "border-[#1d9bf0] bg-[#1d9bf0]/5" : "border-[#343536] hover:border-[#818384] bg-[#272729]/30"
+                            dragActive ? "border-accent bg-accent/5" : "border-border hover:border-muted-foreground bg-surface-2/30"
                           )}
                           onClick={() => document.getElementById('market-file-input')?.click()}
                         >
@@ -1243,19 +1243,19 @@ export function MarketPage() {
                           />
                           {isUploading ? (
                             <div className="flex flex-col items-center">
-                              <div className="w-8 h-8 border-2 border-[#1d9bf0] border-t-transparent rounded-full animate-spin mb-3" />
-                              <p className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0]">Enviando imagem...</p>
+                              <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mb-3" />
+                              <p className="text-[10px] font-semibold text-accent">Enviando imagem...</p>
                             </div>
                           ) : (
                             <>
-                              <Upload className="text-[#1d9bf0] mb-3" size={32} />
-                              <p className="text-[11px] font-black uppercase tracking-widest text-white">
+                              <Upload className="text-accent mb-3" size={32} />
+                              <p className="text-[11px] font-semibold text-white">
                                 Arraste e solte a imagem de capa aqui
                               </p>
-                              <p className="text-[9px] font-black uppercase tracking-widest text-[#818384] mt-1">
+                              <p className="text-[9px] font-semibold text-muted-foreground mt-1">
                                 ou clique para selecionar do seu dispositivo
                               </p>
-                              <p className="text-[8px] text-[#818384] uppercase tracking-widest font-bold mt-2">
+                              <p className="text-[8px] text-muted-foreground font-bold mt-2">
                                 PNG, JPG, JPEG ou WEBP (Máx. 5MB)
                               </p>
                             </>
@@ -1265,7 +1265,7 @@ export function MarketPage() {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black">Selecione um dos nossos modelos prontos de imagem:</p>
+                      <p className="text-[9px] text-muted-foreground font-semibold">Selecione um dos nossos modelos prontos de imagem:</p>
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                         {PRESET_IMAGES.map((img, i) => (
                           <button
@@ -1277,14 +1277,14 @@ export function MarketPage() {
                             }}
                             className={cn(
                               "relative aspect-square rounded-sm overflow-hidden border bg-black group",
-                              (!customImageActive && newItemImage === img.url) ? "border-[#1d9bf0]" : "border-[#343536] hover:border-[#818384]"
+                              (!customImageActive && newItemImage === img.url) ? "border-accent" : "border-border hover:border-muted-foreground"
                             )}
                             title={img.name}
                           >
                             <img src={img.url} alt={img.name} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
                             {(!customImageActive && newItemImage === img.url) && (
                               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                                <Check size={24} className="text-[#1d9bf0]" />
+                                <Check size={24} className="text-accent" />
                               </div>
                             )}
                           </button>
@@ -1295,17 +1295,17 @@ export function MarketPage() {
                 </div>
 
                 {/* Submit button */}
-                <div className="pt-4 border-t border-[#343536] flex justify-end gap-3">
+                <div className="pt-4 border-t border-border flex justify-end gap-3">
                   <button 
                     type="button"
                     onClick={() => setActiveTab('browse')}
-                    className="px-4 py-2 bg-transparent hover:bg-[#272729] text-xs font-black uppercase tracking-widest rounded-sm text-[#818384] hover:text-white transition-all border border-transparent"
+                    className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all border border-transparent"
                   >
                     Cancelar
                   </button>
                   <button 
                     type="submit"
-                    className="px-6 py-2.5 bg-white text-black hover:bg-[#1d9bf0] hover:text-black text-xs font-black uppercase tracking-widest rounded-sm transition-all"
+                    className="px-6 py-2.5 bg-white text-accent-foreground hover:bg-accent hover:text-foreground text-xs font-semibold rounded-sm transition-all"
                   >
                     Publicar Anúncio
                   </button>
@@ -1321,34 +1321,34 @@ export function MarketPage() {
               {/* Seller metrics grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                 
-                <div className="bg-[#1a1a1b] border border-[#343536] p-5 rounded-sm">
+                <div className="bg-surface border border-border p-5 rounded-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-[#818384]">Total Anunciado</span>
-                    <Store size={14} className="text-[#1d9bf0]" />
+                    <span className="text-[9px] font-semibold text-muted-foreground">Total Anunciado</span>
+                    <Store size={14} className="text-accent" />
                   </div>
-                  <h3 className="text-xl font-black text-white italic">{userItems.length} Itens</h3>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest mt-1">Anúncios ativos no mercado</p>
+                  <h3 className="text-xl font-semibold text-white">{userItems.length} Itens</h3>
+                  <p className="text-[10px] text-muted-foreground font-semibold mt-1">Anúncios ativos no mercado</p>
                 </div>
 
-                <div className="bg-[#1a1a1b] border border-[#343536] p-5 rounded-sm">
+                <div className="bg-surface border border-border p-5 rounded-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-[#818384]">Vendas Efetuadas</span>
-                    <ShoppingBag size={14} className="text-[#1d9bf0]" />
+                    <span className="text-[9px] font-semibold text-muted-foreground">Vendas Efetuadas</span>
+                    <ShoppingBag size={14} className="text-accent" />
                   </div>
-                  <h3 className="text-xl font-black text-white italic">{salesRecords.length} Pedidos</h3>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest mt-1">Simulação de pedidos da comunidade</p>
+                  <h3 className="text-xl font-semibold text-white">{salesRecords.length} Pedidos</h3>
+                  <p className="text-[10px] text-muted-foreground font-semibold mt-1">Simulação de pedidos da comunidade</p>
                 </div>
 
-                <div className="bg-[#1a1a1b] border border-[#1d9bf0]/20 p-5 rounded-sm bg-gradient-to-br from-[#1a1a1b] to-[#1e1c15]">
+                <div className="bg-surface border border-accent/20 p-5 rounded-sm bg-gradient-to-br from-surface to-[#1e1c15]">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-[#1d9bf0]">Ganhos de Loja</span>
-                    <DollarSign size={14} className="text-[#1d9bf0]" />
+                    <span className="text-[9px] font-semibold text-accent">Ganhos de Loja</span>
+                    <DollarSign size={14} className="text-accent" />
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-xs font-black text-[#1d9bf0] italic">E</span>
-                    <h3 className="text-xl font-black text-white italic">{totalUserSalesValue.toFixed(1)}</h3>
+                    <span className="text-xs font-semibold text-accent">E</span>
+                    <h3 className="text-xl font-semibold text-white">{totalUserSalesValue.toFixed(1)}</h3>
                   </div>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest mt-1">Volume faturado em EmigrantCoins</p>
+                  <p className="text-[10px] text-muted-foreground font-semibold mt-1">Volume faturado em EmigrantCoins</p>
                 </div>
               </div>
 
@@ -1356,13 +1356,13 @@ export function MarketPage() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
                 {/* Active Listings Column */}
-                <div className="bg-[#1a1a1b] border border-[#343536] p-5 rounded-sm flex flex-col justify-between">
+                <div className="bg-surface border border-border p-5 rounded-sm flex flex-col justify-between">
                   <div>
-                    <div className="border-b border-[#343536] pb-3 mb-4 flex items-center justify-between">
-                      <h3 className="text-xs font-black text-white uppercase italic tracking-widest">Meus Anúncios Ativos</h3>
+                    <div className="border-b border-border pb-3 mb-4 flex items-center justify-between">
+                      <h3 className="text-xs font-semibold text-white">Meus Anúncios Ativos</h3>
                       <button 
                         onClick={() => setActiveTab('sell')}
-                        className="text-[9px] font-black text-[#1d9bf0] hover:underline uppercase tracking-widest flex items-center gap-1"
+                        className="text-[9px] font-semibold text-accent hover:underline flex items-center gap-1"
                       >
                         <Plus size={10} />
                         <span>Novo Item</span>
@@ -1370,21 +1370,21 @@ export function MarketPage() {
                     </div>
 
                     {userItems.length === 0 ? (
-                      <div className="text-center py-12 text-[#818384]">
-                        <p className="text-[11px] font-black uppercase tracking-widest italic">Você ainda não tem itens anunciados.</p>
-                        <p className="text-[10px] uppercase tracking-wider mt-1 opacity-70">Publique seus serviços ou criações para aparecer aqui.</p>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <p className="text-[11px] font-semibold">Você ainda não tem itens anunciados.</p>
+                        <p className="text-[10px] mt-1 opacity-70">Publique seus serviços ou criações para aparecer aqui.</p>
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {userItems.map(item => (
-                          <div key={item.id} className="p-3 bg-[#272729] border border-[#343536] rounded-sm flex gap-3 items-center justify-between">
+                          <div key={item.id} className="p-3 bg-surface-2 border border-border rounded-sm flex gap-3 items-center justify-between">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-10 h-10 bg-[#1a1a1b] rounded-sm overflow-hidden shrink-0">
+                              <div className="w-10 h-10 bg-surface rounded-sm overflow-hidden shrink-0">
                                 <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                               </div>
                               <div className="min-w-0">
-                                <h4 className="text-[12px] font-black text-white uppercase italic truncate">{item.name}</h4>
-                                <span className="text-[8px] font-black uppercase tracking-widest text-[#818384] block mt-0.5">
+                                <h4 className="text-[12px] font-semibold text-white truncate">{item.name}</h4>
+                                <span className="text-[8px] font-semibold text-muted-foreground block mt-0.5">
                                   {item.isDigital ? 'Digital' : 'Físico'} • {item.salesCount} vendas
                                 </span>
                               </div>
@@ -1394,29 +1394,29 @@ export function MarketPage() {
                                 <div className="flex items-baseline gap-0.5 justify-end">
                                   {item.currency && item.currency !== 'E' ? (
                                     <>
-                                      <span className="text-[10px] font-black text-[#1d9bf0] italic">
+                                      <span className="text-[10px] font-semibold text-accent">
                                         {getCurrencyObj(item.currency).symbol}
                                       </span>
-                                      <span className="text-sm font-black text-white italic">
+                                      <span className="text-sm font-semibold text-white">
                                         {(item.price / getCurrencyObj(item.currency).rate).toFixed(2)}
                                       </span>
                                     </>
                                   ) : (
                                     <>
-                                      <span className="text-[10px] font-black text-[#1d9bf0] italic">E</span>
-                                      <span className="text-sm font-black text-white italic">{item.price.toFixed(1)}</span>
+                                      <span className="text-[10px] font-semibold text-accent">E</span>
+                                      <span className="text-sm font-semibold text-white">{item.price.toFixed(1)}</span>
                                     </>
                                   )}
                                 </div>
                                 {item.currency && item.currency !== 'E' && (
-                                  <div className="text-[7px] text-[#818384] font-bold">
+                                  <div className="text-[7px] text-muted-foreground font-bold">
                                     E {item.price.toFixed(1)}
                                   </div>
                                 )}
                               </div>
                               <button 
                                 onClick={(e) => handleRemoveItem(item.id, e)}
-                                className="text-[#1d9bf0] hover:text-[#1d9bf0] p-1.5 bg-[#1a1a1b] rounded border border-[#343536] hover:border-[#1d9bf0]/20 transition-all"
+                                className="text-accent hover:text-accent p-1.5 bg-surface rounded border border-border hover:border-accent/20 transition-all"
                                 title="Remover item"
                               >
                                 <Trash2 size={12} />
@@ -1430,28 +1430,28 @@ export function MarketPage() {
                 </div>
 
                 {/* Simulated recent sales Column */}
-                <div className="bg-[#1a1a1b] border border-[#343536] p-5 rounded-sm flex flex-col justify-between">
+                <div className="bg-surface border border-border p-5 rounded-sm flex flex-col justify-between">
                   <div>
-                    <div className="border-b border-[#343536] pb-3 mb-4">
-                      <h3 className="text-xs font-black text-white uppercase italic tracking-widest">Histórico de Vendas</h3>
+                    <div className="border-b border-border pb-3 mb-4">
+                      <h3 className="text-xs font-semibold text-white">Histórico de Vendas</h3>
                     </div>
 
                     {salesRecords.length === 0 ? (
-                      <div className="text-center py-12 text-[#818384]">
-                        <p className="text-[11px] font-black uppercase tracking-widest italic">Nenhuma venda gerada ainda.</p>
-                        <p className="text-[10px] uppercase tracking-wider mt-1 opacity-70">A comunidade simula a compra de seus itens listados.</p>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <p className="text-[11px] font-semibold">Nenhuma venda gerada ainda.</p>
+                        <p className="text-[10px] mt-1 opacity-70">A comunidade simula a compra de seus itens listados.</p>
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {salesRecords.map(sale => (
-                          <div key={sale.id} className="p-3 bg-[#272729] border border-[#343536] rounded-sm flex items-center justify-between text-xs">
+                          <div key={sale.id} className="p-3 bg-surface-2 border border-border rounded-sm flex items-center justify-between text-xs">
                             <div className="text-left space-y-0.5">
-                              <p className="font-black text-white uppercase italic">{sale.itemName}</p>
-                              <p className="text-[10px] text-[#818384]">Por: <span className="font-bold text-white">{sale.buyerName}</span> • {sale.date}</p>
+                              <p className="font-semibold text-white">{sale.itemName}</p>
+                              <p className="text-[10px] text-muted-foreground">Por: <span className="font-bold text-white">{sale.buyerName}</span> • {sale.date}</p>
                             </div>
-                            <div className="flex items-baseline gap-0.5 text-[#1d9bf0]">
-                              <span className="text-[10px] font-black italic">+E</span>
-                              <span className="text-sm font-black italic">{sale.price.toFixed(1)}</span>
+                            <div className="flex items-baseline gap-0.5 text-accent">
+                              <span className="text-[10px] font-semibold">+E</span>
+                              <span className="text-sm font-semibold">{sale.price.toFixed(1)}</span>
                             </div>
                           </div>
                         ))}
@@ -1465,29 +1465,29 @@ export function MarketPage() {
 
           {/* TAB 4: MY PURCHASES */}
           {activeTab === 'purchases' && (
-            <div className="bg-[#1a1a1b] border border-[#343536] p-6 rounded-sm">
-              <div className="border-b border-[#343536] pb-3 mb-6">
-                <h3 className="text-sm font-black text-white uppercase italic tracking-widest">Meu Histórico de Compras</h3>
-                <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black mt-0.5">
+            <div className="bg-surface border border-border p-6 rounded-sm">
+              <div className="border-b border-border pb-3 mb-6">
+                <h3 className="text-sm font-semibold text-white">Meu Histórico de Compras</h3>
+                <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">
                   Aceda aos seus guias digitais adquiridos e acompanhe seus pedidos físicos da comunidade.
                 </p>
               </div>
 
               {isLoadingPurchases ? (
-                <div className="text-center py-24 bg-[#1a1a1b] border border-[#343536] rounded-sm flex flex-col items-center justify-center">
-                  <div className="w-10 h-10 border-4 border-[#1d9bf0] border-t-transparent rounded-full animate-spin mb-4" />
-                  <p className="text-xs uppercase tracking-widest font-black text-[#818384]">Buscando seu histórico de compras no banco de dados...</p>
+                <div className="text-center py-24 bg-surface border border-border rounded-sm flex flex-col items-center justify-center">
+                  <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4" />
+                  <p className="text-xs font-semibold text-muted-foreground">Buscando seu histórico de compras no banco de dados...</p>
                 </div>
               ) : purchasedItems.length === 0 ? (
-                <div className="text-center py-16 text-[#818384]">
-                  <Package className="text-[#1d9bf0] mx-auto mb-4" size={32} />
-                  <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-1">Sem compras efetuadas</h3>
-                  <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black max-w-sm mx-auto">
+                <div className="text-center py-16 text-muted-foreground">
+                  <Package className="text-accent mx-auto mb-4" size={32} />
+                  <h3 className="text-sm font-semibold text-white mb-1">Sem compras efetuadas</h3>
+                  <p className="text-[10px] text-muted-foreground font-semibold max-w-sm mx-auto">
                     Você ainda não comprou nada no Mercado de Emigrantes. Use seus EmigrantCoins simulados para desbloquear guias e serviços de imigração!
                   </p>
                   <button 
                     onClick={() => setActiveTab('browse')}
-                    className="mt-6 px-5 py-2.5 bg-white text-black text-[10px] font-black uppercase tracking-widest rounded-sm hover:bg-[#1d9bf0] transition-colors"
+                    className="mt-6 px-5 py-2.5 bg-white text-accent-foreground text-[10px] font-semibold rounded-sm hover:bg-accent transition-colors"
                   >
                     Ir para o Mercado
                   </button>
@@ -1497,27 +1497,27 @@ export function MarketPage() {
                   {purchasedItems.map(record => (
                     <div 
                       key={record.id}
-                      className="p-4 bg-[#272729] border border-[#343536] hover:border-[#1d9bf0]/30 rounded-sm flex gap-4 transition-colors"
+                      className="p-4 bg-surface-2 border border-border hover:border-accent/30 rounded-sm flex gap-4 transition-colors"
                     >
-                      <div className="w-16 h-16 bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shrink-0">
+                      <div className="w-16 h-16 bg-surface border border-border rounded-sm overflow-hidden shrink-0">
                         <img src={record.image} alt={record.itemName} className="w-full h-full object-cover" />
                       </div>
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
                         <div className="text-left space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-sm bg-[#1d9bf0]/10 text-[#1d9bf0] border border-[#1d9bf0]/20 italic">
+                            <span className="text-[8px] font-semibold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20">
                               Adquirido
                             </span>
-                            <span className="text-[10px] text-[#818384]">{record.date}</span>
+                            <span className="text-[10px] text-muted-foreground">{record.date}</span>
                           </div>
-                          <h4 className="text-[13px] font-black text-white uppercase italic truncate pt-1">{record.itemName}</h4>
-                          <p className="text-[10px] text-[#818384]">Vendedor: <span className="font-bold text-[#d7dadc]">{record.sellerName}</span></p>
+                          <h4 className="text-[13px] font-semibold text-white truncate pt-1">{record.itemName}</h4>
+                          <p className="text-[10px] text-muted-foreground">Vendedor: <span className="font-bold text-foreground">{record.sellerName}</span></p>
                         </div>
 
-                        <div className="pt-3 border-t border-[#343536]/50 flex items-center justify-between mt-2">
+                        <div className="pt-3 border-t border-border/50 flex items-center justify-between mt-2">
                           <div className="flex items-baseline gap-0.5">
-                            <span className="text-[9px] font-black text-[#1d9bf0] italic">E</span>
-                            <span className="text-xs font-black text-white italic">{record.price.toFixed(1)}</span>
+                            <span className="text-[9px] font-semibold text-accent">E</span>
+                            <span className="text-xs font-semibold text-white">{record.price.toFixed(1)}</span>
                           </div>
 
                           {record.isDigital ? (
@@ -1526,13 +1526,13 @@ export function MarketPage() {
                                 alert(`💾 Download simulado do arquivo: ${record.itemName}.pdf iniciado com sucesso.`);
                                 addToast('Guia baixado com sucesso!', 'success');
                               }}
-                              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-black text-[9px] font-black uppercase tracking-widest rounded-sm transition-colors flex items-center gap-1"
+                              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-black text-[9px] font-semibold rounded-sm transition-colors flex items-center gap-1"
                             >
                               <Download size={11} />
                               <span>Baixar Guia</span>
                             </button>
                           ) : (
-                            <div className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-[#1d9bf0]">
+                            <div className="flex items-center gap-1 text-[9px] font-semibold text-accent">
                               <Package size={11} />
                               <span>Em Trânsito</span>
                             </div>
@@ -1564,33 +1564,33 @@ export function MarketPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden text-left flex flex-col"
+              className="relative w-full max-w-md bg-surface border border-border rounded-sm shadow-2xl overflow-hidden text-left flex flex-col"
             >
               {/* Checkout Header */}
-              <div className="p-4 border-b border-[#343536] flex items-center justify-between bg-[#1d1d1e]">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
                 <div className="flex items-center gap-2">
-                  <CreditCard size={16} className="text-[#1d9bf0]" />
-                  <h3 className="text-xs font-black text-white uppercase italic tracking-widest">Confirmar Pagamento</h3>
+                  <CreditCard size={16} className="text-accent" />
+                  <h3 className="text-xs font-semibold text-white">Confirmar Pagamento</h3>
                 </div>
                 <button 
                   onClick={() => setSelectedItemForCheckout(null)}
-                  className="p-1.5 hover:bg-[#272729] rounded text-[#818384] hover:text-white transition-colors"
+                  className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={14} />
                 </button>
               </div>
 
               {/* Product Brief */}
-              <div className="p-4 bg-[#030303] border-b border-[#343536] flex gap-3 items-center">
-                <div className="w-14 h-14 bg-[#1a1a1b] rounded-sm overflow-hidden border border-[#343536] shrink-0">
+              <div className="p-4 bg-background border-b border-border flex gap-3 items-center">
+                <div className="w-14 h-14 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
                   <img src={selectedItemForCheckout.image} alt={selectedItemForCheckout.name} className="w-full h-full object-cover" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[8px] font-black uppercase tracking-widest text-[#818384]">
+                  <span className="text-[8px] font-semibold text-muted-foreground">
                     {selectedItemForCheckout.isDigital ? 'Produto Digital' : 'Produto Físico'}
                   </span>
-                  <h4 className="text-[13px] font-black text-white uppercase italic truncate">{selectedItemForCheckout.name}</h4>
-                  <p className="text-[10px] text-[#818384] truncate">Por: {selectedItemForCheckout.seller.name}</p>
+                  <h4 className="text-[13px] font-semibold text-white truncate">{selectedItemForCheckout.name}</h4>
+                  <p className="text-[10px] text-muted-foreground truncate">Por: {selectedItemForCheckout.seller.name}</p>
                 </div>
               </div>
 
@@ -1599,8 +1599,8 @@ export function MarketPage() {
                 {!selectedItemForCheckout.isDigital ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                        Endereço de Entrega <span className="text-[#1d9bf0]">*</span>
+                      <label className="text-[10px] font-semibold text-white">
+                        Endereço de Entrega <span className="text-accent">*</span>
                       </label>
                       <input 
                         type="text"
@@ -1608,12 +1608,12 @@ export function MarketPage() {
                         value={checkoutShippingAddress}
                         onChange={(e) => setCheckoutShippingAddress(e.target.value)}
                         placeholder="Rua, número, cidade e país"
-                        className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
+                        className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-white">
-                        Telefone de Contacto <span className="text-[#1d9bf0]">*</span>
+                      <label className="text-[10px] font-semibold text-white">
+                        Telefone de Contacto <span className="text-accent">*</span>
                       </label>
                       <input 
                         type="tel"
@@ -1621,14 +1621,14 @@ export function MarketPage() {
                         value={checkoutContactPhone}
                         onChange={(e) => setCheckoutContactPhone(e.target.value)}
                         placeholder="+351 912 345 678"
-                        className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0] rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
+                        className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-white outline-none transition-all"
                       />
                     </div>
                   </div>
                 ) : (
                   <div className="bg-blue-900/10 border border-blue-900/30 p-3 rounded-sm flex gap-3 text-left">
                     <Award size={18} className="text-blue-500 shrink-0 mt-0.5" />
-                    <div className="text-[11px] leading-relaxed text-[#818384]">
+                    <div className="text-[11px] leading-relaxed text-muted-foreground">
                       <span className="font-bold text-white block">Ativação Instantânea!</span>
                       Como se trata de um produto/serviço digital, estará disponível imediatamente no seu histórico após a confirmação do pagamento.
                     </div>
@@ -1636,9 +1636,9 @@ export function MarketPage() {
                 )}
 
                 {/* Ledger / Price Breakdowns */}
-                <div className="p-3 bg-[#272729]/50 border border-[#343536] rounded-sm space-y-2">
+                <div className="p-3 bg-surface-2/50 border border-border rounded-sm space-y-2">
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-[#818384] uppercase font-black">Preço do Produto</span>
+                    <span className="text-muted-foreground font-semibold">Preço do Produto</span>
                     <span className="font-bold text-white">
                       {selectedItemForCheckout.currency && selectedItemForCheckout.currency !== 'E' ? (
                         `${formatPriceInCurrency(selectedItemForCheckout.price, selectedItemForCheckout.currency)} (E ${selectedItemForCheckout.price.toFixed(1)})`
@@ -1648,36 +1648,36 @@ export function MarketPage() {
                     </span>
                   </div>
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-[#818384] uppercase font-black">Taxa de Rede (Panfilo)</span>
-                    <span className="font-bold text-[#1d9bf0]">GRÁTIS</span>
+                    <span className="text-muted-foreground font-semibold">Taxa de Rede (Panfilo)</span>
+                    <span className="font-bold text-accent">GRÁTIS</span>
                   </div>
-                  <div className="h-[1px] bg-[#343536] my-1" />
+                  <div className="h-[1px] bg-border my-1" />
                   <div className="flex justify-between text-xs">
-                    <span className="text-white font-black uppercase italic">Total a Debitar</span>
-                    <span className="font-black text-[#1d9bf0] italic">E {selectedItemForCheckout.price.toFixed(1)}</span>
+                    <span className="text-white font-semibold">Total a Debitar</span>
+                    <span className="font-semibold text-accent">E {selectedItemForCheckout.price.toFixed(1)}</span>
                   </div>
                 </div>
 
                 {/* Wallet Balance Check */}
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#818384] uppercase font-black">Seu saldo atual:</span>
-                  <span className="font-black text-white">E {walletBalance.toFixed(2)}</span>
+                  <span className="text-muted-foreground font-semibold">Seu saldo atual:</span>
+                  <span className="font-semibold text-white">E {walletBalance.toFixed(2)}</span>
                 </div>
               </div>
 
               {/* Checkout Actions */}
-              <div className="p-4 border-t border-[#343536] flex justify-end gap-3 bg-[#1d1d1e]">
+              <div className="p-4 border-t border-border flex justify-end gap-3 bg-[#1d1d1e]">
                 <button 
                   type="button"
                   onClick={() => setSelectedItemForCheckout(null)}
-                  className="px-4 py-2 bg-transparent hover:bg-[#272729] text-xs font-black uppercase tracking-widest rounded-sm text-[#818384] hover:text-white transition-all"
+                  className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
                 >
                   Cancelar
                 </button>
                 <button 
                   onClick={handleProcessPurchase}
                   disabled={isProcessingCheckout}
-                  className="px-6 py-2.5 bg-[#1d9bf0] text-black hover:bg-[#1a8cd8] font-black uppercase text-xs tracking-widest rounded-sm transition-all flex items-center justify-center gap-2"
+                  className="px-6 py-2.5 bg-accent text-accent-foreground hover:bg-accent-hover font-semibold text-xs rounded-sm transition-all flex items-center justify-center gap-2"
                 >
                   {isProcessingCheckout ? (
                     <>
@@ -1710,17 +1710,17 @@ export function MarketPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-xl bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden text-left flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-xl bg-surface border border-border rounded-sm shadow-2xl overflow-hidden text-left flex flex-col max-h-[90vh]"
             >
               {/* Detail Header */}
-              <div className="p-4 border-b border-[#343536] flex items-center justify-between bg-[#1d1d1e] shrink-0">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e] shrink-0">
                 <div className="flex items-center gap-2">
-                  <ShoppingBag size={16} className="text-[#1d9bf0]" />
-                  <h3 className="text-xs font-black text-white uppercase italic tracking-widest">Detalhes do Anúncio</h3>
+                  <ShoppingBag size={16} className="text-accent" />
+                  <h3 className="text-xs font-semibold text-white">Detalhes do Anúncio</h3>
                 </div>
                 <button 
                   onClick={() => setSelectedItemDetail(null)}
-                  className="p-1.5 hover:bg-[#272729] rounded text-[#818384] hover:text-white transition-colors"
+                  className="p-1.5 hover:bg-surface-2 rounded text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={14} />
                 </button>
@@ -1729,16 +1729,16 @@ export function MarketPage() {
               {/* Detail Content (Scrollable) */}
               <div className="p-0 overflow-y-auto flex-1 scrollbar-none">
                 {/* Hero Product Image */}
-                <div className="relative aspect-video bg-[#0a0a0b] border-b border-[#343536]">
+                <div className="relative aspect-video bg-background border-b border-border">
                   <img src={selectedItemDetail.image} alt={selectedItemDetail.name} className="w-full h-full object-cover" />
                   <div className="absolute top-3 left-3 flex gap-1.5">
                     <span className={cn(
-                      "px-2.5 py-1 text-[8px] font-black uppercase tracking-wider rounded-sm text-white shadow-lg",
-                      selectedItemDetail.isDigital ? "bg-blue-600/95" : "bg-[#1d9bf0]/95"
+                      "px-2.5 py-1 text-[8px] font-semibold rounded-sm text-white shadow-lg",
+                      selectedItemDetail.isDigital ? "bg-blue-600/95" : "bg-accent/95"
                     )}>
                       {selectedItemDetail.isDigital ? 'Produto Digital' : 'Produto Físico'}
                     </span>
-                    <span className="px-2.5 py-1 text-[8px] font-black uppercase tracking-wider rounded-sm bg-black/90 text-[#1d9bf0] shadow-lg border border-[#1d9bf0]/20">
+                    <span className="px-2.5 py-1 text-[8px] font-semibold rounded-sm bg-black/90 text-accent shadow-lg border border-accent/20">
                       ★ {selectedItemDetail.rating}
                     </span>
                   </div>
@@ -1747,13 +1747,13 @@ export function MarketPage() {
                 {/* Main information card */}
                 <div className="p-5 space-y-5">
                   <div className="space-y-2">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-[#1d9bf0] bg-[#1d9bf0]/10 px-2.5 py-1 rounded-sm border border-[#1d9bf0]/20 inline-block">
+                    <span className="text-[9px] font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20 inline-block">
                       {getCategoryLabel(selectedItemDetail.displayCategory, selectedItemDetail.category)}
                     </span>
-                    <h2 className="text-lg font-black text-white uppercase italic tracking-tight leading-snug">
+                    <h2 className="text-lg font-semibold text-white tracking-tight leading-snug">
                       {selectedItemDetail.name}
                     </h2>
-                    <div className="flex items-center gap-4 text-[10px] text-[#818384] font-black uppercase tracking-wider">
+                    <div className="flex items-center gap-4 text-[10px] text-muted-foreground font-semibold">
                       <span>{selectedItemDetail.salesCount} vendas</span>
                       <span>•</span>
                       <span>Classificação: {selectedItemDetail.rating} de 5 ★</span>
@@ -1761,75 +1761,75 @@ export function MarketPage() {
                   </div>
 
                   {/* Price Banner */}
-                  <div className="p-3 bg-[#0d0d0e] border border-[#343536] rounded-sm flex items-center justify-between">
+                  <div className="p-3 bg-[#0d0d0e] border border-border rounded-sm flex items-center justify-between">
                     <div>
-                      <span className="text-[9px] font-bold text-[#818384] uppercase tracking-wider block">Preço de Venda</span>
+                      <span className="text-[9px] font-bold text-muted-foreground block">Preço de Venda</span>
                       {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (
                         <div className="space-y-0.5">
                           <div className="flex items-baseline gap-1 mt-0.5">
-                            <span className="text-xs font-black text-[#1d9bf0] italic">
+                            <span className="text-xs font-semibold text-accent">
                               {getCurrencyObj(selectedItemDetail.currency).symbol}
                             </span>
-                            <span className="text-2xl font-black text-white italic tracking-tighter">
+                            <span className="text-2xl font-semibold text-white tracking-tighter">
                               {(selectedItemDetail.price / getCurrencyObj(selectedItemDetail.currency).rate).toFixed(2)}
                             </span>
-                            <span className="text-[10px] text-[#818384] uppercase tracking-widest font-black ml-1">
+                            <span className="text-[10px] text-muted-foreground font-semibold ml-1">
                               {getCurrencyObj(selectedItemDetail.currency).label.split(' (')[0]}
                             </span>
                           </div>
-                          <div className="text-[10px] text-[#818384] font-bold">
-                            Equivalente a <span className="text-[#1d9bf0]">E {selectedItemDetail.price.toFixed(1)}</span> EmigrantCoins
+                          <div className="text-[10px] text-muted-foreground font-bold">
+                            Equivalente a <span className="text-accent">E {selectedItemDetail.price.toFixed(1)}</span> EmigrantCoins
                           </div>
                         </div>
                       ) : (
                         <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-xs font-black text-[#1d9bf0] italic">E</span>
-                          <span className="text-2xl font-black text-white italic tracking-tighter">
+                          <span className="text-xs font-semibold text-accent">E</span>
+                          <span className="text-2xl font-semibold text-white tracking-tighter">
                             {selectedItemDetail.price.toFixed(1)}
                           </span>
-                          <span className="text-[10px] text-[#818384] uppercase tracking-widest font-black ml-1">EmigrantCoins</span>
+                          <span className="text-[10px] text-muted-foreground font-semibold ml-1">EmigrantCoins</span>
                         </div>
                       )}
                     </div>
-                    <div className="text-right text-[10px] text-[#818384]">
-                      <span className="font-bold text-[#1d9bf0] block">Taxas</span>
+                    <div className="text-right text-[10px] text-muted-foreground">
+                      <span className="font-bold text-accent block">Taxas</span>
                       Sem custos ocultos
                     </div>
                   </div>
 
                   {/* Description Box */}
                   <div className="space-y-1.5">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-white border-b border-[#343536] pb-1">
+                    <h4 className="text-[10px] font-semibold text-white border-b border-border pb-1">
                       Descrição do Produto / Serviço
                     </h4>
-                    <p className="text-xs text-[#818384] leading-relaxed whitespace-pre-line pt-1">
+                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line pt-1">
                       {selectedItemDetail.description}
                     </p>
                   </div>
 
                   {/* Seller info */}
                   <div className="space-y-1.5 pt-1">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-white border-b border-[#343536] pb-1">
+                    <h4 className="text-[10px] font-semibold text-white border-b border-border pb-1">
                       Informações do Vendedor
                     </h4>
                     <div className="flex items-center justify-between pt-2">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 bg-[#272729] rounded-full border border-[#343536] flex items-center justify-center font-black text-white text-xs uppercase">
+                        <div className="w-8 h-8 bg-surface-2 rounded-full border border-border flex items-center justify-center font-semibold text-white text-xs">
                           {selectedItemDetail.seller.name.charAt(0)}
                         </div>
                         <div>
                           <div className="flex items-center gap-1">
                             <span className="text-xs font-bold text-white leading-none">{selectedItemDetail.seller.name}</span>
                             {selectedItemDetail.seller.isVerified && (
-                              <Check size={14} className="text-[#1d9bf0]" />
+                              <Check size={14} className="text-accent" />
                             )}
                           </div>
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-bold">Vendedor Registado</span>
+                          <span className="text-[9px] text-muted-foreground font-bold">Vendedor Registado</span>
                         </div>
                       </div>
                       
                       {selectedItemDetail.seller.isVerified && (
-                        <span className="text-[8px] font-black uppercase tracking-widest text-[#1d9bf0] bg-[#1d9bf0]/5 px-2 py-1 rounded-sm border border-[#1d9bf0]/20">
+                        <span className="text-[8px] font-semibold text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/20">
                           ✓ Verificado pela Equipe
                         </span>
                       )}
@@ -1839,11 +1839,11 @@ export function MarketPage() {
               </div>
 
               {/* Detail Actions */}
-              <div className="p-4 border-t border-[#343536] flex justify-between items-center bg-[#1d1d1e] shrink-0">
+              <div className="p-4 border-t border-border flex justify-between items-center bg-[#1d1d1e] shrink-0">
                 <button 
                   type="button"
                   onClick={() => setSelectedItemDetail(null)}
-                  className="px-4 py-2 bg-transparent hover:bg-[#272729] text-xs font-black uppercase tracking-widest rounded-sm text-[#818384] hover:text-white transition-all"
+                  className="px-4 py-2 bg-transparent hover:bg-surface-2 text-xs font-semibold rounded-sm text-muted-foreground hover:text-foreground transition-all"
                 >
                   Fechar
                 </button>
@@ -1851,7 +1851,7 @@ export function MarketPage() {
                 {selectedItemDetail.seller.id === session?.user?.id ? (
                   <button 
                     disabled
-                    className="px-6 py-2.5 bg-[#272729] text-[#818384] text-xs font-black uppercase tracking-widest rounded-sm border border-[#343536] cursor-not-allowed"
+                    className="px-6 py-2.5 bg-surface-2 text-muted-foreground text-xs font-semibold rounded-sm border border-border cursor-not-allowed"
                   >
                     Seu Anúncio
                   </button>
@@ -1861,7 +1861,7 @@ export function MarketPage() {
                       setSelectedItemDetail(null);
                       handleOpenCheckout(selectedItemDetail);
                     }}
-                    className="px-6 py-2.5 bg-[#1d9bf0] text-black hover:bg-[#1a8cd8] font-black uppercase text-xs tracking-widest rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md"
+                    className="px-6 py-2.5 bg-accent text-accent-foreground hover:bg-accent-hover font-semibold text-xs rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md"
                   >
                     <span>
                       Adquirir por {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (

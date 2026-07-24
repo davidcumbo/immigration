@@ -52,11 +52,13 @@ import { supabase } from './lib/supabase';
 import { Skeleton, ProfileSkeleton, PostSkeleton } from './components/ui/Skeleton';
 import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
+import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { BookingProvider } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
+import { ChatWidget } from './components/ChatWidget';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
@@ -153,7 +155,7 @@ function BusinessPageWrapper() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030303] text-white p-4">
+      <div className="min-h-screen bg-background text-white p-4">
         <div className="max-w-5xl mx-auto space-y-8">
           <ProfileSkeleton />
         </div>
@@ -241,7 +243,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                            location.pathname.startsWith('/chat-group');
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] relative dark">
+    <div className="min-h-screen bg-background relative dark">
       <div className="relative z-10 flex flex-col min-h-screen">
         {!hideNavbar && (
           <div className={cn(isChatOpenOnMobile ? "hidden md:block" : "block")}>
@@ -292,7 +294,7 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0b] p-4 md:p-8">
+      <div className="min-h-screen bg-background p-4 md:p-8">
         <div className="max-w-7xl mx-auto space-y-8 animate-pulse">
           <div className="flex items-center gap-4 mb-8">
             <Skeleton className="h-10 w-48" />
@@ -334,7 +336,7 @@ function AppContent() {
     <ToastProvider>
         <BookingProvider>
           <Layout>
-            <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="w-8 h-8 border-2 border-[#1d9bf0] border-t-transparent rounded-full animate-spin" /></div>}>
+            <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" /></div>}>
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
@@ -391,6 +393,7 @@ function AppContent() {
             </Suspense>
           </Layout>
         <BookingModal />
+        {session && <ChatWidget />}
       </BookingProvider>
     </ToastProvider>
   );
@@ -399,11 +402,13 @@ function AppContent() {
 export default function App() {
   return (
     <QueryProvider>
-      <LanguageProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <AppContent />
+          </AuthProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryProvider>
   );
 }

@@ -22,20 +22,20 @@ const UserItem = React.memo(({ user, onUpdate }: { user: any, onUpdate: (id: str
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-4 bg-[#1A1A1B] border border-white/5 rounded-xl hover:border-[#D93A00]/30 transition-all flex items-center justify-between"
+      className="p-4 bg-surface border border-white/5 rounded-xl hover:border-accent/30 transition-all flex items-center justify-between"
     >
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-[#272729] flex items-center justify-center font-bold text-[#D93A00]">
+        <div className="w-10 h-10 rounded-full bg-surface-2 flex items-center justify-center font-bold text-accent">
           {user.name?.[0]}
         </div>
         <div>
           <h3 className="text-white font-bold">{user.name}</h3>
-          <p className="text-[#818384] text-xs uppercase tracking-widest font-bold">{user.role}</p>
+          <p className="text-muted-foreground text-xs font-bold">{user.role}</p>
         </div>
       </div>
       <button 
         onClick={() => onUpdate(user.id)}
-        className="px-4 py-2 bg-[#272729] hover:bg-[#333335] text-white text-xs font-bold rounded-full transition-colors"
+        className="px-4 py-2 bg-surface-2 hover:bg-[#333335] text-white text-xs font-bold rounded-full transition-colors"
       >
         EDIT
       </button>
@@ -89,30 +89,30 @@ export function OptimizedUsersPage() {
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-white uppercase tracking-tighter italic">Optimized <span className="text-[#D93A00]">Network</span></h1>
-          <p className="text-[#818384] text-xs font-bold tracking-widest uppercase mt-1">Found {userCount} members in cache</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tighter">Optimized <span className="text-accent">Network</span></h1>
+          <p className="text-muted-foreground text-xs font-bold mt-1">Found {userCount} members in cache</p>
         </div>
         
         <div className="flex items-center gap-2">
           <button 
             onClick={() => refetch()}
-            className="p-3 bg-[#272729] hover:bg-[#333335] text-white rounded-full transition-all active:rotate-180"
+            className="p-3 bg-surface-2 hover:bg-[#333335] text-white rounded-full transition-all active:rotate-180"
           >
             <RefreshCw size={18} />
           </button>
-          <button className="px-6 py-3 bg-[#D93A00] text-white font-bold rounded-full hover:bg-[#FF4500] transition-colors flex items-center gap-2 text-xs uppercase tracking-widest shadow-lg">
+          <button className="px-6 py-3 bg-accent text-white font-bold rounded-full hover:bg-accent transition-colors flex items-center gap-2 text-xs shadow-lg">
             <UserPlus size={16} /> New User
           </button>
         </div>
       </div>
 
       <div className="relative group">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384] group-focus-within:text-[#D93A00] transition-colors" size={18} />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={18} />
         <input 
           type="text"
           placeholder="SEARCH MEMBERS..."
           onChange={(e) => debouncedSearch(e.target.value)}
-          className="w-full pl-12 pr-6 py-4 bg-[#272729] border border-transparent rounded-full focus:outline-none focus:border-[#D93A00] focus:bg-[#1A1A1B] transition-all text-xs font-bold uppercase tracking-widest text-white placeholder-[#818384]"
+          className="w-full pl-12 pr-6 py-4 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-xs font-bold text-white placeholder-muted-foreground"
         />
       </div>
 
@@ -120,7 +120,7 @@ export function OptimizedUsersPage() {
         <AnimatePresence mode="popLayout">
           {isLoading ? (
             Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 p-4 bg-[#1A1A1B] rounded-xl">
+              <div key={i} className="flex items-center gap-3 p-4 bg-surface rounded-xl">
                 <Skeleton className="h-10 w-10 rounded-full" />
                 <div className="space-y-2">
                   <Skeleton className="h-4 w-32" />

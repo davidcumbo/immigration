@@ -142,14 +142,14 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-[#1a1a1b] border-b border-[#343536] z-50 flex items-center px-4 gap-4">
+    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface border-b border-border z-50 flex items-center px-4 gap-4">
       {/* Left: Logo */}
       <div className="flex items-center gap-2">
         <Link to="/" className="flex items-center gap-3 pr-2">
-          <div className="w-8 h-8 rounded-full bg-[#1d9bf0] flex items-center justify-center overflow-hidden shrink-0 border border-white/10">
-            <span className="font-bold text-[#1a1a1b] text-sm">I</span>
+          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-white/10">
+            <span className="font-bold text-surface text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-[#d7dadc] text-[15px] uppercase tracking-wider">IMMIGRATION7</span>
+          <span className="hidden lg:block font-bold text-foreground text-[15px]">IMMIGRATION7</span>
         </Link>
       </div>
       
@@ -157,7 +157,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       <div className="flex-1 hidden md:flex justify-center max-w-[690px]">
         <form onSubmit={handleSearch} className="w-full">
           <div className="relative group">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[#818384] group-focus-within:text-[#d7dadc]">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
               <Search size={18} />
             </div>
             <input 
@@ -165,7 +165,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no IMMIGRATION7...'}
-              className="w-full bg-[#272729] border border-[#343536] hover:border-[#d7dadc] hover:bg-[#1a1a1b] focus:bg-[#1a1a1b] focus:border-[#d7dadc] rounded-md py-1.5 pl-10 pr-4 text-[14px] text-[#d7dadc] placeholder-[#818384] outline-none transition-all"
+              className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-[14px] text-foreground placeholder-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
@@ -177,7 +177,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           {/* Search Button (Mobile Only) */}
           <Link 
             to="/search" 
-            className="p-2 text-[#d7dadc] hover:bg-[#272729] rounded transition-all md:hidden"
+            className="p-2 text-foreground hover:bg-surface-2 rounded transition-all md:hidden"
             title={t('search') || 'Pesquisar'}
           >
             <Search size={20} />
@@ -188,46 +188,46 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {/* Create Post Button */}
               <Link 
                 to="/profile?create=true"
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-[#272729] hover:bg-[#343536] text-[#d7dadc] hover:text-white border border-[#343536] rounded-full transition-all text-xs font-bold"
+                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-border text-foreground hover:text-foreground border border-border rounded-full transition-all text-xs font-bold"
                 title={t('createPost') || 'Criar Publicação'}
               >
-                <PlusCircle size={14} className="text-[#1d9bf0]" />
-                <span className="uppercase tracking-wider text-[10px]">{t('createPost') || 'Criar'}</span>
+                <PlusCircle size={14} className="text-accent" />
+                <span className="text-[10px]">{t('createPost') || 'Criar'}</span>
               </Link>
 
               {/* Messages Button */}
               <Link 
                 to="/messages" 
-                className="p-2 text-[#d7dadc] hover:bg-[#272729] rounded transition-all relative"
+                className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative"
                 title={t('messages') || 'Mensagens'}
               >
-                <MessageSquare size={20} className={cn(hasNewMessages && "text-[#1d9bf0]")} />
+                <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
                 {hasNewMessages && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-[#1d9bf0] rounded-full border border-[#1a1a1b]" />
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
                 )}
               </Link>
 
               {/* Notifications Button */}
               <Link 
                 to="/notifications" 
-                className="p-2 text-[#d7dadc] hover:bg-[#272729] rounded transition-all relative"
+                className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative"
                 title={t('notifications') || 'Notificações'}
               >
-                <Bell size={20} className={cn(hasNewNotifications && "fill-[#d7dadc]")} />
+                <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
                 {hasNewNotifications && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-[#1d9bf0] rounded-full border border-[#1a1a1b]" />
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
                 )}
               </Link>
 
               {/* User Profile Avatar */}
-              <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-[#343536] hover:brightness-110 transition-all">
+              <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all">
                 <Avatar src={profile?.avatar_url} className="w-full h-full" />
               </Link>
             </>
           ) : (
             <Link 
               to="/auth" 
-              className="px-6 py-1.5 bg-[#d7dadc] text-[#1a1a1b] rounded-full hover:bg-white transition-colors text-sm font-bold"
+              className="px-6 py-1.5 bg-foreground text-surface rounded-full hover:opacity-90 transition-opacity text-sm font-bold"
             >
               {t('logIn') || 'Log In'}
             </Link>
@@ -319,7 +319,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               <button
                 key={item.label}
                 onClick={item.onClick}
-                className="flex flex-col items-center justify-center p-2 rounded-xl transition-all active:scale-90 text-[#b0b3b8] hover:bg-white/5"
+                className="flex flex-col items-center justify-center p-2 rounded-xl transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
               >
                 <item.icon size={24} />
               </button>
@@ -332,25 +332,22 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               to={item.path!} 
               className={cn(
                 "flex flex-col items-center justify-center transition-all p-2 rounded-xl active:scale-90 relative",
-                isActive 
-                  ? (isHeart ? "text-[#1d9bf0] bg-[#1d9bf0]/10" : "text-[#0866ff] bg-[#0866ff]/10") 
-                  : (isHeart ? "text-rose-400 hover:bg-white/5" : "text-[#b0b3b8] hover:bg-white/5")
+                isActive
+                  ? "text-accent bg-accent/10"
+                  : (isHeart ? "text-rose-400 hover:bg-foreground/5" : "text-muted-foreground hover:bg-foreground/5")
               )}
             >
               <item.icon 
                 size={24} 
                 className={cn(
-                  isActive && (isHeart ? "fill-red-500/20" : "fill-[#0866ff]/20"),
-                  !isActive && isHeart && "animate-pulse text-[#1d9bf0]"
+                  isActive && (isHeart ? "fill-red-500/20" : "fill-accent/20"),
+                  !isActive && isHeart && "animate-pulse text-accent"
                 )} 
               />
               {isActive && (
                 <motion.div 
                   layoutId="bottomNavTab"
-                  className={cn(
-                    "absolute -bottom-1 w-1 h-1 rounded-full",
-                    isHeart ? "bg-[#1d9bf0]" : "bg-[#0866ff]"
-                  )}
+                  className="absolute -bottom-1 w-1 h-1 rounded-full bg-accent"
                   transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                 />
               )}
@@ -635,33 +632,33 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       <aside className={cn(
         "fixed z-[70] p-0 overflow-y-auto custom-scrollbar transition-all duration-300",
         // Mobile-only styles
-        "max-md:left-0 max-md:top-0 max-md:bottom-0 max-md:border-r max-md:border-[#343536] max-md:w-72 max-md:bg-[#1a1a1b]",
+        "max-md:left-0 max-md:top-0 max-md:bottom-0 max-md:border-r max-md:border-border max-md:w-72 max-md:bg-surface",
         isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
         // Desktop-only styles
         "md:translate-x-0 md:top-[48px] md:left-4 md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none md:shadow-none"
       )}>
         <div className="flex items-center justify-between p-4 md:hidden">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-[#1d9bf0] flex items-center justify-center overflow-hidden border border-white/10 p-1">
-              <span className="font-bold text-[#1a1a1b]">U</span>
+            <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center overflow-hidden border border-white/10 p-1">
+              <span className="font-bold text-surface">U</span>
             </div>
-            <span className="font-bold text-lg tracking-tight text-[#e4e6eb]">r/UnitedAfrica</span>
+            <span className="font-bold text-lg tracking-tight text-foreground">r/UnitedAfrica</span>
           </Link>
-          <button onClick={onClose} className="p-2 text-[#818384] hover:text-white transition-colors">
+          <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground transition-colors">
             <X size={20} />
           </button>
         </div>
 
         {location.pathname === '/admin' ? (
           <div className="py-4 space-y-4">
-            <div className="px-4 pb-2 border-b border-[#343536]">
+            <div className="px-4 pb-2 border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center font-black text-blue-500 text-sm">
+                <div className="w-8 h-8 rounded-lg bg-blue-600/20 flex items-center justify-center font-semibold text-blue-500 text-sm">
                   <Shield size={16} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-white uppercase tracking-wider">{t('adminDashboard') || 'Painel Admin'}</h3>
-                  <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Painel de Gestão</p>
+                  <h3 className="text-sm font-semibold text-foreground">{t('adminDashboard') || 'Painel Admin'}</h3>
+                  <p className="text-[9px] font-semibold text-slate-500">Painel de Gestão</p>
                 </div>
               </div>
             </div>
@@ -693,25 +690,25 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all text-left",
                       isActive 
                         ? "bg-blue-600/10 text-blue-400 font-bold border-l-2 border-blue-500" 
-                        : "text-[#d7dadc] hover:bg-[#272729] hover:text-white"
+                        : "text-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >
-                    <tab.icon size={18} className={isActive ? "text-blue-400" : "text-[#818384]"} />
+                    <tab.icon size={18} className={isActive ? "text-blue-400" : "text-muted-foreground"} />
                     <span className="text-[13px]">{tab.label}</span>
                   </Link>
                 );
               })}
             </div>
 
-            <div className="h-[1px] bg-[#343536] my-1 mx-4" />
+            <div className="h-[1px] bg-border my-1 mx-4" />
 
             <div className="px-2">
               <Link
                 to="/"
                 onClick={onClose}
-                className="flex items-center gap-3 px-3 py-2 text-[#d7dadc] hover:bg-[#272729] rounded-lg transition-all"
+                className="flex items-center gap-3 px-3 py-2 text-foreground hover:bg-surface-2 rounded-lg transition-all"
               >
-                <Home size={18} className="text-[#818384]" />
+                <Home size={18} className="text-muted-foreground" />
                 <span className="text-[13px] font-bold">Voltar ao Início</span>
               </Link>
             </div>
@@ -748,16 +745,16 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         size={24} 
                         className={cn(
                           "transition-transform group-hover:scale-105 duration-200 shrink-0",
-                          isActive ? "text-white" : "text-[#d7dadc] group-hover:text-white"
+                          isActive ? "text-accent" : "text-foreground group-hover:text-foreground"
                         )} 
                       />
                       {item.count && (
-                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#1d9bf0] rounded-full border border-[#1a1a1b]" />
+                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-accent rounded-full border border-surface" />
                       )}
                     </div>
                     <span className={cn(
                       "text-[17px] tracking-wide truncate font-medium",
-                      isActive ? "font-bold text-white" : "text-[#d7dadc] group-hover:text-white"
+                      isActive ? "font-bold text-accent" : "text-foreground group-hover:text-foreground"
                     )}>
                       {item.label}
                     </span>
@@ -774,7 +771,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       }}
                       className={cn(
                         "w-full flex items-center gap-4 px-4 py-2.5 rounded-full transition-all text-left group relative",
-                        isActive ? "bg-[#272729]/40" : "hover:bg-[#272729]/60"
+                        isActive ? "bg-surface-2/40" : "hover:bg-surface-2/60"
                       )}
                     >
                       {content}
@@ -789,7 +786,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     onClick={onClose}
                     className={cn(
                       "flex items-center gap-4 px-4 py-2.5 rounded-full transition-all group relative",
-                      isActive ? "bg-[#272729]/40" : "hover:bg-[#272729]/60"
+                      isActive ? "bg-surface-2/40" : "hover:bg-surface-2/60"
                     )}
                   >
                     {content}
@@ -824,7 +821,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               exit={{ opacity: 0, x: -30 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className={cn(
-                "fixed z-[80] bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
+                "fixed z-[80] bg-surface border border-border rounded-sm shadow-2xl p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
                 // Mobile positions
                 "max-md:inset-x-4 max-md:bottom-20 max-md:top-16",
                 // Desktop positions right next to the left sidebar
@@ -832,18 +829,18 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               )}
             >
               {/* Flyout Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-[#343536]">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
                 <div>
-                  <h2 className="text-sm font-black uppercase tracking-widest italic text-white mb-0.5">
+                  <h2 className="text-sm font-semibold text-foreground mb-0.5">
                     {t('moreResources') || 'Mais Recursos'}
                   </h2>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-85 italic mt-1">
+                  <p className="text-[10px] text-muted-foreground font-semibold opacity-85 mt-1">
                     {t('accessAllSections') || 'Aceda a todas as secções sem scroll'}
                   </p>
                 </div>
                 <button 
                   onClick={() => setIsMoreOpen(false)}
-                  className="p-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors shrink-0"
+                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors shrink-0"
                 >
                   <X size={14} />
                 </button>
@@ -854,12 +851,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 
                 {/* Column 1: Conexões & Mensagens */}
                 <div className="space-y-3">
-                  <div className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic pl-1 mb-2">
+                  <div className="text-[10px] font-semibold text-accent pl-1 mb-2">
                     {t('connectionsAndMessages') || 'Conexões & Mensagens'}
                   </div>
                   {([
                     { icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' },
-                    { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-[#1d9bf0] group-hover:text-white' },
+                    { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
                     { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-sky-400 group-hover:text-sky-300' }
                   ] as { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean }[]).map((item) => {
                     const isActive = item.path ? location.pathname === item.path : false;
@@ -870,14 +867,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         <div className="relative flex items-center shrink-0">
                           <Icon size={18} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0", item.color)} />
                           {item.count && (
-                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#1d9bf0] rounded-full animate-pulse border border-[#1a1a1b]" />
+                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
                           )}
                         </div>
-                        <span className="text-[11px] font-black uppercase tracking-wider text-[#d7dadc] group-hover:text-white truncate italic">
+                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground truncate">
                           {item.label}
                         </span>
                         {item.isNew && (
-                          <span className="text-[8px] font-black px-1.5 py-0.5 bg-[#1d9bf0] text-black rounded-sm shrink-0">
+                          <span className="text-[8px] font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm shrink-0">
                             {language === 'pt' ? 'NOVO' : 'NEW'}
                           </span>
                         )}
@@ -892,7 +889,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             item.onClick();
                             if (onClose) onClose();
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm border border-[#343536]/20 bg-[#1a1a1b] hover:bg-[#272729] hover:border-[#343536] transition-all text-left group"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm border border-border/20 bg-surface hover:bg-surface-2 hover:border-border transition-all text-left group"
                         >
                           {innerContent}
                         </button>
@@ -910,8 +907,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         className={cn(
                           "flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-all group",
                           isActive 
-                            ? "bg-[#1d9bf0]/10 border-[#1d9bf0]/30 text-white" 
-                            : "bg-[#1a1a1b] border-[#343536]/20 hover:bg-[#272729] hover:border-[#343536]"
+                            ? "bg-accent/10 border-accent/30 text-accent" 
+                            : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
                         )}
                       >
                         {innerContent}
@@ -922,13 +919,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
                 {/* Column 2: Atalhos Gerais */}
                 <div className="space-y-3">
-                  <div className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic pl-1 mb-2">
+                  <div className="text-[10px] font-semibold text-accent pl-1 mb-2">
                     {t('generalShortcuts') || 'Atalhos Gerais'}
                   </div>
                   {([
                     { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-amber-400 group-hover:text-amber-300' },
                     { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-emerald-400 group-hover:text-emerald-300' },
-                    { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-[#1d9bf0] group-hover:text-white' }
+                    { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' }
                   ] as { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean }[]).map((item) => {
                     const isActive = item.path ? location.pathname === item.path : false;
                     const Icon = item.icon;
@@ -944,12 +941,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         className={cn(
                           "flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-all group",
                           isActive 
-                            ? "bg-[#1d9bf0]/10 border-[#1d9bf0]/30 text-white" 
-                            : "bg-[#1a1a1b] border-[#343536]/20 hover:bg-[#272729] hover:border-[#343536]"
+                            ? "bg-accent/10 border-accent/30 text-accent" 
+                            : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
                         )}
                       >
                         <Icon size={18} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0", item.color)} />
-                        <span className="text-[11px] font-black uppercase tracking-wider text-[#d7dadc] group-hover:text-white truncate italic">
+                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground truncate">
                           {item.label}
                         </span>
                       </Link>
@@ -957,18 +954,18 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   })}
 
                   {/* Education Accordion */}
-                  <div className="border border-[#343536] rounded-sm overflow-hidden bg-[#272729]/10">
+                  <div className="border border-border rounded-sm overflow-hidden bg-surface-2/10">
                     <button
                       onClick={() => setEduSectionExpanded(!eduSectionExpanded)}
-                      className="w-full flex items-center justify-between p-2.5 text-[#d7dadc] hover:bg-[#272729]/40 transition-all text-left group"
+                      className="w-full flex items-center justify-between p-2.5 text-foreground hover:bg-surface-2/40 transition-all text-left group"
                     >
                       <div className="flex items-center gap-3">
-                        <GraduationCap size={18} className="text-[#1d9bf0] group-hover:text-white shrink-0" />
-                        <span className="text-[11px] font-black uppercase tracking-wider text-white group-hover:text-white italic">
+                        <GraduationCap size={18} className="text-accent group-hover:text-foreground shrink-0" />
+                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground">
                           {t('education') || 'Categorias de Ensino'}
                         </span>
                       </div>
-                      <motion.div animate={{ rotate: eduSectionExpanded ? 180 : 0 }} className="text-[#818384] group-hover:text-white shrink-0">
+                      <motion.div animate={{ rotate: eduSectionExpanded ? 180 : 0 }} className="text-muted-foreground group-hover:text-foreground shrink-0">
                         <TrendingDown size={14} />
                       </motion.div>
                     </button>
@@ -978,7 +975,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden bg-[#1a1a1b]/60 border-t border-[#343536]"
+                          className="overflow-hidden bg-surface/60 border-t border-border"
                         >
                           <div className="p-2 grid grid-cols-1 gap-1">
                             {eduCategories.map((cat) => (
@@ -989,9 +986,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                                   setIsMoreOpen(false);
                                   if (onClose) onClose();
                                 }}
-                                className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-black uppercase tracking-widest italic text-[#818384] hover:text-white hover:bg-[#272729]/40 transition-all"
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2/40 transition-all"
                               >
-                                <cat.icon size={14} className="text-[#1d9bf0]/80 shrink-0" />
+                                <cat.icon size={14} className="text-accent/80 shrink-0" />
                                 <span className="truncate">{cat.label}</span>
                               </Link>
                             ))}
@@ -1001,7 +998,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                                 setIsMoreOpen(false);
                                 if (onClose) onClose();
                               }}
-                              className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-black uppercase tracking-widest italic text-[#1d9bf0] hover:bg-[#272729]/40 transition-all"
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-semibold text-accent hover:bg-surface-2/40 transition-all"
                             >
                               <BookOpen size={14} className="shrink-0" />
                               <span>{t('viewAll') || 'Ver Tudo'}</span>
@@ -1016,7 +1013,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               </div>
 
               {/* Footer divider */}
-              <div className="h-[1px] bg-[#343536] my-2" />
+              <div className="h-[1px] bg-border my-2" />
 
               {/* Utility / Session control Footer */}
               <div className="flex flex-col gap-3">
@@ -1028,9 +1025,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/40 hover:bg-[#1d9bf0]/20 text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] transition-all italic group"
+                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-[10px] font-semibold text-accent transition-all group"
                     >
-                      <Shield size={15} className="text-[#1d9bf0] shrink-0" />
+                      <Shield size={15} className="text-accent shrink-0" />
                       <span>{t('adminPanel') || 'Painel de Administração'}</span>
                     </Link>
                   )}
@@ -1040,9 +1037,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setIsMoreOpen(false);
                       if (onClose) onClose();
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] text-[10px] font-black uppercase tracking-widest text-[#d7dadc] hover:text-white transition-all italic group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all group"
                   >
-                    <User size={15} className="text-[#818384] group-hover:text-white shrink-0" />
+                    <User size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('profile') || 'Perfil'}</span>
                   </Link>
 
@@ -1052,9 +1049,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setIsMoreOpen(false);
                       if (onClose) onClose();
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] text-[10px] font-black uppercase tracking-widest text-[#d7dadc] hover:text-white transition-all italic group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all group"
                   >
-                    <Settings size={15} className="text-[#818384] group-hover:text-white shrink-0" />
+                    <Settings size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('accountSettings') || 'Configurações'}</span>
                   </Link>
 
@@ -1063,9 +1060,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setShowSupportModal(true);
                       setIsMoreOpen(false);
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] text-[10px] font-black uppercase tracking-widest text-[#d7dadc] hover:text-white transition-all text-left italic group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all text-left group"
                   >
-                    <HelpCircle size={15} className="text-[#818384] group-hover:text-white shrink-0" />
+                    <HelpCircle size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('support') || 'Suporte'}</span>
                   </button>
 
@@ -1076,7 +1073,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="flex items-center gap-2.5 p-3 rounded-sm bg-[#1d9bf0] hover:opacity-95 text-black text-[10px] font-black uppercase tracking-widest transition-all text-left italic group shadow-lg shadow-md"
+                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-[10px] font-semibold transition-all text-left group shadow-lg shadow-md"
                     >
                       <LogOut size={15} className="text-black group-hover:translate-x-0.5 transition-transform shrink-0" />
                       <span>{t('logOut') || 'Sair'}</span>
@@ -1086,15 +1083,15 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
                 {/* Logged in User Profile Badge */}
                 {session && profile && (
-                  <div className="flex items-center gap-3 p-3 bg-[#030303] border border-[#343536] rounded-sm mt-1">
-                    <div className="w-8 h-8 rounded-sm overflow-hidden border border-[#343536] shrink-0">
+                  <div className="flex items-center gap-3 p-3 bg-background border border-border rounded-sm mt-1">
+                    <div className="w-8 h-8 rounded-sm overflow-hidden border border-border shrink-0">
                       <Avatar src={profile?.avatar_url} className="w-full h-full" />
                     </div>
                     <div className="min-w-0 flex-1 text-left">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-white truncate leading-tight">
+                      <p className="text-[11px] font-semibold text-foreground truncate leading-tight">
                         {profile?.display_name || authProfile?.username || profile?.username || 'User'}
                       </p>
-                      <p className="text-[9px] font-medium tracking-wide text-[#818384] truncate leading-tight mt-1">
+                      <p className="text-[9px] font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
                         @{authProfile?.username || profile?.username || 'user'}
                       </p>
                     </div>
@@ -1122,45 +1119,45 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden max-h-[80vh] flex flex-col text-left"
+              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm shadow-2xl overflow-hidden max-h-[80vh] flex flex-col text-left"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b]">
+              <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center">
-                    <Calendar className="text-[#1d9bf0]" size={18} />
+                  <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
+                    <Calendar className="text-accent" size={18} />
                   </div>
                   <div>
-                    <h2 className="text-sm font-black tracking-widest uppercase italic text-white mb-0.5">{t('myReservations')}</h2>
-                    <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-85 italic">{t('manageYourBookings')}</p>
+                    <h2 className="text-sm font-semibold text-foreground mb-0.5">{t('myReservations')}</h2>
+                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setShowReservationsModal(false)}
-                  className="p-3 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={14} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-[#030303] text-white">
+              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-background text-foreground">
                 {loadingBookings ? (
                   <div className="flex flex-col items-center justify-center py-16">
-                    <Loader2 className="animate-spin text-[#1d9bf0] mb-4" size={28} />
-                    <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85">Carregando reservas...</p>
+                    <Loader2 className="animate-spin text-accent mb-4" size={28} />
+                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">Carregando reservas...</p>
                   </div>
                 ) : userBookings.length === 0 ? (
                   <div className="text-center py-16">
-                    <div className="w-16 h-16 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm flex items-center justify-center mx-auto mb-6">
-                      <Calendar size={28} className="text-[#1d9bf0]" />
+                    <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
+                      <Calendar size={28} className="text-accent" />
                     </div>
-                    <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-2">{t('noReservations')}</h3>
-                    <p className="text-[10px] text-[#818384] max-w-xs mx-auto uppercase tracking-widest font-black italic opacity-80 leading-relaxed">
+                    <h3 className="text-sm font-semibold text-foreground mb-2">{t('noReservations')}</h3>
+                    <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
                       Você ainda não tem nenhuma reserva marcada. Explore nossos especialistas para começar.
                     </p>
                     <Link 
                       to="/specialists"
                       onClick={() => setShowReservationsModal(false)}
-                      className="inline-block mt-8 px-6 py-4 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 font-black rounded-sm text-[10px] uppercase tracking-widest hover:opacity-90 transition-all italic"
+                      className="inline-block mt-8 px-6 py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all"
                     >
                       {t('findSpecialists')}
                     </Link>
@@ -1171,36 +1168,36 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       <div 
                         key={booking.id}
                         onClick={() => setSelectedBookingForDetail(booking)}
-                        className="p-5 bg-[#1a1a1b] border border-[#343536] rounded-sm space-y-4 hover:border-[#1d9bf0]/30 transition-all group cursor-pointer"
+                        className="p-5 bg-surface border border-border rounded-sm space-y-4 hover:border-accent/30 transition-all group cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-sm bg-[#272729] border border-[#343536] overflow-hidden shrink-0">
+                            <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0">
                               <Avatar src={booking.business?.logo_url} className="w-full h-full" />
                             </div>
                             <div className="min-w-0">
-                              <h4 className="text-[12px] font-black text-white group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest italic truncate">{booking.business?.business_name}</h4>
-                              <p className="text-[11px] text-[#818384] font-black uppercase tracking-wider italic truncate mt-0.5">{booking.service?.title}</p>
+                              <h4 className="text-[12px] font-semibold text-foreground group-hover:text-accent transition-colors truncate">{booking.business?.business_name}</h4>
+                              <p className="text-[11px] text-muted-foreground font-semibold truncate mt-0.5">{booking.service?.title}</p>
                             </div>
                           </div>
                           <div className={cn(
-                            "text-[8px] uppercase tracking-widest px-2.5 py-1 rounded-sm font-black border italic shrink-0",
-                            booking.status === 'approved' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                            booking.status === 'pending' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                            booking.status === 'rejected' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                            "text-[8px] px-2.5 py-1 rounded-sm font-semibold border shrink-0",
+                            booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
+                            booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
+                            booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
                           )}>
                             {booking.status === 'approved' ? t('confirmed') : 
                              booking.status === 'rejected' ? t('rejected') : t('pending')}
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 text-[10px] font-black uppercase tracking-widest text-white bg-[#272729]/30 p-2.5 rounded-sm border border-[#343536] italic">
+                        <div className="flex items-center gap-4 text-[10px] font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
                           <div className="flex items-center gap-2">
-                            <Calendar size={13} className="text-[#1d9bf0]" />
+                            <Calendar size={13} className="text-accent" />
                             <span>{booking.booking_date}</span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Clock size={13} className="text-[#1d9bf0]" />
+                            <Clock size={13} className="text-accent" />
                             <span>{booking.booking_time}</span>
                           </div>
                         </div>
@@ -1210,7 +1207,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             <Link 
                               to={`/specialists/${booking.business?.id}`}
                               onClick={() => setShowReservationsModal(false)}
-                              className="flex items-center justify-center gap-2 py-3 bg-[#1a1a1b] hover:bg-[#272729] border border-[#343536] rounded-sm text-[10px] font-black uppercase tracking-widest transition-colors italic text-white"
+                              className="flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
                             >
                               <ExternalLink size={12} />
                               {t('viewBusiness')}
@@ -1220,7 +1217,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                               <Link 
                                 to={`/messages?type=user&id=${booking.business?.owner_id}`}
                                 onClick={() => setShowReservationsModal(false)}
-                                className="flex items-center justify-center gap-2 py-3 bg-[#1d9bf0] hover:opacity-95 text-black rounded-sm text-[10px] font-black uppercase tracking-widest transition-all italic"
+                                className="flex items-center justify-center gap-2 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-[10px] font-semibold transition-all"
                               >
                                 <MessageCircle size={12} />
                                 {t('messageBusiness')}
@@ -1228,7 +1225,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             ) : booking.status === 'pending' ? (
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
-                                className="flex items-center justify-center gap-2 py-3 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 border border-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-widest transition-colors italic"
+                                className="flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
                               >
                                 <CancelIcon size={12} />
                                 {t('cancelBooking')}
@@ -1237,14 +1234,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           </div>
 
                           {booking.status === 'rejected' && (
-                            <div className="space-y-2 pt-2 border-t border-[#343536]">
-                              <div className="flex items-start gap-2.5 text-[9px] text-[#1d9bf0] font-black uppercase tracking-widest italic bg-[#1d9bf0]/5 p-3 rounded-sm border border-[#1d9bf0]/10 leading-relaxed">
+                            <div className="space-y-2 pt-2 border-t border-border">
+                              <div className="flex items-start gap-2.5 text-[9px] text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                                <span>O especialista está indisponível. <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-white hover:text-[#1d9bf0] underline">Ver outros especialistas</Link></span>
+                                <span>O especialista está indisponível. <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">Ver outros especialistas</Link></span>
                               </div>
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
-                                className="w-full flex items-center justify-center gap-2 py-3 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 border border-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-widest transition-colors italic"
+                                className="w-full flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
                               >
                                 <CancelIcon size={12} />
                                 Eliminar Reserva
@@ -1258,11 +1255,11 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 )}
               </div>
 
-              <div className="p-4 border-t border-[#343536] bg-[#1a1a1b] flex justify-end">
+              <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <Link 
                   to="/reservations"
                   onClick={() => setShowReservationsModal(false)}
-                  className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] hover:text-[#1d9bf0]/80 flex items-center gap-1.5 transition-colors italic"
+                  className="text-[10px] font-semibold text-accent hover:text-accent/80 flex items-center gap-1.5 transition-colors"
                 >
                   {t('viewFullHistory')}
                   <ArrowRight size={12} />
@@ -1281,46 +1278,46 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-[#1a1a1b] w-full max-w-2xl max-h-[90vh] rounded-sm border border-[#343536] overflow-hidden flex flex-col shadow-2xl relative z-[1000] text-left"
+              className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col shadow-2xl relative z-[1000] text-left"
             >
-              <div className="p-4 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-sm bg-[#1a1a1b] border border-[#343536] flex items-center justify-center">
-                    <Calendar size={18} className="text-[#1d9bf0]" />
+                  <div className="w-10 h-10 rounded-sm bg-surface border border-border flex items-center justify-center">
+                    <Calendar size={18} className="text-accent" />
                   </div>
-                  <h3 className="text-sm font-black uppercase tracking-widest text-white italic">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {t('bookingDetails') || 'Detalhes da Reserva'}
                   </h3>
                 </div>
                 <button 
                   onClick={() => setSelectedBookingForDetail(null)}
-                  className="p-3 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={14} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 space-y-8 bg-[#030303] text-white">
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 space-y-8 bg-background text-foreground">
                 {/* Header Info */}
                 <div className="flex items-center gap-6">
-                  <div className="w-20 h-20 rounded-sm bg-[#272729] border border-[#343536] overflow-hidden shrink-0 shadow-lg">
+                  <div className="w-20 h-20 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0 shadow-lg">
                     <Avatar src={selectedBookingForDetail.business?.logo_url} className="w-full h-full rounded-sm" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-black italic uppercase tracking-widest text-white mb-2">
+                    <h2 className="text-xl font-semibold text-foreground mb-2">
                       {selectedBookingForDetail.business?.business_name}
                     </h2>
                     <div className="flex items-center gap-3">
                       <span className={cn(
-                        "text-[8px] uppercase tracking-widest px-2.5 py-1 rounded-sm font-black border italic",
-                        selectedBookingForDetail.status === 'approved' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                        selectedBookingForDetail.status === 'pending' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                        selectedBookingForDetail.status === 'rejected' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                        "text-[8px] px-2.5 py-1 rounded-sm font-semibold border",
+                        selectedBookingForDetail.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
+                        selectedBookingForDetail.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
+                        selectedBookingForDetail.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
                       )}>
                         {selectedBookingForDetail.status === 'approved' ? t('confirmed') : 
                          selectedBookingForDetail.status === 'rejected' ? t('rejected') : t('pending')}
                       </span>
-                      <span className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-75">
+                      <span className="text-[10px] text-muted-foreground font-semibold opacity-75">
                         ID: #{selectedBookingForDetail.id.slice(0, 8).toUpperCase()}
                       </span>
                     </div>
@@ -1328,20 +1325,20 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 {/* Service Details */}
-                <div className="bg-[#272729]/30 border border-[#343536] rounded-sm p-6 relative overflow-hidden">
+                <div className="bg-surface-2/30 border border-border rounded-sm p-6 relative overflow-hidden">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-1 h-3.5 bg-[#1d9bf0] rounded-sm" />
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">Serviço Agendado</h4>
+                    <div className="w-1 h-3.5 bg-accent rounded-sm" />
+                    <h4 className="text-[10px] font-semibold text-muted-foreground">Serviço Agendado</h4>
                   </div>
                   <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-                    <p className="text-md font-black italic uppercase tracking-wider text-white">{selectedBookingForDetail.service?.title}</p>
+                    <p className="text-md font-semibold text-foreground">{selectedBookingForDetail.service?.title}</p>
                     <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#818384] italic">
-                        <Calendar size={14} className="text-[#1d9bf0]" />
+                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                        <Calendar size={14} className="text-accent" />
                         <span>{selectedBookingForDetail.booking_date}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#818384] italic">
-                        <Clock size={14} className="text-[#1d9bf0]" />
+                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                        <Clock size={14} className="text-accent" />
                         <span>{selectedBookingForDetail.booking_time}</span>
                       </div>
                     </div>
@@ -1353,7 +1350,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <Link 
                     to={`/specialists/${selectedBookingForDetail.business?.id}`}
                     onClick={() => setSelectedBookingForDetail(null)}
-                    className="flex items-center justify-center gap-3 py-4 bg-[#1a1a1b] hover:bg-[#272729] border border-[#343536] rounded-sm text-[10px] font-black uppercase tracking-widest text-white transition-all active:scale-95 italic"
+                    className="flex items-center justify-center gap-3 py-4 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold text-foreground transition-all active:scale-95"
                   >
                     <ExternalLink size={16} />
                     {t('viewBusiness')}
@@ -1363,7 +1360,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <Link 
                       to={`/messages?type=user&id=${selectedBookingForDetail.business?.owner_id}`}
                       onClick={() => setSelectedBookingForDetail(null)}
-                      className="flex items-center justify-center gap-3 py-4 bg-[#1d9bf0] hover:opacity-95 text-black rounded-sm text-[10px] font-black uppercase tracking-widest transition-all italic shadow-lg shadow-md"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-[10px] font-semibold transition-all shadow-lg shadow-md"
                     >
                       <MessageCircle size={16} />
                       {t('messageBusiness')}
@@ -1374,7 +1371,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         handleCancelBooking(selectedBookingForDetail.id);
                         setSelectedBookingForDetail(null);
                       }}
-                      className="flex items-center justify-center gap-3 py-4 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 border border-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-all active:scale-95"
                     >
                       <CancelIcon size={16} />
                       {t('cancelBooking')}
@@ -1385,7 +1382,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         handleCancelBooking(selectedBookingForDetail.id);
                         setSelectedBookingForDetail(null);
                       }}
-                      className="flex items-center justify-center gap-3 py-4 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 border border-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-all active:scale-95"
                     >
                       <CancelIcon size={16} />
                       Eliminar Registro
@@ -1394,17 +1391,17 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 {selectedBookingForDetail.status === 'rejected' && (
-                  <div className="p-4 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm flex items-start gap-4">
-                    <AlertCircle size={18} className="text-[#1d9bf0] shrink-0 mt-0.5" />
+                  <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
+                    <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-widest italic">Informação Importante</p>
-                      <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic opacity-85 leading-relaxed">
+                      <p className="text-[10px] font-semibold text-accent">Informação Importante</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed">
                         O especialista não pôde confirmar este agendamento para o horário solicitado. Por favor, tente escolher outro especialista ou entre em contato direto se houver de dúvidas.
                       </p>
                       <Link 
                         to="/specialists" 
                         onClick={() => setSelectedBookingForDetail(null)}
-                        className="inline-block text-[#1d9bf0] hover:text-white font-black text-[9px] uppercase tracking-widest hover:underline mt-2 italic"
+                        className="inline-block text-accent hover:text-foreground font-semibold text-[9px] hover:underline mt-2"
                       >
                         Descobrir outros especialistas
                       </Link>
@@ -1431,87 +1428,87 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-[#1a1a1b] border border-[#343536] rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
+              className="relative w-full max-w-md bg-surface border border-border rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b]">
+              <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center">
-                    <HelpCircle className="text-[#1d9bf0]" size={18} />
+                  <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
+                    <HelpCircle className="text-accent" size={18} />
                   </div>
                   <div>
-                    <h2 className="text-sm font-black tracking-widest uppercase italic text-white mb-0.5">{t('support')}</h2>
-                    <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-85 italic">{t('supportDesc')}</p>
+                    <h2 className="text-sm font-semibold text-foreground mb-0.5">{t('support')}</h2>
+                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('supportDesc')}</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setShowSupportModal(false)}
-                  className="p-3 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={14} />
                 </button>
               </div>
 
-              <div className="p-6 space-y-4 overflow-y-auto max-h-[70vh] custom-scrollbar bg-[#030303] text-white">
+              <div className="p-6 space-y-4 overflow-y-auto max-h-[70vh] custom-scrollbar bg-background text-foreground">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('fullName')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('fullName')}</label>
                   <input 
                     type="text"
                     value={supportFullName}
                     onChange={(e) => setSupportFullName(e.target.value)}
                     placeholder={t('fullNamePlaceholder')}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('businessNameField')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessNameField')}</label>
                   <input 
                     type="text"
                     value={supportBusinessName}
                     onChange={(e) => setSupportBusinessName(e.target.value)}
                     placeholder={t('businessNamePlaceholder')}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('supportEmail')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportEmail')}</label>
                   <input 
                     type="email"
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
                     placeholder="email@exemplo.com"
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('supportWhatsApp')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportWhatsApp')}</label>
                   <input 
                     type="text"
                     value={supportWhatsApp}
                     onChange={(e) => setSupportWhatsApp(e.target.value)}
                     placeholder="+244..."
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all font-semibold"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('supportMessage')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportMessage')}</label>
                   <textarea 
                     value={supportMessage}
                     onChange={(e) => setSupportMessage(e.target.value)}
                     placeholder={t('supportMessagePlaceholder')}
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 transition-all min-h-[120px] resize-none font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all min-h-[120px] resize-none font-semibold"
                   />
                 </div>
 
                 <button 
                   onClick={handleSendSupport}
                   disabled={sendingSupport || !supportMessage || !supportEmail || !supportFullName}
-                  className="w-full py-4 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 rounded-sm text-[10px] font-black uppercase tracking-widest hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 shadow-lg shadow-md mt-6 italic"
+                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-[10px] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 shadow-lg shadow-md mt-6"
                 >
-                  {sendingSupport ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Send size={12} />}
+                  {sendingSupport ? <Loader2 className="w-4 h-4 animate-spin text-foreground" /> : <Send size={12} />}
                   {t('sendSupport')}
                 </button>
               </div>

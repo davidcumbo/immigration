@@ -106,9 +106,9 @@ function PostItem({
   return (
     <motion.div 
       layout
-      className="w-full max-w-xl bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden group hover:border-[#444546] transition-all relative shadow-none"
+      className="w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden group hover:border-[#444546] transition-all relative shadow-none"
     >
-      <div className="absolute top-4 right-6 text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-50 z-10">
+      <div className="absolute top-4 right-6 text-[10px] text-muted-foreground font-semibold opacity-50 z-10">
         {new Date(post.created_at).toLocaleDateString()}
       </div>
       
@@ -136,14 +136,14 @@ function PostItem({
       )}
       <div className="p-6">
         {post.title && (
-          <h3 className="text-base font-black text-white mb-2 tracking-tighter">
+          <h3 className="text-base font-semibold text-white mb-2 tracking-tighter">
             {post.title}
           </h3>
         )}
         <div 
           ref={contentRef}
           className={cn(
-            "text-base text-[#d7dadc] leading-relaxed font-medium prose prose-invert max-w-none transition-all",
+            "text-base text-foreground leading-relaxed font-medium prose dark:prose-invert max-w-none transition-all",
             !isExpanded && "line-clamp-[7]"
           )}
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
@@ -152,7 +152,7 @@ function PostItem({
         {isTruncated && !isExpanded && (
           <button 
             onClick={() => setIsExpanded(true)}
-            className="text-[10px] font-black text-[#818384] mt-2 hover:text-white transition-colors tracking-widest uppercase mb-6 italic"
+            className="text-[10px] font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
           >
             {t('readMore')}
           </button>
@@ -161,34 +161,34 @@ function PostItem({
         {isExpanded && (
           <button 
             onClick={() => setIsExpanded(false)}
-            className="text-[10px] font-black text-[#818384] mt-2 hover:text-white transition-colors tracking-widest uppercase mb-6 italic"
+            className="text-[10px] font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
           >
             {t('showLess')}
           </button>
         )}
         
-        <div className="flex items-center justify-between border-t border-[#343536] pt-1 relative">
+        <div className="flex items-center justify-between border-t border-border pt-1 relative">
           <button 
             onClick={() => handleToggleStamp(post.id)}
             className={cn(
               "flex-1 flex items-center justify-center gap-2 py-2 rounded-sm transition-colors",
-              stampedPostIds.has(post.id) ? "text-[#1d9bf0]" : "text-[#818384] hover:bg-[#272729] hover:text-[#1d9bf0]"
+              stampedPostIds.has(post.id) ? "text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-accent"
             )}
           >
-            <CheckCircle2 size={18} className={cn(stampedPostIds.has(post.id) && "fill-[#1d9bf0] text-black")} />
+            <CheckCircle2 size={18} className={cn(stampedPostIds.has(post.id) && "fill-accent text-black")} />
             <div className="flex flex-col items-start">
-              <span className="text-[10px] font-black uppercase tracking-widest">{stampedPostIds.has(post.id) ? t('stamped') : t('stamp')}</span>
-              {(post.likes_count || 0) > 0 && <span className="text-[9px] opacity-70 font-black">{post.likes_count}</span>}
+              <span className="text-[10px] font-semibold">{stampedPostIds.has(post.id) ? t('stamped') : t('stamp')}</span>
+              {(post.likes_count || 0) > 0 && <span className="text-[9px] opacity-70 font-semibold">{post.likes_count}</span>}
             </div>
           </button>
           
           <div className="flex-1 relative">
             <button 
               onClick={() => setActiveSharePostId(activeSharePostId === post.id ? null : post.id)}
-              className="w-full flex items-center justify-center gap-2 py-2 text-[#818384] hover:text-white transition-colors hover:bg-[#272729] rounded-sm"
+              className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground transition-colors hover:bg-surface-2 rounded-sm"
             >
               <Share2 size={18} />
-              <span className="text-[10px] font-black uppercase tracking-widest hidden md:inline">{t('share')}</span>
+              <span className="text-[10px] font-semibold hidden md:inline">{t('share')}</span>
             </button>
             
             <AnimatePresence>
@@ -206,11 +206,11 @@ function PostItem({
             onClick={() => handleToggleSave(post.id)}
             className={cn(
               "flex-1 flex items-center justify-center gap-2 py-2 rounded-sm transition-colors",
-              savedPostIds.has(post.id) ? "text-[#1d9bf0]" : "text-[#818384] hover:text-white hover:bg-[#272729]"
+              savedPostIds.has(post.id) ? "text-accent" : "text-muted-foreground hover:text-foreground hover:bg-surface-2"
             )}
           >
-            <Bookmark size={18} className={cn(savedPostIds.has(post.id) && "fill-[#1d9bf0]")} />
-            <span className="text-[10px] font-black uppercase tracking-widest">{savedPostIds.has(post.id) ? t('saved') : t('save')}</span>
+            <Bookmark size={18} className={cn(savedPostIds.has(post.id) && "fill-accent")} />
+            <span className="text-[10px] font-semibold">{savedPostIds.has(post.id) ? t('saved') : t('save')}</span>
           </button>
         </div>
       </div>
@@ -1370,18 +1370,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
   if (isDeactivated && !isOwner) {
     return (
-      <div className="min-h-screen bg-[#030303] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="max-w-md w-full bg-[#1a1a1b] border border-white/10 rounded-2xl p-8 backdrop-blur-sm text-center"
+          className="max-w-md w-full bg-surface border border-white/10 rounded-2xl p-8 backdrop-blur-sm text-center"
         >
-          <AlertTriangle className="text-[#1d9bf0] mx-auto mb-6" size={40} />
+          <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
           <h1 className="text-2xl font-bold text-white mb-2">{t('pageUnavailable') || 'Página Indisponível'}</h1>
           <p className="text-slate-400 mb-8">{t('businessDeactivatedByAdmin') || 'Esta página foi desativada pela administração.'}</p>
           <button 
             onClick={() => navigate('/specialists')}
-            className="w-full py-3 bg-white/10 text-white font-bold rounded-xl hover:bg-white/20 transition-all shadow-lg active:scale-95 border border-white/10"
+            className="w-full py-3 bg-white/10 text-white font-bold rounded-xl hover:bg-foreground/20 transition-all shadow-lg active:scale-95 border border-white/10"
           >
             {t('backToSpecialists') || 'Voltar para Especialistas'}
           </button>
@@ -1396,36 +1396,36 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className={cn(
-        "min-h-screen bg-[#030303] text-[#e9edef] overflow-x-hidden",
+        "min-h-screen bg-background text-foreground overflow-x-hidden",
         showProfessionalPanel ? "p-4 md:p-8" : "overflow-y-auto"
       )}
     >
       {showProfessionalPanel ? (
         <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-[#343536] pb-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-[#1d9bf0]/5 to-transparent pointer-events-none" />
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-border pb-8 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
             <div className="flex items-center gap-5">
-              <div className="p-4 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 shadow-inner">
+              <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 shadow-inner">
                 <LayoutDashboard size={28} />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-black uppercase tracking-widest text-white italic">Painel Profissional</h1>
+                <h1 className="text-2xl md:text-3xl font-semibold text-white">Painel Profissional</h1>
                 <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 bg-[#1d9bf0] rounded-full animate-pulse" />
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest opacity-85 italic">{profile.name}</p>
+                  <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
+                  <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{profile.name}</p>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="px-6 py-4 bg-[#1a1a1b] hover:bg-[#272729] text-white rounded-sm font-black text-[10px] uppercase tracking-widest transition-all border border-[#343536] flex items-center gap-2 italic"
+                className="px-6 py-4 bg-surface hover:bg-surface-2 text-white rounded-sm font-semibold text-[10px] transition-all border border-border flex items-center gap-2"
               >
                 <LucideSettings size={14} /> Configurações
               </button>
               <button 
                 onClick={() => setShowProfessionalPanel(false)}
-                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all shadow-sm active:scale-95 italic"
+                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-semibold text-[10px] transition-all shadow-sm active:scale-95"
               >
                 Voltar ao Perfil
               </button>
@@ -1433,83 +1433,83 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-12">
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all cursor-pointer">
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 w-fit mb-6 group-hover:scale-105 transition-transform">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
+              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Zap size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 italic">{profile.services?.length || 0}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Serviços Ativos</div>
+              <div className="font-sans text-3xl font-semibold mb-1">{profile.services?.length || 0}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold">Serviços Ativos</div>
             </div>
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all cursor-pointer">
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 w-fit mb-6 group-hover:scale-105 transition-transform">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
+              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Calendar size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 italic">{bookings?.length || 0}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Agendamentos</div>
+              <div className="font-sans text-3xl font-semibold mb-1">{bookings?.length || 0}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold">Agendamentos</div>
             </div>
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all">
-              <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 w-fit mb-6 group-hover:scale-105 transition-transform">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all">
+              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Star size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 italic">{averageRating}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Média Viral</div>
+              <div className="font-sans text-3xl font-semibold mb-1">{averageRating}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold">Média Viral</div>
             </div>
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 group hover:border-[#1d9bf0]/30 transition-all bg-[#1d9bf0]/5">
-              <div className="p-3 bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/30 w-fit mb-6 group-hover:scale-105 transition-transform">
+            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all bg-accent/5">
+              <div className="p-3 bg-accent/20 text-accent rounded-sm border border-accent/30 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Check size={20} />
               </div>
-              <div className="font-sans text-3xl font-black mb-1 italic">{profile.isVerified ? 'VIVO' : 'Pendente'}</div>
-              <div className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Status Verificação</div>
+              <div className="font-sans text-3xl font-semibold mb-1">{profile.isVerified ? 'VIVO' : 'Pendente'}</div>
+              <div className="text-[9px] text-muted-foreground font-semibold">Status Verificação</div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-8">
               {/* Bookings Management */}
-              <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-2xl">
-                <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#272729]/30">
+              <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+                <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                   <div className="flex items-center gap-4">
-                    <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20">
+                    <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
                       <Calendar size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-white tracking-widest uppercase italic">{t('appointments')}</h3>
-                      <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">{t('manageAppointments')}</p>
+                      <h3 className="text-sm font-semibold text-white">{t('appointments')}</h3>
+                      <p className="text-[9px] text-muted-foreground font-semibold">{t('manageAppointments')}</p>
                     </div>
                   </div>
                 </div>
                 <div className="p-6 space-y-8">
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('pendingRequests')}</p>
+                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                       {bookings.filter(b => b.status === 'pending').map((booking) => (
-                        <div key={booking.id} className="bg-[#272729] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+                        <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-[#1a1a1b] border border-[#343536]">
+                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-black text-white uppercase tracking-widest italic">{booking.user?.full_name}</p>
-                              <p className="text-[9px] text-[#818384] uppercase tracking-widest italic">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                              <p className="text-[11px] font-semibold text-white">{booking.user?.full_name}</p>
+                              <p className="text-[9px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <button 
                               onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2.5 text-[#818384] hover:text-[#1d9bf0] hover:bg-white/5 border border-transparent hover:border-[#343536] rounded-sm transition-all"
+                              className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
                               title={t('message')}
                             >
                               <MessageSquare size={16} />
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-[#1d9bf0] text-black px-4 py-3 rounded-sm text-[9px] font-black uppercase tracking-widest hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-[#1d9bf0]/20 italic"
+                              className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-[9px] font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-white/5 text-[#818384] border border-[#343536] px-4 py-3 rounded-sm text-[9px] font-black uppercase tracking-widest hover:bg-[#1d9bf0]/10 hover:text-[#1d9bf0] hover:border-[#1d9bf0]/30 transition-all flex items-center gap-1.5 active:scale-95 italic"
+                              className="bg-white/5 text-muted-foreground border border-border px-4 py-3 rounded-sm text-[9px] font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
                             >
                               <X size={14} /> {t('reject')}
                             </button>
@@ -1521,18 +1521,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {bookings.filter(b => b.status === 'approved').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('confirmedAppointments')}</p>
+                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                       {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                        <div key={booking.id} className="bg-[#272729] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
+                        <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-[#1a1a1b] border border-[#343536]">
+                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-black text-white uppercase tracking-widest italic">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-[9px] text-[#818384] uppercase tracking-widest italic">
+                              <p className="text-[11px] font-semibold text-white">{booking.user?.full_name}</p>
+                              <div className="flex items-center gap-2 text-[9px] text-muted-foreground">
                                 <span>{booking.service?.title}</span>
-                                <span className="w-1 h-1 bg-[#343536] rounded-full" />
+                                <span className="w-1 h-1 bg-border rounded-full" />
                                 <span>{booking.booking_date} {booking.booking_time}</span>
                               </div>
                             </div>
@@ -1540,17 +1540,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <div className="flex items-center gap-2">
                             <button 
                               onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2.5 text-[#818384] hover:text-[#1d9bf0] hover:bg-white/5 border border-transparent hover:border-[#343536] rounded-sm transition-all"
+                              className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
                               title={t('message')}
                             >
                               <MessageSquare size={16} />
                             </button>
-                            <span className="flex items-center gap-1.5 text-[9px] font-black text-[#1d9bf0] bg-[#1d9bf0]/10 px-3 py-1.5 rounded-sm uppercase tracking-widest border border-[#1d9bf0]/20 italic">
+                            <span className="flex items-center gap-1.5 text-[9px] font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20">
                               <CheckCircle2 size={12} /> {t('confirmed')}
                             </span>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                              className="p-2 text-[#818384] hover:text-[#1d9bf0] transition-colors opacity-0 group-hover:opacity-100"
+                              className="p-2 text-muted-foreground hover:text-accent transition-colors opacity-0 group-hover:opacity-100"
                               title={t('cancel')}
                             >
                               <X size={16} />
@@ -1562,55 +1562,55 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
 
                   {bookings.length === 0 && (
-                    <div className="py-20 text-center text-[#818384]">
-                      <Calendar size={64} className="mx-auto mb-6 opacity-30 text-[#1d9bf0]" />
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-80 italic">{t('noBookingsYet')}</p>
+                    <div className="py-20 text-center text-muted-foreground">
+                      <Calendar size={64} className="mx-auto mb-6 opacity-30 text-accent" />
+                      <p className="text-[10px] font-semibold opacity-80">{t('noBookingsYet')}</p>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Services Management */}
-              <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-2xl">
-                <div className="p-6 border-b border-[#343536] flex items-center justify-between bg-[#272729]/30">
+              <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+                <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                   <div className="flex items-center gap-4">
-                    <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20">
+                    <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
                       <Zap size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-white tracking-widest uppercase italic">Gerenciar Serviços</h3>
-                      <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">Adicione ou edite suas ofertas</p>
+                      <h3 className="text-sm font-semibold text-white">Gerenciar Serviços</h3>
+                      <p className="text-[9px] text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
                     </div>
                   </div>
                   <button 
                     onClick={() => setShowCreateService(true)}
-                    className="px-6 py-4 bg-[#1d9bf0] text-black rounded-sm font-black text-[10px] uppercase tracking-widest hover:opacity-90 transition-all border border-[#1d9bf0]/20 flex items-center gap-2 italic"
+                    className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                   >
                     <Plus size={16} /> Criar Serviço
                   </button>
                 </div>
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                   {profile.services?.map((service) => (
-                    <div key={service.id} className="p-6 bg-[#272729]/40 border border-[#343536] rounded-sm group hover:border-[#1d9bf0]/40 transition-all">
+                    <div key={service.id} className="p-6 bg-surface-2/40 border border-border rounded-sm group hover:border-accent/40 transition-all">
                       <div className="flex justify-between items-start mb-4">
-                        <h4 className="font-black text-white uppercase tracking-widest text-[12px] italic leading-tight">{service.title}</h4>
+                        <h4 className="font-semibold text-white text-[12px] leading-tight">{service.title}</h4>
                         <div className="flex items-center gap-2">
-                           <button className="p-2.5 hover:bg-white/5 border border-transparent hover:border-[#343536] text-[#818384] hover:text-white rounded-sm transition-all"><Edit3 size={14} /></button>
-                           <button onClick={() => handleDeleteService(service.id)} className="p-2.5 hover:bg-[#1d9bf0]/10 border border-transparent hover:border-[#1d9bf0]/20 text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all"><Trash2 size={14} /></button>
+                           <button className="p-2.5 hover:bg-foreground/5 border border-transparent hover:border-border text-muted-foreground hover:text-foreground rounded-sm transition-all"><Edit3 size={14} /></button>
+                           <button onClick={() => handleDeleteService(service.id)} className="p-2.5 hover:bg-accent/10 border border-transparent hover:border-accent/20 text-muted-foreground hover:text-accent rounded-sm transition-all"><Trash2 size={14} /></button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 text-[9px] font-black uppercase tracking-widest mb-6 italic">
-                        <span className="text-[#1d9bf0] bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
-                        <span className="text-[#343536]">•</span>
-                        <span className="text-[#818384] flex items-center gap-1.5"><Clock size={12} className="text-[#1d9bf0]/60" /> {service.duration}</span>
+                      <div className="flex items-center gap-4 text-[9px] font-semibold mb-6">
+                        <span className="text-accent bg-accent/10 border border-accent/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
+                        <span className="text-border">•</span>
+                        <span className="text-muted-foreground flex items-center gap-1.5"><Clock size={12} className="text-accent/60" /> {service.duration}</span>
                       </div>
-                      <p className="text-[10px] text-left text-[#818384] font-black uppercase tracking-widest opacity-90 italic leading-relaxed">{service.description}</p>
+                      <p className="text-[10px] text-left text-muted-foreground font-semibold opacity-90 leading-relaxed">{service.description}</p>
                     </div>
                   ))}
                   {(!profile.services || profile.services.length === 0) && (
-                    <div className="col-span-full py-20 text-center text-[#818384]">
-                      <Zap size={64} className="mx-auto mb-6 opacity-30 text-[#1d9bf0]" />
-                      <p className="text-[10px] font-black uppercase tracking-widest opacity-80 italic">Nenhum serviço disponível</p>
+                    <div className="col-span-full py-20 text-center text-muted-foreground">
+                      <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
+                      <p className="text-[10px] font-semibold opacity-80">Nenhum serviço disponível</p>
                     </div>
                   )}
                 </div>
@@ -1619,50 +1619,50 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
             <div className="space-y-8">
               {/* Menu Creator */}
-              <div className="bg-[#272729] border border-[#343536] rounded-sm p-8 relative overflow-hidden group shadow-sm bg-[#272729]">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-[#1d9bf0]/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-[#1d9bf0]/10 transition-all duration-700" />
+              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group shadow-sm bg-surface-2">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
                 <div className="relative z-10">
                   <div className="flex items-center gap-4 mb-8">
-                    <div className="p-4 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 group-hover:scale-105 transition-transform shadow-inner">
+                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform shadow-inner">
                       <FileText size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-white tracking-widest uppercase italic">Cardápio Interativo</h3>
-                      <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">Ferramenta Estratégica</p>
+                      <h3 className="text-sm font-semibold text-white">Cardápio Interativo</h3>
+                      <p className="text-[9px] text-muted-foreground font-semibold">Ferramenta Estratégica</p>
                     </div>
                   </div>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest leading-relaxed mb-8 opacity-90 italic">
+                  <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
                     Crie um cardápio interativo com planos de assessoria, checklist de imigração e fluxograma de processos para converter mais leads em clientes.
                   </p>
                   <button 
                     onClick={() => setShowMenuEditor(true)}
-                    className="w-full py-4.5 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 font-black rounded-sm text-[10px] uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2 italic"
+                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
                   >
                     <Zap size={14} className="fill-current animate-pulse text-white" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                   </button>
                   {interactiveMenu && (
-                    <div className="mt-8 flex items-center gap-3 justify-center bg-[#1d9bf0]/5 py-3.5 rounded-sm border border-[#1d9bf0]/10">
-                       <div className="w-2 h-2 bg-[#1d9bf0] rounded-full animate-pulse shadow-sm" />
-                       <span className="text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest italic">Cardápio Estratégico Ativo</span>
+                    <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
+                       <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
+                       <span className="text-[9px] font-semibold text-accent">Cardápio Estratégico Ativo</span>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Social Presence */}
-              <div className="bg-[#272729] border border-[#343536] rounded-sm p-8 relative overflow-hidden group shadow-sm bg-[#272729]">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-[#1d9bf0]/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-[#1d9bf0]/10 transition-all duration-700" />
+              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group shadow-sm bg-surface-2">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
                 <div className="relative z-10">
                   <div className="flex items-center gap-4 mb-8">
-                    <div className="p-4 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20 group-hover:scale-105 transition-transform shadow-inner">
+                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform shadow-inner">
                       <ImageIcon size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-white tracking-widest uppercase italic">Presença Social</h3>
-                      <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">Autoridade Digital</p>
+                      <h3 className="text-sm font-semibold text-white">Presença Social</h3>
+                      <p className="text-[9px] text-muted-foreground font-semibold">Autoridade Digital</p>
                     </div>
                   </div>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest leading-relaxed mb-8 opacity-90 italic">
+                  <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
                     Gerencie suas postagens, portfólio de cases de sucesso e depoimentos. Mantenha sua audiência engajada.
                   </p>
                   <button 
@@ -1671,7 +1671,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         setShowProfessionalPanel(false);
                         setTimeout(() => setShowCreatePost(true), 500);
                     }}
-                    className="w-full py-4.5 bg-[#1a1a1b] hover:bg-[#272729] text-white font-black rounded-sm text-[10px] uppercase tracking-widest transition-all active:scale-95 border border-[#343536] italic"
+                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-white font-semibold rounded-sm text-[10px] transition-all active:scale-95 border border-border"
                   >
                     Gerenciar Postagens
                   </button>
@@ -1689,7 +1689,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <div className="lg:col-span-8 space-y-6">
               
               {/* Banner Area */}
-              <div className="h-40 md:h-48 w-full transition-colors duration-500 relative bg-[#030303] overflow-hidden rounded-lg shadow-md border border-[#343536]/30">
+              <div className="h-40 md:h-48 w-full transition-colors duration-500 relative bg-background overflow-hidden rounded-lg shadow-md border border-border/30">
                 {profile.cover ? (
                   <img 
                     src={profile.cover} 
@@ -1698,12 +1698,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     referrerPolicy="no-referrer" 
                   />
                 ) : (
-                  <div className="w-full h-full bg-[#1d9bf0] opacity-20" />
+                  <div className="w-full h-full bg-accent opacity-20" />
                 )}
 
                 <button 
                   onClick={() => navigate('/specialists')}
-                  className="absolute top-4 left-4 px-3.5 py-1.5 bg-[#030303]/60 backdrop-blur-md rounded-sm border border-[#343536] text-white hover:bg-[#1a1a1b] transition-all z-20 flex items-center gap-2 text-[10px] uppercase font-black tracking-widest cursor-pointer shadow-lg"
+                  className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-20 flex items-center gap-2 text-[10px] font-semibold cursor-pointer shadow-lg"
                 >
                   <ArrowLeft size={14} />
                   <span>{t('back')}</span>
@@ -1717,11 +1717,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {/* Avatar */}
                   <div className="flex-shrink-0 pl-4 md:pl-6">
                     <div className="relative w-20 h-20 md:w-32 md:h-32">
-                      <div className="w-full h-full rounded-full border-4 border-[#1a1a1b] overflow-hidden bg-[#272729] shadow-2xl">
+                      <div className="w-full h-full rounded-full border-4 border-surface overflow-hidden bg-surface-2 shadow-2xl">
                         <Avatar src={profile.avatar} className="w-full h-full" />
                       </div>
                       {profile.isVerified && (
-                        <div className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-[#1d9bf0] rounded-full p-1 border-2 border-[#1a1a1b] z-10 flex items-center justify-center">
+                        <div className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
                           <CheckCircle size={12} className="text-white" />
                         </div>
                       )}
@@ -1732,14 +1732,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="flex-1 pb-2">
                     <div className="flex flex-col gap-2">
                       <div>
-                        <h1 className="text-[15px] font-black uppercase tracking-widest text-white flex items-center gap-2 italic">
+                        <h1 className="text-[15px] font-semibold text-white flex items-center gap-2">
                           {profile.name}
                         </h1>
                         <div className="flex items-center gap-2 mt-1">
-                          <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">
+                          <p className="text-[10px] md:text-xs font-bold text-slate-500">
                             s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
                           </p>
-                          <span className="text-[10px] md:text-xs font-black text-white/70 uppercase tracking-widest px-2 py-0.5 bg-white/5 rounded-md">
+                          <span className="text-[10px] md:text-xs font-semibold text-white/70 px-2 py-0.5 bg-white/5 rounded-md">
                             {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
                           </span>
                         </div>
@@ -1754,14 +1754,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <>
                       <button 
                         onClick={() => handleBookClick()}
-                        className="px-5 md:px-8 py-2 md:py-2.5 bg-milk text-slate-900 rounded-sm font-black text-[10px] md:text-xs uppercase tracking-[0.2em] transition-all active:scale-95 shadow-lg hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="px-5 md:px-8 py-2 md:py-2.5 bg-milk text-slate-900 rounded-sm font-semibold text-[10px] md:text-xs tracking-[0.2em] transition-all active:scale-95 shadow-lg hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span>{t('bookNow')}</span>
                       </button>
                       <button 
                         onClick={() => setShowContactModal(true)}
-                        className="p-2.5 bg-[#272729] hover:bg-[#343536] rounded-sm transition-all text-white border border-[#343536] cursor-pointer"
+                        className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-white border border-border cursor-pointer"
                       >
                         <MessageSquare size={18} />
                       </button>
@@ -1770,14 +1770,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <div className="flex flex-wrap items-center gap-3">
                       <button 
                         onClick={() => setShowProfessionalPanel(true)}
-                        className="px-8 py-2 md:py-2.5 bg-[#1d9bf0] text-black border border-[#1d9bf0] rounded-sm font-black text-[10px] md:text-xs uppercase tracking-widest transition-all active:scale-95 hover:opacity-90 shadow-lg shadow-md flex items-center gap-2 cursor-pointer"
+                        className="px-8 py-2 md:py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:opacity-90 shadow-lg shadow-md flex items-center gap-2 cursor-pointer"
                       >
                         <LayoutDashboard size={16} />
                         Painel profissional
                       </button>
                       <button 
                         onClick={handleEdit}
-                        className="px-8 py-2 md:py-2.5 bg-[#272729] text-white border border-[#343536] rounded-sm font-black text-[10px] md:text-xs uppercase tracking-widest transition-all active:scale-95 hover:bg-[#343536] cursor-pointer"
+                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-white border border-border rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
@@ -1785,7 +1785,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
                   <button 
                     onClick={() => setActiveSharePostId(activeSharePostId === 'profile' ? null : 'profile')}
-                    className="p-2.5 bg-[#272729] hover:bg-[#343536] rounded-sm transition-all text-white border border-[#343536] relative cursor-pointer"
+                    className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-white border border-border relative cursor-pointer"
                   >
                     <Share2 size={18} />
                     <AnimatePresence>
@@ -1801,17 +1801,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
 
                 {/* Navigation Tabs */}
-                <div className="border-t border-[#343536]">
+                <div className="border-t border-border">
                   <div className="flex items-center gap-4 overflow-x-auto scrollbar-hide">
                     {(['posts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setActiveTab(tab as any)}
                         className={cn(
-                          "px-4 py-4 text-[10px] font-black uppercase tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                          "px-4 py-4 text-[10px] font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
                           activeTab === tab 
-                            ? "text-white bg-[#272729] rounded-t-sm" 
-                            : "text-[#818384] hover:text-white"
+                            ? "text-white bg-surface-2 rounded-t-sm" 
+                            : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         {tab === 'posts' && <Grid size={14} />}
@@ -1821,12 +1821,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         {tab === 'appointments' && <Calendar size={14} />}
                         {t(tab)}
                         {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
-                          <span className="w-1.5 h-1.5 bg-[#1d9bf0] rounded-sm" />
+                          <span className="w-1.5 h-1.5 bg-accent rounded-sm" />
                         )}
                         {activeTab === tab && (
                           <motion.div 
                             layoutId="activeTabBusiness"
-                            className="absolute bottom-0 left-0 right-0 h-1 bg-[#1d9bf0]" 
+                            className="absolute bottom-0 left-0 right-0 h-1 bg-accent" 
                           />
                         )}
                       </button>
@@ -1848,17 +1848,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {activeTab === 'posts' && (
                   <div className="flex flex-col gap-6">
                 {isOwner && showCreatePost && (
-                  <div id="create-post-section" className="bg-[#1a1a1b] rounded-sm p-4 shadow-sm border border-[#343536]">
+                  <div id="create-post-section" className="bg-surface rounded-sm p-4 shadow-sm border border-border">
                     <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[#343536]">
+                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-border">
                         <Avatar src={profile.avatar} className="w-full h-full" />
                       </div>
-                      <div className="flex-1 bg-[#272729] rounded-sm px-4 py-2.5 text-[#818384] cursor-pointer hover:bg-[#343536] transition-colors font-medium text-sm">
+                      <div className="flex-1 bg-surface-2 rounded-sm px-4 py-2.5 text-muted-foreground cursor-pointer hover:bg-border transition-colors font-medium text-sm">
                         {t('postContentPlaceholder') || 'No que estás a pensar?'}
                       </div>
                     </div>
                     
-                    <div className="border-t border-[#343536] pt-4">
+                    <div className="border-t border-border pt-4">
                       <input 
                         type="text"
                         placeholder={t('postTitlePlaceholder')}
@@ -1869,11 +1869,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                       {postType === 'video' ? (
                         <div className="space-y-4">
-                          <div className="bg-[#1a1a1b] rounded-sm border border-[#343536] p-4">
+                          <div className="bg-surface rounded-sm border border-border p-4">
                             <div className="flex items-center justify-between mb-4">
-                              <p className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">Selecionar Grupos</p>
-                              <div className="flex items-center gap-2 bg-[#272729] rounded-sm px-3 py-1 border border-[#343536]">
-                                <Search size={14} className="text-[#818384]" />
+                              <p className="text-[10px] font-semibold text-muted-foreground">Selecionar Grupos</p>
+                              <div className="flex items-center gap-2 bg-surface-2 rounded-sm px-3 py-1 border border-border">
+                                <Search size={14} className="text-muted-foreground" />
                                 <input
                                   type="text"
                                   placeholder="Filtrar grupos..."
@@ -1903,10 +1903,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                                     }
                                   }}
                                   className={cn(
-                                    "px-3 py-1.5 rounded-sm text-[10px] font-black uppercase tracking-widest transition-all border flex items-center gap-2 italic",
+                                    "px-3 py-1.5 rounded-sm text-[10px] font-semibold transition-all border flex items-center gap-2",
                                     selectedGroupIds.includes(group.id) 
-                                      ? "bg-[#1d9bf0]/20 text-[#1d9bf0] border-[#1d9bf0]/50" 
-                                      : "bg-[#272729] text-[#818384] border-[#343536] hover:bg-[#343536]"
+                                      ? "bg-accent/20 text-accent border-accent/50" 
+                                      : "bg-surface-2 text-muted-foreground border-border hover:bg-border"
                                   )}
                                 >
                                   {selectedGroupIds.includes(group.id) && <Check size={12} />}
@@ -1915,16 +1915,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               ))}
                             </div>
                             
-                            <div className="mt-4 flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-[#818384] bg-[#272729] p-2 rounded-sm italic">
+                            <div className="mt-4 flex items-center justify-between text-[9px] font-semibold text-muted-foreground bg-surface-2 p-2 rounded-sm">
                               <span>Selecionados: {selectedGroupIds.length}</span>
                               {selectedGroupIds.length > 0 && (
-                                <button onClick={() => setSelectedGroupIds([])} className="hover:text-white transition-colors cursor-pointer uppercase">Limpar</button>
+                                <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">Limpar</button>
                               )}
                             </div>
                           </div>
 
-                          <div className="bg-[#1a1a1b] rounded-sm border border-[#343536] p-4">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-[#818384] mb-2 italic">Descrição (Opcional)</p>
+                          <div className="bg-surface rounded-sm border border-border p-4">
+                            <p className="text-[10px] font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
                             <RichTextEditor 
                               content={newPostContent}
                               onChange={setNewPostContent}
@@ -1942,9 +1942,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             onEditorReady={setEditor}
                           />
                           {newPostImage && (
-                            <div className="mt-4 relative rounded-sm overflow-hidden border border-[#343536]">
+                            <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
                               <img src={newPostImage} alt="Post preview" className="w-full max-h-[400px] object-cover opacity-80" />
-                              <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-[#030303]/60 rounded-sm text-white hover:bg-[#1a1a1b] transition-all shadow-lg border border-[#343536]"><X size={18} /></button>
+                              <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-background/60 rounded-sm text-white hover:bg-surface transition-all shadow-lg border border-border"><X size={18} /></button>
                             </div>
                           )}
                         </>
@@ -1955,8 +1955,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <button 
                           onClick={() => setPostType('image')}
                           className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all italic",
-                            postType === 'image' ? "bg-[#272729] text-white" : "text-[#818384] hover:text-white"
+                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
+                            postType === 'image' ? "bg-surface-2 text-white" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <ImageIcon size={18} />
@@ -1965,8 +1965,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <button 
                           onClick={() => setPostType('video')}
                           className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-black text-[10px] uppercase tracking-widest transition-all italic",
-                            postType === 'video' ? "bg-[#272729] text-white" : "text-[#818384] hover:text-white"
+                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
+                            postType === 'video' ? "bg-surface-2 text-white" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <Video size={18} />
@@ -1976,7 +1976,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                       <div className="flex-1 max-w-md flex items-center justify-end gap-2">
                         {postType === 'image' ? (
-                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-[#272729] rounded-sm cursor-pointer text-white font-black text-[10px] uppercase tracking-widest transition-colors italic">
+                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-white font-semibold text-[10px] transition-colors">
                             <PlusCircle size={16} />
                             {t('uploadPhoto') || 'Upload'}
                             <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
@@ -1987,14 +1987,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             placeholder="Link do YouTube..."
                             value={newVideoUrl}
                             onChange={(e) => setNewVideoUrl(e.target.value)}
-                            className="flex-1 bg-[#272729] border border-[#343536] rounded-sm px-3 py-2 text-[10px] font-black uppercase tracking-widest text-white focus:outline-none focus:border-white/20 italic"
+                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-[10px] font-semibold text-white focus:outline-none focus:border-white/20"
                           />
                         )}
                         
                         <button 
                           onClick={handleCreatePost}
                           disabled={isSubmitting || (postType === 'image' && !newPostContent.trim()) || (postType === 'video' && !newVideoUrl.trim())}
-                          className="px-6 py-2 bg-[#1d9bf0] text-black font-black rounded-sm hover:opacity-90 transition-all disabled:opacity-50 shadow-md active:scale-95 text-[10px] uppercase tracking-widest italic"
+                          className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-50 shadow-md active:scale-95 text-[10px]"
                         >
                           {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : t('publishPost')}
                         </button>
@@ -2010,7 +2010,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <PostSkeleton />
                   </div>
                 ) : posts.length === 0 ? (
-                  <div className="py-20 text-center text-[#818384] italic bg-[#1a1a1b] rounded-sm border border-dashed border-[#343536] font-black uppercase tracking-widest text-[10px]">
+                  <div className="py-20 text-center text-muted-foreground bg-surface rounded-sm border border-dashed border-border font-semibold text-[10px]">
                     {t('noPostsYet')}
                   </div>
                 ) : (
@@ -2055,15 +2055,15 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             {activeTab === 'services' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {profile.services.map((service) => (
-                  <div key={service.id} className="p-6 bg-[#1a1a1b] border border-[#343536] rounded-sm flex flex-col justify-between hover:border-[#444546] transition-all group shadow-sm">
+                  <div key={service.id} className="p-6 bg-surface border border-border rounded-sm flex flex-col justify-between hover:border-[#444546] transition-all group shadow-sm">
                     <div className="mb-4">
-                      <h4 className="text-sm font-black mb-2 text-white group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest italic">{service.title}</h4>
-                      <p className="text-sm text-[#d7dadc] line-clamp-2 mb-4 font-medium italic">"{service.description}"</p>
+                      <h4 className="text-sm font-semibold mb-2 text-white group-hover:text-accent transition-colors">{service.title}</h4>
+                      <p className="text-sm text-foreground line-clamp-2 mb-4 font-medium">"{service.description}"</p>
                       <div className="flex flex-wrap gap-2">
-                        <div className="flex items-center gap-1.5 text-[10px] font-black text-white/50 bg-[#272729] px-2 py-1 rounded-sm uppercase tracking-widest italic">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-white/50 bg-surface-2 px-2 py-1 rounded-sm">
                           <Clock size={12} /> {service.duration}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] font-black text-[#1d9bf0] bg-[#1d9bf0]/10 px-2 py-1 rounded-sm uppercase tracking-widest italic">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-accent bg-accent/10 px-2 py-1 rounded-sm">
                           <DollarSign size={12} /> {service.price} {service.currency || 'USD'}
                         </div>
                       </div>
@@ -2071,14 +2071,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     {isOwner ? (
                       <button 
                         onClick={() => handleDeleteService(service.id)}
-                        className="w-full py-2 bg-red-900/10 text-[#1d9bf0] border border-red-900/20 rounded-sm hover:bg-red-900/20 transition-all text-[10px] font-black uppercase tracking-widest italic"
+                        className="w-full py-2 bg-red-900/10 text-accent border border-red-900/20 rounded-sm hover:bg-red-900/20 transition-all text-[10px] font-semibold"
                       >
                         {t('deleteService')}
                       </button>
                     ) : (
                       <button 
                         onClick={() => handleBookClick(service.id)}
-                        className="w-full py-3 bg-milk text-slate-900 font-black rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] shadow-lg active:scale-95 border border-white/5"
+                        className="w-full py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 text-[10px] tracking-[0.2em] shadow-lg active:scale-95 border border-white/5"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span className="hidden md:inline">{t('bookNow')}</span>
@@ -2112,20 +2112,20 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </div>
             )}
               {activeTab === 'menu' && !interactiveMenu && (
-              <div id="empty-menu-message" className="py-20 text-center px-4 bg-[#1a1a1b] rounded-sm border border-[#343536] animate-in fade-in slide-in-from-bottom-4 duration-500 shadow-sm">
-                <AlertCircle className="text-[#1d9bf0] mx-auto mb-6" size={40} />
-                <h3 className="text-xl font-black text-white mb-2 uppercase tracking-widest italic">{t('noMenuAvailable')}</h3>
-                <p className="text-[#818384] max-w-md mx-auto font-medium italic">"{t('noMenuContactInfo')}"</p>
+              <div id="empty-menu-message" className="py-20 text-center px-4 bg-surface rounded-sm border border-border animate-in fade-in slide-in-from-bottom-4 duration-500 shadow-sm">
+                <AlertCircle className="text-accent mx-auto mb-6" size={40} />
+                <h3 className="text-xl font-semibold text-white mb-2">{t('noMenuAvailable')}</h3>
+                <p className="text-muted-foreground max-w-md mx-auto font-medium">"{t('noMenuContactInfo')}"</p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                   <button 
                     onClick={() => setActiveTab('services')}
-                    className="px-6 py-2 bg-[#272729] text-white font-black rounded-sm hover:bg-[#343536] transition-all text-[10px] uppercase tracking-widest border border-[#343536] italic"
+                    className="px-6 py-2 bg-surface-2 text-white font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
                   >
                     {t('viewServices')}
                   </button>
                   <button 
                     onClick={() => setShowContactModal(true)}
-                    className="px-6 py-2 bg-[#1d9bf0] text-black font-black rounded-sm hover:opacity-90 transition-all text-[10px] uppercase tracking-widest italic"
+                    className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px]"
                   >
                     {t('contact')}
                   </button>
@@ -2138,43 +2138,43 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {/* Bookings Section */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between px-2">
-                    <h3 className="font-black text-white uppercase tracking-widest text-[10px] flex items-center gap-2 italic">
-                      <Calendar size={16} className="text-[#1d9bf0]" />
+                    <h3 className="font-semibold text-white text-[10px] flex items-center gap-2">
+                      <Calendar size={16} className="text-accent" />
                       {t('appointments')}
                     </h3>
                   </div>
 
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('pendingRequests')}</p>
+                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                       {bookings.filter(b => b.status === 'pending').map((booking) => (
-                        <div key={booking.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+                        <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full overflow-hidden bg-[#272729] border border-[#343536]">
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-sm font-black text-white uppercase tracking-tight italic">{booking.user?.full_name}</p>
-                              <p className="text-[10px] text-[#818384] uppercase tracking-widest italic">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                              <p className="text-sm font-semibold text-white tracking-tight">{booking.user?.full_name}</p>
+                              <p className="text-[10px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <button 
                               onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2 text-[#818384] hover:text-white transition-colors"
+                              className="p-2 text-muted-foreground hover:text-foreground transition-colors"
                               title={t('message')}
                             >
                               <MessageSquare size={16} />
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-milk text-slate-900 px-4 py-2 rounded-sm text-[10px] font-black uppercase tracking-widest hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 shadow-md border border-white/10"
+                              className="bg-milk text-slate-900 px-4 py-2 rounded-sm text-[10px] font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 shadow-md border border-white/10"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-[#272729] text-[#818384] px-4 py-2 rounded-sm text-[10px] font-black uppercase tracking-widest hover:bg-red-900/20 hover:text-[#1d9bf0] transition-all flex items-center gap-1.5 active:scale-95"
+                              className="bg-surface-2 text-muted-foreground px-4 py-2 rounded-sm text-[10px] font-semibold hover:bg-red-900/20 hover:text-accent transition-all flex items-center gap-1.5 active:scale-95"
                             >
                               <X size={14} /> {t('reject')}
                             </button>
@@ -2186,18 +2186,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {bookings.filter(b => b.status === 'approved').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-[0.2em] ml-1 mb-2 italic">{t('confirmedAppointments')}</p>
+                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                       {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                        <div key={booking.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
+                        <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full overflow-hidden bg-[#272729] border border-[#343536]">
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-sm font-black text-white uppercase tracking-tight italic">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-[10px] text-[#818384] uppercase tracking-widest italic">
+                              <p className="text-sm font-semibold text-white tracking-tight">{booking.user?.full_name}</p>
+                              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                                 <span>{booking.service?.title}</span>
-                                <span className="w-1 h-1 bg-[#343536] rounded-full" />
+                                <span className="w-1 h-1 bg-border rounded-full" />
                                 <span>{booking.booking_date} {booking.booking_time}</span>
                               </div>
                             </div>
@@ -2205,17 +2205,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <div className="flex items-center gap-2">
                             <button 
                               onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2 text-[#818384] hover:text-white transition-colors"
+                              className="p-2 text-muted-foreground hover:text-foreground transition-colors"
                               title={t('message')}
                             >
                               <MessageSquare size={16} />
                             </button>
-                            <span className="flex items-center gap-1.5 text-[9px] font-black text-[#1d9bf0] bg-[#1d9bf0]/10 px-2.5 py-1 rounded-sm uppercase tracking-widest border border-[#1d9bf0]/20 italic">
+                            <span className="flex items-center gap-1.5 text-[9px] font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
                               <CheckCircle2 size={12} /> {t('confirmed')}
                             </span>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                              className="p-2 text-[#818384] hover:text-[#1d9bf0] transition-colors opacity-0 group-hover:opacity-100"
+                              className="p-2 text-muted-foreground hover:text-accent transition-colors opacity-0 group-hover:opacity-100"
                               title={t('cancel')}
                             >
                               <X size={16} />
@@ -2227,7 +2227,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
 
                   {bookings.length === 0 && (
-                    <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-12 text-center text-[#818384] italic text-sm font-medium shadow-sm font-black uppercase tracking-widest text-[10px]">
+                    <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-[10px]">
                       <Calendar size={32} className="mx-auto mb-4 opacity-20" />
                       {t('noBookingsYet')}
                     </div>
@@ -2235,36 +2235,36 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
 
                 {/* Notifications Section */}
-                <div className="space-y-4 pt-8 border-t border-[#343536]">
-                  <h3 className="font-black text-white uppercase tracking-widest text-[10px] flex items-center gap-2 px-2 italic">
-                    <Bell size={16} className="text-[#1d9bf0]" />
+                <div className="space-y-4 pt-8 border-t border-border">
+                  <h3 className="font-semibold text-white text-[10px] flex items-center gap-2 px-2">
+                    <Bell size={16} className="text-accent" />
                     {t('notifications')}
                   </h3>
                   
                   <div className="space-y-3">
                     {loadingNotifications ? (
                       <div className="flex justify-center p-12">
-                        <Loader2 className="animate-spin text-[#1d9bf0]" size={24} />
+                        <Loader2 className="animate-spin text-accent" size={24} />
                       </div>
                     ) : businessNotifications.length === 0 ? (
-                      <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-12 text-center text-[#818384] italic text-sm font-medium shadow-sm font-black uppercase tracking-widest text-[10px]">
+                      <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-[10px]">
                         <Bell size={32} className="mx-auto mb-4 opacity-20" />
                         {t('noNotifications')}
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {businessNotifications.map((notification) => (
-                          <div key={notification.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 flex items-start justify-between gap-4 group shadow-sm">
+                          <div key={notification.id} className="bg-surface border border-border rounded-sm p-4 flex items-start justify-between gap-4 group shadow-sm">
                             <div className="flex-1 text-left font-medium">
                               <div className="flex items-center gap-2 mb-1">
-                                {!notification.is_read && <div className="w-1.5 h-1.5 bg-[#1d9bf0] rounded-full" />}
-                                <h4 className="font-black text-white text-sm uppercase tracking-tight italic">{notification.title}</h4>
+                                {!notification.is_read && <div className="w-1.5 h-1.5 bg-accent rounded-full" />}
+                                <h4 className="font-semibold text-white text-sm tracking-tight">{notification.title}</h4>
                               </div>
-                              <p className="text-xs text-[#d7dadc] leading-relaxed italic">"{notification.content || notification.message}"</p>
+                              <p className="text-xs text-foreground leading-relaxed">"{notification.content || notification.message}"</p>
                             </div>
                             <button 
                               onClick={() => deleteNotification(notification.id)}
-                              className="p-1 text-[#818384] hover:text-[#1d9bf0] opacity-0 group-hover:opacity-100 transition-all"
+                              className="p-1 text-muted-foreground hover:text-accent opacity-0 group-hover:opacity-100 transition-all"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -2279,18 +2279,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
             {activeTab === 'reviews' && (
               <div className="space-y-6">
-                <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 text-center flex flex-col items-center shadow-sm">
-                  <div className="text-5xl font-black mb-4 text-white tracking-widest italic">{averageRating}</div>
+                <div className="bg-surface border border-border rounded-sm p-8 text-center flex flex-col items-center shadow-sm">
+                  <div className="text-5xl font-semibold mb-4 text-white">{averageRating}</div>
                   <div className="flex justify-center gap-1.5 mb-4">
                     {[1, 2, 3, 4, 5].map((i) => (
-                      <Star key={i} size={24} className={i <= Math.round(Number(averageRating)) ? "fill-[#1d9bf0] text-[#1d9bf0]" : "text-[#343536]"} />
+                      <Star key={i} size={24} className={i <= Math.round(Number(averageRating)) ? "fill-accent text-accent" : "text-border"} />
                     ))}
                   </div>
-                  <p className="text-[10px] text-[#818384] font-black uppercase tracking-[0.2em] mb-8 italic">{t('basedOnVerifiedReviews')} ({totalReviews})</p>
+                  <p className="text-[10px] text-muted-foreground font-semibold tracking-[0.2em] mb-8">{t('basedOnVerifiedReviews')} ({totalReviews})</p>
                   {!isOwner && (
                     <button 
                       onClick={() => setShowReviewModal(true)}
-                      className="px-8 py-3 bg-milk text-slate-900 font-black rounded-sm hover:opacity-90 transition-all flex items-center gap-2 active:scale-95 shadow-lg text-[10px] uppercase tracking-widest"
+                      className="px-8 py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center gap-2 active:scale-95 shadow-lg text-[10px]"
                     >
                       <Star size={18} /> {t('evaluate')}
                     </button>
@@ -2299,24 +2299,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 <div className="space-y-4">
                   {reviews.map((review) => (
-                    <div key={review.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 hover:border-[#444546] transition-colors shadow-sm">
+                    <div key={review.id} className="bg-surface border border-border rounded-sm p-6 hover:border-[#444546] transition-colors shadow-sm">
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full overflow-hidden bg-[#272729] border border-[#343536]">
+                          <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-2 border border-border">
                             <Avatar src={review.user?.avatar_url} className="w-full h-full" />
                           </div>
                           <div className="text-left font-medium">
-                            <p className="text-sm font-black text-white uppercase tracking-tight italic">{review.user?.full_name || t('user')}</p>
-                            <p className="text-[10px] text-[#818384] uppercase font-black tracking-widest italic">{new Date(review.created_at).toLocaleDateString()}</p>
+                            <p className="text-sm font-semibold text-white tracking-tight">{review.user?.full_name || t('user')}</p>
+                            <p className="text-[10px] text-muted-foreground font-semibold">{new Date(review.created_at).toLocaleDateString()}</p>
                           </div>
                         </div>
                         <div className="flex gap-0.5">
                           {[1, 2, 3, 4, 5].map((i) => (
-                            <Star key={i} size={14} className={i <= review.rating ? "fill-[#1d9bf0] text-[#1d9bf0]" : "text-[#343536]"} />
+                            <Star key={i} size={14} className={i <= review.rating ? "fill-accent text-accent" : "text-border"} />
                           ))}
                         </div>
                       </div>
-                      <p className="text-sm text-[#d7dadc] leading-relaxed italic text-left font-medium">"{review.comment}"</p>
+                      <p className="text-sm text-foreground leading-relaxed text-left font-medium">"{review.comment}"</p>
                     </div>
                   ))}
                 </div>
@@ -2330,26 +2330,26 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         {/* Right Column: Sidebar Details & Suggestions (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
           {/* Intro/About Card */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 shadow-sm">
-            <h3 className="text-sm font-black mb-4 text-white uppercase tracking-widest italic">{t('intro') || 'Intro'}</h3>
+          <div className="bg-surface border border-border rounded-sm p-6 shadow-sm">
+            <h3 className="text-sm font-semibold mb-4 text-white">{t('intro') || 'Intro'}</h3>
             
             {profile.bio && (
-              <p className="text-sm text-[#d7dadc] leading-relaxed mb-6 italic whitespace-pre-wrap border-l-2 border-[#1d9bf0]/20 pl-4 py-1 font-medium">
+              <p className="text-sm text-foreground leading-relaxed mb-6 whitespace-pre-wrap border-l-2 border-accent/20 pl-4 py-1 font-medium">
                 {profile.bio}
               </p>
             )}
 
             <div className="space-y-4 py-2">
-              <div className="flex items-center gap-3 text-sm text-[#d7dadc]">
-                <MapPin size={20} className="text-[#818384]" />
+              <div className="flex items-center gap-3 text-sm text-foreground">
+                <MapPin size={20} className="text-muted-foreground" />
                 <div className="min-w-0">
                   <p className="font-bold text-[14px]">{profile.location}</p>
                 </div>
               </div>
 
               {profile.phone && (
-                <div className="flex items-center gap-3 text-sm text-[#d7dadc]">
-                  <Phone size={20} className="text-[#818384]" />
+                <div className="flex items-center gap-3 text-sm text-foreground">
+                  <Phone size={20} className="text-muted-foreground" />
                   <div className="min-w-0">
                     <p className="font-bold text-[14px]">{profile.phone}</p>
                   </div>
@@ -2357,32 +2357,32 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               )}
 
               {profile.email && (
-                <div className="flex items-center gap-3 text-sm text-[#d7dadc]">
-                  <Mail size={20} className="text-[#818384]" />
+                <div className="flex items-center gap-3 text-sm text-foreground">
+                  <Mail size={20} className="text-muted-foreground" />
                   <div className="min-w-0">
-                    <p className="font-bold text-[14px] underline hover:text-white transition-colors cursor-pointer">{profile.email}</p>
+                    <p className="font-bold text-[14px] underline hover:text-foreground transition-colors cursor-pointer">{profile.email}</p>
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center gap-3 text-sm text-[#d7dadc]">
-                <Star size={20} className="text-[#1d9bf0] fill-[#1d9bf0]" />
+              <div className="flex items-center gap-3 text-sm text-foreground">
+                <Star size={20} className="text-accent fill-accent" />
                 <div>
-                  <p className="font-bold text-[14px]">{averageRating} <span className="text-[#818384] font-normal ml-1">({totalReviews} {t('reviewsCount')})</span></p>
+                  <p className="font-bold text-[14px]">{averageRating} <span className="text-muted-foreground font-normal ml-1">({totalReviews} {t('reviewsCount')})</span></p>
                 </div>
               </div>
             </div>
             
             {isOwner && (
-              <div className="pt-6 mt-6 border-t border-[#343536] space-y-3">
+              <div className="pt-6 mt-6 border-t border-border space-y-3">
                 <button 
                   disabled={isDeactivated}
                   onClick={() => setShowProfessionalPanel(true)}
                   className={cn(
-                    "w-full py-4 font-black rounded-sm transition-all flex items-center justify-center gap-2 text-[10px] uppercase tracking-widest shadow-md active:scale-95 border italic",
+                    "w-full py-4 font-semibold rounded-sm transition-all flex items-center justify-center gap-2 text-[10px] shadow-md active:scale-95 border",
                     isDeactivated 
-                      ? "bg-[#272729] text-[#818384] border-[#343536] cursor-not-allowed" 
-                      : "bg-[#1d9bf0] text-black border-[#1d9bf0] hover:opacity-90"
+                      ? "bg-surface-2 text-muted-foreground border-border cursor-not-allowed" 
+                      : "bg-accent text-accent-foreground border-accent hover:opacity-90"
                   )}
                 >
                   <LayoutDashboard size={14} /> Painel profissional
@@ -2393,47 +2393,47 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 1. Sugestão de Especialistas */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-4 border-b border-[#343536] pb-3">
-              <User size={16} className="text-[#1d9bf0]" />
-              <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Especialistas Sugeridos</h3>
+          <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
+              <User size={16} className="text-accent" />
+              <h3 className="text-xs font-semibold text-white">Especialistas Sugeridos</h3>
             </div>
             
             {loadingSuggestions ? (
               <div className="space-y-4">
                 {[1, 2, 3].map(i => (
                   <div key={i} className="flex items-center gap-3 animate-pulse">
-                    <div className="w-10 h-10 bg-[#272729] rounded-full" />
+                    <div className="w-10 h-10 bg-surface-2 rounded-full" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-3 bg-[#272729] rounded w-3/4" />
-                      <div className="h-2.5 bg-[#272729] rounded w-1/2" />
+                      <div className="h-3 bg-surface-2 rounded w-3/4" />
+                      <div className="h-2.5 bg-surface-2 rounded w-1/2" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : suggestedSpecialists.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem sugestões disponíveis</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem sugestões disponíveis</p>
             ) : (
               <div className="space-y-4">
                 {suggestedSpecialists.map((spec) => (
-                  <div key={spec.id} className="flex items-center justify-between gap-3 bg-[#272729]/30 p-2.5 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all">
+                  <div key={spec.id} className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/specialists/${spec.id}`} className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[#343536] bg-[#272729]">
+                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-border bg-surface-2">
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-[11px] font-black text-white truncate uppercase tracking-tight italic flex items-center gap-1.5">
+                        <h4 className="text-[11px] font-semibold text-white truncate tracking-tight flex items-center gap-1.5">
                           {spec.business_name || spec.name}
-                          {spec.is_verified && <CheckCircle size={10} className="text-[#1d9bf0] fill-current" />}
+                          {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
                         </h4>
-                        <p className="text-[9px] text-[#818384] truncate uppercase tracking-widest font-bold mt-0.5">
+                        <p className="text-[9px] text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
                         </p>
                       </div>
                     </Link>
                     <button 
                       onClick={() => navigate(`/specialists/${spec.id}`)}
-                      className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 transition-all rounded-sm font-black text-[9px] uppercase tracking-widest shrink-0 italic"
+                      className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 transition-all rounded-sm font-semibold text-[9px] shrink-0"
                     >
                       Seguir
                     </button>
@@ -2444,37 +2444,37 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 2. Sugestão de Serviços */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-4 border-b border-[#343536] pb-3">
-              <Briefcase size={16} className="text-[#1d9bf0]" />
-              <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Serviços Sugeridos</h3>
+          <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
+              <Briefcase size={16} className="text-accent" />
+              <h3 className="text-xs font-semibold text-white">Serviços Sugeridos</h3>
             </div>
             
             {loadingSuggestions ? (
               <div className="space-y-4">
                 {[1, 2, 3].map(i => (
                   <div key={i} className="space-y-2 animate-pulse">
-                    <div className="h-3 bg-[#272729] rounded w-2/3" />
-                    <div className="h-2.5 bg-[#272729] rounded w-full" />
+                    <div className="h-3 bg-surface-2 rounded w-2/3" />
+                    <div className="h-2.5 bg-surface-2 rounded w-full" />
                   </div>
                 ))}
               </div>
             ) : suggestedServices.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Nenhum serviço sugerido</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Nenhum serviço sugerido</p>
             ) : (
               <div className="space-y-3">
                 {suggestedServices.slice(0, 3).map((service, idx) => (
-                  <div key={idx} className="bg-[#272729]/30 p-3 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all flex flex-col justify-between">
+                  <div key={idx} className="bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-[8px] font-black text-[#1d9bf0] uppercase tracking-widest bg-[#1d9bf0]/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
-                        <span className="text-[8px] font-black text-[#818384] uppercase tracking-widest">{service.duration}</span>
+                        <span className="text-[8px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
+                        <span className="text-[8px] font-semibold text-muted-foreground">{service.duration}</span>
                       </div>
-                      <h4 className="text-[11px] font-black text-white uppercase tracking-tight italic line-clamp-1">{service.title}</h4>
-                      <p className="text-[9px] text-[#818384] uppercase tracking-widest font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
+                      <h4 className="text-[11px] font-semibold text-white tracking-tight line-clamp-1">{service.title}</h4>
+                      <p className="text-[9px] text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-[#343536]/30 flex items-center justify-between">
-                      <span className="text-[10px] font-black text-[#1d9bf0]">{service.price} {service.currency || 'EUR'}</span>
+                    <div className="mt-3 pt-2.5 border-t border-border/30 flex items-center justify-between">
+                      <span className="text-[10px] font-semibold text-accent">{service.price} {service.currency || 'EUR'}</span>
                       <button 
                         onClick={() => {
                           if (service.businessId === profile.id) {
@@ -2483,7 +2483,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             navigate(`/specialists/${service.businessId}`);
                           }
                         }}
-                        className="px-2.5 py-1 bg-[#272729] hover:bg-[#343536] text-white border border-[#343536] transition-all rounded-sm font-black text-[8px] uppercase tracking-widest italic"
+                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-white border border-border transition-all rounded-sm font-semibold text-[8px]"
                       >
                         Agendar
                       </button>
@@ -2495,36 +2495,36 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* 3. Comunidades Relacionadas */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-5 shadow-sm">
-            <div className="flex items-center gap-2 mb-4 border-b border-[#343536] pb-3">
-              <Globe size={16} className="text-[#1d9bf0]" />
-              <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Comunidades Relacionadas</h3>
+          <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
+            <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
+              <Globe size={16} className="text-accent" />
+              <h3 className="text-xs font-semibold text-white">Comunidades Relacionadas</h3>
             </div>
             
             {loadingSuggestions ? (
               <div className="space-y-4">
                 {[1, 2, 3].map(i => (
                   <div key={i} className="flex items-center gap-3 animate-pulse">
-                    <div className="w-8 h-8 bg-[#272729] rounded" />
-                    <div className="flex-1 h-3 bg-[#272729] rounded" />
+                    <div className="w-8 h-8 bg-surface-2 rounded" />
+                    <div className="flex-1 h-3 bg-surface-2 rounded" />
                   </div>
                 ))}
               </div>
             ) : relatedCommunities.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem comunidades no momento</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem comunidades no momento</p>
             ) : (
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
-                  <div key={group.id} className="flex items-center justify-between gap-3 bg-[#272729]/30 p-2.5 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all">
+                  <div key={group.id} className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all">
                     <Link to={`/groups?id=${group.id}`} className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-sm bg-[#1d9bf0]/10 text-[#1d9bf0] border border-[#1d9bf0]/20 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-sm bg-accent/10 text-accent border border-accent/20 flex items-center justify-center shrink-0">
                         <Globe size={14} />
                       </div>
-                      <span className="text-[11px] font-black text-[#d7dadc] truncate uppercase tracking-widest italic">{group.name}</span>
+                      <span className="text-[11px] font-semibold text-foreground truncate">{group.name}</span>
                     </Link>
                     <button 
                       onClick={() => navigate(`/groups?id=${group.id}`)}
-                      className="p-1.5 text-[#818384] hover:text-white transition-colors"
+                      className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <Plus size={14} />
                     </button>
@@ -2535,11 +2535,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
 
           {/* Featured Section */}
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 shadow-sm">
-            <h3 className="text-sm font-black mb-4 text-white uppercase tracking-widest italic">{t('featured') || 'Destaques'}</h3>
+          <div className="bg-surface border border-border rounded-sm p-6 shadow-sm">
+            <h3 className="text-sm font-semibold mb-4 text-white">{t('featured') || 'Destaques'}</h3>
             <div className="grid grid-cols-3 gap-2">
               {[1, 2, 3, 4, 5, 6].map(i => (
-                <div key={i} className="aspect-square rounded-sm bg-[#272729] overflow-hidden border border-[#343536] flex items-center justify-center">
+                <div key={i} className="aspect-square rounded-sm bg-surface-2 overflow-hidden border border-border flex items-center justify-center">
                   <ImageIcon size={24} className="text-white/10" />
                 </div>
               ))}
@@ -2566,43 +2566,43 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden flex flex-col max-h-[90vh]"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-black tracking-widest uppercase italic text-white">{t('createService')}</h3>
-                <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]">
+              <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
+                <h3 className="text-sm font-semibold text-white">{t('createService')}</h3>
+                <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6 space-y-6 overflow-y-auto scrollbar-hide">
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('serviceName')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('serviceName')}</label>
                   <input 
                     type="text" 
                     value={newService.name}
                     onChange={(e) => setNewService({ ...newService, name: e.target.value })}
-                    className="w-full bg-[#272729] border border-[#343536] rounded-sm p-3 text-sm outline-none focus:border-[#1d9bf0]/50 transition-all text-white italic"
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
                     placeholder={t('serviceNamePlaceholder')}
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('description')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('description')}</label>
                   <textarea 
                     value={newService.description}
                     onChange={(e) => setNewService({ ...newService, description: e.target.value })}
                     rows={3}
-                    className="w-full bg-[#272729] border border-[#343536] rounded-sm p-3 text-sm outline-none focus:border-[#1d9bf0]/50 transition-all resize-none text-white italic"
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all resize-none text-white"
                     placeholder={t('serviceDescriptionPlaceholder')}
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('price')}</label>
+                    <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('price')}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.currency}
                         onChange={(e) => setNewService({ ...newService, currency: e.target.value })}
-                        className="bg-[#272729] border border-[#343536] rounded-sm p-3 text-xs outline-none focus:border-[#1d9bf0]/50 transition-all text-white italic"
+                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-white"
                       >
                         <option value="Kwanza">{t('kwanza')}</option>
                         <option value="Dólar">{t('dollar')}</option>
@@ -2615,13 +2615,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         type="text" 
                         value={newService.price}
                         onChange={(e) => setNewService({ ...newService, price: e.target.value })}
-                        className="flex-1 bg-[#272729] border border-[#343536] rounded-sm p-3 text-sm outline-none focus:border-[#1d9bf0]/50 transition-all text-white italic"
+                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
                         placeholder="0.00"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('duration')}</label>
+                    <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('duration')}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.durationUnit}
@@ -2633,7 +2633,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           if (unit === 'months') defaultValue = '1';
                           setNewService({ ...newService, durationUnit: unit, durationValue: defaultValue });
                         }}
-                        className="bg-[#272729] border border-[#343536] rounded-sm p-3 text-xs outline-none focus:border-[#1d9bf0]/50 transition-all text-white italic"
+                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-white"
                       >
                         <option value="minutes">{t('minutes')}</option>
                         <option value="hours">{t('hours')}</option>
@@ -2643,7 +2643,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <select 
                         value={newService.durationValue}
                         onChange={(e) => setNewService({ ...newService, durationValue: e.target.value })}
-                        className="flex-1 bg-[#272729] border border-[#343536] rounded-sm p-3 text-sm outline-none focus:border-[#1d9bf0]/50 transition-all text-white italic"
+                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
                       >
                         {newService.durationUnit === 'minutes' && Array.from({ length: 16 }, (_, i) => i + 40).map(v => (
                           <option key={v} value={v.toString()}>{v}</option>
@@ -2663,10 +2663,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('availableDays')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('availableDays')}</label>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <label key={day} className="flex items-center gap-2 p-2 bg-[#272729] border border-[#343536] rounded-sm cursor-pointer hover:border-[#1d9bf0]/50 transition-colors">
+                      <label key={day} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors">
                         <input 
                           type="checkbox" 
                           checked={newService.availableDays.includes(day)}
@@ -2676,21 +2676,21 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               : newService.availableDays.filter(d => d !== day);
                             setNewService({ ...newService, availableDays: days });
                           }}
-                          className="w-4 h-4 rounded-sm border-[#343536] bg-[#1a1a1b] text-[#1d9bf0] focus:ring-[#1d9bf0]"
+                          className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
                         />
-                        <span className="text-xs text-white italic uppercase tracking-widest font-black">{t(day.toLowerCase())}</span>
+                        <span className="text-xs text-white font-semibold">{t(day.toLowerCase())}</span>
                       </label>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('availableHours')}</label>
-                  <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-hide italic">
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('availableHours')}</label>
+                  <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-hide">
                     {Array.from({ length: 24 }).map((_, i) => {
                       const hour = `${i.toString().padStart(2, '0')}:00`;
                       return (
-                        <label key={hour} className="flex items-center gap-2 p-2 bg-[#272729] border border-[#343536] rounded-sm cursor-pointer hover:border-[#1d9bf0]/50 transition-colors">
+                        <label key={hour} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors">
                           <input 
                             type="checkbox" 
                             checked={newService.availableHours.includes(hour)}
@@ -2700,26 +2700,26 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                                 : newService.availableHours.filter(h => h !== hour);
                               setNewService({ ...newService, availableHours: hours });
                             }}
-                            className="w-4 h-4 rounded-sm border-[#343536] bg-[#1a1a1b] text-[#1d9bf0] focus:ring-[#1d9bf0]"
+                            className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
                           />
-                          <span className="text-[10px] text-white font-black">{hour}</span>
+                          <span className="text-[10px] text-white font-semibold">{hour}</span>
                         </label>
                       );
                     })}
                   </div>
                 </div>
               </div>
-              <div className="p-6 bg-[#272729] flex items-center justify-end gap-3 border-t border-[#343536]">
+              <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
                 <button 
                   onClick={() => setShowCreateService(false)}
-                  className="px-6 py-2.5 text-[10px] font-black text-[#818384] hover:text-white transition-colors uppercase tracking-widest italic"
+                  className="px-6 py-2.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {t('cancel')}
                 </button>
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting || !newService.name || !newService.price}
-                  className="px-8 py-2.5 bg-milk text-slate-900 font-black rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-[10px] uppercase tracking-widest italic shadow-lg"
+                  className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-[10px] shadow-lg"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                   {t('create')}
@@ -2748,10 +2748,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden"
+              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between shadow-sm">
-                <h3 className="text-sm font-black tracking-widest uppercase italic text-white italic">
+              <div className="p-6 border-b border-border flex items-center justify-between shadow-sm">
+                <h3 className="text-sm font-semibold text-white">
                   {contactRecipient ? `${t('contact')} ${contactRecipient.name}` : `${t('contact')} ${profile.name}`}
                 </h3>
                 <button 
@@ -2759,41 +2759,41 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     setShowContactModal(false);
                     setContactRecipient(null);
                   }} 
-                  className="p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]"
+                  className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
                 >
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6 space-y-4">
-                <div className="p-4 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm flex items-start gap-3">
-                  <Shield className="text-[#1d9bf0] shrink-0" size={20} />
-                  <p className="text-[10px] text-[#1d9bf0] font-black uppercase tracking-widest leading-relaxed italic">
+                <div className="p-4 bg-accent/10 border border-accent/20 rounded-sm flex items-start gap-3">
+                  <Shield className="text-accent shrink-0" size={20} />
+                  <p className="text-[10px] text-accent font-semibold leading-relaxed">
                     {t('chatSafetyWarning')}
                   </p>
                 </div>
                 
                 <textarea 
                   placeholder={t('typeYourMessage')}
-                  className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0]/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-[#818384] outline-none transition-all text-white italic"
+                  className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-white"
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   autoFocus
                 />
                 
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#343536]">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button 
                     onClick={() => {
                       setShowContactModal(false);
                       setContactRecipient(null);
                     }}
-                    className="px-6 py-2 text-[10px] font-black text-[#818384] hover:text-white transition-colors uppercase tracking-widest italic"
+                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={handleSendMessage}
                     disabled={sendingMessage || !contactMessage.trim()}
-                    className="px-8 py-2.5 bg-milk text-slate-900 font-black rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 uppercase tracking-widest shadow-lg italic"
+                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
                   >
                     {sendingMessage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                     {t('send')}
@@ -2820,17 +2820,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-lg bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden"
+              className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between">
-                <h3 className="text-sm font-black tracking-widest uppercase italic text-white">{t('evaluate')} {profile.name}</h3>
-                <button onClick={() => setShowReviewModal(false)} className="p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]">
+              <div className="p-6 border-b border-border flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">{t('evaluate')} {profile.name}</h3>
+                <button onClick={() => setShowReviewModal(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
               <div className="p-6 space-y-6">
                 <div className="flex flex-col items-center gap-4">
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest italic">{t('yourRating')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground">{t('yourRating')}</label>
                   <div className="flex gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button 
@@ -2842,7 +2842,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           size={32} 
                           className={cn(
                             "transition-colors",
-                            star <= newReview.rating ? "fill-[#1d9bf0] text-[#1d9bf0]" : "text-[#343536]"
+                            star <= newReview.rating ? "fill-accent text-accent" : "text-border"
                           )} 
                         />
                       </button>
@@ -2851,26 +2851,26 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
                 
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('yourComment')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('yourComment')}</label>
                   <textarea 
                     placeholder={t('reviewPlaceholder')}
-                    className="w-full bg-[#272729] border border-[#343536] focus:border-[#1d9bf0]/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-[#818384] outline-none transition-all text-white italic"
+                    className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-white"
                     value={newReview.comment}
                     onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
                   />
                 </div>
                 
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#343536]">
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button 
                     onClick={() => setShowReviewModal(false)}
-                    className="px-6 py-2 text-[10px] font-black text-[#818384] hover:text-white transition-colors uppercase tracking-widest italic"
+                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={handleSubmitReview}
                     disabled={submittingReview || !newReview.comment.trim()}
-                    className="px-8 py-2.5 bg-milk text-slate-900 font-black rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 uppercase tracking-widest italic shadow-lg"
+                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
                   >
                     {submittingReview ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                     {t('submit')}
@@ -2886,11 +2886,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
+              className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
-              <div className="p-6 border-b border-[#343536] flex items-center justify-between sticky top-0 bg-[#1a1a1b] z-10 shadow-sm">
-                <h2 className="text-sm font-black tracking-widest uppercase italic text-white">{t('editBusinessProfile')}</h2>
-                <button onClick={() => setIsEditing(false)} className="p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]">
+              <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10 shadow-sm">
+                <h2 className="text-sm font-semibold text-white">{t('editBusinessProfile')}</h2>
+                <button onClick={() => setIsEditing(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
@@ -2899,10 +2899,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('businessNameLabel')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessNameLabel')}</label>
                       <input 
                         type="text"
-                        className="w-full px-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm text-white italic"
+                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
                         value={editForm.business_name}
                         onChange={(e) => setEditForm({ ...editForm, business_name: e.target.value })}
                       />
@@ -2910,13 +2910,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('continent')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('continent')}</label>
                         <div className="relative">
-                          <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                          <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <select 
                             value={editForm.continent_id}
                             onChange={handleContinentChange}
-                            className="w-full pl-12 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm appearance-none text-white italic"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none text-white"
                           >
                             <option value="">{t('selectContinent')}</option>
                             {continents.map(c => (
@@ -2927,13 +2927,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('country')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('country')}</label>
                         <div className="relative">
-                          <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                          <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <select 
                             value={editForm.country_id}
                             onChange={handleCountryChange}
-                            className="w-full pl-12 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm appearance-none disabled:opacity-50 text-white italic"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none disabled:opacity-50 text-white"
                             disabled={!editForm.continent_id || loadingLocations}
                           >
                             <option value="">{t('selectCountry')}</option>
@@ -2946,12 +2946,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('businessAddressLabel')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessAddressLabel')}</label>
                       <div className="relative">
-                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input 
                           type="text"
-                          className="w-full pl-12 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm text-white italic"
+                          className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
                           value={editForm.address}
                           onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
                         />
@@ -2960,24 +2960,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('email')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('email')}</label>
                         <div className="relative">
-                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
                             type="email"
-                            className="w-full pl-12 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm text-white italic"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
                             value={editForm.email}
                             onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                           />
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('phone')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('phone')}</label>
                         <div className="relative">
-                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
                             type="tel"
-                            className="w-full pl-12 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm text-white italic"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
                             value={editForm.phone}
                             onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                           />
@@ -3001,9 +3001,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     />
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest ml-1 italic">{t('bio')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('bio')}</label>
                       <textarea 
-                        className="w-full px-4 py-3 bg-[#272729] border border-[#343536] rounded-sm focus:outline-none focus:border-[#1d9bf0]/50 transition-colors text-sm h-32 resize-none text-white italic"
+                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm h-32 resize-none text-white"
                         value={editForm.bio}
                         onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
                       />
@@ -3011,16 +3011,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-6 border-t border-[#343536]">
+                <div className="flex items-center justify-end gap-3 pt-6 border-t border-border">
                   <button 
                     onClick={() => setIsEditing(false)}
-                    className="px-6 py-2 text-[10px] font-black text-[#818384] hover:text-white transition-colors uppercase tracking-widest italic"
+                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={() => setShowEditConfirmation(true)}
-                    className="px-8 py-2.5 bg-[#1d9bf0] text-black font-black rounded-sm text-[10px] hover:opacity-90 transition-colors uppercase tracking-widest italic shadow-lg"
+                    className="px-8 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors shadow-lg"
                   >
                     {t('save')}
                   </button>
@@ -3036,11 +3036,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <motion.div 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-md p-8 text-center"
+              className="bg-surface border border-border rounded-sm w-full max-w-md p-8 text-center"
             >
-              <AlertCircle className="text-[#1d9bf0] mx-auto mb-6" size={40} />
-              <h2 className="text-xl font-black mb-4 uppercase tracking-widest italic text-white">{t('editConfirmationTitle')}</h2>
-              <p className="text-[#818384] mb-8 leading-relaxed italic uppercase font-black text-[10px] tracking-widest">
+              <AlertCircle className="text-accent mx-auto mb-6" size={40} />
+              <h2 className="text-xl font-semibold mb-4 text-white">{t('editConfirmationTitle')}</h2>
+              <p className="text-muted-foreground mb-8 leading-relaxed font-semibold text-[10px]">
                 {t('editConfirmationDesc')}
               </p>
               
@@ -3048,19 +3048,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={handleSaveProfile}
                   disabled={isSaving}
-                  className="w-full py-4 bg-milk text-slate-900 font-black rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-[10px] uppercase tracking-widest italic shadow-lg"
+                  className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-[10px] shadow-lg"
                 >
                   {isSaving ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle size={20} />}
                   {t('iAgreeUpdate')}
                 </button>
                 <button 
                   onClick={() => setShowEditConfirmation(false)}
-                  className="w-full py-4 bg-[#272729] text-white font-black rounded-sm hover:bg-[#343536] transition-all text-[10px] uppercase tracking-widest italic border border-[#343536]"
+                  className="w-full py-4 bg-surface-2 text-white font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
                 >
                   {t('cancel')}
                 </button>
               </div>
-              <p className="text-[9px] text-[#818384] mt-6 uppercase tracking-widest opacity-50 italic">
+              <p className="text-[9px] text-muted-foreground mt-6 opacity-50">
                 {t('activationTimeWarning')}
               </p>
             </motion.div>
@@ -3125,7 +3125,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               />
               <button 
                 onClick={() => setSelectedImage(null)}
-                className="absolute -top-12 right-0 p-2 text-white/70 hover:text-white transition-colors"
+                className="absolute -top-12 right-0 p-2 text-white/70 hover:text-foreground transition-colors"
               >
                 <X size={32} />
               </button>
@@ -3149,14 +3149,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-md bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 shadow-2xl text-center z-10"
+              className="relative w-full max-w-md bg-surface border border-border rounded-sm p-8 shadow-2xl text-center z-10"
               onClick={(e) => e.stopPropagation()}
             >
-              <AlertTriangle className="text-[#1d9bf0] mx-auto mb-6" size={40} />
-              <h3 className="text-sm font-black text-white mb-3 tracking-widest uppercase italic">
+              <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
+              <h3 className="text-sm font-semibold text-white mb-3">
                 {t('activationRejected')}
               </h3>
-              <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed mb-8 px-4">
+              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed mb-8 px-4">
                 {t('activationRejectedDesc')}
               </p>
               <div className="flex flex-col gap-3">
@@ -3165,14 +3165,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     setShowRejectedModal(false);
                     navigate('/messages');
                   }}
-                  className="w-full py-3 bg-[#1d9bf0] text-black font-black uppercase tracking-widest text-[10px] rounded-sm hover:bg-[#1d9bf0] transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95 italic"
+                  className="w-full py-3 bg-accent text-accent-foreground font-semibold text-[10px] rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95"
                 >
                   <MessageSquare size={16} />
                   {t('contactSupport')}
                 </button>
                 <button 
                   onClick={() => setShowRejectedModal(false)}
-                  className="w-full py-3 bg-[#272729] text-[#818384] font-black uppercase tracking-widest text-[10px] rounded-sm hover:bg-[#343536] hover:text-white transition-all active:scale-95 italic border border-[#343536]"
+                  className="w-full py-3 bg-surface-2 text-muted-foreground font-semibold text-[10px] rounded-sm hover:bg-border hover:text-foreground transition-all active:scale-95 border border-border"
                 >
                   {t('close')}
                 </button>

@@ -69,13 +69,13 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       className={cn("border border-white/10 rounded-xl overflow-hidden mb-4 p-4 relative group/carousel shadow-xl bg-white/5 backdrop-blur-md", className)}
     >
       <div className="flex items-center justify-between mb-4 relative z-10">
-        <h3 className="text-[17px] font-bold text-[#e4e6eb] flex items-center gap-2">
-          <Globe size={18} className="text-[#0866ff]" />
+        <h3 className="text-[17px] font-bold text-foreground flex items-center gap-2">
+          <Globe size={18} className="text-accent" />
           {t('recommendedExperiences')}
         </h3>
         <button 
           onClick={() => navigate('/turismo')}
-          className="text-[14px] font-semibold text-[#0866ff] hover:underline"
+          className="text-[14px] font-semibold text-accent hover:underline"
         >
           {t('seeAll')}
         </button>
@@ -84,14 +84,14 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       {/* Navigation Arrows */}
       <button 
         onClick={() => scroll('left')}
-        className="absolute left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-[#3a3b3c] border border-[#3e4042] rounded-full text-[#e4e6eb] opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-[#4e4f50] shadow-lg sticky"
+        className="absolute left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg sticky"
         style={{ position: 'absolute' }}
       >
         <ChevronLeft size={20} />
       </button>
       <button 
         onClick={() => scroll('right')}
-        className="absolute right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-[#3a3b3c] border border-[#3e4042] rounded-full text-[#e4e6eb] opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-[#4e4f50] shadow-lg sticky"
+        className="absolute right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg sticky"
         style={{ position: 'absolute' }}
       >
         <ChevronRight size={20} />
@@ -122,7 +122,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
             {/* Avatar and Info Overlay (FB Style) */}
             <div className="absolute inset-0 p-3 flex flex-col justify-between">
               <div className="flex justify-start">
-                <div className="w-7 h-7 rounded-full border-2 border-[#0866ff] overflow-hidden bg-[#3a3b3c] shadow-md">
+                <div className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden bg-border shadow-md">
                   <Avatar src={post.avatar_url} className="w-full h-full" />
                 </div>
               </div>
@@ -131,7 +131,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
                  <p className="text-[11px] font-bold text-white line-clamp-2 leading-tight drop-shadow-md">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
-                 <div className="flex items-center gap-1 mt-1 text-[10px] text-white/90 font-bold uppercase tracking-widest">
+                 <div className="flex items-center gap-1 mt-1 text-[10px] text-white/90 font-bold">
                    <Heart size={10} className="fill-white" />
                    {localReactions[post.id] || post.reactions_count}
                  </div>
@@ -144,8 +144,8 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               className={cn(
                 "absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md transition-all z-20",
                 reactedPosts[post.id] 
-                  ? "bg-[#1d9bf0] text-black scale-110" 
-                  : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-white"
+                  ? "bg-accent text-accent-foreground scale-110" 
+                  : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-foreground"
               )}
             >
               <Heart size={12} className={cn(reactedPosts[post.id] && "fill-current")} />

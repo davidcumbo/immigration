@@ -184,28 +184,28 @@ export const BookingModal: React.FC = () => {
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-lg bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-2xl"
+        className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden shadow-2xl"
       >
         {loading ? (
           <div className="p-20 flex flex-col items-center justify-center gap-4">
-            <Loader2 size={40} className="text-[#1d9bf0] animate-spin" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">{t('loading') || 'Carregando...'}</p>
+            <Loader2 size={40} className="text-accent animate-spin" />
+            <p className="text-[10px] font-semibold text-muted-foreground">{t('loading') || 'Carregando...'}</p>
           </div>
         ) : bookingSuccess ? (
           <div className="p-12 text-center">
-            <div className="w-20 h-20 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center mx-auto mb-6 border border-[#1d9bf0]/20">
-              <Check size={40} className="text-[#1d9bf0]" />
+            <div className="w-20 h-20 bg-accent/10 rounded-sm flex items-center justify-center mx-auto mb-6 border border-accent/20">
+              <Check size={40} className="text-accent" />
             </div>
-            <h2 className="text-xl font-black mb-4 uppercase tracking-widest italic text-white">{t('confirmBooking')}!</h2>
-            <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed">
+            <h2 className="text-xl font-semibold mb-4 text-white">{t('confirmBooking')}!</h2>
+            <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
               {t('bookingSuccess')}
             </p>
           </div>
         ) : (
           <>
-            <div className="p-6 border-b border-[#343536] flex items-center justify-between">
-              <h2 className="text-sm font-black uppercase tracking-widest italic text-white">{t('bookConsultation')}</h2>
-              <button onClick={closeBooking} className="p-2 hover:bg-[#272729] rounded-sm transition-colors text-[#818384]">
+            <div className="p-6 border-b border-border flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-white">{t('bookConsultation')}</h2>
+              <button onClick={closeBooking} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                 <X size={20} />
               </button>
             </div>
@@ -213,7 +213,7 @@ export const BookingModal: React.FC = () => {
             <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto scrollbar-hide">
               {/* Service Selection */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-[#818384] mb-3 italic">{t('selectService')}</label>
+                <label className="block text-[10px] font-semibold text-muted-foreground mb-3">{t('selectService')}</label>
                 <div className="space-y-2">
                   {profile?.services?.map((service: any) => (
                     <button
@@ -222,15 +222,15 @@ export const BookingModal: React.FC = () => {
                       className={cn(
                         "w-full p-4 rounded-sm border text-left transition-all flex items-center justify-between group",
                         selectedService?.id === service.id 
-                          ? "bg-[#1d9bf0]/10 border-[#1d9bf0]/50" 
-                          : "bg-[#272729] border-[#343536] hover:border-[#818384]"
+                          ? "bg-accent/10 border-accent/50" 
+                          : "bg-surface-2 border-border hover:border-muted-foreground"
                       )}
                     >
                       <div>
-                        <div className="font-black text-[10px] uppercase tracking-widest italic text-white group-hover:text-[#1d9bf0] transition-colors">{service.title}</div>
-                        <div className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic">{service.duration} • {service.price}</div>
+                        <div className="font-semibold text-[10px] text-white group-hover:text-accent transition-colors">{service.title}</div>
+                        <div className="text-[10px] text-muted-foreground font-semibold">{service.duration} • {service.price}</div>
                       </div>
-                      {selectedService?.id === service.id && <CheckCircle2 size={18} className="text-[#1d9bf0]" />}
+                      {selectedService?.id === service.id && <CheckCircle2 size={18} className="text-accent" />}
                     </button>
                   ))}
                 </div>
@@ -239,16 +239,16 @@ export const BookingModal: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Month Selection */}
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-[#818384] mb-3 italic">{t('selectMonth')}</label>
+                  <label className="block text-[10px] font-semibold text-muted-foreground mb-3">{t('selectMonth')}</label>
                   <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                     <select 
                       value={bookingMonth}
                       onChange={(e) => {
                         setBookingMonth(e.target.value);
                         setBookingDay('');
                       }}
-                      className="w-full pl-10 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm text-[10px] font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0]/50 transition-colors appearance-none text-white italic"
+                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none text-white"
                     >
                       <option value="">{t('selectMonth')}</option>
                       {months.map(m => (
@@ -260,14 +260,14 @@ export const BookingModal: React.FC = () => {
 
                 {/* Day Selection */}
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-[#818384] mb-3 italic">{t('selectDay')}</label>
+                  <label className="block text-[10px] font-semibold text-muted-foreground mb-3">{t('selectDay')}</label>
                   <div className="relative">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                     <select 
                       value={bookingDay}
                       onChange={(e) => setBookingDay(e.target.value)}
                       disabled={!bookingMonth}
-                      className="w-full pl-10 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm text-[10px] font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0]/50 transition-colors appearance-none disabled:opacity-50 text-white italic"
+                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-white"
                     >
                       <option value="">{t('selectDay')}</option>
                       {getAvailableDatesInMonth().map(day => (
@@ -280,14 +280,14 @@ export const BookingModal: React.FC = () => {
 
               {/* Time Selection */}
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-[#818384] mb-3 italic">{t('selectTime')}</label>
+                <label className="block text-[10px] font-semibold text-muted-foreground mb-3">{t('selectTime')}</label>
                 <div className="relative">
-                  <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-[#818384]" size={18} />
+                  <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                   <select 
                     value={bookingTime}
                     onChange={(e) => setBookingTime(e.target.value)}
                     disabled={!bookingDay}
-                    className="w-full pl-10 pr-4 py-3 bg-[#272729] border border-[#343536] rounded-sm text-[10px] font-black uppercase tracking-widest outline-none focus:border-[#1d9bf0]/50 transition-colors appearance-none disabled:opacity-50 text-white italic"
+                    className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-white"
                   >
                     <option value="">{t('selectTime')}</option>
                     {(selectedService?.available_hours && selectedService.available_hours.length > 0 
@@ -307,30 +307,30 @@ export const BookingModal: React.FC = () => {
 
               {/* Summary */}
               {selectedService && (
-                <div className="p-4 bg-[#1d9bf0]/5 border border-[#1d9bf0]/20 rounded-sm">
+                <div className="p-4 bg-accent/5 border border-accent/20 rounded-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">{t('service')}</span>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-white italic">{selectedService.title}</span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">{t('service')}</span>
+                    <span className="text-[10px] font-semibold text-white">{selectedService.title}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">{t('total')}</span>
-                    <span className="text-sm font-black text-[#1d9bf0] uppercase tracking-widest italic">{selectedService.price} {selectedService.currency ? t(selectedService.currency.toLowerCase()) : t('kwanza')}</span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">{t('total')}</span>
+                    <span className="text-sm font-semibold text-accent">{selectedService.price} {selectedService.currency ? t(selectedService.currency.toLowerCase()) : t('kwanza')}</span>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="p-6 bg-[#272729] flex items-center justify-end gap-3 border-t border-[#343536]">
+            <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
               <button 
                 onClick={closeBooking}
-                className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest text-[#818384] hover:text-white transition-colors italic"
+                className="px-6 py-2.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
               >
                 {t('cancel')}
               </button>
               <button 
                 onClick={handleConfirmBooking}
                 disabled={isSubmitting || !selectedService || !bookingMonth || !bookingDay || !bookingTime}
-                className="px-8 py-2.5 bg-milk text-slate-900 font-black rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-[10px] uppercase tracking-widest italic shadow-lg"
+                className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-[10px] shadow-lg"
               >
                 {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                 {t('confirmBooking')}

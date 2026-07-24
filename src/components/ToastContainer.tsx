@@ -23,15 +23,15 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, removeTo
 
 const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, onRemove }) => {
   const icons = {
-    success: <CheckCircle2 className="text-[#1d9bf0]" size={20} />,
-    error: <AlertCircle className="text-[#1d9bf0]" size={20} />,
+    success: <CheckCircle2 className="text-accent" size={20} />,
+    error: <AlertCircle className="text-accent" size={20} />,
     info: <Info className="text-blue-500" size={20} />,
     warning: <AlertTriangle className="text-amber-500" size={20} />,
   };
 
   const bgColors = {
-    success: 'bg-[#1d9bf0]/10 border-[#1d9bf0]/20',
-    error: 'bg-[#1d9bf0]/10 border-[#1d9bf0]/20',
+    success: 'bg-accent/10 border-accent/20',
+    error: 'bg-accent/10 border-accent/20',
     info: 'bg-blue-500/10 border-blue-500/20',
     warning: 'bg-amber-500/10 border-amber-500/20',
   };
@@ -51,7 +51,7 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
       <p className="text-sm font-medium text-white flex-grow">{toast.message}</p>
       <button 
         onClick={onRemove}
-        className="flex-shrink-0 p-1 hover:bg-white/10 rounded-full transition-colors text-white/50 hover:text-white"
+        className="flex-shrink-0 p-1 hover:bg-foreground/10 rounded-full transition-colors text-white/50 hover:text-foreground"
       >
         <X size={16} />
       </button>

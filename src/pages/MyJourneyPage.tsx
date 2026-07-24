@@ -53,7 +53,7 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI } from '../lib/aiClient';
+import { generateAI, generateWithAI } from '../lib/aiClient';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
@@ -904,24 +904,22 @@ export function MyJourneyPage() {
     setIsGenerating(true);
     try {
       const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
-      const ai = getAiInstance();
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
-        
+      const text = await generateWithAI(
+        `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
+
         ${getBrainInstructions()}
 
         Tipo de Documento: ${genDocName}
         País: ${genDocCountry}
         Área/Contexto: ${genDocArea}
         Informações Adicionais: ${genDocAdditionalInfo}
-        
+
         Dados do Usuário:
         Nome: ${user.user_metadata.full_name || 'Usuário'}
         Origem: ${profile.origin_country}
         Destino: ${profile.destination_country}
         Visto: ${profile.visa_type}
-        
+
         Instruções:
         1. O documento deve ser bem legível, organizado e com excelente literatura.
         2. Não use asteriscos (*) ou formatação Markdown excessiva que dificulte a leitura em um documento oficial.
@@ -931,8 +929,8 @@ export function MyJourneyPage() {
         6. Não mencione que você é uma IA.
         7. O documento gerado deve ser escrito inteiramente na língua: ${langName}.
         8. Retorne APENAS o texto do documento, pronto para ser copiado ou impresso.`
-      });
-      setGeneratedDoc(response.text);
+      );
+      setGeneratedDoc(text);
     } catch (err) {
       console.error('Error generating document:', err);
     } finally {
@@ -959,8 +957,7 @@ export function MyJourneyPage() {
     setIsPreparingInterview(true);
     try {
       const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
-      const ai = getAiInstance();
-      
+
       const profileData = `
         DADOS DO PERFIL DE IMIGRAÇÃO:
         - Nome Completo: ${profile.full_name || user?.user_metadata?.full_name || 'Não informado'}
@@ -1022,11 +1019,8 @@ export function MyJourneyPage() {
         11. Toda a resposta (incluindo as perguntas, respostas sugeridas e explicações) deve ser escrita inteiramente na língua: ${langName}.
       `;
 
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: prompt
-      });
-      setInterviewContent(response.text);
+      const text = await generateWithAI(prompt, { maxTokens: 4096 });
+      setInterviewContent(text);
     } catch (err) {
       console.error('Error preparing interview:', err);
     } finally {
@@ -1235,13 +1229,9 @@ export function MyJourneyPage() {
         7. Não mencione que você é uma IA.
       `;
 
-      const ai = getAiInstance();
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: prompt
-      });
+      const text = await generateWithAI(prompt, { maxTokens: 4096 });
 
-      setSituationAnalysis(response.text);
+      setSituationAnalysis(text);
       
       // Automatically trigger document listing after analysis
       handleAutoListDocuments();
@@ -1338,14 +1328,11 @@ export function MyJourneyPage() {
         Seja preciso e baseado na realidade oficial.
       `;
 
-      const ai = getAiInstance();
-      const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
-        contents: prompt,
-        config: { responseMimeType: "application/json" }
-      });
-
-      const result = JSON.parse(response.text);
+      const rawText = await generateWithAI(prompt, { jsonMode: true, maxTokens: 2048 });
+      const cleanedText = rawText.includes('```')
+        ? rawText.replace(/```json/gi, '').replace(/```/g, '').trim()
+        : rawText.trim();
+      const result = JSON.parse(cleanedText);
       
       // Delete existing documents EXCEPT pinned ones to ensure the list matches the new profile/visa/destination
       const docsToDelete = documents.filter(d => !d.is_pinned);
@@ -1578,22 +1565,22 @@ export function MyJourneyPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white pb-20 relative overflow-hidden font-sans" data-loading={loading}>
+    <div className="min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
       {/* Header - Styled like CommunityPage */}
       <div className="max-w-7xl mx-auto px-4 relative z-10 mb-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 py-8 border-b border-[#343536]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 py-8 border-b border-border">
           <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center border border-[#1d9bf0]/20">
-              <div className="w-12 h-12 rounded-sm bg-[#1d9bf0] flex items-center justify-center text-lg font-black text-black italic shadow-inner">
+            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+              <div className="w-12 h-12 rounded-sm bg-accent flex items-center justify-center text-lg font-semibold text-accent-foreground shadow-inner">
                 {user?.user_metadata.full_name?.[0] || 'U'}
               </div>
             </div>
             <div>
-              <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {user?.user_metadata.full_name || t('mockUserName')}
               </h1>
-              <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed flex items-center gap-2">
-                <Flag size={11} className="text-[#1d9bf0]" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
+              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed flex items-center gap-2">
+                <Flag size={11} className="text-accent" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
               </p>
             </div>
           </div>
@@ -1602,7 +1589,7 @@ export function MyJourneyPage() {
             <button 
               onClick={handleAnalyzeSituation}
               disabled={isAnalyzingSituation}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black text-[10px] font-black uppercase tracking-widest rounded-sm hover:opacity-90 transition-all disabled:opacity-35 shadow-lg shadow-md active:scale-95 italic whitespace-nowrap"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 shadow-lg shadow-md active:scale-95 whitespace-nowrap"
             >
               {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
               {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
@@ -1610,28 +1597,28 @@ export function MyJourneyPage() {
 
             <div className="flex flex-col gap-2.5 w-full sm:w-72">
               <div className="space-y-1.5">
-                <div className="flex justify-between text-[9px] font-black uppercase tracking-widest text-[#818384] italic">
+                <div className="flex justify-between text-[9px] font-semibold text-muted-foreground">
                   <span>{t('level1Progress') || 'NÍVEL 1 - ORIGEM'}</span>
-                  <span className="text-[#1d9bf0]">{calculateProgress(1)}%</span>
+                  <span className="text-accent">{calculateProgress(1)}%</span>
                 </div>
-                <div className="h-1.5 bg-[#030303] border border-[#343536] rounded-sm overflow-hidden">
+                <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: `${calculateProgress(1)}%` }}
-                    className="h-full bg-[#1d9bf0]"
+                    className="h-full bg-accent"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="flex justify-between text-[9px] font-black uppercase tracking-widest text-[#818384] italic">
+                <div className="flex justify-between text-[9px] font-semibold text-muted-foreground">
                   <span>{t('level2Progress') || 'NÍVEL 2 - DESTINO'}</span>
-                  <span className="text-[#1d9bf0]">{calculateProgress(2)}%</span>
+                  <span className="text-accent">{calculateProgress(2)}%</span>
                 </div>
-                <div className="h-1.5 bg-[#030303] border border-[#343536] rounded-sm overflow-hidden">
+                <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
                   <motion.div 
                     initial={{ width: 0 }}
                     animate={{ width: `${calculateProgress(2)}%` }}
-                    className="h-full bg-[#1d9bf0]"
+                    className="h-full bg-accent"
                   />
                 </div>
               </div>
@@ -1642,7 +1629,7 @@ export function MyJourneyPage() {
 
       <main className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
         {/* Navigation Tabs - Elegant Reddit Style */}
-        <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-[#1a1a1b] p-1 rounded-sm border border-[#343536]">
+        <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-surface p-1 rounded-sm border border-border">
           {[
             { id: 'overview', label: t('home'), icon: Globe },
             { id: 'documents', label: t('documents'), icon: FileText },
@@ -1656,10 +1643,10 @@ export function MyJourneyPage() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 px-4 py-3 font-black text-[10px] transition-all whitespace-nowrap rounded-sm uppercase tracking-widest italic",
+                "flex-1 flex items-center justify-center gap-2 px-4 py-3 font-semibold text-[10px] transition-all whitespace-nowrap rounded-sm",
                 activeTab === tab.id 
-                  ? "bg-[#030303] text-[#1d9bf0] border border-[#343536]" 
-                  : "text-[#818384] hover:bg-[#272729]/50 hover:text-white"
+                  ? "bg-background text-accent border border-border" 
+                  : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
               )}
             >
               <tab.icon size={13} />
@@ -1681,11 +1668,11 @@ export function MyJourneyPage() {
               {/* Left Column: Profile & Countdown */}
               <div className="lg:col-span-1 flex flex-col">
                 {/* Profile Card - Elegant Dark Style */}
-                <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 shadow-xl shadow-black/30 h-full flex-1">
+                <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30 h-full flex-1">
                   <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xs font-black flex items-center gap-2.5 uppercase tracking-widest italic text-white">
-                      <User size={13} className="text-[#1d9bf0]" /> {t('profile')}
-                      <button onClick={() => setActiveGuide('overview')} className="text-[#818384] hover:text-white transition-colors">
+                    <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
+                      <User size={13} className="text-accent" /> {t('profile')}
+                      <button onClick={() => setActiveGuide('overview')} className="text-muted-foreground hover:text-foreground transition-colors">
                         <AlertCircle size={12} />
                       </button>
                     </h3>
@@ -1697,30 +1684,30 @@ export function MyJourneyPage() {
                           handleStartEditing();
                         }
                       }}
-                      className="text-[10px] font-black uppercase tracking-widest italic text-[#1d9bf0] hover:underline transition-colors"
+                      className="text-[10px] font-semibold text-accent hover:underline transition-colors"
                     >
                       {isEditingProfile ? t('cancel') : t('edit')}
                     </button>
                   </div>
 
                   {/* Profile Completion Bar */}
-                  <div className="mb-8 space-y-3 bg-[#030303] p-4 rounded-sm border border-[#343536] shadow-inner">
+                  <div className="mb-8 space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
                     <div className="flex justify-between items-end">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-[#818384] italic">Prontidão do Perfil para IA</span>
-                      <span className="text-xs font-black italic text-[#1d9bf0]">{completionPercentage}%</span>
+                      <span className="text-[9px] font-semibold text-muted-foreground">Prontidão do Perfil para IA</span>
+                      <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
-                    <div className="h-1.5 bg-[#1a1a1b] rounded-sm overflow-hidden border border-[#343536]/30">
+                    <div className="h-1.5 bg-surface rounded-sm overflow-hidden border border-border/30">
                       <motion.div 
                         initial={{ width: 0 }}
                         animate={{ width: `${completionPercentage}%` }}
                         className={cn(
                           "h-full transition-all duration-500",
-                          completionPercentage < 40 ? "bg-[#1d9bf0]/85" : 
-                          completionPercentage < 80 ? "bg-[#1d9bf0]/85" : "bg-[#1d9bf0]"
+                          completionPercentage < 40 ? "bg-accent/85" : 
+                          completionPercentage < 80 ? "bg-accent/85" : "bg-accent"
                         )}
                       />
                     </div>
-                    <p className="text-[8px] text-[#818384] font-black uppercase tracking-widest italic leading-tight">
+                    <p className="text-[8px] text-muted-foreground font-semibold leading-tight">
                       {completionPercentage < 100 ? "Preencha mais campos para uma análise de IA mais precisa." : "Perfil completo para análise profunda."}
                     </p>
                   </div>
@@ -1728,50 +1715,50 @@ export function MyJourneyPage() {
                   {isEditingProfile ? (
                     <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
                       {/* Section: Basic Info */}
-                      <div className="bg-[#030303]/50 rounded-sm border border-[#343536] overflow-hidden shadow-md">
+                      <div className="bg-background/50 rounded-sm border border-border overflow-hidden shadow-md">
                         <button 
                           onClick={() => toggleSection('basic')}
-                          className="w-full p-4 bg-[#1a1a1b]/20 flex items-center justify-between hover:bg-[#1a1a1b]/40 transition-colors"
+                          className="w-full p-4 bg-surface/20 flex items-center justify-between hover:bg-surface/40 transition-colors"
                         >
-                          <span className="text-xs font-black flex items-center gap-3 text-white uppercase tracking-widest italic">
-                            <Globe size={13} className="text-[#1d9bf0]" /> Informações Básicas
+                          <span className="text-xs font-semibold flex items-center gap-3 text-foreground">
+                            <Globe size={13} className="text-accent" /> Informações Básicas
                           </span>
-                          {expandedSections.includes('basic') ? <ChevronUp size={14} className="text-[#818384]" /> : <ChevronDown size={14} className="text-[#818384]" />}
+                          {expandedSections.includes('basic') ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
                         </button>
                         {expandedSections.includes('basic') && (
-                          <div className="p-5 space-y-5 bg-[#030303]">
+                          <div className="p-5 space-y-5 bg-background">
                             <div>
-                              <label className="text-[9px] font-black text-[#818384] uppercase tracking-widest mb-1.5 block italic">{t('originCountry')}</label>
+                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('originCountry')}</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                                 value={editProfileData.origin_country || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, origin_country: e.target.value })}
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-black text-[#818384] uppercase tracking-widest mb-1.5 block italic">{t('destinationCountry')}</label>
+                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('destinationCountry')}</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                                 value={editProfileData.destination_country || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, destination_country: e.target.value })}
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-black text-[#818384] uppercase tracking-widest mb-1.5 block italic">{t('visaType')}</label>
+                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('visaType')}</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                                 value={editProfileData.visa_type || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, visa_type: e.target.value })}
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-black text-[#818384] uppercase tracking-widest mb-1.5 block italic">Situação Atual</label>
+                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Situação Atual</label>
                               <div className="relative">
                                 <select 
-                                  className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all appearance-none font-black uppercase tracking-widest italic"
+                                  className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none font-semibold"
                                   value={editProfileData.current_status || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
                                 >
@@ -1782,7 +1769,7 @@ export function MyJourneyPage() {
                                   <option value="Aprovado">Aprovado</option>
                                   <option value="Em Viagem">Em Viagem</option>
                                 </select>
-                                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818384] pointer-events-none" size={14} />
+                                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
                               </div>
                             </div>
                           </div>
@@ -1793,39 +1780,39 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('personal')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <User size={14} /> Dados Pessoais
                           </span>
                           {expandedSections.includes('personal') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('personal') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Nome Completo</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nome Completo</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.full_name || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, full_name: e.target.value })}
                               />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Data de Nascimento</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Data de Nascimento</label>
                                 <input 
                                   type="date" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.date_of_birth || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, date_of_birth: e.target.value })}
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Nacionalidade</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nacionalidade</label>
                                 <input 
                                   type="text" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.nationality || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, nationality: e.target.value })}
                                 />
@@ -1833,9 +1820,9 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Estado Civil</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Estado Civil</label>
                                 <select 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.marital_status || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
                                 >
@@ -1844,10 +1831,10 @@ export function MyJourneyPage() {
                                 </select>
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Dependentes</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Dependentes</label>
                                 <input 
                                   type="number" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.number_of_dependents || 0}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, number_of_dependents: parseInt(e.target.value) })}
                                 />
@@ -1861,39 +1848,39 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('location')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <MapPin size={14} /> Localização Atual
                           </span>
                           {expandedSections.includes('location') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('location') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">País Atual</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">País Atual</label>
                                 <input 
                                   type="text" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.current_country || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, current_country: e.target.value })}
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Cidade Atual</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Cidade Atual</label>
                                 <input 
                                   type="text" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.current_city || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, current_city: e.target.value })}
                                 />
                               </div>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Status Legal Atual</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Status Legal Atual</label>
                               <select 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.legal_status || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
                               >
@@ -1905,11 +1892,11 @@ export function MyJourneyPage() {
                               <input 
                                 type="checkbox"
                                 id="has_been_in_destination_country"
-                                className="w-4 h-4 bg-black border border-white/10 rounded-sm"
+                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
                                 checked={editProfileData.has_been_in_destination_country || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
                               />
-                              <label htmlFor="has_been_in_destination_country" className="text-[10px] font-bold text-slate-400 uppercase">Já esteve no país de destino?</label>
+                              <label htmlFor="has_been_in_destination_country" className="text-[10px] font-bold text-slate-400">Já esteve no país de destino?</label>
                             </div>
                           </div>
                         )}
@@ -1919,19 +1906,19 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('education')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <GraduationCap size={14} /> Educação
                           </span>
                           {expandedSections.includes('education') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('education') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Nível de Escolaridade</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nível de Escolaridade</label>
                               <select 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.education_level || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
                               >
@@ -1940,19 +1927,19 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Área de Estudo</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Área de Estudo</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.field_of_study || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, field_of_study: e.target.value })}
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Nome da Instituição</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nome da Instituição</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.institution_name || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, institution_name: e.target.value })}
                               />
@@ -1965,39 +1952,39 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('professional')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <Briefcase size={14} /> Experiência Profissional
                           </span>
                           {expandedSections.includes('professional') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('professional') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Cargo Atual</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Cargo Atual</label>
                               <input 
                                 type="text" 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.current_job_title || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, current_job_title: e.target.value })}
                               />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Anos de Exp.</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Anos de Exp.</label>
                                 <input 
                                   type="number" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.years_of_experience || 0}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, years_of_experience: parseInt(e.target.value) })}
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Área Profissional</label>
+                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Área Profissional</label>
                                 <input 
                                   type="text" 
-                                  className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.professional_field || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, professional_field: e.target.value })}
                                 />
@@ -2007,11 +1994,11 @@ export function MyJourneyPage() {
                               <input 
                                 type="checkbox"
                                 id="has_job_offer_in_destination"
-                                className="w-4 h-4 bg-black border border-white/10 rounded-sm"
+                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
                                 checked={editProfileData.has_job_offer_in_destination || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
                               />
-                              <label htmlFor="has_job_offer_in_destination" className="text-[10px] font-bold text-slate-400 uppercase">Tem oferta de emprego no destino?</label>
+                              <label htmlFor="has_job_offer_in_destination" className="text-[10px] font-bold text-slate-400">Tem oferta de emprego no destino?</label>
                             </div>
                           </div>
                         )}
@@ -2021,19 +2008,19 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('financial')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <DollarSign size={14} /> Situação Financeira
                           </span>
                           {expandedSections.includes('financial') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('financial') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Renda Mensal</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Renda Mensal</label>
                               <select 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.monthly_income_range || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, monthly_income_range: e.target.value })}
                               >
@@ -2042,9 +2029,9 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Poupança Disponível</label>
+                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Poupança Disponível</label>
                               <select 
-                                className="w-full bg-black border border-white/10 rounded-sm p-3 text-xs outline-none focus:border-white/30 transition-all"
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.savings_range || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, savings_range: e.target.value })}
                               >
@@ -2056,11 +2043,11 @@ export function MyJourneyPage() {
                               <input 
                                 type="checkbox"
                                 id="has_sponsor"
-                                className="w-4 h-4 bg-black border border-white/10 rounded-sm"
+                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
                                 checked={editProfileData.has_sponsor || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
                               />
-                              <label htmlFor="has_sponsor" className="text-[10px] font-bold text-slate-400 uppercase">Tem patrocinador/suporte financeiro?</label>
+                              <label htmlFor="has_sponsor" className="text-[10px] font-bold text-slate-400">Tem patrocinador/suporte financeiro?</label>
                             </div>
                           </div>
                         )}
@@ -2070,15 +2057,15 @@ export function MyJourneyPage() {
                       <div className="border border-white/5 rounded-sm overflow-hidden">
                         <button 
                           onClick={() => toggleSection('history')}
-                          className="w-full p-4 bg-white/5 flex items-center justify-between hover:bg-white/10 transition-colors"
+                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
+                          <span className="text-[10px] font-bold flex items-center gap-2">
                             <Shield size={14} /> Histórico de Imigração
                           </span>
                           {expandedSections.includes('history') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('history') && (
-                          <div className="p-4 space-y-4 bg-black/40">
+                          <div className="p-4 space-y-4 bg-surface-2">
                             <div className="space-y-3">
                               {[
                                 { id: 'previous_visa_refusal', label: 'Visto já recusado?' },
@@ -2090,11 +2077,11 @@ export function MyJourneyPage() {
                                   <input 
                                     type="checkbox"
                                     id={item.id}
-                                    className="w-4 h-4 bg-black border border-white/10 rounded-sm"
+                                    className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
                                     checked={(editProfileData as any)[item.id] || false}
                                     onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
                                   />
-                                  <label htmlFor={item.id} className="text-[10px] font-bold text-slate-400 uppercase">{item.label}</label>
+                                  <label htmlFor={item.id} className="text-[10px] font-bold text-slate-400">{item.label}</label>
                                 </div>
                               ))}
                             </div>
@@ -2104,7 +2091,7 @@ export function MyJourneyPage() {
 
                       <button 
                         onClick={handleSaveProfile}
-                        className="w-full py-3 bg-[#1d9bf0] text-black font-black text-[10px] uppercase tracking-widest hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 italic shadow-lg shadow-md border border-[#1d9bf0]/20"
+                        className="w-full py-3 bg-accent text-accent-foreground font-semibold text-[10px] hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 shadow-lg shadow-md border border-accent/20"
                       >
                         Salvar Perfil Inteligente
                       </button>
@@ -2112,23 +2099,23 @@ export function MyJourneyPage() {
                   ) : (
                     <div className="space-y-4">
                       {/* AI Risk Assessment - Elegant Dark */}
-                      <div className="p-5 bg-[#030303] border border-[#343536] rounded-sm mb-6 shadow-xl shadow-black/20">
+                      <div className="p-5 bg-background border border-border rounded-sm mb-6 shadow-xl shadow-black/20">
                         <div className="flex items-center justify-between mb-3">
-                          <span className="text-[9px] font-black text-[#818384] uppercase tracking-widest italic">Avaliação de Risco IA</span>
+                          <span className="text-[9px] font-semibold text-muted-foreground">Avaliação de Risco IA</span>
                           <div className={cn(
-                            "px-3 py-1 rounded-sm text-[8px] font-black uppercase tracking-widest flex items-center gap-2 border italic",
-                            profile?.risk_level === 'low' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                            profile?.risk_level === 'medium' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                            "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                            "px-3 py-1 rounded-sm text-[8px] font-semibold flex items-center gap-2 border",
+                            profile?.risk_level === 'low' ? "bg-accent/10 text-accent border-accent/20" :
+                            profile?.risk_level === 'medium' ? "bg-accent/10 text-accent border-accent/20" :
+                            "bg-accent/10 text-accent border-accent/20"
                           )}>
                             <div className={cn("w-1.5 h-1.5 rounded-full", 
-                               profile?.risk_level === 'low' ? "bg-[#1d9bf0]" :
-                               profile?.risk_level === 'medium' ? "bg-[#1d9bf0]" : "bg-[#1d9bf0]"
+                               profile?.risk_level === 'low' ? "bg-accent" :
+                               profile?.risk_level === 'medium' ? "bg-accent" : "bg-accent"
                             )} />
                             {profile?.risk_level || 'Pendente'}
                           </div>
                         </div>
-                        <p className="text-[10px] text-[#818384] leading-relaxed italic uppercase tracking-wider font-black">
+                        <p className="text-[10px] text-muted-foreground leading-relaxed font-semibold">
                           {profile?.risk_level 
                             ? `Com base no seu histórico, o risco é ${profile.risk_level === 'low' ? 'baixo' : profile.risk_level === 'medium' ? 'moderado' : 'alto'}.` 
                             : "Aguardando análise profunda de dados e documentos pelo Panfilo.ai."}
@@ -2136,33 +2123,33 @@ export function MyJourneyPage() {
                       </div>
 
                       <div className="space-y-1">
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">{t('originCountry')}</span>
-                          <span className="text-xs font-black text-white uppercase italic">{profile?.origin_country || '---'}</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">{t('originCountry')}</span>
+                          <span className="text-xs font-semibold text-foreground">{profile?.origin_country || '---'}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">{t('destinationCountry')}</span>
-                          <span className="text-xs font-black text-white uppercase italic">{profile?.destination_country || '---'}</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">{t('destinationCountry')}</span>
+                          <span className="text-xs font-semibold text-foreground">{profile?.destination_country || '---'}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">{t('visaType')}</span>
-                          <span className="text-xs font-black text-white uppercase italic">{profile?.visa_type || '---'}</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">{t('visaType')}</span>
+                          <span className="text-xs font-semibold text-foreground">{profile?.visa_type || '---'}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Situação Atual</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">Situação Atual</span>
                           <span className={cn(
-                            "text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded bg-[#030303] border border-[#343536] shadow-sm italic text-[#1d9bf0]"
+                            "text-[8px] font-semibold px-2 py-1 rounded bg-background border border-border shadow-sm text-accent"
                           )}>
                             {profile?.current_status || '---'}
                           </span>
                         </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Nome</span>
-                          <span className="text-xs font-black text-white uppercase italic">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">Nome</span>
+                          <span className="text-xs font-semibold text-foreground">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-[#343536]/40">
-                          <span className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic">Educação</span>
-                          <span className="text-xs font-black text-white uppercase italic">{profile?.education_level || '---'}</span>
+                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
+                          <span className="text-[9px] text-muted-foreground font-semibold">Educação</span>
+                          <span className="text-xs font-semibold text-foreground">{profile?.education_level || '---'}</span>
                         </div>
                       </div>
                     </div>
@@ -2178,14 +2165,14 @@ export function MyJourneyPage() {
                       <motion.div 
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm p-5 flex items-start gap-4 shadow-sm"
+                        className="bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4 shadow-sm"
                       >
-                        <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 flex items-center justify-center shrink-0 border border-[#1d9bf0]/20">
-                          <AlertCircle className="text-[#1d9bf0]" size={20} />
+                        <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
+                          <AlertCircle className="text-accent" size={20} />
                         </div>
                         <div>
-                          <p className="text-xs font-black text-[#1d9bf0] uppercase tracking-widest italic">{t('missingDocsAlert')}</p>
-                          <p className="text-[9px] text-[#818384] mt-1 font-black uppercase tracking-widest italic">Você tem {docMetrics.l1Pending.length} documentos pendentes no Nível 1.</p>
+                          <p className="text-xs font-semibold text-accent">{t('missingDocsAlert')}</p>
+                          <p className="text-[9px] text-muted-foreground mt-1 font-semibold">Você tem {docMetrics.l1Pending.length} documentos pendentes no Nível 1.</p>
                         </div>
                       </motion.div>
                     )}
@@ -2199,55 +2186,55 @@ export function MyJourneyPage() {
                           <DollarSign className="text-orange-500" size={20} />
                         </div>
                         <div>
-                          <p className="text-xs font-black text-orange-500 uppercase tracking-widest italic">{t('lowBalanceAlert')}</p>
-                          <p className="text-[9px] text-[#818384] mt-1 font-black uppercase tracking-widest italic">Seu saldo atual é de {currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}.</p>
+                          <p className="text-xs font-semibold text-orange-500">{t('lowBalanceAlert')}</p>
+                          <p className="text-[9px] text-muted-foreground mt-1 font-semibold">Seu saldo atual é de {currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}.</p>
                         </div>
                       </motion.div>
                     )}
                   </div>
 
                   {/* Purpose Section - Elegant Dark style with Integrated Countdown */}
-                  <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 shadow-xl shadow-black/30 relative overflow-hidden">
+                  <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 relative overflow-hidden">
                     {/* Background Countdown Accent */}
                     {daysToTravel !== null && (
-                      <div className="absolute -top-10 -right-10 opacity-5 pointer-events-none text-[#1d9bf0]">
-                        <span className="text-[180px] font-black tracking-tighter leading-none">{daysToTravel}</span>
+                      <div className="absolute -top-10 -right-10 opacity-5 pointer-events-none text-accent">
+                        <span className="text-[180px] font-semibold tracking-tighter leading-none">{daysToTravel}</span>
                       </div>
                     )}
 
-                    <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-6 border-b border-[#343536] pb-6">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-6 border-b border-border pb-6">
                       <div className="flex items-center gap-4">
-                        <div className="p-3 bg-[#1d9bf0]/10 rounded-sm border border-[#1d9bf0]/20 shadow-sm">
-                          <Heart size={20} className="text-[#1d9bf0]" />
+                        <div className="p-3 bg-accent/10 rounded-sm border border-accent/20 shadow-sm">
+                          <Heart size={20} className="text-accent" />
                         </div>
                         <div>
-                          <h3 className="text-xs font-black uppercase tracking-widest text-white leading-tight italic">
+                          <h3 className="text-xs font-semibold text-foreground leading-tight">
                             {t('myPurpose')}
                           </h3>
-                          <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic mt-1">Sua Visão e Motivação</p>
+                          <p className="text-[9px] text-muted-foreground font-semibold mt-1">Sua Visão e Motivação</p>
                         </div>
                       </div>
 
                       {/* Integrated Countdown Display */}
-                      <div className="flex items-center gap-6 bg-[#030303] p-4 rounded-sm border border-[#343536] shadow-inner relative z-10">
+                      <div className="flex items-center gap-6 bg-background p-4 rounded-sm border border-border shadow-inner relative z-10">
                         {daysToTravel !== null ? (
                           <div className="flex items-center gap-4">
                             <div className="text-center">
-                              <div className="text-2xl font-black text-[#1d9bf0] tracking-tighter leading-none italic">{Math.max(0, daysToTravel)}</div>
-                              <div className="text-[8px] font-black text-[#818384] uppercase tracking-widest italic mt-1">Dias p/ Partida</div>
+                              <div className="text-2xl font-semibold text-accent tracking-tighter leading-none">{Math.max(0, daysToTravel)}</div>
+                              <div className="text-[8px] font-semibold text-muted-foreground mt-1">Dias p/ Partida</div>
                             </div>
-                            <div className="w-px h-8 bg-[#343536]" />
+                            <div className="w-px h-8 bg-border" />
                             <div className="text-right">
-                              <div className="text-[10px] font-black text-white uppercase tracking-widest italic">
+                              <div className="text-[10px] font-semibold text-foreground">
                                 {profile?.travel_date ? format(parseISO(profile.travel_date), 'dd/MM/yyyy') : '---'}
                               </div>
-                              <div className="text-[8px] font-black text-[#818384] uppercase tracking-widest italic mt-1">Data de Viagem</div>
+                              <div className="text-[8px] font-semibold text-muted-foreground mt-1">Data de Viagem</div>
                             </div>
                           </div>
                         ) : (
                           <button 
                             onClick={() => setIsEditingProfile(true)}
-                            className="flex items-center gap-2 text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest italic hover:opacity-80 transition-colors"
+                            className="flex items-center gap-2 text-[9px] font-semibold text-accent hover:opacity-80 transition-colors"
                           >
                             <Clock size={12} /> Definir Data de Viagem
                           </button>
@@ -2257,51 +2244,51 @@ export function MyJourneyPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Tipo de Objetivo</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Tipo de Objetivo</label>
                         <div className="relative group">
                           <select 
-                            className="w-full bg-[#030303] border border-[#343536] rounded-sm p-3.5 text-xs outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all appearance-none text-white font-black uppercase tracking-widest italic"
+                            className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
                             value={profile?.goal_type || ''}
                             onChange={(e) => handleUpdateProfile({ goal_type: e.target.value })}
                           >
-                            <option value="" className="bg-[#1a1a1b]">Selecione...</option>
-                            {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-[#1a1a1b]">{opt}</option>)}
+                            <option value="" className="bg-surface">Selecione...</option>
+                            {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
                           </select>
-                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818384] pointer-events-none group-focus-within:text-[#1d9bf0]" size={14} />
+                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                         </div>
                       </div>
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Expectativa de Tempo</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Expectativa de Tempo</label>
                         <div className="relative group">
                           <select 
-                            className="w-full bg-[#030303] border border-[#343536] rounded-sm p-3.5 text-xs outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all appearance-none text-white font-black uppercase tracking-widest italic"
+                            className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
                             value={profile?.timeline || ''}
                             onChange={(e) => handleUpdateProfile({ timeline: e.target.value })}
                           >
-                            <option value="" className="bg-[#1a1a1b]">Selecione...</option>
-                            {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-[#1a1a1b]">{opt}</option>)}
+                            <option value="" className="bg-surface">Selecione...</option>
+                            {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
                           </select>
-                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818384] pointer-events-none group-focus-within:text-[#1d9bf0]" size={14} />
+                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                         </div>
                       </div>
                     </div>
 
-                    <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Relato Detalhado</label>
-                    <div className="bg-[#030303] border border-[#343536] rounded-sm p-1 shadow-inner focus-within:border-[#1d9bf0]/50 transition-all">
+                    <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Relato Detalhado</label>
+                    <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
                       <textarea 
-                        className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[160px] outline-none text-white resize-none font-black uppercase tracking-widest italic placeholder-[#818384]/40"
+                        className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[160px] outline-none text-foreground resize-none font-semibold placeholder-muted-foreground/40"
                         placeholder="Escreva aqui o que te motiva a emigrar, seus sonhos e objetivos..."
                         value={profile?.purpose}
                         onChange={(e) => handleSavePurpose(e.target.value)}
                       />
                     </div>
-                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-[#343536]">
-                      <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic flex items-center gap-2">
-                         <CheckCircle2 size={12} className="text-[#1d9bf0]" /> Panfilo.ai: Sincronizado
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
+                      <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-2">
+                         <CheckCircle2 size={12} className="text-accent" /> Panfilo.ai: Sincronizado
                       </p>
                       <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-[#1d9bf0]" />
-                        <span className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">D.C. Framework Active</span>
+                        <div className="w-2 h-2 rounded-full bg-accent" />
+                        <span className="text-[9px] text-muted-foreground font-semibold">D.C. Framework Active</span>
                       </div>
                     </div>
                   </section>
@@ -2309,43 +2296,43 @@ export function MyJourneyPage() {
             </div>
 
             {/* Full Width AI Analysis Card - Facebook Dark Mode Polish */}
-            <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 relative overflow-hidden shadow-xl shadow-black/30 group">
+            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden shadow-xl shadow-black/30 group">
               <div className="absolute top-4 right-4 z-20">
                 <button 
                   onClick={handleCopyAnalysis}
-                  className="flex items-center gap-3 px-5 py-2.5 bg-[#030303] hover:opacity-85 border border-[#343536] rounded-sm text-[9px] font-black uppercase tracking-widest transition-all text-white shadow-md italic intense-glow"
+                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-[9px] font-semibold transition-all text-foreground shadow-md intense-glow"
                 >
-                  {copied ? <Check size={12} className="text-[#1d9bf0]" /> : <Copy size={12} />}
+                  {copied ? <Check size={12} className="text-accent" /> : <Copy size={12} />}
                   {copied ? 'Copiado' : 'Copiar Análise'}
                 </button>
               </div>
               
               <div className="relative z-10">
                 <div className="flex items-center gap-4 mb-8">
-                  <div className="w-12 h-12 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0]">
-                    <Sparkles size={22} className="text-[#1d9bf0]" />
+                  <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                    <Sparkles size={22} className="text-accent" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-black uppercase tracking-widest text-white italic">Panfilo.ai Strategy</h3>
-                    <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black italic mt-1">Análise Profunda da Jornada</p>
+                    <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
+                    <p className="text-[9px] text-muted-foreground font-semibold mt-1">Análise Profunda da Jornada</p>
                   </div>
                 </div>
 
-                <div className="prose prose-invert max-w-none">
-                  <div className="text-xs leading-relaxed text-[#c9ccd1] font-medium whitespace-pre-wrap markdown-body bg-[#030303] p-8 rounded-sm border border-[#343536] shadow-inner mb-8">
+                <div className="prose dark:prose-invert max-w-none">
+                  <div className="text-xs leading-relaxed text-muted-foreground font-medium whitespace-pre-wrap markdown-body bg-background p-8 rounded-sm border border-border shadow-inner mb-8">
                     <Markdown>
                       {situationAnalysis}
                     </Markdown>
                   </div>
                 </div>
                 
-                <div className="flex items-center gap-4 border-t border-[#343536] pt-6">
+                <div className="flex items-center gap-4 border-t border-border pt-6">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-[#1d9bf0]" />
-                    <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">IA Assistente Ativa</p>
+                    <div className="w-2 h-2 rounded-full bg-accent" />
+                    <p className="text-[9px] text-muted-foreground font-semibold">IA Assistente Ativa</p>
                   </div>
-                  <div className="w-1 h-1 rounded-full bg-[#343536]" />
-                  <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">Processamento em Tempo Real</p>
+                  <div className="w-1 h-1 rounded-full bg-border" />
+                  <p className="text-[9px] text-muted-foreground font-semibold">Processamento em Tempo Real</p>
                 </div>
               </div>
             </div>
@@ -2361,12 +2348,12 @@ export function MyJourneyPage() {
               className="space-y-8"
             >
               {/* Document Tabs - Elegant Dark style */}
-              <div className="flex bg-[#1a1a1b] p-1 rounded-sm border border-[#343536]">
+              <div className="flex bg-surface p-1 rounded-sm border border-border">
                 <button 
                   onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-black uppercase tracking-widest transition-all rounded-sm italic",
-                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-[#030303] text-[#1d9bf0] border border-[#343536]" : "text-[#818384] hover:bg-[#272729]/50 hover:text-white"
+                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm",
+                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
                   Nível 1: Origem
@@ -2374,8 +2361,8 @@ export function MyJourneyPage() {
                 <button 
                   onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-black uppercase tracking-widest transition-all rounded-sm italic",
-                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-[#030303] text-[#1d9bf0] border border-[#343536]" : "text-[#818384] hover:bg-[#272729]/50 hover:text-white"
+                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm",
+                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
                   Nível 2: Destino
@@ -2383,8 +2370,8 @@ export function MyJourneyPage() {
                 <button 
                   onClick={() => setIsDocGeneratorActive(true)}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-black uppercase tracking-widest transition-all rounded-sm flex items-center justify-center gap-2 italic",
-                    isDocGeneratorActive ? "bg-[#030303] text-[#1d9bf0] border border-[#343536]" : "text-[#818384] hover:bg-[#272729]/50 hover:text-white"
+                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm flex items-center justify-center gap-2",
+                    isDocGeneratorActive ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
                   <FilePlus size={12} /> Gerar
@@ -2392,45 +2379,45 @@ export function MyJourneyPage() {
               </div>
 
               {isDocGeneratorActive ? (
-                <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 space-y-8 shadow-xl shadow-black/30">
+                <section className="bg-surface border border-border rounded-sm p-8 space-y-8 shadow-xl shadow-black/30">
                   <div className="flex items-center gap-4 mb-2">
-                    <div className="w-12 h-12 rounded-sm bg-[#1d9bf0]/10 flex items-center justify-center border border-[#1d9bf0]/20">
-                      <FilePlus className="text-[#1d9bf0]" size={22} />
+                    <div className="w-12 h-12 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20">
+                      <FilePlus className="text-accent" size={22} />
                     </div>
                     <div>
-                      <h2 className="text-xs font-black uppercase tracking-widest text-white italic">Gerador de Documentos</h2>
-                      <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic mt-1">Crie documentos oficiais com auxílio do Panfilo.ai</p>
+                      <h2 className="text-xs font-semibold text-foreground">Gerador de Documentos</h2>
+                      <p className="text-[9px] text-muted-foreground font-semibold mt-1">Crie documentos oficiais com auxílio do Panfilo.ai</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-6">
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Nome do Documento</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Nome do Documento</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Carta de Motivação, CV, Requerimento..."
-                          className="w-full bg-[#030303] border border-[#343536] rounded-sm p-4 text-xs text-white placeholder-[#818384]/40 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocName}
                           onChange={(e) => setGenDocName(e.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">País do Documento</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">País do Documento</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Portugal, Angola, Brasil..."
-                          className="w-full bg-[#030303] border border-[#343536] rounded-sm p-4 text-xs text-white placeholder-[#818384]/40 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocCountry}
                           onChange={(e) => setGenDocCountry(e.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Área / Contexto</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Área / Contexto</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Migração, Restaurante, VFS, Acadêmico..."
-                          className="w-full bg-[#030303] border border-[#343536] rounded-sm p-4 text-xs text-white placeholder-[#818384]/40 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocArea}
                           onChange={(e) => setGenDocArea(e.target.value)}
                         />
@@ -2438,10 +2425,10 @@ export function MyJourneyPage() {
                     </div>
                     <div className="space-y-6">
                       <div>
-                        <label className="text-[9px] font-black text-[#818384] uppercase mb-2 block tracking-widest italic">Informações Adicionais</label>
+                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Informações Adicionais</label>
                         <textarea 
                           placeholder="Nome completo, contatos, email, experiências específicas ou qualquer detalhe que deva constar no documento..."
-                          className="w-full bg-[#030303] border border-[#343536] rounded-sm p-4 text-xs text-white placeholder-[#818384]/40 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all min-h-[220px] resize-none font-black uppercase tracking-widest italic"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all min-h-[220px] resize-none font-semibold"
                           value={genDocAdditionalInfo}
                           onChange={(e) => setGenDocAdditionalInfo(e.target.value)}
                         />
@@ -2453,7 +2440,7 @@ export function MyJourneyPage() {
                     <button 
                       onClick={handleGenerateDocument}
                       disabled={isGenerating || !genDocName}
-                      className="px-10 py-3 bg-[#1d9bf0] text-black text-[10px] font-black uppercase tracking-widest rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 shadow-lg shadow-md transform active:scale-95 italic"
+                      className="px-10 py-3 bg-accent text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 shadow-lg shadow-md transform active:scale-95"
                     >
                       {isGenerating ? (
                         <>
@@ -2473,28 +2460,28 @@ export function MyJourneyPage() {
                     <motion.div 
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-12 space-y-6 bg-[#030303]/40 rounded-sm p-1 border border-[#343536]"
+                      className="mt-12 space-y-6 bg-background/40 rounded-sm p-1 border border-border"
                     >
-                      <div className="flex items-center justify-between p-4 border-b border-[#343536]">
-                        <h3 className="text-[9px] font-black uppercase tracking-widest text-[#1d9bf0] italic">Documento Gerado com IA</h3>
+                      <div className="flex items-center justify-between p-4 border-b border-border">
+                        <h3 className="text-[9px] font-semibold text-accent">Documento Gerado com IA</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
-                            className="p-3 bg-[#030303] hover:opacity-85 rounded-sm transition-all text-white border border-[#343536]"
+                            className="p-3 bg-background hover:opacity-85 rounded-sm transition-all text-foreground border border-border"
                             title="Copiar Texto"
                           >
                             <Copy size={14} />
                           </button>
                           <button 
                             onClick={handleDownloadPDF}
-                            className="p-3 bg-[#1d9bf0] hover:opacity-85 rounded-sm transition-all text-black border border-[#1d9bf0]/20"
+                            className="p-3 bg-accent hover:opacity-85 rounded-sm transition-all text-accent-foreground border border-accent/20"
                             title="Baixar PDF"
                           >
                             <Download size={14} />
                           </button>
                         </div>
                       </div>
-                      <div className="p-8 font-serif text-sm leading-relaxed text-white whitespace-pre-wrap bg-[#030303] rounded-sm m-4 border border-[#343536]/40">
+                      <div className="p-8 font-serif text-sm leading-relaxed text-foreground whitespace-pre-wrap bg-background rounded-sm m-4 border border-border/40">
                         {generatedDoc}
                       </div>
                     </motion.div>
@@ -2503,16 +2490,16 @@ export function MyJourneyPage() {
               ) : (
                 <>
                   {documents.length === 0 && (
-                <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 text-center shadow-xl shadow-black/20">
-                  <Sparkles className="mx-auto text-[#1d9bf0] mb-4" size={24} />
-                  <h3 className="text-xs font-black uppercase tracking-widest text-white italic mb-2">Deixe o Panfilo.ai listar seus documentos</h3>
-                  <p className="text-[10px] text-[#818384] mb-6 max-w-sm mx-auto font-black uppercase tracking-widest italic leading-relaxed">
+                <div className="bg-surface border border-border rounded-sm p-8 text-center shadow-xl shadow-black/20">
+                  <Sparkles className="mx-auto text-accent mb-4" size={24} />
+                  <h3 className="text-xs font-semibold text-foreground mb-2">Deixe o Panfilo.ai listar seus documentos</h3>
+                  <p className="text-[10px] text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
                     Com base no seu perfil, o Panfilo.ai pode listar automaticamente todos os documentos necessários para sua viagem.
                   </p>
                   <button 
                     onClick={handleAutoListDocuments}
                     disabled={isAutoListing}
-                    className="px-6 py-2.5 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black text-[9px] font-black uppercase tracking-widest rounded-sm hover:opacity-90 transition-all disabled:opacity-35 italic"
+                    className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35"
                   >
                     {isAutoListing ? 'Listando...' : 'Listar Automaticamente'}
                   </button>
@@ -2524,18 +2511,18 @@ export function MyJourneyPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-3">
-                        <h2 className="text-xs font-black text-white uppercase tracking-widest italic">
+                        <h2 className="text-xs font-semibold text-foreground">
                           {t('level1Progress')}
                         </h2>
-                        <div className="px-2.5 py-1 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest italic">
+                        <div className="px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-[9px] font-semibold text-accent">
                           {Math.round((docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100)}% {t('completed') || 'Concluído'}
                         </div>
                       </div>
-                      <div className="w-full h-1.5 bg-[#030303] rounded-sm overflow-hidden border border-[#343536] p-[1px]">
+                      <div className="w-full h-1.5 bg-background rounded-sm overflow-hidden border border-border p-[1px]">
                         <motion.div 
                           initial={{ width: 0 }}
                           animate={{ width: `${(docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100}%` }}
-                          className="h-full bg-[#1d9bf0] rounded-sm"
+                          className="h-full bg-accent rounded-sm"
                         />
                       </div>
                     </div>
@@ -2544,14 +2531,14 @@ export function MyJourneyPage() {
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest hover:bg-[#1d9bf0]/20 transition-all rounded-sm italic"
+                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold hover:bg-accent/20 transition-all rounded-sm"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
                             onClick={handleAutoListDocuments}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#030303] border border-[#343536] text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest hover:opacity-85 transition-all rounded-sm italic"
+                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-[9px] font-semibold hover:opacity-85 transition-all rounded-sm"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -2559,7 +2546,7 @@ export function MyJourneyPage() {
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 1 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black text-[9px] font-black uppercase tracking-widest hover:opacity-95 transition-all rounded-sm italic"
+                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -2576,26 +2563,26 @@ export function MyJourneyPage() {
                         className="space-y-3"
                       >
                         {docMetrics.l1NotUploaded.length > 0 && (
-                          <div className="p-4 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm flex items-start gap-4">
-                            <div className="w-8 h-8 rounded-sm bg-[#1d9bf0]/10 flex items-center justify-center text-[#1d9bf0] shrink-0 border border-[#1d9bf0]/20">
+                          <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center text-accent shrink-0 border border-accent/20">
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-widest italic">Documentos em falta</p>
-                              <p className="text-[9px] text-[#818384] mt-1 font-black uppercase tracking-wider italic">
+                              <p className="text-[10px] font-semibold text-accent">Documentos em falta</p>
+                              <p className="text-[9px] text-muted-foreground mt-1 font-semibold">
                                 Você ainda não enviou {docMetrics.l1NotUploaded.length} documentos obrigatórios para o Nível 1.
                               </p>
                             </div>
                           </div>
                         )}
                         {docMetrics.l1Rejected.length > 0 && (
-                          <div className="p-4 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm flex items-start gap-4">
-                            <div className="w-8 h-8 rounded-sm bg-[#1d9bf0]/10 flex items-center justify-center text-[#1d9bf0] shrink-0 border border-[#1d9bf0]/20">
+                          <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
+                            <div className="w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center text-accent shrink-0 border border-accent/20">
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-widest italic">Documentos Rejeitados</p>
-                              <p className="text-[9px] text-[#818384] mt-1 font-black uppercase tracking-wider italic">
+                              <p className="text-[10px] font-semibold text-accent">Documentos Rejeitados</p>
+                              <p className="text-[9px] text-muted-foreground mt-1 font-semibold">
                                 {docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.
                               </p>
                             </div>
@@ -2607,20 +2594,20 @@ export function MyJourneyPage() {
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l1.map((doc) => (
-                      <div key={doc.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex flex-col p-6 group hover:border-[#1d9bf0]/40 transition-all duration-300 gap-6 shadow-xl shadow-black/20">
+                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all duration-300 gap-6 shadow-xl shadow-black/20">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
-                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-[#030303] shrink-0 overflow-hidden relative border border-[#343536] group-hover:border-[#1d9bf0]/30 transition-all">
+                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
                             {doc.image_url ? (
                               <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-slate-600 group-hover:text-[#1d9bf0]/50 transition-colors" />
+                                <FileText size={20} className="text-slate-600 group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
                             {doc.status === 'approved' && (
-                              <div className="absolute inset-0 bg-[#1d9bf0]/20 flex items-center justify-center">
-                                <Check size={20} className="text-[#1d9bf0]" />
+                              <div className="absolute inset-0 bg-accent/20 flex items-center justify-center">
+                                <Check size={20} className="text-accent" />
                               </div>
                             )}
                           </div>
@@ -2631,12 +2618,12 @@ export function MyJourneyPage() {
                               {doc.status && (
                                 <div className="flex">
                                   <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border transition-all duration-300 italic",
-                                    doc.status === 'approved' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    doc.status === 'rejected' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    doc.status === 'needs_correction' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    doc.status === 'analyzing' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-semibold border transition-all duration-300",
+                                    doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
+                                    doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
+                                    doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
+                                    doc.status === 'analyzing' ? "bg-accent/10 text-accent border-accent/20" :
+                                    "bg-accent/10 text-accent border-accent/20"
                                   )}>
                                     {doc.status === 'approved' ? '✅ Aprovado' : 
                                      doc.status === 'rejected' ? '❌ Rejeitado' :
@@ -2647,13 +2634,13 @@ export function MyJourneyPage() {
                                 </div>
                               )}
                               <h4 className={cn(
-                                "text-xs font-black uppercase tracking-widest transition-colors duration-300 italic",
-                                doc.status === 'approved' ? "text-slate-400" : "text-white group-hover:text-[#1d9bf0]"
+                                "text-xs font-semibold transition-colors duration-300",
+                                doc.status === 'approved' ? "text-slate-400" : "text-foreground group-hover:text-accent"
                                 )}>
                                 {doc.title}
                               </h4>
                             </div>
-                            <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
+                            <p className="text-[10px] text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
                           </div>
 
                           {/* Actions */}
@@ -2662,13 +2649,13 @@ export function MyJourneyPage() {
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 text-[#1d9bf0] hover:bg-[#1d9bf0] hover:text-white rounded-sm transition-all border border-[#1d9bf0]/20 text-[9px] font-black uppercase tracking-widest italic"
+                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-[#030303] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85 border border-[#343536] cursor-pointer" title="Editar / Re-upload">
+                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title="Editar / Re-upload">
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -2679,7 +2666,7 @@ export function MyJourneyPage() {
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-2.5 bg-[#030303] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85 border border-[#343536]"
+                                  className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
                                   title="Re-analisar"
                                 >
                                   <RefreshCw size={12} className={doc.status === 'analyzing' ? "animate-spin" : ""} />
@@ -2687,7 +2674,7 @@ export function MyJourneyPage() {
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 text-[#1d9bf0] hover:bg-[#1d9bf0] hover:text-white rounded-sm transition-all border border-[#1d9bf0]/20 text-[9px] font-black uppercase tracking-widest cursor-pointer italic">
+                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -2702,7 +2689,7 @@ export function MyJourneyPage() {
                               onClick={() => handleTogglePinDocument(doc)}
                               className={cn(
                                 "p-2.5 rounded-sm transition-all border",
-                                doc.is_pinned ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" : "bg-[#030303] border-[#343536] text-[#818384] hover:text-[#1d9bf0]"
+                                doc.is_pinned ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
                               )}
                               title={doc.is_pinned ? "Desafixar" : "Fixar"}
                             >
@@ -2710,7 +2697,7 @@ export function MyJourneyPage() {
                             </button>
                             <button 
                               onClick={() => handleDeleteDocument(doc.id)}
-                              className="p-2.5 bg-[#030303] border border-[#343536] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85"
+                              className="p-2.5 bg-background border border-border text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -2722,19 +2709,19 @@ export function MyJourneyPage() {
                           <motion.div 
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
-                            className="-mx-6 mt-6 p-6 bg-[#030303]/40 border-t border-[#343536]/50 overflow-hidden cursor-pointer hover:bg-[#030303]/70 transition-colors"
+                            className="-mx-6 mt-6 p-6 bg-background/40 border-t border-border/50 overflow-hidden cursor-pointer hover:bg-background/70 transition-colors"
                             onClick={() => toggleAIFeedback(doc.id)}
                           >
                             <div className="flex flex-col gap-4">
                               {doc.ai_feedback && (
                                 <div className="flex items-start justify-between gap-4">
                                   <p className={cn(
-                                    "text-[10px] text-[#818384] leading-relaxed italic font-black uppercase tracking-widest transition-all duration-300",
+                                    "text-[10px] text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
                                     !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
                                   )}>
                                     {doc.ai_feedback}
                                   </p>
-                                  <div className="shrink-0 text-[#818384]/80">
+                                  <div className="shrink-0 text-muted-foreground/80">
                                     {expandedAIFeedback.includes(doc.id) ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                                   </div>
                                 </div>
@@ -2747,7 +2734,7 @@ export function MyJourneyPage() {
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm text-[8px] text-[#1d9bf0] font-extrabold uppercase tracking-widest italic">
+                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-[8px] text-accent font-extrabold">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -2765,14 +2752,14 @@ export function MyJourneyPage() {
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
-                    className="mt-12 p-8 bg-[#1a1a1b] border border-[#343536] rounded-sm text-center relative overflow-hidden group shadow-xl shadow-black/30"
+                    className="mt-12 p-8 bg-surface border border-border rounded-sm text-center relative overflow-hidden group shadow-xl shadow-black/30"
                   >
                     <div className="relative z-10">
-                      <div className="w-16 h-16 bg-[#030303] border border-[#343536] rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
-                        <Plane size={24} className="text-[#1d9bf0]" />
+                      <div className="w-16 h-16 bg-background border border-border rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
+                        <Plane size={24} className="text-accent" />
                       </div>
-                      <h3 className="text-xs font-black text-white mb-2 uppercase tracking-widest italic">Tudo pronto para o Nível 1?</h3>
-                      <p className="text-[#818384] text-[9px] max-w-sm mx-auto mb-8 font-black uppercase tracking-widest italic leading-relaxed">
+                      <h3 className="text-xs font-semibold text-foreground mb-2">Tudo pronto para o Nível 1?</h3>
+                      <p className="text-muted-foreground text-[9px] max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
                         Assim que todos os seus documentos forem aprovados pela nossa IA, você poderá dar entrada oficialmente no seu processo.
                       </p>
                       
@@ -2783,10 +2770,10 @@ export function MyJourneyPage() {
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
                         className={cn(
-                          "w-full max-w-xs py-3.5 rounded-sm font-black uppercase tracking-widest text-[9px] transition-all italic border border-transparent",
+                          "w-full max-w-xs py-3.5 rounded-sm font-semibold text-[9px] transition-all border border-transparent",
                           docMetrics.l1.length > 0 && docMetrics.l1PendingApproval.length === 0
-                            ? "bg-[#1d9bf0] border-[#1d9bf0]/20 text-black hover:opacity-95"
-                            : "bg-[#030303] text-[#818384] cursor-not-allowed border-[#343536]"
+                            ? "bg-accent border-accent/20 text-accent-foreground hover:opacity-95"
+                            : "bg-background text-muted-foreground cursor-not-allowed border-border"
                         )}
                       >
                         {docMetrics.l1PendingApproval.length > 0 
@@ -2802,9 +2789,9 @@ export function MyJourneyPage() {
                 <section className="space-y-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="text-xs font-black uppercase tracking-widest flex items-center gap-2 text-white italic">
-                        <MapPin size={14} className="text-[#1d9bf0]" /> {t('level2Progress')}
-                        <button onClick={() => setActiveGuide('documents')} className="text-[#818384] hover:text-white transition-colors">
+                      <h2 className="text-xs font-semibold flex items-center gap-2 text-foreground">
+                        <MapPin size={14} className="text-accent" /> {t('level2Progress')}
+                        <button onClick={() => setActiveGuide('documents')} className="text-muted-foreground hover:text-foreground transition-colors">
                           <AlertCircle size={12} />
                         </button>
                       </h2>
@@ -2814,14 +2801,14 @@ export function MyJourneyPage() {
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest hover:bg-[#1d9bf0]/20 transition-all rounded-sm italic"
+                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold hover:bg-accent/20 transition-all rounded-sm"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
                             onClick={handleAutoListDocuments}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#030303] border border-[#343536] text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest hover:opacity-85 transition-all rounded-sm italic"
+                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-[9px] font-semibold hover:opacity-85 transition-all rounded-sm"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -2829,7 +2816,7 @@ export function MyJourneyPage() {
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 2 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black text-[9px] font-black uppercase tracking-widest hover:opacity-95 transition-all rounded-sm italic"
+                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -2838,20 +2825,20 @@ export function MyJourneyPage() {
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l2.map((doc) => (
-                      <div key={doc.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex flex-col p-6 group hover:border-[#1d9bf0]/40 transition-all gap-6 shadow-xl shadow-black/20">
+                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all gap-6 shadow-xl shadow-black/20">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
-                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-[#030303] shrink-0 overflow-hidden relative border border-[#343536] group-hover:border-[#1d9bf0]/30 transition-all">
+                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
                             {doc.image_url ? (
                               <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-slate-600 group-hover:text-[#1d9bf0]/50 transition-colors" />
+                                <FileText size={20} className="text-slate-600 group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
                             {doc.is_completed && (
-                              <div className="absolute inset-0 bg-[#1d9bf0]/20 flex items-center justify-center">
-                                <Check size={20} className="text-[#1d9bf0]" />
+                              <div className="absolute inset-0 bg-accent/20 flex items-center justify-center">
+                                <Check size={20} className="text-accent" />
                               </div>
                             )}
                           </div>
@@ -2862,11 +2849,11 @@ export function MyJourneyPage() {
                               {doc.status && (
                                 <div className="flex">
                                   <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-black uppercase tracking-widest border transition-all italic",
-                                    doc.status === 'approved' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    doc.status === 'rejected' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    doc.status === 'needs_correction' ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" :
-                                    "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-semibold border transition-all",
+                                    doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
+                                    doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
+                                    doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
+                                    "bg-accent/10 text-accent border-accent/20"
                                   )}>
                                     {doc.status === 'approved' ? '✅ Aprovado' : 
                                      doc.status === 'rejected' ? '❌ Rejeitado' :
@@ -2876,13 +2863,13 @@ export function MyJourneyPage() {
                                 </div>
                               )}
                               <h4 className={cn(
-                                "text-xs font-black uppercase tracking-widest italic transition-colors duration-300",
-                                doc.is_completed ? "text-[#818384] line-through" : "text-white group-hover:text-[#1d9bf0]"
+                                "text-xs font-semibold transition-colors duration-300",
+                                doc.is_completed ? "text-muted-foreground line-through" : "text-foreground group-hover:text-accent"
                               )}>
                                 {doc.title}
                               </h4>
                             </div>
-                            <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
+                            <p className="text-[10px] text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
                           </div>
 
                           {/* Actions */}
@@ -2891,13 +2878,13 @@ export function MyJourneyPage() {
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 text-[#1d9bf0] hover:bg-[#1d9bf0] hover:text-white rounded-sm transition-all border border-[#1d9bf0]/20 text-[9px] font-black uppercase tracking-widest italic"
+                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-[#030303] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85 border border-[#343536] cursor-pointer" title="Editar / Re-upload">
+                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title="Editar / Re-upload">
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -2908,7 +2895,7 @@ export function MyJourneyPage() {
                                 </label>
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-2.5 bg-[#030303] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85 border border-[#343536]"
+                                  className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
                                   title="Re-analisar"
                                 >
                                   <RefreshCw size={12} className={isAnalyzing ? "animate-spin" : ""} />
@@ -2916,7 +2903,7 @@ export function MyJourneyPage() {
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-[#1d9bf0]/10 text-[#1d9bf0] hover:bg-[#1d9bf0] hover:text-white rounded-sm transition-all border border-[#1d9bf0]/20 text-[9px] font-black uppercase tracking-widest cursor-pointer italic">
+                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -2931,7 +2918,7 @@ export function MyJourneyPage() {
                               onClick={() => handleToggleDocument(doc)}
                               className={cn(
                                 "p-2.5 rounded-sm transition-all border",
-                                doc.is_completed ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" : "bg-[#030303] border-[#343536] text-[#818384] hover:text-[#1d9bf0]"
+                                doc.is_completed ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
                               )}
                             >
                               <Check size={12} />
@@ -2940,7 +2927,7 @@ export function MyJourneyPage() {
                               onClick={() => handleTogglePinDocument(doc)}
                               className={cn(
                                 "p-2.5 rounded-sm transition-all border",
-                                doc.is_pinned ? "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20" : "bg-[#030303] border-[#343536] text-[#818384] hover:text-[#1d9bf0]"
+                                doc.is_pinned ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
                               )}
                               title={doc.is_pinned ? "Desafixar" : "Fixar"}
                             >
@@ -2948,7 +2935,7 @@ export function MyJourneyPage() {
                             </button>
                             <button 
                               onClick={() => handleDeleteDocument(doc.id)}
-                              className="p-2.5 bg-[#030303] border border-[#343536] text-[#818384] hover:text-[#1d9bf0] rounded-sm transition-all hover:opacity-85"
+                              className="p-2.5 bg-background border border-border text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -2960,19 +2947,19 @@ export function MyJourneyPage() {
                           <motion.div 
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
-                            className="-mx-6 mt-6 p-6 bg-[#030303]/40 border-t border-[#343536]/50 overflow-hidden cursor-pointer hover:bg-[#030303]/70 transition-colors"
+                            className="-mx-6 mt-6 p-6 bg-background/40 border-t border-border/50 overflow-hidden cursor-pointer hover:bg-background/70 transition-colors"
                             onClick={() => toggleAIFeedback(doc.id)}
                           >
                             <div className="flex flex-col gap-4">
                               {doc.ai_feedback && (
                                 <div className="flex items-start justify-between gap-4">
                                   <p className={cn(
-                                    "text-[10px] text-[#818384] leading-relaxed italic font-black uppercase tracking-widest transition-all duration-300",
+                                    "text-[10px] text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
                                     !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
                                   )}>
                                     {doc.ai_feedback}
                                   </p>
-                                  <div className="shrink-0 text-[#818384]/80">
+                                  <div className="shrink-0 text-muted-foreground/80">
                                     {expandedAIFeedback.includes(doc.id) ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                                   </div>
                                 </div>
@@ -2985,7 +2972,7 @@ export function MyJourneyPage() {
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm text-[8px] text-[#1d9bf0] font-extrabold uppercase tracking-widest italic">
+                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-[8px] text-accent font-extrabold">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -3001,7 +2988,7 @@ export function MyJourneyPage() {
                   <div className="pt-8">
                     <button 
                       onClick={() => setDocLevel(1)}
-                      className="w-full py-3 bg-[#030303] border border-[#343536] text-white font-black text-[9px] uppercase tracking-widest hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm italic"
+                      className="w-full py-3 bg-background border border-border text-foreground font-semibold text-[9px] hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm"
                     >
                       <ArrowLeft size={14} />
                       Voltar para Nível 1
@@ -3093,21 +3080,21 @@ export function MyJourneyPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
             >
-              <div className="p-5 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
-                <h3 className="text-xs font-black flex items-center gap-2.5 uppercase tracking-widest italic text-white">
-                  <AlertCircle className="text-[#1d9bf0]" size={14} /> {t('viewGuide')}
+              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+                <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
+                  <AlertCircle className="text-accent" size={14} /> {t('viewGuide')}
                 </h3>
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="p-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </div>
-              <div className="p-6 bg-[#030303]">
-                <p className="text-white leading-relaxed text-xs font-black uppercase tracking-widest italic border-l-2 border-[#1d9bf0] pl-4 py-1 block">
+              <div className="p-6 bg-background">
+                <p className="text-foreground leading-relaxed text-xs font-semibold border-l-2 border-accent pl-4 py-1 block">
                   {activeGuide === 'overview' && "Guia Geral: Mantenha seu perfil atualizado e defina seu propósito claramente para que o Panfilo.ai possa te ajudar melhor."}
                   {activeGuide === 'documents' && "Guia de Documentos: Organize seus documentos em níveis. O Nível 1 é para documentos de origem e o Nível 2 para o destino. Faça o upload para análise inteligente."}
                   {activeGuide === 'financial' && "Controle Financeiro: Registre todas as suas entradas e saídas. Manter um saldo positivo é crucial para a aprovação do visto."}
@@ -3116,10 +3103,10 @@ export function MyJourneyPage() {
                   {activeGuide === 'extra' && "Extras: Use esta seção para gerenciar tarefas, cursos e notas importantes para sua jornada."}
                 </p>
               </div>
-              <div className="p-4 border-t border-[#343536] bg-[#1a1a1b] flex justify-end">
+              <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="px-6 py-2.5 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black font-black rounded-sm hover:opacity-90 transition-all uppercase tracking-widest text-[10px] italic shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] shadow-lg shadow-md"
                 >
                   {t('understood') || 'Entendido'}
                 </button>
@@ -3135,39 +3122,39 @@ export function MyJourneyPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
             >
-              <div className="p-5 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
-                <h3 className="text-xs font-black uppercase tracking-widest italic text-white">{t('addDocument')}</h3>
+              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+                <h3 className="text-xs font-semibold text-foreground">{t('addDocument')}</h3>
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
-                  className="p-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </div>
-              <div className="p-6 space-y-5 bg-[#030303]">
+              <div className="p-6 space-y-5 bg-background">
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">{t('title')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">{t('title')}</label>
                   <input 
                     type="text" 
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={newDocTitle}
                     onChange={(e) => setNewDocTitle(e.target.value)}
                     placeholder="Ex: Passaporte, Visto..."
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">{t('description')}</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">{t('description')}</label>
                   <textarea 
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic h-24 resize-none"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold h-24 resize-none"
                     value={newDocDesc}
                     onChange={(e) => setNewDocDesc(e.target.value)}
                     placeholder="Pequena descrição do documento..."
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">Upload de Imagem</label>
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">Upload de Imagem</label>
                   <div className="relative">
                     <input 
                       type="file" 
@@ -3178,27 +3165,27 @@ export function MyJourneyPage() {
                     />
                     <label 
                       htmlFor="doc-file-upload"
-                      className="w-full h-24 border border-dashed border-[#343536] rounded-sm flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-[#1a1a1b] hover:border-[#1d9bf0]/50 transition-all bg-[#1a1a1b]/45"
+                      className="w-full h-24 border border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface hover:border-accent/50 transition-all bg-surface/45"
                     >
-                      <Upload size={18} className="text-[#818384]" />
-                      <span className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic text-center px-4 truncate max-w-full">
+                      <Upload size={18} className="text-muted-foreground" />
+                      <span className="text-[10px] text-muted-foreground font-semibold text-center px-4 truncate max-w-full">
                         {newDocFile ? newDocFile.name : 'Selecionar Imagem / PDF'}
                       </span>
                     </label>
                   </div>
                 </div>
               </div>
-              <div className="p-4 border-t border-[#343536] flex justify-end gap-3 bg-[#1a1a1b]">
+              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
-                  className="px-4 py-2.5 text-[10px] bg-[#1a1a1b] border border-[#343536] text-[#818384] hover:text-white rounded-sm hover:bg-[#272729] font-black uppercase tracking-widest italic transition-colors"
+                  className="px-4 py-2.5 text-[10px] bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
-                  className="px-6 py-2.5 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black font-black rounded-sm hover:opacity-90 transition-all uppercase tracking-widest text-[10px] italic disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] disabled:opacity-35 shadow-lg shadow-md"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>
@@ -3214,12 +3201,12 @@ export function MyJourneyPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-4xl max-h-[85vh] bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex flex-col shadow-2xl text-left"
+              className="relative w-full max-w-4xl max-h-[85vh] bg-surface border border-border rounded-sm overflow-hidden flex flex-col shadow-2xl text-left"
             >
-              <div className="flex items-center justify-between p-5 border-b border-[#343536] bg-[#1a1a1b] shrink-0">
+              <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
-                  <h3 className="text-xs font-black text-white uppercase tracking-widest italic mb-1">{viewingDocument.title}</h3>
-                  <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest italic">Visualização Protegida</p>
+                  <h3 className="text-xs font-semibold text-foreground mb-1">{viewingDocument.title}</h3>
+                  <p className="text-[9px] text-muted-foreground font-semibold">Visualização Protegida</p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <a 
@@ -3227,25 +3214,25 @@ export function MyJourneyPage() {
                     download 
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-2.5 bg-[#1a1a1b] border border-[#343536] text-[#818384] hover:text-white hover:bg-[#272729] rounded-sm transition-colors flex items-center justify-center"
+                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors flex items-center justify-center"
                     title="Baixar Original"
                   >
                     <Download size={13} />
                   </a>
                   <button 
                     onClick={() => setViewingDocument(null)}
-                    className="p-2.5 bg-[#1a1a1b] border border-[#343536] text-[#818384] hover:text-[#1d9bf0] hover:bg-[#272729] rounded-sm transition-all flex items-center justify-center shadow-md"
+                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-accent hover:bg-surface-2 rounded-sm transition-all flex items-center justify-center shadow-md"
                   >
                     <X size={13} />
                   </button>
                 </div>
               </div>
               
-              <div className="flex-1 overflow-auto p-6 flex items-center justify-center bg-[#030303] min-h-[350px]">
+              <div className="flex-1 overflow-auto p-6 flex items-center justify-center bg-background min-h-[350px]">
                 {viewingDocument.image_url?.toLowerCase().endsWith('.pdf') ? (
                   <iframe 
                     src={viewingDocument.image_url} 
-                    className="w-full h-[55vh] rounded-sm border border-[#343536] shadow-2xl"
+                    className="w-full h-[55vh] rounded-sm border border-border shadow-2xl"
                     title={viewingDocument.title}
                   />
                 ) : (
@@ -3253,7 +3240,7 @@ export function MyJourneyPage() {
                     <img 
                       src={viewingDocument.image_url!} 
                       alt={viewingDocument.title} 
-                      className="max-w-full max-h-[55vh] object-contain rounded-sm border border-[#343536] shadow-2xl transition-transform duration-500 group-hover:scale-[1.01]"
+                      className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border shadow-2xl transition-transform duration-500 group-hover:scale-[1.01]"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
@@ -3261,11 +3248,11 @@ export function MyJourneyPage() {
                         const parent = target.parentElement;
                         if (parent) {
                           const errorMsg = document.createElement('div');
-                          errorMsg.className = 'text-center p-8 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm max-w-sm shadow-xl';
+                          errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm shadow-xl';
                           errorMsg.innerHTML = `
-                            <p class="text-[#1d9bf0] font-black text-[10px] mb-2 uppercase tracking-widest italic">Sessão Expirada ou Erro de Rede</p>
-                            <p class="text-[9px] text-[#818384] mb-4 font-black uppercase tracking-widest italic leading-relaxed">Não foi possível carregar o arquivo. Verifique sua conexão ou as permissões do servidor.</p>
-                            <a href="${viewingDocument.image_url}" target="_blank" class="text-[9px] bg-[#1d9bf0]/10 text-[#1d9bf0] px-4 py-2 inline-block border border-[#1d9bf0]/25 rounded-sm hover:bg-[#1d9bf0] hover:text-white transition-all font-black uppercase tracking-widest italic shadow-inner">Tentar abrir em nova aba</a>
+                            <p class="text-accent font-semibold text-[10px] mb-2">Sessão Expirada ou Erro de Rede</p>
+                            <p class="text-[9px] text-muted-foreground mb-4 font-semibold leading-relaxed">Não foi possível carregar o arquivo. Verifique sua conexão ou as permissões do servidor.</p>
+                            <a href="${viewingDocument.image_url}" target="_blank" class="text-[9px] bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">Tentar abrir em nova aba</a>
                           `;
                           parent.appendChild(errorMsg);
                         }
@@ -3276,14 +3263,14 @@ export function MyJourneyPage() {
               </div>
 
               {viewingDocument.ai_feedback && (
-                <div className="p-6 bg-[#1a1a1b] border-t border-[#343536]">
+                <div className="p-6 bg-surface border-t border-border">
                   <div className="flex items-start gap-4">
-                    <div className="w-9 h-9 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0] shrink-0 border border-[#1d9bf0]/20 shadow-md">
+                    <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 border border-accent/20 shadow-md">
                       <Sparkles size={14} />
                     </div>
                     <div>
-                      <h4 className="text-[10px] font-black text-[#1d9bf0] uppercase tracking-widest italic mb-1.5">Análise do Panfilo.ai</h4>
-                      <p className="text-[10px] text-white leading-relaxed font-black uppercase tracking-widest italic opacity-85">
+                      <h4 className="text-[10px] font-semibold text-accent mb-1.5">Análise do Panfilo.ai</h4>
+                      <p className="text-[10px] text-foreground leading-relaxed font-semibold opacity-85">
                         {viewingDocument.ai_feedback}
                       </p>
                     </div>
@@ -3301,34 +3288,34 @@ export function MyJourneyPage() {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl text-left"
             >
-              <div className="p-5 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
-                <h3 className="text-xs font-black flex items-center gap-2.5 uppercase tracking-widest italic text-white">
-                  <FilePlus className="text-[#1d9bf0]" size={14} /> Preview do Documento IA
+              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+                <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
+                  <FilePlus className="text-accent" size={14} /> Preview do Documento IA
                 </h3>
                 <button 
                   onClick={() => setGeneratedDoc(null)} 
-                  className="p-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-1 bg-[#030303]">
-                <div className="m-6 p-8 bg-[#fafafa] border border-[#343536] rounded-sm shadow-inner font-serif text-[#030303] leading-relaxed text-sm min-h-[350px] select-text">
+              <div className="flex-1 overflow-y-auto p-1 bg-background">
+                <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm shadow-inner font-serif text-background leading-relaxed text-sm min-h-[350px] select-text">
                   {generatedDoc}
                 </div>
               </div>
-              <div className="p-4 border-t border-[#343536] flex justify-end gap-3 bg-[#1a1a1b]">
+              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={handleCopyToClipboard}
-                  className="px-6 py-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] text-[#818384] hover:text-white rounded-sm font-black text-[10px] uppercase tracking-widest italic transition-colors shadow-md"
+                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-[10px] transition-colors shadow-md"
                 >
                   Copiar Texto
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
-                  className="px-6 py-2.5 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black rounded-sm font-black text-[10px] uppercase tracking-widest italic hover:opacity-90 transition-all shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all shadow-lg shadow-md"
                 >
                   Baixar em PDF
                 </button>
@@ -3344,41 +3331,41 @@ export function MyJourneyPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
             >
-              <div className="p-5 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
-                <h3 className="text-xs font-black uppercase tracking-widest italic text-white">
+              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+                <h3 className="text-xs font-semibold text-foreground">
                   {financialModalType === 'income' ? (t('addIncome') || 'Adicionar Entrada') : (t('addExpense') || 'Adicionar Despesa')}
                 </h3>
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
-                  className="p-2.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                  className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </div>
-              <div className="p-6 space-y-5 bg-[#030303]">
+              <div className="p-6 space-y-5 bg-background">
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
                     {t('description') || 'Descrição'}
                   </label>
                   <input 
                     type="text" 
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={financialDescription}
                     onChange={(e) => setFinancialDescription(e.target.value)}
                     placeholder="Ex: Salário, Aluguel, Visto..."
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">
+                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
                     {t('amount') || 'Valor'}
                   </label>
                   <input 
                     type="number" 
                     step="any"
                     min="0"
-                    className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic"
+                    className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={financialAmount}
                     onChange={(e) => setFinancialAmount(e.target.value)}
                     placeholder="0.00"
@@ -3386,11 +3373,11 @@ export function MyJourneyPage() {
                 </div>
                 {financialModalType === 'expense' && (
                   <div>
-                    <label className="text-[10px] font-black text-[#818384] uppercase mb-1.5 block tracking-widest italic">
+                    <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
                       Categoria
                     </label>
                     <select
-                      className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white outline-none focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic bg-[#1a1a1b]"
+                      className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold bg-surface"
                       value={financialCategory}
                       onChange={(e) => setFinancialCategory(e.target.value)}
                     >
@@ -3406,17 +3393,17 @@ export function MyJourneyPage() {
                   </div>
                 )}
               </div>
-              <div className="p-4 border-t border-[#343536] flex justify-end gap-3 bg-[#1a1a1b]">
+              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
-                  className="px-4 py-2.5 text-[10px] bg-[#1a1a1b] border border-[#343536] text-[#818384] hover:text-white rounded-sm hover:bg-[#272729] font-black uppercase tracking-widest italic transition-colors"
+                  className="px-4 py-2.5 text-[10px] bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
-                  className="px-6 py-2.5 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black font-black rounded-sm hover:opacity-90 transition-all uppercase tracking-widest text-[10px] italic disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] disabled:opacity-35 shadow-lg shadow-md"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>

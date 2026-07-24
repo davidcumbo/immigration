@@ -81,11 +81,11 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-sm bg-[#1c1c1e] border border-white/10 rounded-3xl p-6 shadow-2xl shadow-black/40 overflow-hidden"
+        className="relative w-full max-w-sm bg-surface border border-white/10 rounded-3xl p-6 shadow-2xl shadow-black/40 overflow-hidden"
       >
         <div className="flex items-center justify-between mb-6">
           <div className="flex flex-col">
-            <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-1">{t('sharePost') || 'Partilhar'}</h3>
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-slate-400 mb-1">{t('sharePost') || 'Partilhar'}</h3>
             <p className="text-[10px] text-slate-500 font-medium truncate max-w-[200px]">{url}</p>
           </div>
           <button 
@@ -93,7 +93,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
               e.stopPropagation();
               onClose();
             }} 
-            className="p-2 hover:bg-white/5 rounded-full transition-colors text-slate-400 hover:text-white"
+            className="p-2 hover:bg-foreground/5 rounded-full transition-colors text-slate-400 hover:text-foreground"
           >
             <X size={20} />
           </button>
@@ -118,7 +118,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
               <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30 group-hover:shadow-lg group-hover:shadow-blue-500/10">
                 {link.icon}
               </div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">{link.name}</span>
+              <span className="text-[10px] font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{link.name}</span>
             </a>
           ))}
           
@@ -132,7 +132,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30 group-hover:shadow-lg group-hover:shadow-blue-500/10">
               <Copy size={20} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">{t('copyLink') || 'Copiar'}</span>
+            <span className="text-[10px] font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{t('copyLink') || 'Copiar'}</span>
           </button>
 
           <button 
@@ -145,7 +145,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30 group-hover:shadow-lg group-hover:shadow-blue-500/10">
               <Share2 size={20} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">{t('more') || 'Mais'}</span>
+            <span className="text-[10px] font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{t('more') || 'Mais'}</span>
           </button>
         </div>
       </motion.div>

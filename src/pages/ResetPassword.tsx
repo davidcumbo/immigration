@@ -79,15 +79,15 @@ export function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] flex items-center justify-center p-4 font-sans text-[#D7DADC] relative">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 font-sans text-foreground relative">
       {/* Language Switcher */}
       <div className="absolute top-6 right-6 z-50">
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-3 py-2 bg-[#272729] hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-white uppercase tracking-widest shadow-lg"
+            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-white shadow-lg"
           >
-            <Globe size={14} className="text-[#D93A00]" />
+            <Globe size={14} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
           </button>
 
@@ -97,7 +97,7 @@ export function ResetPassword() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-40 bg-[#1A1A1B] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50"
+                className="absolute right-0 mt-2 w-40 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50"
               >
                 {languages.map((lang) => (
                   <button
@@ -107,12 +107,12 @@ export function ResetPassword() {
                       setShowLangMenu(false);
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 text-xs font-medium transition-colors hover:bg-white/5 text-left",
-                      language === lang.code ? "text-[#D93A00] bg-white/5" : "text-[#818384]"
+                      "w-full flex items-center gap-3 px-4 py-3 text-xs font-medium transition-colors hover:bg-foreground/5 text-left",
+                      language === lang.code ? "text-accent bg-white/5" : "text-muted-foreground"
                     )}
                   >
                     <span className="text-base">{lang.flag}</span>
-                    <span className="font-bold tracking-tight uppercase tracking-widest">{lang.label}</span>
+                    <span className="font-bold tracking-tight">{lang.label}</span>
                   </button>
                 ))}
               </motion.div>
@@ -124,7 +124,7 @@ export function ResetPassword() {
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-[400px] bg-[#1A1A1B] p-6 md:p-10 relative z-10 rounded-xl"
+        className="w-full max-w-[400px] bg-surface p-6 md:p-10 relative z-10 rounded-xl"
       >
         <div className="text-center mb-8 flex flex-col items-center">
           <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center overflow-hidden border border-white/10 mb-6 mx-auto">
@@ -137,7 +137,7 @@ export function ResetPassword() {
           <h1 className="text-2xl font-bold tracking-tight mb-2 text-white">
             {t('resetPassword')}
           </h1>
-          <p className="text-[#818384] text-sm leading-relaxed mb-6">
+          <p className="text-muted-foreground text-sm leading-relaxed mb-6">
             {t('enterNewPasswordDesc')}
           </p>
         </div>
@@ -148,16 +148,16 @@ export function ResetPassword() {
             animate={{ opacity: 1, y: 0 }}
             className="text-center"
           >
-            <CheckCircle2 size={40} className="text-[#D93A00] mx-auto mb-6" />
+            <CheckCircle2 size={40} className="text-accent mx-auto mb-6" />
             <p className="text-white font-bold mb-4">{t('passwordUpdatedSuccess')}</p>
-            <p className="text-[#818384] text-sm">
+            <p className="text-muted-foreground text-sm">
               {t('redirectingToLogin')}
             </p>
           </motion.div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="p-3 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-lg text-[#1d9bf0] text-xs flex items-center gap-2">
+              <div className="p-3 bg-accent/10 border border-accent/20 rounded-lg text-accent text-xs flex items-center gap-2">
                 <Info size={14} className="shrink-0" />
                 {error}
               </div>
@@ -168,7 +168,7 @@ export function ResetPassword() {
                 type="password" 
                 required
                 placeholder={t('newPassword')}
-                className="w-full px-5 py-3.5 bg-[#272729] border border-transparent rounded-full focus:outline-none focus:border-[#D93A00] focus:bg-[#1A1A1B] transition-all text-sm text-white placeholder-[#818384]"
+                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-white placeholder-muted-foreground"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -179,7 +179,7 @@ export function ResetPassword() {
                 type="password" 
                 required
                 placeholder={t('confirmNewPassword')}
-                className="w-full px-5 py-3.5 bg-[#272729] border border-transparent rounded-full focus:outline-none focus:border-[#D93A00] focus:bg-[#1A1A1B] transition-all text-sm text-white placeholder-[#818384]"
+                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-white placeholder-muted-foreground"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
@@ -187,7 +187,7 @@ export function ResetPassword() {
 
             <button 
               disabled={loading}
-              className="w-full py-4 bg-[#D93A00] text-white font-bold rounded-full hover:bg-[#FF4500] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-4 shadow-lg active:scale-[0.98] uppercase text-xs tracking-widest"
+              className="w-full py-4 bg-accent text-white font-bold rounded-full hover:bg-accent transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-4 shadow-lg active:scale-[0.98] text-xs"
             >
               {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />

@@ -37,17 +37,17 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       className="grid grid-cols-1 lg:grid-cols-2 gap-8"
     >
       {/* Packing List */}
-      <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-black flex items-center gap-3 uppercase tracking-widest text-white italic">
-            <Briefcase size={16} className="text-[#1d9bf0]" /> {t('packingList')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-[#818384] hover:text-white transition-colors">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+            <Briefcase size={16} className="text-accent" /> {t('packingList')}
+            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
             </button>
           </h3>
           <button 
             onClick={handleAddPackingItem}
-            className="p-2 bg-[#030303] border border-[#343536] text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
           >
             <Plus size={14} />
           </button>
@@ -60,20 +60,20 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
               className={cn(
                 "flex items-center justify-between p-4 rounded-sm border cursor-pointer transition-all group",
                 item.is_packed 
-                  ? "bg-[#030303]/30 border-[#343536] opacity-35" 
-                  : "bg-[#030303]/20 border-[#343536] hover:bg-[#030303]/40 hover:border-[#1d9bf0]/40"
+                  ? "bg-background/30 border-border opacity-35" 
+                  : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
               )}
             >
               <div className="flex items-center gap-4">
                 <div className={cn(
                   "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  item.is_packed ? "bg-[#1d9bf0] border-[#1d9bf0] text-black" : "bg-[#030303] border-[#343536] text-transparent group-hover:border-[#1d9bf0]/50"
+                  item.is_packed ? "bg-accent border-accent text-accent-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
                 )}>
                   <Check size={12} className={item.is_packed ? "opacity-100" : "opacity-0"} />
                 </div>
                 <div>
-                  <p className={cn("text-xs font-black uppercase tracking-widest text-white transition-all italic", item.is_packed && "line-through text-[#818384]")}>{item.item}</p>
-                  <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black mt-0.5 italic">{item.category}</p>
+                  <p className={cn("text-xs font-semibold text-white transition-all", item.is_packed && "line-through text-muted-foreground")}>{item.item}</p>
+                  <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">{item.category}</p>
                 </div>
               </div>
             </div>
@@ -82,17 +82,17 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       </section>
 
       {/* Arrival Checklist */}
-      <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-black flex items-center gap-3 uppercase tracking-widest text-white italic">
-            <MapPin size={16} className="text-[#1d9bf0]" /> {t('arrivalChecklist')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-[#818384] hover:text-white transition-colors">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+            <MapPin size={16} className="text-accent" /> {t('arrivalChecklist')}
+            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
             </button>
           </h3>
           <button 
             onClick={handleAddArrivalStep}
-            className="p-2 bg-[#030303] border border-[#343536] text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
           >
             <Plus size={14} />
           </button>
@@ -105,18 +105,18 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
               className={cn(
                 "flex items-center justify-between p-4 rounded-sm border cursor-pointer transition-all group",
                 step.is_completed 
-                  ? "bg-[#030303]/30 border-[#343536] opacity-35" 
-                  : "bg-[#030303]/20 border-[#343536] hover:bg-[#030303]/40 hover:border-[#1d9bf0]/40"
+                  ? "bg-background/30 border-border opacity-35" 
+                  : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
               )}
             >
               <div className="flex items-center gap-4">
                 <div className={cn(
                   "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  step.is_completed ? "bg-[#1d9bf0] border-[#1d9bf0] text-black" : "bg-[#030303] border-[#343536] text-transparent group-hover:border-[#1d9bf0]/50"
+                  step.is_completed ? "bg-accent border-accent text-accent-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
                 )}>
                   <Check size={12} className={step.is_completed ? "opacity-100" : "opacity-0"} />
                 </div>
-                <p className={cn("text-xs font-black uppercase tracking-widest text-white transition-all italic", step.is_completed && "line-through text-[#818384]")}>{step.step}</p>
+                <p className={cn("text-xs font-semibold text-white transition-all", step.is_completed && "line-through text-muted-foreground")}>{step.step}</p>
               </div>
             </div>
           ))}
@@ -124,27 +124,27 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       </section>
 
       {/* Emergency Contacts */}
-      <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 lg:col-span-2 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6 lg:col-span-2 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-black flex items-center gap-3 uppercase tracking-widest text-white italic">
-            <Shield size={16} className="text-[#1d9bf0]" /> {t('emergencyContacts')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-[#818384] hover:text-white transition-colors">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+            <Shield size={16} className="text-accent" /> {t('emergencyContacts')}
+            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
             </button>
           </h3>
           <button 
             onClick={handleAddEmergencyContact}
-            className="p-2 bg-[#030303] border border-[#343536] text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-white rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
           >
             <Plus size={14} />
           </button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           {emergencyContacts.map((contact) => (
-            <div key={contact.id} className="bg-[#030303] border border-[#343536] rounded-sm p-5 shadow-inner hover:border-[#1d9bf0]/40 transition-all group">
-              <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black mb-2 border-b border-[#343536]/60 pb-2 group-hover:text-[#1d9bf0] transition-colors italic">{contact.type}</p>
-              <p className="font-black text-xs text-white uppercase italic tracking-wider">{contact.name}</p>
-              <p className="text-[#1d9bf0] font-mono text-sm mt-3 font-black tracking-widest italic">{contact.phone}</p>
+            <div key={contact.id} className="bg-background border border-border rounded-sm p-5 shadow-inner hover:border-accent/40 transition-all group">
+              <p className="text-[9px] text-muted-foreground font-semibold mb-2 border-b border-border/60 pb-2 group-hover:text-accent transition-colors">{contact.type}</p>
+              <p className="font-semibold text-xs text-white">{contact.name}</p>
+              <p className="text-accent font-mono text-sm mt-3 font-semibold">{contact.phone}</p>
             </div>
           ))}
         </div>

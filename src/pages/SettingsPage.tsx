@@ -19,12 +19,15 @@ import {
   Smartphone,
   CreditCard,
   Target,
-  Star
+  Star,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
+import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
@@ -35,6 +38,7 @@ import { SettingsSkeleton } from '../components/ui/Skeleton';
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
+  const { theme, setTheme } = useTheme();
   const { addToast } = useToast();
   const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -210,18 +214,18 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-4 py-16">
-        <header className="mb-12 border-b border-[#343536] pb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-[#1d9bf0]/5 to-transparent pointer-events-none" />
-          <h1 className="text-[15px] font-black tracking-widest uppercase text-white italic">{t('accountSettings')}</h1>
-          <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest mt-2 block italic">{t('manageAccountSettings')}</p>
+        <header className="mb-12 border-b border-border pb-8 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
+          <h1 className="text-2xl font-serif font-semibold text-foreground">{t('accountSettings')}</h1>
+          <p className="text-muted-foreground text-sm mt-2 block">{t('manageAccountSettings')}</p>
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">
-            <nav className="space-y-1 bg-[#272729] p-2 rounded-sm border border-[#343536] shadow-sm">
+            <nav className="space-y-1 bg-surface-2 p-2 rounded-lg border border-border shadow-sm">
                   {menuItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -235,15 +239,15 @@ export function SettingsPage() {
                       }
                     }}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-[10px] font-black uppercase tracking-widest transition-all italic",
-                      activeSection === item.id 
-                        ? "bg-[#1d9bf0] text-black shadow-sm" 
-                        : "text-[#818384] hover:bg-white/5 hover:text-white"
+                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-md text-sm font-medium transition-all",
+                      activeSection === item.id
+                        ? "bg-accent text-accent-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-surface hover:text-foreground"
                     )}
                   >
                     <Icon size={18} />
                     {item.label}
-                    {activeSection === item.id && <ChevronRight size={16} className="ml-auto opacity-50" />}
+                    {activeSection === item.id && <ChevronRight size={16} className="ml-auto opacity-70" />}
                   </button>
                 );
               })}
@@ -252,19 +256,19 @@ export function SettingsPage() {
 
           {/* Settings Content */}
           <main className="lg:col-span-9">
-            <div className="bg-[#1a1a1b] rounded-sm border border-[#343536] overflow-hidden shadow-sm">
+            <div className="bg-surface rounded-lg border border-border overflow-hidden shadow-sm">
               {activeSection === 'profile' && (
                 <div className="p-8">
-                  <h2 className="text-md font-black mb-6 flex items-center gap-2 uppercase tracking-widest text-[#1d9bf0] italic">
-                    <User size={20} />
+                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                    <User size={20} className="text-accent" />
                     {t('profileInfo')}
                   </h2>
 
                   <div className="space-y-8">
                     {/* Avatar Section */}
-                    <div className="flex flex-col sm:flex-row items-center gap-6 pb-8 border-b border-[#343536]">
+                    <div className="flex flex-col sm:flex-row items-center gap-6 pb-8 border-b border-border">
                       <div className="relative group">
-                        <div className="w-24 h-24 rounded-full bg-[#1a1a1b] overflow-hidden border-2 border-[#343536]">
+                        <div className="w-24 h-24 rounded-full bg-surface-2 overflow-hidden border-2 border-border">
                           <Avatar src={editForm.avatar_url} className="w-full h-full" />
                         </div>
                         {isUploading && (
@@ -274,21 +278,21 @@ export function SettingsPage() {
                         )}
                       </div>
                       <div className="text-center sm:text-left space-y-3">
-                        <label 
+                        <label
                           htmlFor="settings-avatar-upload"
-                          className="inline-flex items-center gap-2 px-6 py-3 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer border border-[#1d9bf0]/20 italic"
+                          className="inline-flex items-center gap-2 px-6 py-3 bg-accent/10 hover:bg-accent/20 text-accent rounded-md text-sm font-medium transition-all cursor-pointer border border-accent/20"
                         >
                           <ImageIcon size={14} />
                           {t('changePhoto')}
                         </label>
-                        <input 
-                          type="file" 
-                          id="settings-avatar-upload" 
-                          className="hidden" 
-                          accept="image/*" 
+                        <input
+                          type="file"
+                          id="settings-avatar-upload"
+                          className="hidden"
+                          accept="image/*"
                           onChange={handleAvatarUpload}
                         />
-                        <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest opacity-80 italic">
+                        <p className="text-xs text-muted-foreground">
                           {t('avatarRequirements')}
                         </p>
                       </div>
@@ -297,22 +301,22 @@ export function SettingsPage() {
                     {/* Form Fields */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="md:col-span-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('fullName')}</label>
-                        <input 
-                          type="text" 
+                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('fullName')}</label>
+                        <input
+                          type="text"
                           value={editForm.full_name}
                           onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[11px] outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all font-black uppercase tracking-widest italic"
+                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
                           placeholder={t('fullName')}
                         />
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('continent')}</label>
+                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
                         <select
                           value={editForm.continent}
                           onChange={handleContinentChange}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[11px] outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all appearance-none font-black uppercase tracking-widest italic"
+                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
                         >
                           <option value="">{t('selectContinent')}</option>
                           {continents.map(c => (
@@ -322,12 +326,12 @@ export function SettingsPage() {
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-2 block italic">{t('country')}</label>
+                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('country')}</label>
                         <select
                           value={editForm.country}
                           disabled={!editForm.continent || loadingLocations}
                           onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[11px] outline-none focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 transition-all appearance-none disabled:opacity-50 font-black uppercase tracking-widest italic"
+                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
                         >
                           <option value="">{t('selectCountry')}</option>
                           {countries.map(c => (
@@ -336,10 +340,10 @@ export function SettingsPage() {
                         </select>
                       </div>
                     </div>
-                    
+
                     <div className="pt-6 flex justify-end">
                       {saving && (
-                        <div className="flex items-center gap-2 text-[#1d9bf0] text-[10px] font-black uppercase tracking-widest animate-pulse italic">
+                        <div className="flex items-center gap-2 text-accent text-sm font-medium animate-pulse">
                           <Loader2 size={14} className="animate-spin" />
                           {t('saving')}
                         </div>
@@ -351,44 +355,44 @@ export function SettingsPage() {
 
               {activeSection === 'account' && (
                 <div className="p-8">
-                  <h2 className="text-md font-black mb-6 flex items-center gap-2 uppercase tracking-widest text-[#1d9bf0] italic">
-                    <Shield size={20} />
+                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                    <Shield size={20} className="text-accent" />
                     {t('accountSecurity')}
                   </h2>
-                  
+
                   <div className="space-y-6">
-                    <div className="p-6 bg-[#272729] rounded-sm border border-[#343536] space-y-4 shadow-sm">
+                    <div className="p-6 bg-surface-2 rounded-lg border border-border space-y-4 shadow-sm">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h4 className="font-black text-[10px] uppercase tracking-widest text-white/90 italic">{t('emailAddress')}</h4>
-                          <p className="text-[11px] font-bold text-[#818384] mt-1 italic">{user?.email}</p>
+                          <h4 className="font-medium text-sm text-foreground">{t('emailAddress')}</h4>
+                          <p className="text-sm text-muted-foreground mt-1">{user?.email}</p>
                         </div>
-                        <span className="text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest bg-[#1d9bf0]/10 px-2 py-1 rounded-sm border border-[#1d9bf0]/20 italic">
+                        <span className="text-xs font-medium text-accent bg-accent/10 px-2 py-1 rounded-md border border-accent/20">
                           {t('verified')}
                         </span>
                       </div>
                     </div>
 
-                    <div className="p-6 bg-[#272729] rounded-sm border border-[#343536] shadow-sm">
-                      <h4 className="font-black text-[10px] uppercase tracking-widest text-white/90 mb-4 italic">{t('connectedAccounts')}</h4>
+                    <div className="p-6 bg-surface-2 rounded-lg border border-border shadow-sm">
+                      <h4 className="font-medium text-sm text-foreground mb-4">{t('connectedAccounts')}</h4>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5 animate-pulse" />
+                          <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5" />
                           <div>
-                            <p className="text-[11px] font-black uppercase tracking-widest text-white italic">Google</p>
-                            <p className="text-[8px] font-black uppercase tracking-widest text-[#818384] italic">{t('loginViaGoogle')}</p>
+                            <p className="text-sm font-medium text-foreground">Google</p>
+                            <p className="text-xs text-muted-foreground">{t('loginViaGoogle')}</p>
                           </div>
                         </div>
-                        <span className="text-[9px] font-black text-[#818384] uppercase tracking-widest italic">{t('active') || 'Ativo'}</span>
+                        <span className="text-xs text-muted-foreground">{t('active') || 'Ativo'}</span>
                       </div>
                     </div>
 
-                    <div className="pt-8 border-t border-[#343536]">
-                      <h4 className="font-black text-[10px] uppercase tracking-widest text-[#1d9bf0] mb-2 italic">{t('dangerZone')}</h4>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-[#818384] mb-6 italic">{t('permanentAccountAction')}</p>
-                      
-                      <button 
-                        className="flex items-center gap-2 px-6 py-4 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[9px] font-black uppercase tracking-widest transition-all border border-[#1d9bf0]/20 italic"
+                    <div className="pt-8 border-t border-border">
+                      <h4 className="font-medium text-sm text-danger mb-2">{t('dangerZone')}</h4>
+                      <p className="text-sm text-muted-foreground mb-6">{t('permanentAccountAction')}</p>
+
+                      <button
+                        className="flex items-center gap-2 px-6 py-4 bg-danger/10 hover:bg-danger/20 text-danger rounded-md text-sm font-medium transition-all border border-danger/20"
                         onClick={() => {
                           if (confirm(t('confirmAccountDeactivation'))) {
                             addToast(t('contactSupportToDeactivate'), 'info');
@@ -405,15 +409,15 @@ export function SettingsPage() {
 
               {activeSection === 'preferences' && (
                 <div className="p-8">
-                  <h2 className="text-md font-black mb-6 flex items-center gap-2 uppercase tracking-widest text-[#1d9bf0] italic">
-                    <Target size={20} />
+                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                    <Target size={20} className="text-accent" />
                     {t('preferences')}
                   </h2>
 
                   <div className="space-y-8">
                     <div>
-                      <h4 className="font-black text-[10px] uppercase tracking-widest text-white/90 mb-4 flex items-center gap-2 italic">
-                        <Globe size={18} className="text-[#818384]" />
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <Globe size={18} className="text-muted-foreground" />
                         {t('language')}
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -429,23 +433,51 @@ export function SettingsPage() {
                               setEditForm({ ...editForm, language: lang.id });
                             }}
                             className={cn(
-                              "flex items-center gap-3 p-4 rounded-sm border transition-all italic",
+                              "flex items-center gap-3 p-4 rounded-md border transition-all",
                               currentLanguage === lang.id
-                                ? "bg-[#1d9bf0]/10 border-[#1d9bf0] text-[#1d9bf0] shadow-sm"
-                                : "bg-[#1a1a1b] border-[#343536] text-[#818384] hover:border-white/10"
+                                ? "bg-accent/10 border-accent text-accent shadow-sm"
+                                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
                             )}
                           >
                             <span className="text-xl">{lang.flag}</span>
-                            <span className="font-black text-[11px] uppercase tracking-widest">{lang.label}</span>
+                            <span className="font-medium text-sm">{lang.label}</span>
                             {currentLanguage === lang.id && <Check size={16} className="ml-auto" />}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="pt-8 border-t border-[#343536]">
-                      <h4 className="font-black text-[10px] uppercase tracking-widest text-white mb-4 flex items-center gap-2 italic">
-                        <Bell size={18} className="text-[#818384]" />
+                    <div className="pt-8 border-t border-border">
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <Sun size={18} className="text-muted-foreground" />
+                        {t('appearance')}
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {[
+                          { id: 'dark' as const, label: t('darkMode'), icon: Moon },
+                          { id: 'light' as const, label: t('lightMode'), icon: Sun }
+                        ].map((mode) => (
+                          <button
+                            key={mode.id}
+                            onClick={() => setTheme(mode.id)}
+                            className={cn(
+                              "flex items-center gap-3 p-4 rounded-md border transition-all",
+                              theme === mode.id
+                                ? "bg-accent/10 border-accent text-accent shadow-sm"
+                                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
+                            )}
+                          >
+                            <mode.icon size={18} />
+                            <span className="font-medium text-sm">{mode.label}</span>
+                            {theme === mode.id && <Check size={16} className="ml-auto" />}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-8 border-t border-border">
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <Bell size={18} className="text-muted-foreground" />
                         {t('notifications')}
                       </h4>
                       <div className="space-y-4">
@@ -453,12 +485,12 @@ export function SettingsPage() {
                           { id: 'email', label: t('emailNotifications'), icon: Mail },
                           { id: 'push', label: t('pushNotifications'), icon: Smartphone }
                         ].map((notif) => (
-                          <div key={notif.id} className="flex items-center justify-between p-4 bg-[#272729] rounded-sm border border-[#343536]">
+                          <div key={notif.id} className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
                             <div className="flex items-center gap-3">
-                              <notif.icon size={20} className="text-[#818384]" />
-                              <span className="text-[11px] font-black uppercase tracking-widest text-[#818384] italic">{notif.label}</span>
+                              <notif.icon size={20} className="text-muted-foreground" />
+                              <span className="text-sm font-medium text-foreground">{notif.label}</span>
                             </div>
-                            <div className="w-12 h-6 bg-[#1d9bf0] rounded-full relative cursor-pointer">
+                            <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer">
                               <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
                             </div>
                           </div>

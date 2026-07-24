@@ -184,7 +184,7 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
       <div className={cn(
         "min-h-screen transition-opacity duration-300",
         isTransitioning ? "opacity-90" : "opacity-100",
-        "bg-[#0a0a0b]"
+        "bg-background"
       )}>
         <Routes location={displayLocation}>
           {children}

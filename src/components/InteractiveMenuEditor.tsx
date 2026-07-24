@@ -45,9 +45,9 @@ function HelpTooltip({ content }: { content: string }) {
             setShow(true);
           }
         }}
-        className="p-1 rounded-sm hover:bg-[#1d9bf0]/10 text-[#1d9bf0] transition-all active:scale-95 cursor-pointer inline-flex items-center justify-center"
+        className="p-1 rounded-sm hover:bg-accent/10 text-accent transition-all active:scale-95 cursor-pointer inline-flex items-center justify-center"
       >
-        <AlertCircle size={12} className="fill-current bg-[#1a1a1b] rounded-sm" />
+        <AlertCircle size={12} className="fill-current bg-surface rounded-sm" />
       </span>
       
       {typeof document !== 'undefined' && createPortal(
@@ -68,18 +68,18 @@ function HelpTooltip({ content }: { content: string }) {
                 initial={{ scale: 0.9, opacity: 0, y: 20 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                className="relative w-full max-w-sm bg-[#1a1a1b] border border-[#343536] p-8 rounded-sm shadow-2xl"
+                className="relative w-full max-w-sm bg-surface border border-border p-8 rounded-sm shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="p-3 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm">
+                  <div className="p-3 bg-accent/10 text-accent rounded-sm">
                     <AlertCircle size={24} />
                   </div>
-                  <h3 className="text-sm font-black uppercase tracking-widest text-white italic">{t('strategicHelp')}</h3>
+                  <h3 className="text-sm font-semibold text-white">{t('strategicHelp')}</h3>
                 </div>
                 
-                <div className="bg-[#272729] p-6 rounded-sm border border-[#343536]">
-                  <p className="text-sm text-white font-black italic uppercase tracking-widest leading-relaxed opacity-90 whitespace-pre-line">
+                <div className="bg-surface-2 p-6 rounded-sm border border-border">
+                  <p className="text-sm text-white font-semibold leading-relaxed opacity-90 whitespace-pre-line">
                     {content}
                   </p>
                 </div>
@@ -89,7 +89,7 @@ function HelpTooltip({ content }: { content: string }) {
                     e.stopPropagation();
                     setShow(false);
                   }}
-                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-black uppercase tracking-widest text-[10px] rounded-sm hover:opacity-90 transition-all italic shadow-lg"
+                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all shadow-lg"
                 >
                   {t('done')}
                 </button>
@@ -336,26 +336,26 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
       <motion.div 
         initial={{ scale: 0.95, opacity: 0, y: 30 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="relative bg-[#1a1a1b] border border-[#343536] rounded-sm w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl"
+        className="relative bg-surface border border-border rounded-sm w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl"
       >
         {/* Header */}
-        <div className="p-8 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shadow-sm">
+        <div className="p-8 border-b border-border flex items-center justify-between bg-surface shadow-sm">
           <div className="flex items-center gap-4">
-            <div className="p-3 rounded-sm bg-[#1d9bf0]/10 text-[#1d9bf0] border border-[#1d9bf0]/20">
+            <div className="p-3 rounded-sm bg-accent/10 text-accent border border-accent/20">
               <Zap size={24} className="fill-current" />
             </div>
             <div>
-              <h2 className="text-2xl font-black tracking-widest uppercase italic text-white">{t('menuConfigurator')}</h2>
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">{t('menuStrategyDesc')}</p>
+              <h2 className="text-2xl font-semibold text-white">{t('menuConfigurator')}</h2>
+              <p className="text-[10px] text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-3 hover:bg-[#272729] rounded-sm transition-all text-[#818384] hover:text-white">
+          <button onClick={onClose} className="p-3 hover:bg-surface-2 rounded-sm transition-all text-muted-foreground hover:text-foreground">
             <X size={28} />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="px-8 border-b border-[#343536] flex gap-8 bg-[#1a1a1b] overflow-x-auto scrollbar-hide">
+        <div className="px-8 border-b border-border flex gap-8 bg-surface overflow-x-auto scrollbar-hide">
           {[
             { id: 'general', label: t('flyerStyle'), icon: Settings },
             { id: 'services', label: t('services'), icon: Globe },
@@ -366,8 +366,8 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                "flex items-center gap-2 py-5 text-[10px] font-black uppercase tracking-widest border-b-2 transition-all whitespace-nowrap italic",
-                activeTab === tab.id ? "border-[#1d9bf0] text-[#1d9bf0]" : "border-transparent text-[#818384] hover:text-white"
+                "flex items-center gap-2 py-5 text-[10px] font-semibold border-b-2 transition-all whitespace-nowrap",
+                activeTab === tab.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <tab.icon size={16} />
@@ -377,13 +377,13 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-10 scrollbar-hide bg-[#1a1a1b]">
+        <div className="flex-1 overflow-y-auto p-10 scrollbar-hide bg-surface">
           {activeTab === 'general' && (
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                  <div className="space-y-6">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] flex items-center gap-2 italic">
-                      <div className="w-1.5 h-1.5 bg-[#1d9bf0] rounded-full" />
+                    <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                      <div className="w-1.5 h-1.5 bg-accent rounded-full" />
                       {t('profileColorPalette')}
                       <HelpTooltip content={examples.paleta} />
                     </label>
@@ -404,31 +404,31 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
 
                  <div className="space-y-8">
                     <div className="space-y-4">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] flex items-center gap-2 italic">
+                      <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
                         {t('menuIdentity')}
                         <HelpTooltip content={examples.identidade} />
                       </label>
-                      <div className="p-6 bg-[#272729] border border-[#343536] rounded-sm text-center">
-                         <span className="text-lg font-black italic opacity-40 text-white uppercase tracking-widest">{t('ourServiceMenu')}</span>
-                         <p className="text-[10px] text-[#1d9bf0]/60 font-black mt-2 uppercase tracking-widest italic">{t('exclusiveTitle')}</p>
+                      <div className="p-6 bg-surface-2 border border-border rounded-sm text-center">
+                         <span className="text-lg font-semibold opacity-40 text-white">{t('ourServiceMenu')}</span>
+                         <p className="text-[10px] text-accent/60 font-semibold mt-2">{t('exclusiveTitle')}</p>
                       </div>
                     </div>
-                    <div className="p-6 bg-[#272729] border border-[#343536] rounded-sm text-left">
-                       <h4 className="text-[10px] font-black uppercase text-[#1d9bf0] tracking-widest italic">{t('strategicHelp')}</h4>
-                       <p className="text-xs text-[#818384] font-black uppercase tracking-widest italic mt-2">{t('priceConfigHelp')}</p>
+                    <div className="p-6 bg-surface-2 border border-border rounded-sm text-left">
+                       <h4 className="text-[10px] font-semibold text-accent">{t('strategicHelp')}</h4>
+                       <p className="text-xs text-muted-foreground font-semibold mt-2">{t('priceConfigHelp')}</p>
                     </div>
                  </div>
                </div>
 
                <div className="space-y-4">
-                <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] flex items-center gap-2 italic">
+                <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
                   {t('mainDescription')}
                   <HelpTooltip content={examples.descricao_geral} />
                 </label>
                 <textarea 
                   value={data.description}
                   onChange={e => setData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-[#272729] border border-[#343536] rounded-sm px-6 py-4 focus:border-[#1d9bf0]/50 outline-none transition-all h-32 resize-none text-[10px] font-black uppercase tracking-widest text-white italic"
+                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-[10px] font-semibold text-white"
                   placeholder={t('mainDescriptionPlaceholder')}
                 />
               </div>
@@ -438,10 +438,10 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
           {activeTab === 'services' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {data.services.map((service, index) => (
-                <div key={service.id} className="bg-[#1a1a1b] border border-[#343536] rounded-md overflow-hidden flex group transition-all hover:border-[#818384]">
+                <div key={service.id} className="bg-surface border border-border rounded-md overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-[#343536]">
-                    <div className="text-[10px] font-black text-[#d7dadc] opacity-50">#{index + 1}</div>
+                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
+                    <div className="text-[10px] font-semibold text-foreground opacity-50">#{index + 1}</div>
                     <Briefcase size={14} className="text-blue-500 opacity-60" />
                   </div>
                   
@@ -449,14 +449,14 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                   <div className="flex-1 p-4 space-y-4">
                     {/* Card Header */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-bold text-[#818384] uppercase tracking-widest">
+                      <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground">
                         <span>{t('postedByExpert')}</span>
                         <span>•</span>
                         <span>{service.urgencyLevel === 'standard' ? t('normalFlow') : t('highPriority')}</span>
                       </div>
                       <button 
                         onClick={() => removeService(service.id)}
-                        className="text-[#818384] hover:text-[#1d9bf0] transition-colors"
+                        className="text-muted-foreground hover:text-accent transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -469,7 +469,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                           value={service.name}
                           onChange={e => handleServiceChange(service.id, 'name', e.target.value)}
                           placeholder={t('serviceNamePlaceholder')}
-                          className="flex-1 bg-transparent text-lg font-bold text-[#d7dadc] border-none focus:ring-0 placeholder:opacity-20 p-0 leading-tight"
+                          className="flex-1 bg-transparent text-lg font-bold text-foreground border-none focus:ring-0 placeholder:opacity-20 p-0 leading-tight"
                         />
                         <HelpTooltip content={examples.service_name} />
                       </div>
@@ -478,23 +478,23 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                           value={service.description}
                           onChange={e => handleServiceChange(service.id, 'description', e.target.value)}
                           placeholder={t('serviceDescriptionPlaceholder')}
-                          className="flex-1 bg-transparent text-sm text-[#d7dadc] opacity-80 border-none focus:ring-0 placeholder:opacity-20 p-0 min-h-[60px] resize-none"
+                          className="flex-1 bg-transparent text-sm text-foreground opacity-80 border-none focus:ring-0 placeholder:opacity-20 p-0 min-h-[60px] resize-none"
                         />
                         <HelpTooltip content={examples.service_description} />
                       </div>
                     </div>
 
                     {/* Card Meta Inputs */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-y border-[#343536] py-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-y border-border py-4">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-wider flex items-center gap-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
                           {t('urgency')}
                           <HelpTooltip content={examples.urgencia} />
                         </label>
                         <select 
                           value={service.urgencyLevel}
                           onChange={e => handleServiceChange(service.id, 'urgencyLevel', e.target.value)}
-                          className="w-full bg-[#272729] text-[#d7dadc] border border-[#343536] rounded px-3 py-1.5 text-xs font-bold outline-none"
+                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
                         >
                           <option value="standard">{t('standard')}</option>
                           <option value="urgent">{t('urgent')}</option>
@@ -502,20 +502,20 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-wider flex items-center gap-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
                           {t('currency')}
                           <HelpTooltip content={examples.moeda} />
                         </label>
                         <select 
                           value={service.currency || 'USD'}
                           onChange={e => handleServiceChange(service.id, 'currency', e.target.value)}
-                          className="w-full bg-[#272729] text-[#d7dadc] border border-[#343536] rounded px-3 py-1.5 text-xs font-bold outline-none"
+                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
                         >
                           {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-wider flex items-center gap-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
                           {t('price')}
                           <HelpTooltip content={examples.preco} />
                         </label>
@@ -523,19 +523,19 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                           type="number"
                           value={service.price}
                           onChange={e => handleServiceChange(service.id, 'price', parseInt(e.target.value) || 0)}
-                          className="w-full bg-[#272729] text-[#d7dadc] border border-[#343536] rounded px-3 py-1.5 text-xs font-bold outline-none"
+                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
                         />
                       </div>
                     </div>
 
                     {/* Card Footer Style Actions */}
-                    <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-[#818384]">
+                    <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-muted-foreground">
                        <div 
                         role="button"
                         tabIndex={0}
                         onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'includes' ? null : { id: service.id, field: 'includes' })}
                         className={cn(
-                          "flex items-center gap-1 hover:bg-white/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
+                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
                           editingDetail?.id === service.id && editingDetail.field === 'includes' ? "text-blue-500 border-blue-500/30 bg-blue-500/10" : ""
                         )}
                        >
@@ -549,7 +549,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'steps' ? null : { id: service.id, field: 'steps' })}
                         onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'steps' ? null : { id: service.id, field: 'steps' }); }}
                         className={cn(
-                          "flex items-center gap-1 hover:bg-white/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
+                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
                           editingDetail?.id === service.id && editingDetail.field === 'steps' ? "text-blue-500 border-blue-500/30 bg-blue-500/10" : ""
                         )}
                        >
@@ -563,8 +563,8 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'time' ? null : { id: service.id, field: 'time' })}
                         onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'time' ? null : { id: service.id, field: 'time' }); }}
                         className={cn(
-                          "flex items-center gap-1 hover:bg-white/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
-                          editingDetail?.id === service.id && editingDetail.field === 'time' ? "text-[#1d9bf0] border-[#1d9bf0]/30 bg-[#1d9bf0]/10" : ""
+                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
+                          editingDetail?.id === service.id && editingDetail.field === 'time' ? "text-accent border-accent/30 bg-accent/10" : ""
                         )}
                        >
                          <Clock size={14} />
@@ -577,7 +577,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'requirements' ? null : { id: service.id, field: 'requirements' })}
                         onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'requirements' ? null : { id: service.id, field: 'requirements' }); }}
                         className={cn(
-                          "flex items-center gap-1 hover:bg-white/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
+                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
                           editingDetail?.id === service.id && editingDetail.field === 'requirements' ? "text-amber-500 border-amber-500/30 bg-amber-500/10" : ""
                         )}
                        >
@@ -596,16 +596,16 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                            exit={{ height: 0, opacity: 0 }}
                            className="overflow-hidden"
                          >
-                           <div className="mt-4 p-4 bg-black/40 border border-[#343536] rounded-xl space-y-4">
+                           <div className="mt-4 p-4 bg-black/40 border border-border rounded-xl space-y-4">
                               {editingDetail.field === 'includes' && (
                                 <div className="space-y-4">
                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-black uppercase text-blue-500 tracking-widest">{t('serviceIncludes')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-[#818384]"><X size={14} /></button>
+                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('serviceIncludes')}</h4>
+                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-[#343536] rounded px-4 py-2 text-xs font-bold text-[#d7dadc]"
+                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder="Ex: Consultoria inicial de 45 min..."
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter' && e.target.value) {
@@ -617,7 +617,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.includes.map((item, ii) => (
-                                       <div key={ii} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase">
+                                       <div key={ii} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
                                          {item}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'includes', service.includes.filter((_, idx) => idx !== ii))} />
                                        </div>
@@ -629,12 +629,12 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                               {editingDetail.field === 'steps' && (
                                 <div className="space-y-4">
                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-black uppercase text-blue-500 tracking-widest">{t('manageProcessSteps')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-[#818384]"><X size={14} /></button>
+                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('manageProcessSteps')}</h4>
+                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-[#343536] rounded px-4 py-2 text-xs font-bold text-[#d7dadc]"
+                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder="Ex: 1. Triagem Documental..."
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter') {
@@ -646,12 +646,12 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.steps.map((step, si) => (
-                                       <div key={si} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase">
+                                       <div key={si} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
                                          {si + 1}. {step}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'steps', service.steps.filter((_, idx) => idx !== si))} />
                                        </div>
                                      ))}
-                                     {service.steps.length === 0 && <span className="text-[10px] text-[#818384] italic">{t('noneAddedPressEnter')}</span>}
+                                     {service.steps.length === 0 && <span className="text-[10px] text-muted-foreground">{t('noneAddedPressEnter')}</span>}
                                   </div>
                                 </div>
                               )}
@@ -659,28 +659,28 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                               {editingDetail.field === 'time' && (
                                 <div className="space-y-4">
                                    <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-black uppercase text-blue-500 tracking-widest">{t('deadline')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-[#818384]"><X size={14} /></button>
+                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('deadline')}</h4>
+                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <input 
                                      value={service.time}
                                      onChange={e => handleServiceChange(service.id, 'time', e.target.value)}
-                                     className="w-full bg-[#151516] border border-[#343536] rounded px-4 py-3 text-xs font-bold text-[#d7dadc]"
+                                     className="w-full bg-[#151516] border border-border rounded px-4 py-3 text-xs font-bold text-foreground"
                                      placeholder={t('deadlineExample')}
                                   />
-                                  <p className="text-[9px] text-[#818384] italic">{t('deadlineExpectationDesc')}</p>
+                                  <p className="text-[9px] text-muted-foreground">{t('deadlineExpectationDesc')}</p>
                                 </div>
                               )}
 
                               {editingDetail.field === 'requirements' && (
                                 <div className="space-y-4">
                                    <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-black uppercase text-amber-500 tracking-widest">{t('requirements')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-[#818384]"><X size={14} /></button>
+                                     <h4 className="text-[10px] font-semibold text-amber-500">{t('requirements')}</h4>
+                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-[#343536] rounded px-4 py-2 text-xs font-bold text-[#d7dadc]"
+                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder={t('requirementsPlaceholder')}
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter') {
@@ -692,7 +692,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.requirements.map((req, ri) => (
-                                       <div key={ri} className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/30 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase">
+                                       <div key={ri} className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
                                          {req}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'requirements', service.requirements.filter((_, idx) => idx !== ri))} />
                                        </div>
@@ -709,37 +709,37 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               ))}
               <button 
                 onClick={addService}
-                className="w-full py-6 border-2 border-dashed border-[#343536] rounded-md text-[#818384] hover:text-white hover:border-blue-500/50 transition-all flex flex-col items-center justify-center gap-2 group"
+                className="w-full py-6 border-2 border-dashed border-border rounded-md text-muted-foreground hover:text-foreground hover:border-blue-500/50 transition-all flex flex-col items-center justify-center gap-2 group"
               >
                 <Plus size={20} />
-                <span className="font-bold uppercase tracking-widest text-xs">{t('addNewServiceToFeed')}</span>
+                <span className="font-bold text-xs">{t('addNewServiceToFeed')}</span>
               </button>
             </div>
           )}
 
           {activeTab === 'packages' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="p-6 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm mb-8">
+              <div className="p-6 bg-accent/10 border border-accent/20 rounded-sm mb-8">
                 <div className="flex items-center gap-3 mb-2">
-                  <ShieldCheck className="text-[#1d9bf0]" size={20} />
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">{t('immutableStructuralPackages')}</h3>
+                  <ShieldCheck className="text-accent" size={20} />
+                  <h3 className="text-[10px] font-semibold text-accent">{t('immutableStructuralPackages')}</h3>
                 </div>
-                <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest leading-relaxed italic">{t('packageQualityHelp')}</p>
+                <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed">{t('packageQualityHelp')}</p>
               </div>
 
               {data.packages.map((pkg, index) => (
-                <div key={pkg.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden flex group transition-all hover:border-[#818384]">
+                <div key={pkg.id} className="bg-surface border border-border rounded-sm overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-[#343536]">
-                    <div className="text-[10px] font-black text-[#818384] opacity-50 italic">#{index + 1}</div>
-                    <Package size={14} className="text-[#1d9bf0] opacity-60" />
+                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
+                    <div className="text-[10px] font-semibold text-muted-foreground opacity-50">#{index + 1}</div>
+                    <Package size={14} className="text-accent opacity-60" />
                   </div>
                   
                   {/* Card Main Content */}
                   <div className="flex-1 p-6 space-y-4">
                     {/* Card Header */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-black text-[#818384] uppercase tracking-widest italic">
+                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
                         <span>{t('officialImmigrationPlan')}</span>
                         <span>•</span>
                         <span>{pkg.type.toUpperCase()}</span>
@@ -747,30 +747,30 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                     </div>
 
                     <div className="space-y-1">
-                      <div className="text-sm font-black text-white leading-tight flex items-center gap-2 uppercase tracking-widest italic">
+                      <div className="text-sm font-semibold text-white leading-tight flex items-center gap-2">
                         {pkg.name}
-                        <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm border border-[#1d9bf0]/20">{t('active')}</span>
+                        <span className="text-[9px] font-semibold px-2 py-0.5 bg-accent/10 text-accent rounded-sm border border-accent/20">{t('active')}</span>
                       </div>
-                      <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic">"{pkg.description}" • {t('focus')}: {pkg.focus}</p>
+                      <p className="text-[10px] text-muted-foreground font-semibold">"{pkg.description}" • {t('focus')}: {pkg.focus}</p>
                     </div>
 
                     {/* Card Meta Inputs */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-y border-[#343536] py-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-y border-border py-6">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest flex items-center gap-2 italic">
+                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
                           {t('configureCurrency')}
                           <HelpTooltip content={examples.moeda} />
                         </label>
                         <select 
                           value={pkg.currency || 'USD'}
                           onChange={e => handlePackageChange(pkg.id, 'currency', e.target.value)}
-                          className="w-full bg-[#272729] text-white border border-[#343536] rounded-sm px-4 py-3 text-[10px] font-black uppercase outline-none focus:border-[#1d9bf0]/50 italic"
+                          className="w-full bg-surface-2 text-white border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
                         >
                           {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
                         </select>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest flex items-center gap-2 italic">
+                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
                           {t('adjustPriceFees')}
                           <HelpTooltip content={examples.preco} />
                         </label>
@@ -779,23 +779,23 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             type="number"
                             value={pkg.price}
                             onChange={e => handlePackageChange(pkg.id, 'price', parseInt(e.target.value) || 0)}
-                            className="w-full bg-[#272729] text-white border border-[#343536] rounded-sm px-4 py-3 text-[10px] font-black uppercase outline-none focus:border-[#1d9bf0]/50 italic"
+                            className="w-full bg-surface-2 text-white border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
                           />
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black text-[#1d9bf0]/40 uppercase tracking-widest">{t('finalPrice')}</div>
+                          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-accent/40">{t('finalPrice')}</div>
                         </div>
                       </div>
                     </div>
 
                     {/* Benefits Section (Read Only) */}
                     <div className="space-y-3">
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest flex items-center gap-2 italic">
+                      <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
                         {t('packageContent')} ({pkg.benefits.length} {t('itemsIncluded')})
-                        <Info size={12} className="text-[#1d9bf0]/50" />
+                        <Info size={12} className="text-accent/50" />
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-6 bg-[#272729] rounded-sm border border-[#343536]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-6 bg-surface-2 rounded-sm border border-border">
                         {pkg.benefits.map((benefit, bi) => (
-                          <div key={bi} className="flex items-start gap-2 text-[10px] text-[#818384] font-black uppercase tracking-widest italic">
-                            <div className="w-1 h-1 bg-[#1d9bf0]/40 rounded-full mt-1.5 flex-shrink-0" />
+                          <div key={bi} className="flex items-start gap-2 text-[10px] text-muted-foreground font-semibold">
+                            <div className="w-1 h-1 bg-accent/40 rounded-full mt-1.5 flex-shrink-0" />
                             {benefit}
                           </div>
                         ))}
@@ -810,30 +810,30 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
           {activeTab === 'additional' && (
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="p-8 bg-[#272729] border border-[#343536] rounded-sm space-y-6 shadow-sm">
-                     <h3 className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">{t('processTimeline')}</h3>
+                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
+                     <h3 className="text-[10px] font-semibold text-accent">{t('processTimeline')}</h3>
                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">{t('showTimelineHelp')}</span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">{t('showTimelineHelp')}</span>
                         <button
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, showTimeline: !prev.immigrationFeatures.showTimeline } }))}
                           className={cn(
-                            "w-12 h-6 rounded-sm transition-all relative border border-[#343536]",
-                            data.immigrationFeatures.showTimeline ? "bg-[#1d9bf0]" : "bg-black/20"
+                            "w-12 h-6 rounded-sm transition-all relative border border-border",
+                            data.immigrationFeatures.showTimeline ? "bg-accent" : "bg-black/20"
                           )}
                         >
                           <motion.div animate={{ x: data.immigrationFeatures.showTimeline ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm shadow-md" />
                         </button>
                      </div>
                   </div>
-                  <div className="p-8 bg-[#272729] border border-[#343536] rounded-sm space-y-6 shadow-sm">
-                     <h3 className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">{t('documentaryHelp')}</h3>
+                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
+                     <h3 className="text-[10px] font-semibold text-accent">{t('documentaryHelp')}</h3>
                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic">{t('showDocumentHelp')}</span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">{t('showDocumentHelp')}</span>
                         <button
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, requiredDocumentsHelper: !prev.immigrationFeatures.requiredDocumentsHelper } }))}
                           className={cn(
-                            "w-12 h-6 rounded-sm transition-all relative border border-[#343536]",
-                            data.immigrationFeatures.requiredDocumentsHelper ? "bg-[#1d9bf0]" : "bg-black/20"
+                            "w-12 h-6 rounded-sm transition-all relative border border-border",
+                            data.immigrationFeatures.requiredDocumentsHelper ? "bg-accent" : "bg-black/20"
                           )}
                         >
                           <motion.div animate={{ x: data.immigrationFeatures.requiredDocumentsHelper ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm shadow-md" />
@@ -842,14 +842,14 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                   </div>
                </div>
 
-                <div className="space-y-8 bg-[#272729] border border-[#343536] rounded-sm p-10 shadow-sm relative overflow-hidden">
-                   <h3 className="text-sm font-black uppercase tracking-widest text-[#1d9bf0] flex items-center gap-2 italic">
+                <div className="space-y-8 bg-surface-2 border border-border rounded-sm p-10 shadow-sm relative overflow-hidden">
+                   <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                     {t('generalChecklist')}
                     <HelpTooltip content={examples.checklist_geral} />
                    </h3>
                    <div className="flex gap-4">
                      <input 
-                       className="flex-1 bg-[#1a1a1b] border border-[#343536] rounded-sm px-6 py-4 outline-none focus:border-[#1d9bf0]/50 transition-all font-black text-[10px] uppercase tracking-widest text-white italic"
+                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-[10px] text-white"
                        placeholder={t('generalChecklistPlaceholder')}
                        onKeyDown={(e: any) => {
                          if (e.key === 'Enter' && e.target.value) {
@@ -866,19 +866,19 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             input.value = '';
                           }
                         }}
-                        className="bg-milk text-slate-900 px-8 rounded-sm font-black shadow-lg active:scale-95 transition-all text-[10px] uppercase tracking-widest italic"
+                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold shadow-lg active:scale-95 transition-all text-[10px]"
                      >
                       <Plus size={20} />
                      </button>
                    </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                      {data.checklist.map((item, i) => (
-                       <div key={i} className="flex items-center justify-between p-5 bg-[#1a1a1b] rounded-sm border border-[#343536] hover:border-[#1d9bf0]/30 transition-all shadow-sm">
+                       <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all shadow-sm">
                           <div className="flex items-center gap-4">
-                             <CheckCircle size={18} className="text-[#1d9bf0]" />
-                             <span className="font-black text-[10px] uppercase tracking-widest text-white italic">{item}</span>
+                             <CheckCircle size={18} className="text-accent" />
+                             <span className="font-semibold text-[10px] text-white">{item}</span>
                           </div>
-                          <button onClick={() => setData(prev => ({ ...prev, checklist: prev.checklist.filter((_, idx) => idx !== i) }))} className="text-[#818384] hover:text-[#1d9bf0] transition-colors">
+                          <button onClick={() => setData(prev => ({ ...prev, checklist: prev.checklist.filter((_, idx) => idx !== i) }))} className="text-muted-foreground hover:text-accent transition-colors">
                             <Trash2 size={18} />
                           </button>
                        </div>
@@ -888,17 +888,17 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
 
                <div className="space-y-8">
                   <div className="flex items-center justify-between">
-                     <h3 className="text-sm font-black uppercase tracking-widest text-[#1d9bf0] flex items-center gap-2 italic">
+                     <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                         {t('officialPortalsEmbassies')}
                         <HelpTooltip content={examples.links_externos} />
                      </h3>
-                     <button onClick={addEmbassyLink} className="flex items-center gap-2 px-6 py-2.5 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm text-[10px] font-black hover:bg-[#1d9bf0] hover:text-white transition-all uppercase tracking-widest italic border border-[#1d9bf0]/20">
+                     <button onClick={addEmbassyLink} className="flex items-center gap-2 px-6 py-2.5 bg-accent/10 text-accent rounded-sm text-[10px] font-semibold hover:bg-accent hover:text-foreground transition-all border border-accent/20">
                         <Plus size={16} /> {t('addLink')}
                      </button>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                      {data.immigrationFeatures.embassyLinks.map((link, i) => (
-                       <div key={i} className="p-8 bg-[#272729] border border-[#343536] rounded-sm space-y-4 shadow-sm">
+                       <div key={i} className="p-8 bg-surface-2 border border-border rounded-sm space-y-4 shadow-sm">
                           <input 
                             value={link.label}
                             onChange={e => {
@@ -906,7 +906,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                links[i].label = e.target.value;
                                setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
                             }}
-                            className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-3 text-[10px] font-black uppercase tracking-widest text-white italic focus:border-[#1d9bf0]/30 outline-none"
+                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-white focus:border-accent/30 outline-none"
                             placeholder={t('linkNamePlaceholder')}
                           />
                           <input 
@@ -916,10 +916,10 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                links[i].url = e.target.value;
                                setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
                             }}
-                            className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm px-4 py-3 text-[10px] font-black uppercase tracking-widest text-[#818384] focus:text-white transition-all outline-none"
+                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-muted-foreground focus:text-foreground transition-all outline-none"
                             placeholder="https://..."
                           />
-                          <button onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: prev.immigrationFeatures.embassyLinks.filter((_, idx) => idx !== i) } }))} className="text-[10px] font-black uppercase text-[#1d9bf0]/60 hover:text-[#1d9bf0] italic tracking-widest">{t('delete')}</button>
+                          <button onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: prev.immigrationFeatures.embassyLinks.filter((_, idx) => idx !== i) } }))} className="text-[10px] font-semibold text-accent/60 hover:text-accent">{t('delete')}</button>
                        </div>
                      ))}
                   </div>
@@ -929,17 +929,17 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         </div>
 
         {/* Footer */}
-        <div className="p-8 border-t border-[#343536] flex gap-6 bg-[#1a1a1b]">
+        <div className="p-8 border-t border-border flex gap-6 bg-surface">
           <button 
             onClick={onClose}
-            className="flex-1 py-5 text-[10px] font-black uppercase tracking-widest text-[#818384] hover:bg-[#272729] rounded-sm transition-all border border-transparent hover:border-[#343536] italic"
+            className="flex-1 py-5 text-[10px] font-semibold text-muted-foreground hover:bg-surface-2 rounded-sm transition-all border border-transparent hover:border-border"
           >
             {t('exitWithoutSaving')}
           </button>
           <button 
             onClick={() => onSave(data)}
             disabled={isSaving}
-            className="flex-[2] py-5 bg-milk text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95 italic"
+            className="flex-[2] py-5 bg-milk text-slate-900 text-[10px] font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95"
           >
             {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
             {t('publishServiceMenu')}

@@ -365,33 +365,33 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   };
 
   return (
-    <div className="bg-[#030303]">
+    <div className="bg-background">
       {/* Grid of Posts */}
       {isLoading ? (
         <TurismoGridSkeleton />
       ) : isError ? (
         <div className="text-center py-20 px-4">
-          <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic">{t('errorLoadingTourismPosts')}</p>
+          <p className="text-muted-foreground text-[10px] font-semibold">{t('errorLoadingTourismPosts')}</p>
           <button 
             onClick={() => queryClient.invalidateQueries({ queryKey: ['turismo-posts'] })}
-            className="mt-4 px-4 py-2 bg-[#1a1a1b] border border-[#343536] text-[#1d9bf0] text-[10px] font-black uppercase tracking-widest italic rounded-sm hover:bg-[#272729] transition-colors"
+            className="mt-4 px-4 py-2 bg-surface border border-border text-accent text-[10px] font-semibold rounded-sm hover:bg-surface-2 transition-colors"
           >
             {t('tryAgain')}
           </button>
         </div>
       ) : posts.length === 0 ? (
         <div className="text-center py-40">
-          <div className="w-16 h-16 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center mx-auto mb-6 text-[#1d9bf0]">
+          <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-6 text-accent">
             <Camera size={24} />
           </div>
-          <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85">{t('noPostsYet')}</p>
+          <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('noPostsYet')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4 bg-transparent p-4">
           {posts.map((post: any) => (
             <div 
               key={post.id} 
-              className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-[#1a1a1b] border border-[#343536] hover:border-[#1d9bf0]/30 rounded-sm transition-all shadow-md"
+              className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-surface border border-border hover:border-accent/30 rounded-sm transition-all shadow-md"
               onClick={() => handlePostSelect(post)}
             >
               <img 
@@ -404,7 +404,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               {currentUserId === post.user_id && (
                 <button 
                   onClick={(e) => handleDelete(post.id, e)}
-                  className="absolute top-2 right-2 p-1.5 bg-[#1a1a1b]/90 text-[#1d9bf0] rounded-sm border border-[#343536] opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                  className="absolute top-2 right-2 p-1.5 bg-surface/90 text-accent rounded-sm border border-border opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -417,7 +417,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
       {/* Load More Trigger */}
       <div ref={loadMoreRef} className="h-20 flex items-center justify-center">
         {isFetchingNextPage && (
-          <Loader2 className="animate-spin text-[#1d9bf0]" size={20} />
+          <Loader2 className="animate-spin text-accent" size={20} />
         )}
       </div>
 
@@ -430,7 +430,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-0 md:p-4"
           >
-            <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-[#030303] md:rounded-sm shadow-2xl border border-[#343536]">
+            <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-background md:rounded-sm shadow-2xl border border-border">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
@@ -464,9 +464,9 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 }}
               >
                 {posts.map((post: any) => (
-                  <div key={post.id} className="h-full w-full snap-start relative bg-[#030303]">
+                  <div key={post.id} className="h-full w-full snap-start relative bg-background">
                     {/* Media */}
-                    <div className="w-full h-full flex items-center justify-center bg-[#030303]">
+                    <div className="w-full h-full flex items-center justify-center bg-background">
                       <img 
                         src={post.media_url} 
                         alt="" 
@@ -527,7 +527,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                             }, 1500);
                             reactionMutation.mutate(post.id);
                           }}
-                          className="w-11 h-11 bg-[#1a1a1b]/95 border border-[#343536]/80 hover:bg-[#272729] rounded-sm flex items-center justify-center transition-all active:scale-95 group shadow-lg"
+                          className="w-11 h-11 bg-surface/95 border border-border/80 hover:bg-surface-2 rounded-sm flex items-center justify-center transition-all active:scale-95 group shadow-lg"
                         >
                           <span className="text-lg group-hover:scale-110 transition-transform">❤️</span>
                         </button>
@@ -535,7 +535,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                         {currentUserId === post.user_id && (
                           <button 
                             onClick={(e) => handleDelete(post.id, e)}
-                            className="w-11 h-11 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 text-[#1d9bf0] border border-[#1d9bf0]/20 rounded-sm flex items-center justify-center transition-all active:scale-95 shadow-lg"
+                            className="w-11 h-11 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm flex items-center justify-center transition-all active:scale-95 shadow-lg"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -544,32 +544,32 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
                       {/* Header Info (Per Slide) */}
                       <div className="absolute top-6 left-6 pointer-events-auto">
-                        <div className="flex items-center gap-3 bg-[#1a1a1b]/95 border border-[#343536] px-4 py-2 rounded-sm shadow-xl">
-                          <div className="w-8 h-8 rounded-sm overflow-hidden border border-[#343536]">
+                        <div className="flex items-center gap-3 bg-surface/95 border border-border px-4 py-2 rounded-sm shadow-xl">
+                          <div className="w-8 h-8 rounded-sm overflow-hidden border border-border">
                             <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
                           </div>
                           <div>
-                            <p className="text-[9px] font-black text-white uppercase tracking-widest italic">{post.full_name || t('anonymous')}</p>
-                            <p className="text-[8px] text-[#1d9bf0] font-black uppercase tracking-widest italic">{t('recommended')}</p>
+                            <p className="text-[9px] font-semibold text-white">{post.full_name || t('anonymous')}</p>
+                            <p className="text-[8px] text-accent font-semibold">{t('recommended')}</p>
                           </div>
                         </div>
                       </div>
 
                       {/* Footer Info */}
-                      <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-[#030303]/90 border-t border-[#343536]/40 pointer-events-auto">
+                      <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-background/90 border-t border-border/40 pointer-events-auto">
                         <div className="flex items-center gap-4 mb-3 text-white">
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-[#1a1a1b]/95 border border-[#343536] rounded-sm text-[9px] font-black uppercase tracking-widest italic">
+                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-[9px] font-semibold">
                             <span className="text-xs">❤️</span>
                             <span>{post.reactions_count || 0}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-[#1a1a1b]/95 border border-[#343536] rounded-sm text-[9px] font-black uppercase tracking-widest italic">
-                             <Globe size={11} className="text-[#1d9bf0]" />
+                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-[9px] font-semibold">
+                             <Globe size={11} className="text-accent" />
                              <span>{post.views_count || 0} {t('views') || 'views'}</span>
                           </div>
                         </div>
 
                         {post.description && (
-                          <p className="text-white text-xs leading-relaxed font-semibold italic bg-black/40 p-2.5 rounded-sm border border-[#343536]/40 select-text max-h-[120px] overflow-y-auto custom-scrollbar">
+                          <p className="text-white text-xs leading-relaxed font-semibold bg-black/40 p-2.5 rounded-sm border border-border/40 select-text max-h-[120px] overflow-y-auto custom-scrollbar">
                             {post.description}
                           </p>
                         )}
@@ -585,7 +585,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   setSelectedPost(null);
                   setSearchParams({}, { replace: true });
                 }} 
-                className="absolute top-6 right-6 p-3 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors z-20"
+                className="absolute top-6 right-6 p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors z-20"
               >
                 <X size={14} />
               </button>
@@ -615,47 +615,47 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-[#1a1a1b] border border-[#343536] w-full max-w-md rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
+              className="bg-surface border border-border w-full max-w-md rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
             >
-              <div className="p-5 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
+              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <button 
                   onClick={() => {
                     if (onClosePosting) onClosePosting();
                     else setIsPostingInternal(false);
                     setNewMedia(null);
                   }} 
-                  className="px-3.5 py-2 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[10px] font-black uppercase tracking-widest italic text-[#818384] hover:text-white transition-colors"
+                  className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {t('cancel')}
                 </button>
-                <h3 className="text-sm font-black tracking-widest uppercase italic text-white">{t('postOnTurismo')}</h3>
+                <h3 className="text-sm font-semibold text-white">{t('postOnTurismo')}</h3>
                 <button 
                   onClick={handlePost}
                   disabled={!newMedia || uploadMutation.isPending}
-                  className="px-3.5 py-2 bg-[#1d9bf0] border border-[#1d9bf0]/20 rounded-sm text-[10px] font-black uppercase tracking-widest italic text-black hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-[10px] font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
                 >
                   {uploadMutation.isPending ? <Loader2 size={11} className="animate-spin text-white" /> : t('postNow')}
                 </button>
               </div>
               
-              <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-[#030303] text-white">
+              <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-white">
                 {newMedia ? (
                   <div className="space-y-4">
-                    <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative shadow-2xl border border-[#343536]">
+                    <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative shadow-2xl border border-border">
                       <img src={newMedia} alt="Preview" className="w-full h-full object-cover" />
                       <button 
                         onClick={() => setNewMedia(null)}
-                        className="absolute top-3 right-3 p-2 bg-[#1a1a1b]/80 border border-[#343536] backdrop-blur-md rounded-sm text-[#818384] hover:text-white transition-colors"
+                        className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                       >
                         <X size={14} />
                       </button>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-[#818384] italic ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
                       <textarea 
                         placeholder={t('whereIsThisPlace')}
-                        className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-3.5 text-xs text-white placeholder-[#818384]/50 outline-[#1d9bf0]/50 focus:border-[#1d9bf0]/50 focus:ring-0 transition-all font-black uppercase tracking-widest italic min-h-[100px] resize-none"
+                        className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-white placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none"
                         value={newDescription}
                         onChange={(e) => setNewDescription(e.target.value)}
                       />
@@ -663,14 +663,14 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center p-6 py-10 gap-6 text-center">
-                    <div className="w-16 h-16 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0]">
+                    <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                       <Camera size={24} />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black uppercase tracking-widest italic text-white mb-2">{t('shareYourMoment')}</h4>
-                      <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85">{t('photoVisible48h')}</p>
+                      <h4 className="text-sm font-semibold text-white mb-2">{t('shareYourMoment')}</h4>
+                      <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
                     </div>
-                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-[#1d9bf0] border border-[#1d9bf0]/20 text-black rounded-sm hover:opacity-90 transition-all cursor-pointer text-[10px] font-black uppercase tracking-widest italic shadow-lg shadow-md active:scale-95">
+                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-[10px] font-semibold shadow-lg shadow-md active:scale-95">
                       <Plus size={12} />
                       <span>{t('selectPhoto')}</span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
@@ -696,22 +696,22 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 max-w-xs w-full text-left shadow-2xl"
+              className="bg-surface border border-border rounded-sm p-6 max-w-xs w-full text-left shadow-2xl"
             >
               <div className={cn(
                 "w-12 h-12 rounded-sm mb-4 flex items-center justify-center border",
-                customAlert.type === 'error' ? "bg-[#1d9bf0]/10 border-[#1d9bf0]/20 text-[#1d9bf0]" : 
-                customAlert.type === 'confirm' ? "bg-amber-500/10 border-amber-500/20 text-amber-500" : "bg-[#1d9bf0]/10 border-[#1d9bf0]/20 text-[#1d9bf0]"
+                customAlert.type === 'error' ? "bg-accent/10 border-accent/20 text-accent" : 
+                customAlert.type === 'confirm' ? "bg-amber-500/10 border-amber-500/20 text-amber-500" : "bg-accent/10 border-accent/20 text-accent"
               )}>
                 {customAlert.type === 'error' ? <X size={20} /> : 
                  customAlert.type === 'confirm' ? <Trash2 size={20} /> : <User size={20} />}
               </div>
               
-              <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-2">
+              <h3 className="text-sm font-semibold text-white mb-2">
                 {customAlert.type === 'error' ? t('error') : 
                  customAlert.type === 'confirm' ? t('confirm') : t('warning')}
               </h3>
-              <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85 leading-relaxed mb-6">
+              <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed mb-6">
                 {customAlert.message}
               </p>
               
@@ -719,7 +719,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 {customAlert.type === 'confirm' && (
                   <button
                     onClick={() => setCustomAlert(null)}
-                    className="flex-1 px-4 py-3 rounded-sm bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] text-white text-[10px] font-black uppercase tracking-widest italic transition-colors"
+                    className="flex-1 px-4 py-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-white text-[10px] font-semibold transition-colors"
                   >
                     {t('cancel')}
                   </button>
@@ -733,9 +733,9 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                     }
                   }}
                   className={cn(
-                    "flex-1 px-4 py-3 rounded-sm text-[10px] font-black uppercase tracking-widest italic transition-all border",
-                    customAlert.type === 'error' ? "bg-[#1d9bf0] border-red-600/20 text-black hover:bg-red-700" :
-                    customAlert.type === 'confirm' ? "bg-[#1d9bf0] border-red-600/20 text-black hover:bg-red-700" : "bg-[#1d9bf0] border-[#1d9bf0]/20 text-black hover:opacity-90"
+                    "flex-1 px-4 py-3 rounded-sm text-[10px] font-semibold transition-all border",
+                    customAlert.type === 'error' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" :
+                    customAlert.type === 'confirm' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" : "bg-accent border-accent/20 text-accent-foreground hover:opacity-90"
                   )}
                 >
                   {customAlert.type === 'confirm' ? t('delete') : t('understood')}

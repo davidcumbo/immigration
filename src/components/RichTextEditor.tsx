@@ -46,12 +46,12 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1 p-1 bg-[#18191a] border-b border-white/10 rounded-t-lg">
+    <div className="flex flex-wrap items-center gap-1 p-1 bg-surface border-b border-white/10 rounded-t-lg">
       <button
         onClick={() => editor.chain().focus().toggleBold().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('bold') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('bold') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bold')}
       >
@@ -61,7 +61,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleItalic().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('italic') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('italic') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('italic')}
       >
@@ -74,7 +74,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('bulletList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('bulletList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bulletList')}
       >
@@ -84,7 +84,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('orderedList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('orderedList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('orderedList')}
       >
@@ -97,7 +97,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleSubscript().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('subscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('subscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('subscript')}
       >
@@ -108,7 +108,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleSuperscript().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('superscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+          editor.isActive('superscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('superscript')}
       >
@@ -122,7 +122,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
           onClick={() => setShowTableConfig(!showTableConfig)}
           className={cn(
             "p-1.5 rounded transition-colors",
-            showTableConfig ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-white/5"
+            showTableConfig ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
           )}
           title={t('insertTable')}
         >
@@ -130,10 +130,10 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </button>
 
         {showTableConfig && (
-          <div className="absolute top-full right-0 mt-2 p-3 bg-[#242526] border border-white/10 rounded-lg shadow-xl z-50 w-48">
+          <div className="absolute top-full right-0 mt-2 p-3 bg-surface-2 border border-white/10 rounded-lg shadow-xl z-50 w-48">
             <div className="space-y-3">
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">{t('columns')} (2-4)</label>
+                <label className="text-[10px] font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
                 <input 
                    type="range" min="2" max="4" value={tableCols} 
                   onChange={(e) => setTableCols(parseInt(e.target.value))}
@@ -142,7 +142,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                 <div className="text-center text-xs text-white">{tableCols}</div>
               </div>
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">{t('rows')} (2-20)</label>
+                <label className="text-[10px] font-bold text-muted-foreground block mb-1">{t('rows')} (2-20)</label>
                 <input 
                   type="range" min="2" max="20" value={tableRows} 
                   onChange={(e) => setTableRows(parseInt(e.target.value))}
@@ -163,7 +163,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
 
       <button
         onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-        className="p-1.5 rounded hover:bg-white/5 text-muted-foreground transition-colors"
+        className="p-1.5 rounded hover:bg-foreground/5 text-muted-foreground transition-colors"
         title={t('clearFormatting')}
       >
         <X size={16} />
@@ -198,7 +198,7 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
     },
     editorProps: {
       attributes: {
-        class: 'prose prose-sm prose-invert max-w-none focus:outline-none min-h-[150px] px-4 py-3',
+        class: 'prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[150px] px-4 py-3',
       },
     },
   });
@@ -222,7 +222,7 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-[#1d9bf0] text-black p-1.5 rounded-full shadow-lg hover:bg-red-700 transition-colors"
+          className="bg-accent text-accent-foreground p-1.5 rounded-full shadow-lg hover:bg-red-700 transition-colors"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />

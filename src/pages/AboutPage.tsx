@@ -122,29 +122,29 @@ export function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-[#d7dadc] selection:bg-[#1d9bf0]/30 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background text-foreground selection:bg-accent/30 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-10">
         
         {/* Navigation Bar */}
-        <div className="flex items-center justify-between border-b border-[#343536] pb-6">
+        <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#272729] hover:bg-[#343536] border border-[#343536] rounded-sm text-white font-black text-[10px] uppercase tracking-widest italic transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-white font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
           </button>
 
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-[#343536]">
+            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-black tracking-widest text-white uppercase italic">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-white">IMMIGRATION7</span>
           </Link>
         </div>
 
         {/* Hero Section Banner */}
-        <section className="relative rounded-sm overflow-hidden border border-[#343536] bg-[#1a1a1b] p-6 sm:p-12 shadow-xl">
+        <section className="relative rounded-sm overflow-hidden border border-border bg-surface p-6 sm:p-12 shadow-xl">
           <div 
             className="absolute inset-0 z-0 opacity-15 grayscale pointer-events-none"
             style={{ 
@@ -153,20 +153,20 @@ export function AboutPage() {
               backgroundPosition: 'center',
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#1a1a1b] via-[#1a1a1b]/95 to-transparent z-0" />
+          <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/95 to-transparent z-0" />
           
           <div className="relative z-10 max-w-3xl space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest italic">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold">
               <Globe size={13} /> 
               <span>{isPt ? 'Sobre a IMMIGRATION7' : isFr ? 'À Propos d\'IMMIGRATION7' : 'About IMMIGRATION7'}</span>
             </div>
             
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white uppercase italic leading-tight">
+            <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-white leading-tight">
               {isPt ? 'Transformando a ' : isFr ? 'Transformer la ' : 'Transforming '}
-              <span className="text-[#1d9bf0]">{isPt ? 'Mobilidade Humana Global' : isFr ? 'Mobilité Mondiale' : 'Global Mobility'}</span>
+              <span className="text-accent">{isPt ? 'Mobilidade Humana Global' : isFr ? 'Mobilité Mondiale' : 'Global Mobility'}</span>
             </h1>
 
-            <p className="text-xs sm:text-sm text-[#818384] leading-relaxed font-bold uppercase tracking-wider italic">
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-bold">
               {isPt 
                 ? 'A IMMIGRATION7 é o ecossistema tecnológico definitivo concebido para simplificar, orientar e unir pessoas durante todo o seu processo de transição internacional, desde os primeiros passos legais até à plena integração no novo destino.'
                 : isFr 
@@ -175,16 +175,16 @@ export function AboutPage() {
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white italic bg-[#272729] px-3.5 py-2 rounded-sm border border-[#343536]">
-                <CheckCircle2 size={14} className="text-[#1d9bf0]" />
+              <div className="flex items-center gap-2 text-[10px] font-semibold text-white bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+                <CheckCircle2 size={14} className="text-accent" />
                 <span>{isPt ? 'Plataforma Verificada' : 'Verified Platform'}</span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white italic bg-[#272729] px-3.5 py-2 rounded-sm border border-[#343536]">
-                <Lock size={14} className="text-[#1d9bf0]" />
+              <div className="flex items-center gap-2 text-[10px] font-semibold text-white bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+                <Lock size={14} className="text-accent" />
                 <span>{isPt ? 'Segurança & Privacidade' : 'Security & Privacy'}</span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-white italic bg-[#272729] px-3.5 py-2 rounded-sm border border-[#343536]">
-                <Sparkles size={14} className="text-[#1d9bf0]" />
+              <div className="flex items-center gap-2 text-[10px] font-semibold text-white bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+                <Sparkles size={14} className="text-accent" />
                 <span>{isPt ? 'Rede Global' : 'Global Network'}</span>
               </div>
             </div>
@@ -192,40 +192,40 @@ export function AboutPage() {
         </section>
 
         {/* Founder Section */}
-        <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 sm:p-10 shadow-lg">
+        <section className="bg-surface border border-border rounded-sm p-6 sm:p-10 shadow-lg">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             
             <div className="md:col-span-5 relative">
-              <div className="aspect-[4/5] rounded-sm overflow-hidden border border-[#343536] shadow-xl relative bg-[#0a0a0b]">
+              <div className="aspect-[4/5] rounded-sm overflow-hidden border border-border shadow-xl relative bg-background">
                 <img 
                   src="/regenerated_image_1777540600373.png" 
                   alt="David Cumbo (D.C)"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4 p-3.5 bg-[#1a1a1b] border border-[#343536] rounded-sm">
-                  <p className="text-[#1d9bf0] font-black uppercase tracking-widest text-[9px] italic mb-0.5">Founder & CEO</p>
-                  <h3 className="text-lg font-black text-white uppercase italic">David Cumbo</h3>
-                  <p className="text-[#818384] text-[10px] font-bold uppercase tracking-wider italic">
-                    {isPt ? 'Conhecido globalmente como' : 'Known globally as'} <span className="font-black text-white">D.C</span>
+                <div className="absolute bottom-4 left-4 right-4 p-3.5 bg-surface border border-border rounded-sm">
+                  <p className="text-accent font-semibold text-[9px] mb-0.5">Founder & CEO</p>
+                  <h3 className="text-lg font-semibold text-white">David Cumbo</h3>
+                  <p className="text-muted-foreground text-[10px] font-bold">
+                    {isPt ? 'Conhecido globalmente como' : 'Known globally as'} <span className="font-semibold text-white">D.C</span>
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="md:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">
+              <div className="inline-flex items-center gap-2 text-[10px] font-semibold text-accent">
                 <Heart size={14} />
                 <span>{isPt ? 'Visão do Fundador' : isFr ? 'Vision du Fondateur' : 'Founder Vision'}</span>
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-black text-white tracking-widest uppercase italic">
+              <h2 className="text-xl sm:text-2xl font-semibold text-white">
                 {isPt ? 'Humanizando a Burocracia Internacional' : isFr ? 'Humaniser la Bureaucratie' : 'Humanizing Relocation'}
               </h2>
 
-              <div className="w-12 h-0.5 bg-[#1d9bf0]" />
+              <div className="w-12 h-0.5 bg-accent" />
 
-              <blockquote className="text-xs sm:text-sm text-white italic bg-[#272729] p-4 rounded-sm border-l-2 border-[#1d9bf0] font-medium leading-relaxed">
+              <blockquote className="text-xs sm:text-sm text-white bg-surface-2 p-4 rounded-sm border-l-2 border-accent font-medium leading-relaxed">
                 "{isPt 
                   ? 'A IMMIGRATION7 nasceu do propósito de garantir que nenhum imigrante enfrente os desafios da expatriação sem apoio, clareza e dignidade. Criamos uma bússola segura para conectar pessoas a novas oportunidades.'
                   : isFr 
@@ -233,7 +233,7 @@ export function AboutPage() {
                     : 'IMMIGRATION7 was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
               </blockquote>
 
-              <p className="text-[11px] text-[#818384] font-bold uppercase tracking-wider italic leading-relaxed">
+              <p className="text-[11px] text-muted-foreground font-bold leading-relaxed">
                 {isPt
                   ? 'David Cumbo, carinhosamente apelidado por sua comunidade como D.C, idealizou a plataforma para transformar um processo tradicionalmente burocrático e fragmentado num ambiente digital seguro, ágil e centrado nas pessoas.'
                   : 'David Cumbo (D.C) envisioned the platform to transform a fragmented and bureaucratic procedure into a secure, streamlined, and community-driven digital space.'}
@@ -245,42 +245,42 @@ export function AboutPage() {
 
         {/* Mission, Vision, Solution */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
-            <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0]">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+            <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Target size={20} />
             </div>
-            <h3 className="text-sm font-black text-white uppercase tracking-widest italic">
+            <h3 className="text-sm font-semibold text-white">
               {isPt ? 'Nossa Missão' : isFr ? 'Notre Mission' : 'Our Mission'}
             </h3>
-            <p className="text-xs text-[#818384] leading-relaxed font-medium">
+            <p className="text-xs text-muted-foreground leading-relaxed font-medium">
               {isPt
                 ? 'Simplificar e proteger cada etapa da mobilidade internacional através de tecnologia transparente, ligação a especialistas credenciados e apoio comunitário contínuo.'
                 : 'To simplify and safeguard every stage of international migration through transparent technology, verified specialists, and non-stop community support.'}
             </p>
           </div>
 
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
-            <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0]">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+            <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Eye size={20} />
             </div>
-            <h3 className="text-sm font-black text-white uppercase tracking-widest italic">
+            <h3 className="text-sm font-semibold text-white">
               {isPt ? 'Nossa Visão' : isFr ? 'Notre Vision' : 'Our Vision'}
             </h3>
-            <p className="text-xs text-[#818384] leading-relaxed font-medium">
+            <p className="text-xs text-muted-foreground leading-relaxed font-medium">
               {isPt
                 ? 'Ser o ponto de partida indispensável e a comunidade global mais confiável para qualquer pessoa que planeie viver, trabalhar ou estudar no estrangeiro.'
                 : 'To be the trusted global starting point and premier network for anyone planning to live, work, or study abroad.'}
             </p>
           </div>
 
-          <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
-            <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center text-[#1d9bf0]">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+            <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Compass size={20} />
             </div>
-            <h3 className="text-sm font-black text-white uppercase tracking-widest italic">
+            <h3 className="text-sm font-semibold text-white">
               {isPt ? 'Solução Integrada' : isFr ? 'Solution Intégrée' : 'Integrated Solution'}
             </h3>
-            <p className="text-xs text-[#818384] leading-relaxed font-medium">
+            <p className="text-xs text-muted-foreground leading-relaxed font-medium">
               {isPt
                 ? 'Oferecemos um ecossistema completo que unifica preparação de vistos, habitação, oportunidades de trabalho, rede social e agendamentos de assessoria.'
                 : 'An all-in-one platform unifying visa preparation, housing, job opportunities, peer groups, and verified legal consultations.'}
@@ -291,40 +291,40 @@ export function AboutPage() {
         {/* Ecosystem Pillars */}
         <section className="space-y-5">
           <div className="text-center space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic">
+            <span className="text-[10px] font-semibold text-accent">
               {isPt ? 'Ecossistema IMMIGRATION7' : 'IMMIGRATION7 Platform Ecosystem'}
             </span>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-widest uppercase italic">
+            <h2 className="text-xl sm:text-2xl font-semibold text-white">
               {isPt ? 'Serviços & Recursos Globais' : 'Global Services & Resources'}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {pillars.map((item, idx) => (
-              <div key={idx} className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-5 space-y-2 hover:border-white/20 transition-all">
-                <item.icon size={22} className="text-[#1d9bf0]" />
-                <h4 className="text-xs font-black text-white uppercase tracking-wider italic">{item.title}</h4>
-                <p className="text-[11px] text-[#818384] leading-relaxed font-medium">{item.desc}</p>
+              <div key={idx} className="bg-surface border border-border rounded-sm p-5 space-y-2 hover:border-white/20 transition-all">
+                <item.icon size={22} className="text-accent" />
+                <h4 className="text-xs font-semibold text-white">{item.title}</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{item.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* Corporate Values */}
-        <section className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 sm:p-8 space-y-6">
+        <section className="bg-surface border border-border rounded-sm p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-1">
-            <h2 className="text-lg sm:text-xl font-black text-white tracking-widest uppercase italic">
+            <h2 className="text-lg sm:text-xl font-semibold text-white">
               {isPt ? 'Nossos Valores Fundamentais' : 'Core Organizational Values'}
             </h2>
-            <div className="w-12 h-0.5 bg-[#1d9bf0] mx-auto" />
+            <div className="w-12 h-0.5 bg-accent mx-auto" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {values.map((v, i) => (
-              <div key={i} className="bg-[#272729] p-4 rounded-sm border border-[#343536] space-y-2">
-                <v.icon size={20} className="text-[#1d9bf0]" />
-                <h4 className="text-xs font-black text-white uppercase tracking-wider italic">{v.title}</h4>
-                <p className="text-[11px] text-[#818384] leading-relaxed font-medium">{v.desc}</p>
+              <div key={i} className="bg-surface-2 p-4 rounded-sm border border-border space-y-2">
+                <v.icon size={20} className="text-accent" />
+                <h4 className="text-xs font-semibold text-white">{v.title}</h4>
+                <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{v.desc}</p>
               </div>
             ))}
           </div>
@@ -333,21 +333,21 @@ export function AboutPage() {
         {/* Timeline Trajectory */}
         <section className="space-y-6">
           <div className="text-center space-y-1">
-            <h2 className="text-lg sm:text-xl font-black text-white tracking-widest uppercase italic">
+            <h2 className="text-lg sm:text-xl font-semibold text-white">
               {isPt ? 'Nossa Trajetória' : 'Our Milestone History'}
             </h2>
-            <div className="w-12 h-0.5 bg-[#1d9bf0] mx-auto" />
+            <div className="w-12 h-0.5 bg-accent mx-auto" />
           </div>
 
           <div className="max-w-3xl mx-auto space-y-4">
             {milestones.map((m, i) => (
-              <div key={i} className="flex gap-4 items-center bg-[#1a1a1b] border border-[#343536] p-4 rounded-sm">
-                <div className="px-3 py-1.5 bg-[#1d9bf0] text-black font-black text-[10px] uppercase tracking-widest rounded-sm shrink-0 italic">
+              <div key={i} className="flex gap-4 items-center bg-surface border border-border p-4 rounded-sm">
+                <div className="px-3 py-1.5 bg-accent text-accent-foreground font-semibold text-[10px] rounded-sm shrink-0">
                   {m.year}
                 </div>
                 <div className="space-y-0.5">
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider italic">{m.title}</h4>
-                  <p className="text-[11px] text-[#818384] leading-relaxed font-medium">{m.event}</p>
+                  <h4 className="text-xs font-semibold text-white">{m.title}</h4>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{m.event}</p>
                 </div>
               </div>
             ))}
@@ -355,22 +355,22 @@ export function AboutPage() {
         </section>
 
         {/* Footer Navigation & Legal Links */}
-        <section className="border-t border-[#343536] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-black uppercase tracking-widest text-[#818384] italic">
+        <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-semibold text-muted-foreground">
           <div>
             © {new Date().getFullYear()} IMMIGRATION7, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-white">
-            <Link to="/terms" className="hover:text-[#1d9bf0] transition-colors">
+            <Link to="/terms" className="hover:text-accent transition-colors">
               {isPt ? 'Termos de Serviço' : 'Terms of Service'}
             </Link>
-            <Link to="/privacy" className="hover:text-[#1d9bf0] transition-colors">
+            <Link to="/privacy" className="hover:text-accent transition-colors">
               {isPt ? 'Política de Privacidade' : 'Privacy Policy'}
             </Link>
-            <Link to="/cookies" className="hover:text-[#1d9bf0] transition-colors">
+            <Link to="/cookies" className="hover:text-accent transition-colors">
               {isPt ? 'Política de Cookies' : 'Cookie Policy'}
             </Link>
-            <Link to="/accessibility" className="hover:text-[#1d9bf0] transition-colors">
+            <Link to="/accessibility" className="hover:text-accent transition-colors">
               {isPt ? 'Acessibilidade' : 'Accessibility'}
             </Link>
           </div>

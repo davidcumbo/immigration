@@ -638,6 +638,9 @@ const translations = {
     pt: "Erro ao registar-se como especialista. Por favor, tente novamente.",
     fr: "Erreur lors de l'inscription en tant que spécialiste. Veuillez réessayer."
   },
+  appearance: { en: "Appearance", pt: "Aparência", fr: "Apparence" },
+  darkMode: { en: "Dark", pt: "Escuro", fr: "Sombre" },
+  lightMode: { en: "Light", pt: "Claro", fr: "Clair" },
 };
 
 interface LanguageContextType {

@@ -29,14 +29,14 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-md bg-[#242526] border border-[#3e4042] rounded-2xl overflow-hidden shadow-2xl"
+        className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl overflow-hidden shadow-2xl"
       >
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2 text-amber-500">
             <Lock size={20} />
             <h2 className="text-lg font-bold">{t('loginRequired')}</h2>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full transition-colors">
+          <button onClick={onClose} className="p-2 hover:bg-foreground/5 rounded-full transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -53,14 +53,14 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
                 onClose();
                 navigate('/auth');
               }}
-              className="w-full py-4 bg-[#1d9bf0] text-black font-bold rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 group"
+              className="w-full py-4 bg-accent text-accent-foreground font-bold rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 group"
             >
               {t('goToLogin')}
               <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
             </button>
             <button 
               onClick={onClose}
-              className="w-full py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 transition-all"
+              className="w-full py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-foreground/10 transition-all"
             >
               {t('cancel')}
             </button>

@@ -145,25 +145,25 @@ export default function MyGroups() {
   }, [filteredGroups, pinnedIds]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white pb-20">
+    <div className="min-h-screen bg-background text-white pb-20">
       <div className="max-w-4xl mx-auto px-4 pt-12">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8 border-b border-[#343536] pb-8">
+        <div className="flex items-center justify-between mb-8 border-b border-border pb-8">
           <div className="flex items-center gap-4">
             <Link 
               to="/" 
-              className="p-2 hover:bg-white/5 rounded-sm transition-colors text-slate-400 hover:text-white"
+              className="p-2 hover:bg-foreground/5 rounded-sm transition-colors text-slate-400 hover:text-foreground"
             >
               <ArrowLeft size={24} />
             </Link>
             <div>
-              <h1 className="text-[15px] font-black uppercase tracking-widest flex items-center gap-3 italic text-white">
-                <Users className="text-[#1d9bf0]" size={28} />
+              <h1 className="text-[15px] font-semibold flex items-center gap-3 text-white">
+                <Users className="text-accent" size={28} />
                 {t('myGroups')}
               </h1>
-              <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic mt-2 flex items-center gap-3">
+              <p className="text-muted-foreground text-[10px] font-semibold mt-2 flex items-center gap-3">
                 <span>{groups?.length || 0} {t('groupsJoined')}</span>
-                <span className="text-[#1d9bf0] font-bold">• {pinnedIds.length}/4 FIXADOS</span>
+                <span className="text-accent font-bold">• {pinnedIds.length}/4 FIXADOS</span>
               </p>
             </div>
           </div>
@@ -176,7 +176,7 @@ export default function MyGroups() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mb-6 p-4 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/30 text-[#1d9bf0] text-xs font-black uppercase tracking-widest flex items-center justify-between italic"
+              className="mb-6 p-4 rounded-sm bg-accent/10 border border-accent/30 text-accent text-xs font-semibold flex items-center justify-between"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle size={18} />
@@ -194,11 +194,11 @@ export default function MyGroups() {
 
         {/* Search Bar */}
         <div className="relative mb-8 max-w-md">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]" size={20} />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
           <input 
             type="text"
             placeholder={t('searchGroups') || "Search your groups..."}
-            className="w-full bg-[#272729] border border-[#343536] rounded-sm py-4 pl-12 pr-4 text-white text-[10px] uppercase font-black tracking-widest italic outline-none focus:border-[#1d9bf0]/50 transition-all placeholder-gray-500"
+            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-white text-[10px] font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -212,19 +212,19 @@ export default function MyGroups() {
             ))}
           </div>
         ) : error ? (
-          <div className="text-center py-20 bg-[#1d9bf0]/5 rounded-sm border border-[#343536]">
-            <p className="text-[#1d9bf0] font-black text-xs uppercase tracking-widest italic">Erro ao carregar seus grupos.</p>
+          <div className="text-center py-20 bg-accent/5 rounded-sm border border-border">
+            <p className="text-accent font-semibold text-xs">Erro ao carregar seus grupos.</p>
           </div>
         ) : sortedGroups.length === 0 ? (
-          <div className="text-center py-20 bg-[#272729] rounded-sm border border-[#343536]">
+          <div className="text-center py-20 bg-surface-2 rounded-sm border border-border">
             <Users className="mx-auto text-slate-600 mb-4" size={48} />
-            <p className="text-slate-400 font-black text-xs uppercase tracking-widest italic">
+            <p className="text-slate-400 font-semibold text-xs">
               {searchQuery ? t('noGroupsFound') : t('noGroupsJoined')}
             </p>
             {!searchQuery && (
               <Link 
                 to="/community" 
-                className="mt-6 inline-block px-8 py-3 bg-[#1d9bf0] text-black rounded-sm text-[10px] font-black uppercase tracking-widest hover:bg-[#1a8cd8] transition-colors italic"
+                className="mt-6 inline-block px-8 py-3 bg-accent text-accent-foreground rounded-sm text-[10px] font-semibold hover:bg-accent-hover transition-colors"
               >
                 {t('exploreCommunities')}
               </Link>
@@ -246,29 +246,29 @@ export default function MyGroups() {
                     to={`/chat-group/${group.id}`}
                     state={{ name: group.name }}
                     className={cn(
-                      "block p-6 bg-[#1a1a1b] border rounded-sm transition-all group relative overflow-hidden",
+                      "block p-6 bg-surface border rounded-sm transition-all group relative overflow-hidden",
                       isPinned 
-                        ? "border-[#1d9bf0]/60 bg-[#1d9bf0]/5 hover:bg-[#1d9bf0]/10 shadow-lg shadow-[#1d9bf0]/5" 
-                        : "border-[#343536] hover:border-[#1d9bf0]/30 hover:bg-[#272729]"
+                        ? "border-accent/60 bg-accent/5 hover:bg-accent/10 shadow-lg shadow-accent/5" 
+                        : "border-border hover:border-accent/30 hover:bg-surface-2"
                     )}
                   >
                     {isPinned && (
-                      <div className="absolute top-2 left-2 bg-[#1d9bf0] text-black text-[8px] font-black uppercase px-2 py-0.5 rounded-sm flex items-center gap-1 italic z-10">
+                      <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-[8px] font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
                         <Pin size={10} className="fill-black" />
                         <span>Fixado</span>
                       </div>
                     )}
 
                     <div className="flex items-center gap-4 relative z-10 mt-2">
-                      <div className="w-14 h-14 rounded-sm bg-[#272729] border border-[#343536] flex items-center justify-center text-2xl shadow-sm shrink-0 group-hover:scale-105 transition-transform duration-500">
+                      <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shadow-sm shrink-0 group-hover:scale-105 transition-transform duration-500">
                         {group.flag || '🌍'}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-md font-black text-white group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest italic truncate">
+                        <h3 className="text-md font-semibold text-white group-hover:text-accent transition-colors truncate">
                           {group.name}
                         </h3>
-                        <div className="text-[#818384] text-[9px] font-black uppercase tracking-widest opacity-80 italic mt-1 flex items-center gap-1.5">
-                          <MessageSquare size={12} className="text-[#1d9bf0]" />
+                        <div className="text-muted-foreground text-[9px] font-semibold opacity-80 mt-1 flex items-center gap-1.5">
+                          <MessageSquare size={12} className="text-accent" />
                           <span>Clique para conversar</span>
                         </div>
                       </div>
@@ -280,8 +280,8 @@ export default function MyGroups() {
                         className={cn(
                           "p-2.5 rounded-sm border transition-all z-20 shrink-0",
                           isPinned 
-                            ? "bg-[#1d9bf0] text-black border-[#1d9bf0] hover:opacity-90" 
-                            : "bg-[#272729] text-slate-400 hover:text-white hover:bg-white/10 border-[#343536]"
+                            ? "bg-accent text-accent-foreground border-accent hover:opacity-90" 
+                            : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
                         )}
                       >
                         <Pin size={16} className={cn(isPinned && "fill-black")} />

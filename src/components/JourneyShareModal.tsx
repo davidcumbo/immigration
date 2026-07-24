@@ -259,7 +259,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       
       // JORNADA INTERATIVA Subtitle
       ctx.fillStyle = '#1d9bf0';
-      ctx.font = 'italic 900 18px sans-serif';
+      ctx.font = '900 18px sans-serif';
       ctx.letterSpacing = '5px';
       ctx.fillText('JORNADA INTERATIVA', 60, startY);
       ctx.letterSpacing = '0px'; // reset
@@ -300,7 +300,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       const objectiveText = journey.objective || journey.description || '';
       if (objectiveText) {
         ctx.fillStyle = '#c8cbcf';
-        ctx.font = 'italic 500 24px sans-serif';
+        ctx.font = '500 24px sans-serif';
         
         const descWords = `"${objectiveText}"`.split(' ');
         let descLine = '';
@@ -423,7 +423,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
       // 5. Draw BRANDING (EDX IMMIGRATION) at the very bottom
       ctx.fillStyle = '#1d9bf0';
-      ctx.font = 'italic 900 20px sans-serif';
+      ctx.font = '900 20px sans-serif';
       ctx.letterSpacing = '6px';
       ctx.fillText('EDX IMMIGRATION', 60, height - 40);
       ctx.letterSpacing = '0px';
@@ -467,17 +467,17 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-4xl bg-[#090a0d] border border-zinc-800/80 rounded-lg overflow-hidden shadow-2xl flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
+        className="relative w-full max-w-4xl bg-background border border-zinc-800/80 rounded-lg overflow-hidden shadow-2xl flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
       >
         {/* LEFT SIDE: Preview Area */}
         <div className="flex-1 bg-[#050506] p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-800/80 overflow-y-auto max-h-[45vh] md:max-h-none select-none">
-          <span className="text-[9px] text-zinc-500 font-black uppercase tracking-widest italic mb-4 self-start">
+          <span className="text-[9px] text-zinc-500 font-semibold mb-4 self-start">
             Visualização Prévia do Cartão
           </span>
 
           {/* Device Mockup with Custom Aspect Ratio Frame */}
           <div 
-            className={`relative bg-[#070708] border border-zinc-800 rounded-md overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col justify-between transition-all duration-300 max-w-full ${
+            className={`relative bg-background border border-zinc-800 rounded-md overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col justify-between transition-all duration-300 max-w-full ${
               activeRatio === '9:16' ? 'aspect-[9/16] h-[340px] md:h-[480px]' :
               activeRatio === '4:5' ? 'aspect-[4/5] h-[340px] md:h-[420px]' :
               'aspect-square h-[300px] md:h-[380px]'
@@ -492,39 +492,39 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#070708] via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
                 
                 {/* Blinking REC Overlay Badge */}
-                <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-[#1d9bf0]/20 backdrop-blur-sm">
-                  <span className="w-1.5 h-1.5 bg-[#1d9bf0] rounded-full animate-pulse" />
-                  <span className="text-[7px] text-[#1d9bf0] font-extrabold tracking-widest uppercase">REC</span>
+                <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm">
+                  <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
+                  <span className="text-[7px] text-accent font-extrabold">REC</span>
                 </div>
               </div>
             ) : (
               <div className="w-full bg-zinc-900 border-b border-zinc-800 flex items-center justify-center shrink-0" style={{ height: '40%' }}>
-                <Globe className="text-[#1d9bf0]/20" size={28} />
+                <Globe className="text-accent/20" size={28} />
               </div>
             )}
 
             {/* Content Container */}
             <div className="p-4 flex flex-col justify-between flex-1 text-left">
               <div className="space-y-2">
-                <span className="text-[7px] text-[#1d9bf0] font-black uppercase tracking-widest italic bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-[#1d9bf0]/20">
+                <span className="text-[7px] text-accent font-semibold bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-accent/20">
                   Jornada Interativa
                 </span>
                 
-                <h4 className="text-xs font-black text-white uppercase tracking-tight line-clamp-2">
+                <h4 className="text-xs font-semibold text-white tracking-tight line-clamp-2">
                   {journey.title}
                 </h4>
 
                 {routeText && (
                   <div className="flex items-center gap-1.5 text-[8px] font-bold text-zinc-300 bg-white/[0.02] border border-white/[0.04] p-1.5 rounded-sm truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1d9bf0] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
                     <span>{routeText.origin}</span>
                     {routeText.destination && (
                       <>
-                        <span className="text-[#1d9bf0]">➔</span>
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#1d9bf0] shrink-0" />
+                        <span className="text-accent">➔</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
                         <span>{routeText.destination}</span>
                       </>
                     )}
@@ -532,7 +532,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 )}
 
                 {journey.objective && (
-                  <p className="text-[9px] text-zinc-400 font-medium italic line-clamp-1 border-l border-zinc-800 pl-1.5">
+                  <p className="text-[9px] text-zinc-400 font-medium line-clamp-1 border-l border-zinc-800 pl-1.5">
                     "{journey.objective}"
                   </p>
                 )}
@@ -541,10 +541,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {/* Bottom Row inside Mockup */}
               <div className="flex justify-between items-end pt-2 border-t border-zinc-900/80 mt-2 shrink-0">
                 <div className="space-y-0.5">
-                  <span className="text-[7px] text-zinc-500 font-bold block uppercase">
+                  <span className="text-[7px] text-zinc-500 font-bold block">
                     Por u/{(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
                   </span>
-                  <span className="text-[7px] text-zinc-400 font-black block uppercase">
+                  <span className="text-[7px] text-zinc-400 font-semibold block">
                     {totalMoments} momentos · {dateRangeText}
                   </span>
                 </div>
@@ -560,39 +560,39 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             </div>
 
             {/* Platform Brand watermark */}
-            <div className="text-[7px] font-black tracking-widest text-[#1d9bf0]/60 italic bg-black/25 px-4 py-1 text-center shrink-0 border-t border-zinc-900">
+            <div className="text-[7px] font-semibold text-accent/60 bg-black/25 px-4 py-1 text-center shrink-0 border-t border-zinc-900">
               EDX IMMIGRATION
             </div>
           </div>
         </div>
 
         {/* RIGHT SIDE: Control & Actions Panel */}
-        <div className="w-full md:w-[380px] p-6 flex flex-col justify-between overflow-y-auto max-h-[45vh] md:max-h-none text-left bg-[#090a0d]">
+        <div className="w-full md:w-[380px] p-6 flex flex-col justify-between overflow-y-auto max-h-[45vh] md:max-h-none text-left bg-background">
           {/* Header */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-[#1d9bf0] font-black uppercase tracking-widest italic bg-[#260e0f] px-2 py-0.5 rounded-sm border border-[#1d9bf0]/30">
+              <span className="text-[10px] text-accent font-semibold bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30">
                 Partilha Ativa
               </span>
               <button
                 onClick={onClose}
-                className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 rounded-md text-zinc-400 hover:text-white transition-all cursor-pointer"
+                className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 rounded-md text-zinc-400 hover:text-foreground transition-all cursor-pointer"
                 title="Fechar"
               >
                 <X size={14} />
               </button>
             </div>
-            <h3 className="text-sm font-black uppercase tracking-widest text-white italic pt-2">
+            <h3 className="text-sm font-semibold text-white pt-2">
               Partilhar Jornada
             </h3>
-            <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider leading-relaxed">
+            <p className="text-[10px] text-zinc-400 font-bold leading-relaxed">
               Compartilhe a sua rota interativa de imigração e turismo com o mundo de forma premium.
             </p>
           </div>
 
           {/* Format selector */}
           <div className="space-y-2.5 pt-4">
-            <span className="text-[9px] text-zinc-500 font-black uppercase tracking-widest italic block">
+            <span className="text-[9px] text-zinc-500 font-semibold block">
               1. Escolher Formato do Cartão
             </span>
             <div className="grid grid-cols-3 gap-2">
@@ -600,10 +600,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 <button
                   key={ratio}
                   onClick={() => setActiveRatio(ratio)}
-                  className={`py-2 text-[9px] font-black uppercase tracking-widest italic rounded-md border text-center transition-all cursor-pointer ${
+                  className={`py-2 text-[9px] font-semibold rounded-md border text-center transition-all cursor-pointer ${
                     activeRatio === ratio
-                      ? 'bg-[#1d9bf0] border-red-600 text-black shadow-md shadow-red-600/10'
-                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700'
+                      ? 'bg-accent border-red-600 text-accent-foreground shadow-md shadow-red-600/10'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-foreground hover:border-zinc-700'
                   }`}
                 >
                   {ratio === '9:16' ? 'Stories (9:16)' :
@@ -615,13 +615,13 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
           {/* Action Button: Exporter */}
           <div className="pt-4 space-y-2">
-            <span className="text-[9px] text-zinc-500 font-black uppercase tracking-widest italic block">
+            <span className="text-[9px] text-zinc-500 font-semibold block">
               2. Gerar Cartão Premium
             </span>
             <button
               onClick={handleDownloadCard}
               disabled={isGenerating}
-              className="w-full py-2.5 bg-[#1d9bf0] hover:bg-[#ef4444] disabled:bg-zinc-800 disabled:text-zinc-500 text-black border border-[#1d9bf0]/20 rounded-md text-[10px] font-black uppercase tracking-widest italic transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-600/10"
+              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-[10px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-600/10"
             >
               {isGenerating ? (
                 <>
@@ -639,7 +639,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
           {/* Other options */}
           <div className="pt-4 border-t border-zinc-800/80 mt-4 space-y-3">
-            <span className="text-[9px] text-zinc-500 font-black uppercase tracking-widest italic block">
+            <span className="text-[9px] text-zinc-500 font-semibold block">
               3. Opções Rápidas
             </span>
 
@@ -647,18 +647,18 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {/* Copy Link */}
               <button
                 onClick={handleCopyLink}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white rounded-md text-[9px] font-black uppercase tracking-widest italic transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-[9px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copied ? <Check size={11} className="text-[#1d9bf0]" /> : <Copy size={11} className="text-[#1d9bf0]" />}
+                {copied ? <Check size={11} className="text-accent" /> : <Copy size={11} className="text-accent" />}
                 <span>{copied ? 'Copiado' : 'Copiar Link'}</span>
               </button>
 
               {/* Native share */}
               <button
                 onClick={handleNativeShare}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white rounded-md text-[9px] font-black uppercase tracking-widest italic transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-[9px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Share2 size={11} className="text-[#1d9bf0]" />
+                <Share2 size={11} className="text-accent" />
                 <span>Partilhar</span>
               </button>
             </div>
@@ -674,7 +674,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="w-16 h-16 bg-zinc-900 animate-pulse rounded-sm" />
             )}
             <div className="text-left space-y-1 min-w-0">
-              <span className="text-[8px] font-black uppercase tracking-widest text-[#1d9bf0] italic">
+              <span className="text-[8px] font-semibold text-accent">
                 QR Code Permanente
               </span>
               <p className="text-[9px] text-zinc-400 font-medium leading-relaxed">
@@ -684,7 +684,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 <a
                   href={qrCodeUrl}
                   download={`edx_journey_${journey.id}_qr.png`}
-                  className="text-[8px] text-zinc-300 hover:text-white uppercase font-black tracking-wider block underline"
+                  className="text-[8px] text-zinc-300 hover:text-foreground font-semibold block underline"
                 >
                   Baixar QR Code PNG
                 </a>

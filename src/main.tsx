@@ -15,8 +15,8 @@ const queryClient = new QueryClient({
   },
 });
 
-// Ensure the dark class is on the html element for Tailwind's dark mode to work globally
-document.documentElement.classList.add('dark');
+// Set the theme attribute before the first paint to avoid a flash of the wrong theme.
+document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

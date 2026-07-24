@@ -48,7 +48,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }:
 
   return (
     <div className="space-y-2">
-      {label && <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">{label}</label>}
+      {label && <label className="text-xs font-bold text-muted-foreground ml-1">{label}</label>}
       <div className="relative group">
         <div className={cn(
           "w-full h-40 bg-secondary/50 border border-white/10 overflow-hidden flex items-center justify-center relative",

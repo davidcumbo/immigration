@@ -80,7 +80,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] bg-grunge flex items-center justify-center p-6">
+    <div className="min-h-screen bg-background bg-grunge flex items-center justify-center p-6">
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -109,7 +109,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
 
           {!requestSent ? (
             <form onSubmit={handleSubmitRequest} className="space-y-4">
-              <label className="block text-sm font-bold text-muted-foreground uppercase tracking-wider">{t('requestReactivation')}</label>
+              <label className="block text-sm font-bold text-muted-foreground">{t('requestReactivation')}</label>
               <textarea 
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -134,13 +134,13 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
 
           {/* Chat with Admin */}
           <div className="border-t border-white/10 pt-8">
-            <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-4 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-muted-foreground mb-4 flex items-center gap-2">
               <MessageSquare size={16} className="text-white" />
               {t('adminConversation')}
             </h3>
             <div className="h-64 bg-black/30 rounded-md border border-white/10 p-4 overflow-y-auto mb-4 flex flex-col gap-3 custom-scrollbar">
               {messages.length === 0 ? (
-                <p className="text-muted-foreground text-xs text-center mt-20 italic">{t('noMessagesYet')}</p>
+                <p className="text-muted-foreground text-xs text-center mt-20">{t('noMessagesYet')}</p>
               ) : messages.map((msg) => (
                 <div 
                   key={msg.id} 
@@ -171,7 +171,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
 
           <button 
             onClick={() => supabase.auth.signOut()}
-            className="w-full py-4 border border-white/10 text-muted-foreground hover:bg-white/5 rounded-md font-bold transition-colors flex items-center justify-center gap-2"
+            className="w-full py-4 border border-white/10 text-muted-foreground hover:bg-foreground/5 rounded-md font-bold transition-colors flex items-center justify-center gap-2"
           >
             <LogOut size={20} /> {t('signOut')}
           </button>

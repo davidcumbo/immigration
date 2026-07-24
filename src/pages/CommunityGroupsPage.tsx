@@ -72,24 +72,24 @@ export function CommunityGroupsPage() {
   };
 
   return (
-    <div className="p-6 md:p-12 bg-[#0a0a0b] min-h-screen text-white">
+    <div className="p-6 md:p-12 bg-background min-h-screen text-white">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-[#343536] pb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-[#1d9bf0]/5 to-transparent pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-border pb-8 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm text-[#1d9bf0] text-[10px] font-black uppercase tracking-[0.2em] mb-4 italic">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-[10px] font-semibold tracking-[0.2em] mb-4">
               <Users size={12} className="fill-current" />
               {t('communityGroups')}
             </div>
-            <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">
+            <h1 className="text-[15px] font-semibold text-white mb-2">
               {t('communityGroups')}
             </h1>
-            <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest opacity-80 italic">
+            <p className="text-muted-foreground text-[10px] font-semibold opacity-80">
               {t('connectWithEmigrants')}
             </p>
           </div>
           {isAdmin && (
-            <button className="px-8 py-4 bg-[#1d9bf0] hover:opacity-90 text-black font-black text-[10px] uppercase tracking-widest rounded-sm transition-all active:scale-95 italic border border-[#1d9bf0]/20">
+            <button className="px-8 py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-[10px] rounded-sm transition-all active:scale-95 border border-accent/20">
               {t('createNewGroup')}
             </button>
           )}
@@ -116,39 +116,39 @@ export function CommunityGroupsPage() {
                   }
                   navigate(`/chat-group/${group.id}`, { state: { name: group.name } });
                 }}
-                className="group bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 hover:border-[#1d9bf0]/30 transition-all cursor-pointer shadow-sm duration-500 flex flex-col h-full overflow-hidden"
+                className="group bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all cursor-pointer shadow-sm duration-500 flex flex-col h-full overflow-hidden"
               >
                 <div className="flex items-center gap-6 mb-6">
-                  <div className="w-16 h-16 rounded-sm bg-[#272729] border border-[#343536] flex items-center justify-center text-3xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0">
-                    {group.icon || <Users size={24} className="text-[#1d9bf0]" />}
+                  <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-3xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0">
+                    {group.icon || <Users size={24} className="text-accent" />}
                   </div>
                   <div>
-                    <h3 className="text-md font-black text-white group-hover:text-[#1d9bf0] transition-colors uppercase tracking-widest italic">{group.name}</h3>
-                    <div className="flex items-center gap-2 text-[#818384] text-[9px] font-black uppercase tracking-widest opacity-80 italic">
-                      <ShieldCheck size={12} className="text-[#1d9bf0]" />
+                    <h3 className="text-md font-semibold text-white group-hover:text-accent transition-colors">{group.name}</h3>
+                    <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold opacity-80">
+                      <ShieldCheck size={12} className="text-accent" />
                       <span>Oficial EdX</span>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-[#818384] text-[11px] italic font-black uppercase tracking-widest opacity-80 mb-8 flex-1 leading-relaxed line-clamp-2">
+                <p className="text-muted-foreground text-[11px] font-semibold opacity-80 mb-8 flex-1 leading-relaxed line-clamp-2">
                   {group.description}
                 </p>
 
-                <div className="flex items-center justify-between pt-6 border-t border-[#343536]">
+                <div className="flex items-center justify-between pt-6 border-t border-border">
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-1.5 font-black text-[9px] uppercase tracking-widest text-[#818384] italic">
-                      <Users size={14} className="text-[#818384]" />
+                    <div className="flex items-center gap-1.5 font-semibold text-[9px] text-muted-foreground">
+                      <Users size={14} className="text-muted-foreground" />
                       <span>{group.members} {t('members')}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <TrendingUp size={14} className="text-[#1d9bf0]" />
-                      <span className="text-[9px] font-black text-[#1d9bf0] uppercase tracking-widest italic">{group.activity}</span>
+                      <TrendingUp size={14} className="text-accent" />
+                      <span className="text-[9px] font-semibold text-accent">{group.activity}</span>
                     </div>
                   </div>
                   
-                  <div className="flex items-center gap-2 text-[#1d9bf0] group/btn transition-all">
-                    <span className="text-[9px] font-black uppercase tracking-widest group-hover/btn:mr-2 transition-all italic">{t('joinGroup') || 'ENTRAR NO GRUPO'}</span>
+                  <div className="flex items-center gap-2 text-accent group/btn transition-all">
+                    <span className="text-[9px] font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'ENTRAR NO GRUPO'}</span>
                     <MessageSquare size={16} />
                   </div>
                 </div>
@@ -157,15 +157,15 @@ export function CommunityGroupsPage() {
           </div>
         )}
 
-        <div className="mt-16 p-10 bg-[#272729] border border-[#343536] rounded-sm flex flex-col md:flex-row items-center gap-10">
-          <div className="w-24 h-24 bg-[#1a1a1b] border border-[#343536] rounded-sm flex items-center justify-center text-[#1d9bf0] shrink-0 shadow-sm">
+        <div className="mt-16 p-10 bg-surface-2 border border-border rounded-sm flex flex-col md:flex-row items-center gap-10">
+          <div className="w-24 h-24 bg-surface border border-border rounded-sm flex items-center justify-center text-accent shrink-0 shadow-sm">
             <ShieldCheck size={48} />
           </div>
           <div className="flex-1 text-center md:text-left">
-            <h2 className="text-md font-black uppercase tracking-widest mb-2 italic text-white">{t('verifiedCommunities')}</h2>
-            <p className="text-[#818384] text-[11px] font-black uppercase tracking-widest opacity-80 italic leading-relaxed">{t('verifiedCommunitiesDesc')}</p>
+            <h2 className="text-md font-semibold mb-2 text-white">{t('verifiedCommunities')}</h2>
+            <p className="text-muted-foreground text-[11px] font-semibold opacity-80 leading-relaxed">{t('verifiedCommunitiesDesc')}</p>
           </div>
-          <button className="px-8 py-4 bg-[#1a1a1b] border border-[#343536] text-white hover:bg-[#272729] font-black text-[10px] uppercase tracking-widest rounded-sm transition-colors italic">
+          <button className="px-8 py-4 bg-surface border border-border text-white hover:bg-surface-2 font-semibold text-[10px] rounded-sm transition-colors">
             {t('learnMore')}
           </button>
         </div>

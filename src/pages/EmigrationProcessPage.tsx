@@ -45,19 +45,19 @@ export function EmigrationProcessPage() {
   ];
 
   return (
-    <div className="p-6 md:p-10 pb-20 bg-[#0a0a0b] min-h-screen text-white">
+    <div className="p-6 md:p-10 pb-20 bg-background min-h-screen text-white">
       {/* Header - Styled like CommunityPage */}
       <div className="max-w-7xl mx-auto mb-12">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-[#343536]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-border">
           <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center border border-[#1d9bf0]/20">
-              <Plane size={32} className="text-[#1d9bf0]" />
+            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+              <Plane size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">
+              <h1 className="text-[15px] font-semibold text-white mb-2">
                 {t('emigrationProcess')}
               </h1>
-              <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed">
+              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
                 {t('roadmapRelocation')}
               </p>
             </div>
@@ -95,11 +95,11 @@ export function EmigrationProcessPage() {
                 )}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <span className="text-[10px] uppercase tracking-widest font-bold text-white">{t('step')} {step.id}</span>
+                      <span className="text-[10px] font-bold text-white">{t('step')} {step.id}</span>
                       {step.status === 'completed' && <CheckCircle size={16} className="text-white" />}
                     </div>
                     {step.status === 'current' && (
-                      <span className="px-3 py-1 bg-white/10 text-white rounded-md text-[10px] font-bold uppercase tracking-widest border border-white/20 animate-pulse">
+                      <span className="px-3 py-1 bg-white/10 text-white rounded-md text-[10px] font-bold border border-white/20 animate-pulse">
                         {t('inProgress')}
                       </span>
                     )}
@@ -108,10 +108,10 @@ export function EmigrationProcessPage() {
                   <p className="text-muted-foreground leading-relaxed mb-8">{step.desc}</p>
                   
                   <div className="flex flex-wrap gap-3">
-                    <button className="px-6 py-2.5 bg-white/10 border border-white/10 rounded-md text-xs font-bold uppercase tracking-widest hover:bg-white/5 transition-colors">
+                    <button className="px-6 py-2.5 bg-white/10 border border-white/10 rounded-md text-xs font-bold hover:bg-foreground/5 transition-colors">
                       {t('viewChecklist')}
                     </button>
-                    <button className="px-6 py-2.5 bg-white/5 hover:bg-white/10 rounded-md text-xs font-bold uppercase tracking-widest transition-colors">
+                    <button className="px-6 py-2.5 bg-white/5 hover:bg-foreground/10 rounded-md text-xs font-bold transition-colors">
                       {t('findSpecialists')}
                     </button>
                   </div>

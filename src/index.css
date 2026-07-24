@@ -1,29 +1,76 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Drive Tailwind's `dark:` variant off our theme attribute (set by ThemeContext),
+   not the default prefers-color-scheme media query, so it tracks the in-app toggle. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-serif: "Playfair Display", serif;
 
-  --color-primary: #18191a; /* Facebook Dark Background */
-  --color-secondary: #242526; /* Facebook Dark Card */
-  --color-accent: #2e89ff; /* Facebook Blue */
-  
-  --color-card: #242526;
-  --color-card-blue: #242526; 
-  --color-card-foreground: #e4e6eb;
-  
-  --color-muted: #64748B;
-  --color-muted-foreground: #94A3B8;
+  /* Semantic color tokens. Values are set per-theme below (:root = dark, [data-theme="light"] = light). */
+  --color-background: var(--theme-background);
+  --color-surface: var(--theme-surface);
+  --color-surface-2: var(--theme-surface-2);
+  --color-border: var(--theme-border);
+  --color-foreground: var(--theme-foreground);
+  --color-muted-foreground: var(--theme-muted-foreground);
 
-  --color-milk: #fdfcf0;
+  --color-accent: var(--theme-accent);
+  --color-accent-hover: var(--theme-accent-hover);
+  --color-accent-foreground: var(--theme-accent-foreground);
+
+  --color-success: var(--theme-success);
+  --color-danger: var(--theme-danger);
+  --color-progress: var(--theme-progress);
+}
+
+:root {
+  color-scheme: dark;
+  --theme-background: #0A0A0B;
+  --theme-surface: #18181A;
+  --theme-surface-2: #242527;
+  --theme-border: #34353A;
+  --theme-foreground: #E7E8EC;
+  --theme-muted-foreground: #9A9CA3;
+
+  --theme-accent: #4C8DC4;
+  --theme-accent-hover: #3E76A6;
+  --theme-accent-foreground: #FFFFFF;
+
+  --theme-success: #10b981;
+  --theme-danger: #ef4444;
+  --theme-progress: #8b5cf6;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-background: #F7F5EF;
+  --theme-surface: #FFFFFF;
+  --theme-surface-2: #F0EEE6;
+  --theme-border: #E4E1D7;
+  --theme-foreground: #21201C;
+  --theme-muted-foreground: #6B6960;
+
+  --theme-accent: #2E6194;
+  --theme-accent-hover: #254E79;
+  --theme-accent-foreground: #FFFFFF;
+
+  --theme-success: #10b981;
+  --theme-danger: #ef4444;
+  --theme-progress: #8b5cf6;
 }
 
 @layer base {
   body {
-    @apply bg-primary text-white font-sans;
+    @apply bg-background text-foreground font-sans;
+  }
+
+  h1, h2, h3 {
+    @apply font-serif;
   }
 }
 
@@ -47,14 +94,14 @@
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #000000;
+  background: var(--color-background);
 }
 ::-webkit-scrollbar-thumb {
-  background: #fdfcf0; /* Milk white scrollbar thumb */
+  background: var(--color-border);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #f5f5dc;
+  background: var(--color-muted-foreground);
 }
 
 /* Pre-loading optimizations */
@@ -83,19 +130,19 @@
 /* Table styles for prose */
 .prose table {
   border-collapse: collapse !important;
-  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  border: 1px solid var(--color-border) !important;
   width: 100% !important;
   margin: 1rem 0 !important;
 }
 
 .prose table th {
-  background-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--color-surface-2) !important;
   font-weight: bold !important;
 }
 
 .prose table th,
 .prose table td {
-  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  border: 1px solid var(--color-border) !important;
   padding: 8px !important;
 }
 
@@ -110,7 +157,7 @@
 }
 
 /* Full-screen focus logic - Hides app bars when TikTok-style modals are active */
-body.no-nav nav, 
+body.no-nav nav,
 body.no-nav [role="navigation"],
 body.no-nav .fixed.bottom-6,
 body.no-nav aside {

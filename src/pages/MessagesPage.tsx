@@ -648,11 +648,11 @@ export function MessagesPage() {
 
     if (loading) {
       return (
-        <div className="flex h-[calc(100vh-48px)] bg-[#0a0a0b] overflow-hidden">
-          <div className="w-full md:w-[360px] border-r border-[#343536] flex flex-col bg-[#1a1a1b]">
-            <div className="p-4 border-b border-[#343536] bg-[#1a1a1b] shrink-0">
-              <div className="h-6 w-32 bg-[#272729] rounded-sm mb-4 animate-pulse" />
-              <div className="h-10 w-full bg-[#272729] rounded-sm animate-pulse" />
+        <div className="flex h-[calc(100vh-48px)] bg-background overflow-hidden">
+          <div className="w-full md:w-[360px] border-r border-border flex flex-col bg-surface">
+            <div className="p-4 border-b border-border bg-surface shrink-0">
+              <div className="h-6 w-32 bg-surface-2 rounded-sm mb-4 animate-pulse" />
+              <div className="h-10 w-full bg-surface-2 rounded-sm animate-pulse" />
             </div>
             <div className="flex-1 overflow-y-auto pt-2 space-y-1.5 p-2">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -660,31 +660,31 @@ export function MessagesPage() {
               ))}
             </div>
           </div>
-          <div className="flex-1 hidden md:flex flex-col bg-[#0a0a0b] p-8 justify-center items-center">
-            <Loader2 className="animate-spin text-[#1d9bf0] mb-2" size={32} />
-            <span className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85">Carregando painel de mensagens...</span>
+          <div className="flex-1 hidden md:flex flex-col bg-background p-8 justify-center items-center">
+            <Loader2 className="animate-spin text-accent mb-2" size={32} />
+            <span className="text-[10px] text-muted-foreground font-semibold opacity-85">Carregando painel de mensagens...</span>
           </div>
         </div>
       );
     }
 
   return (
-    <div className="flex h-[calc(100vh-48px)] bg-[#0a0a0b] overflow-hidden">
+    <div className="flex h-[calc(100vh-48px)] bg-background overflow-hidden">
       {/* Sidebar */}
       <div className={cn(
-        "w-full md:w-[360px] border-r border-[#343536] flex flex-col bg-[#1a1a1b] relative z-20",
+        "w-full md:w-[360px] border-r border-border flex flex-col bg-surface relative z-20",
         selectedConv && "hidden md:flex"
       )}>
-        <div className="p-4 border-b border-[#343536] bg-[#1a1a1b] shrink-0">
+        <div className="p-4 border-b border-border bg-surface shrink-0">
           <div className="flex items-center justify-between mb-4">
-             <h1 className="text-sm font-black uppercase tracking-widest italic text-white">{t('messages')}</h1>
+             <h1 className="text-sm font-semibold text-white">{t('messages')}</h1>
           </div>
           <div className="relative group">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#818384]" size={14} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
             <input 
               type="text" 
               placeholder={t('search')}
-              className="w-full pl-10 pr-4 py-3 bg-[#1a1a1b] border border-[#343536] rounded-sm text-xs focus:outline-none focus:border-[#1d9bf0]/50 transition-all text-white placeholder-[#818384]/60 font-black uppercase tracking-widest italic"
+              className="w-full pl-10 pr-4 py-3 bg-surface border border-border rounded-sm text-xs focus:outline-none focus:border-accent/50 transition-all text-white placeholder-muted-foreground/60 font-semibold"
             />
           </div>
         </div>
@@ -704,39 +704,39 @@ export function MessagesPage() {
                 className={cn(
                   "w-full px-4 py-3.5 flex items-center gap-3.5 rounded-sm border transition-all text-left relative group",
                   selectedConv?.id === conv.id 
-                    ? "bg-[#272729] border-[#1d9bf0]/20 shadow-md" 
-                    : "bg-transparent border-transparent hover:bg-[#272729]/40 hover:border-[#343536]"
+                    ? "bg-surface-2 border-accent/20 shadow-md" 
+                    : "bg-transparent border-transparent hover:bg-surface-2/40 hover:border-border"
                 )}
               >
                 <div className="relative shrink-0">
-                  <div className="w-12 h-12 rounded-sm overflow-hidden bg-[#272729] border border-[#343536]">
+                  <div className="w-12 h-12 rounded-sm overflow-hidden bg-surface-2 border border-border">
                     <Avatar src={conv.avatar} className="w-full h-full object-cover" />
                   </div>
-                  <div className="absolute bottom-[-2px] right-[-2px] w-3 h-3 bg-[#1d9bf0] border-2 border-[#1a1a1b] rounded-full" />
+                  <div className="absolute bottom-[-2px] right-[-2px] w-3 h-3 bg-accent border-2 border-surface rounded-full" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <div className={cn(
-                      "text-[11px] font-black uppercase tracking-widest text-white italic truncate",
-                      conv.unreadCount && "text-[#1d9bf0]"
+                      "text-[11px] font-semibold text-white truncate",
+                      conv.unreadCount && "text-accent"
                     )}>
                       {conv.name}
                     </div>
                     {conv.lastMessageTime && (
-                      <span className="text-[8px] font-black text-[#818384] uppercase tracking-widest italic shrink-0">
+                      <span className="text-[8px] font-semibold text-muted-foreground shrink-0">
                         {new Date(conv.lastMessageTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-1">
                     <p className={cn(
-                      "text-[10px] font-semibold uppercase tracking-wider text-[#818384] truncate opacity-90",
-                      conv.unreadCount && "text-white font-black"
+                      "text-[10px] font-semibold text-muted-foreground truncate opacity-90",
+                      conv.unreadCount && "text-white font-semibold"
                     )}>
                       {conv.lastMessage || 'Nenhuma mensagem'}
                     </p>
                     {conv.unreadCount ? (
-                      <div className="w-2.5 h-2.5 bg-[#1d9bf0] rounded-full shrink-0 shadow-[0_0_6px_#1d9bf0]" />
+                      <div className="w-2.5 h-2.5 bg-accent rounded-full shrink-0 shadow-[0_0_6px_#1d9bf0]" />
                     ) : null}
                   </div>
                 </div>
@@ -748,7 +748,7 @@ export function MessagesPage() {
 
       {/* Main Chat Area */}
       <div className={cn(
-        "flex-1 flex flex-col bg-[#0a0a0b] relative h-full",
+        "flex-1 flex flex-col bg-background relative h-full",
         selectedConv && "fixed inset-0 z-[9999] h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full",
         !selectedConv && "hidden md:flex"
       )}>
@@ -762,18 +762,18 @@ export function MessagesPage() {
                className="flex-1 flex flex-col min-h-0 h-full overflow-hidden text-left"
             >
                {/* Header */}
-              <header className="p-3.5 md:p-4 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b] shrink-0">
+              <header className="p-3.5 md:p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <div className="flex items-center gap-3">
                   <button onClick={() => {
                     setSelectedConv(null);
                     setSearchParams({});
-                  }} className="md:hidden p-2 hover:bg-[#272729] border border-[#343536] rounded-sm transition-all text-[#1d9bf0]">
+                  }} className="md:hidden p-2 hover:bg-surface-2 border border-border rounded-sm transition-all text-accent">
                     <ArrowLeft size={16} />
                   </button>
                   <div 
                     className={cn(
-                      "w-10 h-10 md:w-11 md:h-11 rounded-sm overflow-hidden shrink-0 border border-[#343536]",
-                      selectedConv.businessId && "cursor-pointer hover:border-[#1d9bf0] transition-colors"
+                      "w-10 h-10 md:w-11 md:h-11 rounded-sm overflow-hidden shrink-0 border border-border",
+                      selectedConv.businessId && "cursor-pointer hover:border-accent transition-colors"
                     )}
                     onClick={() => {
                       if (selectedConv.businessId) {
@@ -795,12 +795,12 @@ export function MessagesPage() {
                     }}
                   >
                     <h2 className={cn(
-                      "text-sm font-black uppercase tracking-widest italic text-white leading-tight truncate",
-                      selectedConv.businessId && "hover:text-[#1d9bf0] transition-colors"
+                      "text-sm font-semibold text-white leading-tight truncate",
+                      selectedConv.businessId && "hover:text-accent transition-colors"
                     )}>
                       {selectedConv.name}
                     </h2>
-                    <span className="text-[9px] font-black uppercase tracking-widest italic text-[#1d9bf0] opacity-90 mt-0.5">Ativo de momento</span>
+                    <span className="text-[9px] font-semibold text-accent opacity-90 mt-0.5">Ativo de momento</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -808,16 +808,16 @@ export function MessagesPage() {
                     <button 
                       onClick={() => setShowServices(!showServices)}
                       className={cn(
-                        "p-2.5 bg-[#1a1a1b] border rounded-sm text-[#818384] transition-all relative",
+                        "p-2.5 bg-surface border rounded-sm text-muted-foreground transition-all relative",
                         showServices 
-                          ? "bg-[#1d9bf0]/15 text-[#1d9bf0] border-[#1d9bf0]/30" 
-                          : "border-[#343536] hover:bg-[#272729] hover:text-white"
+                          ? "bg-accent/15 text-accent border-accent/30" 
+                          : "border-border hover:bg-surface-2 hover:text-foreground"
                       )}
                       title={t('appointments')}
                     >
                       <Calendar size={15} />
                       {bookings.length > 0 && !showServices && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#1d9bf0] rounded-sm text-[8px] flex items-center justify-center font-bold text-black border border-[#1a1a1b]">
+                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-accent rounded-sm text-[8px] flex items-center justify-center font-bold text-accent-foreground border border-surface">
                           {bookings.length}
                         </span>
                       )}
@@ -825,26 +825,26 @@ export function MessagesPage() {
                   )}
                   <button 
                     onClick={() => deleteConversation(selectedConv.id)}
-                    className="p-2.5 bg-[#1a1a1b] border border-[#343536] text-[#818384] hover:bg-[#1d9bf0]/10 hover:border-[#1d9bf0]/20 hover:text-[#1d9bf0] rounded-sm transition-all"
+                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:bg-accent/10 hover:border-accent/20 hover:text-accent rounded-sm transition-all"
                   >
                     <Trash2 size={15} />
                   </button>
                 </div>
               </header>
 
-              <div className="flex-1 flex min-h-0 relative bg-[#0a0a0b]">
+              <div className="flex-1 flex min-h-0 relative bg-background">
                 {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar bg-[#0a0a0b] min-h-0">
+                <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar bg-background min-h-0">
                   {loadingMessages ? (
                     <MessageSkeleton />
                   ) : (
                     <>
                       <div className="py-16 flex flex-col items-center justify-center text-center max-w-sm mx-auto">
-                         <div className="w-20 h-20 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm flex items-center justify-center text-white mb-6">
+                         <div className="w-20 h-20 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-white mb-6">
                             <Avatar src={selectedConv.avatar} className="w-full h-full rounded-sm object-cover" />
                          </div>
-                         <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-2">{selectedConv.name}</h3>
-                         <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85 leading-relaxed">
+                         <h3 className="text-sm font-semibold text-white mb-2">{selectedConv.name}</h3>
+                         <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed">
                            Este é o início da vossa conversa segura no EDX Immigration. Sê sempre cordial e respeitoso.
                          </p>
                       </div>
@@ -856,7 +856,7 @@ export function MessagesPage() {
                           <div key={msg.id} className="space-y-2">
                             {showDate && (
                               <div className="flex justify-center py-4">
-                                <span className="text-[8px] text-[#818384] font-black uppercase tracking-widest italic">
+                                <span className="text-[8px] text-muted-foreground font-semibold">
                                   {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
                                 </span>
                               </div>
@@ -868,7 +868,7 @@ export function MessagesPage() {
                               )}>
                                 {msg.reply_to_id && (
                                   <div className="mb-[-4px] pb-2 opacity-70 px-2 scale-95 origin-right">
-                                     <div className="p-2.5 bg-[#1a1a1b] rounded-sm border-l-2 border-[#1d9bf0] text-[9px] font-black uppercase tracking-widest italic text-[#818384]">
+                                     <div className="p-2.5 bg-surface rounded-sm border-l-2 border-accent text-[9px] font-semibold text-muted-foreground">
                                         Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
                                      </div>
                                    </div>
@@ -876,8 +876,8 @@ export function MessagesPage() {
                                 <div className={cn(
                                   "px-4 py-3 rounded-sm relative transition-all group-hover:translate-y-[-1px] text-xs border leading-relaxed",
                                   isMe 
-                                    ? "bg-[#1d9bf0] border-[#1d9bf0]/20 text-black font-medium" 
-                                    : "bg-[#1a1a1b] border-[#343536] text-[#e4e6eb] font-medium"
+                                    ? "bg-accent border-accent/20 text-accent-foreground font-medium" 
+                                    : "bg-surface border-border text-foreground font-medium"
                                 )}>
                                   {msg.image_url && (
                                     <div className="rounded-sm overflow-hidden mb-2 border border-white/10">
@@ -897,7 +897,7 @@ export function MessagesPage() {
                                               .maybeSingle();
                                             if (data) navigate(`/specialists/${data.id}`);
                                           }}
-                                          className="text-white hover:text-[#1d9bf0] font-black underline transition-colors"
+                                          className="text-white hover:text-accent font-semibold underline transition-colors"
                                         >
                                           {part}
                                         </button>
@@ -907,19 +907,19 @@ export function MessagesPage() {
 
                                   {/* Hover Actions */}
                                   <div className={cn(
-                                    "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 bg-[#1a1a1b] p-1.5 rounded-sm shadow-2xl border border-[#343536] z-20",
+                                    "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 bg-surface p-1.5 rounded-sm shadow-2xl border border-border z-20",
                                     isMe ? "-left-20" : "-right-20"
                                   )}>
                                     <button 
                                       onClick={() => setReplyingTo(msg)} 
-                                      className="p-1.5 hover:bg-[#272729] rounded-sm text-[#818384] hover:text-[#1d9bf0] transition-all" 
+                                      className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-accent transition-all" 
                                       title="Responder"
                                     >
                                       <MessageSquare size={12} />
                                     </button>
                                     <button 
                                       onClick={() => handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct')} 
-                                      className={cn("p-1.5 hover:bg-[#272729] rounded-sm transition-all", savedMessageIds.has(msg.id) ? "text-[#1d9bf0]" : "text-[#818384]")} 
+                                      className={cn("p-1.5 hover:bg-surface-2 rounded-sm transition-all", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")} 
                                       title="Salvar"
                                     >
                                       <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
@@ -927,10 +927,10 @@ export function MessagesPage() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1.5 mt-1 px-1">
-                                  <span className="text-[9px] font-black uppercase tracking-widest text-[#818384] italic">
+                                  <span className="text-[9px] font-semibold text-muted-foreground">
                                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </span>
-                                  {isMe && <span className="text-[#1d9bf0] text-[9px] font-black">✓</span>}
+                                  {isMe && <span className="text-accent text-[9px] font-semibold">✓</span>}
                                 </div>
                               </div>
                             </div>
@@ -949,60 +949,60 @@ export function MessagesPage() {
                       initial={{ width: 0, opacity: 0 }}
                       animate={{ width: 320, opacity: 1 }}
                       exit={{ width: 0, opacity: 0 }}
-                      className="absolute right-0 top-0 bottom-0 bg-[#1a1a1b] border-l border-[#343536] overflow-hidden z-30 flex flex-col shadow-2xl"
+                      className="absolute right-0 top-0 bottom-0 bg-surface border-l border-border overflow-hidden z-30 flex flex-col shadow-2xl"
                     >
-                      <div className="p-4 border-b border-[#343536] flex items-center justify-between bg-[#1a1a1b]">
+                      <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
                         <div className="flex items-center gap-2">
-                          <Calendar size={15} className="text-[#1d9bf0]" />
-                          <h4 className="text-xs font-black uppercase tracking-widest italic text-white">Serviços Reservados</h4>
+                          <Calendar size={15} className="text-accent" />
+                          <h4 className="text-xs font-semibold text-white">Serviços Reservados</h4>
                         </div>
                         <button 
                           onClick={() => setShowServices(false)} 
-                          className="p-1.5 bg-[#1a1a1b] border border-[#343536] hover:bg-[#272729] rounded-sm text-[#818384] hover:text-white transition-colors"
+                          className="p-1.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
                         >
                           <X size={12} />
                         </button>
                       </div>
-                      <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar bg-[#0a0a0b]">
+                      <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar bg-background">
                         {loadingBookings ? (
                           <div className="flex justify-center py-12">
-                            <Loader2 className="animate-spin text-[#1d9bf0]" size={24} />
+                            <Loader2 className="animate-spin text-accent" size={24} />
                           </div>
                         ) : bookings.length === 0 ? (
                           <div className="text-center py-12">
-                            <Calendar size={28} className="mx-auto mb-4 text-[#818384] opacity-50" />
-                            <p className="text-[10px] text-[#818384] font-black uppercase tracking-widest italic opacity-85">Nenhum serviço agendado entre vocês.</p>
+                            <Calendar size={28} className="mx-auto mb-4 text-muted-foreground opacity-50" />
+                            <p className="text-[10px] text-muted-foreground font-semibold opacity-85">Nenhum serviço agendado entre vocês.</p>
                           </div>
                         ) : (
                           bookings.map((booking) => (
-                            <div key={booking.id} className="bg-[#1a1a1b] p-4 rounded-sm border border-[#343536] hover:border-[#1d9bf0]/30 transition-all space-y-2.5 text-left">
+                            <div key={booking.id} className="bg-surface p-4 rounded-sm border border-border hover:border-accent/30 transition-all space-y-2.5 text-left">
                               <div className="flex items-center justify-between gap-1">
                                 <span className={cn(
-                                  "text-[8px] font-black uppercase tracking-widest px-2 py-0.5 border rounded-sm italic",
-                                  booking.status === 'approved' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                                  booking.status === 'pending' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20",
-                                  booking.status === 'rejected' && "bg-[#1d9bf0]/10 text-[#1d9bf0] border-[#1d9bf0]/20"
+                                  "text-[8px] font-semibold px-2 py-0.5 border rounded-sm",
+                                  booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
+                                  booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
+                                  booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
                                 )}>
                                   {booking.status === 'approved' ? t('confirmed') : 
                                    booking.status === 'rejected' ? t('rejected') : t('pending')}
                                 </span>
-                                <span className="text-[9px] font-black uppercase tracking-widest text-[#818384] italic">#{booking.id.slice(0, 6).toUpperCase()}</span>
+                                <span className="text-[9px] font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
                               </div>
                               <h5 className="font-semibold text-white text-xs flex items-center justify-between gap-2">
                                 <span className="truncate">{booking.service?.title || 'Serviço Personalizado'}</span>
                                 {booking.service?.price && (
-                                  <span className="text-[#1d9bf0] font-black text-[9px] ml-1 shrink-0 italic">
+                                  <span className="text-accent font-semibold text-[9px] ml-1 shrink-0">
                                     {booking.service.price} {booking.service.currency}
                                   </span>
                                 )}
                               </h5>
-                              <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-widest text-[#818384] italic pt-1 border-t border-[#343536]/50">
+                              <div className="flex items-center gap-3 text-[9px] font-semibold text-muted-foreground pt-1 border-t border-border/50">
                                 <div className="flex items-center gap-1.5">
-                                  <Calendar size={11} className="text-[#1d9bf0]" />
+                                  <Calendar size={11} className="text-accent" />
                                   <span>{new Date(booking.booking_date).toLocaleDateString()}</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  <Clock size={11} className="text-[#1d9bf0]" />
+                                  <Clock size={11} className="text-accent" />
                                   <span>{booking.booking_time}</span>
                                 </div>
                               </div>
@@ -1016,22 +1016,22 @@ export function MessagesPage() {
               </div>
 
               {/* Input Area */}
-              <footer className="p-4 bg-[#0a0a0b] border-t border-[#343536] shrink-0">
+              <footer className="p-4 bg-background border-t border-border shrink-0">
                 <AnimatePresence>
                   {replyingTo && (
                     <motion.div 
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      className="mb-2.5 p-3 bg-[#1a1a1b] border border-[#343536] rounded-sm flex items-center justify-between border-l-2 border-l-[#1d9bf0]"
+                      className="mb-2.5 p-3 bg-surface border border-border rounded-sm flex items-center justify-between border-l-2 border-l-accent"
                     >
-                      <div className="min-w-0 px-2 text-[10px] font-black uppercase tracking-widest italic">
-                        <p className="text-[#1d9bf0]">Respondendo</p>
-                        <p className="text-[#818384] truncate opacity-90 mt-0.5">"{replyingTo.message}"</p>
+                      <div className="min-w-0 px-2 text-[10px] font-semibold">
+                        <p className="text-accent">Respondendo</p>
+                        <p className="text-muted-foreground truncate opacity-90 mt-0.5">"{replyingTo.message}"</p>
                       </div>
                       <button 
                         onClick={() => setReplyingTo(null)} 
-                        className="p-1 hover:bg-[#272729] rounded-sm text-[#818384]"
+                        className="p-1 hover:bg-surface-2 rounded-sm text-muted-foreground"
                       >
                         <X size={14} />
                       </button>
@@ -1039,10 +1039,10 @@ export function MessagesPage() {
                   )}
                 </AnimatePresence>
                 <div className="flex items-center gap-3">
-                  <div className="flex-1 relative flex items-center bg-[#1a1a1b] border border-[#343536] rounded-sm px-3.5 py-2 min-h-[46px]">
-                    <label className="p-2 hover:bg-[#272729] rounded-sm cursor-pointer transition-colors text-[#818384] hover:text-[#1d9bf0]">
+                  <div className="flex-1 relative flex items-center bg-surface border border-border rounded-sm px-3.5 py-2 min-h-[46px]">
+                    <label className="p-2 hover:bg-surface-2 rounded-sm cursor-pointer transition-colors text-muted-foreground hover:text-accent">
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin text-[#1d9bf0]" size={16} /> : <ImageIcon size={16} />}
+                      {uploadingImage ? <Loader2 className="animate-spin text-accent" size={16} /> : <ImageIcon size={16} />}
                     </label>
                     <textarea 
                       value={newMessage} 
@@ -1057,7 +1057,7 @@ export function MessagesPage() {
                           handleSendMessage();
                         }
                       }}
-                      className="flex-1 bg-transparent border-none text-white text-[13px] leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-[#818384]/60"
+                      className="flex-1 bg-transparent border-none text-white text-[13px] leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
                       rows={1}
                       placeholder="Escreva uma mensagem..."
                     />
@@ -1065,7 +1065,7 @@ export function MessagesPage() {
                   <button 
                     onClick={() => handleSendMessage()} 
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className="px-6 py-4 bg-[#1d9bf0] text-black border border-[#1d9bf0]/20 rounded-sm text-[10px] font-black uppercase tracking-widest hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 italic shrink-0"
+                    className="px-6 py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-[10px] font-semibold hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
                   >
                     <span>Enviar</span>
                     <Send size={11} />
@@ -1074,12 +1074,12 @@ export function MessagesPage() {
               </footer>
             </motion.div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-[#0a0a0b] relative">
-               <div className="w-16 h-16 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm flex items-center justify-center mx-auto mb-6">
-                  <MessageSquare size={24} className="text-[#1d9bf0]" />
+            <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-background relative">
+               <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
+                  <MessageSquare size={24} className="text-accent" />
                </div>
-               <h3 className="text-sm font-black uppercase tracking-widest italic text-white mb-2">{t('welcomeMessages')}</h3>
-               <p className="text-[10px] text-[#818384] max-w-xs mx-auto uppercase tracking-widest font-black italic opacity-85 leading-relaxed">
+               <h3 className="text-sm font-semibold text-white mb-2">{t('welcomeMessages')}</h3>
+               <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
                  Seleciona uma conversa na esquerda para começares a interagir com a nossa equipa ou especialistas.
                </p>
             </div>

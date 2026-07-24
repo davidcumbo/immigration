@@ -57,20 +57,20 @@ export function CommunityPage() {
   }, [countriesWithNames, searchQuery]);
 
   return (
-    <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-[#0a0a0b] min-h-screen text-white">
+    <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-background min-h-screen text-white">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-[#343536]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
-          <div className="w-16 h-16 bg-[#1d9bf0]/10 rounded-sm flex items-center justify-center border border-[#1d9bf0]/20">
-            <Users size={32} className="text-[#1d9bf0]" />
+          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+            <Users size={32} className="text-accent" />
           </div>
           <div>
-            <h1 className="text-[15px] font-black uppercase tracking-widest text-white mb-2 italic">{t('exploreCommunities')}</h1>
-            <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic leading-relaxed">{t('connectPeopleDesc')}</p>
+            <h1 className="text-[15px] font-semibold text-white mb-2">{t('exploreCommunities')}</h1>
+            <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">{t('connectPeopleDesc')}</p>
           </div>
         </div>
         {isAdmin && (
-          <button className="px-8 py-4 bg-milk text-slate-900 font-black text-[10px] uppercase tracking-widest rounded-sm hover:opacity-90 transition-all flex items-center gap-3 italic shadow-lg">
+          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
@@ -84,20 +84,20 @@ export function CommunityPage() {
           ))
         ) : (
           [
-            { label: t('activeGroups'), value: data?.countries.reduce((acc, c) => acc + c.groups, 0).toString(), color: 'text-[#1d9bf0]' },
-            { label: t('totalMembers'), value: data?.totalUsers.toLocaleString(), color: 'text-[#1d9bf0]' },
-            { label: t('nationalities'), value: data?.countries.length.toString(), color: 'text-[#1d9bf0]' },
-            { label: t('dailyInteractions'), value: '1.2k+', color: 'text-[#1d9bf0]' }
+            { label: t('activeGroups'), value: data?.countries.reduce((acc, c) => acc + c.groups, 0).toString(), color: 'text-accent' },
+            { label: t('totalMembers'), value: data?.totalUsers.toLocaleString(), color: 'text-accent' },
+            { label: t('nationalities'), value: data?.countries.length.toString(), color: 'text-accent' },
+            { label: t('dailyInteractions'), value: '1.2k+', color: 'text-accent' }
           ].map((stat, index) => (
             <motion.div
               key={stat.label}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
-              className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-8 shadow-sm"
+              className="bg-surface border border-border rounded-sm p-8 shadow-sm"
             >
-              <div className={`text-2xl font-black mb-2 uppercase italic tracking-widest ${stat.color}`}>{stat.value}</div>
-              <div className="text-[#818384] text-[10px] font-black uppercase tracking-widest italic">{stat.label}</div>
+              <div className={`text-2xl font-semibold mb-2 ${stat.color}`}>{stat.value}</div>
+              <div className="text-muted-foreground text-[10px] font-semibold">{stat.label}</div>
             </motion.div>
           ))
         )}
@@ -106,13 +106,13 @@ export function CommunityPage() {
       {/* Search Bar */}
       <div className="max-w-xl mb-12">
         <div className="relative group">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-[#818384]" size={20} />
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
           <input 
             type="text" 
             placeholder={t('searchGroups')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#272729] border border-[#343536] rounded-sm py-5 pl-14 pr-6 text-white text-[10px] uppercase font-black tracking-widest italic outline-none focus:border-[#1d9bf0]/50 transition-all"
+            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-white text-[10px] font-semibold outline-none focus:border-accent/50 transition-all"
           />
         </div>
       </div>
@@ -124,28 +124,28 @@ export function CommunityPage() {
           ))
         ) : (
           filteredCountries.map((country) => (
-            <div key={country.id} className="bg-[#1a1a1b] border border-[#343536] rounded-sm overflow-hidden shadow-sm">
+            <div key={country.id} className="bg-surface border border-border rounded-sm overflow-hidden shadow-sm">
               <button 
                 onClick={() => setExpandedCountry(expandedCountry === country.id ? null : country.id)}
-                className="w-full p-6 flex items-center justify-between hover:bg-[#272729] transition-colors"
+                className="w-full p-6 flex items-center justify-between hover:bg-surface-2 transition-colors"
               >
                 <div className="flex items-center gap-6">
-                  <div className="w-16 h-16 bg-[#1a1a1b] rounded-sm flex items-center justify-center text-3xl border border-[#343536] shadow-sm">
+                  <div className="w-16 h-16 bg-surface rounded-sm flex items-center justify-center text-3xl border border-border shadow-sm">
                     {country.flag}
                   </div>
-                  <div className="text-left font-black italic">
-                    <h3 className="text-xl font-black uppercase tracking-widest mb-1 text-white">{country.name}</h3>
-                    <div className="flex items-center gap-4 text-[10px] font-black uppercase tracking-widest text-[#818384]">
-                      <span className="flex items-center gap-1.5"><Users size={14} className="text-[#1d9bf0]" /> {country.members} {t('members')}</span>
-                      <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-[#1d9bf0]" /> {country.groups} {t('groups')}</span>
+                  <div className="text-left font-semibold">
+                    <h3 className="text-xl font-semibold mb-1 text-white">{country.name}</h3>
+                    <div className="flex items-center gap-4 text-[10px] font-semibold text-muted-foreground">
+                      <span className="flex items-center gap-1.5"><Users size={14} className="text-accent" /> {country.members} {t('members')}</span>
+                      <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-accent" /> {country.groups} {t('groups')}</span>
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-[#1d9bf0]/10 text-[#1d9bf0] rounded-sm text-[8px] font-black uppercase tracking-widest italic border border-[#1d9bf0]/20">
+                  <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent rounded-sm text-[8px] font-semibold border border-accent/20">
                     <TrendingUp size={12} /> {country.trending} {t('trending')}
                   </div>
-                  {expandedCountry === country.id ? <X size={20} className="text-[#818384]" /> : <ChevronDown size={24} className="text-[#818384]" />}
+                  {expandedCountry === country.id ? <X size={20} className="text-muted-foreground" /> : <ChevronDown size={24} className="text-muted-foreground" />}
                 </div>
               </button>
 
@@ -155,18 +155,18 @@ export function CommunityPage() {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    className="border-t border-[#343536] bg-[#1a1a1b]"
+                    className="border-t border-border bg-surface"
                   >
                     <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                       {country.subGroups.map((group) => (
-                        <div key={group.id} className="bg-[#272729] border border-[#343536] rounded-sm p-8 hover:border-[#1d9bf0]/30 transition-all group shadow-sm">
-                          <h4 className="font-black text-[10px] uppercase tracking-widest mb-4 leading-tight group-hover:text-[#1d9bf0] transition-colors text-white italic">{group.name}</h4>
-                          <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-widest text-[#818384] mb-8 italic">
-                            <span className="flex items-center gap-1"><Users size={12} className="text-[#1d9bf0]" /> {group.member_count} {t('members')}</span>
+                        <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+                          <h4 className="font-semibold text-[10px] mb-4 leading-tight group-hover:text-accent transition-colors text-white">{group.name}</h4>
+                          <div className="flex items-center gap-3 text-[9px] font-semibold text-muted-foreground mb-8">
+                            <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
                           </div>
                           <button 
                             onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                            className="w-full py-4 bg-milk text-slate-900 font-black rounded-sm text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md active:scale-95 italic"
+                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md active:scale-95"
                           >
                             <UserPlus size={16} /> {t('enterGroup')}
                           </button>

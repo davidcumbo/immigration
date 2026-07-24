@@ -293,8 +293,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
             <button
               onClick={() => setActiveTab('menu')}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all rounded-lg",
-                activeTab === 'menu' ? "bg-white text-black shadow-lg" : "text-white/60 hover:text-white"
+                "flex-1 flex items-center justify-center gap-2 py-2.5 text-[10px] font-semibold transition-all rounded-lg",
+                activeTab === 'menu' ? "bg-white text-black shadow-lg" : "text-white/60 hover:text-foreground"
               )}
             >
               <LayoutGrid size={14} />
@@ -303,8 +303,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
             <button
               onClick={() => setActiveTab('requests')}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all rounded-lg relative",
-                activeTab === 'requests' ? "bg-white text-black shadow-lg" : "text-white/60 hover:text-white"
+                "flex-1 flex items-center justify-center gap-2 py-2.5 text-[10px] font-semibold transition-all rounded-lg relative",
+                activeTab === 'requests' ? "bg-white text-black shadow-lg" : "text-white/60 hover:text-foreground"
               )}
             >
               <Users size={14} />
@@ -339,7 +339,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       <Send size={20} />
                     </div>
                     <div className="flex-1">
-                      <h4 className="font-black uppercase text-xs tracking-widest mb-1">{t('serviceRequestSuccess')}</h4>
+                      <h4 className="font-semibold text-xs mb-1">{t('serviceRequestSuccess')}</h4>
                       <p className="text-sm font-medium opacity-90 leading-relaxed">
                         {t('serviceRequestSuccessDesc')}
                       </p>
@@ -352,8 +352,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               )}
 
               {/* Header Card */}
-              <div className="bg-[#1a1a1b] border border-white/5 rounded-lg p-8 shadow-sm text-center">
-                <h1 className="text-3xl font-extrabold text-white tracking-tight mb-4 uppercase">
+              <div className="bg-surface border border-white/5 rounded-lg p-8 shadow-sm text-center">
+                <h1 className="text-3xl font-extrabold text-white tracking-tight mb-4">
                   {t('ourServiceMenu')}
                 </h1>
                 <p className="text-slate-400 max-w-2xl mx-auto text-lg leading-relaxed font-medium">
@@ -364,7 +364,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               {/* Services Section */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2 px-1">
-                  <h2 className="text-sm font-bold text-white uppercase tracking-widest bg-black/20 px-3 py-1 rounded-full">
+                  <h2 className="text-sm font-bold text-white bg-black/20 px-3 py-1 rounded-full">
                     {t('availablePhysicalServices')}
                   </h2>
                 </div>
@@ -373,7 +373,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                   <div 
                     key={service.id} 
                     className={cn(
-                      "bg-[#1a1a1b] border-2 rounded-lg overflow-hidden shadow-sm transition-all relative",
+                      "bg-surface border-2 rounded-lg overflow-hidden shadow-sm transition-all relative",
                       selectedServiceId === service.id ? "ring-2 ring-milk border-milk scale-[1.01]" : "border-white/5 hover:border-white/10"
                     )}
                     style={selectedServiceId === service.id ? { borderColor: '#d1d5db' } : {}}
@@ -382,14 +382,14 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       {/* Top Row: Name and Price in parallel */}
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                         <div className="flex items-center gap-3">
-                          <h3 className="text-2xl font-black text-white tracking-tighter uppercase leading-none">{translateValue(service.name) || t('customService')}</h3>
+                          <h3 className="text-2xl font-semibold text-white tracking-tighter leading-none">{translateValue(service.name) || t('customService')}</h3>
                           {selectedServiceId === service.id && (
-                            <span className="bg-milk text-slate-900 text-[9px] font-black uppercase px-2 py-0.5 rounded flex items-center gap-1">
+                            <span className="bg-milk text-slate-900 text-[9px] font-semibold px-2 py-0.5 rounded flex items-center gap-1">
                               <Check size={10} /> {t('selected')}
                             </span>
                           )}
                         </div>
-                        <div className="text-2xl font-black text-white">
+                        <div className="text-2xl font-semibold text-white">
                           <span className="text-sm font-bold text-slate-500 mr-1">{getSymbol(service.currency)}</span>
                           {service.price.toLocaleString()}
                         </div>
@@ -403,10 +403,10 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                           onClick={() => setExpandedServiceId(expandedServiceId === service.id ? null : service.id)}
                           style={expandedServiceId === service.id ? { backgroundColor: '#1a1a1b', color: '#FFFFFF', borderColor: '#d1d5db' } : { color: data.color, borderColor: data.color }}
                           className={cn(
-                            "flex-1 sm:flex-none font-black text-[10px] sm:text-xs uppercase tracking-[0.15em] flex items-center justify-center gap-2 px-4 sm:px-8 py-3.5 rounded-xl border-2 transition-all duration-300 shadow-sm",
+                            "flex-1 sm:flex-none font-semibold text-[10px] sm:text-xs tracking-[0.15em] flex items-center justify-center gap-2 px-4 sm:px-8 py-3.5 rounded-xl border-2 transition-all duration-300 shadow-sm",
                             expandedServiceId === service.id 
                               ? "shadow-lg scale-[0.98]" 
-                              : "bg-[#1a1a1b] hover:shadow-md hover:scale-[1.02] active:scale-95"
+                              : "bg-surface hover:shadow-md hover:scale-[1.02] active:scale-95"
                           )}
                         >
                           {expandedServiceId === service.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -416,7 +416,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                         <button 
                           onClick={() => handleSelectService(service.id)}
                           style={selectedServiceId === service.id ? { backgroundColor: '#000000' } : { backgroundColor: data.color }}
-                          className="flex-1 sm:flex-grow px-4 sm:px-8 py-3 text-white font-bold text-[10px] sm:text-xs uppercase tracking-widest rounded-md hover:brightness-110 transition-all shadow-md active:scale-95 flex items-center justify-center gap-2"
+                          className="flex-1 sm:flex-grow px-4 sm:px-8 py-3 text-white font-bold text-[10px] sm:text-xs rounded-md hover:brightness-110 transition-all shadow-md active:scale-95 flex items-center justify-center gap-2"
                         >
                           {selectedServiceId === service.id ? t('serviceSelected') : t('nextChoosePlan')}
                           <ArrowRight size={16} />
@@ -435,16 +435,16 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                           <div className="p-8">
                             <div className="space-y-8">
                               <div>
-                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                <h4 className="text-[10px] font-semibold text-slate-400 mb-4 flex items-center gap-2">
                                   <Clock size={14} className="text-blue-400" /> {t('timeAndSteps')}
                                 </h4>
                                 <div className="bg-black/20 p-4 rounded-lg border border-white/5">
-                                  <p className="text-[10px] font-black text-slate-500 uppercase mb-2">{t('estimatedDeadline')}</p>
-                                  <p className="text-sm font-black text-white mb-4">{translateValue(service.time) || t('toDefine')}</p>
+                                  <p className="text-[10px] font-semibold text-slate-500 mb-2">{t('estimatedDeadline')}</p>
+                                  <p className="text-sm font-semibold text-white mb-4">{translateValue(service.time) || t('toDefine')}</p>
                                   <div className="space-y-2">
                                     {service.steps.map((step, i) => (
                                       <div key={i} className="flex items-center gap-3 text-xs font-bold text-white/90">
-                                        <span className="shrink-0 w-6 h-6 flex items-center justify-center rounded-full bg-white/5 font-black border border-white/5 text-[10px]">{i + 1}</span>
+                                        <span className="shrink-0 w-6 h-6 flex items-center justify-center rounded-full bg-white/5 font-semibold border border-white/5 text-[10px]">{i + 1}</span>
                                         {translateValue(step)}
                                       </div>
                                     ))}
@@ -453,12 +453,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                               </div>
 
                               <div>
-                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                <h4 className="text-[10px] font-semibold text-slate-400 mb-4 flex items-center gap-2">
                                   <FileText size={14} className="text-orange-400" /> {t('clientRequirements')}
                                 </h4>
                                 <div className="flex flex-wrap gap-2">
                                   {service.requirements.map((req, i) => (
-                                    <span key={i} className="px-3 py-1.5 bg-white/5 border border-white/5 rounded-md text-[10px] font-black uppercase text-white/90">
+                                    <span key={i} className="px-3 py-1.5 bg-white/5 border border-white/5 rounded-md text-[10px] font-semibold text-white/90">
                                       {translateValue(req)}
                                     </span>
                                   ))}
@@ -467,7 +467,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
 
                               {service.includes && service.includes.length > 0 && (
                                 <div>
-                                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                  <h4 className="text-[10px] font-semibold text-slate-400 mb-4 flex items-center gap-2">
                                     <CheckCircle2 size={14} className="text-blue-400" /> {t('serviceIncludes')}
                                   </h4>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -492,7 +492,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               {/* Packages Section */}
               <div className="space-y-4 scroll-mt-24" ref={packagesRef}>
                 <div className="flex items-center gap-2 px-1">
-                  <h2 className="text-sm font-bold text-white uppercase tracking-widest bg-black/20 px-3 py-1 rounded-full">
+                  <h2 className="text-sm font-bold text-white bg-black/20 px-3 py-1 rounded-full">
                     {t('consultingPackages')}
                   </h2>
                 </div>
@@ -502,7 +502,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       key={pkg.id}
                       onClick={() => setSelectedPackageId(pkg.id)}
                       className={cn(
-                        "bg-[#1a1a1b] border-2 rounded-lg p-6 cursor-pointer transition-all hover:shadow-md relative",
+                        "bg-surface border-2 rounded-lg p-6 cursor-pointer transition-all hover:shadow-md relative",
                         selectedPackageId === pkg.id ? "" : "border-white/5"
                       )}
                       style={selectedPackageId === pkg.id ? { borderColor: data.color } : {}}
@@ -510,25 +510,25 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       {pkg.type === 'standard' && (
                         <div 
                           style={{ backgroundColor: data.color }}
-                          className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 text-white text-[10px] font-bold uppercase tracking-widest rounded-full"
+                          className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 text-white text-[10px] font-bold rounded-full"
                         >
                           {t('mostPopular')}
                         </div>
                       )}
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 -mx-6 -mt-6 p-6 bg-[#0a0a0b] text-white rounded-t-lg mb-6">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 -mx-6 -mt-6 p-6 bg-background text-white rounded-t-lg mb-6">
                         <div className="flex-1 text-left">
                           <h3 className="text-xl font-bold text-white mb-1">{translateValue(pkg.name)}</h3>
                           {pkg.description && (
-                            <p className="text-xs text-gray-400 font-bold italic tracking-tight">"{translateValue(pkg.description)}"</p>
+                            <p className="text-xs text-gray-400 font-bold tracking-tight">"{translateValue(pkg.description)}"</p>
                           )}
                           {pkg.focus && (
                             <div className="flex items-center gap-1 mt-1">
-                              <span className="text-[9px] font-black uppercase text-gray-500">{t('focus')}:</span>
-                              <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: data.color }}>{translateValue(pkg.focus)}</span>
+                              <span className="text-[9px] font-semibold text-gray-500">{t('focus')}:</span>
+                              <span className="text-[9px] font-semibold" style={{ color: data.color }}>{translateValue(pkg.focus)}</span>
                             </div>
                           )}
                         </div>
-                        <div className="text-3xl font-black text-white flex items-baseline gap-1">
+                        <div className="text-3xl font-semibold text-white flex items-baseline gap-1">
                           <span className="text-sm font-bold text-gray-500">{getSymbol(pkg.currency)}</span>
                           {pkg.price.toLocaleString()}
                         </div>
@@ -544,7 +544,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       <button 
                         style={selectedPackageId === pkg.id ? { backgroundColor: '#000000' } : { backgroundColor: data.color }}
                         className={cn(
-                          "w-full py-4 rounded-xl font-black text-xs uppercase tracking-[0.2em] transition-all duration-300 flex items-center justify-center gap-2 shadow-lg",
+                          "w-full py-4 rounded-xl font-semibold text-xs tracking-[0.2em] transition-all duration-300 flex items-center justify-center gap-2 shadow-lg",
                           selectedPackageId === pkg.id 
                             ? "text-white ring-2 ring-offset-2 ring-black scale-[0.98] opacity-90" 
                             : "text-white hover:scale-[1.02] hover:shadow-xl active:scale-95"
@@ -574,22 +574,22 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 30 }}
-                    className="bg-[#0a0a0b] border border-white/10 rounded-xl p-6 shadow-2xl sticky bottom-4 z-50 text-white"
+                    className="bg-background border border-white/10 rounded-xl p-6 shadow-2xl sticky bottom-4 z-50 text-white"
                   >
                     <div className="flex flex-col gap-6">
                       {/* Header & Details */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-b border-white/5 pb-6">
                         {/* Left side: Services */}
                         <div className="space-y-4 text-center md:text-left">
-                          <div className="flex items-center justify-center md:justify-start gap-2 text-[8px] font-black uppercase text-blue-500 tracking-[0.2em] mb-1">
+                          <div className="flex items-center justify-center md:justify-start gap-2 text-[8px] font-semibold text-blue-500 tracking-[0.2em] mb-1">
                             <ShoppingBag size={10} /> 
                             {t('selectionDossierConfirmed')}
                           </div>
                           <div className="flex flex-col gap-1">
-                            <span className="text-[10px] font-bold text-gray-500 uppercase">
+                            <span className="text-[10px] font-bold text-gray-500">
                               {customPackage.size > 0 ? `${customPackage.size} ${t('servicesSelected')}` : t('baseService')}
                             </span>
-                            <h3 className="text-sm md:text-base font-black tracking-tight leading-tight">
+                            <h3 className="text-sm md:text-base font-semibold tracking-tight leading-tight">
                               {customPackage.size > 0 
                                 ? Array.from(customPackage).map(id => translateValue(data.services.find(s => s.id === id)?.name || '')).join(', ')
                                 : translateValue(selectedService?.name || '')}
@@ -597,8 +597,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                           </div>
                           {selectedPackage.focus && (
                             <div className="flex flex-col gap-1">
-                              <span className="text-[9px] font-bold text-gray-500 uppercase">{t('strategicProposal')}</span>
-                              <span className="text-[10px] text-gray-400 font-bold italic">{translateValue(selectedPackage.focus)}</span>
+                              <span className="text-[9px] font-bold text-gray-500">{t('strategicProposal')}</span>
+                              <span className="text-[10px] text-gray-400 font-bold">{translateValue(selectedPackage.focus)}</span>
                             </div>
                           )}
                         </div>
@@ -607,26 +607,26 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                         <div className="flex flex-col gap-6">
                           {/* Solicitante Above */}
                           <div className="flex flex-col gap-2">
-                            <span className="text-[10px] font-bold text-gray-500 uppercase flex items-center justify-center md:justify-start gap-2">
+                            <span className="text-[10px] font-bold text-gray-500 flex items-center justify-center md:justify-start gap-2">
                               <User size={12} className="text-blue-500" />
                               {t('identifiedApplicant')}
                             </span>
                             <div className="px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-center md:text-left">
-                              <span className="text-xs md:text-sm font-black text-white tracking-wide">{currentUserName || t('unidentifiedAccount')}</span>
+                              <span className="text-xs md:text-sm font-semibold text-white tracking-wide">{currentUserName || t('unidentifiedAccount')}</span>
                             </div>
                           </div>
 
                           {/* Parallel: Plano and Investimento */}
                           <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/10">
                             <div className="flex flex-col gap-1 leading-tight">
-                              <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">{t('plan')}</span>
-                              <span className="text-[10px] font-black text-white uppercase tracking-tighter">
+                              <span className="text-[8px] font-bold text-gray-500">{t('plan')}</span>
+                              <span className="text-[10px] font-semibold text-white tracking-tighter">
                                 {translateValue(selectedPackage.name)}
                               </span>
                             </div>
                             <div className="flex flex-col gap-0.5 text-right leading-tight">
-                              <p className="text-[8px] font-black uppercase text-gray-500 tracking-widest">{t('finalInvestment')}</p>
-                              <div className="text-xl md:text-2xl font-black flex items-baseline justify-end gap-1">
+                              <p className="text-[8px] font-semibold text-gray-500">{t('finalInvestment')}</p>
+                              <div className="text-xl md:text-2xl font-semibold flex items-baseline justify-end gap-1">
                                 <span className="text-[10px] font-bold opacity-30">
                                   {getSymbol(customPackage.size > 0 ? Object.keys(totalsByCurrency)[0] : selectedService?.currency || 'USD')}
                                 </span>
@@ -641,17 +641,17 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       <div className="flex flex-col md:flex-row gap-3">
                         <button 
                           onClick={handleCancelSelection}
-                          className="flex-1 py-4 bg-white/5 text-white/50 border border-white/10 font-black uppercase tracking-widest text-xs rounded-lg hover:bg-white/10 hover:text-white transition-all flex items-center justify-center gap-3"
+                          className="flex-1 py-4 bg-white/5 text-white/50 border border-white/10 font-semibold text-xs rounded-lg hover:bg-foreground/10 hover:text-foreground transition-all flex items-center justify-center gap-3"
                         >
                           {t('cancelOrder')}
                           <X size={18} />
                         </button>
                         <button 
                           onClick={handleFinalRequest}
-                          className="flex-[2] py-4 bg-white text-black font-black uppercase tracking-widest text-xs rounded-lg hover:bg-blue-500 hover:text-black transition-all shadow-lg active:scale-[0.98] flex items-center justify-center gap-3 group"
+                          className="flex-[2] py-4 bg-white text-black font-semibold text-xs rounded-lg hover:bg-blue-500 hover:text-foreground transition-all shadow-lg active:scale-[0.98] flex items-center justify-center gap-3 group"
                         >
                           {t('confirmAndSendOrder')}
-                          <Send size={18} className="text-blue-500 group-hover:text-white transition-colors" />
+                          <Send size={18} className="text-blue-500 group-hover:text-foreground transition-colors" />
                         </button>
                       </div>
                     </div>
@@ -660,8 +660,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               </AnimatePresence>
 
               {/* Checklist Section */}
-              <div className="bg-[#1a1a1b] border border-white/5 rounded-lg p-8 shadow-sm">
-                <h2 className="text-sm font-black text-slate-500 uppercase tracking-widest mb-6 flex items-center gap-2">
+              <div className="bg-surface border border-white/5 rounded-lg p-8 shadow-sm">
+                <h2 className="text-sm font-semibold text-slate-500 mb-6 flex items-center gap-2">
                   <CheckCircle2 size={16} style={{ color: data.color }} /> {t('includedInAllServices')}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -684,10 +684,10 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               </div>
 
               {/* Custom Configuration Section */}
-              <div className="bg-[#1a1a1b] border border-white/5 rounded-lg p-8 shadow-sm">
+              <div className="bg-surface border border-white/5 rounded-lg p-8 shadow-sm">
                 <div className="flex items-center justify-between mb-8">
                   <div>
-                    <h2 className="text-2xl font-black text-white">{t('buildYourPackage')}</h2>
+                    <h2 className="text-2xl font-semibold text-white">{t('buildYourPackage')}</h2>
                     <p className="text-slate-400 text-sm">{t('selectServicesDesc')}</p>
                   </div>
                   <Zap size={32} className="text-white/10" />
@@ -721,9 +721,9 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       </div>
                       <div className="flex items-center gap-4">
                         <span className={cn(
-                          "font-black text-sm text-white"
+                          "font-semibold text-sm text-white"
                         )}>
-                          <span className="text-[10px] uppercase opacity-70 mr-1">{getSymbol(service.currency)}</span>
+                          <span className="text-[10px] opacity-70 mr-1">{getSymbol(service.currency)}</span>
                           {service.price.toLocaleString()}
                         </span>
                       </div>
@@ -733,7 +733,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
 
                 <div className="mt-8 pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-6">
                   <div className="flex-1 w-full">
-                    <p className="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">{t('estimatedTotalByCurrency')}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-4">{t('estimatedTotalByCurrency')}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {Object.keys(totalsByCurrency).length > 0 ? (
                         Object.entries(totalsByCurrency).map(([currency, total]) => (
@@ -742,12 +742,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                             style={{ borderColor: data.color, backgroundColor: 'rgba(255,255,255,0.02)' }}
                             className="p-4 rounded-lg border"
                           >
-                            <div className="text-[10px] font-bold text-slate-500 uppercase mb-1">{getSymbol(currency)} {currency}</div>
-                            <div className="text-2xl font-black text-white">{total.toLocaleString()}</div>
+                            <div className="text-[10px] font-bold text-slate-500 mb-1">{getSymbol(currency)} {currency}</div>
+                            <div className="text-2xl font-semibold text-white">{total.toLocaleString()}</div>
                           </div>
                         ))
                       ) : (
-                        <div className="col-span-full py-4 text-slate-500 text-xs italic">
+                        <div className="col-span-full py-4 text-slate-500 text-xs">
                           {t('selectServicesEstimate')}
                         </div>
                       )}
@@ -757,7 +757,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                   {customPackage.size > 0 && (
                     <button 
                       onClick={() => packagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="w-full md:w-auto px-8 py-4 bg-gray-900 text-white font-black uppercase tracking-widest text-xs rounded-lg hover:bg-black transition-all shadow-xl flex items-center justify-center gap-3 animate-bounce"
+                      className="w-full md:w-auto px-8 py-4 bg-gray-900 text-white font-semibold text-xs rounded-lg hover:bg-black transition-all shadow-xl flex items-center justify-center gap-3 animate-bounce"
                     >
                       {t('chooseFinalPackage')}
                       <ChevronDown size={18} />
@@ -771,7 +771,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                 <button 
                   onClick={handleFinalRequest}
                   disabled={isSubmitting}
-                  className="flex-1 py-4 bg-gray-900 text-white font-black uppercase tracking-widest text-sm rounded-lg hover:bg-black transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="flex-1 py-4 bg-gray-900 text-white font-semibold text-sm rounded-lg hover:bg-black transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
@@ -785,7 +785,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                 <button 
                   onClick={onViewReviews}
                   style={{ color: data.color, borderColor: data.color }}
-                  className="flex-1 py-4 bg-white/5 border text-white font-black uppercase tracking-widest text-sm rounded-lg hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-4 bg-white/5 border text-white font-semibold text-sm rounded-lg hover:bg-foreground/10 transition-all flex items-center justify-center gap-2"
                 >
                   {t('viewReviews')}
                 </button>
@@ -799,8 +799,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                       <Landmark size={20} className="text-gray-700" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-black text-gray-900 leading-tight">{t('officialPortalsEmbassies')}</h2>
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t('usefulResourcesDesc')}</p>
+                      <h2 className="text-lg font-semibold text-gray-900 leading-tight">{t('officialPortalsEmbassies')}</h2>
+                      <p className="text-[10px] font-bold text-gray-400">{t('usefulResourcesDesc')}</p>
                     </div>
                   </div>
                   
@@ -814,12 +814,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                         className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:border-black hover:shadow-md transition-all group"
                       >
                         <div className="flex flex-col gap-0.5 max-w-[80%]">
-                          <span className="text-xs font-black text-gray-900 group-hover:text-black truncate">{translateValue(link.label)}</span>
-                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest truncate">
+                          <span className="text-xs font-semibold text-gray-900 group-hover:text-foreground truncate">{translateValue(link.label)}</span>
+                          <span className="text-[9px] font-bold text-gray-400 truncate">
                             {link.url.replace(/^https?:\/\//, '').split('/')[0]}
                           </span>
                         </div>
-                        <ExternalLink size={14} className="text-gray-300 group-hover:text-black transition-colors shrink-0" />
+                        <ExternalLink size={14} className="text-gray-300 group-hover:text-foreground transition-colors shrink-0" />
                       </a>
                     ))}
                   </div>
@@ -834,10 +834,10 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               exit={{ opacity: 0, scale: 0.98 }}
               className="space-y-6"
             >
-              <div className="bg-[#0a0a0b] border border-white/10 rounded-2xl p-8 shadow-sm">
+              <div className="bg-background border border-white/10 rounded-2xl p-8 shadow-sm">
                 <div className="flex items-center justify-between mb-8 pb-6 border-b border-white/5">
                   <div>
-                    <h2 className="text-2xl font-black text-white">{t('manageRequests')}</h2>
+                    <h2 className="text-2xl font-semibold text-white">{t('manageRequests')}</h2>
                     <p className="text-gray-500 text-sm">{t('accompanyRequestsDesc')}</p>
                   </div>
                   <div className="bg-blue-500/10 p-3 rounded-xl border border-blue-500/20">
@@ -849,7 +849,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                   {loadingRequests ? (
                     <div className="py-20 flex flex-col items-center justify-center gap-4 text-gray-500">
                       <Loader2 size={40} className="animate-spin text-blue-500" />
-                      <p className="text-sm font-bold uppercase tracking-widest animate-pulse">{t('loadingRequests')}</p>
+                      <p className="text-sm font-bold animate-pulse">{t('loadingRequests')}</p>
                     </div>
                   ) : requests.length > 0 ? (
                     requests.map((req) => (
@@ -860,22 +860,22 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                           <div className="space-y-3">
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500 font-black border border-blue-500/20">
+                              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500 font-semibold border border-blue-500/20">
                                 {req.userName.charAt(0).toUpperCase()}
                               </div>
                               <div>
-                                <h4 className="font-black text-white text-base leading-tight">{req.userName}</h4>
-                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest flex items-center gap-1.5 mt-0.5">
+                                <h4 className="font-semibold text-white text-base leading-tight">{req.userName}</h4>
+                                <span className="text-[10px] text-gray-400 font-bold flex items-center gap-1.5 mt-0.5">
                                   <Clock size={10} /> {req.date}
                                 </span>
                               </div>
                             </div>
                             
                             <div className="flex flex-wrap gap-2 pt-2">
-                              <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-lg text-[10px] font-black uppercase text-gray-400 tracking-wider">
+                              <span className="px-3 py-1 bg-white/5 border border-white/10 rounded-lg text-[10px] font-semibold text-gray-400">
                                 {req.serviceName}
                               </span>
-                              <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-[10px] font-black uppercase text-blue-500 tracking-wider">
+                              <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-[10px] font-semibold text-blue-500">
                                 {req.packageName}
                               </span>
                             </div>
@@ -883,8 +883,8 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
 
                           <div className="flex flex-row md:flex-col items-center md:items-end justify-between md:justify-center gap-2 border-t md:border-t-0 md:border-l border-white/5 pt-4 md:pt-0 md:pl-8">
                             <div className="flex flex-col items-end">
-                              <p className="text-[10px] font-black uppercase text-gray-500 tracking-widest">{t('finalInvestment')}</p>
-                              <div className="text-2xl font-black text-white">{req.totalPrice}</div>
+                              <p className="text-[10px] font-semibold text-gray-500">{t('finalInvestment')}</p>
+                              <div className="text-2xl font-semibold text-white">{req.totalPrice}</div>
                             </div>
                             
                             <button 
@@ -897,7 +897,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                                   addToast(`Iniciando contato com ${req.userName}...`, 'info');
                                 }
                               }}
-                              className="mt-2 flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500 text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 hover:text-white transition-all w-full md:w-auto justify-center active:scale-95"
+                              className="mt-2 flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500 text-[10px] font-semibold hover:bg-blue-500 hover:text-foreground transition-all w-full md:w-auto justify-center active:scale-95"
                             >
                               <MessageSquare size={14} />
                               {t('contactClient')}
@@ -909,10 +909,10 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                   ) : (
                     <div className="py-20 text-center space-y-4">
                       <ShoppingBag className="text-slate-500 mx-auto mb-4" size={40} />
-                      <p className="text-gray-500 font-bold italic">{t('noRequestsReceived')}</p>
+                      <p className="text-gray-500 font-bold">{t('noRequestsReceived')}</p>
                       <button 
                         onClick={() => setActiveTab('menu')}
-                        className="text-xs font-black uppercase tracking-widest text-blue-500 hover:opacity-70 transition-all underline underline-offset-4"
+                        className="text-xs font-semibold text-blue-500 hover:opacity-70 transition-all underline underline-offset-4"
                       >
                         {t('backToMainMenu')}
                       </button>

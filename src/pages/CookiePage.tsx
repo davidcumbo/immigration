@@ -42,32 +42,32 @@ export function CookiePage() {
       render: () => (
         <div className="space-y-3">
           <ul className="space-y-3">
-            <li className="bg-[#272729] p-4 rounded-sm border border-[#343536]">
+            <li className="bg-surface-2 p-4 rounded-sm border border-border">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="font-black text-white text-xs uppercase tracking-wider italic">
+                <span className="font-semibold text-white text-xs">
                   {isPt ? '1. Estritamente Necessários' : '1. Strictly Necessary Cookies'}
                 </span>
-                <span className="px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-widest bg-[#1d9bf0] text-black italic">
+                <span className="px-2 py-0.5 rounded-sm text-[9px] font-semibold bg-accent text-accent-foreground">
                   {isPt ? 'Essencial' : 'Essential'}
                 </span>
               </div>
-              <p className="text-xs text-[#818384] font-medium leading-relaxed">
+              <p className="text-xs text-muted-foreground font-medium leading-relaxed">
                 {isPt 
                   ? 'Essenciais para autenticação de conta, tokens de segurança da sessão e navegação nas páginas protegidas.'
                   : 'Essential for account authentication, security tokens, and routing within protected app areas.'}
               </p>
             </li>
 
-            <li className="bg-[#272729] p-4 rounded-sm border border-[#343536]">
+            <li className="bg-surface-2 p-4 rounded-sm border border-border">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="font-black text-white text-xs uppercase tracking-wider italic">
+                <span className="font-semibold text-white text-xs">
                   {isPt ? '2. Preferências e Idioma' : '2. Preference & Language Cookies'}
                 </span>
-                <span className="px-2 py-0.5 rounded-sm text-[9px] font-black uppercase tracking-widest bg-[#1a1a1b] text-gray-300 border border-[#343536] italic">
+                <span className="px-2 py-0.5 rounded-sm text-[9px] font-semibold bg-surface text-gray-300 border border-border">
                   {isPt ? 'Funcional' : 'Functional'}
                 </span>
               </div>
-              <p className="text-xs text-[#818384] font-medium leading-relaxed">
+              <p className="text-xs text-muted-foreground font-medium leading-relaxed">
                 {isPt 
                   ? 'Guardam a sua escolha de idioma (Português, Inglês, Francês) e definições personalizadas do utilizador.'
                   : 'Saves your active language choice (PT, EN, FR) and custom layout preferences.'}
@@ -104,9 +104,9 @@ export function CookiePage() {
                 ? 'Pour toute question sur les cookies :'
                 : 'For questions regarding cookie usage at IMMIGRATION7, contact us:'}
           </p>
-          <div className="flex items-center gap-3 bg-[#272729] p-3.5 rounded-sm border border-[#343536]">
-            <Mail className="text-[#1d9bf0]" size={18} />
-            <span className="text-white text-xs font-black uppercase tracking-wider italic">privacy@immigration7.com</span>
+          <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
+            <Mail className="text-accent" size={18} />
+            <span className="text-white text-xs font-semibold">privacy@immigration7.com</span>
           </div>
         </div>
       )
@@ -119,38 +119,38 @@ export function CookiePage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-[#d7dadc] py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background text-foreground py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto space-y-8">
         
         {/* Navigation */}
-        <div className="flex items-center justify-between border-b border-[#343536] pb-6">
+        <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-[#272729] hover:bg-[#343536] border border-[#343536] rounded-sm text-white font-black text-[10px] uppercase tracking-widest italic transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-white font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
           </button>
 
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-[#343536]">
+            <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-black tracking-widest text-white uppercase italic">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-white">IMMIGRATION7</span>
           </Link>
         </div>
 
         {/* Hero Banner */}
-        <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div className="bg-surface border border-border rounded-sm p-6 sm:p-8 shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 rounded-sm text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest italic">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-[9px] font-semibold">
               <Cookie size={13} />
               <span>{isPt ? 'Política de Cookies' : isFr ? 'Politique des Cookies' : 'Cookie Policy'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white uppercase italic tracking-widest">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-white">
               {isPt ? 'Uso de Cookies' : isFr ? 'Utilisation des Cookies' : 'Cookie Use'}
             </h1>
-            <p className="text-[10px] sm:text-xs text-[#818384] font-black uppercase tracking-widest italic leading-relaxed">
+            <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
                 ? 'Como o IMMIGRATION7 utiliza cookies e armazenamento seguro para garantir a sua navegação. Atualizado em 23 de Julho de 2026.'
                 : isFr 
@@ -166,7 +166,7 @@ export function CookiePage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isPt ? 'Pesquisar sobre cookies...' : isFr ? 'Rechercher...' : 'Search cookies...'}
-                  className="w-full bg-[#0a0a0b] border border-[#343536] hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#1d9bf0] transition-all font-medium"
+                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
                 />
               </div>
             </div>
@@ -178,7 +178,7 @@ export function CookiePage() {
           
           {/* Table of Contents */}
           <div className="lg:col-span-1 space-y-2 sticky top-6 self-start hidden lg:block">
-            <h3 className="text-[10px] font-black uppercase tracking-widest text-[#1d9bf0] italic mb-3 px-1">
+            <h3 className="text-[10px] font-semibold text-accent mb-3 px-1">
               {isPt ? 'Índice de Secções' : isFr ? 'Sommaire' : 'Table of Contents'}
             </h3>
             <nav className="space-y-1">
@@ -187,10 +187,10 @@ export function CookiePage() {
                   key={sec.id}
                   href={`#${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`block px-3 py-2 rounded-sm text-[10px] font-black uppercase tracking-wider italic transition-all line-clamp-1 border ${
+                  className={`block px-3 py-2 rounded-sm text-[10px] font-semibold transition-all line-clamp-1 border ${
                     activeSection === sec.id 
-                      ? 'bg-[#1d9bf0] border-[#1d9bf0] text-black' 
-                      : 'bg-[#1a1a1b] border-[#343536] text-[#818384] hover:text-white hover:bg-[#272729]'
+                      ? 'bg-accent border-accent text-accent-foreground' 
+                      : 'bg-surface border-border text-muted-foreground hover:text-foreground hover:bg-surface-2'
                   }`}
                 >
                   {sec.title}
@@ -207,20 +207,20 @@ export function CookiePage() {
                 id={sec.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
+                className="bg-surface border border-border rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
               >
-                <h2 className="text-sm sm:text-base font-black text-white uppercase italic tracking-widest flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-none bg-[#1d9bf0]" />
+                <h2 className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-none bg-accent" />
                   {sec.title}
                 </h2>
-                <div className="text-xs text-[#d7dadc] leading-relaxed font-medium">
+                <div className="text-xs text-foreground leading-relaxed font-medium">
                   {sec.render()}
                 </div>
               </motion.div>
             ))}
 
             {filteredSections.length === 0 && (
-              <div className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-10 text-center text-gray-500 text-xs uppercase font-black tracking-widest italic">
+              <div className="bg-surface border border-border rounded-sm p-10 text-center text-gray-500 text-xs font-semibold">
                 {isPt ? 'Nenhuma secção corresponde à sua pesquisa.' : 'No section matches your search query.'}
               </div>
             )}

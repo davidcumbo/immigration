@@ -16,18 +16,18 @@ export default function UserDetailsModal({ userId, onClose }: { userId: string, 
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative bg-[#1A1A1B] border border-white/10 w-full max-w-lg rounded-2xl p-8 shadow-2xl"
+        className="relative bg-surface border border-white/10 w-full max-w-lg rounded-2xl p-8 shadow-2xl"
       >
         <button 
           onClick={onClose}
-          className="absolute right-6 top-6 p-2 text-[#818384] hover:text-white"
+          className="absolute right-6 top-6 p-2 text-muted-foreground hover:text-foreground"
         >
           <X size={20} />
         </button>
-        <h2 className="text-xl font-black text-white italic uppercase tracking-tighter">Member <span className="text-[#D93A00]">Profile</span></h2>
+        <h2 className="text-xl font-semibold text-white tracking-tighter">Member <span className="text-accent">Profile</span></h2>
         <div className="mt-6 space-y-4">
-          <p className="text-[#818384] text-sm">Loading detailed data for member ID: <span className="text-white font-mono">{userId}</span></p>
-          <div className="h-40 bg-[#272729] rounded-xl animate-pulse" />
+          <p className="text-muted-foreground text-sm">Loading detailed data for member ID: <span className="text-white font-mono">{userId}</span></p>
+          <div className="h-40 bg-surface-2 rounded-xl animate-pulse" />
         </div>
       </motion.div>
     </div>

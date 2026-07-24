@@ -378,8 +378,8 @@ export function Feed() {
             <PostSkeleton />
           </div>
           <div className="lg:col-span-4 space-y-6 hidden lg:block">
-            <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 h-64 animate-pulse" />
-            <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 h-64 animate-pulse" />
+            <div className="bg-surface border border-border/50 rounded-sm p-5 h-64 animate-pulse" />
+            <div className="bg-surface border border-border/50 rounded-sm p-5 h-64 animate-pulse" />
           </div>
         </div>
       </div>
@@ -437,7 +437,7 @@ export function Feed() {
                 </div>
               )}
               {!hasNextPage && feedItems.length > 0 && (
-                <p className="text-[#b0b3b8] text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
+                <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
               )}
             </div>
           </div>
@@ -447,13 +447,13 @@ export function Feed() {
         <div className="lg:col-span-4 space-y-6 hidden lg:block">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
-          <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-[#343536]/50 pb-3">
+          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
-                <Rss size={16} className="text-[#1d9bf0] animate-pulse" />
-                <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Notícias de Última Hora</h3>
+                <Rss size={16} className="text-accent animate-pulse" />
+                <h3 className="text-xs font-semibold text-foreground">Notícias de Última Hora</h3>
               </div>
-              <Link to="/blog" className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-wider italic flex items-center gap-0.5">
+              <Link to="/blog" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todas <ChevronRight size={10} />
               </Link>
             </div>
@@ -461,21 +461,21 @@ export function Feed() {
             {loadingSidebar ? (
               <div className="space-y-4 animate-pulse">
                 {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-[#272729] rounded-sm" />
+                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
                 ))}
               </div>
             ) : sidebarNews.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Nenhuma notícia disponível</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Nenhuma notícia disponível</p>
             ) : (
               <div className="space-y-4">
                 {sidebarNews.map((news) => (
                   <div 
                     key={news.id} 
                     onClick={() => navigate(`/blog?slug=${news.slug}`)}
-                    className="group cursor-pointer bg-[#272729]/30 p-3 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all flex gap-3"
+                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
                   >
                     {news.cover_image && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-[#272729] border border-[#343536]/50">
+                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
                         <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
                       </div>
                     )}
@@ -483,14 +483,14 @@ export function Feed() {
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className={cn(
-                            "text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-sm",
-                            news.urgency === 'alta' ? "bg-[#1d9bf0]/20 text-[#1d9bf0]" : "bg-[#272729] text-[#818384]"
+                            "text-[8px] font-semibold px-1.5 py-0.5 rounded-sm",
+                            news.urgency === 'alta' ? "bg-accent/20 text-accent" : "bg-surface-2 text-muted-foreground"
                           )}>
                             {news.urgency === 'alta' ? 'Urgente' : 'Notícia'}
                           </span>
-                          <span className="text-[8px] font-black text-[#818384] uppercase tracking-widest">{news.category}</span>
+                          <span className="text-[8px] font-semibold text-muted-foreground">{news.category}</span>
                         </div>
-                        <h4 className="text-[11px] font-black text-white uppercase tracking-tight italic line-clamp-2 group-hover:text-[#1d9bf0] transition-colors">{news.title}</h4>
+                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{news.title}</h4>
                       </div>
                     </div>
                   </div>
@@ -500,13 +500,13 @@ export function Feed() {
           </div>
 
           {/* 2. OPORTUNIDADES DE TRABALHO (Jobs Section) */}
-          <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-[#343536]/50 pb-3">
+          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
-                <Briefcase size={16} className="text-[#1d9bf0]" />
-                <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Empregos Recentes</h3>
+                <Briefcase size={16} className="text-accent" />
+                <h3 className="text-xs font-semibold text-foreground">Empregos Recentes</h3>
               </div>
-              <Link to="/jobs" className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-wider italic flex items-center gap-0.5">
+              <Link to="/jobs" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -514,30 +514,30 @@ export function Feed() {
             {loadingSidebar ? (
               <div className="space-y-4 animate-pulse">
                 {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-[#272729] rounded-sm" />
+                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
                 ))}
               </div>
             ) : sidebarJobs.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem vagas recentes</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem vagas recentes</p>
             ) : (
               <div className="space-y-3">
                 {sidebarJobs.map((job) => (
                   <div 
                     key={job.id}
                     onClick={() => navigate(`/jobs/${job.id}`)}
-                    className="group cursor-pointer bg-[#272729]/30 p-3 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all flex flex-col justify-between"
+                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between"
                   >
                     <div>
-                      <h4 className="text-[11px] font-black text-white uppercase tracking-tight italic line-clamp-1 group-hover:text-[#1d9bf0] transition-colors">{job.title}</h4>
-                      <p className="text-[9px] text-[#818384] uppercase tracking-widest font-bold mt-0.5 flex items-center gap-1">
+                      <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{job.title}</h4>
+                      <p className="text-[9px] text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
                         <MapPin size={10} /> {job.location || job.country}
                       </p>
                     </div>
-                    <div className="mt-2.5 pt-2 border-t border-[#343536]/30 flex items-center justify-between text-[9px] text-[#818384]">
-                      <span className="font-bold uppercase tracking-wider truncate max-w-[120px]">
+                    <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-[9px] text-muted-foreground">
+                      <span className="font-bold truncate max-w-[120px]">
                         Por {job.author?.full_name || 'Recrutador'}
                       </span>
-                      <span className="text-[8px] font-black bg-[#1d9bf0]/10 text-[#1d9bf0] px-1.5 py-0.5 rounded-sm uppercase tracking-widest group-hover:bg-[#1d9bf0] group-hover:text-white transition-all">
+                      <span className="text-[8px] font-semibold bg-accent/10 text-accent px-1.5 py-0.5 rounded-sm group-hover:bg-accent group-hover:text-foreground transition-all">
                         Candidatar
                       </span>
                     </div>
@@ -548,13 +548,13 @@ export function Feed() {
           </div>
 
           {/* 3. ALOJAMIENTOS EM DESTAQUE (Accommodations Section) */}
-          <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-[#343536]/50 pb-3">
+          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
-                <Home size={16} className="text-[#1d9bf0]" />
-                <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Alojamentos Recomendados</h3>
+                <Home size={16} className="text-accent" />
+                <h3 className="text-xs font-semibold text-foreground">Alojamentos Recomendados</h3>
               </div>
-              <Link to="/accommodations" className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-wider italic flex items-center gap-0.5">
+              <Link to="/accommodations" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -562,34 +562,34 @@ export function Feed() {
             {loadingSidebar ? (
               <div className="space-y-4 animate-pulse">
                 {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-[#272729] rounded-sm" />
+                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
                 ))}
               </div>
             ) : sidebarAccommodations.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem alojamentos disponíveis</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem alojamentos disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarAccommodations.map((acc) => (
                   <div 
                     key={acc.id}
                     onClick={() => navigate(`/accommodations/${acc.id}`)}
-                    className="group cursor-pointer bg-[#272729]/30 p-3 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all flex gap-3"
+                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
                   >
                     {acc.images && acc.images[0] && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-[#272729] border border-[#343536]/50">
+                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
                         <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div>
-                        <h4 className="text-[11px] font-black text-white uppercase tracking-tight italic line-clamp-1 group-hover:text-[#1d9bf0] transition-colors">{acc.title}</h4>
-                        <p className="text-[9px] text-[#818384] uppercase tracking-widest font-bold flex items-center gap-1 mt-0.5">
+                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</h4>
+                        <p className="text-[9px] text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
                           <MapPin size={10} /> {acc.location_city}, {acc.location_country}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between mt-1 text-[10px] font-black text-[#1d9bf0]">
+                      <div className="flex items-center justify-between mt-1 text-[10px] font-semibold text-accent">
                         <span>{acc.price} {acc.currency || 'EUR'}</span>
-                        <span className="text-[8px] font-bold text-[#818384] bg-[#272729] px-1.5 py-0.5 rounded-sm uppercase tracking-widest">
+                        <span className="text-[8px] font-bold text-muted-foreground bg-surface-2 px-1.5 py-0.5 rounded-sm">
                           {acc.property_type}
                         </span>
                       </div>
@@ -601,13 +601,13 @@ export function Feed() {
           </div>
 
           {/* 4. ARTIGOS DO BLOG (Blog Section) */}
-          <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-[#343536]/50 pb-3">
+          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
-                <Globe size={16} className="text-[#1d9bf0]" />
-                <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Artigos do Blog</h3>
+                <Globe size={16} className="text-accent" />
+                <h3 className="text-xs font-semibold text-foreground">Artigos do Blog</h3>
               </div>
-              <Link to="/blog" className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-wider italic flex items-center gap-0.5">
+              <Link to="/blog" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -615,31 +615,31 @@ export function Feed() {
             {loadingSidebar ? (
               <div className="space-y-4 animate-pulse">
                 {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-[#272729] rounded-sm" />
+                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
                 ))}
               </div>
             ) : sidebarArticles.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem artigos disponíveis</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem artigos disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarArticles.map((article) => (
                   <div 
                     key={article.id}
                     onClick={() => navigate(`/blog?slug=${article.slug}`)}
-                    className="group cursor-pointer bg-[#272729]/30 p-3 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all flex gap-3"
+                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
                   >
                     {article.cover_image && (
-                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-[#272729] border border-[#343536]/50">
+                      <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
                         <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-[8px] font-black text-[#1d9bf0] uppercase tracking-widest bg-[#1d9bf0]/10 px-1.5 py-0.5 rounded-sm">{article.category}</span>
-                          <span className="text-[8px] font-black text-[#818384] uppercase tracking-widest">{article.read_time} min</span>
+                          <span className="text-[8px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">{article.category}</span>
+                          <span className="text-[8px] font-semibold text-muted-foreground">{article.read_time} min</span>
                         </div>
-                        <h4 className="text-[11px] font-black text-white uppercase tracking-tight italic line-clamp-2 group-hover:text-[#1d9bf0] transition-colors">{article.title}</h4>
+                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{article.title}</h4>
                       </div>
                     </div>
                   </div>
@@ -649,13 +649,13 @@ export function Feed() {
           </div>
 
           {/* 5. ESPECIALISTAS RECOMENDADOS (Specialists Section) */}
-          <div className="bg-[#1a1a1b] border border-[#343536]/50 rounded-sm p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4 border-b border-[#343536]/50 pb-3">
+          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
-                <Star className="text-[#1d9bf0] fill-[#1d9bf0]" size={16} />
-                <h3 className="text-xs font-black text-white uppercase tracking-widest italic">Especialistas Recomendados</h3>
+                <Star className="text-accent fill-accent" size={16} />
+                <h3 className="text-xs font-semibold text-foreground">Especialistas Recomendados</h3>
               </div>
-              <Link to="/specialists" className="text-[10px] font-black text-[#1d9bf0] hover:underline uppercase tracking-wider italic flex items-center gap-0.5">
+              <Link to="/specialists" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -663,34 +663,34 @@ export function Feed() {
             {loadingSidebar ? (
               <div className="space-y-4 animate-pulse">
                 {[1, 2].map(i => (
-                  <div key={i} className="h-16 bg-[#272729] rounded-sm" />
+                  <div key={i} className="h-16 bg-surface-2 rounded-sm" />
                 ))}
               </div>
             ) : sidebarSpecialists.length === 0 ? (
-              <p className="text-[10px] text-[#818384] uppercase tracking-widest font-black italic">Sem especialistas disponíveis</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">Sem especialistas disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarSpecialists.map((spec) => (
                   <div 
                     key={spec.id} 
                     onClick={() => navigate(`/specialists/${spec.id}`)}
-                    className="flex items-center justify-between gap-3 bg-[#272729]/30 p-2.5 rounded-sm border border-[#343536]/50 hover:border-[#1d9bf0]/30 transition-all cursor-pointer group"
+                    className="flex items-center justify-between gap-3 bg-surface-2/30 p-2.5 rounded-sm border border-border/50 hover:border-accent/30 transition-all cursor-pointer group"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-[#343536]/50 bg-[#272729]">
+                      <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-border/50 bg-surface-2">
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-[11px] font-black text-white truncate uppercase tracking-tight italic flex items-center gap-1.5 group-hover:text-[#1d9bf0] transition-colors">
+                        <h4 className="text-[11px] font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5 group-hover:text-accent transition-colors">
                           {spec.business_name || spec.name}
-                          {spec.is_verified && <CheckCircle2 size={10} className="text-[#1d9bf0] fill-current" />}
+                          {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current" />}
                         </h4>
-                        <p className="text-[9px] text-[#818384] truncate uppercase tracking-widest font-bold mt-0.5">
+                        <p className="text-[9px] text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight size={14} className="text-[#818384] group-hover:text-white transition-colors" />
+                    <ChevronRight size={14} className="text-muted-foreground group-hover:text-foreground transition-colors" />
                   </div>
                 ))}
               </div>

@@ -348,18 +348,18 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             <button 
               onClick={() => setIsPosting(true)}
               className={cn(
-                "rounded-sm bg-[#1a1a1b] border border-[#343536] flex flex-col items-center justify-center relative group transition-all hover:bg-[#272729] shrink-0 shadow-sm",
+                "rounded-sm bg-surface border border-border flex flex-col items-center justify-center relative group transition-all hover:bg-surface-2 shrink-0 shadow-sm",
                 !isFullPage ? "w-[65px] h-[65px]" : "w-full h-full gap-3"
               )}
             >
               <div className={cn(
-                "w-8 h-8 rounded-sm bg-[#1d9bf0]/10 flex items-center justify-center border border-[#1d9bf0]/20",
+                "w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20",
                 !isFullPage ? "w-6 h-6 mb-1" : "mb-2"
               )}>
-                <Plus size={!isFullPage ? 16 : 20} className="text-[#1d9bf0]" />
+                <Plus size={!isFullPage ? 16 : 20} className="text-accent" />
               </div>
               <div className="text-center px-1">
-                <span className="text-[8px] sm:text-[10px] font-black uppercase text-[#818384] block italic tracking-widest leading-tight">{t('postPublicity')}</span>
+                <span className="text-[8px] sm:text-[10px] font-semibold text-muted-foreground block leading-tight">{t('postPublicity')}</span>
               </div>
             </button>
           </div>
@@ -370,7 +370,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             <div 
               key={item.id} 
               className={cn(
-                "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-[#1a1a1b] border border-[#343536] transition-all hover:border-[#818384] shrink-0 shadow-sm",
+                "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-surface border border-border transition-all hover:border-muted-foreground shrink-0 shadow-sm",
                 !isFullPage ? "w-[85px] h-[85px]" : "aspect-square w-full"
               )}
               onClick={() => setSelectedPublicity(item)}
@@ -386,7 +386,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
               {/* Label/Description at the bottom */}
               <div className="absolute bottom-2 left-2 right-2 z-10">
-                <p className="text-[9px] font-black italic uppercase text-white tracking-widest leading-tight line-clamp-2 drop-shadow-md">
+                <p className="text-[9px] font-semibold text-white leading-tight line-clamp-2 drop-shadow-md">
                    {item.targetScreen || t('publicity')}
                 </p>
               </div>
@@ -394,7 +394,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               {isAdmin && isFullPage && (
                 <button 
                   onClick={(e) => handleDelete(item.id, e)}
-                  className="absolute top-2 right-2 p-1.5 bg-[#1d9bf0] text-black rounded-md opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                  className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-md opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -405,7 +405,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
         {/* Infinite Scroll Loader for full page */}
         {isFullPage && hasMore && (
           <div ref={loaderRef} className="col-span-full py-8 flex justify-center">
-            {loading && <div className="w-6 h-6 border-2 border-[#1d9bf0] border-t-transparent rounded-full animate-spin" />}
+            {loading && <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />}
           </div>
         )}
       </div>
@@ -482,7 +482,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         {isAdmin && (
                           <button 
                             onClick={(e) => { e.stopPropagation(); handleDelete(item.id, e); }}
-                            className="w-12 h-12 bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-full flex items-center justify-center border border-[#1d9bf0]/20"
+                            className="w-12 h-12 bg-accent/20 text-accent rounded-full flex items-center justify-center border border-accent/20"
                           >
                             <Trash2 size={20} />
                           </button>
@@ -492,10 +492,10 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       {/* Info & Footer */}
                       <div className="absolute bottom-0 left-0 right-0 p-6 pointer-events-auto bg-gradient-to-t from-black/90 to-transparent">
                          <div className="flex items-center gap-3 mb-4">
-                           <div className="bg-[#1d9bf0] text-black text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-wider">
+                           <div className="bg-accent text-accent-foreground text-[10px] font-semibold px-2 py-1 rounded-md">
                              {item.targetScreen || t('publicity')}
                            </div>
-                           <span className="text-white/60 text-[10px] font-bold uppercase tracking-widest">{item.timestamp}</span>
+                           <span className="text-white/60 text-[10px] font-bold">{item.timestamp}</span>
                          </div>
 
                          {item.description && (
@@ -510,7 +510,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                 href={item.link} 
                                 target="_blank" 
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest text-black bg-[#1d9bf0] hover:bg-emerald-700 transition-all p-4 rounded-xl"
+                                className="flex items-center justify-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:bg-emerald-700 transition-all p-4 rounded-xl"
                               >
                                 {t('seeMore')}
                               </a>
@@ -523,13 +523,13 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                     setSelectedPublicity(null);
                                     navigate(`/profile/${item.publicId}`);
                                   }}
-                                  className="flex-1 flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-xl border border-white/5"
+                                  className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-xl border border-white/5"
                                 >
-                                  <User size={14} className="text-[#1d9bf0]" /> {item.publicId}
+                                  <User size={14} className="text-accent" /> {item.publicId}
                                 </button>
                               )}
                               {item.contact && (
-                                <div className="flex-1 flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-widest text-white bg-[#1d9bf0]/20 text-[#1d9bf0] p-3 rounded-xl border border-[#1d9bf0]/20">
+                                <div className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-white bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
                                   <MessageSquare size={14} /> {t('contact')}
                                 </div>
                               )}
@@ -544,11 +544,11 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               {/* Static Controls (Top) */}
               <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
                 <div className="bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 pointer-events-auto">
-                   <h2 className="text-white text-xs font-black uppercase tracking-[0.2em]">{t('publicity')}</h2>
+                   <h2 className="text-white text-xs font-semibold tracking-[0.2em]">{t('publicity')}</h2>
                 </div>
                 <button 
                   onClick={() => setSelectedPublicity(null)} 
-                  className="p-2 text-white bg-black/20 backdrop-blur-md rounded-full border border-white/10 hover:bg-white/10 transition-all pointer-events-auto"
+                  className="p-2 text-white bg-black/20 backdrop-blur-md rounded-full border border-white/10 hover:bg-foreground/10 transition-all pointer-events-auto"
                 >
                   <X size={24} />
                 </button>
@@ -563,7 +563,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-[8px] text-white/40 font-bold uppercase tracking-tighter">Scroll</span>
+                 <span className="text-[8px] text-white/40 font-bold tracking-tighter">Scroll</span>
               </div>
             </div>
           </motion.div>
@@ -588,7 +588,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             >
               <div className="p-4 border-b border-white/10 flex items-center justify-between">
                 <h3 className="font-bold">{t('postPublicity')}</h3>
-                <button onClick={() => setIsPosting(false)} className="p-2 hover:bg-white/5 rounded-md transition-colors">
+                <button onClick={() => setIsPosting(false)} className="p-2 hover:bg-foreground/5 rounded-md transition-colors">
                   <X size={20} />
                 </button>
               </div>
@@ -612,9 +612,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">{t('targetScreen')}</label>
+                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('targetScreen')}</label>
                         <select 
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-[#1d9bf0] transition-colors text-sm"
+                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
                           value={newPublicityScreen}
                           onChange={(e) => setNewPublicityScreen(e.target.value)}
                         >
@@ -626,21 +626,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">{t('shortDescription')}</label>
+                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('shortDescription')}</label>
                         <textarea 
                           placeholder={t('descriptionPlaceholder')}
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-[#1d9bf0] transition-colors text-sm min-h-[80px] resize-none"
+                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm min-h-[80px] resize-none"
                           value={newPublicityDescription}
                           onChange={(e) => setNewPublicityDescription(e.target.value)}
                         />
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">{t('contact')}</label>
+                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('contact')}</label>
                         <input 
                           type="text" 
                           placeholder={t('contactPlaceholder')}
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-[#1d9bf0] transition-colors text-sm"
+                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
                           value={newPublicityContact}
                           onChange={(e) => setNewPublicityContact(e.target.value)}
                         />
@@ -648,21 +648,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">{t('link')}</label>
+                          <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('link')}</label>
                           <input 
                             type="text" 
                             placeholder="https://..."
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-[#1d9bf0] transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
                             value={newPublicityLink}
                             onChange={(e) => setNewPublicityLink(e.target.value)}
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">{t('publicId')}</label>
+                          <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('publicId')}</label>
                           <input 
                             type="text" 
                             placeholder="EDX-USR-..."
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-[#1d9bf0] transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
                             value={newPublicityPublicId}
                             onChange={(e) => setNewPublicityPublicId(e.target.value)}
                           />
@@ -672,7 +672,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                   </div>
                 ) : (
                   <>
-                    <div className="w-24 h-24 rounded-md bg-[#1d9bf0]/10 flex items-center justify-center text-[#1d9bf0]">
+                    <div className="w-24 h-24 rounded-md bg-accent/10 flex items-center justify-center text-accent">
                       <Camera size={48} />
                     </div>
                     
@@ -682,14 +682,14 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 w-full">
-                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-white/10 transition-colors cursor-pointer">
-                        <Camera className="text-[#1d9bf0]" />
-                        <span className="text-xs font-bold uppercase tracking-wider">{t('photo')}</span>
+                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-foreground/10 transition-colors cursor-pointer">
+                        <Camera className="text-accent" />
+                        <span className="text-xs font-bold">{t('photo')}</span>
                         <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
                       </label>
-                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-white/10 transition-colors cursor-pointer">
-                        <Video className="text-[#1d9bf0]" />
-                        <span className="text-xs font-bold uppercase tracking-wider">{t('video')}</span>
+                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-foreground/10 transition-colors cursor-pointer">
+                        <Video className="text-accent" />
+                        <span className="text-xs font-bold">{t('video')}</span>
                         <input type="file" accept="video/*" className="hidden" onChange={handleFileSelect} />
                       </label>
                     </div>
@@ -703,7 +703,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                     setIsPosting(false);
                     setNewPublicityMedia(null);
                   }}
-                  className="px-4 py-2 text-sm font-bold text-muted-foreground hover:text-white transition-colors"
+                  className="px-4 py-2 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
                   disabled={isUploading}
                 >
                   {t('cancel')}
@@ -711,7 +711,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 <button 
                   onClick={handlePost}
                   disabled={!newPublicityMedia || isUploading}
-                  className="px-6 py-2 bg-[#1d9bf0] text-black font-bold rounded-md text-sm hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="px-6 py-2 bg-accent text-accent-foreground font-bold rounded-md text-sm hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   {isUploading ? (
                     <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-md animate-spin" />

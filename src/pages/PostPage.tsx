@@ -74,7 +74,7 @@ export function PostPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0b] pt-24 pb-32">
+      <div className="min-h-screen bg-background pt-24 pb-32">
         <div className="max-w-2xl mx-auto px-4">
           <PostSkeleton />
         </div>
@@ -84,11 +84,11 @@ export function PostPage() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-[#0a0a0b] flex flex-col items-center justify-center text-white p-4">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-white p-4">
         <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
         <button 
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 bg-[#272729] px-6 py-2 rounded-full font-bold hover:bg-[#343536] transition-colors"
+          className="flex items-center gap-2 bg-surface-2 px-6 py-2 rounded-full font-bold hover:bg-border transition-colors"
         >
           <ArrowLeft size={20} /> {t('goBack') || 'Voltar'}
         </button>
@@ -97,11 +97,11 @@ export function PostPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] pt-20 pb-20">
+    <div className="min-h-screen bg-background pt-20 pb-20">
       <div className="max-w-2xl mx-auto px-4">
         <button 
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-slate-400 hover:text-white mb-6 transition-colors group"
+          className="flex items-center gap-2 text-slate-400 hover:text-foreground mb-6 transition-colors group"
         >
           <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
           <span className="font-bold text-sm">{t('backToFeed') || 'Voltar ao Feed'}</span>

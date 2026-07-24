@@ -17,12 +17,12 @@ export function Avatar({ src, alt = "Avatar", className, iconClassName }: Avatar
     return (
       <div 
         className={cn(
-          "flex items-center justify-center bg-[#3a3b3c] overflow-hidden shrink-0", 
+          "flex items-center justify-center bg-border overflow-hidden shrink-0", 
           className
         )}
       >
         <User 
-          className={cn("text-[#b0b3b8]", iconClassName || "w-1/2 h-1/2")} 
+          className={cn("text-muted-foreground", iconClassName || "w-1/2 h-1/2")} 
           strokeWidth={1.5}
         />
       </div>

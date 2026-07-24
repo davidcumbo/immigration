@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
-import { generateAI } from '../../lib/aiClient';
+import { streamChat } from '../../lib/aiClient';
 
 // Helper function to parse model response and extract correctness feedback if present
 const parseMessageContent = (content: string) => {
@@ -60,21 +60,21 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
     : `Resposta Correta Sugerida (Clique para ${isOpen ? 'recolher' : 'expandir'})`;
 
   return (
-    <div className="-mx-3 -mb-3 mt-3 border-t border-[#1d9bf0]/20 bg-red-950/10 rounded-b-[2px] overflow-hidden transition-all duration-300">
+    <div className="-mx-3 -mb-3 mt-3 border-t border-accent/20 bg-red-950/10 rounded-b-[2px] overflow-hidden transition-all duration-300">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-3 py-1 flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-[#1d9bf0] hover:bg-[#1d9bf0]/10 transition-colors select-none text-left cursor-pointer border-none"
+        className="w-full px-3 py-1 flex items-center justify-between text-[8px] font-semibold text-accent hover:bg-accent/10 transition-colors select-none text-left cursor-pointer border-none"
       >
         <span className="flex items-center gap-1.5">
-          <span className="w-1 h-1 rounded-full bg-[#1d9bf0] animate-pulse" />
+          <span className="w-1 h-1 rounded-full bg-accent animate-pulse" />
           {label}
         </span>
-        {isOpen ? <ChevronUp size={10} className="text-[#1d9bf0]" /> : <ChevronDown size={10} className="text-[#1d9bf0]" />}
+        {isOpen ? <ChevronUp size={10} className="text-accent" /> : <ChevronDown size={10} className="text-accent" />}
       </button>
       
       {isOpen && (
-        <div className="px-3 pb-3 pt-2 border-t border-[#1d9bf0]/10 text-[11px] text-[#c9ccd1] bg-black/40">
-          <div className="prose prose-invert max-w-none text-[11px] leading-relaxed">
+        <div className="px-3 pb-3 pt-2 border-t border-accent/10 text-[11px] text-muted-foreground bg-black/40">
+          <div className="prose dark:prose-invert max-w-none text-[11px] leading-relaxed">
             <Markdown components={markdownComponents}>{correctAnswer}</Markdown>
           </div>
         </div>
@@ -136,9 +136,15 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
   const [inputMessage, setInputMessage] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [awaitingFirstToken, setAwaitingFirstToken] = useState(false);
   const [isGuideExpanded, setIsGuideExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const chatAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => chatAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (isExpanded) {
@@ -239,6 +245,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   }, [interviewContent]);
 
   const handleRoleChange = (role: 'emigration_agent' | 'embassy_agent') => {
+    chatAbortRef.current?.abort();
+    setIsSendingMessage(false);
+    setAwaitingFirstToken(false);
     setChatRole(role);
     setMessages([
       {
@@ -249,6 +258,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   };
 
   const handleModeChange = (mode: 'interview' | 'doubts') => {
+    chatAbortRef.current?.abort();
+    setIsSendingMessage(false);
+    setAwaitingFirstToken(false);
     setChatMode(mode);
     setMessages([
       {
@@ -332,39 +344,41 @@ REGRAS CRUCIAIS:
    - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
 5. Responda em ${langName} de forma profissional e encorajadora.`;
 
-      const payloadContents = [
-        ...messages.map(msg => ({
-          role: msg.role === 'user' ? 'user' as const : 'model' as const,
-          parts: [{ text: msg.content }]
-        })),
-        {
-          role: 'user' as const,
-          parts: [{ text: userText }]
-        }
-      ];
+      const controller = new AbortController();
+      chatAbortRef.current = controller;
+      let assistantContent = '';
+      let started = false;
+      setAwaitingFirstToken(true);
 
-      const res = await generateAI({
-        model: 'gemini-3.5-flash',
-        contents: payloadContents,
-        config: {
-          systemInstruction,
-          temperature: 0.7
-        }
-      });
+      await streamChat(
+        updatedMessages,
+        (token) => {
+          assistantContent += token;
+          if (!started) {
+            started = true;
+            setAwaitingFirstToken(false);
+            setMessages(prev => [...prev, { role: 'assistant', content: assistantContent }]);
+          } else {
+            setMessages(prev => {
+              const copy = [...prev];
+              copy[copy.length - 1] = { role: 'assistant', content: assistantContent };
+              return copy;
+            });
+          }
+        },
+        { system: systemInstruction, temperature: 0.7, signal: controller.signal }
+      );
 
-      if (res && res.text) {
-        setMessages([
-          ...updatedMessages,
-          { role: 'assistant' as const, content: res.text }
-        ]);
-      } else {
-        throw new Error('Sem resposta válida do assistente.');
-      }
+      if (!started) throw new Error('Sem resposta válida do assistente.');
     } catch (err: any) {
-      console.error('Error in chat message transmission:', err);
-      addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+      if (err?.name !== 'AbortError') {
+        console.error('Error in chat message transmission:', err);
+        addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+      }
     } finally {
       setIsSendingMessage(false);
+      setAwaitingFirstToken(false);
+      chatAbortRef.current = null;
     }
   };
 
@@ -377,18 +391,18 @@ REGRAS CRUCIAIS:
       className="max-w-4xl mx-auto space-y-10"
     >
       {!interviewContent && (
-        <section className="relative overflow-hidden bg-[#1a1a1b] border border-[#343536] rounded-sm p-12 text-center group shadow-xl shadow-black/30">
+        <section className="relative overflow-hidden bg-surface border border-border rounded-sm p-12 text-center group shadow-xl shadow-black/30">
           <div className="relative z-10">
-            <div className="w-20 h-20 rounded-sm bg-[#030303] border border-[#343536] flex items-center justify-center mx-auto mb-8 shadow-lg group-hover:scale-105 transition-transform duration-500">
-              <Mic size={32} className="text-[#1d9bf0]" />
+            <div className="w-20 h-20 rounded-sm bg-background border border-border flex items-center justify-center mx-auto mb-8 shadow-lg group-hover:scale-105 transition-transform duration-500">
+              <Mic size={32} className="text-accent" />
             </div>
-            <h2 className="text-xl font-black mb-4 uppercase tracking-widest text-white italic">
+            <h2 className="text-xl font-semibold mb-4 text-white">
               {t('interviewPrep')}
-              <button onClick={() => setActiveGuide('prep')} className="inline-block ml-4 text-[#818384] hover:text-[#1d9bf0] transition-colors">
+              <button onClick={() => setActiveGuide('prep')} className="inline-block ml-4 text-muted-foreground hover:text-accent transition-colors">
                 <AlertCircle size={18} />
               </button>
             </h2>
-            <p className="text-[#818384] text-xs mb-12 leading-relaxed max-w-2xl mx-auto font-black uppercase tracking-wider ">
+            <p className="text-muted-foreground text-xs mb-12 leading-relaxed max-w-2xl mx-auto font-semibold ">
               Prepare-se para a sua entrevista consular com o Panfilo.ai. Uma simulação personalizada baseada no seu perfil completo e documentos submetidos para garantir sua aprovação.
             </p>
             <motion.button 
@@ -396,7 +410,7 @@ REGRAS CRUCIAIS:
               whileTap={{ scale: 0.99 }}
               onClick={prepareInterview}
               disabled={isPreparingInterview}
-              className="relative px-12 py-4 bg-[#1d9bf0] text-black text-[10px] font-black uppercase tracking-widest hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden shadow-lg shadow-md border border-[#1d9bf0]/20 italic intense-glow"
+              className="relative px-12 py-4 bg-accent text-accent-foreground text-[10px] font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden shadow-lg shadow-md border border-accent/20 intense-glow"
             >
               <span className="relative z-10 flex items-center justify-center gap-4">
                 {isPreparingInterview ? (
@@ -422,24 +436,24 @@ REGRAS CRUCIAIS:
           <motion.div 
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-[#1a1a1b] border border-[#343536] rounded-sm p-1 shadow-2xl"
+            className="bg-surface border border-border rounded-sm p-1 shadow-2xl"
           >
             <div 
               onClick={() => setIsGuideExpanded(!isGuideExpanded)}
-              className="p-8 border-b border-[#343536] flex items-center justify-between bg-[#030303]/30 rounded-t-sm cursor-pointer hover:bg-[#030303]/60 transition-colors select-none group"
+              className="p-8 border-b border-border flex items-center justify-between bg-background/30 rounded-t-sm cursor-pointer hover:bg-background/60 transition-colors select-none group"
             >
               <div className="flex items-center gap-5">
-                <div className="w-10 h-10 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-                  <Sparkles size={18} className="text-[#1d9bf0]" />
+                <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                  <Sparkles size={18} className="text-accent" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-black uppercase tracking-widest text-white italic">Panfilo.ai Guide</h3>
-                    <div className="text-[#818384] group-hover:text-white transition-colors">
+                    <h3 className="text-xs font-semibold text-white">Panfilo.ai Guide</h3>
+                    <div className="text-muted-foreground group-hover:text-foreground transition-colors">
                       {isGuideExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </div>
                   </div>
-                  <p className="text-[9px] text-[#818384] uppercase tracking-widest font-black mt-1 italic">
+                  <p className="text-[9px] text-muted-foreground font-semibold mt-1">
                     Estratégia personalizada de entrevista &mdash; {isGuideExpanded ? 'Clique para colapsar' : 'Clique para expandir'}
                   </p>
                 </div>
@@ -450,22 +464,25 @@ REGRAS CRUCIAIS:
               <motion.div 
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
-                className="p-6 sm:p-10 bg-[#030303] m-3 rounded-sm border border-[#343536]/50 max-h-[600px] overflow-y-auto no-scrollbar flex flex-col gap-6"
+                className="p-6 sm:p-10 bg-background m-3 rounded-sm border border-border/50 max-h-[600px] overflow-y-auto no-scrollbar flex flex-col gap-6"
               >
-                <div className="prose prose-invert max-w-none text-xs text-[#c9ccd1] leading-relaxed">
+                <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
                    <Markdown components={markdownComponents}>{interviewContent}</Markdown>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-[#343536]/40 mt-2">
-                  <button 
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-border/40 mt-2">
+                  <button
                     onClick={() => {
+                      chatAbortRef.current?.abort();
+                      setIsSendingMessage(false);
+                      setAwaitingFirstToken(false);
                       if (setInterviewContent) {
                         setInterviewContent(null);
                       }
                       setMessages([]);
                       addToast('Simulação reiniciada com sucesso! Pode iniciar uma nova.', 'info');
                     }}
-                    className="px-4 py-2.5 bg-[#1d9bf0]/10 border border-[#1d9bf0]/30 text-white hover:bg-[#1d9bf0] rounded-sm text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 italic hover:opacity-90 cursor-pointer"
+                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-white hover:bg-accent rounded-sm text-[10px] font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                     title="Reiniciar a Simulação"
                   >
                     <RotateCcw size={14} />
@@ -476,7 +493,7 @@ REGRAS CRUCIAIS:
                       navigator.clipboard.writeText(interviewContent);
                       addToast('Guia copiado!', 'success');
                     }}
-                    className="px-4 py-2.5 bg-[#030303] text-[#818384] hover:text-white rounded-sm transition-all border border-[#343536] shadow-md italic hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-[10px] font-black uppercase tracking-wider"
+                    className="px-4 py-2.5 bg-background text-muted-foreground hover:text-foreground rounded-sm transition-all border border-border shadow-md hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-[10px] font-semibold"
                     title="Copiar Guia"
                   >
                     <Copy size={14} />
@@ -492,22 +509,22 @@ REGRAS CRUCIAIS:
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-[#343536] md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-[#1a1a1b] p-1 shadow-2xl"
-              : "bg-[#1a1a1b] border border-[#343536] rounded-sm p-1 shadow-2xl mt-10"
+              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1 shadow-2xl"
+              : "bg-surface border border-border rounded-sm p-1 shadow-2xl mt-10"
             }
           >
             {/* Header com os seletores de Personagem e Modo */}
-            <div className="p-4 sm:p-5 border-b border-[#343536] bg-[#030303]/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-9 h-9 rounded-sm bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 flex items-center justify-center shrink-0">
-                  <Mic size={16} className="text-[#1d9bf0]" />
+                <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
+                  <Mic size={16} className="text-accent" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-black uppercase tracking-widest text-white italic flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-white flex items-center gap-2">
                     Simulação ao Vivo com Panfilo
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#1d9bf0]/10 border border-[#1d9bf0]/20 text-[7px] text-[#1d9bf0] font-bold uppercase tracking-wider">BETA</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/20 text-[7px] text-accent font-bold">BETA</span>
                   </h3>
-                  <p className="text-[8px] text-[#818384] uppercase tracking-widest font-black mt-0.5 italic">Treine as suas respostas em tempo real</p>
+                  <p className="text-[8px] text-muted-foreground font-semibold mt-0.5">Treine as suas respostas em tempo real</p>
                 </div>
               </div>
 
@@ -516,14 +533,14 @@ REGRAS CRUCIAIS:
                 <div className="flex flex-col gap-2.5 w-full sm:w-auto">
                   {/* Seletor de Modo (Debe estar ACIMA) */}
                   <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-[8px] text-[#818384] uppercase font-black tracking-widest w-24 shrink-0">Modo de Conversa:</span>
-                    <div className="flex bg-[#030303] p-0.5 border border-[#343536] rounded-sm shrink-0">
+                    <span className="text-[8px] text-muted-foreground font-semibold w-24 shrink-0">Modo de Conversa:</span>
+                    <div className="flex bg-background p-0.5 border border-border rounded-sm shrink-0">
                       <button
                         onClick={() => handleModeChange('interview')}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-semibold transition-all flex items-center gap-1.5 ${
                           chatMode === 'interview'
-                            ? 'bg-[#1d9bf0] text-black'
-                            : 'text-[#818384] hover:text-white'
+                            ? 'bg-accent text-accent-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
                         <Mic size={9} />
@@ -531,10 +548,10 @@ REGRAS CRUCIAIS:
                       </button>
                       <button
                         onClick={() => handleModeChange('doubts')}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-semibold transition-all flex items-center gap-1.5 ${
                           chatMode === 'doubts'
-                            ? 'bg-[#1d9bf0] text-black'
-                            : 'text-[#818384] hover:text-white'
+                            ? 'bg-accent text-accent-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
                         <MessageSquare size={9} />
@@ -545,17 +562,17 @@ REGRAS CRUCIAIS:
 
                   {/* Seletor de Agente / Interlocutor (Debe estar ABAIXO e so ativo se chatMode === 'interview') */}
                   <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-[8px] text-[#818384] uppercase font-black tracking-widest w-24 shrink-0">Interlocutor:</span>
-                    <div className="flex bg-[#030303] p-0.5 border border-[#343536] rounded-sm relative shrink-0">
+                    <span className="text-[8px] text-muted-foreground font-semibold w-24 shrink-0">Interlocutor:</span>
+                    <div className="flex bg-background p-0.5 border border-border rounded-sm relative shrink-0">
                       <button
                         onClick={() => chatMode === 'interview' && handleRoleChange('emigration_agent')}
                         disabled={chatMode !== 'interview'}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-semibold transition-all flex items-center gap-1.5 ${
                           chatMode !== 'interview'
-                            ? 'opacity-30 cursor-not-allowed text-[#818384]'
+                            ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                             : chatRole === 'emigration_agent'
-                              ? 'bg-[#1d9bf0] text-black'
-                              : 'text-[#818384] hover:text-white'
+                              ? 'bg-accent text-accent-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
                         }`}
                         title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
                       >
@@ -565,12 +582,12 @@ REGRAS CRUCIAIS:
                       <button
                         onClick={() => chatMode === 'interview' && handleRoleChange('embassy_agent')}
                         disabled={chatMode !== 'interview'}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-[8px] font-semibold transition-all flex items-center gap-1.5 ${
                           chatMode !== 'interview'
-                            ? 'opacity-30 cursor-not-allowed text-[#818384]'
+                            ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                             : chatRole === 'embassy_agent'
-                              ? 'bg-[#1d9bf0] text-black'
-                              : 'text-[#818384] hover:text-white'
+                              ? 'bg-accent text-accent-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
                         }`}
                         title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
                       >
@@ -586,7 +603,7 @@ REGRAS CRUCIAIS:
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-2 bg-[#030303] border border-[#343536] text-[#818384] hover:text-white hover:border-[#1d9bf0]/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
                     title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
                   >
                     {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -595,6 +612,9 @@ REGRAS CRUCIAIS:
                   {/* Botão de Reset */}
                   <button
                     onClick={() => {
+                      chatAbortRef.current?.abort();
+                      setIsSendingMessage(false);
+                      setAwaitingFirstToken(false);
                       setMessages([
                         {
                           role: 'assistant',
@@ -603,7 +623,7 @@ REGRAS CRUCIAIS:
                       ]);
                       addToast('Simulação reiniciada!', 'info');
                     }}
-                    className="p-2 bg-[#030303] border border-[#343536] text-[#818384] hover:text-white hover:border-[#1d9bf0]/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
                     title="Reiniciar Simulação"
                   >
                     <RotateCcw size={14} />
@@ -613,7 +633,7 @@ REGRAS CRUCIAIS:
             </div>
 
             {/* Balões da Conversa */}
-            <div className={`p-4 bg-[#030303] m-3 rounded-sm border border-[#343536]/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
+            <div className={`p-4 bg-background m-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
               {messages.map((msg, index) => {
@@ -633,8 +653,8 @@ REGRAS CRUCIAIS:
                     <div
                       className={`w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
                         isUser
-                          ? 'bg-[#1d9bf0]/10 border-[#1d9bf0]/25 text-[#1d9bf0]'
-                          : 'bg-[#1a1a1b] border-[#343536] text-[#818384]'
+                          ? 'bg-accent/10 border-accent/25 text-accent'
+                          : 'bg-surface border-border text-muted-foreground'
                       }`}
                     >
                       {isUser ? <User size={14} /> : <Bot size={14} />}
@@ -644,12 +664,12 @@ REGRAS CRUCIAIS:
                     <div
                       className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
                         isUser
-                          ? 'bg-[#1d9bf0]/10 border-[#1d9bf0]/20 text-white'
-                          : 'bg-[#1a1a1b] border-[#343536] text-[#c9ccd1]'
+                          ? 'bg-accent/10 border-accent/20 text-white'
+                          : 'bg-surface border-border text-muted-foreground'
                       }`}
                     >
                       {/* Nome / papel */}
-                      <span className="block text-[8px] font-black uppercase tracking-widest text-[#818384] mb-1 italic">
+                      <span className="block text-[8px] font-semibold text-muted-foreground mb-1">
                         {isUser
                           ? 'Você (Candidato)'
                           : chatMode === 'interview'
@@ -658,7 +678,7 @@ REGRAS CRUCIAIS:
                             : 'Agente Consular'
                           : 'Panfilo (Especialista)'}
                       </span>
-                      <div className="prose prose-invert max-w-none text-xs text-[#c9ccd1] leading-relaxed">
+                      <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
                         <Markdown components={markdownComponents}>{cleanContent}</Markdown>
                       </div>
 
@@ -671,12 +691,12 @@ REGRAS CRUCIAIS:
                 );
               })}
 
-              {isSendingMessage && (
+              {awaitingFirstToken && (
                 <div className="flex gap-3 max-w-[85%] self-start animate-pulse">
-                  <div className="w-8 h-8 rounded-sm bg-[#1a1a1b] border border-[#343536] flex items-center justify-center text-[#818384]">
+                  <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
                     <Bot size={14} />
                   </div>
-                  <div className="p-3 rounded-sm border bg-[#1a1a1b] border-[#343536] text-xs text-[#818384] flex items-center gap-2">
+                  <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>Panfilo está respondendo...</span>
                   </div>
@@ -687,7 +707,7 @@ REGRAS CRUCIAIS:
             </div>
 
             {/* Input e envio de mensagens */}
-            <div className="p-4 border-t border-[#343536] bg-[#030303]/30 flex items-center gap-3">
+            <div className="p-4 border-t border-border bg-background/30 flex items-center gap-3">
               <input
                 type="text"
                 value={inputMessage}
@@ -704,12 +724,12 @@ REGRAS CRUCIAIS:
                     ? 'Escreva a sua resposta à pergunta do agente...'
                     : 'Escreva a sua pergunta ou dúvida sobre o processo...'
                 }
-                className="flex-1 bg-[#1a1a1b] border border-[#343536] rounded-sm py-3 px-4 text-xs text-white placeholder:text-[#818384] outline-none focus:border-[#1d9bf0] transition-all disabled:opacity-50 font-medium"
+                className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-white placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
               />
               <button
                 onClick={handleSendMessage}
                 disabled={isSendingMessage || !inputMessage.trim()}
-                className="px-5 py-3 bg-[#1d9bf0] text-black rounded-sm font-black text-[10px] uppercase tracking-widest hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 italic cursor-pointer shrink-0"
+                className="px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-[10px] hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <span>Enviar</span>
                 <Send size={12} />

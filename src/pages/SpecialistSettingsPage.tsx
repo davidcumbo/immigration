@@ -223,33 +223,33 @@ export function SpecialistSettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0b]">
+      <div className="min-h-screen bg-background">
         <SettingsSkeleton />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0b] text-white">
+    <div className="min-h-screen bg-background text-white">
       <div className="max-w-6xl mx-auto px-4 py-16">
-        <header className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-[#343536] pb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-[#1d9bf0]/5 to-transparent pointer-events-none" />
+        <header className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-border pb-8 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div>
             <div className="flex items-center gap-2 mb-4">
               <button 
                 onClick={() => navigate('/settings')}
-                className="p-2 hover:bg-white/5 rounded-sm transition-colors text-[#818384] border border-transparent hover:border-[#343536]"
+                className="p-2 hover:bg-foreground/5 rounded-sm transition-colors text-muted-foreground border border-transparent hover:border-border"
               >
                 <ArrowLeft size={18} />
               </button>
-              <h1 className="text-[15px] font-black uppercase tracking-widest text-white italic">{t('specialistSettings') || 'Página do Especialista'}</h1>
+              <h1 className="text-[15px] font-semibold text-white">{t('specialistSettings') || 'Página do Especialista'}</h1>
             </div>
-            <p className="text-[#818384] text-[10px] font-black uppercase tracking-widest opacity-85 italic">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
+            <p className="text-muted-foreground text-[10px] font-semibold opacity-85">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
           </div>
           
           <div className="flex items-center gap-4">
             {saving && (
-              <div className="flex items-center gap-2 text-[#1d9bf0] text-[9px] font-black uppercase tracking-widest italic animate-pulse">
+              <div className="flex items-center gap-2 text-accent text-[9px] font-semibold animate-pulse">
                 <Loader2 size={16} className="animate-spin" />
                 {t('saving') || 'A guardar...'}
               </div>
@@ -260,7 +260,7 @@ export function SpecialistSettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">
-            <nav className="space-y-2 bg-[#1a1a1b] p-3 rounded-sm border border-[#343536]">
+            <nav className="space-y-2 bg-surface p-3 rounded-sm border border-border">
               {menuItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -268,10 +268,10 @@ export function SpecialistSettingsPage() {
                     key={item.id}
                     onClick={() => setActiveSection(item.id as any)}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-[10px] font-black uppercase tracking-widest transition-all italic border",
+                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-[10px] font-semibold transition-all border",
                       activeSection === item.id 
-                        ? "bg-[#1d9bf0] border-[#1d9bf0] text-black shadow-sm" 
-                        : "bg-transparent border-transparent text-[#818384] hover:bg-[#272729] hover:text-white"
+                        ? "bg-accent border-accent text-accent-foreground shadow-sm" 
+                        : "bg-transparent border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >
                     <Icon size={16} />
@@ -282,9 +282,9 @@ export function SpecialistSettingsPage() {
               })}
             </nav>
             
-            <div className="mt-4 p-4 bg-[#1d9bf0]/5 border border-[#1d9bf0]/10 rounded-sm flex gap-3">
-              <AlertCircle className="text-[#1d9bf0] shrink-0" size={18} />
-              <p className="text-[10px] text-[#1d9bf0]/80 leading-relaxed font-black uppercase tracking-widest italic">
+            <div className="mt-4 p-4 bg-accent/5 border border-accent/10 rounded-sm flex gap-3">
+              <AlertCircle className="text-accent shrink-0" size={18} />
+              <p className="text-[10px] text-accent/80 leading-relaxed font-semibold">
                 {t('specialistChangesNotice') || 'As alterações serão visíveis na sua página pública de especialista.'}
               </p>
             </div>
@@ -292,44 +292,44 @@ export function SpecialistSettingsPage() {
 
           {/* Settings Content */}
           <main className="lg:col-span-9">
-            <div className="bg-[#1a1a1b] rounded-sm border border-[#343536] overflow-hidden">
+            <div className="bg-surface rounded-sm border border-border overflow-hidden">
               {activeSection === 'info' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-black uppercase tracking-widest text-white mb-8 flex items-center gap-3 italic pb-4 border-b border-[#343536]">
-                    <Building2 className="text-[#1d9bf0]" size={20} />
+                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                    <Building2 className="text-accent" size={20} />
                     {t('basicInfo')}
                   </h2>
 
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div>
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('continent')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('continent')}</label>
                         <div className="relative">
                           <select
                             value={formData.continent_id}
                             onChange={handleContinentChange}
-                            className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[10px] uppercase font-black tracking-widest text-white/90 focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none appearance-none italic"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none"
                           >
-                            <option value="" className="bg-[#1a1a1b] text-white">{t('selectContinent')}</option>
+                            <option value="" className="bg-surface text-white">{t('selectContinent')}</option>
                             {continents.map(c => (
-                              <option key={c.id} value={c.id} className="bg-[#1a1a1b] text-white">{c.name}</option>
+                              <option key={c.id} value={c.id} className="bg-surface text-white">{c.name}</option>
                             ))}
                           </select>
                         </div>
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('country')}</label>
+                        <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('country')}</label>
                         <div className="relative">
                           <select
                             value={formData.country_id}
                             disabled={!formData.continent_id || loadingLocations}
                             onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
-                            className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[10px] uppercase font-black tracking-widest text-white/90 focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none appearance-none disabled:opacity-50 italic"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none disabled:opacity-50"
                           >
-                            <option value="" className="bg-[#1a1a1b] text-white">{t('selectCountry')}</option>
+                            <option value="" className="bg-surface text-white">{t('selectCountry')}</option>
                             {countries.map(c => (
-                              <option key={c.id} value={c.id} className="bg-[#1a1a1b] text-white">{c.name}</option>
+                              <option key={c.id} value={c.id} className="bg-surface text-white">{c.name}</option>
                             ))}
                           </select>
                         </div>
@@ -337,11 +337,11 @@ export function SpecialistSettingsPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('bio')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('bio')}</label>
                       <textarea 
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 text-[10px] font-black uppercase tracking-widest text-white focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none resize-none h-40 italic placeholder-[#818384]"
+                        className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
                         placeholder="Descreva as suas competências e experiência..."
                       />
                     </div>
@@ -351,55 +351,55 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'contact' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-black uppercase tracking-widest text-white mb-8 flex items-center gap-3 italic pb-4 border-b border-[#343536]">
-                    <Smartphone className="text-[#1d9bf0]" size={20} />
+                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                    <Smartphone className="text-accent" size={20} />
                     {t('contact')}
                   </h2>
 
                   <div className="space-y-6">
                     <div>
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('emailContact')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('emailContact')}</label>
                       <div className="relative">
-                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]">
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <Mail size={18} />
                         </div>
                         <input 
                           type="email" 
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 pl-12 text-[10px] font-black uppercase tracking-widest text-white focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none italic placeholder-[#818384]"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="email@exemplo.com"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('phoneContact')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('phoneContact')}</label>
                       <div className="relative">
-                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]">
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <Smartphone size={18} />
                         </div>
                         <input 
                           type="tel" 
                           value={formData.phone}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 pl-12 text-[10px] font-black uppercase tracking-widest text-white focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none italic placeholder-[#818384]"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="+351 9XX XXX XXX"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-3 block italic">{t('fullAddress')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('fullAddress')}</label>
                       <div className="relative">
-                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818384]">
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <MapPin size={18} />
                         </div>
                         <input 
                           type="text" 
                           value={formData.address}
                           onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                          className="w-full bg-[#1a1a1b] border border-[#343536] rounded-sm p-4 pl-12 text-[10px] font-black uppercase tracking-widest text-white focus:border-[#1d9bf0] focus:ring-1 focus:ring-[#1d9bf0]/50 focus:outline-none italic placeholder-[#818384]"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="Morada completa..."
                         />
                       </div>
@@ -410,18 +410,18 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'appearance' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-black uppercase tracking-widest text-white mb-8 flex items-center gap-3 italic pb-4 border-b border-[#343536]">
-                    <Layout className="text-[#1d9bf0]" size={20} />
+                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                    <Layout className="text-accent" size={20} />
                     {t('visualIdentity')}
                   </h2>
 
                   <div className="space-y-8">
                     {/* Avatar Upload */}
                     <div>
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-4 block italic">{t('avatar')}</label>
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-4 block">{t('avatar')}</label>
                       <div className="flex flex-col sm:flex-row items-center gap-6">
                         <div className="relative group">
-                          <div className="w-24 h-24 rounded-sm bg-[#1a1a1b] overflow-hidden border border-[#343536]">
+                          <div className="w-24 h-24 rounded-sm bg-surface overflow-hidden border border-border">
                             <Avatar src={formData.logo_url} className="w-full h-full" />
                           </div>
                           {isUploading.logo && (
@@ -433,7 +433,7 @@ export function SpecialistSettingsPage() {
                         <div className="text-center sm:text-left space-y-3">
                           <label 
                             htmlFor="specialist-logo-upload"
-                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer border border-[#1d9bf0]/20 italic"
+                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-[9px] font-semibold transition-all cursor-pointer border border-accent/20"
                           >
                             <ImageIcon size={14} />
                             {t('changePhoto')}
@@ -445,7 +445,7 @@ export function SpecialistSettingsPage() {
                             accept="image/*" 
                             onChange={(e) => handleImageUpload(e, 'logo')}
                           />
-                          <p className="text-[9px] text-[#818384] font-black uppercase tracking-widest opacity-80 italic">
+                          <p className="text-[9px] text-muted-foreground font-semibold opacity-80">
                             JPG, PNG ou WebP. Proporção 1:1 recomendada.
                           </p>
                         </div>
@@ -453,15 +453,15 @@ export function SpecialistSettingsPage() {
                     </div>
 
                     {/* Cover Upload */}
-                    <div className="pt-8 border-t border-[#343536]">
-                      <label className="text-[10px] font-black text-[#818384] uppercase tracking-widest mb-4 block italic">{t('coverImage')}</label>
+                    <div className="pt-8 border-t border-border">
+                      <label className="text-[10px] font-semibold text-muted-foreground mb-4 block">{t('coverImage')}</label>
                       <div className="space-y-4">
-                        <div className="relative w-full h-40 rounded-sm bg-[#1a1a1b] overflow-hidden border border-[#343536] group">
+                        <div className="relative w-full h-40 rounded-sm bg-surface overflow-hidden border border-border group">
                           {formData.cover_url ? (
                             <img src={formData.cover_url} alt="Cover" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
-                              <ImageIcon size={48} className="text-[#818384]" />
+                              <ImageIcon size={48} className="text-muted-foreground" />
                             </div>
                           )}
                           {isUploading.cover && (
@@ -473,7 +473,7 @@ export function SpecialistSettingsPage() {
                         <div className="flex justify-start">
                           <label 
                             htmlFor="specialist-cover-upload"
-                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#1d9bf0]/10 hover:bg-[#1d9bf0]/20 text-[#1d9bf0] rounded-sm text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer border border-[#1d9bf0]/20 italic"
+                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-[9px] font-semibold transition-all cursor-pointer border border-accent/20"
                           >
                             <ImageIcon size={14} />
                             {t('btFundo')}
