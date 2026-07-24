@@ -58,6 +58,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 
 interface Message {
@@ -948,20 +949,7 @@ export function ChatGroupPage() {
       let mediaUrl = undefined;
 
       if (selectedImage) {
-        const fileExt = selectedImage.name.split('.').pop();
-        const fileName = `${Math.random()}.${fileExt}`;
-        const filePath = `${id}/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('message-images')
-          .upload(filePath, selectedImage);
-
-        if (uploadError) throw uploadError;
-
-        const { data: { publicUrl } } = supabase.storage
-          .from('message-images')
-          .getPublicUrl(filePath);
-        
+        const { url: publicUrl } = await uploadToR2('message-images', selectedImage);
         mediaUrl = publicUrl;
       }
 
@@ -1117,18 +1105,7 @@ export function ChatGroupPage() {
 
     setIsUploading(true);
     try {
-      const fileName = `${Math.random()}.ogg`;
-      const filePath = `${id}/audio/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('audios')
-        .upload(filePath, audioBlob);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('audios')
-        .getPublicUrl(filePath);
+      const { url: publicUrl } = await uploadToR2('audios', audioBlob, 'audio.ogg');
 
       const { error } = await supabase
         .from('messages')

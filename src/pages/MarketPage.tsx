@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
@@ -269,30 +270,10 @@ export function MarketPage() {
     
     setIsUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const uniqueId = Math.random().toString(36).substring(2, 15);
-      const fileName = `${session?.user?.id || 'anonymous'}-${uniqueId}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { data, error } = await supabase.storage
-        .from('market')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (error) {
-        console.error('Erro no upload da imagem:', error);
-        addToast('Erro ao fazer upload da imagem: ' + error.message, 'error');
-      } else {
-        const { data: { publicUrl } } = supabase.storage
-          .from('market')
-          .getPublicUrl(filePath);
-
-        setCustomImageUrl(publicUrl);
-        setCustomImageActive(true);
-        addToast('Imagem de capa carregada com sucesso!', 'success');
-      }
+      const { url: publicUrl } = await uploadToR2('market', file);
+      setCustomImageUrl(publicUrl);
+      setCustomImageActive(true);
+      addToast('Imagem de capa carregada com sucesso!', 'success');
     } catch (err: any) {
       console.error('Exceção no upload:', err);
       addToast('Erro inesperado no upload.', 'error');

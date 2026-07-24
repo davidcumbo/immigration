@@ -3,6 +3,7 @@ import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, parseStepDes
 import { TurismoJourneyMap } from './TurismoJourneyMap';
 import { Plus, X, Camera, Image as ImageIcon, Star, Loader2, AlertCircle, Trash2, Edit3, ArrowUp, ArrowDown, Save, Globe, Check, CheckCircle, Circle, ChevronDown, ChevronUp, ListPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { ImageCropperModal } from './ImageCropperModal';
 
@@ -116,19 +117,7 @@ export function TurismoJourneyEditor({
     const userId = currentUserId || 'anonymous';
     setIsUploading(true);
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `turismo/${userId}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('publicity-screens')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('publicity-screens')
-        .getPublicUrl(filePath);
+      const { url: publicUrl } = await uploadToR2('publicity-screens', file);
 
       if (isMainJourneyImage) {
         setMediaUrl(publicUrl);

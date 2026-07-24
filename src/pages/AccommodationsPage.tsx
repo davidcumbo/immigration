@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -690,24 +691,13 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
   const uploadImages = async (accommodationId: string) => {
     const urls: string[] = [];
     for (const file of selectedFiles) {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${accommodationId}/${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('accommodation-photos')
-        .upload(filePath, file);
-
-      if (uploadError) {
+      try {
+        const { url: publicUrl } = await uploadToR2('accommodation-photos', file);
+        urls.push(publicUrl);
+      } catch (uploadError) {
         console.error('Error uploading image:', uploadError);
         continue;
       }
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('accommodation-photos')
-        .getPublicUrl(filePath);
-      
-      urls.push(publicUrl);
     }
     return urls;
   };

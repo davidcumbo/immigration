@@ -6,6 +6,7 @@ import { cn, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -472,20 +473,7 @@ export function ProfilePage() {
 
     try {
       setIsUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('posts')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('posts')
-        .getPublicUrl(filePath);
-
+      const { url: publicUrl } = await uploadToR2('posts', file);
       setNewPostImage(publicUrl);
     } catch (error) {
       console.error('Error uploading post image:', error);

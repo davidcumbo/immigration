@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
@@ -739,20 +740,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
     try {
       setIsUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('posts')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('posts')
-        .getPublicUrl(filePath);
-
+      const { url: publicUrl } = await uploadToR2('posts', file);
       setNewPostImage(publicUrl);
     } catch (error) {
       console.error('Error uploading image:', error);

@@ -6,6 +6,7 @@ import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
@@ -147,19 +148,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `turismo/${user.id}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('publicity-screens')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('publicity-screens')
-        .getPublicUrl(filePath);
+      const { url: publicUrl } = await uploadToR2('publicity-screens', file);
 
       const { error: insertError } = await supabase
         .from('turismo_posts')

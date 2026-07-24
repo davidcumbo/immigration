@@ -7,6 +7,7 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 
 interface PublicityScreen {
@@ -254,19 +255,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const fileExt = newPublicityFile.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${user.id}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('publicity-screens')
-        .upload(filePath, newPublicityFile);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('publicity-screens')
-        .getPublicUrl(filePath);
+      const { url: publicUrl } = await uploadToR2('publicity-screens', newPublicityFile);
 
       const { error: insertError } = await supabase
         .from('publicity_screens')

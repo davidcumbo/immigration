@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
@@ -806,14 +807,7 @@ export function AdminPage() {
 
     try {
       setLoading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random().toString(36).substring(2)}.${fileExt}`;
-      const filePath = `ads/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage.from('publicity').upload(filePath, file);
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage.from('publicity').getPublicUrl(filePath);
+      const { url: publicUrl } = await uploadToR2('publicity', file);
       setPublicityImage(publicUrl);
       addToast('Imagem carregada com sucesso!', 'success');
     } catch (error: any) {
@@ -1053,20 +1047,7 @@ export function AdminPage() {
 
     try {
       setUploadingImage(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `admin/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('chat_images')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('chat_images')
-        .getPublicUrl(filePath);
-
+      const { url: publicUrl } = await uploadToR2('chat_images', file);
       await sendMessage(selectedUser.id, publicUrl);
     } catch (err) {
       console.error('Error uploading image:', err);

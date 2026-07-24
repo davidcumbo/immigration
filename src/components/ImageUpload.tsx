@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { ImageCropperModal } from './ImageCropperModal';
@@ -36,21 +36,8 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }:
       };
       reader.readAsDataURL(file);
 
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from(bucket)
-        .getPublicUrl(filePath);
-
-      onUpload(publicUrl);
+      const { url } = await uploadToR2(bucket, file);
+      onUpload(url);
     } catch (error) {
       console.error('Error uploading image:', error);
       addToast('Error uploading image!', 'error');

@@ -9,6 +9,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { uploadToR2 } from '../lib/storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function Dashboard() {
@@ -166,20 +167,7 @@ export function Dashboard() {
 
     try {
       setUploadingImage(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random()}.${fileExt}`;
-      const filePath = `${user.id}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('chat_images')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('chat_images')
-        .getPublicUrl(filePath);
-
+      const { url: publicUrl } = await uploadToR2('chat_images', file);
       await sendMessage(publicUrl);
     } catch (err) {
       console.error('Error uploading image:', err);
