@@ -1,49 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
 import { Feed } from './components/Feed';
-import { SpecialistsPage } from './pages/SpecialistsPage';
-import { RegisterBusinessPage } from './pages/RegisterBusinessPage';
-import { TurismoPage } from './pages/TurismoPage';
-import { BusinessPage } from './components/BusinessPage';
-import { CountriesPage } from './pages/CountriesPage';
-import { CommunityGroupsPage } from './pages/CommunityGroupsPage';
-import { ScholarshipsPage } from './pages/ScholarshipsPage';
-import { Dashboard } from './pages/Dashboard';
-import { AdminPage } from './pages/AdminPage';
-import { SearchPage } from './pages/SearchPage';
-import { PostPage } from './pages/PostPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { SettingsPage } from './pages/SettingsPage';
-import { SpecialistSettingsPage } from './pages/SpecialistSettingsPage';
-import { JobsPage } from './pages/JobsPage';
-import { QuizzesPage } from './pages/QuizzesPage';
-import { ServicesPage } from './pages/ServicesPage';
-import { CommunityPage } from './pages/CommunityPage';
-import { EmigrationProcessPage } from './pages/EmigrationProcessPage';
-import { EmigrationQuizzesPage } from './pages/EmigrationQuizzesPage';
-import { MyJourneyPage } from './pages/MyJourneyPage';
-import { ChatGroupPage } from './pages/ChatGroupPage';
-import { MessagesPage } from './pages/MessagesPage';
-import { AuthPage } from './pages/AuthPage';
-import { ResetPassword } from './pages/ResetPassword';
-import { TermsPage } from './pages/TermsPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { CookiePage } from './pages/CookiePage';
-import { AboutPage } from './pages/AboutPage';
-import { AccessibilityPage } from './pages/AccessibilityPage';
+// DeactivatedPage is rendered outside <Routes> (before the Suspense boundary), so keep it eager.
 import { DeactivatedPage } from './pages/DeactivatedPage';
-import { MyReservationsPage } from './pages/MyReservationsPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { AccommodationsPage } from './pages/AccommodationsPage';
-import { EducationPage } from './pages/EducationPage';
-import MyGroups from './pages/MyGroups';
-import { BlogPage } from './pages/BlogPage';
-import { OptimizedUsersPage } from './pages/OptimizedDemo';
-import { MarketPage } from './pages/MarketPage';
-import { RelationshipsPage } from './pages/RelationshipsPage';
+
+// Route pages are code-split (React.lazy) so the initial bundle stays small; each page
+// downloads on first navigation. Rendered inside a <Suspense> boundary (see AppContent).
+const SpecialistsPage = lazy(() => import('./pages/SpecialistsPage').then(m => ({ default: m.SpecialistsPage })));
+const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
+const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));
+const BusinessPage = lazy(() => import('./components/BusinessPage').then(m => ({ default: m.BusinessPage })));
+const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
+const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage').then(m => ({ default: m.CommunityGroupsPage })));
+const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
+const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
+const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
+const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
+const QuizzesPage = lazy(() => import('./pages/QuizzesPage').then(m => ({ default: m.QuizzesPage })));
+const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
+const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
+const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
+const EmigrationQuizzesPage = lazy(() => import('./pages/EmigrationQuizzesPage').then(m => ({ default: m.EmigrationQuizzesPage })));
+const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
+const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
+const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));
+const AuthPage = lazy(() => import('./pages/AuthPage').then(m => ({ default: m.AuthPage })));
+const ResetPassword = lazy(() => import('./pages/ResetPassword').then(m => ({ default: m.ResetPassword })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const CookiePage = lazy(() => import('./pages/CookiePage').then(m => ({ default: m.CookiePage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
+const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage').then(m => ({ default: m.AccessibilityPage })));
+const MyReservationsPage = lazy(() => import('./pages/MyReservationsPage').then(m => ({ default: m.MyReservationsPage })));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
+const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
+const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
+const MyGroups = lazy(() => import('./pages/MyGroups'));
+const BlogPage = lazy(() => import('./pages/BlogPage').then(m => ({ default: m.BlogPage })));
+const OptimizedUsersPage = lazy(() => import('./pages/OptimizedDemo').then(m => ({ default: m.OptimizedUsersPage })));
+const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
+const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
 import { supabase } from './lib/supabase';
 import { Skeleton, ProfileSkeleton, PostSkeleton } from './components/ui/Skeleton';
 import { Session } from '@supabase/supabase-js';
@@ -332,6 +336,7 @@ function AppContent() {
     <ToastProvider>
         <BookingProvider>
           <Layout>
+            <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="w-8 h-8 border-2 border-[#1d9bf0] border-t-transparent rounded-full animate-spin" /></div>}>
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
@@ -385,6 +390,7 @@ function AppContent() {
               
               <Route path="*" element={<Navigate to="/" replace />} />
             </RedditNavigationManager>
+            </Suspense>
           </Layout>
         <BookingModal />
       </BookingProvider>

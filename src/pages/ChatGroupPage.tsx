@@ -458,7 +458,7 @@ export function ChatGroupPage() {
       await supabase.from('messages').delete().eq('group_id', id);
       await supabase.from('group_topics').delete().eq('group_id', id);
       await supabase.from('group_members').delete().eq('group_id', id);
-      await supabase.from('post_community_groups').delete().eq('community_group_id', id);
+      await supabase.from('post_community_groups').delete().eq('group_id', id);
       
       const { error } = await supabase.from('community_groups').delete().eq('id', id);
       if (error) throw error;
