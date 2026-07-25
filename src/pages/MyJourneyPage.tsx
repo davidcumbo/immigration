@@ -2208,7 +2208,7 @@ export function MyJourneyPage() {
                         </div>
                         <div>
                           <p className="text-xs font-semibold text-accent">{t('missingDocsAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">Você tem {docMetrics.l1Pending.length} documentos pendentes no Nível 1.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('youHave')} {docMetrics.l1Pending.length} {t('documentsPending')} {t('onLevel')} {t('levelOne')}.</p>
                         </div>
                       </motion.div>
                     )}
@@ -2247,7 +2247,7 @@ export function MyJourneyPage() {
                           <h3 className="text-xs font-semibold text-foreground leading-tight">
                             {t('myPurpose')}
                           </h3>
-                          <p className="text-xs text-muted-foreground font-semibold mt-1">Sua Visão e Motivação</p>
+                          <p className="text-xs text-muted-foreground font-semibold mt-1">{t('visionMotivation')}</p>
                         </div>
                       </div>
 
@@ -2257,14 +2257,14 @@ export function MyJourneyPage() {
                           <div className="flex items-center gap-4">
                             <div className="text-center">
                               <div className="text-2xl font-semibold text-accent tracking-tighter leading-none">{Math.max(0, daysToTravel)}</div>
-                              <div className="text-xs font-semibold text-muted-foreground mt-1">Dias p/ Partida</div>
+                              <div className="text-xs font-semibold text-muted-foreground mt-1">{t('daysUntilDeparture')}</div>
                             </div>
                             <div className="w-px h-8 bg-border" />
                             <div className="text-right">
                               <div className="text-sm font-semibold text-foreground">
                                 {profile?.travel_date ? format(parseISO(profile.travel_date), 'dd/MM/yyyy') : '---'}
                               </div>
-                              <div className="text-xs font-semibold text-muted-foreground mt-1">Data de Viagem</div>
+                              <div className="text-xs font-semibold text-muted-foreground mt-1">{t('departureDate')}</div>
                             </div>
                           </div>
                         ) : (
@@ -2272,7 +2272,7 @@ export function MyJourneyPage() {
                             onClick={() => setIsEditingProfile(true)}
                             className="flex items-center gap-2 text-xs font-semibold text-accent hover:opacity-80 transition-colors"
                           >
-                            <Clock size={12} /> Definir Data de Viagem
+                            <Clock size={12} /> {t('setTravelDate')}
                           </button>
                         )}
                       </div>
@@ -2280,28 +2280,28 @@ export function MyJourneyPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Tipo de Objetivo</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('goalsObjective')}</label>
                         <div className="relative group">
-                          <select 
+                          <select
                             className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
                             value={profile?.goal_type || ''}
                             onChange={(e) => handleUpdateProfile({ goal_type: e.target.value })}
                           >
-                            <option value="" className="bg-surface">Selecione...</option>
+                            <option value="" className="bg-surface">{t('selectOption')}</option>
                             {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
                           </select>
                           <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                         </div>
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Expectativa de Tempo</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('timeExpectation')}</label>
                         <div className="relative group">
-                          <select 
+                          <select
                             className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
                             value={profile?.timeline || ''}
                             onChange={(e) => handleUpdateProfile({ timeline: e.target.value })}
                           >
-                            <option value="" className="bg-surface">Selecione...</option>
+                            <option value="" className="bg-surface">{t('selectOption')}</option>
                             {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
                           </select>
                           <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
@@ -2309,11 +2309,11 @@ export function MyJourneyPage() {
                       </div>
                     </div>
 
-                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">Relato Detalhado</label>
+                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('detailedReport')}</label>
                     <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
-                      <textarea 
+                      <textarea
                         className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[160px] outline-none text-foreground resize-none font-semibold placeholder-muted-foreground/40"
-                        placeholder="Escreva aqui o que te motiva a emigrar, seus sonhos e objetivos..."
+                        placeholder={t('purposePlaceholder')}
                         value={profile?.purpose}
                         onChange={(e) => handleSavePurpose(e.target.value)}
                       />
@@ -2392,16 +2392,16 @@ export function MyJourneyPage() {
                     (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
-                  Nível 1: Origem
+                  {t('levelOne')}: {t('origin')}
                 </button>
-                <button 
+                <button
                   onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
                   className={cn(
                     "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm",
                     (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
-                  Nível 2: Destino
+                  {t('levelTwo')}: {t('destination')}
                 </button>
                 <button 
                   onClick={() => setIsDocGeneratorActive(true)}
@@ -2604,9 +2604,9 @@ export function MyJourneyPage() {
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-sm font-semibold text-accent">Documentos em falta</p>
+                              <p className="text-sm font-semibold text-accent">{t('documentsMissing')}</p>
                               <p className="text-xs text-muted-foreground mt-1 font-semibold">
-                                Você ainda não enviou {docMetrics.l1NotUploaded.length} documentos obrigatórios para o Nível 1.
+                                {t('didNotUpload')} {docMetrics.l1NotUploaded.length} {t('mandatoryDocuments')} {t('levelOne')}.
                               </p>
                             </div>
                           </div>
@@ -2794,9 +2794,9 @@ export function MyJourneyPage() {
                       <div className="w-16 h-16 bg-background border border-border rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
                         <Plane size={24} className="text-accent" />
                       </div>
-                      <h3 className="text-xs font-semibold text-foreground mb-2">Tudo pronto para o Nível 1?</h3>
+                      <h3 className="text-xs font-semibold text-foreground mb-2">{t('allSetForLevel1')}</h3>
                       <p className="text-muted-foreground text-xs max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
-                        Assim que todos os seus documentos forem aprovados pela nossa IA, você poderá dar entrada oficialmente no seu processo.
+                        {t('docsApprovedCanStart')}
                       </p>
                       
                       <button 
@@ -3022,12 +3022,12 @@ export function MyJourneyPage() {
                   </div>
 
                   <div className="pt-8">
-                    <button 
+                    <button
                       onClick={() => setDocLevel(1)}
                       className="w-full py-3 bg-background border border-border text-foreground font-semibold text-xs hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm"
                     >
                       <ArrowLeft size={14} />
-                      Voltar para Nível 1
+                      {t('backToLevel')} {t('levelOne')}
                     </button>
                   </div>
                 </section>
