@@ -909,8 +909,9 @@ export function MyJourneyPage() {
         await supabase.from('journey_documents').update({ analysis_result: resultText }).eq('id', docId);
         setDocuments(prev => prev.map(d => d.id === docId ? { ...d, analysis_result: resultText } : d));
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error analyzing document:', err);
+      addToast(err?.message || 'Erro ao analisar o documento.', 'error');
       setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'pending' } : d));
     }
   };

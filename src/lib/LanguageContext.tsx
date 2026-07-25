@@ -1,5 +1,6 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { supabase } from './supabase';
 
 // Extracted translations from translations_recovered.json
 export type Language = 'en' | 'pt' | 'fr';
@@ -671,6 +672,47 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     localStorage.setItem('language', language);
   }, [language]);
 
+  // Load language preference from database when user logs in
+  useEffect(() => {
+    const loadUserLanguagePreference = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('preferred_language')
+            .eq('id', user.id)
+            .single();
+
+          if (profile?.preferred_language) {
+            setLanguage(profile.preferred_language as Language);
+          }
+        }
+      } catch (err) {
+        console.debug('Could not load user language preference');
+      }
+    };
+
+    loadUserLanguagePreference();
+  }, []);
+
+  // Save language preference to database when changed
+  const setLanguageWithSync = async (lang: Language) => {
+    setLanguage(lang);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase
+          .from('profiles')
+          .update({ preferred_language: lang })
+          .eq('id', user.id);
+      }
+    } catch (err) {
+      console.debug('Could not save language preference to database');
+    }
+  };
+
   const t = (key: string) => {
     if (!translations[key]) return key;
     return translations[key][language] || translations[key]['en'] || key;
@@ -683,7 +725,7 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   };
 
   return (
-    <LanguageContext.Provider value={{ t, translateValue, language, setLanguage }}>
+    <LanguageContext.Provider value={{ t, translateValue, language, setLanguage: setLanguageWithSync }}>
       {children}
     </LanguageContext.Provider>
   );

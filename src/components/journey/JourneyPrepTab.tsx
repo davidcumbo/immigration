@@ -167,10 +167,14 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
         if (cancelled) return;
         if (error) console.error('Error loading chat state:', error);
         if (data) {
-          if (data.interview_chat_role) setChatRole(data.interview_chat_role);
-          if (data.interview_chat_mode) setChatMode(data.interview_chat_mode);
+          if (data.interview_chat_role === 'emigration_agent' || data.interview_chat_role === 'embassy_agent') {
+            setChatRole(data.interview_chat_role);
+          }
+          if (data.interview_chat_mode === 'interview' || data.interview_chat_mode === 'doubts') {
+            setChatMode(data.interview_chat_mode);
+          }
           if (Array.isArray(data.interview_chat_messages) && data.interview_chat_messages.length > 0) {
-            setMessages(data.interview_chat_messages);
+            setMessages(data.interview_chat_messages as unknown as Array<{ role: 'user' | 'assistant'; content: string }>);
           }
         }
         chatLoadedRef.current = true;
