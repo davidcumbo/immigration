@@ -54,10 +54,10 @@ export function EmigrationProcessPage() {
               <Plane size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('emigrationProcess')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('roadmapRelocation')}
               </p>
             </div>
@@ -95,11 +95,11 @@ export function EmigrationProcessPage() {
                 )}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <span className="text-[10px] font-bold text-foreground">{t('step')} {step.id}</span>
+                      <span className="text-sm font-bold text-foreground">{t('step')} {step.id}</span>
                       {step.status === 'completed' && <CheckCircle size={16} className="text-foreground" />}
                     </div>
                     {step.status === 'current' && (
-                      <span className="px-3 py-1 bg-white/10 text-foreground rounded-md text-[10px] font-bold border border-white/20 animate-pulse">
+                      <span className="px-3 py-1 bg-white/10 text-foreground rounded-md text-sm font-bold border border-white/20 animate-pulse">
                         {t('inProgress')}
                       </span>
                     )}

@@ -17,7 +17,9 @@
  *
  * Bindings (see wrangler.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMIT (KV).
  * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY, SIGNING_SECRET,
- *   CLOUDFLARE_API_TOKEN (Workers AI scope).
+ *   CLOUDFLARE_API_TOKEN (Workers AI scope), CF_AI_GATEWAY_TOKEN (AI Gateway "Run" scope —
+ *   only needed because the immigration-chatbot gateway has Authenticated Gateway enabled;
+ *   sent as the `cf-aig-authorization` header alongside the Workers AI bearer token).
  * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
  *   limits/rate limiting configured on the AI Gateway dashboard; falls back to calling
  *   Workers AI directly when unset).
@@ -34,13 +36,15 @@ export interface Env {
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_API_TOKEN: string;
   AI_GATEWAY_ID?: string;
+  CF_AI_GATEWAY_TOKEN?: string;
 }
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini vision endpoint)
-const CHAT_RATE_LIMIT_MAX = 20; // GLM-4.7-Flash streaming chat messages per user per hour
-const GENERATION_RATE_LIMIT_MAX = 10; // one-shot (non-streaming) GLM generations per user per hour
+const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per user per hour
+const GENERATION_RATE_LIMIT_MAX = 40; // one-shot (non-streaming) GLM generations per user per hour
 // (document generation, interview prep, auto-list-documents — rarer/heavier than chat, so a
-// separate, more generous-feeling bucket keeps casual chat use from starving these actions.)
+// separate, more generous-feeling bucket keeps casual chat use from starving these actions.
+// Kept generous per owner request 2026-07-25; still caps abuse/cost at 2M-user scale.)
 const CHAT_MAX_MESSAGES = 40; // hard cap on conversation turns sent to the model
 const CHAT_MAX_CHARS = 6000; // per-message character cap (defense against abuse/cost)
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -176,12 +180,22 @@ async function callWorkersAI(
     headers: {
       Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
       "Content-Type": "application/json",
+      // Only the gateway itself needs this (Authenticated Gateway is enabled on
+      // immigration-chatbot); the direct Workers AI endpoint ignores/doesn't need it.
+      ...(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN
+        ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` }
+        : {}),
     },
     body: JSON.stringify({
       model,
       messages: conversation,
       stream: opts.stream,
-      max_tokens: opts.max_tokens ?? 1024,
+      // GLM-4.7-Flash is a reasoning model: it spends completion tokens on an internal
+      // "reasoning" pass before emitting the final answer, and that reasoning is billed
+      // against max_tokens. A low cap (e.g. 1024) can exhaust the budget mid-thought and
+      // return empty content. Default generously; callers doing long-form generation pass
+      // an explicit, even higher max_tokens.
+      max_tokens: opts.max_tokens ?? 3072,
       temperature: opts.temperature ?? 0.7,
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),

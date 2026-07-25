@@ -65,12 +65,12 @@ export function CommunityPage() {
             <Users size={32} className="text-accent" />
           </div>
           <div>
-            <h1 className="text-[15px] font-semibold text-foreground mb-2">{t('exploreCommunities')}</h1>
-            <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">{t('connectPeopleDesc')}</p>
+            <h1 className="text-base font-semibold text-foreground mb-2">{t('exploreCommunities')}</h1>
+            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">{t('connectPeopleDesc')}</p>
           </div>
         </div>
         {isAdmin && (
-          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg">
+          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
@@ -97,7 +97,7 @@ export function CommunityPage() {
               className="bg-surface border border-border rounded-sm p-8 shadow-sm"
             >
               <div className={`text-2xl font-semibold mb-2 ${stat.color}`}>{stat.value}</div>
-              <div className="text-muted-foreground text-[10px] font-semibold">{stat.label}</div>
+              <div className="text-muted-foreground text-sm font-semibold">{stat.label}</div>
             </motion.div>
           ))
         )}
@@ -112,7 +112,7 @@ export function CommunityPage() {
             placeholder={t('searchGroups')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-foreground text-[10px] font-semibold outline-none focus:border-accent/50 transition-all"
+            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-foreground text-sm font-semibold outline-none focus:border-accent/50 transition-all"
           />
         </div>
       </div>
@@ -135,14 +135,14 @@ export function CommunityPage() {
                   </div>
                   <div className="text-left font-semibold">
                     <h3 className="text-xl font-semibold mb-1 text-foreground">{country.name}</h3>
-                    <div className="flex items-center gap-4 text-[10px] font-semibold text-muted-foreground">
+                    <div className="flex items-center gap-4 text-sm font-semibold text-muted-foreground">
                       <span className="flex items-center gap-1.5"><Users size={14} className="text-accent" /> {country.members} {t('members')}</span>
                       <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-accent" /> {country.groups} {t('groups')}</span>
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-4">
-                  <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent rounded-sm text-[8px] font-semibold border border-accent/20">
+                  <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent rounded-sm text-xs font-semibold border border-accent/20">
                     <TrendingUp size={12} /> {country.trending} {t('trending')}
                   </div>
                   {expandedCountry === country.id ? <X size={20} className="text-muted-foreground" /> : <ChevronDown size={24} className="text-muted-foreground" />}
@@ -160,13 +160,13 @@ export function CommunityPage() {
                     <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                       {country.subGroups.map((group) => (
                         <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
-                          <h4 className="font-semibold text-[10px] mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{group.name}</h4>
-                          <div className="flex items-center gap-3 text-[9px] font-semibold text-muted-foreground mb-8">
+                          <h4 className="font-semibold text-sm mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{group.name}</h4>
+                          <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-8">
                             <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
                           </div>
                           <button 
                             onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md active:scale-95"
+                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md active:scale-95"
                           >
                             <UserPlus size={16} /> {t('enterGroup')}
                           </button>

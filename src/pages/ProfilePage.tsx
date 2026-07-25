@@ -571,7 +571,7 @@ export function ProfilePage() {
                         <p className="max-w-2xl text-foreground/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
                       </div>
                     )}
-                    <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-[8px] font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
+                    <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
                       {t('sponsored')}
                     </div>
                   </motion.div>
@@ -606,14 +606,14 @@ export function ProfilePage() {
                 <div className="flex-1 pb-2">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div className="space-y-2">
-                      <h1 className="text-[15px] font-semibold text-foreground">
+                      <h1 className="text-base font-semibold text-foreground">
                         {profile.full_name || 'DAVID CUMBO'}
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="bg-accent text-accent-foreground text-[10px] font-bold px-2 py-0.5 rounded">
+                        <span className="bg-accent text-accent-foreground text-sm font-bold px-2 py-0.5 rounded">
                           Cidadão Tier 2
                         </span>
-                        <span className="text-muted-foreground text-[12px] font-medium">
+                        <span className="text-muted-foreground text-sm font-medium">
                           u/{profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
                         </span>
                       </div>
@@ -661,7 +661,7 @@ export function ProfilePage() {
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
                       className={cn(
-                        "px-4 py-4 text-[10px] font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap",
+                        "px-4 py-4 text-sm font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap",
                         activeTab === tab.id 
                           ? "text-foreground bg-surface-2 rounded-t-sm" 
                           : "text-muted-foreground hover:text-foreground"
@@ -748,14 +748,14 @@ export function ProfilePage() {
                             {t('myJourney')}
                           </h3>
                           
-                          <p className="text-muted-foreground text-[9px] mb-10 max-w-sm mx-auto font-semibold leading-relaxed">
+                          <p className="text-muted-foreground text-xs mb-10 max-w-sm mx-auto font-semibold leading-relaxed">
                             {t('roadmapRelocation')}
                           </p>
                           
                           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                             <button 
                               onClick={() => navigate('/my-journey')}
-                              className="w-full sm:w-auto px-8 py-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-[9px] hover:opacity-90 transition-all flex items-center justify-center gap-2.5"
+                              className="w-full sm:w-auto px-8 py-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all flex items-center justify-center gap-2.5"
                             >
                               <Zap size={14} />
                               {t('manageJourney')}
@@ -763,7 +763,7 @@ export function ProfilePage() {
                             
                             <button 
                               onClick={() => navigate('/process')}
-                              className="w-full sm:w-auto px-8 py-3 bg-background border border-border text-foreground rounded-sm font-semibold text-[9px] hover:opacity-85 transition-all flex items-center justify-center gap-2.5"
+                              className="w-full sm:w-auto px-8 py-3 bg-background border border-border text-foreground rounded-sm font-semibold text-xs hover:opacity-85 transition-all flex items-center justify-center gap-2.5"
                             >
                               <BookOpen size={14} />
                               {t('viewGuide')}
@@ -776,11 +776,11 @@ export function ProfilePage() {
                     {/* Journeys List */}
                     <div className="space-y-4">
                       <div className="flex items-center justify-between border-b border-border pb-3">
-                        <h3 className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                        <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
                           <Compass size={14} className="text-accent" />
                           {isOwnProfile ? 'As Minhas Teias Interativas' : 'Teias Interativas / Experiências'}
                         </h3>
-                        <span className="text-[10px] text-muted-foreground font-bold">
+                        <span className="text-sm text-muted-foreground font-bold">
                           {filteredJourneys.length} {filteredJourneys.length === 1 ? 'Jornada' : 'Jornadas'}
                         </span>
                       </div>
@@ -795,7 +795,7 @@ export function ProfilePage() {
                           {filteredJourneys.map((journey: any) => (
                             <div key={journey.id} className="relative">
                               {isOwnProfile && journey.status === 'draft' && (
-                                <div className="absolute top-2.5 right-2.5 z-20 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[8px] font-semibold px-2 py-0.5 rounded-sm">
+                                <div className="absolute top-2.5 right-2.5 z-20 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs font-semibold px-2 py-0.5 rounded-sm">
                                   Rascunho
                                 </div>
                               )}
@@ -842,10 +842,10 @@ export function ProfilePage() {
                                 </div>
                                 <div>
                                   <h4 className="font-bold text-foreground text-sm tracking-tight">{booking.business?.business_name}</h4>
-                                  <p className="text-[9px] text-accent font-semibold mt-0.5">{booking.service?.title}</p>
+                                  <p className="text-xs text-accent font-semibold mt-0.5">{booking.service?.title}</p>
                                   <div className="flex items-center gap-2 mt-2">
                                     <span className={cn(
-                                      "text-[8px] px-2 py-0.5 rounded-sm font-semibold border",
+                                      "text-xs px-2 py-0.5 rounded-sm font-semibold border",
                                       booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
                                       booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
                                       booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
@@ -858,7 +858,7 @@ export function ProfilePage() {
                               </div>
                               
                               <div className="flex flex-col items-end gap-3 text-right">
-                                <div className="flex items-center gap-3 text-[10px] font-semibold text-muted-foreground bg-black/40 px-3 py-1.5 rounded-sm border border-border">
+                                <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground bg-black/40 px-3 py-1.5 rounded-sm border border-border">
                                   <span className="text-foreground">{booking.booking_date}</span>
                                   <span className="opacity-30">|</span>
                                   <span className="text-foreground">{booking.booking_time}</span>
@@ -868,7 +868,7 @@ export function ProfilePage() {
                                   {booking.status === 'approved' && (
                                     <Link 
                                       to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                                      className="px-4 py-2 bg-accent border border-accent/20 hover:opacity-90 text-accent-foreground rounded-sm text-[9px] font-semibold transition-all"
+                                      className="px-4 py-2 bg-accent border border-accent/20 hover:opacity-90 text-accent-foreground rounded-sm text-xs font-semibold transition-all"
                                     >
                                       {t('messageBusiness')}
                                     </Link>
@@ -913,7 +913,7 @@ export function ProfilePage() {
                     savedItems?.map((saved: any) => (
                       <div key={saved.id} className="bg-surface border border-border rounded-sm p-4 hover:border-muted-foreground transition-colors group relative">
                         <div className="flex items-center justify-between mb-3">
-                          <span className="text-[8px] font-semibold text-accent px-2 py-0.5 bg-accent/10 rounded-sm border border-accent/20">
+                          <span className="text-xs font-semibold text-accent px-2 py-0.5 bg-accent/10 rounded-sm border border-accent/20">
                             {saved.item_type}
                           </span>
                           <button 
@@ -931,7 +931,7 @@ export function ProfilePage() {
                         </p>
                         <Link 
                           to={saved.item_type === 'post' ? `/specialists/${saved.post?.business_id}?post=${saved.item_id}` : '#'} 
-                          className="mt-4 inline-flex items-center gap-1 text-accent text-[9px] font-semibold hover:underline"
+                          className="mt-4 inline-flex items-center gap-1 text-accent text-xs font-semibold hover:underline"
                         >
                           {t('viewDetails')}
                         </Link>
@@ -963,15 +963,15 @@ export function ProfilePage() {
                 <div className="grid grid-cols-2 gap-4 mt-6">
                   <div>
                     <p className="text-xl font-semibold text-accent tracking-tighter">54</p>
-                    <p className="text-[10px] font-semibold text-muted-foreground">Estados</p>
+                    <p className="text-sm font-semibold text-muted-foreground">Estados</p>
                   </div>
                   <div>
                     <p className="text-xl font-semibold text-accent tracking-tighter">45.2M</p>
-                    <p className="text-[10px] font-semibold text-muted-foreground">Cidadãos</p>
+                    <p className="text-sm font-semibold text-muted-foreground">Cidadãos</p>
                   </div>
                 </div>
 
-                <Link to="/countries" className="block w-full mt-6 py-2 bg-white text-center text-black font-semibold text-[10px] rounded-sm hover:bg-gray-200 transition-colors">
+                <Link to="/countries" className="block w-full mt-6 py-2 bg-white text-center text-black font-semibold text-sm rounded-sm hover:bg-gray-200 transition-colors">
                   Unir-se ao estado
                 </Link>
               </div>
@@ -980,8 +980,8 @@ export function ProfilePage() {
             {/* Marketplace Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
               <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-[10px] font-semibold text-accent">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
-                <Link to="/market" className="text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
+                <h3 className="text-sm font-semibold text-accent">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
+                <Link to="/market" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
               </div>
               <div className="p-2 space-y-2">
                 {[
@@ -993,17 +993,17 @@ export function ProfilePage() {
                       <img src={item.img} alt={item.name} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
                     </div>
                     <div className="flex-1">
-                      <h4 className="text-[11px] font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
-                      <p className="text-[11px] font-semibold text-accent mt-0.5">{item.price}</p>
+                      <h4 className="text-sm font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
+                      <p className="text-sm font-semibold text-accent mt-0.5">{item.price}</p>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="p-3 bg-[#151516] flex gap-2 border-t border-border">
-                <button className="flex-1 py-1.5 px-2 border border-accent text-accent text-[8px] font-semibold rounded-sm hover:bg-accent/10 transition-colors">
+                <button className="flex-1 py-1.5 px-2 border border-accent text-accent text-xs font-semibold rounded-sm hover:bg-accent/10 transition-colors">
                    Guias Digitais
                 </button>
-                <button className="flex-1 py-1.5 px-2 border border-border text-muted-foreground text-[8px] font-semibold rounded-sm hover:bg-foreground/5 transition-colors">
+                <button className="flex-1 py-1.5 px-2 border border-border text-muted-foreground text-xs font-semibold rounded-sm hover:bg-foreground/5 transition-colors">
                    Consultorias
                 </button>
               </div>
@@ -1012,18 +1012,18 @@ export function ProfilePage() {
             {/* My Groups Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter] shadow-xl shadow-black/20">
               <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Users size={12} className="text-accent" />
                   {t('myGroups')}
                 </h3>
-                <Link to="/my-groups" className="text-[9px] font-semibold text-muted-foreground hover:text-foreground transition-colors">
+                <Link to="/my-groups" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
                   Ver Todos
                 </Link>
               </div>
               <div className="p-2 space-y-1.5">
                 {!userJoinedGroups || userJoinedGroups.length === 0 ? (
                   <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-                    <p className="text-[9px] text-muted-foreground font-semibold">Nenhum grupo encontrado</p>
+                    <p className="text-xs text-muted-foreground font-semibold">Nenhum grupo encontrado</p>
                   </div>
                 ) : (
                   userJoinedGroups.map((group: any) => (
@@ -1036,8 +1036,8 @@ export function ProfilePage() {
                         {group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-[11px] font-semibold truncate text-foreground">r/{group.name?.replace(/\s+/g, '')}</h4>
-                        <span className="text-[9px] text-muted-foreground font-semibold">Comunidade Ativa</span>
+                        <h4 className="text-sm font-semibold truncate text-foreground">r/{group.name?.replace(/\s+/g, '')}</h4>
+                        <span className="text-xs text-muted-foreground font-semibold">Comunidade Ativa</span>
                       </div>
                     </Link>
                   ))
@@ -1048,7 +1048,7 @@ export function ProfilePage() {
             {/* My Hired Services (Bookings) */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter] shadow-xl shadow-black/20">
               <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Briefcase size={12} className="text-accent" />
                   {t('services')}
                 </h3>
@@ -1056,7 +1056,7 @@ export function ProfilePage() {
               <div className="p-2 space-y-1.5">
                 {!userBookings || userBookings.length === 0 ? (
                   <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-                    <p className="text-[9px] text-muted-foreground font-semibold">Nenhum serviço contratado</p>
+                    <p className="text-xs text-muted-foreground font-semibold">Nenhum serviço contratado</p>
                   </div>
                 ) : (
                   userBookings.slice(0, 5).map((booking: any) => (
@@ -1072,11 +1072,11 @@ export function ProfilePage() {
                         />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-[11px] font-semibold truncate text-foreground leading-tight">{booking.service?.title}</h4>
-                        <p className="text-[9px] text-accent font-semibold mt-0.5">{booking.business?.business_name}</p>
+                        <h4 className="text-sm font-semibold truncate text-foreground leading-tight">{booking.service?.title}</h4>
+                        <p className="text-xs text-accent font-semibold mt-0.5">{booking.business?.business_name}</p>
                       </div>
                       <span className={cn(
-                        "text-[8px] px-1.5 py-0.5 rounded-sm font-semibold border",
+                        "text-xs px-1.5 py-0.5 rounded-sm font-semibold border",
                         booking.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" : 
                         booking.status === 'pending' ? "bg-accent/10 text-accent border-accent/20" : 
                         "bg-accent/10 text-accent border-accent/20"
@@ -1092,7 +1092,7 @@ export function ProfilePage() {
 
             {/* Intro/About Card */}
             <div className="bg-surface border border-border rounded-sm p-4 font-[Inter]">
-               <h3 className="text-[10px] font-semibold text-muted-foreground mb-4">Sobre o Cidadão</h3>
+               <h3 className="text-sm font-semibold text-muted-foreground mb-4">Sobre o Cidadão</h3>
                <div className="space-y-4">
                  <div className="flex items-center gap-3">
                    <div className="p-2 bg-surface-2 rounded-sm border border-border">
@@ -1111,13 +1111,13 @@ export function ProfilePage() {
                     <div className="pt-4 border-t border-border space-y-2">
                       <button 
                         onClick={() => navigate('/dashboard')}
-                        className="w-full py-3 bg-accent text-accent-foreground text-[10px] font-semibold rounded-sm hover:bg-[#008f45] transition-colors"
+                        className="w-full py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:bg-[#008f45] transition-colors"
                       >
                          Dashboard Especialista
                       </button>
                       <button 
                         onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-                        className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-[10px] font-semibold rounded-sm hover:bg-surface-2 transition-colors"
+                        className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
                       >
                          Ver Perfil de Negócio
                       </button>
@@ -1128,7 +1128,7 @@ export function ProfilePage() {
                     <div className="pt-4 border-t border-border">
                       <button 
                         onClick={() => navigate('/register-business')}
-                        className="w-full py-3 bg-white text-black text-[10px] font-semibold rounded-sm hover:bg-gray-200 transition-colors"
+                        className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
                       >
                          Tornar-se Especialista
                       </button>
@@ -1177,7 +1177,7 @@ export function ProfilePage() {
                     <div className="space-y-4">
                       <div className="bg-surface-2 rounded-sm border border-border p-4">
                         <div className="flex items-center justify-between mb-4">
-                          <p className="text-[10px] font-semibold text-muted-foreground">Selecionar Grupos</p>
+                          <p className="text-sm font-semibold text-muted-foreground">Selecionar Grupos</p>
                           <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
                             <Search size={14} className="text-muted-foreground" />
                             <input
@@ -1185,7 +1185,7 @@ export function ProfilePage() {
                               placeholder="Filtrar grupos..."
                               value={groupSearchQuery}
                               onChange={(e) => setGroupSearchQuery(e.target.value)}
-                              className="bg-transparent border-none text-[10px] text-foreground focus:outline-none w-24 md:w-56"
+                              className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
                             />
                           </div>
                         </div>
@@ -1209,7 +1209,7 @@ export function ProfilePage() {
                                 }
                               }}
                               className={cn(
-                                "px-3 py-1.5 rounded-sm text-[10px] font-bold transition-all border flex items-center gap-2",
+                                "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
                                 selectedGroupIds.includes(group.id) 
                                   ? "bg-accent text-accent-foreground border-accent" 
                                   : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
@@ -1221,7 +1221,7 @@ export function ProfilePage() {
                           ))}
                         </div>
                         
-                        <div className="mt-4 flex items-center justify-between text-[9px] font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
+                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
                           <span>Selecionados: {selectedGroupIds.length}</span>
                           {selectedGroupIds.length > 0 && (
                             <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">Limpar</button>
@@ -1230,7 +1230,7 @@ export function ProfilePage() {
                       </div>
 
                       <div className="bg-surface-2 rounded-sm border border-border p-4">
-                        <p className="text-[10px] font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
+                        <p className="text-sm font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
                         <RichTextEditor 
                           content={newPostContent}
                           onChange={setNewPostContent}
@@ -1270,7 +1270,7 @@ export function ProfilePage() {
                       )}
                     >
                       <ImageIcon size={22} />
-                      <span className="text-[10px] font-semibold">{t('photo')}</span>
+                      <span className="text-sm font-semibold">{t('photo')}</span>
                     </button>
                     <button 
                       onClick={() => setPostType('video')}
@@ -1280,13 +1280,13 @@ export function ProfilePage() {
                       )}
                     >
                       <Video size={22} />
-                      <span className="text-[10px] font-semibold">{t('video')}</span>
+                      <span className="text-sm font-semibold">{t('video')}</span>
                     </button>
                   </div>
 
                   <div className="flex items-center gap-4 mt-4">
                     {postType === 'image' ? (
-                      <label className="flex-1 max-w-[120px] flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-accent font-bold text-[10px] transition-colors border border-border">
+                      <label className="flex-1 max-w-[120px] flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-accent font-bold text-sm transition-colors border border-border">
                         <ImageIcon size={16} />
                         {t('photo') || 'Upload'}
                         <input type="file" className="hidden" accept="image/*" onChange={handlePostImageUpload} disabled={isUploading} />
@@ -1304,7 +1304,7 @@ export function ProfilePage() {
                     <button 
                       onClick={handleCreatePost}
                       disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim()) || (postType === 'video' && !newPostVideoUrl.trim())}
-                      className="px-8 py-2 bg-white text-black font-semibold rounded-sm hover:bg-gray-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-[10px]"
+                      className="px-8 py-2 bg-white text-black font-semibold rounded-sm hover:bg-gray-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm"
                     >
                       {createPostMutation.isPending ? t('posting') : t('postNow')}
                       <Send size={16} />
@@ -1348,14 +1348,14 @@ export function ProfilePage() {
                   setShowRejectedModal(false);
                   navigate('/messages');
                 }}
-                className="w-full py-3 bg-accent text-accent-foreground font-semibold text-[10px] rounded-sm hover:bg-red-700 transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-500/10 active:scale-95"
+                className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-red-700 transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-500/10 active:scale-95"
               >
                 <MessageSquare size={16} />
                 {t('contactSupport')}
               </button>
               <button 
                 onClick={() => setShowRejectedModal(false)}
-                className="w-full py-3 bg-surface-2 text-muted-foreground border border-border font-semibold text-[10px] rounded-sm hover:text-foreground transition-all active:scale-95"
+                className="w-full py-3 bg-surface-2 text-muted-foreground border border-border font-semibold text-sm rounded-sm hover:text-foreground transition-all active:scale-95"
               >
                 {t('close')}
               </button>

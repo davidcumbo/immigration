@@ -130,10 +130,10 @@ export function NotificationsPage() {
               <ArrowLeft size={32} />
             </button>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('notifications')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('notificationsSubtitle') || 'Central de Alertas e Notificações Importantes'}
               </p>
             </div>
@@ -141,7 +141,7 @@ export function NotificationsPage() {
           {notifications.length > 0 && (
             <button 
               onClick={clearAll}
-              className="px-6 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-[10px] rounded-sm transition-all shadow-md active:scale-95 flex items-center gap-2"
+              className="px-6 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-sm transition-all shadow-md active:scale-95 flex items-center gap-2"
             >
               <Trash2 size={14} />
               {t('clearAll') || 'Limpar Tudo'}
@@ -157,7 +157,7 @@ export function NotificationsPage() {
                 <Bell size={40} className="text-muted-foreground" />
               </div>
               <h3 className="text-lg font-semibold text-foreground mb-2">{t('noNotifications') || 'Sem notificações'}</h3>
-              <p className="text-muted-foreground text-[10px] font-semibold opacity-75 max-w-xs mx-auto leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold opacity-75 max-w-xs mx-auto leading-relaxed">
                 {t('noNotificationsDesc') || 'Você não tem notificações no momento.'}
               </p>
             </div>
@@ -183,15 +183,15 @@ export function NotificationsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     {notification.title && (
-                      <h4 className="text-[12px] font-semibold text-accent mb-2">{notification.title}</h4>
+                      <h4 className="text-sm font-semibold text-accent mb-2">{notification.title}</h4>
                     )}
                     <p className={cn(
-                      "text-[11px] font-semibold leading-relaxed mb-2",
+                      "text-sm font-semibold leading-relaxed mb-2",
                       notification.is_read ? "text-muted-foreground" : "text-foreground"
                     )}>
                       {notification.content || notification.message}
                     </p>
-                    <p className="text-[8px] text-muted-foreground tracking-[0.2em] font-semibold">
+                    <p className="text-xs text-muted-foreground tracking-[0.2em] font-semibold">
                       {new Date(notification.created_at).toLocaleString()}
                     </p>
                   </div>

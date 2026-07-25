@@ -268,7 +268,7 @@ export function RegisterBusinessPage() {
               >
                 {step > 1 ? <CheckCircle2 size={16} /> : '1'}
               </button>
-              <span className={`text-[9px] font-semibold mt-2 transition-all ${
+              <span className={`text-xs font-semibold mt-2 transition-all ${
                 step >= 1 ? 'text-foreground' : 'text-slate-500'
               }`}>{t('basicInfo')}</span>
             </div>
@@ -289,7 +289,7 @@ export function RegisterBusinessPage() {
               >
                 {step > 2 ? <CheckCircle2 size={16} /> : '2'}
               </button>
-              <span className={`text-[9px] font-semibold mt-2 transition-all ${
+              <span className={`text-xs font-semibold mt-2 transition-all ${
                 step >= 2 ? 'text-foreground' : 'text-slate-500'
               }`}>{t('locationAndContact')}</span>
             </div>
@@ -310,7 +310,7 @@ export function RegisterBusinessPage() {
               >
                 {step > 3 ? <CheckCircle2 size={16} /> : '3'}
               </button>
-              <span className={`text-[9px] font-semibold mt-2 transition-all ${
+              <span className={`text-xs font-semibold mt-2 transition-all ${
                 step >= 3 ? 'text-foreground' : 'text-slate-500'
               }`}>{t('visualIdentity')}</span>
             </div>
@@ -324,7 +324,7 @@ export function RegisterBusinessPage() {
               }`}>
                 4
               </div>
-              <span className={`text-[9px] font-semibold mt-2 transition-all ${
+              <span className={`text-xs font-semibold mt-2 transition-all ${
                 step === 4 ? 'text-foreground' : 'text-slate-500'
               }`}>{t('reviewAndSubmit')}</span>
             </div>
@@ -349,7 +349,7 @@ export function RegisterBusinessPage() {
                     </h2>
                     
                     <div>
-                      <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('businessName')} *</label>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('businessName')} *</label>
                       <input 
                         type="text" 
                         value={formData.business_name}
@@ -361,7 +361,7 @@ export function RegisterBusinessPage() {
 
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold text-muted-foreground block">
+                        <label className="text-sm font-bold text-muted-foreground block">
                           {t('categories')} * <span className="lowercase font-medium opacity-60">({t('selectMultiple')} - max 5)</span>
                           <span className={`ml-2 font-semibold ${formData.categories.length === 5 ? 'text-amber-500' : 'text-accent'}`}>
                             {formData.categories.length}/5
@@ -370,7 +370,7 @@ export function RegisterBusinessPage() {
                         <button
                           type="button"
                           onClick={() => setIsCategoriesExpanded(!isCategoriesExpanded)}
-                          className="text-[10px] font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20 hover:bg-accent/20 transition-all"
+                          className="text-sm font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20 hover:bg-accent/20 transition-all"
                         >
                           {isCategoriesExpanded ? t('collapse') : t('expand')}
                         </button>
@@ -381,7 +381,7 @@ export function RegisterBusinessPage() {
                           {formData.categories.map(catKey => (
                             <span 
                               key={catKey}
-                              className="px-2.5 py-1 bg-accent/10 text-accent border border-accent/20 rounded-sm text-[9px] font-semibold flex items-center gap-1.5"
+                              className="px-2.5 py-1 bg-accent/10 text-accent border border-accent/20 rounded-sm text-xs font-semibold flex items-center gap-1.5"
                             >
                               {t(catKey)}
                               <X 
@@ -420,7 +420,7 @@ export function RegisterBusinessPage() {
                                     }`}
                                   >
                                     <div className="flex items-center justify-between gap-2 overflow-hidden">
-                                      <span className="text-[10px] truncate">
+                                      <span className="text-sm truncate">
                                         {t(catKey)}
                                       </span>
                                       {isSelected && <CheckCircle2 size={12} className="shrink-0 text-accent" />}
@@ -435,7 +435,7 @@ export function RegisterBusinessPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('aboutBusiness')} *</label>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('aboutBusiness')} *</label>
                       <textarea 
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
@@ -470,7 +470,7 @@ export function RegisterBusinessPage() {
                     
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('continent')} *</label>
+                        <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('continent')} *</label>
                         <select
                           value={formData.continent_id}
                           onChange={handleContinentChange}
@@ -483,7 +483,7 @@ export function RegisterBusinessPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('country')} *</label>
+                        <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('country')} *</label>
                         <select
                           value={formData.country_id}
                           disabled={!formData.continent_id || loadingLocations}
@@ -499,7 +499,7 @@ export function RegisterBusinessPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('fullAddress')}</label>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('fullAddress')}</label>
                       <input 
                         type="text" 
                         value={formData.address}
@@ -511,7 +511,7 @@ export function RegisterBusinessPage() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('emailContact')}</label>
+                        <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('emailContact')}</label>
                         <input 
                           type="email" 
                           value={formData.email}
@@ -521,7 +521,7 @@ export function RegisterBusinessPage() {
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground mb-2 block">{t('phoneContact')}</label>
+                        <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('phoneContact')}</label>
                         <input 
                           type="tel" 
                           value={formData.phone}
@@ -566,7 +566,7 @@ export function RegisterBusinessPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                       <div className="space-y-4">
-                        <label className="text-[10px] font-bold text-muted-foreground block">{t('logo')}</label>
+                        <label className="text-sm font-bold text-muted-foreground block">{t('logo')}</label>
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
                           <div className="w-28 h-28 rounded-full bg-background border-2 border-border overflow-hidden flex items-center justify-center shadow-inner">
                             {formData.logo_url ? (
@@ -583,7 +583,7 @@ export function RegisterBusinessPage() {
                       </div>
 
                       <div className="space-y-4">
-                        <label className="text-[10px] font-bold text-muted-foreground block">{t('coverImage')}</label>
+                        <label className="text-sm font-bold text-muted-foreground block">{t('coverImage')}</label>
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
                           <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center shadow-inner">
                             {formData.cover_url ? (
@@ -602,7 +602,7 @@ export function RegisterBusinessPage() {
 
                     <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex gap-3">
                       <AlertCircle className="text-accent shrink-0" size={18} />
-                      <p className="text-[11px] text-accent/80 leading-relaxed font-semibold">
+                      <p className="text-sm text-accent/80 leading-relaxed font-semibold">
                         {t('verificationNotice')}
                       </p>
                     </div>
@@ -647,16 +647,16 @@ export function RegisterBusinessPage() {
                       <div className="pt-0 pb-4 space-y-3">
                         <h3 className="text-xs font-semibold text-accent">{t('basicInfo')}</h3>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <span className="text-[10px] font-semibold text-muted-foreground">{t('businessName')}:</span>
+                          <span className="text-sm font-semibold text-muted-foreground">{t('businessName')}:</span>
                           <span className="text-xs text-foreground font-bold md:col-span-2">{formData.business_name}</span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <span className="text-[10px] font-semibold text-muted-foreground">{t('categories')}:</span>
+                          <span className="text-sm font-semibold text-muted-foreground">{t('categories')}:</span>
                           <div className="flex flex-wrap gap-1.5 md:col-span-2">
                             {formData.categories.map(catKey => (
                               <span 
                                 key={catKey}
-                                className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded-sm text-[9px] font-semibold"
+                                className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded-sm text-xs font-semibold"
                               >
                                 {t(catKey)}
                               </span>
@@ -664,7 +664,7 @@ export function RegisterBusinessPage() {
                           </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <span className="text-[10px] font-semibold text-muted-foreground">{t('aboutBusiness')}:</span>
+                          <span className="text-sm font-semibold text-muted-foreground">{t('aboutBusiness')}:</span>
                           <p className="text-xs text-foreground whitespace-pre-line leading-relaxed md:col-span-2 bg-background p-3 rounded-sm border border-border font-medium">{formData.bio}</p>
                         </div>
                       </div>
@@ -673,26 +673,26 @@ export function RegisterBusinessPage() {
                       <div className="py-4 space-y-3">
                         <h3 className="text-xs font-semibold text-accent">{t('locationAndContact')}</h3>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <span className="text-[10px] font-semibold text-muted-foreground">{t('continent')} / {t('country')}:</span>
+                          <span className="text-sm font-semibold text-muted-foreground">{t('continent')} / {t('country')}:</span>
                           <span className="text-xs text-foreground font-bold md:col-span-2">
                             {continents.find(c => c.id === formData.continent_id)?.name || ''} / {countries.find(c => c.id === formData.country_id)?.name || ''}
                           </span>
                         </div>
                         {formData.address && (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                            <span className="text-[10px] font-semibold text-muted-foreground">{t('fullAddress')}:</span>
+                            <span className="text-sm font-semibold text-muted-foreground">{t('fullAddress')}:</span>
                             <span className="text-xs text-foreground font-medium md:col-span-2">{formData.address}</span>
                           </div>
                         )}
                         {formData.email && (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                            <span className="text-[10px] font-semibold text-muted-foreground">{t('emailContact')}:</span>
+                            <span className="text-sm font-semibold text-muted-foreground">{t('emailContact')}:</span>
                             <span className="text-xs text-foreground font-medium md:col-span-2">{formData.email}</span>
                           </div>
                         )}
                         {formData.phone && (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                            <span className="text-[10px] font-semibold text-muted-foreground">{t('phoneContact')}:</span>
+                            <span className="text-sm font-semibold text-muted-foreground">{t('phoneContact')}:</span>
                             <span className="text-xs text-foreground font-medium md:col-span-2">{formData.phone}</span>
                           </div>
                         )}
@@ -703,7 +703,7 @@ export function RegisterBusinessPage() {
                         <h3 className="text-xs font-semibold text-accent">{t('visualIdentity')}</h3>
                         <div className="flex flex-col md:flex-row gap-6">
                           <div className="flex items-center gap-3">
-                            <span className="text-[10px] font-semibold text-muted-foreground">{t('logo')}:</span>
+                            <span className="text-sm font-semibold text-muted-foreground">{t('logo')}:</span>
                             <div className="w-12 h-12 rounded-full bg-background border border-border overflow-hidden flex items-center justify-center shrink-0">
                               {formData.logo_url ? (
                                 <img src={formData.logo_url} alt="Logo" className="w-full h-full object-cover" />
@@ -713,7 +713,7 @@ export function RegisterBusinessPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-3 flex-1">
-                            <span className="text-[10px] font-semibold text-muted-foreground">{t('coverImage')}:</span>
+                            <span className="text-sm font-semibold text-muted-foreground">{t('coverImage')}:</span>
                             <div className="w-full max-w-[120px] h-12 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                               {formData.cover_url ? (
                                 <img src={formData.cover_url} alt="Cover" className="w-full h-full object-cover" />
@@ -728,7 +728,7 @@ export function RegisterBusinessPage() {
 
                     <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex gap-3">
                       <AlertCircle className="text-accent shrink-0" size={18} />
-                      <p className="text-[11px] text-accent/80 leading-relaxed font-semibold">
+                      <p className="text-sm text-accent/80 leading-relaxed font-semibold">
                         {t('verificationNotice')}
                       </p>
                     </div>

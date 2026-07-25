@@ -75,8 +75,8 @@ const AccommodationPreview = ({ id }: { id: string }) => {
       )}
       <div className="min-w-0">
         <h4 className="text-xs font-bold truncate text-blue-400">{accommodation.title}</h4>
-        <p className="text-[10px] text-muted-foreground truncate">{accommodation.location_city}, {accommodation.location_country}</p>
-        <p className="text-[10px] font-bold mt-1">{accommodation.price} {accommodation.currency}</p>
+        <p className="text-sm text-muted-foreground truncate">{accommodation.location_city}, {accommodation.location_country}</p>
+        <p className="text-sm font-bold mt-1">{accommodation.price} {accommodation.currency}</p>
       </div>
     </div>
   );
@@ -662,7 +662,7 @@ export function MessagesPage() {
           </div>
           <div className="flex-1 hidden md:flex flex-col bg-background p-8 justify-center items-center">
             <Loader2 className="animate-spin text-accent mb-2" size={32} />
-            <span className="text-[10px] text-muted-foreground font-semibold opacity-85">Carregando painel de mensagens...</span>
+            <span className="text-sm text-muted-foreground font-semibold opacity-85">Carregando painel de mensagens...</span>
           </div>
         </div>
       );
@@ -717,20 +717,20 @@ export function MessagesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <div className={cn(
-                      "text-[11px] font-semibold text-foreground truncate",
+                      "text-sm font-semibold text-foreground truncate",
                       conv.unreadCount && "text-accent"
                     )}>
                       {conv.name}
                     </div>
                     {conv.lastMessageTime && (
-                      <span className="text-[8px] font-semibold text-muted-foreground shrink-0">
+                      <span className="text-xs font-semibold text-muted-foreground shrink-0">
                         {new Date(conv.lastMessageTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-1">
                     <p className={cn(
-                      "text-[10px] font-semibold text-muted-foreground truncate opacity-90",
+                      "text-sm font-semibold text-muted-foreground truncate opacity-90",
                       conv.unreadCount && "text-foreground font-semibold"
                     )}>
                       {conv.lastMessage || 'Nenhuma mensagem'}
@@ -800,7 +800,7 @@ export function MessagesPage() {
                     )}>
                       {selectedConv.name}
                     </h2>
-                    <span className="text-[9px] font-semibold text-accent opacity-90 mt-0.5">Ativo de momento</span>
+                    <span className="text-xs font-semibold text-accent opacity-90 mt-0.5">Ativo de momento</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -817,7 +817,7 @@ export function MessagesPage() {
                     >
                       <Calendar size={15} />
                       {bookings.length > 0 && !showServices && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-accent rounded-sm text-[8px] flex items-center justify-center font-bold text-accent-foreground border border-surface">
+                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-accent rounded-sm text-xs flex items-center justify-center font-bold text-accent-foreground border border-surface">
                           {bookings.length}
                         </span>
                       )}
@@ -844,7 +844,7 @@ export function MessagesPage() {
                             <Avatar src={selectedConv.avatar} className="w-full h-full rounded-sm object-cover" />
                          </div>
                          <h3 className="text-sm font-semibold text-foreground mb-2">{selectedConv.name}</h3>
-                         <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed">
+                         <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
                            Este é o início da vossa conversa segura no EDX Immigration. Sê sempre cordial e respeitoso.
                          </p>
                       </div>
@@ -856,7 +856,7 @@ export function MessagesPage() {
                           <div key={msg.id} className="space-y-2">
                             {showDate && (
                               <div className="flex justify-center py-4">
-                                <span className="text-[8px] text-muted-foreground font-semibold">
+                                <span className="text-xs text-muted-foreground font-semibold">
                                   {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
                                 </span>
                               </div>
@@ -868,7 +868,7 @@ export function MessagesPage() {
                               )}>
                                 {msg.reply_to_id && (
                                   <div className="mb-[-4px] pb-2 opacity-70 px-2 scale-95 origin-right">
-                                     <div className="p-2.5 bg-surface rounded-sm border-l-2 border-accent text-[9px] font-semibold text-muted-foreground">
+                                     <div className="p-2.5 bg-surface rounded-sm border-l-2 border-accent text-xs font-semibold text-muted-foreground">
                                         Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
                                      </div>
                                    </div>
@@ -927,10 +927,10 @@ export function MessagesPage() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1.5 mt-1 px-1">
-                                  <span className="text-[9px] font-semibold text-muted-foreground">
+                                  <span className="text-xs font-semibold text-muted-foreground">
                                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </span>
-                                  {isMe && <span className="text-accent text-[9px] font-semibold">✓</span>}
+                                  {isMe && <span className="text-accent text-xs font-semibold">✓</span>}
                                 </div>
                               </div>
                             </div>
@@ -971,14 +971,14 @@ export function MessagesPage() {
                         ) : bookings.length === 0 ? (
                           <div className="text-center py-12">
                             <Calendar size={28} className="mx-auto mb-4 text-muted-foreground opacity-50" />
-                            <p className="text-[10px] text-muted-foreground font-semibold opacity-85">Nenhum serviço agendado entre vocês.</p>
+                            <p className="text-sm text-muted-foreground font-semibold opacity-85">Nenhum serviço agendado entre vocês.</p>
                           </div>
                         ) : (
                           bookings.map((booking) => (
                             <div key={booking.id} className="bg-surface p-4 rounded-sm border border-border hover:border-accent/30 transition-all space-y-2.5 text-left">
                               <div className="flex items-center justify-between gap-1">
                                 <span className={cn(
-                                  "text-[8px] font-semibold px-2 py-0.5 border rounded-sm",
+                                  "text-xs font-semibold px-2 py-0.5 border rounded-sm",
                                   booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
                                   booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
                                   booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
@@ -986,17 +986,17 @@ export function MessagesPage() {
                                   {booking.status === 'approved' ? t('confirmed') : 
                                    booking.status === 'rejected' ? t('rejected') : t('pending')}
                                 </span>
-                                <span className="text-[9px] font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
+                                <span className="text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
                               </div>
                               <h5 className="font-semibold text-foreground text-xs flex items-center justify-between gap-2">
                                 <span className="truncate">{booking.service?.title || 'Serviço Personalizado'}</span>
                                 {booking.service?.price && (
-                                  <span className="text-accent font-semibold text-[9px] ml-1 shrink-0">
+                                  <span className="text-accent font-semibold text-xs ml-1 shrink-0">
                                     {booking.service.price} {booking.service.currency}
                                   </span>
                                 )}
                               </h5>
-                              <div className="flex items-center gap-3 text-[9px] font-semibold text-muted-foreground pt-1 border-t border-border/50">
+                              <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground pt-1 border-t border-border/50">
                                 <div className="flex items-center gap-1.5">
                                   <Calendar size={11} className="text-accent" />
                                   <span>{new Date(booking.booking_date).toLocaleDateString()}</span>
@@ -1025,7 +1025,7 @@ export function MessagesPage() {
                       exit={{ height: 0, opacity: 0 }}
                       className="mb-2.5 p-3 bg-surface border border-border rounded-sm flex items-center justify-between border-l-2 border-l-accent"
                     >
-                      <div className="min-w-0 px-2 text-[10px] font-semibold">
+                      <div className="min-w-0 px-2 text-sm font-semibold">
                         <p className="text-accent">Respondendo</p>
                         <p className="text-muted-foreground truncate opacity-90 mt-0.5">"{replyingTo.message}"</p>
                       </div>
@@ -1057,7 +1057,7 @@ export function MessagesPage() {
                           handleSendMessage();
                         }
                       }}
-                      className="flex-1 bg-transparent border-none text-foreground text-[13px] leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
+                      className="flex-1 bg-transparent border-none text-foreground text-sm leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
                       rows={1}
                       placeholder="Escreva uma mensagem..."
                     />
@@ -1065,7 +1065,7 @@ export function MessagesPage() {
                   <button 
                     onClick={() => handleSendMessage()} 
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className="px-6 py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-[10px] font-semibold hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
+                    className="px-6 py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
                   >
                     <span>Enviar</span>
                     <Send size={11} />
@@ -1079,7 +1079,7 @@ export function MessagesPage() {
                   <MessageSquare size={24} className="text-accent" />
                </div>
                <h3 className="text-sm font-semibold text-foreground mb-2">{t('welcomeMessages')}</h3>
-               <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
+               <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
                  Seleciona uma conversa na esquerda para começares a interagir com a nossa equipa ou especialistas.
                </p>
             </div>

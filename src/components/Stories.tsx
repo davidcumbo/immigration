@@ -359,7 +359,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 <Plus size={!isFullPage ? 16 : 20} className="text-accent" />
               </div>
               <div className="text-center px-1">
-                <span className="text-[8px] sm:text-[10px] font-semibold text-muted-foreground block leading-tight">{t('postPublicity')}</span>
+                <span className="text-xs sm:text-sm font-semibold text-muted-foreground block leading-tight">{t('postPublicity')}</span>
               </div>
             </button>
           </div>
@@ -386,7 +386,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
               {/* Label/Description at the bottom */}
               <div className="absolute bottom-2 left-2 right-2 z-10">
-                <p className="text-[9px] font-semibold text-foreground leading-tight line-clamp-2 drop-shadow-md">
+                <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2 drop-shadow-md">
                    {item.targetScreen || t('publicity')}
                 </p>
               </div>
@@ -492,10 +492,10 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       {/* Info & Footer */}
                       <div className="absolute bottom-0 left-0 right-0 p-6 pointer-events-auto bg-gradient-to-t from-black/90 to-transparent">
                          <div className="flex items-center gap-3 mb-4">
-                           <div className="bg-accent text-accent-foreground text-[10px] font-semibold px-2 py-1 rounded-md">
+                           <div className="bg-accent text-accent-foreground text-sm font-semibold px-2 py-1 rounded-md">
                              {item.targetScreen || t('publicity')}
                            </div>
-                           <span className="text-foreground/60 text-[10px] font-bold">{item.timestamp}</span>
+                           <span className="text-foreground/60 text-sm font-bold">{item.timestamp}</span>
                          </div>
 
                          {item.description && (
@@ -523,13 +523,13 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                     setSelectedPublicity(null);
                                     navigate(`/profile/${item.publicId}`);
                                   }}
-                                  className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-xl border border-white/5"
+                                  className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-xl border border-white/5"
                                 >
                                   <User size={14} className="text-accent" /> {item.publicId}
                                 </button>
                               )}
                               {item.contact && (
-                                <div className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-accent bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
+                                <div className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-accent bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
                                   <MessageSquare size={14} /> {t('contact')}
                                 </div>
                               )}
@@ -563,7 +563,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-[8px] text-foreground/40 font-bold tracking-tighter">Scroll</span>
+                 <span className="text-xs text-foreground/40 font-bold tracking-tighter">Scroll</span>
               </div>
             </div>
           </motion.div>
@@ -612,7 +612,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('targetScreen')}</label>
+                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('targetScreen')}</label>
                         <select 
                           className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
                           value={newPublicityScreen}
@@ -626,7 +626,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('shortDescription')}</label>
+                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('shortDescription')}</label>
                         <textarea 
                           placeholder={t('descriptionPlaceholder')}
                           className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm min-h-[80px] resize-none"
@@ -636,7 +636,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('contact')}</label>
+                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('contact')}</label>
                         <input 
                           type="text" 
                           placeholder={t('contactPlaceholder')}
@@ -648,7 +648,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('link')}</label>
+                          <label className="text-sm font-bold text-muted-foreground ml-1">{t('link')}</label>
                           <input 
                             type="text" 
                             placeholder="https://..."
@@ -658,7 +658,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold text-muted-foreground ml-1">{t('publicId')}</label>
+                          <label className="text-sm font-bold text-muted-foreground ml-1">{t('publicId')}</label>
                           <input 
                             type="text" 
                             placeholder="EDX-USR-..."

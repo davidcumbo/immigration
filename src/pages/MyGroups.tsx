@@ -157,11 +157,11 @@ export default function MyGroups() {
               <ArrowLeft size={24} />
             </Link>
             <div>
-              <h1 className="text-[15px] font-semibold flex items-center gap-3 text-foreground">
+              <h1 className="text-base font-semibold flex items-center gap-3 text-foreground">
                 <Users className="text-accent" size={28} />
                 {t('myGroups')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold mt-2 flex items-center gap-3">
+              <p className="text-muted-foreground text-sm font-semibold mt-2 flex items-center gap-3">
                 <span>{groups?.length || 0} {t('groupsJoined')}</span>
                 <span className="text-accent font-bold">• {pinnedIds.length}/4 FIXADOS</span>
               </p>
@@ -198,7 +198,7 @@ export default function MyGroups() {
           <input 
             type="text"
             placeholder={t('searchGroups') || "Search your groups..."}
-            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-foreground text-[10px] font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
+            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-foreground text-sm font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -224,7 +224,7 @@ export default function MyGroups() {
             {!searchQuery && (
               <Link 
                 to="/community" 
-                className="mt-6 inline-block px-8 py-3 bg-accent text-accent-foreground rounded-sm text-[10px] font-semibold hover:bg-accent-hover transition-colors"
+                className="mt-6 inline-block px-8 py-3 bg-accent text-accent-foreground rounded-sm text-sm font-semibold hover:bg-accent-hover transition-colors"
               >
                 {t('exploreCommunities')}
               </Link>
@@ -253,7 +253,7 @@ export default function MyGroups() {
                     )}
                   >
                     {isPinned && (
-                      <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-[8px] font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
+                      <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-xs font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
                         <Pin size={10} className="fill-black" />
                         <span>Fixado</span>
                       </div>
@@ -267,7 +267,7 @@ export default function MyGroups() {
                         <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors truncate">
                           {group.name}
                         </h3>
-                        <div className="text-muted-foreground text-[9px] font-semibold opacity-80 mt-1 flex items-center gap-1.5">
+                        <div className="text-muted-foreground text-xs font-semibold opacity-80 mt-1 flex items-center gap-1.5">
                           <MessageSquare size={12} className="text-accent" />
                           <span>Clique para conversar</span>
                         </div>

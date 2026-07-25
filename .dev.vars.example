@@ -5,3 +5,7 @@ SUPABASE_ANON_KEY=
 # Cloudflare API token with "Workers AI: Read" (or Edit) permission — powers /api/chat
 # (GLM-4.7-Flash). Never the same as a deploy-scoped token; create a dedicated one.
 CLOUDFLARE_API_TOKEN=
+# AI Gateway "Run" token — only needed because the immigration-chatbot gateway has
+# Authenticated Gateway enabled; sent as the cf-aig-authorization header. Create via
+# AI Gateway > immigration-chatbot > Settings > Authenticated Gateway > Create Token.
+CF_AI_GATEWAY_TOKEN=

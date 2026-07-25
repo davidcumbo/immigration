@@ -615,13 +615,13 @@ export function TurismoJourneyMap({
       <div className="w-full px-4 py-2 bg-[#0e0e10] border-b border-surface flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-2">
           <Globe size={13} className="text-accent animate-pulse" />
-          <span className="text-[9px] text-muted-foreground font-semibold ml-1">Criado por:</span>
+          <span className="text-xs text-muted-foreground font-semibold ml-1">Criado por:</span>
           <button 
             onClick={() => navigate(`/profile/${journey.user_id}`)}
             className="flex items-center gap-1.5 hover:text-foreground transition-all cursor-pointer text-left bg-background hover:bg-surface border border-surface-2 px-2 py-0.5 rounded-sm"
           >
             <Avatar src={journey.user_avatar} className="w-3.5 h-3.5 rounded-full" />
-            <span className="normal-case tracking-normal text-[10px] font-bold text-zinc-300">
+            <span className="normal-case tracking-normal text-sm font-bold text-zinc-300">
               {(() => {
                 const clean = (journey.user_name || 'Usuario').replace(/\s+/g, '');
                 return `u/${clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()}`;
@@ -635,7 +635,7 @@ export function TurismoJourneyMap({
           <div className="flex gap-1 bg-surface p-0.5 rounded-sm border border-surface-2 my-0.5">
             <button
               onClick={() => setActiveTab('map')}
-              className={`px-2.5 py-1 text-[9px] font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'map'
                   ? 'bg-accent text-accent-foreground shadow-lg'
                   : 'text-muted-foreground hover:text-foreground'
@@ -645,7 +645,7 @@ export function TurismoJourneyMap({
             </button>
             <button
               onClick={() => setActiveTab('list')}
-              className={`px-2.5 py-1 text-[9px] font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'list'
                   ? 'bg-accent text-accent-foreground shadow-lg'
                   : 'text-muted-foreground hover:text-foreground'
@@ -662,7 +662,7 @@ export function TurismoJourneyMap({
           {onShare && (
             <button
               onClick={onShare}
-              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Share2 size={11} className="text-accent" />
               <span>Partilhar</span>
@@ -673,20 +673,20 @@ export function TurismoJourneyMap({
           {isOwner && onEdit && (
             <button
               onClick={onEdit}
-              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 size={11} className="text-accent" />
               <span>Editar</span>
             </button>
           )}
 
-          <div className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1 border-l border-surface pl-3">
+          <div className="text-xs text-muted-foreground font-semibold flex items-center gap-1 border-l border-surface pl-3">
             <span>Zoom:</span>
             <span className="text-foreground bg-[#171719] px-1.5 py-0.5 border border-surface-2 rounded-sm not-font-bold">
               {Math.round(zoom * 100)}%
             </span>
           </div>
-          <div className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1">
+          <div className="text-xs text-muted-foreground font-semibold flex items-center gap-1">
             <span>Etapas:</span>
             <span className="text-accent bg-accent/10 px-1.5 py-0.5 border border-accent/20 rounded-sm not-font-bold">
               {initializedSteps.length}
@@ -698,14 +698,14 @@ export function TurismoJourneyMap({
       {/* Main Map Body wrapper with coordinate grid rulers */}
       <div className="flex-1 relative overflow-hidden flex">
         {/* Classic map edge ruler tick marks */}
-        <div className="absolute top-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-foreground z-10">
+        <div className="absolute top-2 left-4 right-4 pointer-events-none flex justify-between text-xs font-mono opacity-25 text-foreground z-10">
           <span>W 42° 10'</span>
           <span>W 42° 00'</span>
           <span>W 41° 50'</span>
           <span>W 41° 40'</span>
           <span>W 41° 30'</span>
         </div>
-        <div className="absolute bottom-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-foreground z-10">
+        <div className="absolute bottom-2 left-4 right-4 pointer-events-none flex justify-between text-xs font-mono opacity-25 text-foreground z-10">
           <span>E 12° 10'</span>
           <span>E 12° 20'</span>
           <span>E 12° 30'</span>
@@ -947,7 +947,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span className="text-[7px] text-accent font-extrabold">REC</span>
+                      <span className="text-xs text-accent font-extrabold">REC</span>
                     </div>
 
                     {/* Format Watermark */}
@@ -966,7 +966,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span className="text-[7px] text-accent font-extrabold">REC</span>
+                      <span className="text-xs text-accent font-extrabold">REC</span>
                     </div>
                   </div>
                 )}
@@ -1468,7 +1468,7 @@ export function TurismoJourneyMap({
 
               <div className="flex justify-between items-start mb-4 border-b border-surface pb-3">
                 <div>
-                  <span className="font-semibold text-accent text-[9px] bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/10">
+                  <span className="font-semibold text-accent text-xs bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/10">
                     Descrição da Jornada
                   </span>
                   <h3 className="text-sm font-semibold text-foreground mt-2.5">
@@ -1490,7 +1490,7 @@ export function TurismoJourneyMap({
               <div className="flex justify-end gap-3 mt-5">
                 <button
                   onClick={() => setShowDescriptionModal(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-foreground text-[10px] font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent"
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent"
                 >
                   Fechar
                 </button>
@@ -1500,7 +1500,7 @@ export function TurismoJourneyMap({
                       setIsJourneyStarted(true);
                       setShowDescriptionModal(false);
                     }}
-                    className="px-4 py-2 bg-accent hover:bg-danger text-accent-foreground text-[10px] font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent flex items-center gap-1.5"
+                    className="px-4 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent flex items-center gap-1.5"
                   >
                     <span>Começar Jornada</span>
                     <span>▶</span>
@@ -1539,7 +1539,7 @@ export function TurismoJourneyMap({
                     const stepIndex = initializedSteps.findIndex(s => s.id === selectedStep.id);
                     const stepNum = stepIndex !== -1 ? stepIndex + 1 : 1;
                     return (
-                      <span className="text-[10px] font-semibold text-accent">
+                      <span className="text-sm font-semibold text-accent">
                         ETAPA {String(stepNum).padStart(2, '0')} / {String(initializedSteps.length).padStart(2, '0')}
                       </span>
                     );
@@ -1563,7 +1563,7 @@ export function TurismoJourneyMap({
                     </div>
 
                     <div className="space-y-2">
-                      <span className="text-[9px] font-semibold text-accent">
+                      <span className="text-xs font-semibold text-accent">
                         Sub-linha de Tempo Disponível
                       </span>
                       <h3 className="text-base md:text-lg font-semibold tracking-tight text-foreground leading-snug max-w-md">
@@ -1604,7 +1604,7 @@ export function TurismoJourneyMap({
                           setShowSubStepPrompt(false);
                           setSelectedStep(null);
                         }}
-                        className="flex-1 py-3 bg-accent hover:bg-danger text-accent-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer shadow-md text-center"
+                        className="flex-1 py-3 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md text-center"
                       >
                         Ver Sub-etapas
                       </button>
@@ -1621,7 +1621,7 @@ export function TurismoJourneyMap({
                           }
                           setShowSubStepPrompt(false);
                         }}
-                        className="flex-1 py-3 bg-surface hover:bg-surface-2 border border-surface-2 text-zinc-300 hover:text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
+                        className="flex-1 py-3 bg-surface hover:bg-surface-2 border border-surface-2 text-zinc-300 hover:text-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center"
                       >
                         {(() => {
                           const stepIndex = initializedSteps.findIndex(s => s.id === selectedStep.id);
@@ -1632,7 +1632,7 @@ export function TurismoJourneyMap({
 
                     <button
                       onClick={() => setShowSubStepPrompt(false)}
-                      className="text-[9px] font-bold text-zinc-500 hover:text-zinc-300 transition-colors mt-2 cursor-pointer shrink-0"
+                      className="text-xs font-bold text-zinc-500 hover:text-zinc-300 transition-colors mt-2 cursor-pointer shrink-0"
                     >
                       Voltar aos Detalhes da Etapa
                     </button>
@@ -1667,7 +1667,7 @@ export function TurismoJourneyMap({
                         </h3>
                         
                         {/* Meta Details Grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 border-y border-surface py-3 text-[10px] font-semibold text-muted-foreground">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 border-y border-surface py-3 text-sm font-semibold text-muted-foreground">
                           {selectedStep.step_date && (
                             <div className="flex items-center gap-2">
                               <Calendar size={12} className="text-accent" />
@@ -1685,10 +1685,10 @@ export function TurismoJourneyMap({
 
                       {/* Difficulty Indicator */}
                       <div className="bg-surface p-3 rounded-sm border border-surface-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <span className="text-[10px] font-semibold text-muted-foreground">Dificuldade</span>
+                        <span className="text-sm font-semibold text-muted-foreground">Dificuldade</span>
                         <div className="flex items-center gap-2">
                           {renderStars(selectedStep.difficulty)}
-                          <span className="text-[9px] text-foreground font-semibold bg-surface-2 px-2 py-0.5 rounded-sm">
+                          <span className="text-xs text-foreground font-semibold bg-surface-2 px-2 py-0.5 rounded-sm">
                             {getDifficultyLabel(selectedStep.difficulty)}
                           </span>
                         </div>
@@ -1709,7 +1709,7 @@ export function TurismoJourneyMap({
                             {/* Main Description text */}
                             {parsed.text && (
                               <div className="space-y-1.5">
-                                <span className="text-[10px] font-semibold text-muted-foreground">Experiência / Relato</span>
+                                <span className="text-sm font-semibold text-muted-foreground">Experiência / Relato</span>
                                 <p className="text-xs text-zinc-300 leading-relaxed font-medium bg-background p-4 rounded-sm border border-surface whitespace-pre-wrap">
                                   {parsed.text}
                                 </p>
@@ -1722,7 +1722,7 @@ export function TurismoJourneyMap({
                       {/* Relations list */}
                       {selectedStep.connections && selectedStep.connections.length > 0 && (
                         <div className="space-y-2 pt-2 border-t border-surface">
-                          <span className="text-[10px] font-semibold text-muted-foreground">Próximas etapas conectadas</span>
+                          <span className="text-sm font-semibold text-muted-foreground">Próximas etapas conectadas</span>
                           <div className="flex flex-wrap gap-2">
                             {selectedStep.connections.map(targetId => {
                               const target = initializedSteps.find(s => s.id === targetId);
@@ -1731,7 +1731,7 @@ export function TurismoJourneyMap({
                                 <div
                                   key={targetId}
                                   onClick={() => setSelectedStep(target)}
-                                  className="text-[9px] font-semibold bg-accent/10 border border-accent/20 hover:border-accent/60 text-accent px-2.5 py-1.5 rounded-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  className="text-xs font-semibold bg-accent/10 border border-accent/20 hover:border-accent/60 text-accent px-2.5 py-1.5 rounded-sm flex items-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                   <span>{target.title}</span>
                                   <ChevronRight size={10} className="text-accent" />
@@ -1765,7 +1765,7 @@ export function TurismoJourneyMap({
                                 setSelectedStep(initializedSteps[stepIndex - 1]);
                                 setShowSubStepPrompt(false);
                               }}
-                              className="flex items-center gap-1.5 px-4 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-zinc-300 hover:text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer"
+                              className="flex items-center gap-1.5 px-4 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-zinc-300 hover:text-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer"
                             >
                               <ChevronLeft size={12} />
                               <span>Recuar</span>
@@ -1784,7 +1784,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(initializedSteps[stepIndex + 1]);
                                 }
                               }}
-                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer shadow-md"
+                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md"
                             >
                               <span>Avançar para Etapa {stepIndex + 2}</span>
                               <ChevronRight size={12} />
@@ -1798,7 +1798,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(null);
                                 }
                               }}
-                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer shadow-md"
+                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md"
                             >
                               <span>Concluir</span>
                               <Check size={12} />
@@ -1850,7 +1850,7 @@ export function TurismoJourneyMap({
                   >
               {/* Top Row with ID badge and Close Button */}
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-semibold bg-accent/10 text-accent px-2 py-0.5 rounded-sm border border-accent/20">
+                <span className="text-xs font-semibold bg-accent/10 text-accent px-2 py-0.5 rounded-sm border border-accent/20">
                   Sub-etapa {selectedSubStepDetail.stepNumber}
                 </span>
                 <button
@@ -1864,7 +1864,7 @@ export function TurismoJourneyMap({
 
               {/* Step Context / Parent Info */}
               <div className="space-y-1">
-                <span className="text-[8px] font-semibold text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Pertence à Etapa
                 </span>
                 <p className="text-xs font-bold text-zinc-300 truncate">
@@ -1874,7 +1874,7 @@ export function TurismoJourneyMap({
 
               {/* Title & Status */}
               <div className="space-y-2">
-                <span className="text-[8px] font-semibold text-accent">
+                <span className="text-xs font-semibold text-accent">
                   Título da Sub-etapa
                 </span>
                 <h3 className="text-sm font-semibold text-foreground tracking-tight leading-snug">
@@ -1883,13 +1883,13 @@ export function TurismoJourneyMap({
                 
                 {/* Status Badge */}
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[8px] font-semibold text-zinc-500">Status:</span>
+                  <span className="text-xs font-semibold text-zinc-500">Status:</span>
                   {selectedSubStepDetail.sub.completed ? (
-                    <span className="inline-flex items-center gap-1 text-[8px] font-semibold bg-emerald-950/20 text-accent border border-accent/20 px-1.5 py-0.5 rounded-sm">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-950/20 text-accent border border-accent/20 px-1.5 py-0.5 rounded-sm">
                       <CheckCircle size={9} className="fill-emerald-500/10" /> Concluído
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[8px] font-semibold bg-accent/10 text-amber-500 border border-amber-500/20 px-1.5 py-0.5 rounded-sm">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold bg-accent/10 text-amber-500 border border-amber-500/20 px-1.5 py-0.5 rounded-sm">
                       <Circle size={9} /> Pendente
                     </span>
                   )}
@@ -1898,7 +1898,7 @@ export function TurismoJourneyMap({
 
               {/* Description */}
               <div className="space-y-1.5 bg-background p-4 border border-surface rounded-sm">
-                <span className="text-[8px] font-semibold text-zinc-500 block">
+                <span className="text-xs font-semibold text-zinc-500 block">
                   Descrição / Notas
                 </span>
                 {selectedSubStepDetail.sub.description ? (
@@ -1915,7 +1915,7 @@ export function TurismoJourneyMap({
               {/* Date & Location Grid */}
               <div className="grid grid-cols-2 gap-4 pt-1">
                 <div className="space-y-1">
-                  <span className="text-[8px] font-semibold text-zinc-500 block">
+                  <span className="text-xs font-semibold text-zinc-500 block">
                     Prazo / Data
                   </span>
                   <p className="text-xs font-bold text-foreground">
@@ -1923,7 +1923,7 @@ export function TurismoJourneyMap({
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[8px] font-semibold text-zinc-500 block">
+                  <span className="text-xs font-semibold text-zinc-500 block">
                     Localização
                   </span>
                   <p className="text-xs font-bold text-foreground">
@@ -1965,7 +1965,7 @@ export function TurismoJourneyMap({
                         setSelectedStep(parent);
                       }
                     }}
-                    className="flex-1 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
+                    className="flex-1 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
                   >
                     <ChevronLeft size={10} />
                     <span>{selectedSubStepDetail.currentSubIdx === 0 ? 'Voltar à Etapa' : 'Recuar'}</span>
@@ -2000,7 +2000,7 @@ export function TurismoJourneyMap({
                         }
                       }
                     }}
-                    className="flex-1 py-2 bg-accent hover:bg-danger text-accent-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1 shadow-md"
+                    className="flex-1 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1 shadow-md"
                   >
                     <span>
                       {selectedSubStepDetail.currentSubIdx === selectedSubStepDetail.subStepsList.length - 1 
@@ -2014,7 +2014,7 @@ export function TurismoJourneyMap({
                 // Fallback to single Close button if opened without list context
                 <button
                   onClick={() => setSelectedSubStepDetail(null)}
-                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
+                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center"
                 >
                   Fechar Detalhes
                 </button>

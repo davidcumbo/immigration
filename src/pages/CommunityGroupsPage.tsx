@@ -77,19 +77,19 @@ export function CommunityGroupsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-[10px] font-semibold tracking-[0.2em] mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-sm font-semibold tracking-[0.2em] mb-4">
               <Users size={12} className="fill-current" />
               {t('communityGroups')}
             </div>
-            <h1 className="text-[15px] font-semibold text-foreground mb-2">
+            <h1 className="text-base font-semibold text-foreground mb-2">
               {t('communityGroups')}
             </h1>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-80">
+            <p className="text-muted-foreground text-sm font-semibold opacity-80">
               {t('connectWithEmigrants')}
             </p>
           </div>
           {isAdmin && (
-            <button className="px-8 py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-[10px] rounded-sm transition-all active:scale-95 border border-accent/20">
+            <button className="px-8 py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-sm rounded-sm transition-all active:scale-95 border border-accent/20">
               {t('createNewGroup')}
             </button>
           )}
@@ -124,31 +124,31 @@ export function CommunityGroupsPage() {
                   </div>
                   <div>
                     <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors">{group.name}</h3>
-                    <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold opacity-80">
+                    <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold opacity-80">
                       <ShieldCheck size={12} className="text-accent" />
                       <span>Oficial EdX</span>
                     </div>
                   </div>
                 </div>
 
-                <p className="text-muted-foreground text-[11px] font-semibold opacity-80 mb-8 flex-1 leading-relaxed line-clamp-2">
+                <p className="text-muted-foreground text-sm font-semibold opacity-80 mb-8 flex-1 leading-relaxed line-clamp-2">
                   {group.description}
                 </p>
 
                 <div className="flex items-center justify-between pt-6 border-t border-border">
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-1.5 font-semibold text-[9px] text-muted-foreground">
+                    <div className="flex items-center gap-1.5 font-semibold text-xs text-muted-foreground">
                       <Users size={14} className="text-muted-foreground" />
                       <span>{group.members} {t('members')}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <TrendingUp size={14} className="text-accent" />
-                      <span className="text-[9px] font-semibold text-accent">{group.activity}</span>
+                      <span className="text-xs font-semibold text-accent">{group.activity}</span>
                     </div>
                   </div>
                   
                   <div className="flex items-center gap-2 text-accent group/btn transition-all">
-                    <span className="text-[9px] font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'ENTRAR NO GRUPO'}</span>
+                    <span className="text-xs font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'ENTRAR NO GRUPO'}</span>
                     <MessageSquare size={16} />
                   </div>
                 </div>
@@ -163,9 +163,9 @@ export function CommunityGroupsPage() {
           </div>
           <div className="flex-1 text-center md:text-left">
             <h2 className="text-md font-semibold mb-2 text-foreground">{t('verifiedCommunities')}</h2>
-            <p className="text-muted-foreground text-[11px] font-semibold opacity-80 leading-relaxed">{t('verifiedCommunitiesDesc')}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-80 leading-relaxed">{t('verifiedCommunitiesDesc')}</p>
           </div>
-          <button className="px-8 py-4 bg-surface border border-border text-foreground hover:bg-surface-2 font-semibold text-[10px] rounded-sm transition-colors">
+          <button className="px-8 py-4 bg-surface border border-border text-foreground hover:bg-surface-2 font-semibold text-sm rounded-sm transition-colors">
             {t('learnMore')}
           </button>
         </div>

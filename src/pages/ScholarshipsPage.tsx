@@ -78,10 +78,10 @@ export function ScholarshipsPage() {
               <GraduationCap size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('globalScholarships')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('fundingEducationDesc')}
               </p>
             </div>
@@ -90,14 +90,14 @@ export function ScholarshipsPage() {
 
         {/* Filter */}
         <div className="bg-surface-2 p-4 rounded-sm border border-border shadow-sm mb-12">
-          <h3 className="text-[9px] font-semibold text-muted-foreground tracking-[0.2em] mb-4 ml-4">{t('studyLevel')}</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground tracking-[0.2em] mb-4 ml-4">{t('studyLevel')}</h3>
           <div className="flex flex-wrap gap-2">
             {LEVELS.map(level => (
               <button
                 key={level.id}
                 onClick={() => setSelectedLevel(level.id)}
                 className={cn(
-                  "px-6 py-3 rounded-sm text-[10px] font-semibold transition-all border",
+                  "px-6 py-3 rounded-sm text-sm font-semibold transition-all border",
                   selectedLevel === level.id 
                     ? "bg-accent border-accent text-accent-foreground shadow-md scale-105" 
                     : "bg-surface border-border text-muted-foreground hover:bg-foreground/5 hover:border-muted-foreground/30"
@@ -125,7 +125,7 @@ export function ScholarshipsPage() {
                   <GraduationCap size={64} />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mb-2">{t('noScholarshipsFound')}</h3>
-                <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentLevel')}</p>
+                <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentLevel')}</p>
               </div>
             ) : (
               filteredScholarships.map((scholarship, index) => (
@@ -142,7 +142,7 @@ export function ScholarshipsPage() {
                       <GraduationCap className="text-accent" size={28} />
                     </div>
                     <span className={cn(
-                      "px-4 py-2 rounded-sm text-[8px] font-semibold tracking-[0.2em] border",
+                      "px-4 py-2 rounded-sm text-xs font-semibold tracking-[0.2em] border",
                       scholarship.funding_type === 'total' 
                         ? "bg-accent/10 border-accent/30 text-accent" 
                         : "bg-accent/10 border-accent/30 text-accent"
@@ -151,23 +151,23 @@ export function ScholarshipsPage() {
                     </span>
                   </div>
 
-                  <h3 className="text-[13px] font-semibold text-foreground mb-4 line-clamp-2 group-hover:text-accent transition-colors leading-tight">
+                  <h3 className="text-sm font-semibold text-foreground mb-4 line-clamp-2 group-hover:text-accent transition-colors leading-tight">
                     {scholarship.title}
                   </h3>
 
-                  <p className="text-muted-foreground font-semibold text-[9px] mb-8 opacity-90">{scholarship.provider}</p>
+                  <p className="text-muted-foreground font-semibold text-xs mb-8 opacity-90">{scholarship.provider}</p>
 
                   <div className="grid grid-cols-2 gap-4 mb-8">
                     <div className="bg-surface-2/30 p-4 rounded-sm border border-border">
-                      <p className="text-[7px] font-semibold text-muted-foreground mb-1">{t('country')}</p>
-                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-[9px]">
+                      <p className="text-xs font-semibold text-muted-foreground mb-1">{t('country')}</p>
+                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-xs">
                         <MapPin size={14} className="text-accent" />
                         <span className="truncate">{scholarship.country}</span>
                       </div>
                     </div>
                     <div className="bg-surface-2/30 p-4 rounded-sm border border-border">
-                      <p className="text-[7px] font-semibold text-muted-foreground mb-1">{t('deadline')}</p>
-                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-[9px]">
+                      <p className="text-xs font-semibold text-muted-foreground mb-1">{t('deadline')}</p>
+                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-xs">
                         <Calendar size={14} className="text-accent" />
                         <span className="truncate">{new Date(scholarship.deadline).toLocaleDateString()}</span>
                       </div>
@@ -177,20 +177,20 @@ export function ScholarshipsPage() {
                   <div className="pt-6 border-t border-border mt-auto">
                     <p 
                       onClick={() => setSelectedScholarship(scholarship)}
-                      className="text-[10px] text-muted-foreground line-clamp-3 leading-relaxed mb-8 cursor-pointer hover:text-foreground transition-colors bg-surface-2/20 border border-border p-4 rounded-sm font-semibold"
+                      className="text-sm text-muted-foreground line-clamp-3 leading-relaxed mb-8 cursor-pointer hover:text-foreground transition-colors bg-surface-2/20 border border-border p-4 rounded-sm font-semibold"
                     >
                       {scholarship.requirements}
                     </p>
 
                     <div className="flex items-center justify-between">
-                       <span className="text-[8px] font-semibold text-muted-foreground">
+                       <span className="text-xs font-semibold text-muted-foreground">
                          {scholarship.education_level}
                        </span>
                        <a
                          href={scholarship.link}
                          target="_blank"
                          rel="noopener noreferrer"
-                         className="flex items-center gap-2 text-[9px] font-semibold text-slate-900 bg-milk hover:opacity-90 px-4 py-2 rounded-sm transition-all shadow-sm active:scale-95"
+                         className="flex items-center gap-2 text-xs font-semibold text-slate-900 bg-milk hover:opacity-90 px-4 py-2 rounded-sm transition-all shadow-sm active:scale-95"
                        >
                          {t('applyNow')} <ExternalLink size={14} />
                        </a>
@@ -229,7 +229,7 @@ export function ScholarshipsPage() {
                       </div>
                       <div>
                         <h2 className="text-xl font-semibold leading-tight text-foreground">{selectedScholarship.title}</h2>
-                        <p className="text-muted-foreground font-semibold text-[10px] tracking-[0.2em] mt-1">{selectedScholarship.provider}</p>
+                        <p className="text-muted-foreground font-semibold text-sm tracking-[0.2em] mt-1">{selectedScholarship.provider}</p>
                       </div>
                     </div>
                     <button 
@@ -246,7 +246,7 @@ export function ScholarshipsPage() {
                            <div className="w-1.5 h-6 bg-accent rounded-sm" />
                            <h3 className="text-sm font-semibold text-foreground">{t('scholarshipRequirements')}</h3>
                         </div>
-                        <div className="text-slate-300 leading-[1.8] whitespace-pre-wrap text-[14px] font-medium opacity-90 indent-8 bg-surface-2/30 p-8 rounded-sm border border-border">
+                        <div className="text-slate-300 leading-[1.8] whitespace-pre-wrap text-base font-medium opacity-90 indent-8 bg-surface-2/30 p-8 rounded-sm border border-border">
                            {selectedScholarship.requirements}
                         </div>
                     </div>
@@ -254,7 +254,7 @@ export function ScholarshipsPage() {
                     <div className="pt-8 border-t border-border flex gap-4">
                       <button 
                         onClick={() => setSelectedScholarship(null)}
-                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-accent font-semibold text-[10px] py-6 rounded-sm transition-all active:scale-95 shadow-sm"
+                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-accent font-semibold text-sm py-6 rounded-sm transition-all active:scale-95 shadow-sm"
                       >
                         {t('close')}
                       </button>
@@ -262,7 +262,7 @@ export function ScholarshipsPage() {
                         href={selectedScholarship.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-[2] bg-milk hover:opacity-90 text-slate-900 font-semibold text-[10px] py-6 rounded-sm transition-all shadow-md flex items-center justify-center gap-3 active:scale-95"
+                        className="flex-[2] bg-milk hover:opacity-90 text-slate-900 font-semibold text-sm py-6 rounded-sm transition-all shadow-md flex items-center justify-center gap-3 active:scale-95"
                       >
                         {t('applyOnOfficialSite') || 'CANDIDATAR NO SITE OFICIAL'}
                         <ExternalLink size={20} />

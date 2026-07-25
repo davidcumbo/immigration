@@ -69,13 +69,13 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       className={cn("border border-white/10 rounded-xl overflow-hidden mb-4 p-4 relative group/carousel shadow-xl bg-white/5 backdrop-blur-md", className)}
     >
       <div className="flex items-center justify-between mb-4 relative z-10">
-        <h3 className="text-[17px] font-bold text-foreground flex items-center gap-2">
+        <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
           <Globe size={18} className="text-accent" />
           {t('recommendedExperiences')}
         </h3>
         <button 
           onClick={() => navigate('/turismo')}
-          className="text-[14px] font-semibold text-accent hover:underline"
+          className="text-base font-semibold text-accent hover:underline"
         >
           {t('seeAll')}
         </button>
@@ -128,10 +128,10 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               </div>
 
               <div>
-                 <p className="text-[11px] font-bold text-foreground line-clamp-2 leading-tight drop-shadow-md">
+                 <p className="text-sm font-bold text-foreground line-clamp-2 leading-tight drop-shadow-md">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
-                 <div className="flex items-center gap-1 mt-1 text-[10px] text-foreground/90 font-bold">
+                 <div className="flex items-center gap-1 mt-1 text-sm text-foreground/90 font-bold">
                    <Heart size={10} className="fill-white" />
                    {localReactions[post.id] || post.reactions_count}
                  </div>

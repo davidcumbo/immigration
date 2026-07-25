@@ -97,10 +97,10 @@ export function SpecialistsPage() {
               <Star size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('internationalSpecialists')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('specialistsSubtitle')}
               </p>
             </div>
@@ -174,7 +174,7 @@ export function SpecialistsPage() {
                   <User size={64} />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mb-2">{t('noSpecialistsFound')}</h3>
-                <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+                <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
               </div>
             ) : (
               filteredSpecialists.map((specialist, index) => (
@@ -221,10 +221,10 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
                 <Star size={10} className="fill-accent text-accent" />
-                <span className="text-[10px] font-semibold text-foreground">{specialist.rating}</span>
-                <span className="text-[8px] font-bold text-muted-foreground ml-1">({specialist.reviews})</span>
+                <span className="text-sm font-semibold text-foreground">{specialist.rating}</span>
+                <span className="text-xs font-bold text-muted-foreground ml-1">({specialist.reviews})</span>
               </div>
-              <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground font-bold opacity-90">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold opacity-90">
                 <MapPin size={10} className="text-accent" />
                 <span className="truncate max-w-[100px]">{specialist.location}</span>
               </div>
@@ -249,13 +249,13 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         <div className="mt-auto flex flex-col gap-2 w-full pt-6 border-t border-border">
           <button 
             onClick={() => openBooking(specialist.id)}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-[9px] rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
           >
             {t('bookConsultation')}
           </button>
           <Link 
             to={`/specialists/${specialist.id}?tab=menu`}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-[9px]"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-xs"
           >
             {t('viewServiceMenu')} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
           </Link>

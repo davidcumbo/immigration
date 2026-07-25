@@ -309,7 +309,7 @@ export function AuthPage() {
                     {/* Divider */}
                     <div className="flex items-center gap-4 my-4">
                       <div className="flex-1 h-[1px] bg-border" />
-                      <span className="text-[10px] text-muted-foreground font-semibold">
+                      <span className="text-sm text-muted-foreground font-semibold">
                         {language === 'pt' ? 'ou' : language === 'fr' ? 'ou' : 'or'}
                       </span>
                       <div className="flex-1 h-[1px] bg-border" />
@@ -363,7 +363,7 @@ export function AuthPage() {
 
                       {/* Name input */}
                       <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
+                        <label className="block text-sm font-semibold text-muted-foreground mb-1">
                           {t('fullNamePlaceholder')}
                         </label>
                         <input 
@@ -379,7 +379,7 @@ export function AuthPage() {
                       {/* Continent / Country */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-sm bg-background border border-border focus-within:border-accent transition-all p-2.5">
-                          <label className="block text-[9px] font-semibold text-muted-foreground mb-1">{t('continent')}</label>
+                          <label className="block text-xs font-semibold text-muted-foreground mb-1">{t('continent')}</label>
                           <select
                             required
                             className="w-full bg-transparent text-xs font-semibold text-foreground outline-none cursor-pointer"
@@ -394,7 +394,7 @@ export function AuthPage() {
                         </div>
 
                         <div className="rounded-sm bg-background border border-border focus-within:border-accent transition-all p-2.5">
-                          <label className="block text-[9px] font-semibold text-muted-foreground mb-1">{t('country')}</label>
+                          <label className="block text-xs font-semibold text-muted-foreground mb-1">{t('country')}</label>
                           <select
                             required
                             disabled={!formData.continent || loadingLocations}
@@ -414,7 +414,7 @@ export function AuthPage() {
 
                   {/* Main Input Box (Email or Phone) */}
                   <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
-                    <label className="block text-[10px] font-semibold text-accent mb-1">
+                    <label className="block text-sm font-semibold text-accent mb-1">
                       {usePhone 
                         ? (language === 'pt' ? 'Número de telefone' : 'Phone number') 
                         : (language === 'pt' ? 'E-mail ou nome de utilizador' : language === 'fr' ? 'E-mail ou nom d\'utilisateur' : 'Email or username')}
@@ -444,14 +444,14 @@ export function AuthPage() {
                   {!isForgotPassword && (
                     <div className="relative rounded-sm bg-background border border-border focus-within:border-accent transition-all p-3">
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[10px] font-semibold text-accent">
+                        <label className="block text-sm font-semibold text-accent">
                           {t('password')}
                         </label>
                         {isLogin && (
                           <button 
                             type="button" 
                             onClick={() => setIsForgotPassword(true)}
-                            className="text-[10px] font-semibold text-accent hover:underline"
+                            className="text-sm font-semibold text-accent hover:underline"
                           >
                             {t('forgot')}
                           </button>
@@ -514,7 +514,7 @@ export function AuthPage() {
                 </form>
 
                 {/* Legal notice */}
-                <p className="text-[11px] font-medium text-muted-foreground leading-relaxed mt-4">
+                <p className="text-sm font-medium text-muted-foreground leading-relaxed mt-4">
                   {language === 'pt' ? (
                     <>
                       Ao continuar, concordas com os nossos{' '}
@@ -587,7 +587,7 @@ export function AuthPage() {
 
       {/* Footer Links */}
       <footer className="p-6 text-center text-xs text-muted-foreground z-20 border-t border-border max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 font-semibold">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[10px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
           <Link to="/about" className="hover:underline hover:text-foreground transition-colors">
             {language === 'pt' ? 'Sobre' : language === 'fr' ? 'À propos' : 'About'}
           </Link>
@@ -640,7 +640,7 @@ export function AuthPage() {
             {language === 'pt' ? 'Acessibilidade' : language === 'fr' ? 'Accessibilité' : 'Accessibility'}
           </Link>
         </div>
-        <div className="text-[10px] text-muted-foreground w-full sm:w-auto">
+        <div className="text-sm text-muted-foreground w-full sm:w-auto">
           © {new Date().getFullYear()} IMMIGRATION7, Inc.
         </div>
       </footer>

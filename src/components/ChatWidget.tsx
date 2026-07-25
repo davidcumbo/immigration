@@ -175,7 +175,7 @@ export function ChatWidget() {
                 </div>
                 <div>
                   <h3 className="text-xs font-semibold text-foreground">{t.title}</h3>
-                  <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">{t.subtitle}</p>
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t.subtitle}</p>
                 </div>
               </div>
               <button
@@ -190,7 +190,7 @@ export function ChatWidget() {
             {/* Disclaimer */}
             <div className="px-4 py-2 border-b border-border bg-accent/5 flex items-start gap-2 shrink-0">
               <ShieldAlert size={12} className="text-accent mt-0.5 shrink-0" />
-              <p className="text-[9px] text-muted-foreground leading-relaxed">{t.disclaimer}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{t.disclaimer}</p>
             </div>
 
             {/* Messages */}

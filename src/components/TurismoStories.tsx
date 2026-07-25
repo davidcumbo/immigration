@@ -371,10 +371,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         <TurismoGridSkeleton />
       ) : isError ? (
         <div className="text-center py-20 px-4">
-          <p className="text-muted-foreground text-[10px] font-semibold">{t('errorLoadingTourismPosts')}</p>
+          <p className="text-muted-foreground text-sm font-semibold">{t('errorLoadingTourismPosts')}</p>
           <button 
             onClick={() => queryClient.invalidateQueries({ queryKey: ['turismo-posts'] })}
-            className="mt-4 px-4 py-2 bg-surface border border-border text-accent text-[10px] font-semibold rounded-sm hover:bg-surface-2 transition-colors"
+            className="mt-4 px-4 py-2 bg-surface border border-border text-accent text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
           >
             {t('tryAgain')}
           </button>
@@ -384,7 +384,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
           <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-6 text-accent">
             <Camera size={24} />
           </div>
-          <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('noPostsYet')}</p>
+          <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('noPostsYet')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4 bg-transparent p-4">
@@ -549,8 +549,8 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                             <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
                           </div>
                           <div>
-                            <p className="text-[9px] font-semibold text-foreground">{post.full_name || t('anonymous')}</p>
-                            <p className="text-[8px] text-accent font-semibold">{t('recommended')}</p>
+                            <p className="text-xs font-semibold text-foreground">{post.full_name || t('anonymous')}</p>
+                            <p className="text-xs text-accent font-semibold">{t('recommended')}</p>
                           </div>
                         </div>
                       </div>
@@ -558,11 +558,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                       {/* Footer Info */}
                       <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-background/90 border-t border-border/40 pointer-events-auto">
                         <div className="flex items-center gap-4 mb-3 text-foreground">
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-[9px] font-semibold">
+                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">
                             <span className="text-xs">❤️</span>
                             <span>{post.reactions_count || 0}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-[9px] font-semibold">
+                          <div className="flex items-center gap-1.5 p-1 px-2.5 bg-surface/95 border border-border rounded-sm text-xs font-semibold">
                              <Globe size={11} className="text-accent" />
                              <span>{post.views_count || 0} {t('views') || 'views'}</span>
                           </div>
@@ -624,7 +624,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                     else setIsPostingInternal(false);
                     setNewMedia(null);
                   }} 
-                  className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                  className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {t('cancel')}
                 </button>
@@ -632,7 +632,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 <button 
                   onClick={handlePost}
                   disabled={!newMedia || uploadMutation.isPending}
-                  className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-[10px] font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
                 >
                   {uploadMutation.isPending ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
                 </button>
@@ -652,7 +652,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
+                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
                       <textarea 
                         placeholder={t('whereIsThisPlace')}
                         className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none"
@@ -668,9 +668,9 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                     </div>
                     <div>
                       <h4 className="text-sm font-semibold text-foreground mb-2">{t('shareYourMoment')}</h4>
-                      <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
+                      <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
                     </div>
-                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-[10px] font-semibold shadow-lg shadow-md active:scale-95">
+                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold shadow-lg shadow-md active:scale-95">
                       <Plus size={12} />
                       <span>{t('selectPhoto')}</span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
@@ -711,7 +711,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 {customAlert.type === 'error' ? t('error') : 
                  customAlert.type === 'confirm' ? t('confirm') : t('warning')}
               </h3>
-              <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed mb-6">
+              <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed mb-6">
                 {customAlert.message}
               </p>
               
@@ -719,7 +719,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 {customAlert.type === 'confirm' && (
                   <button
                     onClick={() => setCustomAlert(null)}
-                    className="flex-1 px-4 py-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-foreground text-[10px] font-semibold transition-colors"
+                    className="flex-1 px-4 py-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-foreground text-sm font-semibold transition-colors"
                   >
                     {t('cancel')}
                   </button>
@@ -733,7 +733,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                     }
                   }}
                   className={cn(
-                    "flex-1 px-4 py-3 rounded-sm text-[10px] font-semibold transition-all border",
+                    "flex-1 px-4 py-3 rounded-sm text-sm font-semibold transition-all border",
                     customAlert.type === 'error' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" :
                     customAlert.type === 'confirm' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" : "bg-accent border-accent/20 text-accent-foreground hover:opacity-90"
                   )}

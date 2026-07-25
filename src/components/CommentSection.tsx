@@ -133,7 +133,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
           <div className="bg-card-blue p-3 rounded-2xl rounded-tl-none">
             <div className="flex items-center justify-between mb-1">
               <span className="font-bold text-xs">{comment.author.full_name}</span>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true, locale: locales[language] || ptBR })}
               </span>
             </div>
@@ -142,14 +142,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
           <div className="flex items-center gap-4 mt-1 ml-2">
             <button 
               onClick={() => setReplyingTo(comment.id)}
-              className="text-[10px] font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
+              className="text-sm font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
             >
               <Reply size={12} /> {t('reply') || 'Responder'}
             </button>
             {session?.user.id === comment.author_id && (
               <button 
                 onClick={() => handleDelete(comment.id)}
-                className="text-[10px] font-bold text-muted-foreground hover:text-accent flex items-center gap-1"
+                className="text-sm font-bold text-muted-foreground hover:text-accent flex items-center gap-1"
               >
                 <Trash2 size={12} /> {t('delete') || 'Excluir'}
               </button>
@@ -174,7 +174,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
               </button>
               <button 
                 onClick={() => setReplyingTo(null)}
-                className="text-[10px] text-muted-foreground hover:text-foreground"
+                className="text-sm text-muted-foreground hover:text-foreground"
               >
                 {t('cancel') || 'Cancelar'}
               </button>

@@ -471,7 +471,7 @@ export function SearchPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
                 placeholder={t('searchPlaceholder')} 
-                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-[10px] font-semibold text-foreground placeholder-muted-foreground outline-none transition-all shadow-inner"
+                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-sm font-semibold text-foreground placeholder-muted-foreground outline-none transition-all shadow-inner"
               />
               {query && (
                 <button 
@@ -484,7 +484,7 @@ export function SearchPage() {
             </div>
             <button 
               onClick={() => handleSearch(query)}
-              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all shadow-md active:scale-95"
+              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-sm hover:opacity-90 transition-all shadow-md active:scale-95"
             >
               {t('search')}
             </button>
@@ -497,7 +497,7 @@ export function SearchPage() {
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
                 className={cn(
-                  "px-5 py-2.5 rounded-sm text-[9px] font-semibold whitespace-nowrap transition-all border",
+                  "px-5 py-2.5 rounded-sm text-xs font-semibold whitespace-nowrap transition-all border",
                   activeCategory === cat.id 
                     ? "bg-accent border-accent text-accent-foreground shadow-sm" 
                     : "bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95"
@@ -603,14 +603,14 @@ export function SearchPage() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[10px] font-semibold text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded">
+                          <span className="text-sm font-semibold text-blue-500 bg-blue-500/10 px-1.5 py-0.5 rounded">
                             {result.type === 'post' ? t('post') :
                              result.type === 'community' ? t('community') :
                              result.type === 'business' ? t('business') :
                              result.type === 'service' ? t('service') :
                              result.type}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-bold">• {result.subtitle}</span>
+                          <span className="text-sm text-slate-500 font-bold">• {result.subtitle}</span>
                         </div>
                         <h4 className="text-sm font-bold text-foreground group-hover:text-blue-500 transition-colors line-clamp-1">
                           {result.title}
@@ -667,7 +667,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="flex items-center gap-2 mr-2">
                   <button 
                     onClick={() => openBooking(result.data?.business_id, result.id)}
-                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-[10px] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/5"
+                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/5"
                   >
                     <Calendar size={14} className="shrink-0" />
                     <span className="hidden md:inline">{t('bookNow')}</span>
@@ -675,16 +675,16 @@ function FullResultView({ result }: { result: SearchResult }) {
                   </button>
                   <Link 
                     to={`/specialists/${result.data?.business_id}?tab=menu`}
-                    className="px-4 py-2 bg-white text-black border border-white/10 rounded-lg text-[10px] font-bold hover:bg-white/90 transition-all flex items-center justify-center gap-2"
+                    className="px-4 py-2 bg-white text-black border border-white/10 rounded-lg text-sm font-bold hover:bg-white/90 transition-all flex items-center justify-center gap-2"
                   >
                     <Zap size={14} className="text-accent" /> {t('viewServiceMenu') || 'Ver Menu de Serviços'}
                   </Link>
                 </div>
 
-                <div className="text-[10px] font-bold text-accent">
+                <div className="text-sm font-bold text-accent">
                   {result.data?.category || t('service')}
                 </div>
-                <div className="px-2 py-0.5 bg-black/40 backdrop-blur-md rounded text-[10px] font-bold flex items-center gap-1 border border-white/5">
+                <div className="px-2 py-0.5 bg-black/40 backdrop-blur-md rounded text-sm font-bold flex items-center gap-1 border border-white/5">
                   <Star size={10} className="fill-accent text-accent" /> 
                   {result.data?.business_profiles?.rating || '5.0'}
                 </div>
@@ -784,7 +784,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 referrerPolicy="no-referrer"
               />
               <div className="absolute top-4 left-4">
-                <span className="bg-blue-600 text-black text-[10px] font-semibold px-3 py-1 rounded-full">
+                <span className="bg-blue-600 text-black text-sm font-semibold px-3 py-1 rounded-full">
                   {result.data?.property_type}
                 </span>
               </div>
@@ -974,15 +974,15 @@ function FullResultView({ result }: { result: SearchResult }) {
               <div className="flex gap-8 mb-8">
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-[10px] font-bold text-slate-500">Seguidores</p>
+                  <p className="text-sm font-bold text-slate-500">Seguidores</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-[10px] font-bold text-slate-500">Seguindo</p>
+                  <p className="text-sm font-bold text-slate-500">Seguindo</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-[10px] font-bold text-slate-500">Posts</p>
+                  <p className="text-sm font-bold text-slate-500">Posts</p>
                 </div>
               </div>
 
@@ -1007,7 +1007,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <h4 className="font-bold text-foreground">{result.subtitle}</h4>
-              <p className="text-[10px] text-slate-500 font-bold">{t('recentlyPublished')}</p>
+              <p className="text-sm text-slate-500 font-bold">{t('recentlyPublished')}</p>
             </div>
           </div>
           
@@ -1042,10 +1042,10 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[10px] font-semibold text-[#D4AF37] bg-[#D4AF37]/10 px-2 py-1 rounded">
+                <span className="text-sm font-semibold text-[#D4AF37] bg-[#D4AF37]/10 px-2 py-1 rounded">
                   {t('business')}
                 </span>
-                <span className="text-[10px] text-slate-500 font-bold">• {result.subtitle}</span>
+                <span className="text-sm text-slate-500 font-bold">• {result.subtitle}</span>
               </div>
               <h2 className="text-3xl font-bold text-foreground">{result.title}</h2>
             </div>
@@ -1081,10 +1081,10 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-[10px] font-semibold text-blue-500 bg-blue-500/10 px-2 py-1 rounded">
+                <span className="text-sm font-semibold text-blue-500 bg-blue-500/10 px-2 py-1 rounded">
                   {result.type}
                 </span>
-                <span className="text-[10px] text-slate-500 font-bold">• {result.subtitle}</span>
+                <span className="text-sm text-slate-500 font-bold">• {result.subtitle}</span>
               </div>
               <h2 className="text-3xl font-bold text-foreground">{result.title}</h2>
             </div>

@@ -347,14 +347,14 @@ export function TurismoJourneyEditor({
         <div className="flex gap-3 shrink-0">
           <button
             onClick={onCancel}
-            className="px-4 py-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-[10px] font-semibold text-foreground transition-all active:scale-95"
+            className="px-4 py-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-foreground transition-all active:scale-95"
           >
             Cancelar
           </button>
           <button
             onClick={handleSubmitJourney}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm text-[10px] font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5 shadow-lg shadow-md"
+            className="px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5 shadow-lg shadow-md"
           >
             {isSaving ? (
               <Loader2 size={12} className="animate-spin text-foreground" />
@@ -378,7 +378,7 @@ export function TurismoJourneyEditor({
             <div className="space-y-4">
               {/* Title */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Título da Experiência *
                 </label>
                 <input
@@ -392,7 +392,7 @@ export function TurismoJourneyEditor({
 
               {/* Objective */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Objetivo Final / Conquista *
                 </label>
                 <input
@@ -406,7 +406,7 @@ export function TurismoJourneyEditor({
 
               {/* Description */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Descrição Geral
                 </label>
                 <textarea
@@ -423,7 +423,7 @@ export function TurismoJourneyEditor({
             <div className="flex flex-col justify-between space-y-4">
               {/* Main Photo Upload */}
               <div className="space-y-2 flex-1 flex flex-col">
-                <label className="text-[10px] font-semibold text-muted-foreground block">
+                <label className="text-sm font-semibold text-muted-foreground block">
                   Foto Principal / Banner
                 </label>
                 {mediaUrl ? (
@@ -439,7 +439,7 @@ export function TurismoJourneyEditor({
                 ) : (
                   <label className="w-full aspect-video rounded-sm border border-dashed border-border bg-surface hover:bg-[#222224] hover:border-accent/30 transition-all flex flex-col items-center justify-center cursor-pointer gap-2 flex-1 min-h-[160px]">
                     <Camera size={24} className="text-accent/50" />
-                    <span className="text-[9px] font-semibold text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Selecionar Foto Principal
                     </span>
                     <input
@@ -461,14 +461,14 @@ export function TurismoJourneyEditor({
 
               {/* Status (Draft vs Published) */}
               <div className="flex items-center justify-between border-t border-surface pt-4">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Status da Publicação
                 </label>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setStatus('draft')}
-                    className={`px-3 py-1.5 text-[8px] font-semibold rounded-sm transition-all border ${
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
                       status === 'draft'
                         ? 'bg-surface border-accent/30 text-foreground shadow-md'
                         : 'bg-transparent border-surface-2 text-muted-foreground'
@@ -479,7 +479,7 @@ export function TurismoJourneyEditor({
                   <button
                     type="button"
                     onClick={() => setStatus('published')}
-                    className={`px-3 py-1.5 text-[8px] font-semibold rounded-sm transition-all border ${
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
                       status === 'published'
                         ? 'bg-accent border-accent/20 text-accent-foreground shadow-md'
                         : 'bg-transparent border-surface-2 text-muted-foreground'
@@ -504,7 +504,7 @@ export function TurismoJourneyEditor({
                   <h3 className="text-xs font-semibold text-accent">
                     2. Etapas da Jornada
                   </h3>
-                  <p className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                  <p className="text-sm font-semibold text-muted-foreground mt-0.5">
                     Etapas: <span className="text-foreground">{steps.length}/30</span>
                   </p>
                 </div>
@@ -513,7 +513,7 @@ export function TurismoJourneyEditor({
                 type="button"
                 onClick={() => handleOpenStepModal(null, null)}
                 disabled={stepsLimitReached}
-                className="px-3.5 py-2 bg-surface border border-border hover:bg-accent/10 hover:border-accent/30 hover:text-foreground rounded-sm text-[9px] font-semibold text-accent transition-all disabled:opacity-35 flex items-center gap-1"
+                className="px-3.5 py-2 bg-surface border border-border hover:bg-accent/10 hover:border-accent/30 hover:text-foreground rounded-sm text-xs font-semibold text-accent transition-all disabled:opacity-35 flex items-center gap-1"
               >
                 <Plus size={11} />
                 Adicionar Etapa
@@ -521,7 +521,7 @@ export function TurismoJourneyEditor({
             </div>
 
             {stepsLimitReached && (
-              <div className="p-3 bg-red-950/20 border border-red-900/40 rounded-sm text-accent text-[9px] font-semibold flex items-center gap-2">
+              <div className="p-3 bg-red-950/20 border border-red-900/40 rounded-sm text-accent text-xs font-semibold flex items-center gap-2">
                 <AlertCircle size={14} />
                 <span>Limite máximo de 30 etapas atingido.</span>
               </div>
@@ -530,13 +530,13 @@ export function TurismoJourneyEditor({
             {steps.length === 0 ? (
               <div className="py-12 text-center border border-dashed border-surface rounded-sm text-muted-foreground">
                 <ImageIcon size={32} className="mx-auto text-zinc-700 mb-2" />
-                <p className="text-[10px] font-semibold">
+                <p className="text-sm font-semibold">
                   Nenhuma etapa adicionada à jornada.
                 </p>
                 <button
                   type="button"
                   onClick={() => handleOpenStepModal(null, null)}
-                  className="mt-3 text-[9px] font-semibold text-accent hover:underline"
+                  className="mt-3 text-xs font-semibold text-accent hover:underline"
                 >
                   + Clique aqui para adicionar a primeira etapa
                 </button>
@@ -551,7 +551,7 @@ export function TurismoJourneyEditor({
                     <div key={step.id} className="bg-surface border border-surface-2 rounded-sm p-3.5 space-y-3 hover:border-zinc-850 transition-colors">
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 overflow-hidden">
-                          <span className="w-6 h-6 bg-surface-2 text-[9px] font-semibold text-foreground flex items-center justify-center rounded-full shrink-0">
+                          <span className="w-6 h-6 bg-surface-2 text-xs font-semibold text-foreground flex items-center justify-center rounded-full shrink-0">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           {step.media_url && (
@@ -560,10 +560,10 @@ export function TurismoJourneyEditor({
                             </div>
                           )}
                           <div className="truncate text-left">
-                            <p className="text-[11px] font-semibold text-foreground tracking-tight truncate">
+                            <p className="text-sm font-semibold text-foreground tracking-tight truncate">
                               {step.title}
                             </p>
-                            <p className="text-[8px] text-muted-foreground font-semibold truncate">
+                            <p className="text-xs text-muted-foreground font-semibold truncate">
                               {step.location || 'Sem local'} • {step.step_date || 'Sem data'} • Dificuldade: {step.difficulty}/5
                             </p>
                           </div>
@@ -605,7 +605,7 @@ export function TurismoJourneyEditor({
                                 setEditorSubDesc('');
                               }
                             }}
-                            className={`p-1.5 px-2 bg-surface-2 border rounded-sm text-[9px] font-semibold flex items-center gap-1 transition-all ml-1 ${
+                            className={`p-1.5 px-2 bg-surface-2 border rounded-sm text-xs font-semibold flex items-center gap-1 transition-all ml-1 ${
                               isAddingSub
                                 ? 'border-violet-500/50 text-violet-400 bg-violet-950/10'
                                 : 'border-border text-muted-foreground hover:border-accent/40 hover:text-foreground'
@@ -644,13 +644,13 @@ export function TurismoJourneyEditor({
                             <div key={sub.id} className="flex items-center justify-between p-2.5 bg-background border border-surface-2/60 rounded-sm">
                               <div className="text-left flex-1 min-w-0 pr-4">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[8px] font-semibold bg-accent/10 text-accent px-1 py-0.5 rounded-sm">
+                                  <span className="text-xs font-semibold bg-accent/10 text-accent px-1 py-0.5 rounded-sm">
                                     Sub {idx + 1}.{sIdx + 1}
                                   </span>
                                   <span className="text-xs font-bold text-foreground truncate">{sub.title}</span>
                                 </div>
-                                {sub.description && <p className="text-[10px] text-zinc-400 mt-0.5">{sub.description}</p>}
-                                <div className="flex gap-3 text-[8px] font-semibold text-muted-foreground mt-1">
+                                {sub.description && <p className="text-sm text-zinc-400 mt-0.5">{sub.description}</p>}
+                                <div className="flex gap-3 text-xs font-semibold text-muted-foreground mt-1">
                                   {sub.step_date && <span>📅 {sub.step_date}</span>}
                                   {sub.location && <span className="text-foreground">📍 {sub.location}</span>}
                                 </div>
@@ -675,7 +675,7 @@ export function TurismoJourneyEditor({
                               
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="space-y-0.5">
-                                  <label className="text-[8px] font-semibold text-zinc-400">Título *</label>
+                                  <label className="text-xs font-semibold text-zinc-400">Título *</label>
                                   <input
                                     type="text"
                                     placeholder="Ex: Reservar passagens internas"
@@ -686,30 +686,30 @@ export function TurismoJourneyEditor({
                                 </div>
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <div className="space-y-0.5">
-                                    <label className="text-[8px] font-semibold text-zinc-400">Data/Dia</label>
+                                    <label className="text-xs font-semibold text-zinc-400">Data/Dia</label>
                                     <input
                                       type="text"
                                       placeholder="Ex: Dia 2"
                                       value={editorSubDate}
                                       onChange={(e) => setEditorSubDate(e.target.value)}
-                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-[10px] text-foreground focus:outline-none focus:border-accent/40"
+                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
                                     />
                                   </div>
                                   <div className="space-y-0.5">
-                                    <label className="text-[8px] font-semibold text-zinc-400">Local</label>
+                                    <label className="text-xs font-semibold text-zinc-400">Local</label>
                                     <input
                                       type="text"
                                       placeholder="Ex: Luanda"
                                       value={editorSubLocation}
                                       onChange={(e) => setEditorSubLocation(e.target.value)}
-                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-[10px] text-foreground focus:outline-none focus:border-accent/40"
+                                      className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
                                     />
                                   </div>
                                 </div>
                               </div>
 
                               <div className="space-y-0.5">
-                                <label className="text-[8px] font-semibold text-zinc-400">Descrição adicional</label>
+                                <label className="text-xs font-semibold text-zinc-400">Descrição adicional</label>
                                 <input
                                   type="text"
                                   placeholder="Detalhes adicionais, links ou notas..."
@@ -723,7 +723,7 @@ export function TurismoJourneyEditor({
                                 <button
                                   type="button"
                                   onClick={() => setEditorAddingSubStepStepId(null)}
-                                  className="px-2.5 py-1 text-[8px] font-semibold text-zinc-500 hover:text-foreground"
+                                  className="px-2.5 py-1 text-xs font-semibold text-zinc-500 hover:text-foreground"
                                 >
                                   Cancelar
                                 </button>
@@ -749,7 +749,7 @@ export function TurismoJourneyEditor({
 
         {/* Real-time Mindmap Preview */}
         <div className="space-y-2">
-          <span className="text-[10px] font-semibold text-muted-foreground">
+          <span className="text-sm font-semibold text-muted-foreground">
             Pré-visualização do Mapa em Tempo Real
           </span>
           <div className="opacity-85 hover:opacity-100 transition-opacity border border-surface">
@@ -789,7 +789,7 @@ export function TurismoJourneyEditor({
             <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar bg-[#080809] text-foreground">
               {/* Step Title */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Título da Etapa *
                 </label>
                 <input
@@ -803,7 +803,7 @@ export function TurismoJourneyEditor({
 
               {/* Step Description */}
               <div className="space-y-1.5">
-                <label className="text-[10px] font-semibold text-muted-foreground">
+                <label className="text-sm font-semibold text-muted-foreground">
                   Descrição da Etapa
                 </label>
                 <textarea
@@ -818,7 +818,7 @@ export function TurismoJourneyEditor({
               {/* Date & Location Grid */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Data da Etapa
                   </label>
                   <input
@@ -830,7 +830,7 @@ export function TurismoJourneyEditor({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground">
+                  <label className="text-sm font-semibold text-muted-foreground">
                     Local / Cidade
                   </label>
                   <input
@@ -845,7 +845,7 @@ export function TurismoJourneyEditor({
 
               {/* Difficulty Star Selector */}
               <div className="space-y-2">
-                <label className="text-[10px] font-semibold text-muted-foreground block">
+                <label className="text-sm font-semibold text-muted-foreground block">
                   Nível de Dificuldade
                 </label>
                 <div className="flex gap-2 items-center bg-surface border border-surface-2 rounded-sm p-3">
@@ -868,7 +868,7 @@ export function TurismoJourneyEditor({
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] font-semibold text-accent ml-3">
+                  <span className="text-sm font-semibold text-accent ml-3">
                     {stepDifficulty === 1 && 'Muy fácil'}
                     {stepDifficulty === 2 && 'Fácil'}
                     {stepDifficulty === 3 && 'Médio'}
@@ -881,7 +881,7 @@ export function TurismoJourneyEditor({
               {/* Photo Options - Upload vs Gallery Selection */}
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-semibold text-muted-foreground block">
+                  <label className="text-sm font-semibold text-muted-foreground block">
                     Foto da Etapa
                   </label>
                   
@@ -890,7 +890,7 @@ export function TurismoJourneyEditor({
                     <button
                       type="button"
                       onClick={() => setImageTab('upload')}
-                      className={`px-2 py-1 text-[8px] font-semibold rounded-sm transition-all ${
+                      className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
                         imageTab === 'upload' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
                       }`}
                     >
@@ -899,7 +899,7 @@ export function TurismoJourneyEditor({
                     <button
                       type="button"
                       onClick={() => setImageTab('gallery')}
-                      className={`px-2 py-1 text-[8px] font-semibold rounded-sm transition-all ${
+                      className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
                         imageTab === 'gallery' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
                       }`}
                     >
@@ -929,7 +929,7 @@ export function TurismoJourneyEditor({
                     ) : (
                       <Camera size={18} className="text-zinc-600" />
                     )}
-                    <span className="text-[9px] font-semibold text-zinc-500">
+                    <span className="text-xs font-semibold text-zinc-500">
                       {isUploading ? 'Enviando...' : 'Carregar Nova Foto'}
                     </span>
                     <input
@@ -952,7 +952,7 @@ export function TurismoJourneyEditor({
                 {!stepMedia && imageTab === 'gallery' && (
                   <div className="border border-surface-2 rounded-sm p-3 bg-background max-h-[140px] overflow-y-auto custom-scrollbar">
                     {personalGallery.length === 0 ? (
-                      <p className="text-[9px] font-semibold text-center text-muted-foreground py-4">
+                      <p className="text-xs font-semibold text-center text-muted-foreground py-4">
                         Nenhuma foto anterior disponível na galeria.
                       </p>
                     ) : (
@@ -974,12 +974,12 @@ export function TurismoJourneyEditor({
 
               {/* Connections (Dependencies) */}
               <div className="space-y-2 pt-2 border-t border-surface">
-                <label className="text-[10px] font-semibold text-muted-foreground block">
+                <label className="text-sm font-semibold text-muted-foreground block">
                   Conexões / Esta etapa depende de ou se relaciona com:
                 </label>
                 
                 {steps.filter((_, idx) => idx !== editingIndex).length === 0 ? (
-                  <p className="text-[9px] font-semibold text-zinc-600 bg-black/20 p-3 rounded-sm">
+                  <p className="text-xs font-semibold text-zinc-600 bg-black/20 p-3 rounded-sm">
                     Adicione pelo menos mais uma etapa para criar conexões.
                   </p>
                 ) : (
@@ -1013,9 +1013,9 @@ export function TurismoJourneyEditor({
                             <div className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 ${
                               isConnected ? 'bg-accent border-accent' : 'border-zinc-700'
                             }`}>
-                              {isConnected && <span className="text-[9px] text-foreground">✓</span>}
+                              {isConnected && <span className="text-xs text-foreground">✓</span>}
                             </div>
-                            <span className="text-[10px] font-bold tracking-tight truncate">
+                            <span className="text-sm font-bold tracking-tight truncate">
                               {s.title}
                             </span>
                           </label>
@@ -1030,14 +1030,14 @@ export function TurismoJourneyEditor({
               <button
                 type="button"
                 onClick={() => setIsStepModalOpen(false)}
-                className="px-3.5 py-2 bg-surface-2 border border-border text-foreground text-[10px] font-semibold rounded-sm transition-colors"
+                className="px-3.5 py-2 bg-surface-2 border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleSaveStepModal}
-                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-90 transition-colors"
+                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-colors"
               >
                 Salvar Etapa
               </button>

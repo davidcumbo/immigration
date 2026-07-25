@@ -108,7 +108,7 @@ function PostItem({
       layout
       className="w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden group hover:border-[#444546] transition-all relative shadow-none"
     >
-      <div className="absolute top-4 right-6 text-[10px] text-muted-foreground font-semibold opacity-50 z-10">
+      <div className="absolute top-4 right-6 text-sm text-muted-foreground font-semibold opacity-50 z-10">
         {new Date(post.created_at).toLocaleDateString()}
       </div>
       
@@ -152,7 +152,7 @@ function PostItem({
         {isTruncated && !isExpanded && (
           <button 
             onClick={() => setIsExpanded(true)}
-            className="text-[10px] font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
+            className="text-sm font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
           >
             {t('readMore')}
           </button>
@@ -161,7 +161,7 @@ function PostItem({
         {isExpanded && (
           <button 
             onClick={() => setIsExpanded(false)}
-            className="text-[10px] font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
+            className="text-sm font-semibold text-muted-foreground mt-2 hover:text-foreground transition-colors mb-6"
           >
             {t('showLess')}
           </button>
@@ -177,8 +177,8 @@ function PostItem({
           >
             <CheckCircle2 size={18} className={cn(stampedPostIds.has(post.id) && "fill-accent text-black")} />
             <div className="flex flex-col items-start">
-              <span className="text-[10px] font-semibold">{stampedPostIds.has(post.id) ? t('stamped') : t('stamp')}</span>
-              {(post.likes_count || 0) > 0 && <span className="text-[9px] opacity-70 font-semibold">{post.likes_count}</span>}
+              <span className="text-sm font-semibold">{stampedPostIds.has(post.id) ? t('stamped') : t('stamp')}</span>
+              {(post.likes_count || 0) > 0 && <span className="text-xs opacity-70 font-semibold">{post.likes_count}</span>}
             </div>
           </button>
           
@@ -188,7 +188,7 @@ function PostItem({
               className="w-full flex items-center justify-center gap-2 py-2 text-muted-foreground hover:text-foreground transition-colors hover:bg-surface-2 rounded-sm"
             >
               <Share2 size={18} />
-              <span className="text-[10px] font-semibold hidden md:inline">{t('share')}</span>
+              <span className="text-sm font-semibold hidden md:inline">{t('share')}</span>
             </button>
             
             <AnimatePresence>
@@ -210,7 +210,7 @@ function PostItem({
             )}
           >
             <Bookmark size={18} className={cn(savedPostIds.has(post.id) && "fill-accent")} />
-            <span className="text-[10px] font-semibold">{savedPostIds.has(post.id) ? t('saved') : t('save')}</span>
+            <span className="text-sm font-semibold">{savedPostIds.has(post.id) ? t('saved') : t('save')}</span>
           </button>
         </div>
       </div>
@@ -1412,20 +1412,20 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <h1 className="text-2xl md:text-3xl font-semibold text-foreground">Painel Profissional</h1>
                 <div className="flex items-center gap-2 mt-2">
                   <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-                  <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{profile.name}</p>
+                  <p className="text-sm text-muted-foreground font-semibold opacity-85">{profile.name}</p>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-[10px] transition-all border border-border flex items-center gap-2"
+                className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-sm transition-all border border-border flex items-center gap-2"
               >
                 <LucideSettings size={14} /> Configurações
               </button>
               <button 
                 onClick={() => setShowProfessionalPanel(false)}
-                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-semibold text-[10px] transition-all shadow-sm active:scale-95"
+                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-semibold text-sm transition-all shadow-sm active:scale-95"
               >
                 Voltar ao Perfil
               </button>
@@ -1438,28 +1438,28 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <Zap size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{profile.services?.length || 0}</div>
-              <div className="text-[9px] text-muted-foreground font-semibold">Serviços Ativos</div>
+              <div className="text-xs text-muted-foreground font-semibold">Serviços Ativos</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
               <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Calendar size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{bookings?.length || 0}</div>
-              <div className="text-[9px] text-muted-foreground font-semibold">Agendamentos</div>
+              <div className="text-xs text-muted-foreground font-semibold">Agendamentos</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all">
               <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Star size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{averageRating}</div>
-              <div className="text-[9px] text-muted-foreground font-semibold">Média Viral</div>
+              <div className="text-xs text-muted-foreground font-semibold">Média Viral</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all bg-accent/5">
               <div className="p-3 bg-accent/20 text-accent rounded-sm border border-accent/30 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Check size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{profile.isVerified ? 'VIVO' : 'Pendente'}</div>
-              <div className="text-[9px] text-muted-foreground font-semibold">Status Verificação</div>
+              <div className="text-xs text-muted-foreground font-semibold">Status Verificação</div>
             </div>
           </div>
 
@@ -1474,14 +1474,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">{t('appointments')}</h3>
-                      <p className="text-[9px] text-muted-foreground font-semibold">{t('manageAppointments')}</p>
+                      <p className="text-xs text-muted-foreground font-semibold">{t('manageAppointments')}</p>
                     </div>
                   </div>
                 </div>
                 <div className="p-6 space-y-8">
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
+                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                       {bookings.filter(b => b.status === 'pending').map((booking) => (
                         <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                           <div className="flex items-center gap-3">
@@ -1489,8 +1489,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
-                              <p className="text-[9px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                              <p className="text-sm font-semibold text-foreground">{booking.user?.full_name}</p>
+                              <p className="text-xs text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1503,13 +1503,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-[9px] font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
+                              className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-white/5 text-muted-foreground border border-border px-4 py-3 rounded-sm text-[9px] font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
+                              className="bg-white/5 text-muted-foreground border border-border px-4 py-3 rounded-sm text-xs font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
                             >
                               <X size={14} /> {t('reject')}
                             </button>
@@ -1521,7 +1521,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {bookings.filter(b => b.status === 'approved').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
+                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                       {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
                         <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
                           <div className="flex items-center gap-3">
@@ -1529,8 +1529,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-[9px] text-muted-foreground">
+                              <p className="text-sm font-semibold text-foreground">{booking.user?.full_name}</p>
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                 <span>{booking.service?.title}</span>
                                 <span className="w-1 h-1 bg-border rounded-full" />
                                 <span>{booking.booking_date} {booking.booking_time}</span>
@@ -1545,7 +1545,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             >
                               <MessageSquare size={16} />
                             </button>
-                            <span className="flex items-center gap-1.5 text-[9px] font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20">
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20">
                               <CheckCircle2 size={12} /> {t('confirmed')}
                             </span>
                             <button 
@@ -1564,7 +1564,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {bookings.length === 0 && (
                     <div className="py-20 text-center text-muted-foreground">
                       <Calendar size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                      <p className="text-[10px] font-semibold opacity-80">{t('noBookingsYet')}</p>
+                      <p className="text-sm font-semibold opacity-80">{t('noBookingsYet')}</p>
                     </div>
                   )}
                 </div>
@@ -1579,12 +1579,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">Gerenciar Serviços</h3>
-                      <p className="text-[9px] text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
+                      <p className="text-xs text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
                     </div>
                   </div>
                   <button 
                     onClick={() => setShowCreateService(true)}
-                    className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
+                    className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                   >
                     <Plus size={16} /> Criar Serviço
                   </button>
@@ -1593,24 +1593,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {profile.services?.map((service) => (
                     <div key={service.id} className="p-6 bg-surface-2/40 border border-border rounded-sm group hover:border-accent/40 transition-all">
                       <div className="flex justify-between items-start mb-4">
-                        <h4 className="font-semibold text-foreground text-[12px] leading-tight">{service.title}</h4>
+                        <h4 className="font-semibold text-foreground text-sm leading-tight">{service.title}</h4>
                         <div className="flex items-center gap-2">
                            <button className="p-2.5 hover:bg-foreground/5 border border-transparent hover:border-border text-muted-foreground hover:text-foreground rounded-sm transition-all"><Edit3 size={14} /></button>
                            <button onClick={() => handleDeleteService(service.id)} className="p-2.5 hover:bg-accent/10 border border-transparent hover:border-accent/20 text-muted-foreground hover:text-accent rounded-sm transition-all"><Trash2 size={14} /></button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 text-[9px] font-semibold mb-6">
+                      <div className="flex items-center gap-4 text-xs font-semibold mb-6">
                         <span className="text-accent bg-accent/10 border border-accent/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
                         <span className="text-border">•</span>
                         <span className="text-muted-foreground flex items-center gap-1.5"><Clock size={12} className="text-accent/60" /> {service.duration}</span>
                       </div>
-                      <p className="text-[10px] text-left text-muted-foreground font-semibold opacity-90 leading-relaxed">{service.description}</p>
+                      <p className="text-sm text-left text-muted-foreground font-semibold opacity-90 leading-relaxed">{service.description}</p>
                     </div>
                   ))}
                   {(!profile.services || profile.services.length === 0) && (
                     <div className="col-span-full py-20 text-center text-muted-foreground">
                       <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                      <p className="text-[10px] font-semibold opacity-80">Nenhum serviço disponível</p>
+                      <p className="text-sm font-semibold opacity-80">Nenhum serviço disponível</p>
                     </div>
                   )}
                 </div>
@@ -1628,22 +1628,22 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">Cardápio Interativo</h3>
-                      <p className="text-[9px] text-muted-foreground font-semibold">Ferramenta Estratégica</p>
+                      <p className="text-xs text-muted-foreground font-semibold">Ferramenta Estratégica</p>
                     </div>
                   </div>
-                  <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
+                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
                     Crie um cardápio interativo com planos de assessoria, checklist de imigração e fluxograma de processos para converter mais leads em clientes.
                   </p>
                   <button 
                     onClick={() => setShowMenuEditor(true)}
-                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
+                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
                   >
                     <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                   </button>
                   {interactiveMenu && (
                     <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
                        <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
-                       <span className="text-[9px] font-semibold text-accent">Cardápio Estratégico Ativo</span>
+                       <span className="text-xs font-semibold text-accent">Cardápio Estratégico Ativo</span>
                     </div>
                   )}
                 </div>
@@ -1659,10 +1659,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">Presença Social</h3>
-                      <p className="text-[9px] text-muted-foreground font-semibold">Autoridade Digital</p>
+                      <p className="text-xs text-muted-foreground font-semibold">Autoridade Digital</p>
                     </div>
                   </div>
-                  <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
+                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
                     Gerencie suas postagens, portfólio de cases de sucesso e depoimentos. Mantenha sua audiência engajada.
                   </p>
                   <button 
@@ -1671,7 +1671,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         setShowProfessionalPanel(false);
                         setTimeout(() => setShowCreatePost(true), 500);
                     }}
-                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-foreground font-semibold rounded-sm text-[10px] transition-all active:scale-95 border border-border"
+                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-foreground font-semibold rounded-sm text-sm transition-all active:scale-95 border border-border"
                   >
                     Gerenciar Postagens
                   </button>
@@ -1703,7 +1703,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 <button 
                   onClick={() => navigate('/specialists')}
-                  className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-20 flex items-center gap-2 text-[10px] font-semibold cursor-pointer shadow-lg"
+                  className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-20 flex items-center gap-2 text-sm font-semibold cursor-pointer shadow-lg"
                 >
                   <ArrowLeft size={14} />
                   <span>{t('back')}</span>
@@ -1732,14 +1732,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="flex-1 pb-2">
                     <div className="flex flex-col gap-2">
                       <div>
-                        <h1 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
+                        <h1 className="text-base font-semibold text-foreground flex items-center gap-2">
                           {profile.name}
                         </h1>
                         <div className="flex items-center gap-2 mt-1">
-                          <p className="text-[10px] md:text-xs font-bold text-slate-500">
+                          <p className="text-sm md:text-xs font-bold text-slate-500">
                             s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
                           </p>
-                          <span className="text-[10px] md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-white/5 rounded-md">
+                          <span className="text-sm md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-white/5 rounded-md">
                             {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
                           </span>
                         </div>
@@ -1754,7 +1754,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <>
                       <button 
                         onClick={() => handleBookClick()}
-                        className="px-5 md:px-8 py-2 md:py-2.5 bg-milk text-slate-900 rounded-sm font-semibold text-[10px] md:text-xs tracking-[0.2em] transition-all active:scale-95 shadow-lg hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="px-5 md:px-8 py-2 md:py-2.5 bg-milk text-slate-900 rounded-sm font-semibold text-sm md:text-xs tracking-[0.2em] transition-all active:scale-95 shadow-lg hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span>{t('bookNow')}</span>
@@ -1770,14 +1770,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <div className="flex flex-wrap items-center gap-3">
                       <button 
                         onClick={() => setShowProfessionalPanel(true)}
-                        className="px-8 py-2 md:py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:opacity-90 shadow-lg shadow-md flex items-center gap-2 cursor-pointer"
+                        className="px-8 py-2 md:py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:opacity-90 shadow-lg shadow-md flex items-center gap-2 cursor-pointer"
                       >
                         <LayoutDashboard size={16} />
                         Painel profissional
                       </button>
                       <button 
                         onClick={handleEdit}
-                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
+                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
@@ -1808,7 +1808,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         key={tab}
                         onClick={() => setActiveTab(tab as any)}
                         className={cn(
-                          "px-4 py-4 text-[10px] font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                          "px-4 py-4 text-sm font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
                           activeTab === tab 
                             ? "text-foreground bg-surface-2 rounded-t-sm" 
                             : "text-muted-foreground hover:text-foreground"
@@ -1871,7 +1871,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <div className="space-y-4">
                           <div className="bg-surface rounded-sm border border-border p-4">
                             <div className="flex items-center justify-between mb-4">
-                              <p className="text-[10px] font-semibold text-muted-foreground">Selecionar Grupos</p>
+                              <p className="text-sm font-semibold text-muted-foreground">Selecionar Grupos</p>
                               <div className="flex items-center gap-2 bg-surface-2 rounded-sm px-3 py-1 border border-border">
                                 <Search size={14} className="text-muted-foreground" />
                                 <input
@@ -1879,7 +1879,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                                   placeholder="Filtrar grupos..."
                                   value={groupSearchQuery}
                                   onChange={(e) => setGroupSearchQuery(e.target.value)}
-                                  className="bg-transparent border-none text-[10px] text-foreground focus:outline-none w-24 md:w-56"
+                                  className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
                                 />
                               </div>
                             </div>
@@ -1903,7 +1903,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                                     }
                                   }}
                                   className={cn(
-                                    "px-3 py-1.5 rounded-sm text-[10px] font-semibold transition-all border flex items-center gap-2",
+                                    "px-3 py-1.5 rounded-sm text-sm font-semibold transition-all border flex items-center gap-2",
                                     selectedGroupIds.includes(group.id) 
                                       ? "bg-accent/20 text-accent border-accent/50" 
                                       : "bg-surface-2 text-muted-foreground border-border hover:bg-border"
@@ -1915,7 +1915,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               ))}
                             </div>
                             
-                            <div className="mt-4 flex items-center justify-between text-[9px] font-semibold text-muted-foreground bg-surface-2 p-2 rounded-sm">
+                            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-muted-foreground bg-surface-2 p-2 rounded-sm">
                               <span>Selecionados: {selectedGroupIds.length}</span>
                               {selectedGroupIds.length > 0 && (
                                 <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">Limpar</button>
@@ -1924,7 +1924,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           </div>
 
                           <div className="bg-surface rounded-sm border border-border p-4">
-                            <p className="text-[10px] font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
+                            <p className="text-sm font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
                             <RichTextEditor 
                               content={newPostContent}
                               onChange={setNewPostContent}
@@ -1955,7 +1955,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <button 
                           onClick={() => setPostType('image')}
                           className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
+                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-sm transition-all",
                             postType === 'image' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
@@ -1965,7 +1965,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <button 
                           onClick={() => setPostType('video')}
                           className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
+                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-sm transition-all",
                             postType === 'video' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
@@ -1976,7 +1976,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                       <div className="flex-1 max-w-md flex items-center justify-end gap-2">
                         {postType === 'image' ? (
-                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-foreground font-semibold text-[10px] transition-colors">
+                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors">
                             <PlusCircle size={16} />
                             {t('uploadPhoto') || 'Upload'}
                             <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
@@ -1987,14 +1987,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             placeholder="Link do YouTube..."
                             value={newVideoUrl}
                             onChange={(e) => setNewVideoUrl(e.target.value)}
-                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-[10px] font-semibold text-foreground focus:outline-none focus:border-white/20"
+                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus:border-white/20"
                           />
                         )}
                         
                         <button 
                           onClick={handleCreatePost}
                           disabled={isSubmitting || (postType === 'image' && !newPostContent.trim()) || (postType === 'video' && !newVideoUrl.trim())}
-                          className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-50 shadow-md active:scale-95 text-[10px]"
+                          className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-50 shadow-md active:scale-95 text-sm"
                         >
                           {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : t('publishPost')}
                         </button>
@@ -2010,7 +2010,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <PostSkeleton />
                   </div>
                 ) : posts.length === 0 ? (
-                  <div className="py-20 text-center text-muted-foreground bg-surface rounded-sm border border-dashed border-border font-semibold text-[10px]">
+                  <div className="py-20 text-center text-muted-foreground bg-surface rounded-sm border border-dashed border-border font-semibold text-sm">
                     {t('noPostsYet')}
                   </div>
                 ) : (
@@ -2060,10 +2060,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <h4 className="text-sm font-semibold mb-2 text-foreground group-hover:text-accent transition-colors">{service.title}</h4>
                       <p className="text-sm text-foreground line-clamp-2 mb-4 font-medium">"{service.description}"</p>
                       <div className="flex flex-wrap gap-2">
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground/50 bg-surface-2 px-2 py-1 rounded-sm">
+                        <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground/50 bg-surface-2 px-2 py-1 rounded-sm">
                           <Clock size={12} /> {service.duration}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-accent bg-accent/10 px-2 py-1 rounded-sm">
+                        <div className="flex items-center gap-1.5 text-sm font-semibold text-accent bg-accent/10 px-2 py-1 rounded-sm">
                           <DollarSign size={12} /> {service.price} {service.currency || 'USD'}
                         </div>
                       </div>
@@ -2071,14 +2071,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     {isOwner ? (
                       <button 
                         onClick={() => handleDeleteService(service.id)}
-                        className="w-full py-2 bg-red-900/10 text-accent border border-red-900/20 rounded-sm hover:bg-red-900/20 transition-all text-[10px] font-semibold"
+                        className="w-full py-2 bg-red-900/10 text-accent border border-red-900/20 rounded-sm hover:bg-red-900/20 transition-all text-sm font-semibold"
                       >
                         {t('deleteService')}
                       </button>
                     ) : (
                       <button 
                         onClick={() => handleBookClick(service.id)}
-                        className="w-full py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 text-[10px] tracking-[0.2em] shadow-lg active:scale-95 border border-white/5"
+                        className="w-full py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm tracking-[0.2em] shadow-lg active:scale-95 border border-white/5"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span className="hidden md:inline">{t('bookNow')}</span>
@@ -2119,13 +2119,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                   <button 
                     onClick={() => setActiveTab('services')}
-                    className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
+                    className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-sm border border-border"
                   >
                     {t('viewServices')}
                   </button>
                   <button 
                     onClick={() => setShowContactModal(true)}
-                    className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px]"
+                    className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
                   >
                     {t('contact')}
                   </button>
@@ -2138,7 +2138,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {/* Bookings Section */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between px-2">
-                    <h3 className="font-semibold text-foreground text-[10px] flex items-center gap-2">
+                    <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
                       <Calendar size={16} className="text-accent" />
                       {t('appointments')}
                     </h3>
@@ -2146,7 +2146,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {bookings.filter(b => b.status === 'pending').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
+                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                       {bookings.filter(b => b.status === 'pending').map((booking) => (
                         <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
                           <div className="flex items-center gap-3">
@@ -2155,7 +2155,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </div>
                             <div className="text-left font-medium">
                               <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
-                              <p className="text-[10px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
+                              <p className="text-sm text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
@@ -2168,13 +2168,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-milk text-slate-900 px-4 py-2 rounded-sm text-[10px] font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 shadow-md border border-white/10"
+                              className="bg-milk text-slate-900 px-4 py-2 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 shadow-md border border-white/10"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-surface-2 text-muted-foreground px-4 py-2 rounded-sm text-[10px] font-semibold hover:bg-red-900/20 hover:text-accent transition-all flex items-center gap-1.5 active:scale-95"
+                              className="bg-surface-2 text-muted-foreground px-4 py-2 rounded-sm text-sm font-semibold hover:bg-red-900/20 hover:text-accent transition-all flex items-center gap-1.5 active:scale-95"
                             >
                               <X size={14} /> {t('reject')}
                             </button>
@@ -2186,7 +2186,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                   {bookings.filter(b => b.status === 'approved').length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[10px] font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
+                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                       {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
                         <div key={booking.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
                           <div className="flex items-center gap-3">
@@ -2195,7 +2195,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </div>
                             <div className="text-left font-medium">
                               <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <span>{booking.service?.title}</span>
                                 <span className="w-1 h-1 bg-border rounded-full" />
                                 <span>{booking.booking_date} {booking.booking_time}</span>
@@ -2210,7 +2210,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             >
                               <MessageSquare size={16} />
                             </button>
-                            <span className="flex items-center gap-1.5 text-[9px] font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
+                            <span className="flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
                               <CheckCircle2 size={12} /> {t('confirmed')}
                             </span>
                             <button 
@@ -2227,7 +2227,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
 
                   {bookings.length === 0 && (
-                    <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-[10px]">
+                    <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-sm">
                       <Calendar size={32} className="mx-auto mb-4 opacity-20" />
                       {t('noBookingsYet')}
                     </div>
@@ -2236,7 +2236,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 {/* Notifications Section */}
                 <div className="space-y-4 pt-8 border-t border-border">
-                  <h3 className="font-semibold text-foreground text-[10px] flex items-center gap-2 px-2">
+                  <h3 className="font-semibold text-foreground text-sm flex items-center gap-2 px-2">
                     <Bell size={16} className="text-accent" />
                     {t('notifications')}
                   </h3>
@@ -2247,7 +2247,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Loader2 className="animate-spin text-accent" size={24} />
                       </div>
                     ) : businessNotifications.length === 0 ? (
-                      <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-[10px]">
+                      <div className="bg-surface border border-border rounded-sm p-12 text-center text-muted-foreground text-sm font-medium shadow-sm font-semibold text-sm">
                         <Bell size={32} className="mx-auto mb-4 opacity-20" />
                         {t('noNotifications')}
                       </div>
@@ -2286,11 +2286,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <Star key={i} size={24} className={i <= Math.round(Number(averageRating)) ? "fill-accent text-accent" : "text-border"} />
                     ))}
                   </div>
-                  <p className="text-[10px] text-muted-foreground font-semibold tracking-[0.2em] mb-8">{t('basedOnVerifiedReviews')} ({totalReviews})</p>
+                  <p className="text-sm text-muted-foreground font-semibold tracking-[0.2em] mb-8">{t('basedOnVerifiedReviews')} ({totalReviews})</p>
                   {!isOwner && (
                     <button 
                       onClick={() => setShowReviewModal(true)}
-                      className="px-8 py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center gap-2 active:scale-95 shadow-lg text-[10px]"
+                      className="px-8 py-3 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center gap-2 active:scale-95 shadow-lg text-sm"
                     >
                       <Star size={18} /> {t('evaluate')}
                     </button>
@@ -2307,7 +2307,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           </div>
                           <div className="text-left font-medium">
                             <p className="text-sm font-semibold text-foreground tracking-tight">{review.user?.full_name || t('user')}</p>
-                            <p className="text-[10px] text-muted-foreground font-semibold">{new Date(review.created_at).toLocaleDateString()}</p>
+                            <p className="text-sm text-muted-foreground font-semibold">{new Date(review.created_at).toLocaleDateString()}</p>
                           </div>
                         </div>
                         <div className="flex gap-0.5">
@@ -2343,7 +2343,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <div className="flex items-center gap-3 text-sm text-foreground">
                 <MapPin size={20} className="text-muted-foreground" />
                 <div className="min-w-0">
-                  <p className="font-bold text-[14px]">{profile.location}</p>
+                  <p className="font-bold text-base">{profile.location}</p>
                 </div>
               </div>
 
@@ -2351,7 +2351,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="flex items-center gap-3 text-sm text-foreground">
                   <Phone size={20} className="text-muted-foreground" />
                   <div className="min-w-0">
-                    <p className="font-bold text-[14px]">{profile.phone}</p>
+                    <p className="font-bold text-base">{profile.phone}</p>
                   </div>
                 </div>
               )}
@@ -2360,7 +2360,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="flex items-center gap-3 text-sm text-foreground">
                   <Mail size={20} className="text-muted-foreground" />
                   <div className="min-w-0">
-                    <p className="font-bold text-[14px] underline hover:text-foreground transition-colors cursor-pointer">{profile.email}</p>
+                    <p className="font-bold text-base underline hover:text-foreground transition-colors cursor-pointer">{profile.email}</p>
                   </div>
                 </div>
               )}
@@ -2368,7 +2368,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <div className="flex items-center gap-3 text-sm text-foreground">
                 <Star size={20} className="text-accent fill-accent" />
                 <div>
-                  <p className="font-bold text-[14px]">{averageRating} <span className="text-muted-foreground font-normal ml-1">({totalReviews} {t('reviewsCount')})</span></p>
+                  <p className="font-bold text-base">{averageRating} <span className="text-muted-foreground font-normal ml-1">({totalReviews} {t('reviewsCount')})</span></p>
                 </div>
               </div>
             </div>
@@ -2379,7 +2379,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   disabled={isDeactivated}
                   onClick={() => setShowProfessionalPanel(true)}
                   className={cn(
-                    "w-full py-4 font-semibold rounded-sm transition-all flex items-center justify-center gap-2 text-[10px] shadow-md active:scale-95 border",
+                    "w-full py-4 font-semibold rounded-sm transition-all flex items-center justify-center gap-2 text-sm shadow-md active:scale-95 border",
                     isDeactivated 
                       ? "bg-surface-2 text-muted-foreground border-border cursor-not-allowed" 
                       : "bg-accent text-accent-foreground border-accent hover:opacity-90"
@@ -2412,7 +2412,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : suggestedSpecialists.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem sugestões disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem sugestões disponíveis</p>
             ) : (
               <div className="space-y-4">
                 {suggestedSpecialists.map((spec) => (
@@ -2422,18 +2422,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-[11px] font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5">
+                        <h4 className="text-sm font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5">
                           {spec.business_name || spec.name}
                           {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
                         </h4>
-                        <p className="text-[9px] text-muted-foreground truncate font-bold mt-0.5">
+                        <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
                         </p>
                       </div>
                     </Link>
                     <button 
                       onClick={() => navigate(`/specialists/${spec.id}`)}
-                      className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 transition-all rounded-sm font-semibold text-[9px] shrink-0"
+                      className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 transition-all rounded-sm font-semibold text-xs shrink-0"
                     >
                       Seguir
                     </button>
@@ -2460,21 +2460,21 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : suggestedServices.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Nenhum serviço sugerido</p>
+              <p className="text-sm text-muted-foreground font-semibold">Nenhum serviço sugerido</p>
             ) : (
               <div className="space-y-3">
                 {suggestedServices.slice(0, 3).map((service, idx) => (
                   <div key={idx} className="bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-[8px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
-                        <span className="text-[8px] font-semibold text-muted-foreground">{service.duration}</span>
+                        <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
+                        <span className="text-xs font-semibold text-muted-foreground">{service.duration}</span>
                       </div>
-                      <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1">{service.title}</h4>
-                      <p className="text-[9px] text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
+                      <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1">{service.title}</h4>
+                      <p className="text-xs text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-border/30 flex items-center justify-between">
-                      <span className="text-[10px] font-semibold text-accent">{service.price} {service.currency || 'EUR'}</span>
+                      <span className="text-sm font-semibold text-accent">{service.price} {service.currency || 'EUR'}</span>
                       <button 
                         onClick={() => {
                           if (service.businessId === profile.id) {
@@ -2483,7 +2483,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             navigate(`/specialists/${service.businessId}`);
                           }
                         }}
-                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-foreground border border-border transition-all rounded-sm font-semibold text-[8px]"
+                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-foreground border border-border transition-all rounded-sm font-semibold text-xs"
                       >
                         Agendar
                       </button>
@@ -2511,7 +2511,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : relatedCommunities.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem comunidades no momento</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem comunidades no momento</p>
             ) : (
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
@@ -2520,7 +2520,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <div className="w-8 h-8 rounded-sm bg-accent/10 text-accent border border-accent/20 flex items-center justify-center shrink-0">
                         <Globe size={14} />
                       </div>
-                      <span className="text-[11px] font-semibold text-foreground truncate">{group.name}</span>
+                      <span className="text-sm font-semibold text-foreground truncate">{group.name}</span>
                     </Link>
                     <button 
                       onClick={() => navigate(`/groups?id=${group.id}`)}
@@ -2576,7 +2576,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </div>
               <div className="p-6 space-y-6 overflow-y-auto scrollbar-hide">
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('serviceName')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('serviceName')}</label>
                   <input 
                     type="text" 
                     value={newService.name}
@@ -2586,7 +2586,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('description')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('description')}</label>
                   <textarea 
                     value={newService.description}
                     onChange={(e) => setNewService({ ...newService, description: e.target.value })}
@@ -2597,7 +2597,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('price')}</label>
+                    <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('price')}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.currency}
@@ -2621,7 +2621,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('duration')}</label>
+                    <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('duration')}</label>
                     <div className="flex gap-2">
                       <select 
                         value={newService.durationUnit}
@@ -2663,7 +2663,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('availableDays')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('availableDays')}</label>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
                       <label key={day} className="flex items-center gap-2 p-2 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors">
@@ -2685,7 +2685,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('availableHours')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('availableHours')}</label>
                   <div className="grid grid-cols-4 md:grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-2 scrollbar-hide">
                     {Array.from({ length: 24 }).map((_, i) => {
                       const hour = `${i.toString().padStart(2, '0')}:00`;
@@ -2702,7 +2702,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             }}
                             className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
                           />
-                          <span className="text-[10px] text-foreground font-semibold">{hour}</span>
+                          <span className="text-sm text-foreground font-semibold">{hour}</span>
                         </label>
                       );
                     })}
@@ -2712,14 +2712,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <div className="p-6 bg-surface-2 flex items-center justify-end gap-3 border-t border-border">
                 <button 
                   onClick={() => setShowCreateService(false)}
-                  className="px-6 py-2.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                  className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {t('cancel')}
                 </button>
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting || !newService.name || !newService.price}
-                  className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-[10px] shadow-lg"
+                  className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-sm shadow-lg"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                   {t('create')}
@@ -2767,7 +2767,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <div className="p-6 space-y-4">
                 <div className="p-4 bg-accent/10 border border-accent/20 rounded-sm flex items-start gap-3">
                   <Shield className="text-accent shrink-0" size={20} />
-                  <p className="text-[10px] text-accent font-semibold leading-relaxed">
+                  <p className="text-sm text-accent font-semibold leading-relaxed">
                     {t('chatSafetyWarning')}
                   </p>
                 </div>
@@ -2786,14 +2786,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       setShowContactModal(false);
                       setContactRecipient(null);
                     }}
-                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                    className="px-6 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={handleSendMessage}
                     disabled={sendingMessage || !contactMessage.trim()}
-                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
+                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
                   >
                     {sendingMessage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                     {t('send')}
@@ -2830,7 +2830,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </div>
               <div className="p-6 space-y-6">
                 <div className="flex flex-col items-center gap-4">
-                  <label className="text-[10px] font-semibold text-muted-foreground">{t('yourRating')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground">{t('yourRating')}</label>
                   <div className="flex gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button 
@@ -2851,7 +2851,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </div>
                 
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('yourComment')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-2 block">{t('yourComment')}</label>
                   <textarea 
                     placeholder={t('reviewPlaceholder')}
                     className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
@@ -2863,14 +2863,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button 
                     onClick={() => setShowReviewModal(false)}
-                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                    className="px-6 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={handleSubmitReview}
                     disabled={submittingReview || !newReview.comment.trim()}
-                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
+                    className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm text-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 shadow-lg"
                   >
                     {submittingReview ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                     {t('submit')}
@@ -2899,7 +2899,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessNameLabel')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('businessNameLabel')}</label>
                       <input 
                         type="text"
                         className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
@@ -2910,7 +2910,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('continent')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('continent')}</label>
                         <div className="relative">
                           <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <select 
@@ -2927,7 +2927,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('country')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('country')}</label>
                         <div className="relative">
                           <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <select 
@@ -2946,7 +2946,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessAddressLabel')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('businessAddressLabel')}</label>
                       <div className="relative">
                         <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input 
@@ -2960,7 +2960,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('email')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('email')}</label>
                         <div className="relative">
                           <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
@@ -2972,7 +2972,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         </div>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('phone')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('phone')}</label>
                         <div className="relative">
                           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
@@ -3001,7 +3001,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     />
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('bio')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('bio')}</label>
                       <textarea 
                         className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm h-32 resize-none text-foreground"
                         value={editForm.bio}
@@ -3014,13 +3014,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="flex items-center justify-end gap-3 pt-6 border-t border-border">
                   <button 
                     onClick={() => setIsEditing(false)}
-                    className="px-6 py-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                    className="px-6 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
                   <button 
                     onClick={() => setShowEditConfirmation(true)}
-                    className="px-8 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm text-[10px] hover:opacity-90 transition-colors shadow-lg"
+                    className="px-8 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-colors shadow-lg"
                   >
                     {t('save')}
                   </button>
@@ -3040,7 +3040,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             >
               <AlertCircle className="text-accent mx-auto mb-6" size={40} />
               <h2 className="text-xl font-semibold mb-4 text-foreground">{t('editConfirmationTitle')}</h2>
-              <p className="text-muted-foreground mb-8 leading-relaxed font-semibold text-[10px]">
+              <p className="text-muted-foreground mb-8 leading-relaxed font-semibold text-sm">
                 {t('editConfirmationDesc')}
               </p>
               
@@ -3048,19 +3048,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={handleSaveProfile}
                   disabled={isSaving}
-                  className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-[10px] shadow-lg"
+                  className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm shadow-lg"
                 >
                   {isSaving ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle size={20} />}
                   {t('iAgreeUpdate')}
                 </button>
                 <button 
                   onClick={() => setShowEditConfirmation(false)}
-                  className="w-full py-4 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
+                  className="w-full py-4 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-sm border border-border"
                 >
                   {t('cancel')}
                 </button>
               </div>
-              <p className="text-[9px] text-muted-foreground mt-6 opacity-50">
+              <p className="text-xs text-muted-foreground mt-6 opacity-50">
                 {t('activationTimeWarning')}
               </p>
             </motion.div>
@@ -3156,7 +3156,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               <h3 className="text-sm font-semibold text-foreground mb-3">
                 {t('activationRejected')}
               </h3>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed mb-8 px-4">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 px-4">
                 {t('activationRejectedDesc')}
               </p>
               <div className="flex flex-col gap-3">
@@ -3165,14 +3165,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     setShowRejectedModal(false);
                     navigate('/messages');
                   }}
-                  className="w-full py-3 bg-accent text-accent-foreground font-semibold text-[10px] rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95"
+                  className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95"
                 >
                   <MessageSquare size={16} />
                   {t('contactSupport')}
                 </button>
                 <button 
                   onClick={() => setShowRejectedModal(false)}
-                  className="w-full py-3 bg-surface-2 text-muted-foreground font-semibold text-[10px] rounded-sm hover:bg-border hover:text-foreground transition-all active:scale-95 border border-border"
+                  className="w-full py-3 bg-surface-2 text-muted-foreground font-semibold text-sm rounded-sm hover:bg-border hover:text-foreground transition-all active:scale-95 border border-border"
                 >
                   {t('close')}
                 </button>

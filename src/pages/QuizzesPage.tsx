@@ -423,7 +423,7 @@ export function QuizzesPage() {
         <div className="w-full max-w-4xl bg-black border border-white/5 rounded-xl overflow-hidden">
           {/* Header */}
           <div className="p-6 flex items-center justify-between border-b border-white/5">
-            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-[10px] font-bold text-foreground">
+            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-sm font-bold text-foreground">
               Questão {currentQuestionIndex + 1} de {activeQuiz.questions.length}
             </div>
             <div className="flex items-center gap-4">
@@ -507,7 +507,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
           </div>
         </div>
       </div>
@@ -609,7 +609,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
           </div>
         </div>
       </div>
@@ -626,10 +626,10 @@ export function QuizzesPage() {
               <Brain size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 Quizzes sobre Emigração
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {filteredQuizzes.length} quizzes disponíveis • Teste os seus conhecimentos sobre vistos e processos!
               </p>
             </div>
@@ -646,7 +646,7 @@ export function QuizzesPage() {
             placeholder="Procurar quizzes por título ou descrição..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-[10px] font-semibold"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"
           />
         </div>
       </div>
@@ -722,7 +722,7 @@ export function QuizzesPage() {
                 <FileText size={24} className="text-foreground" />
               </div>
               <div className={cn(
-                "px-3 py-1 rounded-md text-[10px] font-bold",
+                "px-3 py-1 rounded-md text-sm font-bold",
                 quiz.difficulty === 'Fácil' ? "bg-white/10 text-foreground border border-white/20" :
                 quiz.difficulty === 'Médio' ? "bg-white/10 text-foreground border border-white/20" :
                 "bg-white/10 text-foreground border border-white/20"

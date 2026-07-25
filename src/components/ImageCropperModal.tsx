@@ -197,7 +197,7 @@ export function ImageCropperModal({
 
         {/* Crop Viewport Box */}
         <div className="p-6 bg-background flex flex-col items-center justify-center">
-          <p className="text-[10px] font-semibold text-zinc-500 mb-4 flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-zinc-500 mb-4 flex items-center gap-1.5">
             <Move size={12} className="text-accent" />
             Arraste para ajustar a posição da foto dentro das delimitações
           </p>
@@ -281,7 +281,7 @@ export function ImageCropperModal({
         <div className="p-5 border-t border-surface-2 bg-background space-y-4">
           {/* Zoom Control Slider */}
           <div className="flex items-center gap-4">
-            <span className="text-[10px] font-semibold text-muted-foreground min-w-[40px]">Zoom</span>
+            <span className="text-sm font-semibold text-muted-foreground min-w-[40px]">Zoom</span>
             <ZoomOut size={14} className="text-zinc-500" />
             <input
               type="range"
@@ -293,7 +293,7 @@ export function ImageCropperModal({
               className="flex-1 h-1 bg-surface-2 rounded-lg appearance-none cursor-pointer accent-accent"
             />
             <ZoomIn size={14} className="text-zinc-500" />
-            <span className="text-[10px] font-mono text-zinc-400 font-bold w-12 text-right">
+            <span className="text-sm font-mono text-zinc-400 font-bold w-12 text-right">
               {Math.round(zoom * 100)}%
             </span>
           </div>
@@ -302,7 +302,7 @@ export function ImageCropperModal({
           <div className="flex justify-between items-center pt-2">
             <button
               onClick={handleReset}
-              className="px-3 py-2 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm text-[10px] font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3 py-2 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm text-sm font-semibold flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw size={12} />
               <span>Redefinir</span>
@@ -311,13 +311,13 @@ export function ImageCropperModal({
             <div className="flex gap-3">
               <button
                 onClick={onCancel}
-                className="px-4 py-2 bg-surface border border-border text-foreground text-[10px] font-semibold rounded-sm transition-colors"
+                className="px-4 py-2 bg-surface border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleConfirmCrop}
-                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[10px] font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all shadow-lg shadow-md"
+                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all shadow-lg shadow-md"
               >
                 <Check size={12} />
                 <span>Cortar & Aplicar</span>

@@ -138,8 +138,8 @@ export function MyReservationsPage() {
               <ArrowLeft size={16} />
             </button>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-0.5">{t('bookings')}</h1>
-              <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
+              <h1 className="text-base font-semibold text-foreground mb-0.5">{t('bookings')}</h1>
+              <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
             </div>
           </div>
 
@@ -162,7 +162,7 @@ export function MyReservationsPage() {
                   setSearchParams({ tab: 'approved' });
                 }}
                 className={cn(
-                  "flex-1 py-3 text-[10px] font-semibold rounded-sm transition-all",
+                  "flex-1 py-3 text-sm font-semibold rounded-sm transition-all",
                   activeTab === 'approved' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -174,7 +174,7 @@ export function MyReservationsPage() {
                   setSearchParams({ tab: 'pending' });
                 }}
                 className={cn(
-                  "flex-1 py-3 text-[10px] font-semibold rounded-sm transition-all",
+                  "flex-1 py-3 text-sm font-semibold rounded-sm transition-all",
                   activeTab === 'pending' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -194,7 +194,7 @@ export function MyReservationsPage() {
             <h3 className="text-sm font-semibold text-foreground mb-2">
               {activeTab === 'approved' ? t('noBookings') : t('noRequests')}
             </h3>
-            <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
+            <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
               {activeTab === 'approved' 
                 ? t('noConfirmedBookingsDesc') 
                 : t('noPendingRequestsDesc')}
@@ -256,7 +256,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
             <p className="text-xs font-semibold text-muted-foreground mt-1">{booking.service?.title}</p>
             <div className="flex flex-wrap items-center gap-3 mt-2">
               <span className={cn(
-                "text-[8px] px-2.5 py-1 rounded-sm font-semibold border",
+                "text-xs px-2.5 py-1 rounded-sm font-semibold border",
                 booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
                 booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
                 booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
@@ -264,7 +264,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 {booking.status === 'approved' ? t('confirmed') : 
                  booking.status === 'rejected' ? t('rejected') : t('pending')}
               </span>
-              <span className="text-[10px] text-muted-foreground font-semibold opacity-75">
+              <span className="text-sm text-muted-foreground font-semibold opacity-75">
                 ID: #{booking.id.slice(0, 8).toUpperCase()}
               </span>
             </div>
@@ -273,11 +273,11 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
 
         <div className="flex flex-col md:items-end gap-4">
           <div className="flex items-center gap-4 bg-surface-2/30 px-4 py-2.5 rounded-sm border border-border">
-            <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Calendar size={14} className="text-accent" />
               <span>{booking.booking_date}</span>
             </div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <Clock size={14} className="text-accent" />
               <span>{booking.booking_time}</span>
             </div>
@@ -288,7 +288,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
               <>
                 <Link 
                   to={`/specialists/${booking.business?.id}`}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold transition-colors text-foreground"
                 >
                   <ExternalLink size={12} />
                   {t('viewBusiness')}
@@ -297,7 +297,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 {booking.status === 'approved' && (
                   <Link 
                     to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-[10px] font-semibold transition-all"
+                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
                   >
                     <MessageCircle size={12} />
                     {t('messageBusiness')}
@@ -307,7 +307,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 {booking.status === 'pending' && (
                   <button 
                     onClick={() => onCancel(booking.id)}
-                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
+                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
                   >
                     <CancelIcon size={12} />
                     {t('cancelBooking')}
@@ -320,13 +320,13 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                   <>
                     <button 
                       onClick={() => onUpdateStatus(booking.id, 'approved')}
-                      className="flex-1 md:flex-none px-5 py-3 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all"
+                      className="flex-1 md:flex-none px-5 py-3 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
                     >
                       {t('approve')}
                     </button>
                     <button 
                       onClick={() => onUpdateStatus(booking.id, 'rejected')}
-                      className="flex-1 md:flex-none px-5 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent font-semibold rounded-sm text-[10px] transition-all"
+                      className="flex-1 md:flex-none px-5 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent font-semibold rounded-sm text-sm transition-all"
                     >
                       {t('reject')}
                     </button>
@@ -334,7 +334,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 )}
                 <Link 
                   to={`/messages?type=user&id=${booking.user_id}`}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold transition-colors text-foreground"
                 >
                   <MessageCircle size={12} />
                   {t('message')}
@@ -347,14 +347,14 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
 
       {activeTab === 'my' && booking.status === 'rejected' && (
         <div className="pt-4 border-t border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-[9px] text-accent font-semibold bg-accent/5 px-3 py-2 rounded-sm border border-accent/10">
+          <div className="flex items-center gap-2 text-xs text-accent font-semibold bg-accent/5 px-3 py-2 rounded-sm border border-accent/10">
             <AlertCircle size={12} />
             <span>{t('specialistUnavailable')}</span>
             <Link to="/specialists" className="text-foreground hover:text-accent underline ml-1">{t('viewOtherSpecialists')}</Link>
           </div>
           <button 
             onClick={() => onCancel(booking.id)}
-            className="flex items-center justify-center gap-2 px-4 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
+            className="flex items-center justify-center gap-2 px-4 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
           >
             <CancelIcon size={12} />
             {t('deleteBookingBtn')}

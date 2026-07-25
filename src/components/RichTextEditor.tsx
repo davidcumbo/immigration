@@ -133,7 +133,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
           <div className="absolute top-full right-0 mt-2 p-3 bg-surface-2 border border-white/10 rounded-lg shadow-xl z-50 w-48">
             <div className="space-y-3">
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
+                <label className="text-sm font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
                 <input 
                    type="range" min="2" max="4" value={tableCols} 
                   onChange={(e) => setTableCols(parseInt(e.target.value))}
@@ -142,7 +142,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                 <div className="text-center text-xs text-foreground">{tableCols}</div>
               </div>
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground block mb-1">{t('rows')} (2-20)</label>
+                <label className="text-sm font-bold text-muted-foreground block mb-1">{t('rows')} (2-20)</label>
                 <input 
                   type="range" min="2" max="20" value={tableRows} 
                   onChange={(e) => setTableRows(parseInt(e.target.value))}

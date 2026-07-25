@@ -73,7 +73,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
                 </div>
                 <div>
                   <p className={cn("text-xs font-semibold text-foreground transition-all", item.is_packed && "line-through text-muted-foreground")}>{item.item}</p>
-                  <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">{item.category}</p>
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">{item.category}</p>
                 </div>
               </div>
             </div>
@@ -142,7 +142,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           {emergencyContacts.map((contact) => (
             <div key={contact.id} className="bg-background border border-border rounded-sm p-5 shadow-inner hover:border-accent/40 transition-all group">
-              <p className="text-[9px] text-muted-foreground font-semibold mb-2 border-b border-border/60 pb-2 group-hover:text-accent transition-colors">{contact.type}</p>
+              <p className="text-xs text-muted-foreground font-semibold mb-2 border-b border-border/60 pb-2 group-hover:text-accent transition-colors">{contact.type}</p>
               <p className="font-semibold text-xs text-foreground">{contact.name}</p>
               <p className="text-accent font-mono text-sm mt-3 font-semibold">{contact.phone}</p>
             </div>

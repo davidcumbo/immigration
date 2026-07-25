@@ -43,8 +43,8 @@ function checkRateLimit(userId: string): { allowed: boolean; retryAfter: number 
 }
 
 // --- GLM-4.7-Flash chat (mirrors worker/index.ts's /api/chat for local `npm run dev`) ---
-const CHAT_RATE_LIMIT_MAX = 20; // streaming chat messages per user per hour
-const GENERATION_RATE_LIMIT_MAX = 10; // one-shot (non-streaming) generations per user per hour
+const CHAT_RATE_LIMIT_MAX = 100; // streaming chat messages per user per hour
+const GENERATION_RATE_LIMIT_MAX = 40; // one-shot (non-streaming) generations per user per hour
 const CHAT_RATE_LIMIT_WINDOW_MS = 3_600_000;
 const CHAT_MAX_MESSAGES = 40;
 const CHAT_MAX_CHARS = 6000;
@@ -259,6 +259,7 @@ async function startServer() {
       const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
       const apiToken = process.env.CLOUDFLARE_API_TOKEN;
       const gatewayId = process.env.AI_GATEWAY_ID;
+      const gatewayToken = process.env.CF_AI_GATEWAY_TOKEN;
       if (!accountId || !apiToken) {
         return res.status(500).json({ error: "Cloudflare Workers AI is not configured on the server." });
       }
@@ -280,12 +281,18 @@ async function startServer() {
 
       const upstream = await fetch(url, {
         method: "POST",
-        headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+          ...(gatewayId && gatewayToken ? { "cf-aig-authorization": `Bearer ${gatewayToken}` } : {}),
+        },
         body: JSON.stringify({
           model: glmModel,
           messages: [{ role: "system", content: system }, ...messages],
           stream: wantsStream,
-          max_tokens: typeof req.body?.max_tokens === "number" ? req.body.max_tokens : 1024,
+          // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
+          // cap can exhaust the budget before any final content is emitted.
+          max_tokens: typeof req.body?.max_tokens === "number" ? req.body.max_tokens : 3072,
           temperature: typeof req.body?.temperature === "number" ? req.body.temperature : 0.7,
           ...(wantsJson ? { response_format: { type: "json_object" } } : {}),
         }),

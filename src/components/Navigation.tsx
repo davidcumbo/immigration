@@ -149,7 +149,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-white/10">
             <span className="font-bold text-surface text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-foreground text-[15px]">IMMIGRATION7</span>
+          <span className="hidden lg:block font-bold text-foreground text-base">IMMIGRATION7</span>
         </Link>
       </div>
       
@@ -165,7 +165,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no IMMIGRATION7...'}
-              className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-[14px] text-foreground placeholder-muted-foreground outline-none transition-all"
+              className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
@@ -192,7 +192,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 title={t('createPost') || 'Criar Publicação'}
               >
                 <PlusCircle size={14} className="text-accent" />
-                <span className="text-[10px]">{t('createPost') || 'Criar'}</span>
+                <span className="text-sm">{t('createPost') || 'Criar'}</span>
               </Link>
 
               {/* Messages Button */}
@@ -658,7 +658,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">{t('adminDashboard') || 'Painel Admin'}</h3>
-                  <p className="text-[9px] font-semibold text-slate-500">Painel de Gestão</p>
+                  <p className="text-xs font-semibold text-slate-500">Painel de Gestão</p>
                 </div>
               </div>
             </div>
@@ -694,7 +694,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     )}
                   >
                     <tab.icon size={18} className={isActive ? "text-blue-400" : "text-muted-foreground"} />
-                    <span className="text-[13px]">{tab.label}</span>
+                    <span className="text-sm">{tab.label}</span>
                   </Link>
                 );
               })}
@@ -709,7 +709,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 className="flex items-center gap-3 px-3 py-2 text-foreground hover:bg-surface-2 rounded-lg transition-all"
               >
                 <Home size={18} className="text-muted-foreground" />
-                <span className="text-[13px] font-bold">Voltar ao Início</span>
+                <span className="text-sm font-bold">Voltar ao Início</span>
               </Link>
             </div>
           </div>
@@ -753,7 +753,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       )}
                     </div>
                     <span className={cn(
-                      "text-[17px] tracking-wide truncate font-medium",
+                      "text-lg tracking-wide truncate font-medium",
                       isActive ? "font-bold text-accent" : "text-foreground group-hover:text-foreground"
                     )}>
                       {item.label}
@@ -834,7 +834,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <h2 className="text-sm font-semibold text-foreground mb-0.5">
                     {t('moreResources') || 'Mais Recursos'}
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-semibold opacity-85 mt-1">
+                  <p className="text-sm text-muted-foreground font-semibold opacity-85 mt-1">
                     {t('accessAllSections') || 'Aceda a todas as secções sem scroll'}
                   </p>
                 </div>
@@ -851,7 +851,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 
                 {/* Column 1: Conexões & Mensagens */}
                 <div className="space-y-3">
-                  <div className="text-[10px] font-semibold text-accent pl-1 mb-2">
+                  <div className="text-sm font-semibold text-accent pl-1 mb-2">
                     {t('connectionsAndMessages') || 'Conexões & Mensagens'}
                   </div>
                   {([
@@ -870,11 +870,11 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
                           )}
                         </div>
-                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground truncate">
+                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
                           {item.label}
                         </span>
                         {item.isNew && (
-                          <span className="text-[8px] font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm shrink-0">
+                          <span className="text-xs font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm shrink-0">
                             {language === 'pt' ? 'NOVO' : 'NEW'}
                           </span>
                         )}
@@ -919,7 +919,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
                 {/* Column 2: Atalhos Gerais */}
                 <div className="space-y-3">
-                  <div className="text-[10px] font-semibold text-accent pl-1 mb-2">
+                  <div className="text-sm font-semibold text-accent pl-1 mb-2">
                     {t('generalShortcuts') || 'Atalhos Gerais'}
                   </div>
                   {([
@@ -946,7 +946,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         )}
                       >
                         <Icon size={18} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0", item.color)} />
-                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground truncate">
+                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
                           {item.label}
                         </span>
                       </Link>
@@ -961,7 +961,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     >
                       <div className="flex items-center gap-3">
                         <GraduationCap size={18} className="text-accent group-hover:text-foreground shrink-0" />
-                        <span className="text-[11px] font-semibold text-foreground group-hover:text-foreground">
+                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground">
                           {t('education') || 'Categorias de Ensino'}
                         </span>
                       </div>
@@ -986,7 +986,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                                   setIsMoreOpen(false);
                                   if (onClose) onClose();
                                 }}
-                                className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2/40 transition-all"
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2/40 transition-all"
                               >
                                 <cat.icon size={14} className="text-accent/80 shrink-0" />
                                 <span className="truncate">{cat.label}</span>
@@ -998,7 +998,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                                 setIsMoreOpen(false);
                                 if (onClose) onClose();
                               }}
-                              className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-[10px] font-semibold text-accent hover:bg-surface-2/40 transition-all"
+                              className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-accent hover:bg-surface-2/40 transition-all"
                             >
                               <BookOpen size={14} className="shrink-0" />
                               <span>{t('viewAll') || 'Ver Tudo'}</span>
@@ -1025,7 +1025,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-[10px] font-semibold text-accent transition-all group"
+                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all group"
                     >
                       <Shield size={15} className="text-accent shrink-0" />
                       <span>{t('adminPanel') || 'Painel de Administração'}</span>
@@ -1037,7 +1037,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setIsMoreOpen(false);
                       if (onClose) onClose();
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
                   >
                     <User size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('profile') || 'Perfil'}</span>
@@ -1049,7 +1049,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setIsMoreOpen(false);
                       if (onClose) onClose();
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
                   >
                     <Settings size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('accountSettings') || 'Configurações'}</span>
@@ -1060,7 +1060,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       setShowSupportModal(true);
                       setIsMoreOpen(false);
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-[10px] font-semibold text-foreground hover:text-foreground transition-all text-left group"
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all text-left group"
                   >
                     <HelpCircle size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('support') || 'Suporte'}</span>
@@ -1073,7 +1073,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-[10px] font-semibold transition-all text-left group shadow-lg shadow-md"
+                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-sm font-semibold transition-all text-left group shadow-lg shadow-md"
                     >
                       <LogOut size={15} className="text-black group-hover:translate-x-0.5 transition-transform shrink-0" />
                       <span>{t('logOut') || 'Sair'}</span>
@@ -1088,10 +1088,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       <Avatar src={profile?.avatar_url} className="w-full h-full" />
                     </div>
                     <div className="min-w-0 flex-1 text-left">
-                      <p className="text-[11px] font-semibold text-foreground truncate leading-tight">
+                      <p className="text-sm font-semibold text-foreground truncate leading-tight">
                         {profile?.display_name || authProfile?.username || profile?.username || 'User'}
                       </p>
-                      <p className="text-[9px] font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
+                      <p className="text-xs font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
                         @{authProfile?.username || profile?.username || 'user'}
                       </p>
                     </div>
@@ -1128,7 +1128,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   </div>
                   <div>
                     <h2 className="text-sm font-semibold text-foreground mb-0.5">{t('myReservations')}</h2>
-                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
+                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
                   </div>
                 </div>
                 <button 
@@ -1143,7 +1143,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 {loadingBookings ? (
                   <div className="flex flex-col items-center justify-center py-16">
                     <Loader2 className="animate-spin text-accent mb-4" size={28} />
-                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">Carregando reservas...</p>
+                    <p className="text-sm text-muted-foreground font-semibold opacity-85">Carregando reservas...</p>
                   </div>
                 ) : userBookings.length === 0 ? (
                   <div className="text-center py-16">
@@ -1151,13 +1151,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       <Calendar size={28} className="text-accent" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground mb-2">{t('noReservations')}</h3>
-                    <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
+                    <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
                       Você ainda não tem nenhuma reserva marcada. Explore nossos especialistas para começar.
                     </p>
                     <Link 
                       to="/specialists"
                       onClick={() => setShowReservationsModal(false)}
-                      className="inline-block mt-8 px-6 py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all"
+                      className="inline-block mt-8 px-6 py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
                     >
                       {t('findSpecialists')}
                     </Link>
@@ -1176,12 +1176,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                               <Avatar src={booking.business?.logo_url} className="w-full h-full" />
                             </div>
                             <div className="min-w-0">
-                              <h4 className="text-[12px] font-semibold text-foreground group-hover:text-accent transition-colors truncate">{booking.business?.business_name}</h4>
-                              <p className="text-[11px] text-muted-foreground font-semibold truncate mt-0.5">{booking.service?.title}</p>
+                              <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">{booking.business?.business_name}</h4>
+                              <p className="text-sm text-muted-foreground font-semibold truncate mt-0.5">{booking.service?.title}</p>
                             </div>
                           </div>
                           <div className={cn(
-                            "text-[8px] px-2.5 py-1 rounded-sm font-semibold border shrink-0",
+                            "text-xs px-2.5 py-1 rounded-sm font-semibold border shrink-0",
                             booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
                             booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
                             booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
@@ -1191,7 +1191,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 text-[10px] font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
+                        <div className="flex items-center gap-4 text-sm font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
                           <div className="flex items-center gap-2">
                             <Calendar size={13} className="text-accent" />
                             <span>{booking.booking_date}</span>
@@ -1207,7 +1207,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             <Link 
                               to={`/specialists/${booking.business?.id}`}
                               onClick={() => setShowReservationsModal(false)}
-                              className="flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
+                              className="flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold transition-colors text-foreground"
                             >
                               <ExternalLink size={12} />
                               {t('viewBusiness')}
@@ -1217,7 +1217,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                               <Link 
                                 to={`/messages?type=user&id=${booking.business?.owner_id}`}
                                 onClick={() => setShowReservationsModal(false)}
-                                className="flex items-center justify-center gap-2 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-[10px] font-semibold transition-all"
+                                className="flex items-center justify-center gap-2 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
                               >
                                 <MessageCircle size={12} />
                                 {t('messageBusiness')}
@@ -1225,7 +1225,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             ) : booking.status === 'pending' ? (
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
-                                className="flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
+                                className="flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
                               >
                                 <CancelIcon size={12} />
                                 {t('cancelBooking')}
@@ -1235,13 +1235,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
                           {booking.status === 'rejected' && (
                             <div className="space-y-2 pt-2 border-t border-border">
-                              <div className="flex items-start gap-2.5 text-[9px] text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
+                              <div className="flex items-start gap-2.5 text-xs text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5" />
                                 <span>O especialista está indisponível. <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">Ver outros especialistas</Link></span>
                               </div>
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
-                                className="w-full flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-colors"
+                                className="w-full flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
                               >
                                 <CancelIcon size={12} />
                                 Eliminar Reserva
@@ -1259,7 +1259,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <Link 
                   to="/reservations"
                   onClick={() => setShowReservationsModal(false)}
-                  className="text-[10px] font-semibold text-accent hover:text-accent/80 flex items-center gap-1.5 transition-colors"
+                  className="text-sm font-semibold text-accent hover:text-accent/80 flex items-center gap-1.5 transition-colors"
                 >
                   {t('viewFullHistory')}
                   <ArrowRight size={12} />
@@ -1309,7 +1309,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     </h2>
                     <div className="flex items-center gap-3">
                       <span className={cn(
-                        "text-[8px] px-2.5 py-1 rounded-sm font-semibold border",
+                        "text-xs px-2.5 py-1 rounded-sm font-semibold border",
                         selectedBookingForDetail.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
                         selectedBookingForDetail.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
                         selectedBookingForDetail.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
@@ -1317,7 +1317,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         {selectedBookingForDetail.status === 'approved' ? t('confirmed') : 
                          selectedBookingForDetail.status === 'rejected' ? t('rejected') : t('pending')}
                       </span>
-                      <span className="text-[10px] text-muted-foreground font-semibold opacity-75">
+                      <span className="text-sm text-muted-foreground font-semibold opacity-75">
                         ID: #{selectedBookingForDetail.id.slice(0, 8).toUpperCase()}
                       </span>
                     </div>
@@ -1328,16 +1328,16 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <div className="bg-surface-2/30 border border-border rounded-sm p-6 relative overflow-hidden">
                   <div className="flex items-center gap-3 mb-4">
                     <div className="w-1 h-3.5 bg-accent rounded-sm" />
-                    <h4 className="text-[10px] font-semibold text-muted-foreground">Serviço Agendado</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">Serviço Agendado</h4>
                   </div>
                   <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                     <p className="text-md font-semibold text-foreground">{selectedBookingForDetail.service?.title}</p>
                     <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                         <Calendar size={14} className="text-accent" />
                         <span>{selectedBookingForDetail.booking_date}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                         <Clock size={14} className="text-accent" />
                         <span>{selectedBookingForDetail.booking_time}</span>
                       </div>
@@ -1350,7 +1350,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <Link 
                     to={`/specialists/${selectedBookingForDetail.business?.id}`}
                     onClick={() => setSelectedBookingForDetail(null)}
-                    className="flex items-center justify-center gap-3 py-4 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold text-foreground transition-all active:scale-95"
+                    className="flex items-center justify-center gap-3 py-4 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground transition-all active:scale-95"
                   >
                     <ExternalLink size={16} />
                     {t('viewBusiness')}
@@ -1360,7 +1360,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <Link 
                       to={`/messages?type=user&id=${selectedBookingForDetail.business?.owner_id}`}
                       onClick={() => setSelectedBookingForDetail(null)}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-[10px] font-semibold transition-all shadow-lg shadow-md"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all shadow-lg shadow-md"
                     >
                       <MessageCircle size={16} />
                       {t('messageBusiness')}
@@ -1371,7 +1371,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         handleCancelBooking(selectedBookingForDetail.id);
                         setSelectedBookingForDetail(null);
                       }}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-all active:scale-95"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-all active:scale-95"
                     >
                       <CancelIcon size={16} />
                       {t('cancelBooking')}
@@ -1382,7 +1382,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         handleCancelBooking(selectedBookingForDetail.id);
                         setSelectedBookingForDetail(null);
                       }}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-[10px] font-semibold transition-all active:scale-95"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-all active:scale-95"
                     >
                       <CancelIcon size={16} />
                       Eliminar Registro
@@ -1394,14 +1394,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
                     <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <p className="text-[10px] font-semibold text-accent">Informação Importante</p>
-                      <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed">
+                      <p className="text-sm font-semibold text-accent">Informação Importante</p>
+                      <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
                         O especialista não pôde confirmar este agendamento para o horário solicitado. Por favor, tente escolher outro especialista ou entre em contato direto se houver de dúvidas.
                       </p>
                       <Link 
                         to="/specialists" 
                         onClick={() => setSelectedBookingForDetail(null)}
-                        className="inline-block text-accent hover:text-foreground font-semibold text-[9px] hover:underline mt-2"
+                        className="inline-block text-accent hover:text-foreground font-semibold text-xs hover:underline mt-2"
                       >
                         Descobrir outros especialistas
                       </Link>
@@ -1437,7 +1437,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   </div>
                   <div>
                     <h2 className="text-sm font-semibold text-foreground mb-0.5">{t('support')}</h2>
-                    <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('supportDesc')}</p>
+                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('supportDesc')}</p>
                   </div>
                 </div>
                 <button 
@@ -1450,7 +1450,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
               <div className="p-6 space-y-4 overflow-y-auto max-h-[70vh] custom-scrollbar bg-background text-foreground">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('fullName')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground ml-1">{t('fullName')}</label>
                   <input 
                     type="text"
                     value={supportFullName}
@@ -1461,7 +1461,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessNameField')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground ml-1">{t('businessNameField')}</label>
                   <input 
                     type="text"
                     value={supportBusinessName}
@@ -1472,7 +1472,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportEmail')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground ml-1">{t('supportEmail')}</label>
                   <input 
                     type="email"
                     value={supportEmail}
@@ -1483,7 +1483,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportWhatsApp')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground ml-1">{t('supportWhatsApp')}</label>
                   <input 
                     type="text"
                     value={supportWhatsApp}
@@ -1494,7 +1494,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('supportMessage')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground ml-1">{t('supportMessage')}</label>
                   <textarea 
                     value={supportMessage}
                     onChange={(e) => setSupportMessage(e.target.value)}
@@ -1506,7 +1506,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <button 
                   onClick={handleSendSupport}
                   disabled={sendingSupport || !supportMessage || !supportEmail || !supportFullName}
-                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-[10px] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 shadow-lg shadow-md mt-6"
+                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 shadow-lg shadow-md mt-6"
                 >
                   {sendingSupport ? <Loader2 className="w-4 h-4 animate-spin text-foreground" /> : <Send size={12} />}
                   {t('sendSupport')}

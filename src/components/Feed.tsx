@@ -453,7 +453,7 @@ export function Feed() {
                 <Rss size={16} className="text-accent animate-pulse" />
                 <h3 className="text-xs font-semibold text-foreground">Notícias de Última Hora</h3>
               </div>
-              <Link to="/blog" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
+              <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todas <ChevronRight size={10} />
               </Link>
             </div>
@@ -465,7 +465,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarNews.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Nenhuma notícia disponível</p>
+              <p className="text-sm text-muted-foreground font-semibold">Nenhuma notícia disponível</p>
             ) : (
               <div className="space-y-4">
                 {sidebarNews.map((news) => (
@@ -483,14 +483,14 @@ export function Feed() {
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className={cn(
-                            "text-[8px] font-semibold px-1.5 py-0.5 rounded-sm",
+                            "text-xs font-semibold px-1.5 py-0.5 rounded-sm",
                             news.urgency === 'alta' ? "bg-accent/20 text-accent" : "bg-surface-2 text-muted-foreground"
                           )}>
                             {news.urgency === 'alta' ? 'Urgente' : 'Notícia'}
                           </span>
-                          <span className="text-[8px] font-semibold text-muted-foreground">{news.category}</span>
+                          <span className="text-xs font-semibold text-muted-foreground">{news.category}</span>
                         </div>
-                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{news.title}</h4>
+                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{news.title}</h4>
                       </div>
                     </div>
                   </div>
@@ -506,7 +506,7 @@ export function Feed() {
                 <Briefcase size={16} className="text-accent" />
                 <h3 className="text-xs font-semibold text-foreground">Empregos Recentes</h3>
               </div>
-              <Link to="/jobs" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
+              <Link to="/jobs" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -518,7 +518,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarJobs.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem vagas recentes</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem vagas recentes</p>
             ) : (
               <div className="space-y-3">
                 {sidebarJobs.map((job) => (
@@ -528,16 +528,16 @@ export function Feed() {
                     className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between"
                   >
                     <div>
-                      <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{job.title}</h4>
-                      <p className="text-[9px] text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
+                      <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{job.title}</h4>
+                      <p className="text-xs text-muted-foreground font-bold mt-0.5 flex items-center gap-1">
                         <MapPin size={10} /> {job.location || job.country}
                       </p>
                     </div>
-                    <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-[9px] text-muted-foreground">
+                    <div className="mt-2.5 pt-2 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
                       <span className="font-bold truncate max-w-[120px]">
                         Por {job.author?.full_name || 'Recrutador'}
                       </span>
-                      <span className="text-[8px] font-semibold bg-accent/10 text-accent px-1.5 py-0.5 rounded-sm group-hover:bg-accent group-hover:text-foreground transition-all">
+                      <span className="text-xs font-semibold bg-accent/10 text-accent px-1.5 py-0.5 rounded-sm group-hover:bg-accent group-hover:text-foreground transition-all">
                         Candidatar
                       </span>
                     </div>
@@ -554,7 +554,7 @@ export function Feed() {
                 <Home size={16} className="text-accent" />
                 <h3 className="text-xs font-semibold text-foreground">Alojamentos Recomendados</h3>
               </div>
-              <Link to="/accommodations" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
+              <Link to="/accommodations" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -566,7 +566,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarAccommodations.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem alojamentos disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem alojamentos disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarAccommodations.map((acc) => (
@@ -582,14 +582,14 @@ export function Feed() {
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div>
-                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</h4>
-                        <p className="text-[9px] text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
+                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1 group-hover:text-accent transition-colors">{acc.title}</h4>
+                        <p className="text-xs text-muted-foreground font-bold flex items-center gap-1 mt-0.5">
                           <MapPin size={10} /> {acc.location_city}, {acc.location_country}
                         </p>
                       </div>
-                      <div className="flex items-center justify-between mt-1 text-[10px] font-semibold text-accent">
+                      <div className="flex items-center justify-between mt-1 text-sm font-semibold text-accent">
                         <span>{acc.price} {acc.currency || 'EUR'}</span>
-                        <span className="text-[8px] font-bold text-muted-foreground bg-surface-2 px-1.5 py-0.5 rounded-sm">
+                        <span className="text-xs font-bold text-muted-foreground bg-surface-2 px-1.5 py-0.5 rounded-sm">
                           {acc.property_type}
                         </span>
                       </div>
@@ -607,7 +607,7 @@ export function Feed() {
                 <Globe size={16} className="text-accent" />
                 <h3 className="text-xs font-semibold text-foreground">Artigos do Blog</h3>
               </div>
-              <Link to="/blog" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
+              <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -619,7 +619,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarArticles.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem artigos disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem artigos disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarArticles.map((article) => (
@@ -636,10 +636,10 @@ export function Feed() {
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
                       <div>
                         <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-[8px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">{article.category}</span>
-                          <span className="text-[8px] font-semibold text-muted-foreground">{article.read_time} min</span>
+                          <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">{article.category}</span>
+                          <span className="text-xs font-semibold text-muted-foreground">{article.read_time} min</span>
                         </div>
-                        <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{article.title}</h4>
+                        <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 group-hover:text-accent transition-colors">{article.title}</h4>
                       </div>
                     </div>
                   </div>
@@ -655,7 +655,7 @@ export function Feed() {
                 <Star className="text-accent fill-accent" size={16} />
                 <h3 className="text-xs font-semibold text-foreground">Especialistas Recomendados</h3>
               </div>
-              <Link to="/specialists" className="text-[10px] font-semibold text-accent hover:underline flex items-center gap-0.5">
+              <Link to="/specialists" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
               </Link>
             </div>
@@ -667,7 +667,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarSpecialists.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground font-semibold">Sem especialistas disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">Sem especialistas disponíveis</p>
             ) : (
               <div className="space-y-3">
                 {sidebarSpecialists.map((spec) => (
@@ -681,11 +681,11 @@ export function Feed() {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-[11px] font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5 group-hover:text-accent transition-colors">
+                        <h4 className="text-sm font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5 group-hover:text-accent transition-colors">
                           {spec.business_name || spec.name}
                           {spec.is_verified && <CheckCircle2 size={10} className="text-accent fill-current" />}
                         </h4>
-                        <p className="text-[9px] text-muted-foreground truncate font-bold mt-0.5">
+                        <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
                           {spec.categories?.[0] ? translateValue(spec.categories[0]) : 'Especialista'}
                         </p>
                       </div>

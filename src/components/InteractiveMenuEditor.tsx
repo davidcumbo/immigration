@@ -89,7 +89,7 @@ function HelpTooltip({ content }: { content: string }) {
                     e.stopPropagation();
                     setShow(false);
                   }}
-                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all shadow-lg"
+                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg"
                 >
                   {t('done')}
                 </button>
@@ -346,7 +346,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
             </div>
             <div>
               <h2 className="text-2xl font-semibold text-foreground">{t('menuConfigurator')}</h2>
-              <p className="text-[10px] text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-3 hover:bg-surface-2 rounded-sm transition-all text-muted-foreground hover:text-foreground">
@@ -366,7 +366,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                "flex items-center gap-2 py-5 text-[10px] font-semibold border-b-2 transition-all whitespace-nowrap",
+                "flex items-center gap-2 py-5 text-sm font-semibold border-b-2 transition-all whitespace-nowrap",
                 activeTab === tab.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
@@ -382,7 +382,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                  <div className="space-y-6">
-                    <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                    <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                       <div className="w-1.5 h-1.5 bg-accent rounded-full" />
                       {t('profileColorPalette')}
                       <HelpTooltip content={examples.paleta} />
@@ -404,31 +404,31 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
 
                  <div className="space-y-8">
                     <div className="space-y-4">
-                      <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                      <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                         {t('menuIdentity')}
                         <HelpTooltip content={examples.identidade} />
                       </label>
                       <div className="p-6 bg-surface-2 border border-border rounded-sm text-center">
                          <span className="text-lg font-semibold opacity-40 text-foreground">{t('ourServiceMenu')}</span>
-                         <p className="text-[10px] text-accent/60 font-semibold mt-2">{t('exclusiveTitle')}</p>
+                         <p className="text-sm text-accent/60 font-semibold mt-2">{t('exclusiveTitle')}</p>
                       </div>
                     </div>
                     <div className="p-6 bg-surface-2 border border-border rounded-sm text-left">
-                       <h4 className="text-[10px] font-semibold text-accent">{t('strategicHelp')}</h4>
+                       <h4 className="text-sm font-semibold text-accent">{t('strategicHelp')}</h4>
                        <p className="text-xs text-muted-foreground font-semibold mt-2">{t('priceConfigHelp')}</p>
                     </div>
                  </div>
                </div>
 
                <div className="space-y-4">
-                <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                   {t('mainDescription')}
                   <HelpTooltip content={examples.descricao_geral} />
                 </label>
                 <textarea 
                   value={data.description}
                   onChange={e => setData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-[10px] font-semibold text-foreground"
+                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-sm font-semibold text-foreground"
                   placeholder={t('mainDescriptionPlaceholder')}
                 />
               </div>
@@ -441,7 +441,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                 <div key={service.id} className="bg-surface border border-border rounded-md overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
                   <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
-                    <div className="text-[10px] font-semibold text-foreground opacity-50">#{index + 1}</div>
+                    <div className="text-sm font-semibold text-foreground opacity-50">#{index + 1}</div>
                     <Briefcase size={14} className="text-blue-500 opacity-60" />
                   </div>
                   
@@ -449,7 +449,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                   <div className="flex-1 p-4 space-y-4">
                     {/* Card Header */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
                         <span>{t('postedByExpert')}</span>
                         <span>•</span>
                         <span>{service.urgencyLevel === 'standard' ? t('normalFlow') : t('highPriority')}</span>
@@ -487,7 +487,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                     {/* Card Meta Inputs */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-y border-border py-4">
                       <div className="space-y-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                           {t('urgency')}
                           <HelpTooltip content={examples.urgencia} />
                         </label>
@@ -502,7 +502,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                           {t('currency')}
                           <HelpTooltip content={examples.moeda} />
                         </label>
@@ -515,7 +515,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
                           {t('price')}
                           <HelpTooltip content={examples.preco} />
                         </label>
@@ -600,7 +600,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                               {editingDetail.field === 'includes' && (
                                 <div className="space-y-4">
                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('serviceIncludes')}</h4>
+                                     <h4 className="text-sm font-semibold text-blue-500">{t('serviceIncludes')}</h4>
                                      <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
@@ -617,7 +617,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.includes.map((item, ii) => (
-                                       <div key={ii} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
+                                       <div key={ii} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
                                          {item}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'includes', service.includes.filter((_, idx) => idx !== ii))} />
                                        </div>
@@ -629,7 +629,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                               {editingDetail.field === 'steps' && (
                                 <div className="space-y-4">
                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('manageProcessSteps')}</h4>
+                                     <h4 className="text-sm font-semibold text-blue-500">{t('manageProcessSteps')}</h4>
                                      <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
@@ -646,12 +646,12 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.steps.map((step, si) => (
-                                       <div key={si} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
+                                       <div key={si} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
                                          {si + 1}. {step}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'steps', service.steps.filter((_, idx) => idx !== si))} />
                                        </div>
                                      ))}
-                                     {service.steps.length === 0 && <span className="text-[10px] text-muted-foreground">{t('noneAddedPressEnter')}</span>}
+                                     {service.steps.length === 0 && <span className="text-sm text-muted-foreground">{t('noneAddedPressEnter')}</span>}
                                   </div>
                                 </div>
                               )}
@@ -659,7 +659,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                               {editingDetail.field === 'time' && (
                                 <div className="space-y-4">
                                    <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-semibold text-blue-500">{t('deadline')}</h4>
+                                     <h4 className="text-sm font-semibold text-blue-500">{t('deadline')}</h4>
                                      <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <input 
@@ -668,14 +668,14 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                      className="w-full bg-[#151516] border border-border rounded px-4 py-3 text-xs font-bold text-foreground"
                                      placeholder={t('deadlineExample')}
                                   />
-                                  <p className="text-[9px] text-muted-foreground">{t('deadlineExpectationDesc')}</p>
+                                  <p className="text-xs text-muted-foreground">{t('deadlineExpectationDesc')}</p>
                                 </div>
                               )}
 
                               {editingDetail.field === 'requirements' && (
                                 <div className="space-y-4">
                                    <div className="flex items-center justify-between">
-                                     <h4 className="text-[10px] font-semibold text-amber-500">{t('requirements')}</h4>
+                                     <h4 className="text-sm font-semibold text-amber-500">{t('requirements')}</h4>
                                      <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
                                   </div>
                                   <div className="flex gap-2">
@@ -692,7 +692,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                      {service.requirements.map((req, ri) => (
-                                       <div key={ri} className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/30 px-3 py-1.5 rounded-lg text-[10px] font-semibold">
+                                       <div key={ri} className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
                                          {req}
                                          <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'requirements', service.requirements.filter((_, idx) => idx !== ri))} />
                                        </div>
@@ -722,16 +722,16 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               <div className="p-6 bg-accent/10 border border-accent/20 rounded-sm mb-8">
                 <div className="flex items-center gap-3 mb-2">
                   <ShieldCheck className="text-accent" size={20} />
-                  <h3 className="text-[10px] font-semibold text-accent">{t('immutableStructuralPackages')}</h3>
+                  <h3 className="text-sm font-semibold text-accent">{t('immutableStructuralPackages')}</h3>
                 </div>
-                <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed">{t('packageQualityHelp')}</p>
+                <p className="text-sm text-muted-foreground font-semibold leading-relaxed">{t('packageQualityHelp')}</p>
               </div>
 
               {data.packages.map((pkg, index) => (
                 <div key={pkg.id} className="bg-surface border border-border rounded-sm overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
                   <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
-                    <div className="text-[10px] font-semibold text-muted-foreground opacity-50">#{index + 1}</div>
+                    <div className="text-sm font-semibold text-muted-foreground opacity-50">#{index + 1}</div>
                     <Package size={14} className="text-accent opacity-60" />
                   </div>
                   
@@ -739,7 +739,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                   <div className="flex-1 p-6 space-y-4">
                     {/* Card Header */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                         <span>{t('officialImmigrationPlan')}</span>
                         <span>•</span>
                         <span>{pkg.type.toUpperCase()}</span>
@@ -749,28 +749,28 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                     <div className="space-y-1">
                       <div className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2">
                         {pkg.name}
-                        <span className="text-[9px] font-semibold px-2 py-0.5 bg-accent/10 text-accent rounded-sm border border-accent/20">{t('active')}</span>
+                        <span className="text-xs font-semibold px-2 py-0.5 bg-accent/10 text-accent rounded-sm border border-accent/20">{t('active')}</span>
                       </div>
-                      <p className="text-[10px] text-muted-foreground font-semibold">"{pkg.description}" • {t('focus')}: {pkg.focus}</p>
+                      <p className="text-sm text-muted-foreground font-semibold">"{pkg.description}" • {t('focus')}: {pkg.focus}</p>
                     </div>
 
                     {/* Card Meta Inputs */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-y border-border py-6">
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                           {t('configureCurrency')}
                           <HelpTooltip content={examples.moeda} />
                         </label>
                         <select 
                           value={pkg.currency || 'USD'}
                           onChange={e => handlePackageChange(pkg.id, 'currency', e.target.value)}
-                          className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
+                          className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-sm font-semibold outline-none focus:border-accent/50"
                         >
                           {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
                         </select>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                           {t('adjustPriceFees')}
                           <HelpTooltip content={examples.preco} />
                         </label>
@@ -779,22 +779,22 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             type="number"
                             value={pkg.price}
                             onChange={e => handlePackageChange(pkg.id, 'price', parseInt(e.target.value) || 0)}
-                            className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
+                            className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-sm font-semibold outline-none focus:border-accent/50"
                           />
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-accent/40">{t('finalPrice')}</div>
+                          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-accent/40">{t('finalPrice')}</div>
                         </div>
                       </div>
                     </div>
 
                     {/* Benefits Section (Read Only) */}
                     <div className="space-y-3">
-                      <label className="text-[10px] font-semibold text-muted-foreground flex items-center gap-2">
+                      <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
                         {t('packageContent')} ({pkg.benefits.length} {t('itemsIncluded')})
                         <Info size={12} className="text-accent/50" />
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-6 bg-surface-2 rounded-sm border border-border">
                         {pkg.benefits.map((benefit, bi) => (
-                          <div key={bi} className="flex items-start gap-2 text-[10px] text-muted-foreground font-semibold">
+                          <div key={bi} className="flex items-start gap-2 text-sm text-muted-foreground font-semibold">
                             <div className="w-1 h-1 bg-accent/40 rounded-full mt-1.5 flex-shrink-0" />
                             {benefit}
                           </div>
@@ -811,9 +811,9 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
-                     <h3 className="text-[10px] font-semibold text-accent">{t('processTimeline')}</h3>
+                     <h3 className="text-sm font-semibold text-accent">{t('processTimeline')}</h3>
                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-muted-foreground">{t('showTimelineHelp')}</span>
+                        <span className="text-sm font-semibold text-muted-foreground">{t('showTimelineHelp')}</span>
                         <button
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, showTimeline: !prev.immigrationFeatures.showTimeline } }))}
                           className={cn(
@@ -826,9 +826,9 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                      </div>
                   </div>
                   <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
-                     <h3 className="text-[10px] font-semibold text-accent">{t('documentaryHelp')}</h3>
+                     <h3 className="text-sm font-semibold text-accent">{t('documentaryHelp')}</h3>
                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-muted-foreground">{t('showDocumentHelp')}</span>
+                        <span className="text-sm font-semibold text-muted-foreground">{t('showDocumentHelp')}</span>
                         <button
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, requiredDocumentsHelper: !prev.immigrationFeatures.requiredDocumentsHelper } }))}
                           className={cn(
@@ -849,7 +849,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                    </h3>
                    <div className="flex gap-4">
                      <input 
-                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-[10px] text-foreground"
+                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-sm text-foreground"
                        placeholder={t('generalChecklistPlaceholder')}
                        onKeyDown={(e: any) => {
                          if (e.key === 'Enter' && e.target.value) {
@@ -866,7 +866,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             input.value = '';
                           }
                         }}
-                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold shadow-lg active:scale-95 transition-all text-[10px]"
+                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold shadow-lg active:scale-95 transition-all text-sm"
                      >
                       <Plus size={20} />
                      </button>
@@ -876,7 +876,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                        <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all shadow-sm">
                           <div className="flex items-center gap-4">
                              <CheckCircle size={18} className="text-accent" />
-                             <span className="font-semibold text-[10px] text-foreground">{item}</span>
+                             <span className="font-semibold text-sm text-foreground">{item}</span>
                           </div>
                           <button onClick={() => setData(prev => ({ ...prev, checklist: prev.checklist.filter((_, idx) => idx !== i) }))} className="text-muted-foreground hover:text-accent transition-colors">
                             <Trash2 size={18} />
@@ -892,7 +892,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         {t('officialPortalsEmbassies')}
                         <HelpTooltip content={examples.links_externos} />
                      </h3>
-                     <button onClick={addEmbassyLink} className="flex items-center gap-2 px-6 py-2.5 bg-accent/10 text-accent rounded-sm text-[10px] font-semibold hover:bg-accent hover:text-foreground transition-all border border-accent/20">
+                     <button onClick={addEmbassyLink} className="flex items-center gap-2 px-6 py-2.5 bg-accent/10 text-accent rounded-sm text-sm font-semibold hover:bg-accent hover:text-foreground transition-all border border-accent/20">
                         <Plus size={16} /> {t('addLink')}
                      </button>
                   </div>
@@ -906,7 +906,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                links[i].label = e.target.value;
                                setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
                             }}
-                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-foreground focus:border-accent/30 outline-none"
+                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm font-semibold text-foreground focus:border-accent/30 outline-none"
                             placeholder={t('linkNamePlaceholder')}
                           />
                           <input 
@@ -916,10 +916,10 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                links[i].url = e.target.value;
                                setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
                             }}
-                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-muted-foreground focus:text-foreground transition-all outline-none"
+                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm font-semibold text-muted-foreground focus:text-foreground transition-all outline-none"
                             placeholder="https://..."
                           />
-                          <button onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: prev.immigrationFeatures.embassyLinks.filter((_, idx) => idx !== i) } }))} className="text-[10px] font-semibold text-accent/60 hover:text-accent">{t('delete')}</button>
+                          <button onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: prev.immigrationFeatures.embassyLinks.filter((_, idx) => idx !== i) } }))} className="text-sm font-semibold text-accent/60 hover:text-accent">{t('delete')}</button>
                        </div>
                      ))}
                   </div>
@@ -932,14 +932,14 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         <div className="p-8 border-t border-border flex gap-6 bg-surface">
           <button 
             onClick={onClose}
-            className="flex-1 py-5 text-[10px] font-semibold text-muted-foreground hover:bg-surface-2 rounded-sm transition-all border border-transparent hover:border-border"
+            className="flex-1 py-5 text-sm font-semibold text-muted-foreground hover:bg-surface-2 rounded-sm transition-all border border-transparent hover:border-border"
           >
             {t('exitWithoutSaving')}
           </button>
           <button 
             onClick={() => onSave(data)}
             disabled={isSaving}
-            className="flex-[2] py-5 bg-milk text-slate-900 text-[10px] font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95"
+            className="flex-[2] py-5 bg-milk text-slate-900 text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95"
           >
             {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
             {t('publishServiceMenu')}

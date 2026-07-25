@@ -171,7 +171,7 @@ export function AccessibilityPage() {
         <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-sm transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
@@ -188,14 +188,14 @@ export function AccessibilityPage() {
         {/* Hero Banner */}
         <div className="bg-surface border border-border rounded-sm p-6 sm:p-8 shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-[9px] font-semibold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Accessibility size={13} />
               <span>{isPt ? 'Inclusão Digital' : isFr ? 'Inclusion Numérique' : 'Digital Inclusion'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Acessibilidade Universal' : isFr ? 'Accessibilité Universelle' : 'Universal Accessibility'}
             </h1>
-            <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-relaxed">
+            <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
                 ? 'Compromisso com o acesso sem barreiras para todos os utilizadores no IMMIGRATION7. Atualizado em 23 de Julho de 2026.'
                 : isFr 
@@ -223,7 +223,7 @@ export function AccessibilityPage() {
           
           {/* Table of Contents */}
           <div className="lg:col-span-1 space-y-2 sticky top-6 self-start hidden lg:block">
-            <h3 className="text-[10px] font-semibold text-accent mb-3 px-1">
+            <h3 className="text-sm font-semibold text-accent mb-3 px-1">
               {isPt ? 'Índice de Secções' : isFr ? 'Sommaire' : 'Table of Contents'}
             </h3>
             <nav className="space-y-1">
@@ -232,7 +232,7 @@ export function AccessibilityPage() {
                   key={sec.id}
                   href={`#${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`block px-3 py-2 rounded-sm text-[10px] font-semibold transition-all line-clamp-1 border ${
+                  className={`block px-3 py-2 rounded-sm text-sm font-semibold transition-all line-clamp-1 border ${
                     activeSection === sec.id 
                       ? 'bg-accent border-accent text-accent-foreground' 
                       : 'bg-surface border-border text-muted-foreground hover:text-foreground hover:bg-surface-2'
@@ -274,7 +274,7 @@ export function AccessibilityPage() {
         </div>
 
         {/* Footer Navigation & Legal Links */}
-        <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-semibold text-muted-foreground">
+        <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <div>
             © {new Date().getFullYear()} IMMIGRATION7, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>

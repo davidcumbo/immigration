@@ -36,10 +36,10 @@ export function TurismoPage() {
               </div>
             )}
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('turismo')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 Turismo & Experiências Interativas
               </p>
             </div>
@@ -51,7 +51,7 @@ export function TurismoPage() {
               <div className="flex gap-1.5 bg-surface p-1.5 border border-border rounded-sm shrink-0 w-full md:w-[320px]">
                 <button
                   onClick={() => setActiveTab('journeys')}
-                  className={`flex-1 py-2 text-[10px] font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
+                  className={`flex-1 py-2 text-sm font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
                     activeTab === 'journeys'
                       ? 'bg-accent text-accent-foreground shadow-md'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
@@ -61,7 +61,7 @@ export function TurismoPage() {
                 </button>
                 <button
                   onClick={() => setActiveTab('stories')}
-                  className={`flex-1 py-2 text-[10px] font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
+                  className={`flex-1 py-2 text-sm font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
                     activeTab === 'stories'
                       ? 'bg-accent text-accent-foreground shadow-md'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
@@ -78,7 +78,7 @@ export function TurismoPage() {
                 onClick={async () => {
                   setIsPosting(true);
                 }}
-                className="px-6 py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
+                className="px-6 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
               >
                 <Plus size={18} /> Novo Post
               </button>

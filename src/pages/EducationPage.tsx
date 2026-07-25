@@ -110,10 +110,10 @@ export function EducationPage() {
               <GraduationCap size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('eduInstitutions')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('educationDesc')}
               </p>
             </div>
@@ -180,7 +180,7 @@ export function EducationPage() {
                 setSearchParams({ category: cat.id });
               }}
               className={cn(
-                "flex items-center gap-2 px-5 py-3 rounded-sm text-[10px] font-semibold transition-all whitespace-nowrap border shrink-0",
+                "flex items-center gap-2 px-5 py-3 rounded-sm text-sm font-semibold transition-all whitespace-nowrap border shrink-0",
                 selectedCategory === cat.id 
                   ? "bg-accent border-accent text-accent-foreground" 
                   : "bg-surface border-border text-muted-foreground hover:bg-surface-2"
@@ -204,7 +204,7 @@ export function EducationPage() {
           <div className="py-24 text-center bg-surface rounded-sm border border-dashed border-border">
             <GraduationCap className="mx-auto text-muted-foreground mb-6 opacity-40" size={64} />
             <h3 className="text-xl font-semibold text-foreground mb-2">{t('noInstitutionFound')}</h3>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryChangingFilters')}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryChangingFilters')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
@@ -218,19 +218,19 @@ export function EducationPage() {
               >
                 <div className="p-6 flex-1 flex flex-col">
                   <div className="flex items-center justify-between mb-4">
-                    <span className="bg-accent/10 text-accent text-[8px] font-semibold px-2 py-1 rounded-sm border border-accent/20">
+                    <span className="bg-accent/10 text-accent text-xs font-semibold px-2 py-1 rounded-sm border border-accent/20">
                       {eduCategories.find(c => c.id === inst.category)?.label}
                     </span>
-                    <span className="text-[10px] font-semibold text-muted-foreground">
+                    <span className="text-sm font-semibold text-muted-foreground">
                        {inst.price_level}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 text-accent text-[9px] font-semibold mb-3">
+                  <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-3">
                     <MapPin size={14} />
                     <span>{inst.city}, {inst.country}</span>
                   </div>
-                  <h3 className="text-[14px] font-semibold mb-4 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
+                  <h3 className="text-base font-semibold mb-4 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
                     {inst.name}
                   </h3>
                   <p className="text-muted-foreground text-xs font-semibold line-clamp-4 mb-6 leading-relaxed opacity-85">
@@ -240,7 +240,7 @@ export function EducationPage() {
                   <div className="mt-auto space-y-2">
                     <button 
                       onClick={() => setSelectedInstitution(inst)}
-                      className="w-full py-4 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-[10px] rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
+                      className="w-full py-4 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-sm rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
                     >
                       {t('viewDetails')}
                       <ArrowRight size={14} />
@@ -249,7 +249,7 @@ export function EducationPage() {
                       href={inst.official_link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-[10px] rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
+                      className="w-full py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-sm rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
                     >
                       {t('officialWebsite')}
                       <ExternalLink size={14} />
@@ -312,10 +312,10 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                {currentCategory && <currentCategory.icon size={24} className="text-accent" />}
             </div>
             <div>
-              <h2 className="text-[16px] font-semibold text-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 {institution.name}
               </h2>
-              <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold mt-1">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mt-1">
                 <MapPin size={12} className="text-accent" />
                 {institution.city}, {institution.country}
               </div>
@@ -333,26 +333,26 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
             <div className="lg:col-span-2 space-y-10">
               <section className="space-y-4">
-                <h4 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Building2 size={16} />
                   {t('aboutInstitution')}
                 </h4>
-                <p className="text-muted-foreground text-[11px] font-semibold leading-relaxed opacity-95">
+                <p className="text-muted-foreground text-sm font-semibold leading-relaxed opacity-95">
                   {institution.description}
                 </p>
                 <div className="flex flex-wrap gap-2">
                    {institution.founded && (
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-[9px] font-semibold text-muted-foreground">
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-muted-foreground">
                           {t('foundedIn')}: {institution.founded}
                       </div>
                    )}
                    {institution.ranking && (
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-accent/10 border border-accent/20 rounded-sm text-[9px] font-semibold text-accent">
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
                           {t('rankingLabel')}: {institution.ranking}
                       </div>
                    )}
                    {institution.curriculum && (
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-[9px] font-semibold text-muted-foreground">
+                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-muted-foreground">
                           {t('curriculumLabel')}: {institution.curriculum}
                       </div>
                    )}
@@ -360,7 +360,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
               </section>
 
               <section className="space-y-4">
-                <h4 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-accent flex items-center gap-2">
                    <Filter size={16} />
                    {t('admissionRequirements')}
                 </h4>
@@ -368,20 +368,20 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                   {institution.admission_requirements?.map((req, idx) => (
                     <div key={idx} className="flex items-center gap-3 p-4 rounded-sm bg-surface-2 border border-border">
                       <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-                      <span className="text-[9px] font-semibold text-foreground/90">{req}</span>
+                      <span className="text-xs font-semibold text-foreground/90">{req}</span>
                     </div>
                   ))}
                 </div>
               </section>
 
               <section className="space-y-4">
-                <h4 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Languages size={16} />
                   {t('instructionLanguages')}
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {institution.languages?.map((lang, idx) => (
-                    <span key={idx} className="px-3 py-1.5 rounded-sm bg-accent/10 border border-accent/20 text-[9px] font-semibold text-accent">
+                    <span key={idx} className="px-3 py-1.5 rounded-sm bg-accent/10 border border-accent/20 text-xs font-semibold text-accent">
                        {lang}
                     </span>
                   ))}
@@ -389,13 +389,13 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
               </section>
 
               <section className="space-y-4">
-                <h4 className="text-[10px] font-semibold text-accent flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Wrench size={16} />
                   {t('campusResources')}
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {institution.amenities.map((item, idx) => (
-                    <span key={idx} className="px-3 py-1.5 rounded-sm bg-surface-2 border border-border text-[9px] font-semibold text-muted-foreground">
+                    <span key={idx} className="px-3 py-1.5 rounded-sm bg-surface-2 border border-border text-xs font-semibold text-muted-foreground">
                        {item}
                     </span>
                   ))}
@@ -406,15 +406,15 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
             <div className="space-y-8">
               <div className="p-6 bg-surface-2 rounded-sm border border-border space-y-6 shadow-sm">
                 <div>
-                  <h5 className="text-[9px] font-semibold text-accent mb-3">{t('contactInfo')}</h5>
+                  <h5 className="text-xs font-semibold text-accent mb-3">{t('contactInfo')}</h5>
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center">
                         <Globe size={14} className="text-muted-foreground" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-muted-foreground font-semibold">Email</span>
-                        <span className="text-[10px] font-bold text-foreground break-all">{institution.contact_email}</span>
+                        <span className="text-xs text-muted-foreground font-semibold">Email</span>
+                        <span className="text-sm font-bold text-foreground break-all">{institution.contact_email}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -422,18 +422,18 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                         <Users size={14} className="text-muted-foreground" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-muted-foreground font-semibold">{t('phone')}</span>
-                        <span className="text-[10px] font-bold text-foreground">{institution.phone}</span>
+                        <span className="text-xs text-muted-foreground font-semibold">{t('phone')}</span>
+                        <span className="text-sm font-bold text-foreground">{institution.phone}</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <h5 className="text-[9px] font-semibold text-accent mb-3">{t('nextDates')}</h5>
+                  <h5 className="text-xs font-semibold text-accent mb-3">{t('nextDates')}</h5>
                   <div className="p-3 bg-surface rounded-sm border border-border flex items-center gap-3">
                     <Calendar size={16} className="text-accent" />
-                    <span className="text-[10px] text-foreground font-semibold">{institution.application_dates}</span>
+                    <span className="text-sm text-foreground font-semibold">{institution.application_dates}</span>
                   </div>
                 </div>
 
@@ -441,7 +441,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                   href={institution.official_link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-4 bg-accent hover:opacity-90 text-accent-foreground rounded-sm font-semibold text-[10px] transition-all flex items-center justify-center gap-2 focus:outline-none"
+                  className="w-full py-4 bg-accent hover:opacity-90 text-accent-foreground rounded-sm font-semibold text-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
                 >
                   {t('visitWebsite')}
                   <ExternalLink size={16} />
@@ -449,12 +449,12 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
               </div>
 
               <div className="p-6 bg-accent/5 rounded-sm border border-accent/10">
-                <p className="text-[10px] font-semibold text-muted-foreground leading-relaxed text-center">
+                <p className="text-sm font-semibold text-muted-foreground leading-relaxed text-center">
                    {t('needHelpApplication')}
                 </p>
                 <button 
                     onClick={onClose}
-                    className="w-full mt-4 py-4 bg-surface hover:bg-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all border border-border focus:outline-none"
+                    className="w-full mt-4 py-4 bg-surface hover:bg-surface-2 text-foreground text-sm font-semibold rounded-sm transition-all border border-border focus:outline-none"
                 >
                     {t('closeDetails')}
                 </button>

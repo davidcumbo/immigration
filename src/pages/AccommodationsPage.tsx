@@ -198,10 +198,10 @@ export function AccommodationsPage() {
               <Home size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('accommodations')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('findHomeDesc')}
               </p>
             </div>
@@ -209,7 +209,7 @@ export function AccommodationsPage() {
           {session && (
             <button 
               onClick={() => setShowCreateModal(true)}
-              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg"
+              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg"
             >
               <Plus size={18} />
               {t('postRoom')}
@@ -271,7 +271,7 @@ export function AccommodationsPage() {
               <Home size={40} />
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">{t('noAccommodationsFound')}</h3>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
@@ -295,7 +295,7 @@ export function AccommodationsPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent opacity-40" />
                   
                   <div className="absolute top-4 left-4">
-                    <span className="bg-accent text-accent-foreground text-[9px] font-semibold px-3 py-1.5 rounded-sm border border-accent/20">
+                    <span className="bg-accent text-accent-foreground text-xs font-semibold px-3 py-1.5 rounded-sm border border-accent/20">
                       {t(acc.property_type)}
                     </span>
                   </div>
@@ -324,7 +324,7 @@ export function AccommodationsPage() {
                     <div className="flex items-baseline gap-2">
                        <div className="bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-sm border border-border">
                         <span className="text-xl font-semibold text-foreground">{acc.currency} {acc.price}</span>
-                        <span className="text-foreground/70 text-[9px] font-semibold ml-1">/ {t('month')}</span>
+                        <span className="text-foreground/70 text-xs font-semibold ml-1">/ {t('month')}</span>
                        </div>
                     </div>
                   </div>
@@ -333,28 +333,28 @@ export function AccommodationsPage() {
                 {/* Content */}
                 <div className="p-6 flex-grow flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-accent text-[9px] font-semibold mb-3">
+                    <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-3">
                       <MapPin size={14} />
                       <span>{acc.location_city}, {acc.location_country}</span>
                     </div>
-                    <h3 className="text-[14px] font-semibold mb-5 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
+                    <h3 className="text-base font-semibold mb-5 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
                       {acc.title}
                     </h3>
                     
                     <div className="flex items-center justify-between mb-6 text-muted-foreground bg-surface-2 rounded-sm p-4 border border-border">
                       <div className="flex flex-col items-center gap-1.5">
                         <Bed size={18} className="text-accent" />
-                        <span className="text-[9px] font-semibold">{acc.rooms} {t('rooms')}</span>
+                        <span className="text-xs font-semibold">{acc.rooms} {t('rooms')}</span>
                       </div>
                       <div className="h-6 w-[1px] bg-border" />
                       <div className="flex flex-col items-center gap-1.5">
                         <Bath size={18} className="text-accent" />
-                        <span className="text-[9px] font-semibold">{acc.bathrooms} {t('bathrooms')}</span>
+                        <span className="text-xs font-semibold">{acc.bathrooms} {t('bathrooms')}</span>
                       </div>
                       <div className="h-6 w-[1px] bg-border" />
                       <div className="flex flex-col items-center gap-1.5">
                         <Building2 size={18} className="text-accent" />
-                        <span className="text-[9px] font-semibold">85m²</span>
+                        <span className="text-xs font-semibold">85m²</span>
                       </div>
                     </div>
                   </div>
@@ -365,12 +365,12 @@ export function AccommodationsPage() {
                         <Avatar src={acc.profiles?.avatar_url} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[10px] font-bold text-foreground/80 truncate">{acc.profiles?.full_name}</p>
-                        <p className="text-[7px] font-semibold text-muted-foreground opacity-80">Anunciante</p>
+                        <p className="text-sm font-bold text-foreground/80 truncate">{acc.profiles?.full_name}</p>
+                        <p className="text-xs font-semibold text-muted-foreground opacity-80">Anunciante</p>
                       </div>
                     </div>
                     <button 
-                      className="px-4 py-3 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-[9px] rounded-sm transition-all flex items-center gap-2 active:scale-95" 
+                      className="px-4 py-3 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-xs rounded-sm transition-all flex items-center gap-2 active:scale-95" 
                       onClick={() => setSelectedAccommodation(acc)}
                     >
                       {t('viewDetails')}
@@ -511,36 +511,36 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
         {/* Right Side: Details */}
         <div className="w-full md:w-2/5 p-8 overflow-y-auto custom-scrollbar flex flex-col bg-surface">
           <div className="flex-1">
-            <div className="flex items-center gap-2 text-accent text-[9px] font-semibold mb-4">
+            <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-4">
               <MapPin size={14} />
               <span>{accommodation.location_city}, {accommodation.location_country}</span>
             </div>
             
-            <h2 className="text-[18px] font-semibold mb-4 text-foreground leading-snug">{accommodation.title}</h2>
+            <h2 className="text-lg font-semibold mb-4 text-foreground leading-snug">{accommodation.title}</h2>
             
             <div className="flex items-baseline gap-2 mb-8">
               <span className="text-2xl font-semibold text-foreground">{accommodation.currency} {accommodation.price}</span>
-              <span className="text-muted-foreground text-[9px] font-semibold ml-1">/ {t('month')}</span>
+              <span className="text-muted-foreground text-xs font-semibold ml-1">/ {t('month')}</span>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mb-8">
               <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
                 <Bed className="text-accent mb-2" size={20} />
-                <span className="text-[9px] font-semibold text-muted-foreground">{accommodation.rooms} {t('rooms')}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{accommodation.rooms} {t('rooms')}</span>
               </div>
               <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
                 <Bath className="text-accent mb-2" size={20} />
-                <span className="text-[9px] font-semibold text-muted-foreground">{accommodation.bathrooms} {t('bathrooms')}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{accommodation.bathrooms} {t('bathrooms')}</span>
               </div>
               <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
                 <CheckCircle2 className={cn("mb-2", accommodation.expenses_included ? "text-accent" : "text-muted-foreground")} size={20} />
-                <span className="text-[9px] font-semibold text-muted-foreground">{t('expensesIncluded')}</span>
-                <span className="text-[8px] font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{t('expensesIncluded')}</span>
+                <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
               </div>
               <div className="p-4 bg-surface-2 rounded-sm border border-border flex flex-col items-center text-center">
                 <FileText className={cn("mb-2", accommodation.rental_contract ? "text-accent" : "text-muted-foreground")} size={20} />
-                <span className="text-[9px] font-semibold text-muted-foreground">{t('rentalContract')}</span>
-                <span className="text-[8px] font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{t('rentalContract')}</span>
+                <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>
               </div>
             </div>
 
@@ -548,30 +548,30 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
               <div className="mb-8 p-4 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <DollarSign className="text-accent" size={18} />
-                  <span className="text-[9px] font-semibold text-accent">{t('securityDeposit')}</span>
+                  <span className="text-xs font-semibold text-accent">{t('securityDeposit')}</span>
                 </div>
-                <span className="font-semibold text-[12px] text-foreground">{accommodation.currency} {accommodation.security_deposit}</span>
+                <span className="font-semibold text-sm text-foreground">{accommodation.currency} {accommodation.security_deposit}</span>
               </div>
             )}
 
             <div className="mb-8 border-t border-border pt-6">
-              <h4 className="text-[10px] font-semibold text-muted-foreground mb-4">{t('description')}</h4>
-              <p className="text-muted-foreground text-[11px] font-semibold tracking-wide leading-relaxed whitespace-pre-wrap">
+              <h4 className="text-sm font-semibold text-muted-foreground mb-4">{t('description')}</h4>
+              <p className="text-muted-foreground text-sm font-semibold tracking-wide leading-relaxed whitespace-pre-wrap">
                 {accommodation.description}
               </p>
             </div>
 
             <div className="mb-8 border-t border-border pt-6">
-              <h4 className="text-[10px] font-semibold text-muted-foreground mb-4">{t('amenities')}</h4>
+              <h4 className="text-sm font-semibold text-muted-foreground mb-4">{t('amenities')}</h4>
               <div className="flex flex-wrap gap-2">
                 {accommodation.amenities && accommodation.amenities.length > 0 ? (
                   accommodation.amenities.map((item, idx) => (
-                    <span key={idx} className="px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-[8px] font-semibold text-muted-foreground">
+                    <span key={idx} className="px-3 py-1.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-muted-foreground">
                       {item}
                     </span>
                   ))
                 ) : (
-                  <span className="text-[9px] font-semibold text-muted-foreground opacity-50">{t('noAmenities')}</span>
+                  <span className="text-xs font-semibold text-muted-foreground opacity-50">{t('noAmenities')}</span>
                 )}
               </div>
             </div>
@@ -585,8 +585,8 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
                   <Avatar src={accommodation.profiles?.avatar_url} className="w-full h-full" />
                 </div>
                 <div>
-                  <h5 className="text-[11px] font-semibold text-foreground">{accommodation.profiles?.full_name}</h5>
-                  <p className="text-[8px] text-muted-foreground font-semibold">{t('owner')}</p>
+                  <h5 className="text-sm font-semibold text-foreground">{accommodation.profiles?.full_name}</h5>
+                  <p className="text-xs text-muted-foreground font-semibold">{t('owner')}</p>
                 </div>
               </div>
             </div>
@@ -602,7 +602,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
                 >
                   <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-sm flex gap-3">
                     <AlertTriangle className="text-amber-500 shrink-0" size={16} />
-                    <p className="text-[9px] text-amber-500/80 leading-tight font-semibold">
+                    <p className="text-xs text-amber-500/80 leading-tight font-semibold">
                       {t('chatWarning')}
                     </p>
                   </div>
@@ -612,12 +612,12 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder={t('typeMessage')}
-                      className="w-full bg-surface border border-border rounded-sm py-4 px-4 text-[10px] font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent resize-none h-32 placeholder-muted-foreground"
+                      className="w-full bg-surface border border-border rounded-sm py-4 px-4 text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent resize-none h-32 placeholder-muted-foreground"
                     />
                     <button 
                       type="submit"
                       disabled={sending || !message.trim()}
-                      className="absolute bottom-4 right-4 p-2.5 bg-accent text-accent-foreground rounded-sm hover:opacity-90 disabled:opacity-50 transition-all font-semibold text-[10px]"
+                      className="absolute bottom-4 right-4 p-2.5 bg-accent text-accent-foreground rounded-sm hover:opacity-90 disabled:opacity-50 transition-all font-semibold text-sm"
                     >
                       {sending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
                     </button>
@@ -625,7 +625,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
                   <button 
                     type="button"
                     onClick={() => setShowChat(false)}
-                    className="w-full py-2 text-[9px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                    className="w-full py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {t('cancel')}
                   </button>
@@ -633,7 +633,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
               ) : (
                 <button 
                   onClick={() => setShowChat(true)}
-                  className="w-full py-3 bg-accent hover:opacity-90 text-accent-foreground rounded-sm font-semibold text-[10px] transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-accent hover:opacity-90 text-accent-foreground rounded-sm font-semibold text-sm transition-all flex items-center justify-center gap-2"
                 >
                   <MessageSquare size={18} />
                   {t('contactOwner')}
@@ -781,7 +781,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             </div>
             <div>
               <h2 className="text-base font-semibold tracking-tight text-foreground">{t('postAccommodation')}</h2>
-              <p className="text-[9px] text-slate-500 font-semibold">{t('accommodationFormDesc') || 'Preencha os detalhes do seu imóvel'}</p>
+              <p className="text-xs text-slate-500 font-semibold">{t('accommodationFormDesc') || 'Preencha os detalhes do seu imóvel'}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-foreground/10 rounded-md transition-colors text-slate-400">
@@ -792,13 +792,13 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar bg-surface-2">
           {/* Basic Info */}
           <div className="space-y-6">
-            <h3 className="text-[9px] font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
               <Info size={14} />
               {t('basicInfo')}
             </h3>
             <div className="grid grid-cols-1 gap-6">
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('jobTitle') /* Reuse job title or add new */ || 'Título do Anúncio'}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobTitle') /* Reuse job title or add new */ || 'Título do Anúncio'}</label>
                 <input 
                   required
                   type="text"
@@ -809,7 +809,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('description')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('description')}</label>
                 <textarea 
                   required
                   rows={4}
@@ -824,13 +824,13 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Location & Type */}
           <div className="space-y-6">
-            <h3 className="text-[9px] font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
               <MapPin size={14} />
               {t('locationAndContact')}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('country')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('country')}</label>
                 <input 
                   required
                   type="text"
@@ -841,7 +841,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('jobLocation')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobLocation')}</label>
                 <input 
                   required
                   type="text"
@@ -852,7 +852,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('propertyType')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('propertyType')}</label>
                 <select 
                   value={formData.property_type}
                   onChange={(e) => setFormData({ ...formData, property_type: e.target.value })}
@@ -866,7 +866,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('rooms')}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('rooms')}</label>
                   <input 
                     type="number"
                     min="0"
@@ -876,7 +876,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div>
-                  <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('bathrooms')}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('bathrooms')}</label>
                   <input 
                     type="number"
                     min="0"
@@ -891,14 +891,14 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Pricing & Contact */}
           <div className="space-y-6">
-            <h3 className="text-[9px] font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
               <DollarSign size={14} />
               {t('price')} & {t('contact')}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('price')}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('price')}</label>
                   <input 
                     required
                     type="number"
@@ -909,7 +909,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('securityDeposit')}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('securityDeposit')}</label>
                   <input 
                     type="number"
                     value={formData.security_deposit}
@@ -919,7 +919,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   />
                 </div>
                 <div className="w-20">
-                  <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('currency')}</label>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('currency')}</label>
                   <select 
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
@@ -935,7 +935,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               </div>
 
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('emailContact')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('emailContact')}</label>
                 <input 
                   required
                   type="email"
@@ -946,7 +946,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 />
               </div>
               <div>
-                <label className="block text-[9px] font-semibold text-slate-500 mb-1.5">{t('phoneContact')}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('phoneContact')}</label>
                 <input 
                   required
                   type="tel"
@@ -961,7 +961,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Image Upload */}
           <div className="space-y-6">
-            <h3 className="text-[9px] font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
               <Camera size={14} />
               {t('accommodationPhotos') || 'Imagens do Alojamento'} (Máx. 5)
             </h3>
@@ -987,7 +987,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               {selectedFiles.length < 5 && (
                 <label className="aspect-square bg-border border-2 border-dashed border-white/10 rounded-md flex flex-col items-center justify-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group active:scale-95">
                   <Plus size={20} className="text-slate-500 group-hover:text-blue-500 transition-colors mb-2" />
-                  <span className="text-[8px] font-semibold text-slate-500 group-hover:text-foreground transition-colors">{t('add')}</span>
+                  <span className="text-xs font-semibold text-slate-500 group-hover:text-foreground transition-colors">{t('add')}</span>
                   <input 
                     type="file"
                     accept="image/*"
@@ -1002,7 +1002,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
 
           {/* Toggles at the end */}
           <div className="space-y-6">
-            <h3 className="text-[9px] font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-500 flex items-center gap-2">
               <CheckCircle2 size={14} />
               {t('services')} & {t('rentalContract')}
             </h3>
@@ -1010,7 +1010,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               <div className="flex items-center justify-between p-4 bg-border rounded-md border border-white/5">
                 <div className="flex items-center gap-3">
                   <CheckCircle2 size={16} className={formData.expenses_included ? "text-blue-500" : "text-slate-500"} />
-                  <span className="text-[10px] font-semibold text-foreground">{t('expensesIncluded')}</span>
+                  <span className="text-sm font-semibold text-foreground">{t('expensesIncluded')}</span>
                 </div>
                 <button 
                   type="button"
@@ -1030,7 +1030,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               <div className="flex items-center justify-between p-4 bg-border rounded-md border border-white/5">
                 <div className="flex items-center gap-3">
                   <FileText size={16} className={formData.rental_contract ? "text-blue-500" : "text-slate-500"} />
-                  <span className="text-[10px] font-semibold text-foreground">{t('rentalContract')}</span>
+                  <span className="text-sm font-semibold text-foreground">{t('rentalContract')}</span>
                 </div>
                 <button 
                   type="button"
@@ -1053,14 +1053,14 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             <button 
               type="button"
               onClick={onClose}
-              className="px-5 py-2 text-[9px] font-semibold hover:bg-foreground/5 rounded-md transition-colors"
+              className="px-5 py-2 text-xs font-semibold hover:bg-foreground/5 rounded-md transition-colors"
             >
               {t('cancel')}
             </button>
             <button 
               type="submit"
               disabled={loading}
-              className="px-8 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-black rounded-md font-semibold text-[10px] transition-all flex items-center gap-2"
+              className="px-8 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-black rounded-md font-semibold text-sm transition-all flex items-center gap-2"
             >
               {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
               {t('postAccommodation')}

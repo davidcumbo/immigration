@@ -218,6 +218,9 @@ export function MyJourneyPage() {
   const [packingList, setPackingList] = useState<JourneyPackingItem[]>([]);
   const [arrivalChecklist, setArrivalChecklist] = useState<JourneyArrivalStep[]>([]);
   const [aiInstructions, setAiInstructions] = useState<any[]>([]);
+  // Guards the DB-sync effects below from firing with locally-seeded (localStorage) state
+  // before fetchData has loaded the real values from journey_ai_outputs.
+  const aiOutputsLoadedRef = useRef(false);
   
   const [activeTab, setActiveTab] = useState<'overview' | 'documents' | 'financial' | 'prep' | 'logistics' | 'programs' | 'extra'>('overview');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -302,7 +305,15 @@ export function MyJourneyPage() {
     } catch (e) {
       console.error(e);
     }
-  }, [situationAnalysis]);
+    // Mirror to the DB so it survives across devices/browsers, and so resetting
+    // (situationAnalysis -> null) actually clears the stored value, not just the UI.
+    if (user?.id && aiOutputsLoadedRef.current) {
+      supabase
+        .from('journey_ai_outputs')
+        .upsert({ user_id: user.id, situation_analysis: situationAnalysis || null, updated_at: new Date().toISOString() })
+        .then(({ error }) => { if (error) console.error('Error saving situation analysis:', error); });
+    }
+  }, [situationAnalysis, user?.id]);
   const [docLevel, setDocLevel] = useState<number>(1);
   const [isAutoListing, setIsAutoListing] = useState(false);
   const [income, setIncome] = useState<any[]>([]);
@@ -351,7 +362,15 @@ export function MyJourneyPage() {
     } catch (e) {
       console.error(e);
     }
-  }, [interviewContent]);
+    // Mirror to the DB so it survives across devices/browsers, and so resetting
+    // (interviewContent -> null) actually clears the stored value, not just the UI.
+    if (user?.id && aiOutputsLoadedRef.current) {
+      supabase
+        .from('journey_ai_outputs')
+        .upsert({ user_id: user.id, interview_prep_content: interviewContent || null, updated_at: new Date().toISOString() })
+        .then(({ error }) => { if (error) console.error('Error saving interview prep content:', error); });
+    }
+  }, [interviewContent, user?.id]);
 
   const [generatedDoc, setGeneratedDoc] = useState<string | null>(null);
   const [genDocName, setGenDocName] = useState('');
@@ -445,6 +464,9 @@ export function MyJourneyPage() {
         setPackingList(cached.packingList);
         setArrivalChecklist(cached.arrivalChecklist);
         setIncome(cached.income);
+        if (cached.situationAnalysis) setSituationAnalysis(cached.situationAnalysis);
+        if (cached.interviewContent) setInterviewContent(cached.interviewContent);
+        aiOutputsLoadedRef.current = true;
         setLoading(false);
         return;
       }
@@ -462,7 +484,7 @@ export function MyJourneyPage() {
         contactsRes,
         packingRes,
         arrivalRes,
-        incomeRes,
+        aiOutputsRes,
         aiInstructionsRes
       ] = await Promise.all([
         supabase.from('journey_profiles').select('*').eq('id', targetUid).single(),
@@ -474,11 +496,16 @@ export function MyJourneyPage() {
         supabase.from('journey_emergency_contacts').select('*').eq('user_id', targetUid),
         supabase.from('journey_packing_list').select('*').eq('user_id', targetUid),
         supabase.from('journey_arrival_checklist').select('*').eq('user_id', targetUid),
-        Promise.resolve({ data: [] as any[], error: null }),
+        supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content').eq('user_id', targetUid).maybeSingle(),
         supabase.from('journey_ai_instructions').select('*').eq('is_active', true)
       ]);
 
       setAiInstructions(aiInstructionsRes.data || []);
+
+      // Hydrate long-form AI outputs from the DB (only overwrite local/localStorage state
+      // when the DB actually has a value, so we don't wipe not-yet-migrated local content).
+      if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
+      if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
 
       // Handle Profile
       let currentProfile = profileRes.data;
@@ -549,10 +576,13 @@ export function MyJourneyPage() {
          emergencyContacts: contactsRes.data || [],
          packingList: packingRes.data || [],
          arrivalChecklist: arrivalRes.data || [],
-         income: actualIncome
+         income: actualIncome,
+         situationAnalysis: aiOutputsRes.data?.situation_analysis || situationAnalysis,
+         interviewContent: aiOutputsRes.data?.interview_prep_content || interviewContent
        };
       JOURNEY_CACHE.userId = targetUid;
       JOURNEY_CACHE.timestamp = now;
+      aiOutputsLoadedRef.current = true;
 
     } catch (err) {
       console.error('fetchData fatal error:', err);
@@ -928,11 +958,13 @@ export function MyJourneyPage() {
         5. Baseie-se em um exemplo oficial para este tipo de documento.
         6. Não mencione que você é uma IA.
         7. O documento gerado deve ser escrito inteiramente na língua: ${langName}.
-        8. Retorne APENAS o texto do documento, pronto para ser copiado ou impresso.`
+        8. Retorne APENAS o texto do documento, pronto para ser copiado ou impresso.`,
+        { maxTokens: 4096 }
       );
       setGeneratedDoc(text);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error generating document:', err);
+      addToast(err?.message || 'Erro ao gerar o documento.', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -1019,10 +1051,11 @@ export function MyJourneyPage() {
         11. Toda a resposta (incluindo as perguntas, respostas sugeridas e explicações) deve ser escrita inteiramente na língua: ${langName}.
       `;
 
-      const text = await generateWithAI(prompt, { maxTokens: 4096 });
+      const text = await generateWithAI(prompt, { maxTokens: 8192 });
       setInterviewContent(text);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error preparing interview:', err);
+      addToast(err?.message || 'Erro ao preparar a entrevista.', 'error');
     } finally {
       setIsPreparingInterview(false);
     }
@@ -1229,7 +1262,7 @@ export function MyJourneyPage() {
         7. Não mencione que você é uma IA.
       `;
 
-      const text = await generateWithAI(prompt, { maxTokens: 4096 });
+      const text = await generateWithAI(prompt, { maxTokens: 8192 });
 
       setSituationAnalysis(text);
       
@@ -1241,8 +1274,9 @@ export function MyJourneyPage() {
       for (const doc of unanalyzedDocs) {
         await analyzeDocument(doc.id, doc.image_url!);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error analyzing situation:', err);
+      addToast(err?.message || 'Erro ao analisar a sua situação.', 'error');
     } finally {
       setIsAnalyzingSituation(false);
     }
@@ -1328,7 +1362,7 @@ export function MyJourneyPage() {
         Seja preciso e baseado na realidade oficial.
       `;
 
-      const rawText = await generateWithAI(prompt, { jsonMode: true, maxTokens: 2048 });
+      const rawText = await generateWithAI(prompt, { jsonMode: true, maxTokens: 4096 });
       const cleanedText = rawText.includes('```')
         ? rawText.replace(/```json/gi, '').replace(/```/g, '').trim()
         : rawText.trim();
@@ -1357,8 +1391,9 @@ export function MyJourneyPage() {
       if (error) throw error;
       
       setDocuments([...pinnedDocs, ...(data || [])]);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error auto-listing documents:', err);
+      addToast(err?.message || 'Erro ao listar os documentos necessários.', 'error');
     } finally {
       setIsAutoListing(false);
     }
@@ -1576,10 +1611,10 @@ export function MyJourneyPage() {
               </div>
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {user?.user_metadata.full_name || t('mockUserName')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed flex items-center gap-2">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed flex items-center gap-2">
                 <Flag size={11} className="text-accent" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
               </p>
             </div>
@@ -1589,7 +1624,7 @@ export function MyJourneyPage() {
             <button 
               onClick={handleAnalyzeSituation}
               disabled={isAnalyzingSituation}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 shadow-lg shadow-md active:scale-95 whitespace-nowrap"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 shadow-lg shadow-md active:scale-95 whitespace-nowrap"
             >
               {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
               {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
@@ -1597,7 +1632,7 @@ export function MyJourneyPage() {
 
             <div className="flex flex-col gap-2.5 w-full sm:w-72">
               <div className="space-y-1.5">
-                <div className="flex justify-between text-[9px] font-semibold text-muted-foreground">
+                <div className="flex justify-between text-xs font-semibold text-muted-foreground">
                   <span>{t('level1Progress') || 'NÍVEL 1 - ORIGEM'}</span>
                   <span className="text-accent">{calculateProgress(1)}%</span>
                 </div>
@@ -1610,7 +1645,7 @@ export function MyJourneyPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="flex justify-between text-[9px] font-semibold text-muted-foreground">
+                <div className="flex justify-between text-xs font-semibold text-muted-foreground">
                   <span>{t('level2Progress') || 'NÍVEL 2 - DESTINO'}</span>
                   <span className="text-accent">{calculateProgress(2)}%</span>
                 </div>
@@ -1643,7 +1678,7 @@ export function MyJourneyPage() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 px-4 py-3 font-semibold text-[10px] transition-all whitespace-nowrap rounded-sm",
+                "flex-1 flex items-center justify-center gap-2 px-4 py-3 font-semibold text-sm transition-all whitespace-nowrap rounded-sm",
                 activeTab === tab.id 
                   ? "bg-background text-accent border border-border" 
                   : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
@@ -1684,7 +1719,7 @@ export function MyJourneyPage() {
                           handleStartEditing();
                         }
                       }}
-                      className="text-[10px] font-semibold text-accent hover:underline transition-colors"
+                      className="text-sm font-semibold text-accent hover:underline transition-colors"
                     >
                       {isEditingProfile ? t('cancel') : t('edit')}
                     </button>
@@ -1693,7 +1728,7 @@ export function MyJourneyPage() {
                   {/* Profile Completion Bar */}
                   <div className="mb-8 space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
                     <div className="flex justify-between items-end">
-                      <span className="text-[9px] font-semibold text-muted-foreground">Prontidão do Perfil para IA</span>
+                      <span className="text-xs font-semibold text-muted-foreground">Prontidão do Perfil para IA</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
                     <div className="h-1.5 bg-surface rounded-sm overflow-hidden border border-border/30">
@@ -1707,7 +1742,7 @@ export function MyJourneyPage() {
                         )}
                       />
                     </div>
-                    <p className="text-[8px] text-muted-foreground font-semibold leading-tight">
+                    <p className="text-xs text-muted-foreground font-semibold leading-tight">
                       {completionPercentage < 100 ? "Preencha mais campos para uma análise de IA mais precisa." : "Perfil completo para análise profunda."}
                     </p>
                   </div>
@@ -1728,7 +1763,7 @@ export function MyJourneyPage() {
                         {expandedSections.includes('basic') && (
                           <div className="p-5 space-y-5 bg-background">
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('originCountry')}</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('originCountry')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
@@ -1737,7 +1772,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('destinationCountry')}</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('destinationCountry')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
@@ -1746,7 +1781,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">{t('visaType')}</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('visaType')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
@@ -1755,7 +1790,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Situação Atual</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Situação Atual</label>
                               <div className="relative">
                                 <select 
                                   className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none font-semibold"
@@ -1782,7 +1817,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('personal')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <User size={14} /> Dados Pessoais
                           </span>
                           {expandedSections.includes('personal') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1790,7 +1825,7 @@ export function MyJourneyPage() {
                         {expandedSections.includes('personal') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nome Completo</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nome Completo</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1800,7 +1835,7 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Data de Nascimento</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Data de Nascimento</label>
                                 <input 
                                   type="date" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1809,7 +1844,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nacionalidade</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Nacionalidade</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1820,7 +1855,7 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Estado Civil</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Estado Civil</label>
                                 <select 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.marital_status || ''}
@@ -1831,7 +1866,7 @@ export function MyJourneyPage() {
                                 </select>
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Dependentes</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Dependentes</label>
                                 <input 
                                   type="number" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1850,7 +1885,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('location')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <MapPin size={14} /> Localização Atual
                           </span>
                           {expandedSections.includes('location') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1859,7 +1894,7 @@ export function MyJourneyPage() {
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">País Atual</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">País Atual</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1868,7 +1903,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Cidade Atual</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Cidade Atual</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1878,7 +1913,7 @@ export function MyJourneyPage() {
                               </div>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Status Legal Atual</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Status Legal Atual</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.legal_status || ''}
@@ -1896,7 +1931,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_been_in_destination_country || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
                               />
-                              <label htmlFor="has_been_in_destination_country" className="text-[10px] font-bold text-slate-400">Já esteve no país de destino?</label>
+                              <label htmlFor="has_been_in_destination_country" className="text-sm font-bold text-slate-400">Já esteve no país de destino?</label>
                             </div>
                           </div>
                         )}
@@ -1908,7 +1943,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('education')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <GraduationCap size={14} /> Educação
                           </span>
                           {expandedSections.includes('education') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1916,7 +1951,7 @@ export function MyJourneyPage() {
                         {expandedSections.includes('education') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nível de Escolaridade</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nível de Escolaridade</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.education_level || ''}
@@ -1927,7 +1962,7 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Área de Estudo</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Área de Estudo</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1936,7 +1971,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Nome da Instituição</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nome da Instituição</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1954,7 +1989,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('professional')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <Briefcase size={14} /> Experiência Profissional
                           </span>
                           {expandedSections.includes('professional') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -1962,7 +1997,7 @@ export function MyJourneyPage() {
                         {expandedSections.includes('professional') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Cargo Atual</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Cargo Atual</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1972,7 +2007,7 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Anos de Exp.</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Anos de Exp.</label>
                                 <input 
                                   type="number" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1981,7 +2016,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-[10px] font-bold text-slate-500 mb-1 block">Área Profissional</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">Área Profissional</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1998,7 +2033,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_job_offer_in_destination || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
                               />
-                              <label htmlFor="has_job_offer_in_destination" className="text-[10px] font-bold text-slate-400">Tem oferta de emprego no destino?</label>
+                              <label htmlFor="has_job_offer_in_destination" className="text-sm font-bold text-slate-400">Tem oferta de emprego no destino?</label>
                             </div>
                           </div>
                         )}
@@ -2010,7 +2045,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('financial')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <DollarSign size={14} /> Situação Financeira
                           </span>
                           {expandedSections.includes('financial') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -2018,7 +2053,7 @@ export function MyJourneyPage() {
                         {expandedSections.includes('financial') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Renda Mensal</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Renda Mensal</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.monthly_income_range || ''}
@@ -2029,7 +2064,7 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-slate-500 mb-1 block">Poupança Disponível</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">Poupança Disponível</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.savings_range || ''}
@@ -2047,7 +2082,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_sponsor || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
                               />
-                              <label htmlFor="has_sponsor" className="text-[10px] font-bold text-slate-400">Tem patrocinador/suporte financeiro?</label>
+                              <label htmlFor="has_sponsor" className="text-sm font-bold text-slate-400">Tem patrocinador/suporte financeiro?</label>
                             </div>
                           </div>
                         )}
@@ -2059,7 +2094,7 @@ export function MyJourneyPage() {
                           onClick={() => toggleSection('history')}
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
-                          <span className="text-[10px] font-bold flex items-center gap-2">
+                          <span className="text-sm font-bold flex items-center gap-2">
                             <Shield size={14} /> Histórico de Imigração
                           </span>
                           {expandedSections.includes('history') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -2081,7 +2116,7 @@ export function MyJourneyPage() {
                                     checked={(editProfileData as any)[item.id] || false}
                                     onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
                                   />
-                                  <label htmlFor={item.id} className="text-[10px] font-bold text-slate-400">{item.label}</label>
+                                  <label htmlFor={item.id} className="text-sm font-bold text-slate-400">{item.label}</label>
                                 </div>
                               ))}
                             </div>
@@ -2091,7 +2126,7 @@ export function MyJourneyPage() {
 
                       <button 
                         onClick={handleSaveProfile}
-                        className="w-full py-3 bg-accent text-accent-foreground font-semibold text-[10px] hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 shadow-lg shadow-md border border-accent/20"
+                        className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 shadow-lg shadow-md border border-accent/20"
                       >
                         Salvar Perfil Inteligente
                       </button>
@@ -2101,9 +2136,9 @@ export function MyJourneyPage() {
                       {/* AI Risk Assessment - Elegant Dark */}
                       <div className="p-5 bg-background border border-border rounded-sm mb-6 shadow-xl shadow-black/20">
                         <div className="flex items-center justify-between mb-3">
-                          <span className="text-[9px] font-semibold text-muted-foreground">Avaliação de Risco IA</span>
+                          <span className="text-xs font-semibold text-muted-foreground">Avaliação de Risco IA</span>
                           <div className={cn(
-                            "px-3 py-1 rounded-sm text-[8px] font-semibold flex items-center gap-2 border",
+                            "px-3 py-1 rounded-sm text-xs font-semibold flex items-center gap-2 border",
                             profile?.risk_level === 'low' ? "bg-accent/10 text-accent border-accent/20" :
                             profile?.risk_level === 'medium' ? "bg-accent/10 text-accent border-accent/20" :
                             "bg-accent/10 text-accent border-accent/20"
@@ -2115,7 +2150,7 @@ export function MyJourneyPage() {
                             {profile?.risk_level || 'Pendente'}
                           </div>
                         </div>
-                        <p className="text-[10px] text-muted-foreground leading-relaxed font-semibold">
+                        <p className="text-sm text-muted-foreground leading-relaxed font-semibold">
                           {profile?.risk_level 
                             ? `Com base no seu histórico, o risco é ${profile.risk_level === 'low' ? 'baixo' : profile.risk_level === 'medium' ? 'moderado' : 'alto'}.` 
                             : "Aguardando análise profunda de dados e documentos pelo Panfilo.ai."}
@@ -2124,31 +2159,31 @@ export function MyJourneyPage() {
 
                       <div className="space-y-1">
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">{t('originCountry')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('originCountry')}</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.origin_country || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">{t('destinationCountry')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('destinationCountry')}</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.destination_country || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">{t('visaType')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('visaType')}</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.visa_type || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">Situação Atual</span>
+                          <span className="text-xs text-muted-foreground font-semibold">Situação Atual</span>
                           <span className={cn(
-                            "text-[8px] font-semibold px-2 py-1 rounded bg-background border border-border shadow-sm text-accent"
+                            "text-xs font-semibold px-2 py-1 rounded bg-background border border-border shadow-sm text-accent"
                           )}>
                             {profile?.current_status || '---'}
                           </span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">Nome</span>
+                          <span className="text-xs text-muted-foreground font-semibold">Nome</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-[9px] text-muted-foreground font-semibold">Educação</span>
+                          <span className="text-xs text-muted-foreground font-semibold">Educação</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.education_level || '---'}</span>
                         </div>
                       </div>
@@ -2172,7 +2207,7 @@ export function MyJourneyPage() {
                         </div>
                         <div>
                           <p className="text-xs font-semibold text-accent">{t('missingDocsAlert')}</p>
-                          <p className="text-[9px] text-muted-foreground mt-1 font-semibold">Você tem {docMetrics.l1Pending.length} documentos pendentes no Nível 1.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">Você tem {docMetrics.l1Pending.length} documentos pendentes no Nível 1.</p>
                         </div>
                       </motion.div>
                     )}
@@ -2187,7 +2222,7 @@ export function MyJourneyPage() {
                         </div>
                         <div>
                           <p className="text-xs font-semibold text-orange-500">{t('lowBalanceAlert')}</p>
-                          <p className="text-[9px] text-muted-foreground mt-1 font-semibold">Seu saldo atual é de {currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">Seu saldo atual é de {currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}.</p>
                         </div>
                       </motion.div>
                     )}
@@ -2211,7 +2246,7 @@ export function MyJourneyPage() {
                           <h3 className="text-xs font-semibold text-foreground leading-tight">
                             {t('myPurpose')}
                           </h3>
-                          <p className="text-[9px] text-muted-foreground font-semibold mt-1">Sua Visão e Motivação</p>
+                          <p className="text-xs text-muted-foreground font-semibold mt-1">Sua Visão e Motivação</p>
                         </div>
                       </div>
 
@@ -2221,20 +2256,20 @@ export function MyJourneyPage() {
                           <div className="flex items-center gap-4">
                             <div className="text-center">
                               <div className="text-2xl font-semibold text-accent tracking-tighter leading-none">{Math.max(0, daysToTravel)}</div>
-                              <div className="text-[8px] font-semibold text-muted-foreground mt-1">Dias p/ Partida</div>
+                              <div className="text-xs font-semibold text-muted-foreground mt-1">Dias p/ Partida</div>
                             </div>
                             <div className="w-px h-8 bg-border" />
                             <div className="text-right">
-                              <div className="text-[10px] font-semibold text-foreground">
+                              <div className="text-sm font-semibold text-foreground">
                                 {profile?.travel_date ? format(parseISO(profile.travel_date), 'dd/MM/yyyy') : '---'}
                               </div>
-                              <div className="text-[8px] font-semibold text-muted-foreground mt-1">Data de Viagem</div>
+                              <div className="text-xs font-semibold text-muted-foreground mt-1">Data de Viagem</div>
                             </div>
                           </div>
                         ) : (
                           <button 
                             onClick={() => setIsEditingProfile(true)}
-                            className="flex items-center gap-2 text-[9px] font-semibold text-accent hover:opacity-80 transition-colors"
+                            className="flex items-center gap-2 text-xs font-semibold text-accent hover:opacity-80 transition-colors"
                           >
                             <Clock size={12} /> Definir Data de Viagem
                           </button>
@@ -2244,7 +2279,7 @@ export function MyJourneyPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Tipo de Objetivo</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Tipo de Objetivo</label>
                         <div className="relative group">
                           <select 
                             className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
@@ -2258,7 +2293,7 @@ export function MyJourneyPage() {
                         </div>
                       </div>
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Expectativa de Tempo</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Expectativa de Tempo</label>
                         <div className="relative group">
                           <select 
                             className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
@@ -2273,7 +2308,7 @@ export function MyJourneyPage() {
                       </div>
                     </div>
 
-                    <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Relato Detalhado</label>
+                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">Relato Detalhado</label>
                     <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
                       <textarea 
                         className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[160px] outline-none text-foreground resize-none font-semibold placeholder-muted-foreground/40"
@@ -2283,12 +2318,12 @@ export function MyJourneyPage() {
                       />
                     </div>
                     <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
-                      <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-2">
+                      <p className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
                          <CheckCircle2 size={12} className="text-accent" /> Panfilo.ai: Sincronizado
                       </p>
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full bg-accent" />
-                        <span className="text-[9px] text-muted-foreground font-semibold">D.C. Framework Active</span>
+                        <span className="text-xs text-muted-foreground font-semibold">D.C. Framework Active</span>
                       </div>
                     </div>
                   </section>
@@ -2300,7 +2335,7 @@ export function MyJourneyPage() {
               <div className="absolute top-4 right-4 z-20">
                 <button 
                   onClick={handleCopyAnalysis}
-                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-[9px] font-semibold transition-all text-foreground shadow-md intense-glow"
+                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-xs font-semibold transition-all text-foreground shadow-md intense-glow"
                 >
                   {copied ? <Check size={12} className="text-accent" /> : <Copy size={12} />}
                   {copied ? 'Copiado' : 'Copiar Análise'}
@@ -2314,7 +2349,7 @@ export function MyJourneyPage() {
                   </div>
                   <div>
                     <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                    <p className="text-[9px] text-muted-foreground font-semibold mt-1">Análise Profunda da Jornada</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-1">Análise Profunda da Jornada</p>
                   </div>
                 </div>
 
@@ -2329,10 +2364,10 @@ export function MyJourneyPage() {
                 <div className="flex items-center gap-4 border-t border-border pt-6">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-accent" />
-                    <p className="text-[9px] text-muted-foreground font-semibold">IA Assistente Ativa</p>
+                    <p className="text-xs text-muted-foreground font-semibold">IA Assistente Ativa</p>
                   </div>
                   <div className="w-1 h-1 rounded-full bg-border" />
-                  <p className="text-[9px] text-muted-foreground font-semibold">Processamento em Tempo Real</p>
+                  <p className="text-xs text-muted-foreground font-semibold">Processamento em Tempo Real</p>
                 </div>
               </div>
             </div>
@@ -2352,7 +2387,7 @@ export function MyJourneyPage() {
                 <button 
                   onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm",
+                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm",
                     (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
@@ -2361,7 +2396,7 @@ export function MyJourneyPage() {
                 <button 
                   onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm",
+                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm",
                     (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
@@ -2370,7 +2405,7 @@ export function MyJourneyPage() {
                 <button 
                   onClick={() => setIsDocGeneratorActive(true)}
                   className={cn(
-                    "flex-1 px-6 py-3 text-[10px] font-semibold transition-all rounded-sm flex items-center justify-center gap-2",
+                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm flex items-center justify-center gap-2",
                     isDocGeneratorActive ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
@@ -2386,14 +2421,14 @@ export function MyJourneyPage() {
                     </div>
                     <div>
                       <h2 className="text-xs font-semibold text-foreground">Gerador de Documentos</h2>
-                      <p className="text-[9px] text-muted-foreground font-semibold mt-1">Crie documentos oficiais com auxílio do Panfilo.ai</p>
+                      <p className="text-xs text-muted-foreground font-semibold mt-1">Crie documentos oficiais com auxílio do Panfilo.ai</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-6">
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Nome do Documento</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Nome do Documento</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Carta de Motivação, CV, Requerimento..."
@@ -2403,7 +2438,7 @@ export function MyJourneyPage() {
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">País do Documento</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">País do Documento</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Portugal, Angola, Brasil..."
@@ -2413,7 +2448,7 @@ export function MyJourneyPage() {
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Área / Contexto</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Área / Contexto</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Migração, Restaurante, VFS, Acadêmico..."
@@ -2425,7 +2460,7 @@ export function MyJourneyPage() {
                     </div>
                     <div className="space-y-6">
                       <div>
-                        <label className="text-[9px] font-semibold text-muted-foreground mb-2 block">Informações Adicionais</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Informações Adicionais</label>
                         <textarea 
                           placeholder="Nome completo, contatos, email, experiências específicas ou qualquer detalhe que deva constar no documento..."
                           className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all min-h-[220px] resize-none font-semibold"
@@ -2440,7 +2475,7 @@ export function MyJourneyPage() {
                     <button 
                       onClick={handleGenerateDocument}
                       disabled={isGenerating || !genDocName}
-                      className="px-10 py-3 bg-accent text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 shadow-lg shadow-md transform active:scale-95"
+                      className="px-10 py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 shadow-lg shadow-md transform active:scale-95"
                     >
                       {isGenerating ? (
                         <>
@@ -2463,7 +2498,7 @@ export function MyJourneyPage() {
                       className="mt-12 space-y-6 bg-background/40 rounded-sm p-1 border border-border"
                     >
                       <div className="flex items-center justify-between p-4 border-b border-border">
-                        <h3 className="text-[9px] font-semibold text-accent">Documento Gerado com IA</h3>
+                        <h3 className="text-xs font-semibold text-accent">Documento Gerado com IA</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
@@ -2493,13 +2528,13 @@ export function MyJourneyPage() {
                 <div className="bg-surface border border-border rounded-sm p-8 text-center shadow-xl shadow-black/20">
                   <Sparkles className="mx-auto text-accent mb-4" size={24} />
                   <h3 className="text-xs font-semibold text-foreground mb-2">Deixe o Panfilo.ai listar seus documentos</h3>
-                  <p className="text-[10px] text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
+                  <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
                     Com base no seu perfil, o Panfilo.ai pode listar automaticamente todos os documentos necessários para sua viagem.
                   </p>
                   <button 
                     onClick={handleAutoListDocuments}
                     disabled={isAutoListing}
-                    className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35"
+                    className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35"
                   >
                     {isAutoListing ? 'Listando...' : 'Listar Automaticamente'}
                   </button>
@@ -2514,7 +2549,7 @@ export function MyJourneyPage() {
                         <h2 className="text-xs font-semibold text-foreground">
                           {t('level1Progress')}
                         </h2>
-                        <div className="px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-[9px] font-semibold text-accent">
+                        <div className="px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
                           {Math.round((docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100)}% {t('completed') || 'Concluído'}
                         </div>
                       </div>
@@ -2531,14 +2566,14 @@ export function MyJourneyPage() {
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold hover:bg-accent/20 transition-all rounded-sm"
+                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold hover:bg-accent/20 transition-all rounded-sm"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
                             onClick={handleAutoListDocuments}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-[9px] font-semibold hover:opacity-85 transition-all rounded-sm"
+                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -2546,7 +2581,7 @@ export function MyJourneyPage() {
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 1 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -2568,8 +2603,8 @@ export function MyJourneyPage() {
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-[10px] font-semibold text-accent">Documentos em falta</p>
-                              <p className="text-[9px] text-muted-foreground mt-1 font-semibold">
+                              <p className="text-sm font-semibold text-accent">Documentos em falta</p>
+                              <p className="text-xs text-muted-foreground mt-1 font-semibold">
                                 Você ainda não enviou {docMetrics.l1NotUploaded.length} documentos obrigatórios para o Nível 1.
                               </p>
                             </div>
@@ -2581,8 +2616,8 @@ export function MyJourneyPage() {
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-[10px] font-semibold text-accent">Documentos Rejeitados</p>
-                              <p className="text-[9px] text-muted-foreground mt-1 font-semibold">
+                              <p className="text-sm font-semibold text-accent">Documentos Rejeitados</p>
+                              <p className="text-xs text-muted-foreground mt-1 font-semibold">
                                 {docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.
                               </p>
                             </div>
@@ -2618,7 +2653,7 @@ export function MyJourneyPage() {
                               {doc.status && (
                                 <div className="flex">
                                   <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-semibold border transition-all duration-300",
+                                    "px-2.5 py-0.5 rounded-sm text-xs font-semibold border transition-all duration-300",
                                     doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
                                     doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
                                     doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
@@ -2640,7 +2675,7 @@ export function MyJourneyPage() {
                                 {doc.title}
                               </h4>
                             </div>
-                            <p className="text-[10px] text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
+                            <p className="text-sm text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
                           </div>
 
                           {/* Actions */}
@@ -2649,7 +2684,7 @@ export function MyJourneyPage() {
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold"
+                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
@@ -2674,7 +2709,7 @@ export function MyJourneyPage() {
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold cursor-pointer">
+                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -2716,7 +2751,7 @@ export function MyJourneyPage() {
                               {doc.ai_feedback && (
                                 <div className="flex items-start justify-between gap-4">
                                   <p className={cn(
-                                    "text-[10px] text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
+                                    "text-sm text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
                                     !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
                                   )}>
                                     {doc.ai_feedback}
@@ -2734,7 +2769,7 @@ export function MyJourneyPage() {
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-[8px] text-accent font-extrabold">
+                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-xs text-accent font-extrabold">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -2759,7 +2794,7 @@ export function MyJourneyPage() {
                         <Plane size={24} className="text-accent" />
                       </div>
                       <h3 className="text-xs font-semibold text-foreground mb-2">Tudo pronto para o Nível 1?</h3>
-                      <p className="text-muted-foreground text-[9px] max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
+                      <p className="text-muted-foreground text-xs max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
                         Assim que todos os seus documentos forem aprovados pela nossa IA, você poderá dar entrada oficialmente no seu processo.
                       </p>
                       
@@ -2770,7 +2805,7 @@ export function MyJourneyPage() {
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
                         className={cn(
-                          "w-full max-w-xs py-3.5 rounded-sm font-semibold text-[9px] transition-all border border-transparent",
+                          "w-full max-w-xs py-3.5 rounded-sm font-semibold text-xs transition-all border border-transparent",
                           docMetrics.l1.length > 0 && docMetrics.l1PendingApproval.length === 0
                             ? "bg-accent border-accent/20 text-accent-foreground hover:opacity-95"
                             : "bg-background text-muted-foreground cursor-not-allowed border-border"
@@ -2801,14 +2836,14 @@ export function MyJourneyPage() {
                         <>
                           <button 
                             onClick={handleDeleteAllDocuments}
-                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold hover:bg-accent/20 transition-all rounded-sm"
+                            className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold hover:bg-accent/20 transition-all rounded-sm"
                           >
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
                             onClick={handleAutoListDocuments}
                             disabled={isAutoListing}
-                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-[9px] font-semibold hover:opacity-85 transition-all rounded-sm"
+                            className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
                           >
                             <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
                           </button>
@@ -2816,7 +2851,7 @@ export function MyJourneyPage() {
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 2 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -2849,7 +2884,7 @@ export function MyJourneyPage() {
                               {doc.status && (
                                 <div className="flex">
                                   <span className={cn(
-                                    "px-2.5 py-0.5 rounded-sm text-[8px] font-semibold border transition-all",
+                                    "px-2.5 py-0.5 rounded-sm text-xs font-semibold border transition-all",
                                     doc.status === 'approved' ? "bg-accent/10 text-accent border-accent/20" :
                                     doc.status === 'rejected' ? "bg-accent/10 text-accent border-accent/20" :
                                     doc.status === 'needs_correction' ? "bg-accent/10 text-accent border-accent/20" :
@@ -2869,7 +2904,7 @@ export function MyJourneyPage() {
                                 {doc.title}
                               </h4>
                             </div>
-                            <p className="text-[10px] text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
+                            <p className="text-sm text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
                           </div>
 
                           {/* Actions */}
@@ -2878,7 +2913,7 @@ export function MyJourneyPage() {
                               <>
                                 <button 
                                   onClick={() => setViewingDocument(doc)}
-                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold"
+                                  className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold"
                                   title={t('view')}
                                 >
                                   <Eye size={12} />
@@ -2903,7 +2938,7 @@ export function MyJourneyPage() {
                               </>
                             )}
                             {!doc.image_url && (
-                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-[9px] font-semibold cursor-pointer">
+                              <label className="flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all border border-accent/20 text-xs font-semibold cursor-pointer">
                                 <Upload size={12} />
                                 {t('upload')}
                                 <input 
@@ -2954,7 +2989,7 @@ export function MyJourneyPage() {
                               {doc.ai_feedback && (
                                 <div className="flex items-start justify-between gap-4">
                                   <p className={cn(
-                                    "text-[10px] text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
+                                    "text-sm text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
                                     !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
                                   )}>
                                     {doc.ai_feedback}
@@ -2972,7 +3007,7 @@ export function MyJourneyPage() {
                                   className="flex flex-wrap gap-2"
                                 >
                                   {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-[8px] text-accent font-extrabold">
+                                    <span key={idx} className="px-3 py-1.5 bg-accent/5 border border-accent/10 rounded-sm text-xs text-accent font-extrabold">
                                       • {suggestion}
                                     </span>
                                   ))}
@@ -2988,7 +3023,7 @@ export function MyJourneyPage() {
                   <div className="pt-8">
                     <button 
                       onClick={() => setDocLevel(1)}
-                      className="w-full py-3 bg-background border border-border text-foreground font-semibold text-[9px] hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm"
+                      className="w-full py-3 bg-background border border-border text-foreground font-semibold text-xs hover:opacity-85 transition-all flex items-center justify-center gap-3 rounded-sm"
                     >
                       <ArrowLeft size={14} />
                       Voltar para Nível 1
@@ -3106,7 +3141,7 @@ export function MyJourneyPage() {
               <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm shadow-lg shadow-md"
                 >
                   {t('understood') || 'Entendido'}
                 </button>
@@ -3135,7 +3170,7 @@ export function MyJourneyPage() {
               </div>
               <div className="p-6 space-y-5 bg-background">
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">{t('title')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('title')}</label>
                   <input 
                     type="text" 
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
@@ -3145,7 +3180,7 @@ export function MyJourneyPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">{t('description')}</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('description')}</label>
                   <textarea 
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold h-24 resize-none"
                     value={newDocDesc}
@@ -3154,7 +3189,7 @@ export function MyJourneyPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">Upload de Imagem</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">Upload de Imagem</label>
                   <div className="relative">
                     <input 
                       type="file" 
@@ -3168,7 +3203,7 @@ export function MyJourneyPage() {
                       className="w-full h-24 border border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-surface hover:border-accent/50 transition-all bg-surface/45"
                     >
                       <Upload size={18} className="text-muted-foreground" />
-                      <span className="text-[10px] text-muted-foreground font-semibold text-center px-4 truncate max-w-full">
+                      <span className="text-sm text-muted-foreground font-semibold text-center px-4 truncate max-w-full">
                         {newDocFile ? newDocFile.name : 'Selecionar Imagem / PDF'}
                       </span>
                     </label>
@@ -3178,14 +3213,14 @@ export function MyJourneyPage() {
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
-                  className="px-4 py-2.5 text-[10px] bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
+                  className="px-4 py-2.5 text-sm bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35 shadow-lg shadow-md"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>
@@ -3206,7 +3241,7 @@ export function MyJourneyPage() {
               <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
                   <h3 className="text-xs font-semibold text-foreground mb-1">{viewingDocument.title}</h3>
-                  <p className="text-[9px] text-muted-foreground font-semibold">Visualização Protegida</p>
+                  <p className="text-xs text-muted-foreground font-semibold">Visualização Protegida</p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <a 
@@ -3250,9 +3285,9 @@ export function MyJourneyPage() {
                           const errorMsg = document.createElement('div');
                           errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm shadow-xl';
                           errorMsg.innerHTML = `
-                            <p class="text-accent font-semibold text-[10px] mb-2">Sessão Expirada ou Erro de Rede</p>
-                            <p class="text-[9px] text-muted-foreground mb-4 font-semibold leading-relaxed">Não foi possível carregar o arquivo. Verifique sua conexão ou as permissões do servidor.</p>
-                            <a href="${viewingDocument.image_url}" target="_blank" class="text-[9px] bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">Tentar abrir em nova aba</a>
+                            <p class="text-accent font-semibold text-sm mb-2">Sessão Expirada ou Erro de Rede</p>
+                            <p class="text-xs text-muted-foreground mb-4 font-semibold leading-relaxed">Não foi possível carregar o arquivo. Verifique sua conexão ou as permissões do servidor.</p>
+                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">Tentar abrir em nova aba</a>
                           `;
                           parent.appendChild(errorMsg);
                         }
@@ -3269,8 +3304,8 @@ export function MyJourneyPage() {
                       <Sparkles size={14} />
                     </div>
                     <div>
-                      <h4 className="text-[10px] font-semibold text-accent mb-1.5">Análise do Panfilo.ai</h4>
-                      <p className="text-[10px] text-foreground leading-relaxed font-semibold opacity-85">
+                      <h4 className="text-sm font-semibold text-accent mb-1.5">Análise do Panfilo.ai</h4>
+                      <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">
                         {viewingDocument.ai_feedback}
                       </p>
                     </div>
@@ -3309,13 +3344,13 @@ export function MyJourneyPage() {
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={handleCopyToClipboard}
-                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-[10px] transition-colors shadow-md"
+                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-sm transition-colors shadow-md"
                 >
                   Copiar Texto
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-[10px] hover:opacity-90 transition-all shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all shadow-lg shadow-md"
                 >
                   Baixar em PDF
                 </button>
@@ -3346,7 +3381,7 @@ export function MyJourneyPage() {
               </div>
               <div className="p-6 space-y-5 bg-background">
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
                     {t('description') || 'Descrição'}
                   </label>
                   <input 
@@ -3358,7 +3393,7 @@ export function MyJourneyPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
                     {t('amount') || 'Valor'}
                   </label>
                   <input 
@@ -3373,7 +3408,7 @@ export function MyJourneyPage() {
                 </div>
                 {financialModalType === 'expense' && (
                   <div>
-                    <label className="text-[10px] font-semibold text-muted-foreground mb-1.5 block">
+                    <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
                       Categoria
                     </label>
                     <select
@@ -3396,14 +3431,14 @@ export function MyJourneyPage() {
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
-                  className="px-4 py-2.5 text-[10px] bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
+                  className="px-4 py-2.5 text-sm bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm hover:bg-surface-2 font-semibold transition-colors"
                 >
                   {t('cancel') || 'Cancelar'}
                 </button>
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-[10px] disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35 shadow-lg shadow-md"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>

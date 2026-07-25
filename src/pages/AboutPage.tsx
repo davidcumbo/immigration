@@ -129,7 +129,7 @@ export function AboutPage() {
         <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-sm transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
@@ -156,7 +156,7 @@ export function AboutPage() {
           <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/95 to-transparent z-0" />
           
           <div className="relative z-10 max-w-3xl space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-xs font-semibold">
               <Globe size={13} /> 
               <span>{isPt ? 'Sobre a IMMIGRATION7' : isFr ? 'À Propos d\'IMMIGRATION7' : 'About IMMIGRATION7'}</span>
             </div>
@@ -175,15 +175,15 @@ export function AboutPage() {
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
-              <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
                 <CheckCircle2 size={14} className="text-accent" />
                 <span>{isPt ? 'Plataforma Verificada' : 'Verified Platform'}</span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
                 <Lock size={14} className="text-accent" />
                 <span>{isPt ? 'Segurança & Privacidade' : 'Security & Privacy'}</span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
                 <Sparkles size={14} className="text-accent" />
                 <span>{isPt ? 'Rede Global' : 'Global Network'}</span>
               </div>
@@ -204,9 +204,9 @@ export function AboutPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 p-3.5 bg-surface border border-border rounded-sm">
-                  <p className="text-accent font-semibold text-[9px] mb-0.5">Founder & CEO</p>
+                  <p className="text-accent font-semibold text-xs mb-0.5">Founder & CEO</p>
                   <h3 className="text-lg font-semibold text-foreground">David Cumbo</h3>
-                  <p className="text-muted-foreground text-[10px] font-bold">
+                  <p className="text-muted-foreground text-sm font-bold">
                     {isPt ? 'Conhecido globalmente como' : 'Known globally as'} <span className="font-semibold text-foreground">D.C</span>
                   </p>
                 </div>
@@ -214,7 +214,7 @@ export function AboutPage() {
             </div>
 
             <div className="md:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 text-[10px] font-semibold text-accent">
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
                 <Heart size={14} />
                 <span>{isPt ? 'Visão do Fundador' : isFr ? 'Vision du Fondateur' : 'Founder Vision'}</span>
               </div>
@@ -233,7 +233,7 @@ export function AboutPage() {
                     : 'IMMIGRATION7 was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
               </blockquote>
 
-              <p className="text-[11px] text-muted-foreground font-bold leading-relaxed">
+              <p className="text-sm text-muted-foreground font-bold leading-relaxed">
                 {isPt
                   ? 'David Cumbo, carinhosamente apelidado por sua comunidade como D.C, idealizou a plataforma para transformar um processo tradicionalmente burocrático e fragmentado num ambiente digital seguro, ágil e centrado nas pessoas.'
                   : 'David Cumbo (D.C) envisioned the platform to transform a fragmented and bureaucratic procedure into a secure, streamlined, and community-driven digital space.'}
@@ -291,7 +291,7 @@ export function AboutPage() {
         {/* Ecosystem Pillars */}
         <section className="space-y-5">
           <div className="text-center space-y-1">
-            <span className="text-[10px] font-semibold text-accent">
+            <span className="text-sm font-semibold text-accent">
               {isPt ? 'Ecossistema IMMIGRATION7' : 'IMMIGRATION7 Platform Ecosystem'}
             </span>
             <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
@@ -304,7 +304,7 @@ export function AboutPage() {
               <div key={idx} className="bg-surface border border-border rounded-sm p-5 space-y-2 hover:border-white/20 transition-all">
                 <item.icon size={22} className="text-accent" />
                 <h4 className="text-xs font-semibold text-foreground">{item.title}</h4>
-                <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{item.desc}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed font-medium">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -324,7 +324,7 @@ export function AboutPage() {
               <div key={i} className="bg-surface-2 p-4 rounded-sm border border-border space-y-2">
                 <v.icon size={20} className="text-accent" />
                 <h4 className="text-xs font-semibold text-foreground">{v.title}</h4>
-                <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{v.desc}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed font-medium">{v.desc}</p>
               </div>
             ))}
           </div>
@@ -342,12 +342,12 @@ export function AboutPage() {
           <div className="max-w-3xl mx-auto space-y-4">
             {milestones.map((m, i) => (
               <div key={i} className="flex gap-4 items-center bg-surface border border-border p-4 rounded-sm">
-                <div className="px-3 py-1.5 bg-accent text-accent-foreground font-semibold text-[10px] rounded-sm shrink-0">
+                <div className="px-3 py-1.5 bg-accent text-accent-foreground font-semibold text-sm rounded-sm shrink-0">
                   {m.year}
                 </div>
                 <div className="space-y-0.5">
                   <h4 className="text-xs font-semibold text-foreground">{m.title}</h4>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed font-medium">{m.event}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed font-medium">{m.event}</p>
                 </div>
               </div>
             ))}
@@ -355,7 +355,7 @@ export function AboutPage() {
         </section>
 
         {/* Footer Navigation & Legal Links */}
-        <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-semibold text-muted-foreground">
+        <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <div>
             © {new Date().getFullYear()} IMMIGRATION7, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>

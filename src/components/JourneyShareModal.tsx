@@ -471,7 +471,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       >
         {/* LEFT SIDE: Preview Area */}
         <div className="flex-1 bg-[#050506] p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-800/80 overflow-y-auto max-h-[45vh] md:max-h-none select-none">
-          <span className="text-[9px] text-zinc-500 font-semibold mb-4 self-start">
+          <span className="text-xs text-zinc-500 font-semibold mb-4 self-start">
             Visualização Prévia do Cartão
           </span>
 
@@ -497,7 +497,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 {/* Blinking REC Overlay Badge */}
                 <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm">
                   <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                  <span className="text-[7px] text-accent font-extrabold">REC</span>
+                  <span className="text-xs text-accent font-extrabold">REC</span>
                 </div>
               </div>
             ) : (
@@ -509,7 +509,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             {/* Content Container */}
             <div className="p-4 flex flex-col justify-between flex-1 text-left">
               <div className="space-y-2">
-                <span className="text-[7px] text-accent font-semibold bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-accent/20">
+                <span className="text-xs text-accent font-semibold bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-accent/20">
                   Jornada Interativa
                 </span>
                 
@@ -518,7 +518,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 </h4>
 
                 {routeText && (
-                  <div className="flex items-center gap-1.5 text-[8px] font-bold text-zinc-300 bg-white/[0.02] border border-white/[0.04] p-1.5 rounded-sm truncate">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 bg-white/[0.02] border border-white/[0.04] p-1.5 rounded-sm truncate">
                     <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
                     <span>{routeText.origin}</span>
                     {routeText.destination && (
@@ -532,7 +532,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 )}
 
                 {journey.objective && (
-                  <p className="text-[9px] text-zinc-400 font-medium line-clamp-1 border-l border-zinc-800 pl-1.5">
+                  <p className="text-xs text-zinc-400 font-medium line-clamp-1 border-l border-zinc-800 pl-1.5">
                     "{journey.objective}"
                   </p>
                 )}
@@ -541,10 +541,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {/* Bottom Row inside Mockup */}
               <div className="flex justify-between items-end pt-2 border-t border-zinc-900/80 mt-2 shrink-0">
                 <div className="space-y-0.5">
-                  <span className="text-[7px] text-zinc-500 font-bold block">
+                  <span className="text-xs text-zinc-500 font-bold block">
                     Por u/{(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
                   </span>
-                  <span className="text-[7px] text-zinc-400 font-semibold block">
+                  <span className="text-xs text-zinc-400 font-semibold block">
                     {totalMoments} momentos · {dateRangeText}
                   </span>
                 </div>
@@ -560,7 +560,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             </div>
 
             {/* Platform Brand watermark */}
-            <div className="text-[7px] font-semibold text-accent/60 bg-black/25 px-4 py-1 text-center shrink-0 border-t border-zinc-900">
+            <div className="text-xs font-semibold text-accent/60 bg-black/25 px-4 py-1 text-center shrink-0 border-t border-zinc-900">
               EDX IMMIGRATION
             </div>
           </div>
@@ -571,7 +571,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           {/* Header */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] text-accent font-semibold bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30">
+              <span className="text-sm text-accent font-semibold bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30">
                 Partilha Ativa
               </span>
               <button
@@ -585,14 +585,14 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <h3 className="text-sm font-semibold text-foreground pt-2">
               Partilhar Jornada
             </h3>
-            <p className="text-[10px] text-zinc-400 font-bold leading-relaxed">
+            <p className="text-sm text-zinc-400 font-bold leading-relaxed">
               Compartilhe a sua rota interativa de imigração e turismo com o mundo de forma premium.
             </p>
           </div>
 
           {/* Format selector */}
           <div className="space-y-2.5 pt-4">
-            <span className="text-[9px] text-zinc-500 font-semibold block">
+            <span className="text-xs text-zinc-500 font-semibold block">
               1. Escolher Formato do Cartão
             </span>
             <div className="grid grid-cols-3 gap-2">
@@ -600,7 +600,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 <button
                   key={ratio}
                   onClick={() => setActiveRatio(ratio)}
-                  className={`py-2 text-[9px] font-semibold rounded-md border text-center transition-all cursor-pointer ${
+                  className={`py-2 text-xs font-semibold rounded-md border text-center transition-all cursor-pointer ${
                     activeRatio === ratio
                       ? 'bg-accent border-red-600 text-accent-foreground shadow-md shadow-red-600/10'
                       : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-foreground hover:border-zinc-700'
@@ -615,13 +615,13 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
           {/* Action Button: Exporter */}
           <div className="pt-4 space-y-2">
-            <span className="text-[9px] text-zinc-500 font-semibold block">
+            <span className="text-xs text-zinc-500 font-semibold block">
               2. Gerar Cartão Premium
             </span>
             <button
               onClick={handleDownloadCard}
               disabled={isGenerating}
-              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-[10px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-600/10"
+              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-600/10"
             >
               {isGenerating ? (
                 <>
@@ -639,7 +639,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
           {/* Other options */}
           <div className="pt-4 border-t border-zinc-800/80 mt-4 space-y-3">
-            <span className="text-[9px] text-zinc-500 font-semibold block">
+            <span className="text-xs text-zinc-500 font-semibold block">
               3. Opções Rápidas
             </span>
 
@@ -647,7 +647,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {/* Copy Link */}
               <button
                 onClick={handleCopyLink}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-[9px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-xs font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copied ? <Check size={11} className="text-accent" /> : <Copy size={11} className="text-accent" />}
                 <span>{copied ? 'Copiado' : 'Copiar Link'}</span>
@@ -656,7 +656,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {/* Native share */}
               <button
                 onClick={handleNativeShare}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-[9px] font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-xs font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Share2 size={11} className="text-accent" />
                 <span>Partilhar</span>
@@ -674,17 +674,17 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="w-16 h-16 bg-zinc-900 animate-pulse rounded-sm" />
             )}
             <div className="text-left space-y-1 min-w-0">
-              <span className="text-[8px] font-semibold text-accent">
+              <span className="text-xs font-semibold text-accent">
                 QR Code Permanente
               </span>
-              <p className="text-[9px] text-zinc-400 font-medium leading-relaxed">
+              <p className="text-xs text-zinc-400 font-medium leading-relaxed">
                 Este QR Code aponta para o link único desta jornada e continuará atualizado sempre que fizer alterações.
               </p>
               {qrCodeUrl && (
                 <a
                   href={qrCodeUrl}
                   download={`edx_journey_${journey.id}_qr.png`}
-                  className="text-[8px] text-zinc-300 hover:text-foreground font-semibold block underline"
+                  className="text-xs text-zinc-300 hover:text-foreground font-semibold block underline"
                 >
                   Baixar QR Code PNG
                 </a>

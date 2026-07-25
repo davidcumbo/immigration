@@ -34,6 +34,8 @@
   "vars": {
     "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
     "CLOUDFLARE_ACCOUNT_ID": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+    // The gateway has "Authenticated Gateway" enabled, so requests also need a
+    // CF_AI_GATEWAY_TOKEN secret sent as the `cf-aig-authorization` header (see callWorkersAI).
     "AI_GATEWAY_ID": "immigration-chatbot"
   },
 

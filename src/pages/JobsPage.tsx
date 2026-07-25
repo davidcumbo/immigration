@@ -228,10 +228,10 @@ export function JobsPage() {
               <Briefcase size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('jobPortal')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('careerOpportunitiesDesc')}
               </p>
             </div>
@@ -239,7 +239,7 @@ export function JobsPage() {
           
           <button 
             onClick={() => session ? setShowPostModal(true) : (window.location.href = '/auth')}
-            className="px-8 py-4 bg-milk text-slate-900 font-semibold text-[10px] rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
+            className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
           >
             <PlusCircle size={18} />
             {t('postJob')}
@@ -304,7 +304,7 @@ export function JobsPage() {
               <Briefcase size={64} />
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">{t('noJobsFound')}</h3>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -326,17 +326,17 @@ export function JobsPage() {
                     <Building2 size={32} className="text-accent" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-[12px] font-semibold mb-1 group-hover:text-accent transition-colors text-foreground">
+                    <h3 className="text-sm font-semibold mb-1 group-hover:text-accent transition-colors text-foreground">
                       {job.title}
                     </h3>
-                    <div className="flex items-center gap-2 text-accent text-[9px] font-semibold tracking-[0.2em]">
+                    <div className="flex items-center gap-2 text-accent text-xs font-semibold tracking-[0.2em]">
                       <MapPin size={12} />
                       <span>{job.location}, {job.country}</span>
                     </div>
                   </div>
                 </div>
                 
-                <div className="mt-auto flex items-center gap-4 text-[8px] text-muted-foreground font-semibold opacity-90">
+                <div className="mt-auto flex items-center gap-4 text-xs text-muted-foreground font-semibold opacity-90">
                   <span className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
                     <Clock size={12} />
                     {new Date(job.created_at).toLocaleDateString()}
@@ -367,7 +367,7 @@ export function JobsPage() {
                   <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
                     <Building2 size={24} className="text-accent" />
                   </div>
-                  <h3 className="text-[12px] font-semibold text-foreground truncate max-w-[200px] md:max-w-md">
+                  <h3 className="text-sm font-semibold text-foreground truncate max-w-[200px] md:max-w-md">
                     {selectedJob.title}
                   </h3>
                 </div>
@@ -388,7 +388,7 @@ export function JobsPage() {
                       </div>
                       <div>
                         <h2 className="text-2xl md:text-3xl font-semibold mb-4 text-foreground leading-snug">{selectedJob.title}</h2>
-                        <div className="flex flex-wrap gap-6 text-muted-foreground font-semibold text-[9px]">
+                        <div className="flex flex-wrap gap-6 text-muted-foreground font-semibold text-xs">
                           <span className="flex items-center gap-2 text-accent">
                             <MapPin size={18} />
                             {selectedJob.location}, {selectedJob.country}
@@ -403,7 +403,7 @@ export function JobsPage() {
                   </div>
 
                   <div className="flex gap-3 mb-10">
-                    <button className="bg-accent hover:opacity-90 text-accent-foreground font-semibold text-[9px] px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group shadow-sm active:scale-95 border border-accent/20">
+                    <button className="bg-accent hover:opacity-90 text-accent-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group shadow-sm active:scale-95 border border-accent/20">
                       {t('applyNow') || 'CANDIDATAR AGORA'}
                       <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform" />
                     </button>
@@ -424,9 +424,9 @@ export function JobsPage() {
                     <div>
                       <div className="flex items-center gap-3 mb-6 border-b border-border pb-4">
                          <div className="w-1.5 h-6 bg-accent rounded-sm" />
-                         <h3 className="text-[12px] font-semibold text-accent">{t('jobDescription')}</h3>
+                         <h3 className="text-sm font-semibold text-accent">{t('jobDescription')}</h3>
                       </div>
-                      <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-[11px] font-semibold bg-surface-2 p-8 rounded-sm border border-border opacity-90 shadow-sm">
+                      <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold bg-surface-2 p-8 rounded-sm border border-border opacity-90 shadow-sm">
                         {selectedJob.description}
                       </div>
                     </div>
@@ -440,11 +440,11 @@ export function JobsPage() {
                           />
                         </div>
                         <div>
-                          <p className="text-[8px] text-muted-foreground font-semibold mb-1">{t('postedBy')}</p>
-                          <p className="text-[11px] font-semibold text-foreground">{selectedJob.author?.full_name || t('recruiterEDX')}</p>
+                          <p className="text-xs text-muted-foreground font-semibold mb-1">{t('postedBy')}</p>
+                          <p className="text-sm font-semibold text-foreground">{selectedJob.author?.full_name || t('recruiterEDX')}</p>
                         </div>
                       </div>
-                      <button className="px-5 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground text-[9px] font-semibold rounded-sm transition-all flex items-center gap-2 active:scale-95">
+                      <button className="px-5 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground text-xs font-semibold rounded-sm transition-all flex items-center gap-2 active:scale-95">
                         {t('viewProfile')}
                         <ExternalLink size={14} />
                       </button>
@@ -488,23 +488,23 @@ export function JobsPage() {
                 <form onSubmit={handlePostJob} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[9px] font-semibold text-slate-500 ml-1">{t('jobTitle')}</label>
+                      <label className="text-xs font-semibold text-slate-500 ml-1">{t('jobTitle')}</label>
                       <input 
                         required
                         type="text" 
                         placeholder={t('jobTitlePlaceholder')}
-                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-[11px] font-bold"
+                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                         value={newJob.title}
                         onChange={(e) => setNewJob({...newJob, title: e.target.value})}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[9px] font-semibold text-slate-500 ml-1">{t('jobLocation')}</label>
+                      <label className="text-xs font-semibold text-slate-500 ml-1">{t('jobLocation')}</label>
                       <input 
                         required
                         type="text" 
                         placeholder={t('jobLocationPlaceholder')}
-                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-[11px] font-bold"
+                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                         value={newJob.location}
                         onChange={(e) => setNewJob({...newJob, location: e.target.value})}
                       />
@@ -512,24 +512,24 @@ export function JobsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[9px] font-semibold text-slate-500 ml-1">{t('country')}</label>
+                    <label className="text-xs font-semibold text-slate-500 ml-1">{t('country')}</label>
                     <input 
                       required
                       type="text" 
                       placeholder={t('countryPlaceholder')}
-                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-[11px] font-bold"
+                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                       value={newJob.country}
                       onChange={(e) => setNewJob({...newJob, country: e.target.value})}
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[9px] font-semibold text-slate-500 ml-1">{t('jobDescription')}</label>
+                    <label className="text-xs font-semibold text-slate-500 ml-1">{t('jobDescription')}</label>
                     <textarea 
                       required
                       rows={6}
                       placeholder={t('jobDescPlaceholder')}
-                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors resize-none text-[11px] font-medium"
+                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors resize-none text-sm font-medium"
                       value={newJob.description}
                       onChange={(e) => setNewJob({...newJob, description: e.target.value})}
                     />
@@ -538,7 +538,7 @@ export function JobsPage() {
                   <button 
                     type="submit"
                     disabled={isPosting}
-                    className="w-full bg-blue-600 text-black font-semibold text-[10px] py-4 rounded-md hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg active:scale-95"
+                    className="w-full bg-blue-600 text-black font-semibold text-sm py-4 rounded-md hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg active:scale-95"
                   >
                     {isPosting ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
                     {isPosting ? t('publishing') : t('publish')}

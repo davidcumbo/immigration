@@ -331,7 +331,7 @@ function NewsTicker() {
 
   return (
     <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs shadow-xl">
-      <span className="flex items-center gap-1.5 font-semibold text-[9px] bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
+      <span className="flex items-center gap-1.5 font-semibold text-xs bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
         <Rss size={12} className="animate-pulse text-foreground" /> PLANTÃO 24H
       </span>
       <span className="text-slate-300 font-semibold transition-all duration-500 animate-in fade-in slide-in-from-right-2">
@@ -505,7 +505,7 @@ export function BlogPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
           <div className="absolute bottom-6 left-6 right-6">
-            <span className="inline-block px-2.5 py-1 bg-accent text-accent-foreground text-[10px] font-semibold rounded-sm mb-3">
+            <span className="inline-block px-2.5 py-1 bg-accent text-accent-foreground text-sm font-semibold rounded-sm mb-3">
               {activeReadingPost.category}
             </span>
             <h1 className="text-xl md:text-3xl font-semibold text-foreground leading-tight tracking-tight">
@@ -516,7 +516,7 @@ export function BlogPage() {
 
         {/* Metadata section */}
         <div id="blog-reader-meta" className="flex flex-wrap items-center justify-between border-b border-border pb-5 mb-8 gap-4">
-          <div className="flex items-center gap-6 text-[10px] font-semibold text-muted-foreground">
+          <div className="flex items-center gap-6 text-sm font-semibold text-muted-foreground">
             <span className="flex items-center gap-1.5"><User size={14} className="text-accent" /> {activeReadingPost.author_name}</span>
             <span className="flex items-center gap-1.5"><Calendar size={14} /> {new Date(activeReadingPost.created_at).toLocaleDateString('pt-BR')}</span>
             <span className="flex items-center gap-1.5"><Clock size={14} /> {activeReadingPost.read_time} min leitura</span>
@@ -539,7 +539,7 @@ export function BlogPage() {
             <button 
               id="btn-share-post"
               onClick={() => handleShare(activeReadingPost)}
-              className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors flex items-center gap-2 text-[10px] font-semibold"
+              className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors flex items-center gap-2 text-sm font-semibold"
             >
               <Share2 size={16} />
               <span className="hidden md:inline">{copySuccess ? 'Copiado!' : 'Compartilhar'}</span>
@@ -582,10 +582,10 @@ export function BlogPage() {
             <BookOpen size={32} className="text-accent" />
           </div>
           <div>
-            <h1 className="text-[15px] font-semibold text-foreground mb-2">
+            <h1 className="text-base font-semibold text-foreground mb-2">
               Blog da Emigração
             </h1>
-            <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
               Conselhos práticos, guias atualizados de vistos, novidades regulatórias e histórias inspiradoras de cidadãos que conquistaram uma vida melhor no exterior.
             </p>
           </div>
@@ -600,7 +600,7 @@ export function BlogPage() {
             id="blog-search-input"
             type="text"
             placeholder="Pesquisar guias, vistos ou países..."
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-[10px] font-semibold"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -650,7 +650,7 @@ export function BlogPage() {
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
                 className={cn(
-                  "px-4 py-2 text-[10px] font-semibold rounded-sm transition-all border whitespace-nowrap",
+                  "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
                   selectedCategory === cat 
                     ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
                     : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
@@ -684,10 +684,10 @@ export function BlogPage() {
                   <div className="lg:w-2/5 p-6 md:p-10 flex flex-col justify-between">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-1 bg-accent/10 text-accent text-[9px] font-semibold rounded-sm border border-accent/20">
+                        <span className="px-2.5 py-1 bg-accent/10 text-accent text-xs font-semibold rounded-sm border border-accent/20">
                           ★ DESTAQUE • {featuredPost.category}
                         </span>
-                        <span className="text-[9px] font-semibold text-muted-foreground flex items-center gap-1">
+                        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                           <Clock size={12} /> {featuredPost.read_time} min
                         </span>
                       </div>
@@ -700,13 +700,13 @@ export function BlogPage() {
                     </div>
 
                     <div className="pt-6 border-t border-border mt-6 flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                         <User size={12} className="text-accent" />
                         <span>{featuredPost.author_name}</span>
                       </div>
                       <button 
                         onClick={() => setSelectedPostId(featuredPost.id)}
-                        className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground hover:text-accent transition-colors"
+                        className="flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-accent transition-colors"
                       >
                         Ler Artigo <ChevronRight size={14} />
                       </button>
@@ -729,12 +729,12 @@ export function BlogPage() {
                           alt={post.title} 
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                         />
-                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-[9px] font-semibold rounded-sm border border-border">
+                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-xs font-semibold rounded-sm border border-border">
                           {post.category}
                         </span>
                       </div>
                       <div className="p-5 space-y-3">
-                        <div className="flex items-center justify-between text-[9px] font-semibold text-muted-foreground">
+                        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                           <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(post.created_at).toLocaleDateString('pt-BR')}</span>
                           <span className="flex items-center gap-1"><Clock size={12} /> {post.read_time} min</span>
                         </div>
@@ -749,12 +749,12 @@ export function BlogPage() {
 
                     <div className="p-5 pt-0">
                       <div className="border-t border-border pt-4 flex items-center justify-between">
-                        <span className="text-[9px] font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
+                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
                           <User size={10} className="text-accent" /> {post.author_name}
                         </span>
                         <button 
                           onClick={() => setSelectedPostId(post.id)}
-                          className="text-[9px] font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
+                          className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
                         >
                           Ler Artigo <ChevronRight size={12} />
                         </button>
@@ -775,7 +775,7 @@ export function BlogPage() {
                 key={cat}
                 onClick={() => setNewsCategory(cat)}
                 className={cn(
-                  "px-4 py-2 text-[10px] font-semibold rounded-sm transition-all border whitespace-nowrap",
+                  "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
                   newsCategory === cat 
                     ? "bg-accent text-accent-foreground border-red-600 shadow-lg shadow-red-600/20" 
                     : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
@@ -807,7 +807,7 @@ export function BlogPage() {
                       alt={featuredNews.title} 
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                     />
-                    <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-[9px] font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20 shadow-md">
+                    <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20 shadow-md">
                       <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
                       PLANTÃO DESTAQUE
                     </span>
@@ -817,7 +817,7 @@ export function BlogPage() {
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <span className={cn(
-                          "px-2.5 py-1 text-[9px] font-semibold rounded-sm border",
+                          "px-2.5 py-1 text-xs font-semibold rounded-sm border",
                           featuredNews.urgency === 'alta' 
                             ? "bg-accent/10 text-accent border-accent/20"
                             : featuredNews.urgency === 'media'
@@ -826,7 +826,7 @@ export function BlogPage() {
                         )}>
                           {featuredNews.urgency === 'alta' ? '★ Urgente' : featuredNews.urgency === 'media' ? '⚠ Alerta' : 'ℹ Informação'} • {featuredNews.category}
                         </span>
-                        <span className="text-[9px] font-semibold text-muted-foreground flex items-center gap-1">
+                        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                           <Clock size={12} /> {featuredNews.read_time} min
                         </span>
                       </div>
@@ -839,13 +839,13 @@ export function BlogPage() {
                     </div>
 
                     <div className="pt-6 border-t border-border mt-6 flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
                         <User size={12} className="text-accent" />
                         <span>{featuredNews.author_name}</span>
                       </div>
                       <button 
                         onClick={() => setSelectedPostId(featuredNews.id)}
-                        className="flex items-center gap-1.5 text-[10px] font-semibold text-accent hover:text-foreground transition-colors"
+                        className="flex items-center gap-1.5 text-sm font-semibold text-accent hover:text-foreground transition-colors"
                       >
                         Ler Notícia <ChevronRight size={14} />
                       </button>
@@ -869,7 +869,7 @@ export function BlogPage() {
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                         />
                         <span className={cn(
-                          "absolute top-3 left-3 px-2 py-0.5 text-[8px] font-semibold rounded-sm border shadow-md",
+                          "absolute top-3 left-3 px-2 py-0.5 text-xs font-semibold rounded-sm border shadow-md",
                           post.urgency === 'alta' 
                             ? "bg-accent text-accent-foreground border-red-600"
                             : post.urgency === 'media'
@@ -878,12 +878,12 @@ export function BlogPage() {
                         )}>
                           {post.urgency === 'alta' ? 'Urgente' : post.urgency === 'media' ? 'Alerta' : 'Notícia'}
                         </span>
-                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-[9px] font-semibold rounded-sm border border-border">
+                        <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-xs font-semibold rounded-sm border border-border">
                           {post.category}
                         </span>
                       </div>
                       <div className="p-5 space-y-3">
-                        <div className="flex items-center justify-between text-[9px] font-semibold text-muted-foreground">
+                        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
                           <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(post.created_at).toLocaleDateString('pt-BR')}</span>
                           <span className="flex items-center gap-1"><Clock size={12} /> {post.read_time} min</span>
                         </div>
@@ -898,12 +898,12 @@ export function BlogPage() {
 
                     <div className="p-5 pt-0">
                       <div className="border-t border-border pt-4 flex items-center justify-between">
-                        <span className="text-[9px] font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
+                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
                           <User size={10} className="text-accent" /> {post.author_name}
                         </span>
                         <button 
                           onClick={() => setSelectedPostId(post.id)}
-                          className="text-[9px] font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
+                          className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
                         >
                           Ler Notícia <ChevronRight size={12} />
                         </button>

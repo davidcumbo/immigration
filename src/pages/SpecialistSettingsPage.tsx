@@ -242,14 +242,14 @@ export function SpecialistSettingsPage() {
               >
                 <ArrowLeft size={18} />
               </button>
-              <h1 className="text-[15px] font-semibold text-foreground">{t('specialistSettings') || 'Página do Especialista'}</h1>
+              <h1 className="text-base font-semibold text-foreground">{t('specialistSettings') || 'Página do Especialista'}</h1>
             </div>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-85">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-85">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
           </div>
           
           <div className="flex items-center gap-4">
             {saving && (
-              <div className="flex items-center gap-2 text-accent text-[9px] font-semibold animate-pulse">
+              <div className="flex items-center gap-2 text-accent text-xs font-semibold animate-pulse">
                 <Loader2 size={16} className="animate-spin" />
                 {t('saving') || 'A guardar...'}
               </div>
@@ -268,7 +268,7 @@ export function SpecialistSettingsPage() {
                     key={item.id}
                     onClick={() => setActiveSection(item.id as any)}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-[10px] font-semibold transition-all border",
+                      "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-sm font-semibold transition-all border",
                       activeSection === item.id 
                         ? "bg-accent border-accent text-accent-foreground shadow-sm" 
                         : "bg-transparent border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground"
@@ -284,7 +284,7 @@ export function SpecialistSettingsPage() {
             
             <div className="mt-4 p-4 bg-accent/5 border border-accent/10 rounded-sm flex gap-3">
               <AlertCircle className="text-accent shrink-0" size={18} />
-              <p className="text-[10px] text-accent/80 leading-relaxed font-semibold">
+              <p className="text-sm text-accent/80 leading-relaxed font-semibold">
                 {t('specialistChangesNotice') || 'As alterações serão visíveis na sua página pública de especialista.'}
               </p>
             </div>
@@ -295,7 +295,7 @@ export function SpecialistSettingsPage() {
             <div className="bg-surface rounded-sm border border-border overflow-hidden">
               {activeSection === 'info' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-sm font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Building2 className="text-accent" size={20} />
                     {t('basicInfo')}
                   </h2>
@@ -303,12 +303,12 @@ export function SpecialistSettingsPage() {
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div>
-                        <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('continent')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('continent')}</label>
                         <div className="relative">
                           <select
                             value={formData.continent_id}
                             onChange={handleContinentChange}
-                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-sm font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none"
                           >
                             <option value="" className="bg-surface text-foreground">{t('selectContinent')}</option>
                             {continents.map(c => (
@@ -319,13 +319,13 @@ export function SpecialistSettingsPage() {
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('country')}</label>
+                        <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('country')}</label>
                         <div className="relative">
                           <select
                             value={formData.country_id}
                             disabled={!formData.continent_id || loadingLocations}
                             onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
-                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none disabled:opacity-50"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-sm font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none disabled:opacity-50"
                           >
                             <option value="" className="bg-surface text-foreground">{t('selectCountry')}</option>
                             {countries.map(c => (
@@ -337,11 +337,11 @@ export function SpecialistSettingsPage() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('bio')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('bio')}</label>
                       <textarea 
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
+                        className="w-full bg-surface border border-border rounded-sm p-4 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
                         placeholder="Descreva as suas competências e experiência..."
                       />
                     </div>
@@ -351,14 +351,14 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'contact' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-sm font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Smartphone className="text-accent" size={20} />
                     {t('contact')}
                   </h2>
 
                   <div className="space-y-6">
                     <div>
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('emailContact')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('emailContact')}</label>
                       <div className="relative">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <Mail size={18} />
@@ -367,14 +367,14 @@ export function SpecialistSettingsPage() {
                           type="email" 
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="email@exemplo.com"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('phoneContact')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('phoneContact')}</label>
                       <div className="relative">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <Smartphone size={18} />
@@ -383,14 +383,14 @@ export function SpecialistSettingsPage() {
                           type="tel" 
                           value={formData.phone}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="+351 9XX XXX XXX"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-3 block">{t('fullAddress')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-3 block">{t('fullAddress')}</label>
                       <div className="relative">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                           <MapPin size={18} />
@@ -399,7 +399,7 @@ export function SpecialistSettingsPage() {
                           type="text" 
                           value={formData.address}
                           onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="Morada completa..."
                         />
                       </div>
@@ -410,7 +410,7 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'appearance' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-sm font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Layout className="text-accent" size={20} />
                     {t('visualIdentity')}
                   </h2>
@@ -418,7 +418,7 @@ export function SpecialistSettingsPage() {
                   <div className="space-y-8">
                     {/* Avatar Upload */}
                     <div>
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-4 block">{t('avatar')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-4 block">{t('avatar')}</label>
                       <div className="flex flex-col sm:flex-row items-center gap-6">
                         <div className="relative group">
                           <div className="w-24 h-24 rounded-sm bg-surface overflow-hidden border border-border">
@@ -433,7 +433,7 @@ export function SpecialistSettingsPage() {
                         <div className="text-center sm:text-left space-y-3">
                           <label 
                             htmlFor="specialist-logo-upload"
-                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-[9px] font-semibold transition-all cursor-pointer border border-accent/20"
+                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-xs font-semibold transition-all cursor-pointer border border-accent/20"
                           >
                             <ImageIcon size={14} />
                             {t('changePhoto')}
@@ -445,7 +445,7 @@ export function SpecialistSettingsPage() {
                             accept="image/*" 
                             onChange={(e) => handleImageUpload(e, 'logo')}
                           />
-                          <p className="text-[9px] text-muted-foreground font-semibold opacity-80">
+                          <p className="text-xs text-muted-foreground font-semibold opacity-80">
                             JPG, PNG ou WebP. Proporção 1:1 recomendada.
                           </p>
                         </div>
@@ -454,7 +454,7 @@ export function SpecialistSettingsPage() {
 
                     {/* Cover Upload */}
                     <div className="pt-8 border-t border-border">
-                      <label className="text-[10px] font-semibold text-muted-foreground mb-4 block">{t('coverImage')}</label>
+                      <label className="text-sm font-semibold text-muted-foreground mb-4 block">{t('coverImage')}</label>
                       <div className="space-y-4">
                         <div className="relative w-full h-40 rounded-sm bg-surface overflow-hidden border border-border group">
                           {formData.cover_url ? (
@@ -473,7 +473,7 @@ export function SpecialistSettingsPage() {
                         <div className="flex justify-start">
                           <label 
                             htmlFor="specialist-cover-upload"
-                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-[9px] font-semibold transition-all cursor-pointer border border-accent/20"
+                            className="inline-flex items-center gap-2 px-6 py-3.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm text-xs font-semibold transition-all cursor-pointer border border-accent/20"
                           >
                             <ImageIcon size={14} />
                             {t('btFundo')}

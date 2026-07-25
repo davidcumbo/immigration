@@ -426,10 +426,10 @@ export function RelationshipsPage() {
               <Heart size={32} className="text-accent animate-pulse" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {language === 'pt' 
                   ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!' 
                   : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
@@ -441,7 +441,7 @@ export function RelationshipsPage() {
             <button 
               onClick={() => { setActiveTab('discover'); setActiveChatCandidate(null); }}
               className={cn(
-                "px-5 py-3 font-semibold text-[10px] rounded-sm transition-all border flex items-center gap-1.5",
+                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border flex items-center gap-1.5",
                 activeTab === 'discover' 
                   ? "bg-accent text-accent-foreground border-accent/20 shadow-[0_2px_8px_rgba(29, 155, 240,0.2)]"
                   : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
@@ -453,7 +453,7 @@ export function RelationshipsPage() {
             <button 
               onClick={() => { setActiveTab('messages'); }}
               className={cn(
-                "px-5 py-3 font-semibold text-[10px] rounded-sm transition-all border relative flex items-center gap-1.5",
+                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border relative flex items-center gap-1.5",
                 activeTab === 'messages' 
                   ? "bg-accent text-accent-foreground border-accent/20 shadow-[0_2px_8px_rgba(29, 155, 240,0.2)]"
                   : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
@@ -462,7 +462,7 @@ export function RelationshipsPage() {
               <MessageSquare size={13} />
               {language === 'pt' ? 'Minhas Conexões' : 'My Connections'}
               {matches.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-accent text-accent-foreground text-[9px] w-5 h-5 rounded-full flex items-center justify-center font-bold border-2 border-surface shadow-md animate-bounce">
+                <span className="absolute -top-1.5 -right-1.5 bg-accent text-accent-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold border-2 border-surface shadow-md animate-bounce">
                   {matches.length}
                 </span>
               )}
@@ -470,7 +470,7 @@ export function RelationshipsPage() {
             <button 
               onClick={() => { setActiveTab('my-profile'); setActiveChatCandidate(null); }}
               className={cn(
-                "px-5 py-3 font-semibold text-[10px] rounded-sm transition-all border flex items-center gap-1.5",
+                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border flex items-center gap-1.5",
                 activeTab === 'my-profile' 
                   ? "bg-accent text-accent-foreground border-accent/20 shadow-[0_2px_8px_rgba(29, 155, 240,0.2)]"
                   : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
@@ -584,10 +584,10 @@ export function RelationshipsPage() {
 
                         {/* Top corner tags */}
                         <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-                          <span className="px-2.5 py-1 rounded-sm text-[9px] font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
+                          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
                             <span className="text-xs">🌍</span> {cand.origin}
                           </span>
-                          <span className="px-2.5 py-1 rounded-sm text-[9px] font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
+                          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
                             <MapPin size={9} /> {cand.current_location}
                           </span>
                         </div>
@@ -595,19 +595,19 @@ export function RelationshipsPage() {
                         {/* Looking for badge */}
                         <div className="absolute bottom-3 right-3">
                           {cand.looking_for === 'dating' && (
-                            <span className="px-2.5 py-1 rounded-sm text-[8px] font-semibold bg-accent text-accent-foreground shadow-md flex items-center gap-1">
+                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-accent text-accent-foreground shadow-md flex items-center gap-1">
                               <Heart size={9} className="fill-white animate-pulse" />
                               {language === 'pt' ? 'Namoro' : 'Dating'}
                             </span>
                           )}
                           {cand.looking_for === 'friendship' && (
-                            <span className="px-2.5 py-1 rounded-sm text-[8px] font-semibold bg-blue-600 text-black shadow-md flex items-center gap-1">
+                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-blue-600 text-black shadow-md flex items-center gap-1">
                               <Users size={9} />
                               {language === 'pt' ? 'Amizade' : 'Friendship'}
                             </span>
                           )}
                           {cand.looking_for === 'both' && (
-                            <span className="px-2.5 py-1 rounded-sm text-[8px] font-semibold bg-accent text-accent-foreground shadow-md flex items-center gap-1">
+                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-accent text-accent-foreground shadow-md flex items-center gap-1">
                               <Sparkles size={9} />
                               {language === 'pt' ? 'Amor & Amigos' : 'Love & Friends'}
                             </span>
@@ -622,7 +622,7 @@ export function RelationshipsPage() {
                             <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
                               {cand.name}, <span className="text-gray-300 font-medium not-italic">{cand.age}</span>
                             </h3>
-                            <span className="text-gray-500 text-[10px] font-bold">{cand.gender}</span>
+                            <span className="text-gray-500 text-sm font-bold">{cand.gender}</span>
                           </div>
 
                           <p className="text-xs text-gray-400 leading-relaxed line-clamp-3">
@@ -635,13 +635,13 @@ export function RelationshipsPage() {
                           {cand.interests.slice(0, 4).map((tag: string) => (
                             <span 
                               key={tag} 
-                              className="text-[9px] bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
+                              className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
                             >
                               #{tag}
                             </span>
                           ))}
                           {cand.interests.length > 4 && (
-                            <span className="text-[8px] bg-[#222] text-gray-500 px-1.5 py-0.5 rounded font-bold">
+                            <span className="text-xs bg-[#222] text-gray-500 px-1.5 py-0.5 rounded font-bold">
                               +{cand.interests.length - 4}
                             </span>
                           )}
@@ -655,7 +655,7 @@ export function RelationshipsPage() {
                                 setActiveChatCandidate(cand);
                                 setActiveTab('messages');
                               }}
-                              className="w-full py-2 bg-accent hover:from-emerald-500 hover:to-teal-500 text-accent-foreground rounded-sm text-[10px] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md"
+                              className="w-full py-2 bg-accent hover:from-emerald-500 hover:to-teal-500 text-accent-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md"
                             >
                               <MessageCircle size={12} />
                               {language === 'pt' ? 'Conversar' : 'Chat'}
@@ -665,7 +665,7 @@ export function RelationshipsPage() {
                               onClick={() => handleLike(cand)}
                               disabled={hasLiked}
                               className={cn(
-                                "w-full py-2.5 rounded-sm text-[10px] font-semibold flex items-center justify-center gap-1.5 transition-all border",
+                                "w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border",
                                 hasLiked
                                   ? "bg-gray-800 text-gray-500 cursor-not-allowed border-transparent"
                                   : "bg-accent hover:bg-accent-hover text-accent-foreground border-transparent hover:shadow-[0_4px_15px_rgba(29, 155, 240,0.2)] active:scale-95"
@@ -690,7 +690,7 @@ export function RelationshipsPage() {
                   <p className="text-gray-300 font-bold mb-1 text-xs">
                     {language === 'pt' ? 'Nenhum resultado encontrado' : 'No matches found'}
                   </p>
-                  <p className="text-gray-500 text-[11px]">
+                  <p className="text-gray-500 text-sm">
                     {language === 'pt' ? 'Tente alterar os filtros ou a palavra buscada.' : 'Try changing filters or your search term.'}
                   </p>
                 </div>
@@ -718,7 +718,7 @@ export function RelationshipsPage() {
                     {language === 'pt' ? 'Suas Conexões' : 'Your Connections'}
                   </span>
                 </div>
-                <span className="bg-accent/10 text-accent border border-accent/20 text-[9px] font-semibold px-2 py-0.5 rounded-sm">
+                <span className="bg-accent/10 text-accent border border-accent/20 text-xs font-semibold px-2 py-0.5 rounded-sm">
                   {matches.length}
                 </span>
               </div>
@@ -755,17 +755,17 @@ export function RelationshipsPage() {
                             <span className="font-semibold text-xs tracking-wide text-foreground truncate">
                               {cand.name}, <span className="font-medium text-gray-400 normal-case">{cand.age}</span>
                             </span>
-                            <span className="text-[9px] text-gray-500 font-medium">
+                            <span className="text-xs text-gray-500 font-medium">
                               {cand.looking_for === 'dating' ? '❤️' : '👥'}
                             </span>
                           </div>
                           
-                          <p className="text-[11px] text-gray-400 truncate">
+                          <p className="text-sm text-gray-400 truncate">
                             {lastMsg ? lastMsg.text : cand.bio}
                           </p>
 
                           <div className="flex items-center gap-1.5 mt-1">
-                            <span className="text-[9px] text-gray-500 flex items-center gap-1 font-bold">
+                            <span className="text-xs text-gray-500 flex items-center gap-1 font-bold">
                               🌍 {cand.origin} ➔ {cand.current_location.split(',')[0]}
                             </span>
                           </div>
@@ -779,14 +779,14 @@ export function RelationshipsPage() {
                     <p className="font-semibold text-gray-400 mb-1 text-xs">
                       {language === 'pt' ? 'Nenhuma conexão ativa' : 'No connections yet'}
                     </p>
-                    <p className="text-[11px] max-w-[200px] mx-auto text-gray-500">
+                    <p className="text-sm max-w-[200px] mx-auto text-gray-500">
                       {language === 'pt' 
                         ? 'Explore a aba Descobrir e envie interesse. O amor na diáspora te espera!' 
                         : 'Explore the Discover tab and send interest. Connection is just a tap away!'}
                     </p>
                     <button 
                       onClick={() => setActiveTab('discover')}
-                      className="mt-4 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-[9px] font-semibold transition-colors"
+                      className="mt-4 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-colors"
                     >
                       {language === 'pt' ? 'Buscar Pessoas' : 'Find People'}
                     </button>
@@ -813,11 +813,11 @@ export function RelationshipsPage() {
                           <span className="font-semibold text-xs tracking-wide">
                             {activeChatCandidate.name}, {activeChatCandidate.age}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-sm text-[8px] font-semibold bg-accent/10 border border-accent/20 text-accent">
+                          <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent/10 border border-accent/20 text-accent">
                             {activeChatCandidate.looking_for === 'dating' ? (language === 'pt' ? 'Dating' : 'Dating') : (language === 'pt' ? 'Amizade' : 'Friendship')}
                           </span>
                         </div>
-                        <p className="text-[10px] text-gray-400 flex items-center gap-1 font-bold">
+                        <p className="text-sm text-gray-400 flex items-center gap-1 font-bold">
                           <span>📍 {activeChatCandidate.current_location}</span>
                           <span className="text-gray-600">•</span>
                           <span>De: {activeChatCandidate.origin}</span>
@@ -873,7 +873,7 @@ export function RelationshipsPage() {
                         >
                           <p>{msg.text}</p>
                           <span className={cn(
-                            "text-[9px] mt-1.5 select-none self-end font-mono",
+                            "text-xs mt-1.5 select-none self-end font-mono",
                             isMe ? "text-blue-100/70" : "text-gray-500"
                           )}>
                             {msg.timestamp}
@@ -906,7 +906,7 @@ export function RelationshipsPage() {
                   <h3 className="font-semibold text-gray-300 text-xs mb-1">
                     {language === 'pt' ? 'Mantenha a chama acesa' : 'Keep the spark alive'}
                   </h3>
-                  <p className="text-[11px] text-gray-500 max-w-sm">
+                  <p className="text-sm text-gray-500 max-w-sm">
                     {language === 'pt' 
                       ? 'Selecione uma de suas conexões na barra lateral para abrir a conversa, trocar ideias e agendar um café presencial!' 
                       : 'Select one of your connections on the sidebar to open the chat, exchange experiences, and schedule a coffee meetup!'}
@@ -941,7 +941,7 @@ export function RelationshipsPage() {
 
                 {/* Toggle to participate */}
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400 font-semibold">
+                  <span className="text-sm text-gray-400 font-semibold">
                     {myProfile.participating ? (language === 'pt' ? 'Visível' : 'Visible') : (language === 'pt' ? 'Invisível' : 'Invisible')}
                   </span>
                   <button 
@@ -974,7 +974,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Name field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'Nome de Exibição' : 'Display Name'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Nome de Exibição' : 'Display Name'}</label>
                     <input 
                       type="text" 
                       value={myProfile.name}
@@ -985,7 +985,7 @@ export function RelationshipsPage() {
 
                   {/* Age field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'Sua Idade' : 'Your Age'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Sua Idade' : 'Your Age'}</label>
                     <input 
                       type="number" 
                       value={myProfile.age}
@@ -998,7 +998,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Gender field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'Gênero' : 'Gender'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Gênero' : 'Gender'}</label>
                     <select 
                       value={myProfile.gender}
                       onChange={(e) => saveMyProfile({ ...myProfile, gender: e.target.value })}
@@ -1011,7 +1011,7 @@ export function RelationshipsPage() {
 
                   {/* Looking for field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'O que busca?' : 'Looking For?'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'O que busca?' : 'Looking For?'}</label>
                     <select 
                       value={myProfile.looking_for}
                       onChange={(e) => saveMyProfile({ ...myProfile, looking_for: e.target.value as any })}
@@ -1027,7 +1027,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Origin field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'País de Origem' : 'Country of Origin'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'País de Origem' : 'Country of Origin'}</label>
                     <input 
                       type="text" 
                       value={myProfile.origin}
@@ -1039,7 +1039,7 @@ export function RelationshipsPage() {
 
                   {/* Destination field */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'Localização Atual' : 'Current Location'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Localização Atual' : 'Current Location'}</label>
                     <input 
                       type="text" 
                       value={myProfile.current_location}
@@ -1052,7 +1052,7 @@ export function RelationshipsPage() {
 
                 {/* Bio text field */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'Sua Biografia / Apresentação' : 'Your Bio / Presentation'}</label>
+                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Sua Biografia / Apresentação' : 'Your Bio / Presentation'}</label>
                   <textarea 
                     rows={4}
                     value={myProfile.bio}
@@ -1065,7 +1065,7 @@ export function RelationshipsPage() {
                 {/* Social media connections */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400 flex items-center gap-1.5">
+                    <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                       <Instagram size={12} className="text-accent" />
                       Instagram (Opcional)
                     </label>
@@ -1079,7 +1079,7 @@ export function RelationshipsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-semibold text-gray-400 flex items-center gap-1.5">
+                    <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                       <Send size={12} className="text-accent rotate-45" />
                       WhatsApp (Opcional)
                     </label>
@@ -1095,7 +1095,7 @@ export function RelationshipsPage() {
 
                 {/* Photo URL selection (Simulated custom avatar) */}
                 <div className="space-y-1.5 pt-2">
-                  <label className="text-[10px] font-semibold text-gray-400">{language === 'pt' ? 'URL da Imagem de Perfil' : 'Profile Image URL'}</label>
+                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'URL da Imagem de Perfil' : 'Profile Image URL'}</label>
                   <input 
                     type="text" 
                     value={myProfile.avatar}
@@ -1107,14 +1107,14 @@ export function RelationshipsPage() {
 
                 {/* Interests Tag manager */}
                 <div className="space-y-2 pt-2">
-                  <label className="text-[10px] font-semibold text-gray-400 block">
+                  <label className="text-sm font-semibold text-gray-400 block">
                     {language === 'pt' ? 'Interesses & Hobbies' : 'Interests & Hobbies'}
                   </label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {myProfile.interests.map(tag => (
                       <span 
                         key={tag} 
-                        className="text-[9px] bg-accent/10 border border-accent/20 text-accent px-3 py-1 rounded-sm flex items-center gap-1 font-semibold"
+                        className="text-xs bg-accent/10 border border-accent/20 text-accent px-3 py-1 rounded-sm flex items-center gap-1 font-semibold"
                       >
                         #{tag}
                         <button type="button" onClick={() => handleRemoveInterest(tag)} className="hover:text-foreground transition-colors">
@@ -1136,7 +1136,7 @@ export function RelationshipsPage() {
                     <button 
                       type="button" 
                       onClick={handleAddInterest}
-                      className="px-4 py-1.5 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-[10px] font-semibold transition-colors flex items-center gap-1"
+                      className="px-4 py-1.5 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-sm font-semibold transition-colors flex items-center gap-1"
                     >
                       <Plus size={12} />
                       {language === 'pt' ? 'Adicionar' : 'Add'}
@@ -1150,7 +1150,7 @@ export function RelationshipsPage() {
             <div className="lg:col-span-5 space-y-6">
               {/* Profile Card Preview */}
               <div className="bg-surface border border-border rounded-sm p-4 shadow-md space-y-4">
-                <span className="text-[9px] font-semibold tracking-[0.15em] text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
+                <span className="text-xs font-semibold tracking-[0.15em] text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
                   {language === 'pt' ? 'Visualização em Tempo Real' : 'Live Card Preview'}
                 </span>
 
@@ -1173,29 +1173,29 @@ export function RelationshipsPage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-black/35" />
 
                     <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-sm text-[9px] font-semibold bg-black/60 border border-border text-white flex items-center gap-1">
+                      <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-black/60 border border-border text-white flex items-center gap-1">
                         🌍 {myProfile.origin}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-sm text-[9px] font-semibold bg-black/60 border border-border text-accent flex items-center gap-1">
+                      <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-black/60 border border-border text-accent flex items-center gap-1">
                         <MapPin size={9} /> {myProfile.current_location}
                       </span>
                     </div>
 
                     <div className="absolute bottom-3 right-3">
                       {myProfile.looking_for === 'dating' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-[8px] font-semibold bg-accent text-accent-foreground flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
                           <Heart size={9} className="fill-white" />
                           {language === 'pt' ? 'Dating' : 'Dating'}
                         </span>
                       )}
                       {myProfile.looking_for === 'friendship' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-[8px] font-semibold bg-blue-600 text-black flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-blue-600 text-black flex items-center gap-1">
                           <Users size={9} />
                           {language === 'pt' ? 'Amizade' : 'Friendship'}
                         </span>
                       )}
                       {myProfile.looking_for === 'both' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-[8px] font-semibold bg-accent text-accent-foreground flex items-center gap-1">
+                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
                           <Sparkles size={9} />
                           {language === 'pt' ? 'Amor & Amigos' : 'Love & Friends'}
                         </span>
@@ -1208,7 +1208,7 @@ export function RelationshipsPage() {
                       <h4 className="font-semibold text-sm tracking-wide text-foreground">
                         {myProfile.name}, <span className="font-medium text-gray-300 not-italic">{myProfile.age}</span>
                       </h4>
-                      <span className="text-gray-500 text-[10px] font-bold">{myProfile.gender}</span>
+                      <span className="text-gray-500 text-sm font-bold">{myProfile.gender}</span>
                     </div>
 
                     <p className="text-xs text-gray-400 leading-relaxed min-h-[40px]">
@@ -1217,7 +1217,7 @@ export function RelationshipsPage() {
 
                     <div className="flex flex-wrap gap-1 pt-2">
                       {myProfile.interests.map(tag => (
-                        <span key={tag} className="text-[9px] bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium">
+                        <span key={tag} className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium">
                           #{tag}
                         </span>
                       ))}
@@ -1226,12 +1226,12 @@ export function RelationshipsPage() {
                     {/* Social networks check indicators */}
                     <div className="mt-4 pt-3 border-t border-border flex gap-2 justify-end">
                       {myProfile.instagram && (
-                        <span className="text-[9px] text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/20 flex items-center gap-1 font-bold">
+                        <span className="text-xs text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/20 flex items-center gap-1 font-bold">
                           <Instagram size={9} /> {myProfile.instagram}
                         </span>
                       )}
                       {myProfile.whatsapp && (
-                        <span className="text-[9px] text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/10 flex items-center gap-1 font-bold">
+                        <span className="text-xs text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/10 flex items-center gap-1 font-bold">
                           <Send size={9} className="rotate-45" /> WhatsApp
                         </span>
                       )}
@@ -1242,7 +1242,7 @@ export function RelationshipsPage() {
 
               {/* Completeness index box */}
               <div className="bg-surface border border-border rounded-sm p-4 shadow-md space-y-4">
-                <h3 className="text-[10px] font-semibold text-gray-400 flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                   <Bookmark size={12} className="text-accent" />
                   {language === 'pt' ? 'Completude do Perfil' : 'Profile Completeness'}
                 </h3>
@@ -1277,7 +1277,7 @@ export function RelationshipsPage() {
                         ? (language === 'pt' ? 'Perfil 100% Irresistível! ✨' : '100% Irresistible Profile! ✨')
                         : (language === 'pt' ? 'Melhore sua visibilidade!' : 'Increase your visibility!')}
                     </h4>
-                    <p className="text-[11px] text-gray-400 leading-relaxed">
+                    <p className="text-sm text-gray-400 leading-relaxed">
                       {language === 'pt' 
                         ? 'Perfis com bio detalhada, foto e pelo menos 3 interesses aumentam as chances de matches em até 300%.' 
                         : 'Profiles with a detailed bio, photo, and at least 3 interests boost match chances by up to 300%.'}

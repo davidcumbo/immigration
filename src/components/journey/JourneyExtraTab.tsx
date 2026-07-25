@@ -96,11 +96,11 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
           {courses.map((course) => (
             <div key={course.id} className="p-4 bg-background rounded-sm border border-border hover:border-accent/30 transition-all">
               <p className="text-xs font-semibold text-foreground mb-1.5">{course.name}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-2">
+              <p className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
                 <University size={10} /> {course.institution}
               </p>
               <div className="mt-3 flex items-center justify-between">
-                 <span className="px-2.5 py-1 bg-surface text-foreground border border-border text-[8px] font-semibold rounded-sm">
+                 <span className="px-2.5 py-1 bg-surface text-foreground border border-border text-xs font-semibold rounded-sm">
                    {course.status}
                  </span>
               </div>
@@ -125,7 +125,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
             onChange={(e) => handleUpdateNotes(e.target.value)}
           />
           <div className="p-2 flex justify-end">
-             <span className="text-[9px] text-muted-foreground font-semibold">Auto-save connected</span>
+             <span className="text-xs text-muted-foreground font-semibold">Auto-save connected</span>
           </div>
         </div>
       </section>

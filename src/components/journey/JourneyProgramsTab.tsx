@@ -348,7 +348,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
         <button
           onClick={() => setSubTab('dv_lottery')}
           className={cn(
-            "flex-1 px-4 py-2.5 text-[10px] font-semibold transition-all rounded-sm",
+            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
             subTab === 'dv_lottery' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
           )}
         >
@@ -357,7 +357,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
         <button
           onClick={() => setSubTab('express_entry')}
           className={cn(
-            "flex-1 px-4 py-2.5 text-[10px] font-semibold transition-all rounded-sm",
+            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
             subTab === 'express_entry' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
           )}
         >
@@ -366,7 +366,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
         <button
           onClick={() => setSubTab('other_programs')}
           className={cn(
-            "flex-1 px-4 py-2.5 text-[10px] font-semibold transition-all rounded-sm",
+            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
             subTab === 'other_programs' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
           )}
         >
@@ -392,7 +392,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               <div className="relative z-10 max-w-2xl space-y-4">
                 <div className="inline-flex items-center gap-2.5 px-3 py-1 bg-accent/10 border border-accent/25 rounded-sm">
                   <Sparkles size={12} className="text-accent" />
-                  <span className="text-[8px] font-semibold text-foreground">Programa de Vistos de Diversidade</span>
+                  <span className="text-xs font-semibold text-foreground">Programa de Vistos de Diversidade</span>
                 </div>
                 <h2 className="text-xl md:text-3xl font-semibold tracking-tight text-foreground">
                   DV Lottery – Diversity Visa Program
@@ -407,7 +407,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       const element = document.getElementById('wizard-section');
                       element?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-[10px] font-semibold rounded-sm hover:opacity-95 transition-all shadow-lg shadow-accent/15 transform active:scale-95 inline-flex items-center gap-3 intense-glow"
+                    className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all shadow-lg shadow-accent/15 transform active:scale-95 inline-flex items-center gap-3 intense-glow"
                   >
                     <Sparkles size={14} /> Iniciar Preparação Guiada com IA
                   </button>
@@ -426,13 +426,13 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     </div>
                     <div>
                       <h3 className="text-xs font-semibold text-foreground">Elegibilidade Rápida</h3>
-                      <p className="text-[8px] text-muted-foreground font-semibold mt-0.5">Verificação Automatizada</p>
+                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">Verificação Automatizada</p>
                     </div>
                   </div>
 
                   <div className="space-y-4">
                     <div>
-                      <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">País de Nascimento</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">País de Nascimento</label>
                       <input
                         type="text"
                         className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -443,7 +443,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     </div>
 
                     <div>
-                      <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Nível de Educação</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Nível de Educação</label>
                       <select
                         className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
                         value={eligibilityEducation}
@@ -459,7 +459,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     </div>
 
                     <div>
-                      <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Anos de Experiência (Últimos 5 anos)</label>
+                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Anos de Experiência (Últimos 5 anos)</label>
                       <input
                         type="number"
                         min="0"
@@ -474,7 +474,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     <button
                       onClick={handleEligibilityCheck}
                       disabled={eligibilityLoading}
-                      className="w-full py-3 bg-accent/10 border border-accent/20 text-accent text-[9px] font-semibold rounded-sm hover:bg-accent hover:text-foreground transition-all disabled:opacity-35 flex items-center justify-center gap-2"
+                      className="w-full py-3 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold rounded-sm hover:bg-accent hover:text-foreground transition-all disabled:opacity-35 flex items-center justify-center gap-2"
                     >
                       {eligibilityLoading ? (
                         <>
@@ -507,12 +507,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             ) : (
                               <AlertCircle size={14} className="shrink-0 mt-0.5" />
                             )}
-                            <p className="text-[10px]">{eligibilityResult.message}</p>
+                            <p className="text-sm">{eligibilityResult.message}</p>
                           </div>
                           {eligibilityResult.tips.length > 0 && (
                             <div className="space-y-1 pl-6 border-l border-white/10 mt-3">
                               {eligibilityResult.tips.map((tip, i) => (
-                                <p key={i} className="text-[8px] text-muted-foreground lowercase first-letter:uppercase">• {tip}</p>
+                                <p key={i} className="text-xs text-muted-foreground lowercase first-letter:uppercase">• {tip}</p>
                               ))}
                             </div>
                           )}
@@ -530,7 +530,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     </div>
                     <div>
                       <h3 className="text-xs font-semibold text-foreground">Passo a Passo Interativo</h3>
-                      <p className="text-[8px] text-muted-foreground font-semibold mt-0.5">Sincronizado Localmente</p>
+                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">Sincronizado Localmente</p>
                     </div>
                   </div>
 
@@ -561,7 +561,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             <Check size={10} />
                           </div>
                           <span className={cn(
-                            "text-[10px] font-semibold transition-all text-foreground",
+                            "text-sm font-semibold transition-all text-foreground",
                             checklist[item.key] && "line-through text-muted-foreground"
                           )}>
                             {item.title}
@@ -584,7 +584,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       </div>
                       <div>
                         <h3 className="text-xs font-semibold text-foreground">Wizard de Pré-Candidatura</h3>
-                        <p className="text-[8px] text-muted-foreground font-semibold mt-0.5">Prepare os dados corretos sem falhas</p>
+                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">Prepare os dados corretos sem falhas</p>
                       </div>
                     </div>
 
@@ -601,7 +601,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           title={`Passo ${s}`}
                         />
                       ))}
-                      <span className="text-[9px] font-semibold text-muted-foreground ml-1.5">Passo {wizardStep} de 5</span>
+                      <span className="text-xs font-semibold text-muted-foreground ml-1.5">Passo {wizardStep} de 5</span>
                     </div>
                   </div>
 
@@ -618,7 +618,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           <h4 className="text-xs font-semibold text-accent">Passo 1: Dados Pessoais</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Nome Completo (Conforme Passaporte)</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Nome Completo (Conforme Passaporte)</label>
                               <input 
                                 type="text"
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -628,7 +628,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Data de Nascimento</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Data de Nascimento</label>
                               <input 
                                 type="date"
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold text-foreground"
@@ -637,7 +637,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">País de Nascimento</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">País de Nascimento</label>
                               <input 
                                 type="text"
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -647,7 +647,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               />
                             </div>
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Estado Civil Atual</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Estado Civil Atual</label>
                               <select 
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
                                 value={wizardData.maritalStatus}
@@ -677,10 +677,10 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             {/* Requirements box */}
                             <div className="bg-background/60 border border-border p-5 rounded-sm space-y-3">
-                              <h5 className="text-[10px] font-semibold text-foreground flex items-center gap-2">
+                              <h5 className="text-sm font-semibold text-foreground flex items-center gap-2">
                                 <Info size={12} className="text-accent" /> Requisitos Oficiais da Foto
                               </h5>
-                              <ul className="space-y-1.5 text-[9px] font-semibold text-muted-foreground">
+                              <ul className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                                 <li>• Dimensão exata: 600x600 pixels (quadrada)</li>
                                 <li>• Fundo branco puro e uniforme</li>
                                 <li>• Resolução menor ou igual a 240 KB</li>
@@ -730,7 +730,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                       ) : (
                                         <Camera size={22} className="text-muted-foreground" />
                                       )}
-                                      <span className="text-[8px] text-muted-foreground font-semibold text-center px-4">
+                                      <span className="text-xs text-muted-foreground font-semibold text-center px-4">
                                         {photoUploading ? 'Analisando imagem...' : 'Carregar Foto 600x600px'}
                                       </span>
                                     </label>
@@ -745,14 +745,14 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                     initial={{ opacity: 0, scale: 0.95 }}
                                     animate={{ opacity: 1, scale: 1 }}
                                     className={cn(
-                                      "p-4 rounded-sm text-[8px] font-semibold space-y-1",
+                                      "p-4 rounded-sm text-xs font-semibold space-y-1",
                                       wizardData.photoAnalysis.overallStatus === 'approved'
                                         ? "bg-green-500/5 border border-green-500/15 text-green-400"
                                         : "bg-accent/5 border border-accent/15 text-accent"
                                     )}
                                   >
                                     <p className={cn(
-                                      "text-[9px] font-bold border-b pb-1.5 flex items-center gap-1.5",
+                                      "text-xs font-bold border-b pb-1.5 flex items-center gap-1.5",
                                       wizardData.photoAnalysis.overallStatus === 'approved'
                                         ? "text-green-400 border-green-500/10"
                                         : "text-accent border-accent/10"
@@ -788,14 +788,14 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           className="space-y-6"
                         >
                           <h4 className="text-xs font-semibold text-accent">Passo 3: Família (Cônjuge e Filhos)</h4>
-                          <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed">
+                          <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
                             No DV Lottery, você é obrigado a declarar seu cônjuge e todos os seus filhos solteiros menores de 21 anos, sob pena de desqualificação irrevogável!
                           </p>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
                             {wizardData.maritalStatus !== 'Solteiro(a)' ? (
                               <div>
-                                <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Nome Completo do Cônjuge</label>
+                                <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Nome Completo do Cônjuge</label>
                                 <input 
                                   type="text"
                                   className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -808,8 +808,8 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               <div className="bg-background/40 border border-border p-4 rounded-sm flex items-start gap-3">
                                 <Users size={16} className="text-muted-foreground mt-0.5" />
                                 <div>
-                                  <p className="text-[9px] font-semibold text-foreground">Status: Solteiro(a)</p>
-                                  <p className="text-[8px] text-muted-foreground font-semibold mt-1 leading-relaxed">
+                                  <p className="text-xs font-semibold text-foreground">Status: Solteiro(a)</p>
+                                  <p className="text-xs text-muted-foreground font-semibold mt-1 leading-relaxed">
                                     Nenhum cônjuge declarado no Passo 1. Modifique o estado civil se for casado(a).
                                   </p>
                                 </div>
@@ -817,7 +817,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             )}
 
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Número de Filhos Solteiros (Menores de 21 anos)</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Número de Filhos Solteiros (Menores de 21 anos)</label>
                               <input 
                                 type="number"
                                 min="0"
@@ -842,7 +842,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           <h4 className="text-xs font-semibold text-accent">Passo 4: Educação e Experiência</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Nível de Escolaridade Mais Alto</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Nível de Escolaridade Mais Alto</label>
                               <select 
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
                                 value={wizardData.educationLevel}
@@ -856,7 +856,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             </div>
 
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Título do Cargo Atual</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Título do Cargo Atual</label>
                               <input 
                                 type="text"
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -867,7 +867,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             </div>
 
                             <div>
-                              <label className="text-[9px] font-semibold text-muted-foreground mb-1.5 block">Anos de Experiência Qualificada</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Anos de Experiência Qualificada</label>
                               <input 
                                 type="number"
                                 min="0"
@@ -891,7 +891,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           <h4 className="text-xs font-semibold text-accent">Passo 5: Revisão Final</h4>
                           
                           <div className="bg-background/50 border border-border rounded-sm p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4 text-[10px] font-semibold">
+                            <div className="grid grid-cols-2 gap-4 text-sm font-semibold">
                               <div>
                                 <span className="text-muted-foreground">Nome Oficial:</span>
                                 <p className="text-foreground mt-1">{wizardData.fullName || '---'}</p>
@@ -936,7 +936,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                   "w-2.5 h-2.5 rounded-full",
                                   (wizardData.photoPreview && wizardData.photoAnalysis?.overallStatus === 'approved') ? "bg-green-500 animate-pulse" : "bg-accent"
                                 )} />
-                                <span className="text-[9px] text-muted-foreground font-semibold">
+                                <span className="text-xs text-muted-foreground font-semibold">
                                   Prontidão dos Dados: {wizardData.photoPreview && wizardData.photoAnalysis?.overallStatus === 'approved' ? '100% OK' : 'Falta a Foto / Requisitos Falharam'}
                                 </span>
                               </div>
@@ -945,7 +945,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                   addToast('Pré-candidatura gravada no seu perfil estratégico!', 'success');
                                   setWizardStep(1);
                                 }}
-                                className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-[9px] hover:opacity-90 transition-all intense-glow"
+                                className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
                               >
                                 Concluir e Salvar Estratégia
                               </button>
@@ -960,14 +960,14 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       <button
                         onClick={handleWizardPrev}
                         disabled={wizardStep === 1}
-                        className="px-4 py-2 bg-background border border-border text-[9px] font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-20 flex items-center gap-2"
+                        className="px-4 py-2 bg-background border border-border text-xs font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-20 flex items-center gap-2"
                       >
                         <ArrowLeft size={11} /> Voltar
                       </button>
                       <button
                         onClick={handleWizardNext}
                         disabled={wizardStep === 5}
-                        className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
+                        className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
                       >
                         Avançar <ArrowRight size={11} />
                       </button>
@@ -988,28 +988,28 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       </div>
                       <div>
                         <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                        <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">Análise Especializada do Casal e Escolaridade</p>
+                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">Análise Especializada do Casal e Escolaridade</p>
                       </div>
                     </div>
 
                     <div className="bg-background p-6 rounded-sm border border-border shadow-inner text-xs leading-relaxed text-muted-foreground font-semibold space-y-4">
                       <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-[10px] font-semibold">💡 Dica de Ouro: Duplicar Chances via Cônjuge</p>
-                        <p className="text-[9px] text-muted-foreground normal-case first-letter:uppercase">
+                        <p className="text-foreground text-sm font-semibold">💡 Dica de Ouro: Duplicar Chances via Cônjuge</p>
+                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
                           Se você for casado(a) e ambos atenderem aos requisitos de escolaridade ou experiência, AMBOS devem se inscrever de forma independente declarando um ao outro. Isso dobra matematicamente as chances do casal de ser sorteado!
                         </p>
                       </div>
 
                       <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-[10px] font-semibold">⚠️ Cuidado Crucial: Erros Comuns de Desclassificação</p>
-                        <p className="text-[9px] text-muted-foreground normal-case first-letter:uppercase">
+                        <p className="text-foreground text-sm font-semibold">⚠️ Cuidado Crucial: Erros Comuns de Desclassificação</p>
+                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
                           Mais de 50% dos inscritos no DV Lottery são desclassificados antes mesmo do sorteio devido a fotos fora do padrão oficial de fundo branco (por exemplo, sombras ou nitidez inadequada) ou falha em listar todos os filhos menores de 21 anos. Siga atentamente o Wizard de fotos.
                         </p>
                       </div>
 
                       <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-[10px] font-semibold">📅 Cronograma Crítico de Submissão</p>
-                        <p className="text-[9px] text-muted-foreground normal-case first-letter:uppercase">
+                        <p className="text-foreground text-sm font-semibold">📅 Cronograma Crítico de Submissão</p>
+                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
                           O portal de submissão do Departamento de Estado americano costuma abrir apenas no início de Outubro e encerrar em Novembro. Não deixe para a última semana devido ao tráfego elevado no site governamental.
                         </p>
                       </div>
@@ -1034,7 +1034,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               <div className="max-w-2xl space-y-4">
                 <div className="inline-flex items-center gap-2.5 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent">
                   <Globe size={12} />
-                  <span className="text-[8px] font-semibold text-foreground">Programa de Imigração Canadense</span>
+                  <span className="text-xs font-semibold text-foreground">Programa de Imigração Canadense</span>
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight text-foreground">Express Entry Canada</h2>
                 <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
@@ -1046,7 +1046,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="bg-surface border border-border rounded-sm p-6 shadow-xl space-y-4">
                 <h3 className="text-xs font-semibold text-foreground">Requisitos Base do Express Entry</h3>
-                <ul className="space-y-3 text-[10px] font-semibold text-muted-foreground">
+                <ul className="space-y-3 text-sm font-semibold text-muted-foreground">
                   <li className="flex items-center gap-2 text-foreground">
                     <CheckCircle2 size={12} className="text-accent" /> Fluência em Idiomas (Inglês IELTS/CELPIP ou Francês TEF/TCF)
                   </li>
@@ -1064,12 +1064,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
 
               <div className="bg-surface border border-border rounded-sm p-6 shadow-xl space-y-4">
                 <h3 className="text-xs font-semibold text-foreground">Calculadora CRS Preview</h3>
-                <p className="text-[9px] text-muted-foreground font-semibold leading-relaxed">
+                <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
                   Estamos integrando o calculador CRS oficial guiado por IA para avaliar seu perfil contra os últimos cortes de pontos.
                 </p>
                 <button
                   onClick={() => addToast('Simulador CRS em desenvolvimento!', 'info')}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-[9px] font-semibold rounded-sm hover:opacity-90 transition-all"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all"
                 >
                   Simular Score Futuro
                 </button>
@@ -1102,10 +1102,10 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               ].map((prog, idx) => (
                 <div key={idx} className="bg-surface border border-border rounded-sm p-6 hover:border-accent/35 transition-all space-y-4">
                   <div className="flex justify-between items-start">
-                    <span className="text-[8px] bg-accent/10 text-accent border border-accent/20 px-2.5 py-0.5 rounded-sm font-semibold">{prog.country}</span>
+                    <span className="text-xs bg-accent/10 text-accent border border-accent/20 px-2.5 py-0.5 rounded-sm font-semibold">{prog.country}</span>
                   </div>
                   <h4 className="text-xs font-semibold text-foreground">{prog.title}</h4>
-                  <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed">{prog.desc}</p>
+                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed">{prog.desc}</p>
                 </div>
               ))}
             </div>

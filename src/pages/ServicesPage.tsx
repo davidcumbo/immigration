@@ -60,10 +60,10 @@ export function ServicesPage() {
               <Briefcase size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('availableServices') || 'Serviços Disponíveis'}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}
               </p>
             </div>
@@ -77,7 +77,7 @@ export function ServicesPage() {
             <input 
               type="text" 
               placeholder={t('searchServices') || 'Procurar serviços ou empresas...'}
-              className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-[10px] font-semibold"
+              className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-sm font-semibold"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -98,7 +98,7 @@ export function ServicesPage() {
               <Briefcase size={64} />
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">{t('noServicesFound')}</h3>
-            <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-8">
@@ -131,7 +131,7 @@ export function ServicesPage() {
                       </div>
                       <Link 
                         to={`/specialists/${service.business_id}`}
-                        className="text-[9px] font-semibold tracking-[0.2em] text-accent hover:text-foreground transition-colors"
+                        className="text-xs font-semibold tracking-[0.2em] text-accent hover:text-foreground transition-colors"
                       >
                         {t('viewProfile') || 'VER PERFIL'}
                       </Link>
@@ -142,10 +142,10 @@ export function ServicesPage() {
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-4">
                           <div className="flex items-center gap-4">
-                            <span className="text-[10px] font-semibold text-accent bg-accent/10 px-3 py-1 rounded-sm border border-accent/20">
+                            <span className="text-sm font-semibold text-accent bg-accent/10 px-3 py-1 rounded-sm border border-accent/20">
                               {translateValue(service.category) || t('service')}
                             </span>
-                            <div className="px-2 py-1 bg-surface rounded-sm text-[10px] font-semibold flex items-center gap-1 border border-border">
+                            <div className="px-2 py-1 bg-surface rounded-sm text-sm font-semibold flex items-center gap-1 border border-border">
                               <Star size={10} className="fill-accent text-accent" /> {service.business_profiles?.rating || '5.0'}
                             </div>
                           </div>
@@ -154,7 +154,7 @@ export function ServicesPage() {
                           </h3>
                         </div>
                         <div className="bg-surface-2 border border-border px-8 py-4 rounded-sm text-center min-w-[140px] shadow-inner">
-                           <p className="text-[10px] font-semibold text-muted-foreground mb-1 opacity-90">{t('price') || 'PREÇO'}</p>
+                           <p className="text-sm font-semibold text-muted-foreground mb-1 opacity-90">{t('price') || 'PREÇO'}</p>
                            <p className="text-xl font-semibold text-foreground">
                              {service.currency === 'Euro' ? '€' : service.currency === 'Kwanza' ? 'Kz' : '$'}
                              {service.price}
@@ -163,11 +163,11 @@ export function ServicesPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-6 pt-6 border-t border-border">
-                        <div className="flex items-center gap-2 text-muted-foreground text-[10px] font-semibold bg-surface-2 px-4 py-2 rounded-sm border border-border">
+                        <div className="flex items-center gap-2 text-muted-foreground text-sm font-semibold bg-surface-2 px-4 py-2 rounded-sm border border-border">
                           <Clock size={16} className="text-accent" />
                           <span>{service.duration} MIN</span>
                         </div>
-                        <div className="hidden lg:flex items-center gap-1.5 text-accent text-[10px] font-semibold bg-accent/5 px-3 py-1.5 rounded-sm border border-accent/10">
+                        <div className="hidden lg:flex items-center gap-1.5 text-accent text-sm font-semibold bg-accent/5 px-3 py-1.5 rounded-sm border border-accent/10">
                            <Briefcase size={14} />
                            {t('professionalVerified') || 'PROFISSIONAL VERIFICADO'}
                         </div>
@@ -178,7 +178,7 @@ export function ServicesPage() {
                    <div className="lg:w-1/4 flex flex-col gap-4 justify-center">
                       <button 
                         onClick={() => openBooking(service.business_id, service.id)}
-                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-milk text-slate-900 rounded-sm transition-all hover:opacity-90 active:scale-95 text-[11px] font-semibold tracking-[0.2em] shadow-sm"
+                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-milk text-slate-900 rounded-sm transition-all hover:opacity-90 active:scale-95 text-sm font-semibold tracking-[0.2em] shadow-sm"
                       >
                          <Calendar size={18} className="shrink-0" />
                          <span className="hidden md:inline">{t('bookNow') || 'RESERVAR'}</span>
@@ -186,7 +186,7 @@ export function ServicesPage() {
                       </button>
                       <Link 
                         to={`/specialists/${service.business_id}?tab=menu`}
-                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-[10px] shadow-sm"
+                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-sm shadow-sm"
                       >
                         <User size={14} className="text-accent" /> {t('viewServiceMenu')}
                       </Link>

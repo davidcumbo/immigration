@@ -285,10 +285,10 @@ export function CountriesPage() {
               <Globe size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-foreground mb-2">
+              <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('destinationCountries')}
               </h1>
-              <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {t('exploreDestinations')}
               </p>
             </div>
@@ -298,7 +298,7 @@ export function CountriesPage() {
              <button 
                onClick={() => setSortByPopularity(!sortByPopularity)}
                className={cn(
-                 "px-6 py-4 rounded-sm text-[10px] font-semibold border transition-all flex items-center gap-3",
+                 "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
                  sortByPopularity 
                   ? "bg-accent border-accent text-accent-foreground shadow-sm" 
                   : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
@@ -369,7 +369,7 @@ export function CountriesPage() {
             className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm"
           >
             <div className={`text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform ${stat.color === 'text-blue-500' ? 'text-accent' : stat.color}`}>{stat.value}</div>
-            <div className="text-muted-foreground text-[10px] font-semibold">{t(stat.label)}</div>
+            <div className="text-muted-foreground text-sm font-semibold">{t(stat.label)}</div>
           </motion.div>
         ))}
       </div>
@@ -378,7 +378,7 @@ export function CountriesPage() {
         <div className="flex items-center justify-between mb-2 px-4">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-            <span className="text-muted-foreground text-[10px] font-semibold opacity-90">{filteredCountries.length} {t('countriesFound')}</span>
+            <span className="text-muted-foreground text-sm font-semibold opacity-90">{filteredCountries.length} {t('countriesFound')}</span>
           </div>
         </div>
 
@@ -403,10 +403,10 @@ export function CountriesPage() {
                 </div>
                 
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[13px] font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+                  <h3 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">
                     {translateCountryName(country.name)}
                   </h3>
-                  <p className="text-[10px] font-semibold text-muted-foreground truncate">{country.capital}</p>
+                  <p className="text-sm font-semibold text-muted-foreground truncate">{country.capital}</p>
                 </div>
 
                 <div className="w-10 h-10 rounded-sm flex items-center justify-center transition-all bg-surface border border-border hover:bg-surface-2 text-muted-foreground shrink-0">
@@ -417,15 +417,15 @@ export function CountriesPage() {
               <div className="flex flex-wrap gap-2">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
                   <Globe size={12} className="text-accent" />
-                  <span className="text-[9px] font-semibold text-muted-foreground">{translateValue(country.continent)}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{translateValue(country.continent)}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
                   <DollarSign size={12} className="text-accent" />
-                  <span className="text-[9px] font-semibold text-muted-foreground">{translateValue(country.cost)}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{translateValue(country.cost)}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
                   <TrendingUp size={12} className="text-accent" />
-                  <span className="text-[9px] font-semibold text-muted-foreground">{country.successRate}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{country.successRate}</span>
                 </div>
               </div>
 
@@ -435,7 +435,7 @@ export function CountriesPage() {
                     <Star key={i} size={12} className={cn("fill-current", i < Math.floor(parseFloat(country.popularity)/2) ? "text-accent" : "text-slate-800")} />
                   ))}
                 </div>
-                <span className="text-[9px] font-semibold text-muted-foreground">{t('popularity')}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{t('popularity')}</span>
               </div>
             </div>
           </motion.div>
@@ -469,9 +469,9 @@ export function CountriesPage() {
                       {translateCountryName(country.name)}
                     </h2>
                     <div className="flex items-center gap-3 mt-2.5">
-                      <span className="text-[10px] font-semibold text-muted-foreground">{country.capital}</span>
+                      <span className="text-sm font-semibold text-muted-foreground">{country.capital}</span>
                       <div className="w-1 h-1 bg-border" />
-                      <span className="text-[10px] font-semibold text-accent">{translateValue(country.continent)}</span>
+                      <span className="text-sm font-semibold text-accent">{translateValue(country.continent)}</span>
                     </div>
                   </div>
                 </div>
@@ -484,15 +484,15 @@ export function CountriesPage() {
                         <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                           <DollarSign size={13} />
                         </div>
-                        <h4 className="text-[10px] font-semibold">{t('costOfLiving')}</h4>
+                        <h4 className="text-sm font-semibold">{t('costOfLiving')}</h4>
                       </div>
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
-                          <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('monthlySingle')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold mb-1">{t('monthlySingle')}</span>
                           <span className="text-xs font-semibold text-foreground">{country.details.costOfLiving.monthlySingle}</span>
                         </div>
                         <div className="flex flex-col mt-3">
-                          <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('rentCenter')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold mb-1">{t('rentCenter')}</span>
                           <span className="text-xs font-semibold text-foreground">{country.details.costOfLiving.rentCenter}</span>
                         </div>
                       </div>
@@ -504,15 +504,15 @@ export function CountriesPage() {
                         <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                           <Briefcase size={13} />
                         </div>
-                        <h4 className="text-[10px] font-semibold">{t('jobMarket')}</h4>
+                        <h4 className="text-sm font-semibold">{t('jobMarket')}</h4>
                       </div>
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
-                          <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('averageSalary')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold mb-1">{t('averageSalary')}</span>
                           <span className="text-xs font-semibold text-foreground">{country.details.jobMarket.averageSalary}</span>
                         </div>
                         <div className="flex flex-col mt-3">
-                          <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('requiredLanguage')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold mb-1">{t('requiredLanguage')}</span>
                           <span className="text-xs font-semibold text-foreground truncate" title={country.details.jobMarket.requiredLanguage}>{country.details.jobMarket.requiredLanguage}</span>
                         </div>
                       </div>
@@ -524,11 +524,11 @@ export function CountriesPage() {
                         <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                           <Shield size={13} />
                         </div>
-                        <h4 className="text-[10px] font-semibold">{t('security')}</h4>
+                        <h4 className="text-sm font-semibold">{t('security')}</h4>
                       </div>
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex items-center justify-between">
-                          <span className="text-[9px] text-muted-foreground font-semibold">{t('level')} (0-10)</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('level')} (0-10)</span>
                           <span className="text-xl font-semibold text-accent">{country.details.security.level}</span>
                         </div>
                       </div>
@@ -540,11 +540,11 @@ export function CountriesPage() {
                         <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                           <FileText size={13} />
                         </div>
-                        <h4 className="text-[10px] font-semibold">{t('immigration')}</h4>
+                        <h4 className="text-sm font-semibold">{t('immigration')}</h4>
                       </div>
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
-                          <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('ease')}</span>
+                          <span className="text-xs text-muted-foreground font-semibold mb-1">{t('ease')}</span>
                           <span className="text-xs font-semibold text-foreground">{translateValue(country.details.immigrationEase.level)}</span>
                         </div>
                       </div>

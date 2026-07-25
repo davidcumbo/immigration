@@ -137,14 +137,14 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-bold text-[13px] text-foreground hover:underline">
+                <span className="font-bold text-sm text-foreground hover:underline">
                   u/{(() => {
                     const clean = journey.author.name.replace(/\s+/g, '');
                     return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
                   })()}
                 </span>
-                <span className="text-muted-foreground text-[13px]">•</span>
-                <span className="text-[13px] text-muted-foreground">
+                <span className="text-muted-foreground text-sm">•</span>
+                <span className="text-sm text-muted-foreground">
                   {formatTime(journey.timestamp)}
                 </span>
               </div>
@@ -152,14 +152,14 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
           </div>
 
           {/* Journey Badge */}
-          <span className="px-2.5 py-1 bg-accent/10 border border-accent/25 text-accent text-[8px] font-semibold rounded-sm shadow-md">
+          <span className="px-2.5 py-1 bg-accent/10 border border-accent/25 text-accent text-xs font-semibold rounded-sm shadow-md">
             Jornada Interativa
           </span>
         </div>
 
         {/* Title */}
         <div className="px-3 pb-1">
-          <h3 className="text-[18px] font-semibold text-foreground tracking-tight leading-tight hover:text-accent transition-colors">
+          <h3 className="text-lg font-semibold text-foreground tracking-tight leading-tight hover:text-accent transition-colors">
             {journey.title}
           </h3>
         </div>
@@ -176,10 +176,10 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             {journey.objective && (
               <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent flex items-end p-4">
                 <div className="bg-background/80 backdrop-blur-md border border-accent/40 p-2.5 rounded-sm max-w-[90%] md:max-w-[70%] shadow-[0_4px_20px_rgba(0,0,0,0.8)] text-left">
-                  <span className="text-[8px] font-semibold text-accent block mb-0.5">
+                  <span className="text-xs font-semibold text-accent block mb-0.5">
                     Objetivo Principal
                   </span>
-                  <p className="text-[11px] font-bold text-zinc-100 leading-snug">
+                  <p className="text-sm font-bold text-zinc-100 leading-snug">
                     "{journey.objective}"
                   </p>
                 </div>
@@ -194,10 +194,10 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
                 <Compass className="w-32 h-32 text-foreground" />
               </div>
               <div className="bg-background/80 border border-accent/40 p-3 rounded-sm w-full max-w-xl text-center shadow-lg relative z-10">
-                <span className="text-[8px] font-semibold text-accent block mb-1">
+                <span className="text-xs font-semibold text-accent block mb-1">
                   Objetivo Principal
                 </span>
-                <p className="text-[11px] font-bold text-zinc-100 leading-snug">
+                <p className="text-sm font-bold text-zinc-100 leading-snug">
                   "{journey.objective}"
                 </p>
               </div>
@@ -225,7 +225,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               e.stopPropagation();
               handleCardClick();
             }}
-            className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-[10px] font-semibold rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md active:scale-95"
+            className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-sm font-semibold rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md active:scale-95"
           >
             <span>Interagir</span>
             <ArrowRight size={12} className="text-foreground group-hover:translate-x-0.5 transition-transform" />
