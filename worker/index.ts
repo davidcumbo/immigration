@@ -2,12 +2,22 @@
  * Immigration — Cloudflare Worker (production backend)
  *
  * Replaces the Express `server.ts` in production. Responsibilities:
- *   - POST /api/generate  → authenticated Gemini proxy (JWT + KV rate limit, model cascade)
- *                           kept ONLY for vision-dependent calls (document/photo image analysis)
- *                           that a text-only chat model cannot perform.
+ *   - POST /api/generate  → authenticated Gemini proxy (JWT + KV rate limit, AI-credit deduction,
+ *                           model cascade). Used for vision-dependent calls (document/photo image
+ *                           analysis) that a text-only chat model cannot perform, AND for the
+ *                           rarer/high-value one-shot generations (document generation, interview
+ *                           prep, situation analysis, auto-list-documents) where the stronger
+ *                           model is worth the extra cost. Everything else stays on GLM below.
  *   - POST /api/chat      → authenticated Cloudflare Workers AI (GLM-4.7-Flash) proxy, via AI
  *                           Gateway when configured. Streams OpenAI-compatible SSE back to the
- *                           client; also supports a non-streaming mode for one-shot generations.
+ *                           client — casual/high-volume conversational use only (the site-wide
+ *                           chat widget, the interview-simulation live chat).
+ *   - POST /api/credits/checkout → authenticated: creates a Stripe Checkout Session for a
+ *                           credit pack (server looks up the package/price itself — never trusts
+ *                           a client-supplied amount).
+ *   - POST /api/credits/webhook  → PUBLIC (no user session): Stripe webhook. Verifies the
+ *                           Stripe-Signature header before touching the DB; credits the buyer's
+ *                           wallet via the service_role-only complete_credit_purchase() RPC.
  *   - POST /api/upload    → authenticated upload to R2 (public → /media, or private → signed URL)
  *   - POST /api/sign      → authenticated: mint a short-lived signed URL for an own private object
  *   - POST /api/delete    → authenticated delete of an own R2 object
@@ -15,14 +25,29 @@
  *   - GET  /private/<key> → serve a PRIVATE R2 object, only with a valid ?exp&sig signature
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
+ * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
+ * supabase/migrations/20260726000000_ai_credits_system.sql) BEFORE calling the actual model, so
+ * a drained wallet can never trigger Gemini/Workers-AI spend. This sits in front of, and does not
+ * replace, the existing per-minute/per-hour KV rate limits below.
+ *
  * Bindings (see wrangler.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMIT (KV).
- * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY, SIGNING_SECRET,
- *   CLOUDFLARE_API_TOKEN (Workers AI scope), CF_AI_GATEWAY_TOKEN (AI Gateway "Run" scope —
- *   only needed because the immigration-chatbot gateway has Authenticated Gateway enabled;
- *   sent as the `cf-aig-authorization` header alongside the Workers AI bearer token).
+ * Secrets (wrangler secret put): SUPABASE_ANON_KEY, SIGNING_SECRET, CLOUDFLARE_API_TOKEN
+ *   (Workers AI scope), CF_AI_GATEWAY_TOKEN (AI Gateway "Run" scope — sent as the
+ *   `cf-aig-authorization` header for both the GLM chat calls and the Gemini vision calls
+ *   below, since the immigration-chatbot gateway has Authenticated Gateway enabled).
+ *   GEMINI_API_KEY is now OPTIONAL: Gemini calls are routed through the AI Gateway's
+ *   `google-ai-studio` provider, which holds the Gemini key as a managed Provider Key
+ *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
+ *   is ever unconfigured (see callGemini()).
+ *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
+ *   system. SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path — the webhook handler's
+ *   calls to complete_credit_purchase()/expire_credit_purchase() — and nowhere else in this
+ *   Worker, ever. Use `.dev.vars` (gitignored) with Stripe TEST keys for local `wrangler dev`
+ *   (verify with `stripe listen --forward-to .../api/credits/webhook`); only `wrangler secret
+ *   put` the live keys once ready to ship.
  * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
  *   limits/rate limiting configured on the AI Gateway dashboard; falls back to calling
- *   Workers AI directly when unset).
+ *   Workers AI / Google directly when unset).
  */
 
 export interface Env {
@@ -31,22 +56,23 @@ export interface Env {
   RATE_LIMIT: KVNamespace;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
-  GEMINI_API_KEY: string;
+  GEMINI_API_KEY?: string;
   SIGNING_SECRET: string;
   CLOUDFLARE_ACCOUNT_ID: string;
   CLOUDFLARE_API_TOKEN: string;
   AI_GATEWAY_ID?: string;
   CF_AI_GATEWAY_TOKEN?: string;
+  // AI credits system — see the header comment above for the scoping rule on the service key.
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
 }
 
-const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini vision endpoint)
+const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini endpoint: vision + heavy generations)
 const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per user per hour
-const GENERATION_RATE_LIMIT_MAX = 40; // one-shot (non-streaming) GLM generations per user per hour
-// (document generation, interview prep, auto-list-documents — rarer/heavier than chat, so a
-// separate, more generous-feeling bucket keeps casual chat use from starving these actions.
-// Kept generous per owner request 2026-07-25; still caps abuse/cost at 2M-user scale.)
 const CHAT_MAX_MESSAGES = 40; // hard cap on conversation turns sent to the model
 const CHAT_MAX_CHARS = 6000; // per-message character cap (defense against abuse/cost)
+const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
@@ -108,9 +134,12 @@ function json(data: unknown, status = 200, extra: Record<string, string> = {}): 
 }
 
 // --- Auth: validate a Supabase access token, returns the user id or null ---
-async function getUserId(request: Request, env: Env): Promise<string | null> {
+function getBearerToken(request: Request): string | null {
   const auth = request.headers.get("Authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  return auth.startsWith("Bearer ") ? auth.slice(7) : null;
+}
+
+async function getUserId(token: string | null, env: Env): Promise<string | null> {
   if (!token) return null;
   const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
@@ -130,16 +159,95 @@ async function allowRequest(userId: string, env: Env): Promise<boolean> {
   return true;
 }
 
-// --- Per-user rate limit for the GLM chat endpoint (separate hourly buckets for
-// streaming chat vs. one-shot generation, so they don't compete for the same budget) ---
-async function allowChatRequest(userId: string, env: Env, kind: "chat" | "gen"): Promise<boolean> {
-  const max = kind === "chat" ? CHAT_RATE_LIMIT_MAX : GENERATION_RATE_LIMIT_MAX;
+// --- Per-user rate limit for the GLM chat endpoint (hourly bucket) ---
+async function allowChatRequest(userId: string, env: Env): Promise<boolean> {
   const window = Math.floor(Date.now() / 3600000);
-  const key = `${kind}:${userId}:${window}`;
+  const key = `chat:${userId}:${window}`;
   const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
-  if (current >= max) return false;
+  if (current >= CHAT_RATE_LIMIT_MAX) return false;
   await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 7200 });
   return true;
+}
+
+// --- Per-user rate limit for starting a credits checkout (hourly bucket) ---
+async function allowCheckoutRequest(userId: string, env: Env): Promise<boolean> {
+  const window = Math.floor(Date.now() / 3600000);
+  const key = `checkout:${userId}:${window}`;
+  const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
+  if (current >= CHECKOUT_RATE_LIMIT_MAX) return false;
+  await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 7200 });
+  return true;
+}
+
+// --- AI credits: gate the paid AI calls on a per-user Postgres-backed wallet. Both RPCs are
+// self-scoped via auth.uid() in Postgres — we just forward the caller's own bearer token,
+// the same technique getUserId() already uses against Supabase Auth. ---
+type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
+
+interface CreditOk {
+  ok: true;
+  transactionId: string;
+  newBalance: number;
+}
+interface CreditErr {
+  ok: false;
+  status: number;
+  error: string;
+}
+
+async function callUserRpc(
+  fn: string,
+  args: Record<string, unknown>,
+  token: string,
+  env: Env
+): Promise<{ ok: boolean; status: number; data: any }> {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify(args),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+}
+
+async function deductCredits(token: string, feature: AIFeature, env: Env): Promise<CreditOk | CreditErr> {
+  const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token, env);
+  if (ok && data?.success) {
+    return { ok: true, transactionId: data.transaction_id, newBalance: data.new_balance };
+  }
+  if (data?.code === "D0004") {
+    return { ok: false, status: 402, error: "Créditos de IA insuficientes. Compra mais créditos para continuar." };
+  }
+  if (data?.code === "42501") {
+    return { ok: false, status: 401, error: "Sessão inválida ou expirada." };
+  }
+  console.error("deduct_ai_credits failed:", data);
+  return { ok: false, status: 500, error: "Não foi possível processar os créditos de IA." };
+}
+
+// Reverses a SPECIFIC prior deduction by transaction id (never a fresh lookup by feature name —
+// see the migration's comment on refund_ai_credits for why that would be a refund oracle).
+// Best-effort: a refund failure must never mask the original AI-call error from the user.
+async function refundCredits(token: string, transactionId: string, reason: string, env: Env): Promise<void> {
+  try {
+    const { ok, data } = await callUserRpc(
+      "refund_ai_credits",
+      { p_transaction_id: transactionId, p_reason: reason },
+      token,
+      env
+    );
+    if (!ok) console.error("refund_ai_credits failed:", data);
+  } catch (error) {
+    console.error("refund_ai_credits threw:", error);
+  }
+}
+
+function creditErrorResponse(err: CreditErr): Response {
+  return json({ error: err.error }, err.status);
 }
 
 // --- GLM-4.7-Flash (Cloudflare Workers AI, OpenAI-compatible chat endpoint) ---
@@ -165,7 +273,7 @@ export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
 async function callWorkersAI(
   conversation: Array<{ role: string; content: string }>,
   env: Env,
-  opts: { stream: boolean; temperature?: number; max_tokens?: number; json?: boolean }
+  opts: { temperature?: number; max_tokens?: number } = {}
 ): Promise<Response> {
   // With an AI Gateway configured, use its universal ("compat") OpenAI endpoint, where the
   // model must carry the provider prefix (`workers-ai/@cf/...`). Without a gateway, call the
@@ -189,7 +297,7 @@ async function callWorkersAI(
     body: JSON.stringify({
       model,
       messages: conversation,
-      stream: opts.stream,
+      stream: true,
       // GLM-4.7-Flash is a reasoning model: it spends completion tokens on an internal
       // "reasoning" pass before emitting the final answer, and that reasoning is billed
       // against max_tokens. A low cap (e.g. 1024) can exhaust the budget mid-thought and
@@ -197,22 +305,20 @@ async function callWorkersAI(
       // an explicit, even higher max_tokens.
       max_tokens: opts.max_tokens ?? 3072,
       temperature: opts.temperature ?? 0.7,
-      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
   });
 }
 
 async function handleChat(request: Request, env: Env): Promise<Response> {
-  const userId = await getUserId(request, env);
-  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   let body: {
     messages?: unknown;
     system?: unknown;
-    stream?: unknown;
     temperature?: unknown;
     max_tokens?: unknown;
-    json?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -220,9 +326,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     return json({ error: "Invalid request body." }, 400);
   }
 
-  const wantsStream = body.stream !== false;
-
-  if (!(await allowChatRequest(userId, env, wantsStream ? "chat" : "gen"))) {
+  if (!(await allowChatRequest(userId, env))) {
     return json(
       { error: "Chegaste ao limite de mensagens de IA por hora. Tenta novamente daqui a pouco.", retry_after: 3600 },
       429,
@@ -233,36 +337,35 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   const messages = sanitizeChatMessages(body.messages);
   if (messages.length === 0) return json({ error: "No messages provided." }, 400);
 
+  // Debit BEFORE calling the model — an empty wallet must never reach Workers AI.
+  const deduction = await deductCredits(token, "glm_chat", env);
+  if (!deduction.ok) return creditErrorResponse(deduction);
+
   const system =
     typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 8000) : DEFAULT_CHAT_SYSTEM_PROMPT;
   const conversation = [{ role: "system", content: system }, ...messages];
   const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
   const maxTokens = typeof body.max_tokens === "number" ? body.max_tokens : undefined;
-  const wantsJson = body.json === true;
 
   try {
     const upstream = await callWorkersAI(conversation, env, {
-      stream: wantsStream,
       temperature,
       max_tokens: maxTokens,
-      json: wantsJson,
     });
 
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => "");
       console.error("Workers AI error:", upstream.status, errText);
+      await refundCredits(token, deduction.transactionId, "Workers AI upstream error", env);
       return json(
         { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
         502
       );
     }
 
-    if (!wantsStream) {
-      const data = (await upstream.json()) as any;
-      const text = data?.choices?.[0]?.message?.content ?? "";
-      return json({ text });
-    }
-
+    // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
+    // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
+    // guarantee we can keep for a piped SSE response.
     return new Response(upstream.body, {
       headers: {
         "Content-Type": "text/event-stream",
@@ -273,6 +376,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     });
   } catch (error: any) {
     console.error("Chat handler error:", error);
+    await refundCredits(token, deduction.transactionId, "Chat handler exception", env);
     return json(
       { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
       500
@@ -306,10 +410,19 @@ export function buildRestBody(contents: any, config: any): any {
 }
 
 async function callGemini(model: string, body: any, env: Env): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
+  // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
+  // Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
+  // back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const url = useGateway
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/google-ai-studio/v1beta/models/${model}:generateContent`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(useGateway ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` } : {}),
+    },
     body: JSON.stringify(body),
   });
   if (!r.ok) {
@@ -323,9 +436,25 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
   return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
 }
 
+// A request counts as "vision" if any part carries inline/file image data — charged the same
+// as gemini_generate today (see ai_credit_costs seed data) but tracked separately in the
+// ledger's `feature` column for reporting.
+function isVisionRequest(contents: any[]): boolean {
+  try {
+    return contents.some(
+      (c) =>
+        Array.isArray(c?.parts) &&
+        c.parts.some((p: any) => p?.inlineData || p?.inline_data || p?.fileData || p?.file_data)
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function handleGenerate(request: Request, env: Env): Promise<Response> {
-  const userId = await getUserId(request, env);
-  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   if (!(await allowRequest(userId, env))) {
     return json({ error: "Too many AI requests. Please wait a moment.", retry_after: 60 }, 429, {
@@ -335,6 +464,11 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
 
   const { model, contents, config } = (await request.json()) as any;
   const body = buildRestBody(contents, config);
+  const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
+
+  // Debit BEFORE calling Gemini — an empty wallet must never reach the model.
+  const deduction = await deductCredits(token, feature, env);
+  if (!deduction.ok) return creditErrorResponse(deduction);
 
   // Model cascade to survive 429/503/quota errors.
   const cascade = Array.from(
@@ -361,6 +495,8 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       await new Promise((res) => setTimeout(res, Math.min(2 ** attempt * 500, 4000)));
     }
   }
+  // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
+  await refundCredits(token, deduction.transactionId, "Gemini generation failed", env);
   return json({ error: lastError?.message || "Failed to generate content." }, 500);
 }
 
@@ -392,19 +528,71 @@ export async function makeSignedUrl(origin: string, key: string, env: Env, ttl =
   return `${origin}/private/${encodeKeyPath(key)}?exp=${exp}&sig=${sig}`;
 }
 
+// Constant-time string compare — shared by the private-URL signature check above and the
+// Stripe webhook signature check below, so neither leaks timing info about a partial match.
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function verifySignature(key: string, exp: string | null, sig: string | null, env: Env): Promise<boolean> {
   if (!exp || !sig || !/^\d+$/.test(exp)) return false;
   if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
   const expected = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
-  if (expected.length !== sig.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
-  return diff === 0;
+  return timingSafeEqual(expected, sig);
+}
+
+// --- Stripe webhook signature verification (https://stripe.com/docs/webhooks#verify-manually) ---
+// Reuses hmacHex/timingSafeEqual above rather than hand-rolling anything new. 5-minute tolerance
+// on the timestamp, and accepts any matching v1= value since Stripe can send multiple during a
+// webhook-secret rotation.
+async function verifyStripeSignature(rawBody: string, header: string | null, secret: string): Promise<boolean> {
+  if (!header) return false;
+  const parts: Record<string, string> = {};
+  for (const kv of header.split(",")) {
+    const idx = kv.indexOf("=");
+    if (idx < 0) continue;
+    parts[kv.slice(0, idx).trim()] = kv.slice(idx + 1).trim();
+  }
+  const t = parts["t"];
+  if (!t || !/^\d+$/.test(t)) return false;
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // 5 min tolerance
+
+  const expected = await hmacHex(`${t}.${rawBody}`, secret);
+  const candidates = header
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.startsWith("v1="))
+    .map((p) => p.slice(3));
+  return candidates.some((v1) => timingSafeEqual(expected, v1));
+}
+
+// --- Service-role RPC call — ONLY used by the Stripe webhook handler below. Never call this
+// with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
+async function callServiceRoleRpc(
+  fn: string,
+  args: Record<string, unknown>,
+  env: Env
+): Promise<{ ok: boolean; status: number; data: any }> {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
+    },
+    body: JSON.stringify(args),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) console.error(`${fn} (service_role) failed:`, r.status, data);
+  return { ok: r.ok, status: r.status, data };
 }
 
 // --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
-  const userId = await getUserId(request, env);
+  const userId = await getUserId(getBearerToken(request), env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
 
   const form = await request.formData();
@@ -433,7 +621,7 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
 
 // --- Mint a fresh signed URL for an own private object ---
 async function handleSign(request: Request, env: Env, origin: string): Promise<Response> {
-  const userId = await getUserId(request, env);
+  const userId = await getUserId(getBearerToken(request), env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
   const { key } = (await request.json()) as { key?: string };
   if (!key) return json({ error: "Missing key." }, 400);
@@ -444,7 +632,7 @@ async function handleSign(request: Request, env: Env, origin: string): Promise<R
 }
 
 async function handleDelete(request: Request, env: Env): Promise<Response> {
-  const userId = await getUserId(request, env);
+  const userId = await getUserId(getBearerToken(request), env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
   const { key } = (await request.json()) as { key?: string };
   if (!key) return json({ error: "Missing key." }, 400);
@@ -452,6 +640,160 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   if (!key.includes(`/${userId}/`)) return json({ error: "Forbidden." }, 403);
   await env.MEDIA.delete(key);
   return json({ ok: true });
+}
+
+// --- Credits: create a Stripe Checkout Session for a credit pack -------------------------
+// The package (and therefore the price) is looked up server-side from ai_credit_packages —
+// the client only ever sends a package_id, never an amount.
+async function handleCreditsCheckout(request: Request, env: Env, origin: string): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!env.STRIPE_SECRET_KEY) {
+    return json({ error: "Os pagamentos ainda não estão configurados. Contacta o suporte." }, 503);
+  }
+
+  if (!(await allowCheckoutRequest(userId, env))) {
+    return json(
+      { error: "Demasiadas tentativas de compra. Tenta novamente daqui a pouco.", retry_after: 3600 },
+      429,
+      { "Retry-After": "3600" }
+    );
+  }
+
+  let packageId: string | undefined;
+  try {
+    ({ package_id: packageId } = (await request.json()) as { package_id?: string });
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!packageId) return json({ error: "Missing package_id." }, 400);
+
+  // Read the package through the caller's own token: RLS already restricts this to active
+  // packages, so an inactive/nonexistent id simply returns nothing.
+  const pkgRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/ai_credit_packages?id=eq.${encodeURIComponent(packageId)}&is_active=eq.true&select=id,name,stripe_price_id`,
+    { headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY } }
+  );
+  const pkgs = (await pkgRes.json().catch(() => [])) as Array<{ id: string; name: string; stripe_price_id: string }>;
+  const pkg = Array.isArray(pkgs) ? pkgs[0] : undefined;
+  if (!pkg?.stripe_price_id) return json({ error: "Pacote de créditos não encontrado." }, 404);
+
+  const form = new URLSearchParams({
+    mode: "payment",
+    "line_items[0][price]": pkg.stripe_price_id,
+    "line_items[0][quantity]": "1",
+    client_reference_id: userId,
+    "metadata[package_id]": pkg.id,
+    "metadata[user_id]": userId,
+    success_url: `${origin}/credits?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/credits?checkout=cancelled`,
+  });
+
+  const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: form.toString(),
+  });
+  const session = (await stripeRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: any };
+  if (!stripeRes.ok || !session?.url || !session?.id) {
+    console.error("Stripe checkout session creation failed:", stripeRes.status, session?.error);
+    return json({ error: "Não foi possível iniciar o pagamento. Tenta novamente." }, 502);
+  }
+
+  // Record the attempt so an abandoned checkout leaves a trace instead of vanishing silently.
+  await callUserRpc(
+    "create_pending_credit_purchase",
+    { p_package_id: pkg.id, p_stripe_session_id: session.id },
+    token,
+    env
+  );
+
+  return json({ url: session.url, session_id: session.id });
+}
+
+// --- Credits: Stripe webhook (PUBLIC route — no user session) ----------------------------
+// Signature is verified against STRIPE_WEBHOOK_SECRET before any DB work; an unsigned or
+// forged request gets a 400 and touches nothing. This is the ONLY place in the Worker that
+// uses SUPABASE_SERVICE_ROLE_KEY.
+async function handleCreditsWebhook(request: Request, env: Env): Promise<Response> {
+  if (!env.STRIPE_WEBHOOK_SECRET || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.error("Stripe webhook hit but STRIPE_WEBHOOK_SECRET/SUPABASE_SERVICE_ROLE_KEY not configured.");
+    return json({ error: "Webhook not configured." }, 503);
+  }
+
+  // Read the exact bytes Stripe signed, before any JSON parsing.
+  const rawBody = await request.text();
+  const valid = await verifyStripeSignature(rawBody, request.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET);
+  if (!valid) return json({ error: "Invalid signature." }, 400);
+
+  let event: any;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "Invalid payload." }, 400);
+  }
+
+  const obj = event?.data?.object ?? {};
+
+  switch (event?.type) {
+    case "checkout.session.completed": {
+      // Only credit once the payment actually settled.
+      if (obj.payment_status && obj.payment_status !== "paid") break;
+      const sessionId = obj.id;
+      const purchaserId = obj.metadata?.user_id || obj.client_reference_id;
+      const packageId = obj.metadata?.package_id;
+      if (!sessionId || !purchaserId || !packageId) {
+        console.error("checkout.session.completed missing identifiers", { sessionId, purchaserId, packageId });
+        break;
+      }
+      // complete_credit_purchase() re-reads the credit amount from ai_credit_packages itself
+      // and is idempotent under Stripe's concurrent webhook redelivery.
+      await callServiceRoleRpc(
+        "complete_credit_purchase",
+        { p_stripe_session_id: sessionId, p_user_id: purchaserId, p_package_id: packageId },
+        env
+      );
+      break;
+    }
+    case "checkout.session.expired": {
+      if (obj.id) await callServiceRoleRpc("expire_credit_purchase", { p_stripe_session_id: obj.id }, env);
+      break;
+    }
+    case "charge.refunded":
+    case "charge.dispute.created": {
+      // Money was clawed back after the fact. We can't un-run AI calls already made, so the
+      // wallet is clamped at 0 rather than forced negative — the full disputed amount is still
+      // logged in the ledger for admin review (see apply_credit_chargeback).
+      const disputedUserId = obj.metadata?.user_id;
+      const sessionId = obj.metadata?.checkout_session_id;
+      if (!disputedUserId && !sessionId) {
+        console.error(`${event.type}: no user_id/session in metadata, manual review needed`, obj.id);
+        break;
+      }
+      if (disputedUserId) {
+        const credits = Number(obj.metadata?.credits_amount);
+        if (Number.isFinite(credits) && credits > 0) {
+          await callServiceRoleRpc(
+            "apply_credit_chargeback",
+            { p_user_id: disputedUserId, p_disputed_amount: Math.trunc(credits), p_reason: `Stripe ${event.type}` },
+            env
+          );
+        } else {
+          console.error(`${event.type}: no credits_amount in metadata, manual review needed`, obj.id);
+        }
+      }
+      break;
+    }
+    default:
+      break; // Unhandled event types are acknowledged so Stripe stops retrying them.
+  }
+
+  return json({ received: true });
 }
 
 async function serveMedia(key: string, env: Env): Promise<Response> {
@@ -490,6 +832,12 @@ export default {
       }
       if (pathname === "/api/chat" && request.method === "POST") {
         return await handleChat(request, env);
+      }
+      if (pathname === "/api/credits/checkout" && request.method === "POST") {
+        return await handleCreditsCheckout(request, env, origin);
+      }
+      if (pathname === "/api/credits/webhook" && request.method === "POST") {
+        return await handleCreditsWebhook(request, env);
       }
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);

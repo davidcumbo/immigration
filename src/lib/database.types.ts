@@ -272,6 +272,223 @@ export type Database = {
           },
         ]
       }
+      ai_credit_costs: {
+        Row: {
+          credit_cost: number
+          feature_key: string
+          updated_at: string
+        }
+        Insert: {
+          credit_cost: number
+          feature_key: string
+          updated_at?: string
+        }
+        Update: {
+          credit_cost?: number
+          feature_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_credit_packages: {
+        Row: {
+          created_at: string
+          credits_amount: number
+          currency: string
+          id: string
+          is_active: boolean
+          name: string
+          price_cents: number
+          sort_order: number
+          stripe_price_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          credits_amount: number
+          currency?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          price_cents: number
+          sort_order?: number
+          stripe_price_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credits_amount?: number
+          currency?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          price_cents?: number
+          sort_order?: number
+          stripe_price_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_credit_purchases: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          credits_amount: number
+          currency: string
+          id: string
+          package_id: string | null
+          status: string
+          stripe_session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          credits_amount: number
+          currency?: string
+          id?: string
+          package_id?: string | null
+          status?: string
+          stripe_session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          credits_amount?: number
+          currency?: string
+          id?: string
+          package_id?: string | null
+          status?: string
+          stripe_session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_purchases_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_purchases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_credit_transactions: {
+        Row: {
+          actor_id: string | null
+          amount: number
+          balance_after: number
+          created_at: string
+          feature: string | null
+          id: string
+          reason: string | null
+          related_purchase_id: string | null
+          related_transaction_id: string | null
+          type: string
+          user_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          amount: number
+          balance_after: number
+          created_at?: string
+          feature?: string | null
+          id?: string
+          reason?: string | null
+          related_purchase_id?: string | null
+          related_transaction_id?: string | null
+          type: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          feature?: string | null
+          id?: string
+          reason?: string | null
+          related_purchase_id?: string | null
+          related_transaction_id?: string | null
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_transactions_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_transactions_related_purchase_id_fkey"
+            columns: ["related_purchase_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_transactions_related_transaction_id_fkey"
+            columns: ["related_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_credit_wallets: {
+        Row: {
+          balance: number
+          created_at: string
+          id: string
+          lifetime_purchased: number
+          lifetime_used: number
+          updated_at: string
+        }
+        Insert: {
+          balance?: number
+          created_at?: string
+          id: string
+          lifetime_purchased?: number
+          lifetime_used?: number
+          updated_at?: string
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          id?: string
+          lifetime_purchased?: number
+          lifetime_used?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_wallets_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       blog_posts: {
         Row: {
           author_name: string | null
@@ -2556,11 +2773,40 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_grant_credits: {
+        Args: { p_amount: number; p_reason: string; p_user_id: string }
+        Returns: Json
+      }
+      apply_credit_chargeback: {
+        Args: {
+          p_disputed_amount: number
+          p_reason?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       claim_free_coins: { Args: never; Returns: Json }
+      complete_credit_purchase: {
+        Args: {
+          p_package_id: string
+          p_stripe_session_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       create_booking_reminders: { Args: never; Returns: undefined }
+      create_pending_credit_purchase: {
+        Args: { p_package_id: string; p_stripe_session_id: string }
+        Returns: Json
+      }
       current_user_id: { Args: never; Returns: string }
+      deduct_ai_credits: { Args: { p_feature: string }; Returns: Json }
       delete_expired_topics: { Args: never; Returns: undefined }
       delete_expired_turism_post: { Args: never; Returns: number }
+      expire_credit_purchase: {
+        Args: { p_stripe_session_id: string }
+        Returns: Json
+      }
       generate_business_public_id: { Args: never; Returns: string }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
@@ -2590,6 +2836,10 @@ export type Database = {
           item_id_param: string
           shipping_address_param?: string
         }
+        Returns: Json
+      }
+      refund_ai_credits: {
+        Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
       }
       show_limit: { Args: never; Returns: number }

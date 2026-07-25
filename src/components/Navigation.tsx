@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -1041,6 +1041,18 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   >
                     <User size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
                     <span>{t('profile') || 'Perfil'}</span>
+                  </Link>
+
+                  <Link
+                    to="/credits"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      if (onClose) onClose();
+                    }}
+                    className="flex items-center gap-2.5 p-3 rounded-sm bg-surface border border-border hover:bg-surface-2 text-sm font-semibold text-foreground hover:text-foreground transition-all group"
+                  >
+                    <Sparkles size={15} className="text-muted-foreground group-hover:text-foreground shrink-0" />
+                    <span>{t('aiCredits')}</span>
                   </Link>
 
                   <Link

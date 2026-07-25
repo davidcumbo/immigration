@@ -44,13 +44,11 @@ function checkRateLimit(userId: string): { allowed: boolean; retryAfter: number 
 
 // --- GLM-4.7-Flash chat (mirrors worker/index.ts's /api/chat for local `npm run dev`) ---
 const CHAT_RATE_LIMIT_MAX = 100; // streaming chat messages per user per hour
-const GENERATION_RATE_LIMIT_MAX = 40; // one-shot (non-streaming) generations per user per hour
 const CHAT_RATE_LIMIT_WINDOW_MS = 3_600_000;
 const CHAT_MAX_MESSAGES = 40;
 const CHAT_MAX_CHARS = 6000;
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 const chatRateBuckets = new Map<string, { count: number; windowStart: number }>();
-const genRateBuckets = new Map<string, { count: number; windowStart: number }>();
 
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
 
@@ -74,20 +72,15 @@ const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a 
 - Multilingual — always respond in the language the user is writing in
 - Clear and jargon-free when possible, or explain legal terms simply`;
 
-function checkChatRateLimit(
-  userId: string,
-  kind: "chat" | "gen"
-): { allowed: boolean; retryAfter: number } {
-  const buckets = kind === "chat" ? chatRateBuckets : genRateBuckets;
-  const max = kind === "chat" ? CHAT_RATE_LIMIT_MAX : GENERATION_RATE_LIMIT_MAX;
+function checkChatRateLimit(userId: string): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
-  const bucket = buckets.get(userId);
+  const bucket = chatRateBuckets.get(userId);
   if (!bucket || now - bucket.windowStart >= CHAT_RATE_LIMIT_WINDOW_MS) {
-    buckets.set(userId, { count: 1, windowStart: now });
+    chatRateBuckets.set(userId, { count: 1, windowStart: now });
     return { allowed: true, retryAfter: 0 };
   }
   bucket.count += 1;
-  if (bucket.count > max) {
+  if (bucket.count > CHAT_RATE_LIMIT_MAX) {
     return {
       allowed: false,
       retryAfter: Math.ceil((bucket.windowStart + CHAT_RATE_LIMIT_WINDOW_MS - now) / 1000),
@@ -104,6 +97,79 @@ function sanitizeChatMessages(messages: unknown): { role: "user" | "assistant"; 
     )
     .map((m) => ({ role: m.role, content: String(m.content).slice(0, CHAT_MAX_CHARS) }))
     .slice(-CHAT_MAX_MESSAGES);
+}
+
+// --- AI credits (mirrors worker/index.ts) ------------------------------------------------
+// Both RPCs are self-scoped via auth.uid() in Postgres — we forward the caller's own bearer
+// token, so no elevated key is involved. Credits are debited BEFORE the model is called, so a
+// drained wallet never triggers real AI spend.
+type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
+
+// Flat shape rather than a discriminated union: this project's tsconfig has strictNullChecks
+// off, so union narrowing on a boolean literal doesn't apply here.
+interface CreditResult {
+  ok: boolean;
+  transactionId?: string;
+  newBalance?: number;
+  status?: number;
+  error?: string;
+}
+
+async function callUserRpc(fn: string, args: Record<string, unknown>, token: string) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: SUPABASE_ANON_KEY as string,
+    },
+    body: JSON.stringify(args),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+}
+
+async function deductCredits(token: string, feature: AIFeature): Promise<CreditResult> {
+  const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token);
+  if (ok && data?.success) {
+    return { ok: true, transactionId: data.transaction_id, newBalance: data.new_balance };
+  }
+  if (data?.code === "D0004") {
+    return { ok: false, status: 402, error: "Créditos de IA insuficientes. Compra mais créditos para continuar." };
+  }
+  if (data?.code === "42501") {
+    return { ok: false, status: 401, error: "Sessão inválida ou expirada." };
+  }
+  console.error("deduct_ai_credits failed:", data);
+  return { ok: false, status: 500, error: "Não foi possível processar os créditos de IA." };
+}
+
+// Reverses a SPECIFIC prior deduction by transaction id. Best-effort — a refund failure must
+// never mask the original AI-call error from the user.
+async function refundCredits(token: string, transactionId: string, reason: string): Promise<void> {
+  try {
+    const { ok, data } = await callUserRpc(
+      "refund_ai_credits",
+      { p_transaction_id: transactionId, p_reason: reason },
+      token
+    );
+    if (!ok) console.error("refund_ai_credits failed:", data);
+  } catch (error) {
+    console.error("refund_ai_credits threw:", error);
+  }
+}
+
+function isVisionRequest(contents: any): boolean {
+  try {
+    const arr = Array.isArray(contents) ? contents : [contents];
+    return arr.some(
+      (c) =>
+        Array.isArray(c?.parts) &&
+        c.parts.some((p: any) => p?.inlineData || p?.inline_data || p?.fileData || p?.file_data)
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function startServer() {
@@ -155,6 +221,12 @@ async function startServer() {
 
       if (!apiKey) {
         return res.status(500).json({ error: "GEMINI_API_KEY is not defined in the environment." });
+      }
+
+      // --- AI credits: debit BEFORE calling Gemini ---
+      const deduction = await deductCredits(token, isVisionRequest(contents) ? "gemini_vision" : "gemini_generate");
+      if (!deduction.ok) {
+        return res.status(deduction.status || 500).json({ error: deduction.error });
       }
 
       const ai = new GoogleGenAI({
@@ -224,6 +296,8 @@ async function startServer() {
         }
       }
 
+      // Every attempt failed — no content was delivered, so reverse the deduction.
+      await refundCredits(token, deduction.transactionId, "Gemini generation failed");
       throw lastError || new Error("Failed to generate content after retries.");
     } catch (error: any) {
       console.error("Gemini API proxy error:", error);
@@ -246,8 +320,7 @@ async function startServer() {
         return res.status(401).json({ error: "Invalid or expired session." });
       }
 
-      const wantsStream = req.body?.stream !== false;
-      const rl = checkChatRateLimit(userData.user.id, wantsStream ? "chat" : "gen");
+      const rl = checkChatRateLimit(userData.user.id);
       if (!rl.allowed) {
         res.setHeader("Retry-After", String(rl.retryAfter));
         return res.status(429).json({
@@ -269,11 +342,16 @@ async function startServer() {
         return res.status(400).json({ error: "No messages provided." });
       }
 
+      // --- AI credits: debit BEFORE calling the model ---
+      const deduction = await deductCredits(token, "glm_chat");
+      if (!deduction.ok) {
+        return res.status(deduction.status || 500).json({ error: deduction.error });
+      }
+
       const system =
         typeof req.body?.system === "string" && req.body.system.trim()
           ? req.body.system.slice(0, 8000)
           : DEFAULT_CHAT_SYSTEM_PROMPT;
-      const wantsJson = req.body?.json === true;
       const url = gatewayId
         ? `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat/chat/completions`
         : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
@@ -289,28 +367,25 @@ async function startServer() {
         body: JSON.stringify({
           model: glmModel,
           messages: [{ role: "system", content: system }, ...messages],
-          stream: wantsStream,
+          stream: true,
           // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
           // cap can exhaust the budget before any final content is emitted.
           max_tokens: typeof req.body?.max_tokens === "number" ? req.body.max_tokens : 3072,
           temperature: typeof req.body?.temperature === "number" ? req.body.temperature : 0.7,
-          ...(wantsJson ? { response_format: { type: "json_object" } } : {}),
         }),
       });
 
       if (!upstream.ok) {
         const errText = await upstream.text().catch(() => "");
         console.error("Workers AI error:", upstream.status, errText);
+        await refundCredits(token, deduction.transactionId, "Workers AI upstream error");
         return res
           .status(502)
           .json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
       }
 
-      if (!wantsStream) {
-        const data: any = await upstream.json();
-        return res.json({ text: data?.choices?.[0]?.message?.content ?? "" });
-      }
-
+      // Once the stream starts successfully it's billable — a mid-stream cutoff after this
+      // point is a known, accepted simplification (same as the Worker).
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");

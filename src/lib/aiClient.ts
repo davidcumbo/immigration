@@ -11,10 +11,17 @@ export interface GenerateResult {
   error?: string;
 }
 
+// Shown when the backend returns 402 — the user's AI credit wallet is empty. Both AI routes
+// debit credits before calling the model, so this means no AI spend was incurred.
+export const INSUFFICIENT_CREDITS_MESSAGE =
+  'Não tens créditos de IA suficientes. Vai a "Créditos de IA" para comprar mais.';
+
 // Single entry point for the authenticated Gemini proxy (POST /api/generate).
-// Kept ONLY for vision-dependent calls (document/photo image analysis) that a
-// text-only chat model cannot perform. Attaches the current Supabase access
-// token so the server can authenticate the user and enforce per-user rate limits.
+// Used for vision-dependent calls (document/photo image analysis) and for the
+// rarer, high-value one-shot generations where the stronger model is worth the
+// cost; casual conversation goes through streamChat() below instead. Attaches the
+// current Supabase access token so the server can authenticate the user and
+// enforce per-user rate limits.
 export async function generateAI(params: GenerateParams): Promise<GenerateResult> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -42,6 +49,10 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
     throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   }
 
+  if (response.status === 402) {
+    throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
+  }
+
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
     throw new Error(errData.error || 'Erro na resposta do servidor de IA.');
@@ -51,8 +62,8 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
 }
 
 // --- Cloudflare Workers AI (GLM-4.7-Flash) chat proxy (POST /api/chat) ---
-// Used for all text-only AI features: the general support chatbot, the Journey
-// interview-simulation chat, document generation, and interview prep.
+// Used for the high-volume conversational features: the site-wide support
+// chatbot and the Journey interview-simulation chat.
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -64,8 +75,6 @@ export interface ChatRequestOptions {
   system?: string;
   temperature?: number;
   maxTokens?: number;
-  /** Requests strict JSON output (OpenAI-compatible `response_format: json_object`). */
-  jsonMode?: boolean;
   signal?: AbortSignal;
 }
 
@@ -87,31 +96,11 @@ async function throwChatError(response: Response): Promise<never> {
   if (response.status === 401) {
     throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   }
+  if (response.status === 402) {
+    throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
+  }
   const errData = await response.json().catch(() => ({}));
   throw new Error(errData.error || 'O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.');
-}
-
-// Non-streaming one-shot completion — used for document generation, interview
-// prep, and any other single-turn (non-conversational) GLM call.
-export async function generateWithAI(prompt: string, options: ChatRequestOptions = {}): Promise<string> {
-  const headers = await chatAuthHeaders();
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers,
-    signal: options.signal,
-    body: JSON.stringify({
-      messages: [{ role: 'user', content: prompt }],
-      system: options.system,
-      stream: false,
-      temperature: options.temperature,
-      max_tokens: options.maxTokens,
-      json: options.jsonMode,
-    }),
-  });
-
-  if (!response.ok) await throwChatError(response);
-  const data = await response.json();
-  return data.text || '';
 }
 
 // Streaming multi-turn chat. Calls onToken as each chunk of text streams in

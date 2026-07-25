@@ -1,0 +1,172 @@
+import { supabase } from './supabase';
+
+// --- AI credits client -------------------------------------------------------------------
+// Reads go straight to Supabase (the ai_credit_* tables are already RLS-scoped to the caller,
+// so no backend route is needed — same pattern MarketPage uses for market_wallets). Only the
+// Stripe checkout needs the Worker, since that requires the secret Stripe key.
+
+export interface CreditWallet {
+  id: string;
+  balance: number;
+  lifetime_purchased: number;
+  lifetime_used: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreditTransaction {
+  id: string;
+  user_id: string;
+  type: 'purchase' | 'usage' | 'admin_grant' | 'admin_adjustment' | 'refund';
+  amount: number;
+  balance_after: number;
+  feature: string | null;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface CreditPackage {
+  id: string;
+  name: string;
+  credits_amount: number;
+  price_cents: number;
+  currency: string;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface CreditPurchase {
+  id: string;
+  credits_amount: number;
+  amount_cents: number;
+  currency: string;
+  status: 'pending' | 'completed' | 'failed' | 'expired' | 'refunded';
+  created_at: string;
+}
+
+export interface CreditCost {
+  feature_key: string;
+  credit_cost: number;
+}
+
+/** The caller's own wallet. Returns null if the user has no wallet row yet. */
+export async function getWallet(): Promise<CreditWallet | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return null;
+
+  const { data, error } = await supabase
+    .from('ai_credit_wallets')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return (data as CreditWallet) ?? null;
+}
+
+/** The caller's own ledger, newest first. */
+export async function getTransactions(limit = 50): Promise<CreditTransaction[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_transactions')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+  return (data as CreditTransaction[]) ?? [];
+}
+
+/** The caller's own purchase history, newest first. */
+export async function getPurchases(limit = 50): Promise<CreditPurchase[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_purchases')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+  return (data as CreditPurchase[]) ?? [];
+}
+
+/** Credit packs available for purchase. RLS already hides inactive ones from non-admins. */
+export async function getPackages(): Promise<CreditPackage[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_packages')
+    .select('id, name, credits_amount, price_cents, currency, is_active, sort_order')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data as CreditPackage[]) ?? [];
+}
+
+/** How many credits each AI feature costs (admin-tunable). */
+export async function getCosts(): Promise<CreditCost[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_costs')
+    .select('feature_key, credit_cost');
+
+  if (error) throw new Error(error.message);
+  return (data as CreditCost[]) ?? [];
+}
+
+/**
+ * Starts a Stripe Checkout session for a credit pack and redirects the browser to it.
+ * Only the package id is sent — the server looks up the real price itself.
+ */
+export async function startCheckout(packageId: string): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Precisas de iniciar sessão para comprar créditos.');
+
+  const response = await fetch('/api/credits/checkout', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ package_id: packageId }),
+  });
+
+  if (response.status === 429) {
+    throw new Error('Demasiadas tentativas de compra. Tenta novamente daqui a pouco.');
+  }
+  if (response.status === 401) {
+    throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
+  }
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error || 'Não foi possível iniciar o pagamento.');
+  }
+
+  const { url } = (await response.json()) as { url?: string };
+  if (!url) throw new Error('Não foi possível iniciar o pagamento.');
+  window.location.href = url;
+}
+
+/** Formats a price stored in minor units (cents) for display. */
+export function formatPrice(cents: number, currency: string): string {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: currency.toUpperCase(),
+  }).format(cents / 100);
+}
+
+/** Human-readable label for a ledger row's feature/type. */
+export function describeTransaction(tx: CreditTransaction, t: (key: string) => string): string {
+  if (tx.type === 'purchase') return t('creditsTxPurchase');
+  if (tx.type === 'refund') return t('creditsTxRefund');
+  if (tx.type === 'admin_grant') return t('creditsTxAdminGrant');
+  if (tx.type === 'admin_adjustment') return t('creditsTxAdminAdjustment');
+  switch (tx.feature) {
+    case 'glm_chat':
+      return t('creditsTxChat');
+    case 'gemini_generate':
+      return t('creditsTxGenerate');
+    case 'gemini_vision':
+      return t('creditsTxVision');
+    default:
+      return t('creditsTxUsage');
+  }
+}
