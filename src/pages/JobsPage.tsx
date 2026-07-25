@@ -61,27 +61,22 @@ export function JobsPage() {
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
-        const promises = [
+        const [jobsRes, savedRes] = await Promise.all([
           supabase
             .from('jobs')
             .select(`
               *,
               author:profiles(full_name, avatar_url)
             `)
-            .order('created_at', { ascending: false })
-        ];
-
-        if (session) {
-          promises.push(
-            supabase
-              .from('saved_items')
-              .select('job_id')
-              .eq('user_id', session.user.id)
-              .eq('item_type', 'job')
-          );
-        }
-
-        const [jobsRes, savedRes] = await Promise.all(promises as any[]);
+            .order('created_at', { ascending: false }),
+          session
+            ? supabase
+                .from('saved_items')
+                .select('job_id')
+                .eq('user_id', session.user.id)
+                .eq('item_type', 'job')
+            : null
+        ]);
 
         if (jobsRes.error) throw jobsRes.error;
         setJobs(jobsRes.data || []);

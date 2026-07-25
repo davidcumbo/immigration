@@ -14,7 +14,8 @@ interface Scholarship {
   country: string;
   education_level: string;
   deadline: string;
-  funding_type: 'total' | 'partial';
+  // Free-text column in the DB; consumers compare against 'total' and fall back to partial.
+  funding_type: string;
   requirements: string;
   link: string;
 }

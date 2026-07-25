@@ -41,6 +41,28 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/ToastContext';
 
+// Declared as a type alias rather than an interface so it keeps an implicit index
+// signature and stays assignable to Supabase's `Json` when written back to jsonb.
+export type ImmigrationFeatures = {
+  showTimeline: boolean;
+  requiredDocumentsHelper: boolean;
+  embassyLinks: { label: string; url: string }[];
+};
+
+/**
+ * `interactive_menus.immigration_features` is a jsonb column, so Supabase types it as the
+ * opaque `Json`. Narrow it here with defaults so callers get a fully-typed object even when
+ * the stored JSON is null or partial.
+ */
+export function toImmigrationFeatures(value: unknown): ImmigrationFeatures {
+  const v = (value ?? {}) as Partial<ImmigrationFeatures>;
+  return {
+    showTimeline: v.showTimeline ?? false,
+    requiredDocumentsHelper: v.requiredDocumentsHelper ?? false,
+    embassyLinks: Array.isArray(v.embassyLinks) ? v.embassyLinks : [],
+  };
+}
+
 export interface InteractiveMenuData {
   id?: string;
   business_id: string;
@@ -56,7 +78,8 @@ export interface InteractiveMenuData {
     steps: string[];
     time: string;
     requirements: string[];
-    urgencyLevel?: 'standard' | 'urgent' | 'emergency';
+    // Free-text column in the DB; consumers compare against known values.
+    urgencyLevel?: string;
   }[];
   packages: {
     id: string;
@@ -64,16 +87,13 @@ export interface InteractiveMenuData {
     price: number;
     currency: string;
     benefits: string[];
-    type: 'basic' | 'standard' | 'premium';
+    // Free-text column in the DB; consumers compare against known values.
+    type: string;
     description?: string;
     focus?: string;
   }[];
   checklist: string[];
-  immigrationFeatures: {
-    showTimeline: boolean;
-    requiredDocumentsHelper: boolean;
-    embassyLinks: { label: string; url: string }[];
-  };
+  immigrationFeatures: ImmigrationFeatures;
 }
 
 interface InteractiveMenuProps {

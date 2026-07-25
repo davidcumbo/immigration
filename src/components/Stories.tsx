@@ -16,8 +16,11 @@ interface PublicityScreen {
   userName: string;
   userAvatar: string;
   mediaUrl: string;
-  type: 'image' | 'video';
+  // Free-text column in the DB; consumers compare against 'video' and fall back to image.
+  type: string;
   timestamp: string;
+  // Not persisted on `publicity_screens` — only ever set client-side, so nearby
+  // sorting is a no-op until a location column exists.
   location?: { lat: number; lng: number };
   isNearby?: boolean;
   description?: string;
@@ -102,7 +105,6 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
           mediaUrl: item.media_url,
           type: item.type,
           timestamp: new Date(item.created_at).toLocaleDateString(),
-          location: item.location,
           description: item.description,
           link: item.link,
           publicId: item.public_id,

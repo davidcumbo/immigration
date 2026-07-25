@@ -53,7 +53,7 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI, generateWithAI } from '../lib/aiClient';
+import { generateAI } from '../lib/aiClient';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
@@ -124,8 +124,8 @@ interface JourneyProfile {
   goal_type?: string;
   timeline?: string;
 
-  // AI Fields
-  risk_level?: 'low' | 'medium' | 'high';
+  // AI Fields — free-text column in the DB; consumers compare against known values.
+  risk_level?: string;
 }
 
 interface JourneyDocument {
@@ -137,10 +137,27 @@ interface JourneyDocument {
   image_url: string | null;
   storage_path?: string;
   analysis_result: string | null;
-  status: 'pending' | 'uploaded' | 'approved' | 'rejected' | 'needs_correction' | 'analyzing';
+  // Free-text column in the DB; consumers compare against known values.
+  status: string;
   ai_feedback: string | null;
   is_pinned?: boolean;
   ai_suggestions: string[] | null;
+}
+
+/**
+ * `journey_documents.ai_feedback` / `.ai_suggestions` are jsonb columns, so Supabase types
+ * them as the opaque `Json`. Narrow a fetched row into the shape the UI renders: feedback as
+ * a string, suggestions as a string array.
+ */
+function toJourneyDocument(row: any): JourneyDocument {
+  return {
+    ...row,
+    status: row.status ?? 'pending',
+    is_completed: row.is_completed ?? false,
+    description: row.description ?? '',
+    ai_feedback: typeof row.ai_feedback === 'string' ? row.ai_feedback : null,
+    ai_suggestions: Array.isArray(row.ai_suggestions) ? row.ai_suggestions.map(String) : null,
+  };
 }
 
 interface JourneyExpense {
@@ -507,8 +524,9 @@ export function MyJourneyPage() {
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
 
-      // Handle Profile
-      let currentProfile = profileRes.data;
+      // Handle Profile — typed as the app's own JourneyProfile (all-optional fields) so the
+      // freshly-seeded record below doesn't have to spell out every DB column.
+      let currentProfile: JourneyProfile | null = profileRes.data;
       if (!currentProfile && !profileRes.error) {
           // If no data and no error, profileRes.data is null (rare for single with no error if it existed)
       } else if (profileRes.error && profileRes.error.code === 'PGRST116') {
@@ -549,7 +567,7 @@ export function MyJourneyPage() {
         }
         return doc;
       }));
-      setDocuments(resolvedDocs);
+      setDocuments(resolvedDocs.map(toJourneyDocument));
 
        const allExpenses = expensesRes.data || [];
        const actualExpenses = allExpenses.filter((e: any) => e.category !== 'income');
@@ -624,7 +642,7 @@ export function MyJourneyPage() {
       if (newDocFile) {
         await handleUploadDocument(data.id, newDocFile);
       } else {
-        setDocuments([...documents, data]);
+        setDocuments([...documents, toJourneyDocument(data)]);
       }
       
       setIsAddingDocument(null);
@@ -935,8 +953,9 @@ export function MyJourneyPage() {
     setIsGenerating(true);
     try {
       const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
-      const text = await generateWithAI(
-        `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
+      const response = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
 
         ${getBrainInstructions()}
 
@@ -960,9 +979,8 @@ export function MyJourneyPage() {
         6. Não mencione que você é uma IA.
         7. O documento gerado deve ser escrito inteiramente na língua: ${langName}.
         8. Retorne APENAS o texto do documento, pronto para ser copiado ou impresso.`,
-        { maxTokens: 4096 }
-      );
-      setGeneratedDoc(text);
+      });
+      setGeneratedDoc(response.text);
     } catch (err: any) {
       console.error('Error generating document:', err);
       addToast(err?.message || 'Erro ao gerar o documento.', 'error');
@@ -1052,8 +1070,11 @@ export function MyJourneyPage() {
         11. Toda a resposta (incluindo as perguntas, respostas sugeridas e explicações) deve ser escrita inteiramente na língua: ${langName}.
       `;
 
-      const text = await generateWithAI(prompt, { maxTokens: 8192 });
-      setInterviewContent(text);
+      const response = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: prompt,
+      });
+      setInterviewContent(response.text);
     } catch (err: any) {
       console.error('Error preparing interview:', err);
       addToast(err?.message || 'Erro ao preparar a entrevista.', 'error');
@@ -1263,9 +1284,11 @@ export function MyJourneyPage() {
         7. Não mencione que você é uma IA.
       `;
 
-      const text = await generateWithAI(prompt, { maxTokens: 8192 });
-
-      setSituationAnalysis(text);
+      const response = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: prompt,
+      });
+      setSituationAnalysis(response.text);
       
       // Automatically trigger document listing after analysis
       handleAutoListDocuments();
@@ -1363,10 +1386,14 @@ export function MyJourneyPage() {
         Seja preciso e baseado na realidade oficial.
       `;
 
-      const rawText = await generateWithAI(prompt, { jsonMode: true, maxTokens: 4096 });
-      const cleanedText = rawText.includes('```')
-        ? rawText.replace(/```json/gi, '').replace(/```/g, '').trim()
-        : rawText.trim();
+      const response = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: prompt,
+        config: { responseMimeType: 'application/json' },
+      });
+      const cleanedText = response.text.includes('```')
+        ? response.text.replace(/```json/gi, '').replace(/```/g, '').trim()
+        : response.text.trim();
       const result = JSON.parse(cleanedText);
       
       // Delete existing documents EXCEPT pinned ones to ensure the list matches the new profile/visa/destination
@@ -1391,7 +1418,7 @@ export function MyJourneyPage() {
       const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
       if (error) throw error;
       
-      setDocuments([...pinnedDocs, ...(data || [])]);
+      setDocuments([...pinnedDocs, ...(data || []).map(toJourneyDocument)]);
     } catch (err: any) {
       console.error('Error auto-listing documents:', err);
       addToast(err?.message || 'Erro ao listar os documentos necessários.', 'error');

@@ -28,7 +28,8 @@ interface Accommodation {
   expenses_included: boolean;
   rental_contract: boolean;
   security_deposit: number;
-  status: 'pending' | 'active' | 'rejected';
+  // Free-text column in the DB; consumers compare against known values.
+  status: string;
   contact_email: string;
   contact_phone: string;
   profiles?: {
@@ -64,7 +65,7 @@ export function AccommodationsPage() {
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
-        const promises = [
+        const [accRes, savedRes] = await Promise.all([
           supabase
             .from('accommodations')
             .select(`
@@ -72,20 +73,15 @@ export function AccommodationsPage() {
               profiles:owner_id(full_name, avatar_url)
             `)
             .eq('status', 'active')
-            .order('created_at', { ascending: false })
-        ];
-
-        if (session) {
-          promises.push(
-            supabase
-              .from('saved_items')
-              .select('accommodation_id')
-              .eq('user_id', session.user.id)
-              .eq('item_type', 'accommodation')
-          );
-        }
-
-        const [accRes, savedRes] = await Promise.all(promises as any[]);
+            .order('created_at', { ascending: false }),
+          session
+            ? supabase
+                .from('saved_items')
+                .select('accommodation_id')
+                .eq('user_id', session.user.id)
+                .eq('item_type', 'accommodation')
+            : null
+        ]);
 
         if (accRes.error) throw accRes.error;
         setAccommodations(accRes.data || []);

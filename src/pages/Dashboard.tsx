@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LayoutDashboard, Briefcase, Calendar, MessageSquare, Settings, LogOut, Plus, ChevronRight, Clock, CheckCircle2, AlertCircle, Send, Image as ImageIcon, Loader2, XCircle, Shield, Video, Check, X, PlusCircle, Zap, Package, FileText, BarChart2, Star, Building2, Trash2, Edit3, User } from 'lucide-react';
 import { InteractiveMenuEditor } from '../components/InteractiveMenuEditor';
-import { InteractiveMenuData } from '../components/InteractiveMenu';
+import { InteractiveMenuData, toImmigrationFeatures } from '../components/InteractiveMenu';
 import { DashboardSkeleton, Skeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -11,6 +11,13 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+// Shape returned by the `get_user_stats` RPC.
+interface UserStats {
+  bookings?: number;
+  messages?: number;
+  groups?: number;
+}
 
 export function Dashboard() {
   const { t } = useLanguage();
@@ -103,12 +110,14 @@ export function Dashboard() {
     enabled: !!user?.id,
   });
 
-  const { data: stats, isLoading: loadingStats } = useQuery({
+  // get_user_stats is a plpgsql function returning json_build_object(bookings, messages, groups),
+  // so the generated type is the opaque `Json` — narrow it to the shape the RPC actually returns.
+  const { data: stats, isLoading: loadingStats } = useQuery<UserStats>({
     queryKey: ['user-stats', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_user_stats', { p_user_id: user.id });
       if (error) throw error;
-      return data;
+      return (data ?? {}) as UserStats;
     },
     enabled: !!user?.id,
     staleTime: 60000, // 1 minute
@@ -244,7 +253,7 @@ export function Dashboard() {
           business_id: businessProfile.id,
           title: newService.name,
           description: newService.description,
-          price: newService.price,
+          price: Number(newService.price),
           currency: newService.currency,
           duration: duration,
           available_days: newService.availableDays,
@@ -322,7 +331,7 @@ export function Dashboard() {
         description: menuData.description,
         color: menuData.color,
         checklist: menuData.checklist || [],
-        immigrationFeatures: menuData.immigration_features,
+        immigrationFeatures: toImmigrationFeatures(menuData.immigration_features),
         services: servicesRes.data || [],
         packages: packagesRes.data || []
       } as InteractiveMenuData;

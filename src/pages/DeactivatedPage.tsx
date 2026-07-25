@@ -11,12 +11,14 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
   const [requestSent, setRequestSent] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
+  const [adminId, setAdminId] = useState<string | null>(null);
 
   useEffect(() => {
+    fetchAdminId();
     fetchMessages();
     const subscription = supabase
-      .channel('admin_messages')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_messages' }, () => {
+      .channel('admin_user_messages')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_user_messages' }, () => {
         fetchMessages();
       })
       .subscribe();
@@ -26,11 +28,21 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
     };
   }, []);
 
+  const fetchAdminId = async () => {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('email', 'edximmigration7@gmail.com')
+      .single();
+
+    if (data) setAdminId(data.id);
+  };
+
   const fetchMessages = async () => {
     const { data } = await supabase
-      .from('admin_messages')
+      .from('admin_user_messages')
       .select('*')
-      .eq('user_id', profile.id)
+      .or(`sender_id.eq.${profile.id},receiver_id.eq.${profile.id}`)
       .order('created_at', { ascending: true });
     setMessages(data || []);
   };
@@ -61,15 +73,15 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() || !adminId) return;
 
     try {
       const { error } = await supabase
-        .from('admin_messages')
+        .from('admin_user_messages')
         .insert({
-          user_id: profile.id,
           sender_id: profile.id,
-          content: newMessage.trim()
+          receiver_id: adminId,
+          message: newMessage.trim()
         });
       if (error) throw error;
       setNewMessage('');
@@ -151,7 +163,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
                       : "bg-white/10 text-foreground self-start rounded-tl-none border border-white/10"
                   )}
                 >
-                  {msg.content}
+                  {msg.message}
                 </div>
               ))}
             </div>

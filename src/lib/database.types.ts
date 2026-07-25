@@ -1879,6 +1879,7 @@ export type Database = {
           id: string
           is_banned: boolean | null
           language: string | null
+          preferred_language: string | null
           role: string | null
           status: string
           username: string | null
@@ -1893,6 +1894,7 @@ export type Database = {
           id?: string
           is_banned?: boolean | null
           language?: string | null
+          preferred_language?: string | null
           role?: string | null
           status?: string
           username?: string | null
@@ -1907,6 +1909,7 @@ export type Database = {
           id?: string
           is_banned?: boolean | null
           language?: string | null
+          preferred_language?: string | null
           role?: string | null
           status?: string
           username?: string | null

@@ -16,7 +16,7 @@ import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { Editor } from '@tiptap/react';
-import { InteractiveMenu, InteractiveMenuData } from './InteractiveMenu';
+import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { PostSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
@@ -45,8 +45,8 @@ interface BusinessProfileProps {
   location: string;
   continent?: string;
   country?: string;
-  continent_id?: string | number;
-  country_id?: string | number;
+  continent_id?: string;
+  country_id?: string;
   experience: string;
   rating: number;
   reviewsCount: number;
@@ -260,8 +260,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     phone: string;
     logo_url: string;
     cover_url: string;
-    continent_id: string | number;
-    country_id: string | number;
+    continent_id: string;
+    country_id: string;
   }>({
     business_name: '',
     categories: [] as string[],
@@ -920,7 +920,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const fetchCountries = async (continentId: any) => {
+  const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
       const { data, error } = await supabase
@@ -941,7 +941,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     const continentId = e.target.value;
     setEditForm({ ...editForm, continent_id: continentId, country_id: '' });
     if (continentId) {
-      fetchCountries(parseInt(continentId));
+      // continent ids are uuids — never parseInt them.
+      fetchCountries(continentId);
     } else {
       setCountries([]);
     }
@@ -1014,7 +1015,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           description: menuData.description,
           color: menuData.color,
           checklist: menuData.checklist || [],
-          immigrationFeatures: menuData.immigration_features,
+          immigrationFeatures: toImmigrationFeatures(menuData.immigration_features),
           services: servicesRes.data || [],
           packages: packagesRes.data || []
         };
@@ -1257,7 +1258,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           business_id: profile.id,
           title: newService.name,
           description: newService.description,
-          price: newService.price,
+          price: Number(newService.price),
           currency: newService.currency,
           duration: duration,
           available_days: newService.availableDays,

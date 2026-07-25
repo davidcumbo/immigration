@@ -576,7 +576,7 @@ export function AdminPage() {
         ] = await Promise.all([
           supabase.from('profiles').select('id, created_at, full_name').order('created_at'),
           supabase.from('business_profiles').select('created_at, category').order('created_at'),
-          supabase.from('posts').select('created_at, author_id, is_turismo, media_url').order('created_at'),
+          supabase.from('posts').select('created_at, author_id, is_turismo').order('created_at'),
           supabase.from('services').select('created_at, title').order('created_at'),
           supabase.from('bookings').select('created_at').order('created_at'),
           supabase.from('group_members').select('group_id'),

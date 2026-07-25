@@ -5,4 +5,4 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(
 CREATE INDEX IF NOT EXISTS idx_profiles_preferred_language ON public.profiles(preferred_language);
 
 -- Add comment for documentation
-COMMENT ON COLUMN public.profiles.preferred_language IS 'User preferred language: en, pt, or fr. Defaults to en.';
+COMMENT ON COLUMN public.profiles.preferred_language IS 'User preferred language: en, pt, fr, or es. Defaults to en.';

@@ -94,7 +94,7 @@ export function TurismoJourneyEditor({
         supabase
           .from('turismo_journey_steps')
           .select('media_url')
-          .is('media_url', 'not.null')
+          .not('media_url', 'is', null)
       ]);
 
       const galleryUrls = new Set<string>();

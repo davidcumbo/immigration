@@ -63,7 +63,7 @@ export function AuthPage() {
     }
   };
 
-  const fetchCountries = async (continentId: number) => {
+  const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
       const { data, error } = await supabase

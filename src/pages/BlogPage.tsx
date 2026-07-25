@@ -24,8 +24,24 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 
+// Shape shared by the hardcoded defaults below and rows fetched from `blog_posts`.
+// `urgency` is only set on news items — articles leave it undefined.
+export interface BlogPostItem {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  cover_image: string | null;
+  category: string | null;
+  author_name: string | null;
+  read_time: number | null;
+  created_at: string | null;
+  content: string;
+  urgency?: string | null;
+}
+
 // High-quality default blog posts for SEO and professional styling
-export const DEFAULT_BLOG_POSTS = [
+export const DEFAULT_BLOG_POSTS: BlogPostItem[] = [
   {
     id: 'guide-visto-d7-portugal',
     title: 'Guia Definitivo do Visto D7 para Portugal em 2026',
@@ -257,7 +273,7 @@ Se você está planejando sua transição internacional para a Espanha, conte co
 ];
 
 // High-quality default news posts for the live news section
-export const DEFAULT_NEWS_POSTS = [
+export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
   {
     id: 'news-etias-europa-2026',
     title: 'União Europeia confirma início oficial do ETIAS para Novembro de 2026',
@@ -377,8 +393,8 @@ export function BlogPage() {
   const [newsCategory, setNewsCategory] = useState<string>('Todos');
 
   // Combine default high quality posts and database loaded posts
-  const allPosts = React.useMemo(() => {
-    const fetched = dbPosts || [];
+  const allPosts = React.useMemo<BlogPostItem[]>(() => {
+    const fetched: BlogPostItem[] = dbPosts || [];
     // Filter out defaults if same slug is imported in database to avoid duplicate key issues
     const uniqueDefaults = DEFAULT_BLOG_POSTS.filter(
       defPost => !fetched.some(dbPost => dbPost.slug === defPost.slug)
