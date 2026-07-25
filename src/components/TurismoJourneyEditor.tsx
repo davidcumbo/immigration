@@ -994,7 +994,7 @@ export function TurismoJourneyEditor({
                             key={s.id}
                             className={`p-2.5 rounded-sm border cursor-pointer flex items-center gap-2.5 transition-all text-left ${
                               isConnected
-                                ? 'bg-accent/10 border-accent/30 text-white'
+                                ? 'bg-accent/10 border-accent/30 text-accent'
                                 : 'bg-surface border-transparent text-zinc-400 hover:border-border'
                             }`}
                           >

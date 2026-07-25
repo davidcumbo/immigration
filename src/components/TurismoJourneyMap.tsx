@@ -1731,7 +1731,7 @@ export function TurismoJourneyMap({
                                 <div
                                   key={targetId}
                                   onClick={() => setSelectedStep(target)}
-                                  className="text-[9px] font-semibold bg-accent/10 border border-accent/20 hover:border-accent/60 text-white px-2.5 py-1.5 rounded-sm flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  className="text-[9px] font-semibold bg-accent/10 border border-accent/20 hover:border-accent/60 text-accent px-2.5 py-1.5 rounded-sm flex items-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                   <span>{target.title}</span>
                                   <ChevronRight size={10} className="text-accent" />

@@ -840,7 +840,7 @@ export function MessagesPage() {
                   ) : (
                     <>
                       <div className="py-16 flex flex-col items-center justify-center text-center max-w-sm mx-auto">
-                         <div className="w-20 h-20 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-white mb-6">
+                         <div className="w-20 h-20 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-accent mb-6">
                             <Avatar src={selectedConv.avatar} className="w-full h-full rounded-sm object-cover" />
                          </div>
                          <h3 className="text-sm font-semibold text-foreground mb-2">{selectedConv.name}</h3>

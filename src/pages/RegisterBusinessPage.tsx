@@ -260,7 +260,7 @@ export function RegisterBusinessPage() {
                 onClick={() => step > 1 && setStep(1)}
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
                   step > 1 
-                    ? 'bg-accent border-accent text-white cursor-pointer' 
+                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 1 
                       ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
                       : 'bg-black border-border text-muted-foreground'
@@ -281,7 +281,7 @@ export function RegisterBusinessPage() {
                 disabled={step < 2}
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
                   step > 2 
-                    ? 'bg-accent border-accent text-white cursor-pointer' 
+                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 2 
                       ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
                       : 'bg-black border-border text-muted-foreground'
@@ -302,7 +302,7 @@ export function RegisterBusinessPage() {
                 disabled={step < 3}
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
                   step > 3 
-                    ? 'bg-accent border-accent text-white cursor-pointer' 
+                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 3 
                       ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
                       : 'bg-black border-border text-muted-foreground'
@@ -381,7 +381,7 @@ export function RegisterBusinessPage() {
                           {formData.categories.map(catKey => (
                             <span 
                               key={catKey}
-                              className="px-2.5 py-1 bg-accent/10 text-white border border-accent/20 rounded-sm text-[9px] font-semibold flex items-center gap-1.5"
+                              className="px-2.5 py-1 bg-accent/10 text-accent border border-accent/20 rounded-sm text-[9px] font-semibold flex items-center gap-1.5"
                             >
                               {t(catKey)}
                               <X 
@@ -415,7 +415,7 @@ export function RegisterBusinessPage() {
                                     onClick={() => toggleCategory(catKey)}
                                     className={`px-3 py-2.5 rounded-sm text-left transition-all border ${
                                       isSelected 
-                                        ? 'bg-accent/10 border-accent/30 text-white font-bold' 
+                                        ? 'bg-accent/10 border-accent/30 text-accent font-bold' 
                                         : 'bg-black border-border text-slate-400 hover:border-white/20'
                                     }`}
                                   >
@@ -448,7 +448,7 @@ export function RegisterBusinessPage() {
                   <button 
                     onClick={nextStep}
                     disabled={!formData.business_name || formData.categories.length === 0 || !formData.bio}
-                    className="w-full py-4.5 bg-accent text-white font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
+                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -543,7 +543,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={!formData.continent_id || !formData.country_id}
-                      className="flex-[2] py-4 bg-accent text-white font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -618,7 +618,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-white font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -656,7 +656,7 @@ export function RegisterBusinessPage() {
                             {formData.categories.map(catKey => (
                               <span 
                                 key={catKey}
-                                className="px-2 py-0.5 bg-accent/10 text-white border border-accent/20 rounded-sm text-[9px] font-semibold"
+                                className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded-sm text-[9px] font-semibold"
                               >
                                 {t(catKey)}
                               </span>
@@ -744,7 +744,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-white font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
                     >
                       {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                       {t('completeRegistration')}

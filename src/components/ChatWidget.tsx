@@ -219,7 +219,7 @@ export function ChatWidget() {
                     </div>
                     <div
                       className={`p-3 rounded-sm border text-xs leading-relaxed ${
-                        isUser ? 'bg-accent/10 border-accent/20 text-white' : 'bg-surface border-border text-muted-foreground'
+                        isUser ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface border-border text-muted-foreground'
                       }`}
                     >
                       <div className="prose dark:prose-invert max-w-none text-xs leading-relaxed">

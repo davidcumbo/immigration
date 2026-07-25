@@ -529,7 +529,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                 </button>
                               )}
                               {item.contact && (
-                                <div className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-white bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
+                                <div className="flex-1 flex items-center justify-center gap-2 text-[10px] font-semibold text-accent bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
                                   <MessageSquare size={14} /> {t('contact')}
                                 </div>
                               )}

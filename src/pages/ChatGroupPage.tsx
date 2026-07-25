@@ -2869,7 +2869,7 @@ export function ChatGroupPage() {
                             }
                           }}
                         >
-                          <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-white font-bold text-xs flex-shrink-0 overflow-hidden group-hover/member:border-accent transition-colors">
+                          <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent font-bold text-xs flex-shrink-0 overflow-hidden group-hover/member:border-accent transition-colors">
                             {profile.avatar_url ? (
                               <img src={profile.avatar_url} alt={memberName} className="w-full h-full object-cover" />
                             ) : (

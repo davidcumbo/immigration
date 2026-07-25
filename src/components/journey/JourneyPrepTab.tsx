@@ -482,7 +482,7 @@ REGRAS CRUCIAIS:
                       setMessages([]);
                       addToast('Simulação reiniciada com sucesso! Pode iniciar uma nova.', 'info');
                     }}
-                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-white hover:bg-accent rounded-sm text-[10px] font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
+                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-accent-foreground hover:bg-accent rounded-sm text-[10px] font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                     title="Reiniciar a Simulação"
                   >
                     <RotateCcw size={14} />
@@ -664,7 +664,7 @@ REGRAS CRUCIAIS:
                     <div
                       className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
                         isUser
-                          ? 'bg-accent/10 border-accent/20 text-white'
+                          ? 'bg-accent/10 border-accent/20 text-accent'
                           : 'bg-surface border-border text-muted-foreground'
                       }`}
                     >

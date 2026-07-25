@@ -254,7 +254,7 @@ export function ScholarshipsPage() {
                     <div className="pt-8 border-t border-border flex gap-4">
                       <button 
                         onClick={() => setSelectedScholarship(null)}
-                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-white font-semibold text-[10px] py-6 rounded-sm transition-all active:scale-95 shadow-sm"
+                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-accent font-semibold text-[10px] py-6 rounded-sm transition-all active:scale-95 shadow-sm"
                       >
                         {t('close')}
                       </button>
