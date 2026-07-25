@@ -574,7 +574,7 @@ export function AuthPage() {
           <div className="absolute w-96 h-96 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
 
           {/* Giant Airplane Logo Badge */}
-          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(76,141,196,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
+          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(29,155,240,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
             <img 
               src={logoImg} 
               alt="Airplane Logo" 

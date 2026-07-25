@@ -37,9 +37,9 @@
   --theme-foreground: #E7E8EC;
   --theme-muted-foreground: #9A9CA3;
 
-  --theme-accent: #4C8DC4;
-  --theme-accent-hover: #3E76A6;
-  --theme-accent-foreground: #FFFFFF;
+  --theme-accent: #1d9bf0;
+  --theme-accent-hover: #1a8cd8;
+  --theme-accent-foreground: #000000;
 
   --theme-success: #10b981;
   --theme-danger: #ef4444;
