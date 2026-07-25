@@ -18,6 +18,12 @@ const queryClient = new QueryClient({
 // Set the theme attribute before the first paint to avoid a flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
 
+// English is the principal language — ensure it's set before render
+const storedLanguage = localStorage.getItem('language');
+if (!storedLanguage || !['en', 'pt', 'fr'].includes(storedLanguage)) {
+  localStorage.setItem('language', 'en');
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

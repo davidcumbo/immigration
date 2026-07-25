@@ -664,15 +664,18 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | null>(null);
 
 export const LanguageProvider = ({ children }: { children: React.ReactNode }) => {
+  // English (en) is the principal language of the platform
   const [language, setLanguage] = useState<Language>(() => {
-    return (localStorage.getItem('language') as Language) || 'en';
+    const stored = localStorage.getItem('language') as Language | null;
+    // Always default to English if no preference is set
+    return stored && ['en', 'pt', 'fr'].includes(stored) ? stored : 'en';
   });
 
   useEffect(() => {
     localStorage.setItem('language', language);
   }, [language]);
 
-  // Load language preference from database when user logs in
+  // Load language preference from database when user logs in (default to English)
   useEffect(() => {
     const loadUserLanguagePreference = async () => {
       try {
@@ -684,8 +687,12 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
             .eq('id', user.id)
             .single();
 
-          if (profile?.preferred_language) {
-            setLanguage(profile.preferred_language as Language);
+          // Always use English unless user has explicitly selected another language
+          const prefLang = profile?.preferred_language || 'en';
+          if (['en', 'pt', 'fr'].includes(prefLang)) {
+            setLanguage(prefLang as Language);
+          } else {
+            setLanguage('en'); // Fallback to English for any invalid values
           }
         }
       } catch (err) {
@@ -713,8 +720,10 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     }
   };
 
+  // Translation function: always falls back to English if translation missing
   const t = (key: string) => {
     if (!translations[key]) return key;
+    // Ensure we always have an English version as fallback (principal language)
     return translations[key][language] || translations[key]['en'] || key;
   };
 
