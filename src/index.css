@@ -66,11 +66,73 @@
 
 @layer base {
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans text-base;
   }
 
-  h1, h2, h3 {
-    @apply font-serif;
+  /* Heading hierarchy: serif, bold, with decreasing sizes */
+  h1 {
+    @apply font-serif font-bold text-3xl leading-tight mb-4;
+  }
+  h2 {
+    @apply font-serif font-bold text-2xl leading-snug mb-3;
+  }
+  h3 {
+    @apply font-serif font-semibold text-xl leading-snug mb-2;
+  }
+  h4 {
+    @apply font-serif font-semibold text-lg leading-snug mb-2;
+  }
+  h5 {
+    @apply font-sans font-semibold text-base leading-snug mb-2;
+  }
+  h6 {
+    @apply font-sans font-semibold text-sm leading-snug mb-2;
+  }
+
+  /* Paragraph: regular weight, readable spacing */
+  p {
+    @apply text-base leading-relaxed mb-3;
+  }
+
+  /* Strong/bold text */
+  strong, b {
+    @apply font-semibold;
+  }
+
+  /* Links */
+  a {
+    @apply text-accent hover:underline;
+  }
+
+  /* Small text & labels */
+  small, .text-xs {
+    @apply text-xs leading-normal;
+  }
+
+  /* Form elements */
+  label {
+    @apply font-semibold text-sm mb-1 inline-block;
+  }
+  input, textarea, select {
+    @apply text-base;
+  }
+
+  /* List items */
+  li {
+    @apply text-base leading-relaxed;
+  }
+
+  /* Blockquote */
+  blockquote {
+    @apply border-l-4 border-accent pl-4 italic text-base mb-3;
+  }
+
+  /* Code & pre */
+  code {
+    @apply font-mono text-sm;
+  }
+  pre {
+    @apply font-mono text-sm;
   }
 }
 
