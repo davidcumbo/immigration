@@ -16,7 +16,7 @@ const markdownComponents = {
   li: ({ node, ...props }: any) => <li className="mb-1" {...props} />,
 };
 
-function useWidgetText(language: 'en' | 'pt' | 'fr') {
+function useWidgetText(language: 'en' | 'pt' | 'fr' | 'es') {
   if (language === 'en') {
     return {
       title: 'Immigration Assistant',
@@ -43,6 +43,20 @@ function useWidgetText(language: 'en' | 'pt' | 'fr') {
       noResponse: "Pas de réponse valide de l'assistant.",
       close: 'Fermer',
       open: "Ouvrir l'assistant",
+    };
+  }
+  if (language === 'es') {
+    return {
+      title: 'Asistente Immigration',
+      subtitle: 'Pregunta sobre visados, la plataforma o tu viaje',
+      disclaimer: 'Este asistente de IA proporciona información general, no asesoría legal. Consulta a un abogado de inmigración calificado para orientación específica.',
+      placeholder: 'Escribe tu mensaje…',
+      empty: '¡Hola! Soy el asistente de Immigration. ¿Cómo puedo ayudarte hoy?',
+      typing: 'Escribiendo…',
+      reset: 'Reiniciar conversación',
+      noResponse: 'No hay una respuesta válida del asistente.',
+      close: 'Cerrar',
+      open: 'Abrir asistente',
     };
   }
   return {

@@ -171,7 +171,7 @@ export function SettingsPage() {
 
       if (error) throw error;
       
-      if (editForm.language && (editForm.language === 'en' || editForm.language === 'pt' || editForm.language === 'fr')) {
+      if (editForm.language && ['en', 'pt', 'fr', 'es'].includes(editForm.language)) {
         setLanguage(editForm.language as any);
       }
 
@@ -420,11 +420,12 @@ export function SettingsPage() {
                         <Globe size={18} className="text-muted-foreground" />
                         {t('language')}
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         {[
                           { id: 'en', label: 'English', flag: '🇬🇧' },
                           { id: 'pt', label: 'Português', flag: '🇵🇹' },
-                          { id: 'fr', label: 'Français', flag: '🇫🇷' }
+                          { id: 'fr', label: 'Français', flag: '🇫🇷' },
+                          { id: 'es', label: 'Español', flag: '🇪🇸' }
                         ].map((lang) => (
                           <button
                             key={lang.id}
