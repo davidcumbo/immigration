@@ -45,7 +45,7 @@ export function EmigrationProcessPage() {
   ];
 
   return (
-    <div className="p-6 md:p-10 pb-20 bg-background min-h-screen text-white">
+    <div className="p-6 md:p-10 pb-20 bg-background min-h-screen text-foreground">
       {/* Header - Styled like CommunityPage */}
       <div className="max-w-7xl mx-auto mb-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-border">
@@ -54,7 +54,7 @@ export function EmigrationProcessPage() {
               <Plane size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('emigrationProcess')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -83,7 +83,7 @@ export function EmigrationProcessPage() {
                 <div className={cn(
                   "w-16 h-16 rounded-md flex items-center justify-center shrink-0 z-10",
                   step.status === 'completed' ? "bg-white text-black" : 
-                  step.status === 'current' ? "bg-white/20 text-white" : "bg-white/5 text-muted-foreground"
+                  step.status === 'current' ? "bg-white/20 text-foreground" : "bg-white/5 text-muted-foreground"
                 )}>
                   <step.icon size={28} />
                 </div>
@@ -95,11 +95,11 @@ export function EmigrationProcessPage() {
                 )}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <span className="text-[10px] font-bold text-white">{t('step')} {step.id}</span>
-                      {step.status === 'completed' && <CheckCircle size={16} className="text-white" />}
+                      <span className="text-[10px] font-bold text-foreground">{t('step')} {step.id}</span>
+                      {step.status === 'completed' && <CheckCircle size={16} className="text-foreground" />}
                     </div>
                     {step.status === 'current' && (
-                      <span className="px-3 py-1 bg-white/10 text-white rounded-md text-[10px] font-bold border border-white/20 animate-pulse">
+                      <span className="px-3 py-1 bg-white/10 text-foreground rounded-md text-[10px] font-bold border border-white/20 animate-pulse">
                         {t('inProgress')}
                       </span>
                     )}

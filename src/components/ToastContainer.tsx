@@ -48,10 +48,10 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
       )}
     >
       <div className="flex-shrink-0">{icons[toast.type]}</div>
-      <p className="text-sm font-medium text-white flex-grow">{toast.message}</p>
+      <p className="text-sm font-medium text-foreground flex-grow">{toast.message}</p>
       <button 
         onClick={onRemove}
-        className="flex-shrink-0 p-1 hover:bg-foreground/10 rounded-full transition-colors text-white/50 hover:text-foreground"
+        className="flex-shrink-0 p-1 hover:bg-foreground/10 rounded-full transition-colors text-foreground/50 hover:text-foreground"
       >
         <X size={16} />
       </button>

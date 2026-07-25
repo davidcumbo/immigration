@@ -10,7 +10,7 @@ const STORAGE_KEY = 'immigration_chat_widget_messages';
 
 const markdownComponents = {
   p: ({ node, ...props }: any) => <p className="mb-2 last:mb-0" {...props} />,
-  strong: ({ node, ...props }: any) => <strong className="font-bold text-white" {...props} />,
+  strong: ({ node, ...props }: any) => <strong className="font-bold text-foreground" {...props} />,
   ul: ({ node, ...props }: any) => <ul className="list-disc pl-4 mb-2" {...props} />,
   ol: ({ node, ...props }: any) => <ol className="list-decimal pl-4 mb-2" {...props} />,
   li: ({ node, ...props }: any) => <li className="mb-1" {...props} />,
@@ -174,7 +174,7 @@ export function ChatWidget() {
                   <Bot size={16} />
                 </div>
                 <div>
-                  <h3 className="text-xs font-semibold text-white">{t.title}</h3>
+                  <h3 className="text-xs font-semibold text-foreground">{t.title}</h3>
                   <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">{t.subtitle}</p>
                 </div>
               </div>
@@ -259,7 +259,7 @@ export function ChatWidget() {
                 }}
                 disabled={isSending}
                 placeholder={t.placeholder}
-                className="flex-1 bg-surface border border-border rounded-sm py-2.5 px-3 text-xs text-white placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50"
+                className="flex-1 bg-surface border border-border rounded-sm py-2.5 px-3 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50"
               />
               <button
                 onClick={handleSend}

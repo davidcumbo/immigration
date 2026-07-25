@@ -101,7 +101,7 @@ export function EducationPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background pb-20 text-white">
+    <div className="min-h-screen bg-background pb-20 text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
@@ -110,7 +110,7 @@ export function EducationPage() {
               <GraduationCap size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('eduInstitutions')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -132,7 +132,7 @@ export function EducationPage() {
             <select 
               value={selectedCountry} 
               onChange={(e) => setSelectedCountry(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allCountries') || 'Todos os Países'}</option>
               {countries.map(country => (
@@ -144,7 +144,7 @@ export function EducationPage() {
             <select 
               value={selectedPriceLevel} 
               onChange={(e) => setSelectedPriceLevel(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
               <option value="€">€ (Económico)</option>
@@ -161,7 +161,7 @@ export function EducationPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t('searchInstitutions') || 'Pesquisar instituições...'}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
             />
             {searchTerm && (
               <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -186,7 +186,7 @@ export function EducationPage() {
                   : "bg-surface border-border text-muted-foreground hover:bg-surface-2"
               )}
             >
-              <cat.icon size={14} className={cn(selectedCategory === cat.id ? "text-white" : "text-accent")} />
+              <cat.icon size={14} className={cn(selectedCategory === cat.id ? "text-foreground" : "text-accent")} />
               {cat.label}
             </button>
           ))}
@@ -203,7 +203,7 @@ export function EducationPage() {
         ) : filteredInstitutions.length === 0 ? (
           <div className="py-24 text-center bg-surface rounded-sm border border-dashed border-border">
             <GraduationCap className="mx-auto text-muted-foreground mb-6 opacity-40" size={64} />
-            <h3 className="text-xl font-semibold text-white mb-2">{t('noInstitutionFound')}</h3>
+            <h3 className="text-xl font-semibold text-foreground mb-2">{t('noInstitutionFound')}</h3>
             <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryChangingFilters')}</p>
           </div>
         ) : (
@@ -230,7 +230,7 @@ export function EducationPage() {
                     <MapPin size={14} />
                     <span>{inst.city}, {inst.country}</span>
                   </div>
-                  <h3 className="text-[14px] font-semibold mb-4 line-clamp-1 group-hover:text-accent transition-colors text-white">
+                  <h3 className="text-[14px] font-semibold mb-4 line-clamp-1 group-hover:text-accent transition-colors text-foreground">
                     {inst.name}
                   </h3>
                   <p className="text-muted-foreground text-xs font-semibold line-clamp-4 mb-6 leading-relaxed opacity-85">
@@ -240,7 +240,7 @@ export function EducationPage() {
                   <div className="mt-auto space-y-2">
                     <button 
                       onClick={() => setSelectedInstitution(inst)}
-                      className="w-full py-4 bg-surface-2 border border-border hover:bg-border text-white font-semibold text-[10px] rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
+                      className="w-full py-4 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-[10px] rounded-sm transition-all flex items-center justify-center gap-2 focus:outline-none"
                     >
                       {t('viewDetails')}
                       <ArrowRight size={14} />
@@ -312,7 +312,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                {currentCategory && <currentCategory.icon size={24} className="text-accent" />}
             </div>
             <div>
-              <h2 className="text-[16px] font-semibold text-white">
+              <h2 className="text-[16px] font-semibold text-foreground">
                 {institution.name}
               </h2>
               <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold mt-1">
@@ -368,7 +368,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                   {institution.admission_requirements?.map((req, idx) => (
                     <div key={idx} className="flex items-center gap-3 p-4 rounded-sm bg-surface-2 border border-border">
                       <div className="w-1.5 h-1.5 rounded-full bg-accent" />
-                      <span className="text-[9px] font-semibold text-white/90">{req}</span>
+                      <span className="text-[9px] font-semibold text-foreground/90">{req}</span>
                     </div>
                   ))}
                 </div>
@@ -414,7 +414,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                       </div>
                       <div className="flex flex-col">
                         <span className="text-[8px] text-muted-foreground font-semibold">Email</span>
-                        <span className="text-[10px] font-bold text-white break-all">{institution.contact_email}</span>
+                        <span className="text-[10px] font-bold text-foreground break-all">{institution.contact_email}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
@@ -423,7 +423,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                       </div>
                       <div className="flex flex-col">
                         <span className="text-[8px] text-muted-foreground font-semibold">{t('phone')}</span>
-                        <span className="text-[10px] font-bold text-white">{institution.phone}</span>
+                        <span className="text-[10px] font-bold text-foreground">{institution.phone}</span>
                       </div>
                     </div>
                   </div>
@@ -433,7 +433,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                   <h5 className="text-[9px] font-semibold text-accent mb-3">{t('nextDates')}</h5>
                   <div className="p-3 bg-surface rounded-sm border border-border flex items-center gap-3">
                     <Calendar size={16} className="text-accent" />
-                    <span className="text-[10px] text-white font-semibold">{institution.application_dates}</span>
+                    <span className="text-[10px] text-foreground font-semibold">{institution.application_dates}</span>
                   </div>
                 </div>
 
@@ -454,7 +454,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                 </p>
                 <button 
                     onClick={onClose}
-                    className="w-full mt-4 py-4 bg-surface hover:bg-surface-2 text-white text-[10px] font-semibold rounded-sm transition-all border border-border focus:outline-none"
+                    className="w-full mt-4 py-4 bg-surface hover:bg-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all border border-border focus:outline-none"
                 >
                     {t('closeDetails')}
                 </button>

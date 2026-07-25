@@ -677,14 +677,14 @@ export function MessagesPage() {
       )}>
         <div className="p-4 border-b border-border bg-surface shrink-0">
           <div className="flex items-center justify-between mb-4">
-             <h1 className="text-sm font-semibold text-white">{t('messages')}</h1>
+             <h1 className="text-sm font-semibold text-foreground">{t('messages')}</h1>
           </div>
           <div className="relative group">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
             <input 
               type="text" 
               placeholder={t('search')}
-              className="w-full pl-10 pr-4 py-3 bg-surface border border-border rounded-sm text-xs focus:outline-none focus:border-accent/50 transition-all text-white placeholder-muted-foreground/60 font-semibold"
+              className="w-full pl-10 pr-4 py-3 bg-surface border border-border rounded-sm text-xs focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
             />
           </div>
         </div>
@@ -717,7 +717,7 @@ export function MessagesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <div className={cn(
-                      "text-[11px] font-semibold text-white truncate",
+                      "text-[11px] font-semibold text-foreground truncate",
                       conv.unreadCount && "text-accent"
                     )}>
                       {conv.name}
@@ -731,7 +731,7 @@ export function MessagesPage() {
                   <div className="flex items-center justify-between gap-2 mt-1">
                     <p className={cn(
                       "text-[10px] font-semibold text-muted-foreground truncate opacity-90",
-                      conv.unreadCount && "text-white font-semibold"
+                      conv.unreadCount && "text-foreground font-semibold"
                     )}>
                       {conv.lastMessage || 'Nenhuma mensagem'}
                     </p>
@@ -795,7 +795,7 @@ export function MessagesPage() {
                     }}
                   >
                     <h2 className={cn(
-                      "text-sm font-semibold text-white leading-tight truncate",
+                      "text-sm font-semibold text-foreground leading-tight truncate",
                       selectedConv.businessId && "hover:text-accent transition-colors"
                     )}>
                       {selectedConv.name}
@@ -843,7 +843,7 @@ export function MessagesPage() {
                          <div className="w-20 h-20 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-white mb-6">
                             <Avatar src={selectedConv.avatar} className="w-full h-full rounded-sm object-cover" />
                          </div>
-                         <h3 className="text-sm font-semibold text-white mb-2">{selectedConv.name}</h3>
+                         <h3 className="text-sm font-semibold text-foreground mb-2">{selectedConv.name}</h3>
                          <p className="text-[10px] text-muted-foreground font-semibold opacity-85 leading-relaxed">
                            Este é o início da vossa conversa segura no EDX Immigration. Sê sempre cordial e respeitoso.
                          </p>
@@ -897,7 +897,7 @@ export function MessagesPage() {
                                               .maybeSingle();
                                             if (data) navigate(`/specialists/${data.id}`);
                                           }}
-                                          className="text-white hover:text-accent font-semibold underline transition-colors"
+                                          className="text-foreground hover:text-accent font-semibold underline transition-colors"
                                         >
                                           {part}
                                         </button>
@@ -954,7 +954,7 @@ export function MessagesPage() {
                       <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
                         <div className="flex items-center gap-2">
                           <Calendar size={15} className="text-accent" />
-                          <h4 className="text-xs font-semibold text-white">Serviços Reservados</h4>
+                          <h4 className="text-xs font-semibold text-foreground">Serviços Reservados</h4>
                         </div>
                         <button 
                           onClick={() => setShowServices(false)} 
@@ -988,7 +988,7 @@ export function MessagesPage() {
                                 </span>
                                 <span className="text-[9px] font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
                               </div>
-                              <h5 className="font-semibold text-white text-xs flex items-center justify-between gap-2">
+                              <h5 className="font-semibold text-foreground text-xs flex items-center justify-between gap-2">
                                 <span className="truncate">{booking.service?.title || 'Serviço Personalizado'}</span>
                                 {booking.service?.price && (
                                   <span className="text-accent font-semibold text-[9px] ml-1 shrink-0">
@@ -1057,7 +1057,7 @@ export function MessagesPage() {
                           handleSendMessage();
                         }
                       }}
-                      className="flex-1 bg-transparent border-none text-white text-[13px] leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
+                      className="flex-1 bg-transparent border-none text-foreground text-[13px] leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
                       rows={1}
                       placeholder="Escreva uma mensagem..."
                     />
@@ -1078,7 +1078,7 @@ export function MessagesPage() {
                <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
                   <MessageSquare size={24} className="text-accent" />
                </div>
-               <h3 className="text-sm font-semibold text-white mb-2">{t('welcomeMessages')}</h3>
+               <h3 className="text-sm font-semibold text-foreground mb-2">{t('welcomeMessages')}</h3>
                <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
                  Seleciona uma conversa na esquerda para começares a interagir com a nossa equipa ou especialistas.
                </p>

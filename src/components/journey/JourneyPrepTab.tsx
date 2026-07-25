@@ -41,7 +41,7 @@ const parseMessageContent = (content: string) => {
 };
 
 const markdownComponents = {
-  strong: ({ node, ...props }: any) => <strong className="font-extrabold text-white" {...props} />,
+  strong: ({ node, ...props }: any) => <strong className="font-extrabold text-foreground" {...props} />,
   p: ({ node, ...props }: any) => <p className="mb-2 last:mb-0" {...props} />,
   ul: ({ node, ...props }: any) => <ul className="list-disc pl-4 mb-2" {...props} />,
   ol: ({ node, ...props }: any) => <ol className="list-decimal pl-4 mb-2" {...props} />,
@@ -396,7 +396,7 @@ REGRAS CRUCIAIS:
             <div className="w-20 h-20 rounded-sm bg-background border border-border flex items-center justify-center mx-auto mb-8 shadow-lg group-hover:scale-105 transition-transform duration-500">
               <Mic size={32} className="text-accent" />
             </div>
-            <h2 className="text-xl font-semibold mb-4 text-white">
+            <h2 className="text-xl font-semibold mb-4 text-foreground">
               {t('interviewPrep')}
               <button onClick={() => setActiveGuide('prep')} className="inline-block ml-4 text-muted-foreground hover:text-accent transition-colors">
                 <AlertCircle size={18} />
@@ -448,7 +448,7 @@ REGRAS CRUCIAIS:
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-semibold text-white">Panfilo.ai Guide</h3>
+                    <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Guide</h3>
                     <div className="text-muted-foreground group-hover:text-foreground transition-colors">
                       {isGuideExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     </div>
@@ -520,7 +520,7 @@ REGRAS CRUCIAIS:
                   <Mic size={16} className="text-accent" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-semibold text-white flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
                     Simulação ao Vivo com Panfilo
                     <span className="px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/20 text-[7px] text-accent font-bold">BETA</span>
                   </h3>
@@ -724,7 +724,7 @@ REGRAS CRUCIAIS:
                     ? 'Escreva a sua resposta à pergunta do agente...'
                     : 'Escreva a sua pergunta ou dúvida sobre o processo...'
                 }
-                className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-white placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
+                className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
               />
               <button
                 onClick={handleSendMessage}

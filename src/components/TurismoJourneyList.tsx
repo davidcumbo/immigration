@@ -529,7 +529,7 @@ export function TurismoJourneyList({
   };
 
   return (
-    <div className="text-white min-h-screen">
+    <div className="text-foreground min-h-screen">
       {/* 1. EDITOR VIEW */}
       {isEditing && (
         <TurismoJourneyEditor
@@ -613,7 +613,7 @@ export function TurismoJourneyList({
                       setShareJourneySteps(activeSteps);
                       setShowJourneyShare(true);
                     }}
-                    className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
                   >
                     <Share2 size={11} className="text-accent" />
                     <span>Partilhar</span>
@@ -623,7 +623,7 @@ export function TurismoJourneyList({
                   {currentUserId === activeJourney.user_id && (
                     <button
                       onClick={() => handleEditJourney(activeJourney)}
-                      className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                      className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
                     >
                       <Edit3 size={11} className="text-accent" />
                       <span>Editar</span>
@@ -652,7 +652,7 @@ export function TurismoJourneyList({
                   {activeSteps.map((step, idx) => (
                     <div key={step.id} className="relative group text-left">
                       {/* Timeline Dot Marker */}
-                      <div className="absolute -left-6 md:-left-10 top-0.5 w-6 h-6 rounded-full bg-background border-2 border-accent flex items-center justify-center text-[9px] font-semibold text-white shadow-md z-10">
+                      <div className="absolute -left-6 md:-left-10 top-0.5 w-6 h-6 rounded-full bg-background border-2 border-accent flex items-center justify-center text-[9px] font-semibold text-foreground shadow-md z-10">
                         {idx + 1}
                       </div>
 
@@ -663,7 +663,7 @@ export function TurismoJourneyList({
                             <span className="text-[8px] font-semibold text-accent">
                               Etapa {String(idx + 1).padStart(2, '0')}
                             </span>
-                            <h4 className="text-sm font-semibold tracking-tight text-white leading-tight">
+                            <h4 className="text-sm font-semibold tracking-tight text-foreground leading-tight">
                               {step.title}
                             </h4>
                           </div>
@@ -718,7 +718,7 @@ export function TurismoJourneyList({
                                 <span className="flex items-center gap-1">Prazo / Data: {step.step_date}</span>
                               )}
                               {step.location && (
-                                <span className="flex items-center gap-1 text-white">Localização: {step.location}</span>
+                                <span className="flex items-center gap-1 text-foreground">Localização: {step.location}</span>
                               )}
                             </div>
 
@@ -761,7 +761,7 @@ export function TurismoJourneyList({
                                                 className={`flex items-start gap-3 p-2.5 rounded-sm transition-all relative group/subitem cursor-pointer hover:bg-white/[0.02] ${
                                                   isDone
                                                     ? 'text-zinc-400'
-                                                    : 'text-white'
+                                                    : 'text-foreground'
                                                 }`}
                                               >
                                                 {/* Toggle Circle */}
@@ -787,7 +787,7 @@ export function TurismoJourneyList({
                                                     }`}>
                                                       Sub {subNumStr}
                                                     </span>
-                                                    <span className={`text-xs font-bold tracking-tight ${isDone ? 'text-zinc-500 line-through' : 'text-white'}`}>
+                                                    <span className={`text-xs font-bold tracking-tight ${isDone ? 'text-zinc-500 line-through' : 'text-foreground'}`}>
                                                       {sub.title}
                                                     </span>
                                                   </div>
@@ -839,7 +839,7 @@ export function TurismoJourneyList({
                                                 placeholder="Ex: Reservar passagens internas"
                                                 value={newSubTitle}
                                                 onChange={(e) => setNewSubTitle(e.target.value)}
-                                                className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/50"
+                                                className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-violet-500/50"
                                               />
                                             </div>
                                             <div className="grid grid-cols-2 gap-2">
@@ -850,7 +850,7 @@ export function TurismoJourneyList({
                                                   placeholder="Ex: Dia 2"
                                                   value={newSubDate}
                                                   onChange={(e) => setNewSubDate(e.target.value)}
-                                                  className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/50"
+                                                  className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-violet-500/50"
                                                 />
                                               </div>
                                               <div className="space-y-1">
@@ -860,7 +860,7 @@ export function TurismoJourneyList({
                                                   placeholder="Ex: Luanda"
                                                   value={newSubLocation}
                                                   onChange={(e) => setNewSubLocation(e.target.value)}
-                                                  className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/50"
+                                                  className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-violet-500/50"
                                                 />
                                               </div>
                                             </div>
@@ -873,14 +873,14 @@ export function TurismoJourneyList({
                                               placeholder="Detalhes relevantes, links importantes ou notas adicionais..."
                                               value={newSubDesc}
                                               onChange={(e) => setNewSubDesc(e.target.value)}
-                                              className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500/50 resize-none"
+                                              className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-violet-500/50 resize-none"
                                             />
                                           </div>
 
                                           <button
                                             type="button"
                                             onClick={() => handleAddSubStepInList(step.id)}
-                                            className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-[9px] rounded-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                            className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-foreground font-semibold text-[9px] rounded-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                           >
                                             <Check size={12} />
                                             <span>Salvar Sub-etapa</span>
@@ -959,7 +959,7 @@ export function TurismoJourneyList({
               <div className="w-14 h-14 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
                 <Compass size={24} />
               </div>
-              <h4 className="text-sm font-semibold text-white mb-1">
+              <h4 className="text-sm font-semibold text-foreground mb-1">
                 Nenhuma Jornada Criada
               </h4>
               <p className="text-[10px] text-muted-foreground font-semibold leading-relaxed px-6">
@@ -1020,7 +1020,7 @@ export function TurismoJourneyList({
                           <span className="truncate max-w-[120px]">{journey.user_name || 'Usuário'}</span>
                         </div>
 
-                        <h3 className="text-sm font-semibold text-white tracking-tight line-clamp-2 leading-snug group-hover:text-accent transition-colors">
+                        <h3 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 leading-snug group-hover:text-accent transition-colors">
                           {journey.title}
                         </h3>
                         
@@ -1139,7 +1139,7 @@ export function TurismoJourneyList({
                 <span className="text-[8px] font-semibold text-violet-400">
                   Título da Sub-etapa
                 </span>
-                <h3 className="text-sm font-semibold text-white tracking-tight leading-snug">
+                <h3 className="text-sm font-semibold text-foreground tracking-tight leading-snug">
                   {selectedSubStepDetail.sub.title}
                 </h3>
                 
@@ -1180,7 +1180,7 @@ export function TurismoJourneyList({
                   <span className="text-[8px] font-semibold text-zinc-500 block">
                     📅 Prazo / Data
                   </span>
-                  <p className="text-xs font-bold text-white">
+                  <p className="text-xs font-bold text-foreground">
                     {selectedSubStepDetail.sub.step_date || 'Sem Data'}
                   </p>
                 </div>
@@ -1188,7 +1188,7 @@ export function TurismoJourneyList({
                   <span className="text-[8px] font-semibold text-zinc-500 block">
                     📍 Localização
                   </span>
-                  <p className="text-xs font-bold text-white">
+                  <p className="text-xs font-bold text-foreground">
                     {selectedSubStepDetail.sub.location || 'Sem Localização'}
                   </p>
                 </div>
@@ -1198,7 +1198,7 @@ export function TurismoJourneyList({
               <div className="pt-2">
                 <button
                   onClick={() => setSelectedSubStepDetail(null)}
-                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-white text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
+                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
                 >
                   Fechar Detalhes
                 </button>

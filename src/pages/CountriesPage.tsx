@@ -251,10 +251,10 @@ export function CountriesPage() {
   };
 
   const STATS = [
-    { label: t('availableCountries'), value: '43', color: 'text-white' },
-    { label: t('continents'), value: '5', color: 'text-white' },
-    { label: t('visaTypes'), value: '120+', color: 'text-white' },
-    { label: t('successRate'), value: '85%', color: 'text-white' },
+    { label: t('availableCountries'), value: '43', color: 'text-foreground' },
+    { label: t('continents'), value: '5', color: 'text-foreground' },
+    { label: t('visaTypes'), value: '120+', color: 'text-foreground' },
+    { label: t('successRate'), value: '85%', color: 'text-foreground' },
   ];
 
   // Countries data imported from external file
@@ -276,7 +276,7 @@ export function CountriesPage() {
   const costs = ['Baixo', 'Médio', 'Alto', 'Extremo'];
 
   return (
-    <div className="min-h-screen bg-background text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
@@ -285,7 +285,7 @@ export function CountriesPage() {
               <Globe size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('destinationCountries')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -322,7 +322,7 @@ export function CountriesPage() {
             <select 
               value={selectedContinent} 
               onChange={(e) => setSelectedContinent(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allContinents') || 'Todos os Continentes'}</option>
               {continents.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
@@ -332,7 +332,7 @@ export function CountriesPage() {
             <select 
               value={selectedCost} 
               onChange={(e) => setSelectedCost(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
               {costs.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
@@ -347,7 +347,7 @@ export function CountriesPage() {
               placeholder={t('searchCountries') || 'Procurar país...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -398,12 +398,12 @@ export function CountriesPage() {
               onClick={() => setExpandedCountry(country.id)}
             >
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center text-2xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0 font-semibold text-white">
+                <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center text-2xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0 font-semibold text-foreground">
                   {country.code}
                 </div>
                 
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[13px] font-semibold text-white group-hover:text-accent transition-colors truncate">
+                  <h3 className="text-[13px] font-semibold text-foreground group-hover:text-accent transition-colors truncate">
                     {translateCountryName(country.name)}
                   </h3>
                   <p className="text-[10px] font-semibold text-muted-foreground truncate">{country.capital}</p>
@@ -461,11 +461,11 @@ export function CountriesPage() {
                 </button>
 
                 <div className="p-6 border-b border-border flex items-center gap-6 bg-surface shrink-0">
-                  <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-2xl font-semibold text-white shadow-md select-none">
+                  <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-2xl font-semibold text-foreground shadow-md select-none">
                     {country.code}
                   </div>
                   <div>
-                    <h2 className="text-sm font-semibold text-white leading-none">
+                    <h2 className="text-sm font-semibold text-foreground leading-none">
                       {translateCountryName(country.name)}
                     </h2>
                     <div className="flex items-center gap-3 mt-2.5">
@@ -489,11 +489,11 @@ export function CountriesPage() {
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
                           <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('monthlySingle')}</span>
-                          <span className="text-xs font-semibold text-white">{country.details.costOfLiving.monthlySingle}</span>
+                          <span className="text-xs font-semibold text-foreground">{country.details.costOfLiving.monthlySingle}</span>
                         </div>
                         <div className="flex flex-col mt-3">
                           <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('rentCenter')}</span>
-                          <span className="text-xs font-semibold text-white">{country.details.costOfLiving.rentCenter}</span>
+                          <span className="text-xs font-semibold text-foreground">{country.details.costOfLiving.rentCenter}</span>
                         </div>
                       </div>
                     </div>
@@ -509,11 +509,11 @@ export function CountriesPage() {
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
                           <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('averageSalary')}</span>
-                          <span className="text-xs font-semibold text-white">{country.details.jobMarket.averageSalary}</span>
+                          <span className="text-xs font-semibold text-foreground">{country.details.jobMarket.averageSalary}</span>
                         </div>
                         <div className="flex flex-col mt-3">
                           <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('requiredLanguage')}</span>
-                          <span className="text-xs font-semibold text-white truncate" title={country.details.jobMarket.requiredLanguage}>{country.details.jobMarket.requiredLanguage}</span>
+                          <span className="text-xs font-semibold text-foreground truncate" title={country.details.jobMarket.requiredLanguage}>{country.details.jobMarket.requiredLanguage}</span>
                         </div>
                       </div>
                     </div>
@@ -545,7 +545,7 @@ export function CountriesPage() {
                       <div className="space-y-4 bg-surface p-5 rounded-sm border border-border min-h-[155px] flex flex-col justify-center">
                         <div className="flex flex-col">
                           <span className="text-[9px] text-muted-foreground font-semibold mb-1">{t('ease')}</span>
-                          <span className="text-xs font-semibold text-white">{translateValue(country.details.immigrationEase.level)}</span>
+                          <span className="text-xs font-semibold text-foreground">{translateValue(country.details.immigrationEase.level)}</span>
                         </div>
                       </div>
                     </div>

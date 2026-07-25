@@ -230,7 +230,7 @@ export function SpecialistSettingsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-4 py-16">
         <header className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
@@ -242,7 +242,7 @@ export function SpecialistSettingsPage() {
               >
                 <ArrowLeft size={18} />
               </button>
-              <h1 className="text-[15px] font-semibold text-white">{t('specialistSettings') || 'Página do Especialista'}</h1>
+              <h1 className="text-[15px] font-semibold text-foreground">{t('specialistSettings') || 'Página do Especialista'}</h1>
             </div>
             <p className="text-muted-foreground text-[10px] font-semibold opacity-85">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
           </div>
@@ -295,7 +295,7 @@ export function SpecialistSettingsPage() {
             <div className="bg-surface rounded-sm border border-border overflow-hidden">
               {activeSection === 'info' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Building2 className="text-accent" size={20} />
                     {t('basicInfo')}
                   </h2>
@@ -308,11 +308,11 @@ export function SpecialistSettingsPage() {
                           <select
                             value={formData.continent_id}
                             onChange={handleContinentChange}
-                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none"
                           >
-                            <option value="" className="bg-surface text-white">{t('selectContinent')}</option>
+                            <option value="" className="bg-surface text-foreground">{t('selectContinent')}</option>
                             {continents.map(c => (
-                              <option key={c.id} value={c.id} className="bg-surface text-white">{c.name}</option>
+                              <option key={c.id} value={c.id} className="bg-surface text-foreground">{c.name}</option>
                             ))}
                           </select>
                         </div>
@@ -325,11 +325,11 @@ export function SpecialistSettingsPage() {
                             value={formData.country_id}
                             disabled={!formData.continent_id || loadingLocations}
                             onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
-                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none disabled:opacity-50"
+                            className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground/90 focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none appearance-none disabled:opacity-50"
                           >
-                            <option value="" className="bg-surface text-white">{t('selectCountry')}</option>
+                            <option value="" className="bg-surface text-foreground">{t('selectCountry')}</option>
                             {countries.map(c => (
-                              <option key={c.id} value={c.id} className="bg-surface text-white">{c.name}</option>
+                              <option key={c.id} value={c.id} className="bg-surface text-foreground">{c.name}</option>
                             ))}
                           </select>
                         </div>
@@ -341,7 +341,7 @@ export function SpecialistSettingsPage() {
                       <textarea 
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
+                        className="w-full bg-surface border border-border rounded-sm p-4 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
                         placeholder="Descreva as suas competências e experiência..."
                       />
                     </div>
@@ -351,7 +351,7 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'contact' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Smartphone className="text-accent" size={20} />
                     {t('contact')}
                   </h2>
@@ -367,7 +367,7 @@ export function SpecialistSettingsPage() {
                           type="email" 
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="email@exemplo.com"
                         />
                       </div>
@@ -383,7 +383,7 @@ export function SpecialistSettingsPage() {
                           type="tel" 
                           value={formData.phone}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="+351 9XX XXX XXX"
                         />
                       </div>
@@ -399,7 +399,7 @@ export function SpecialistSettingsPage() {
                           type="text" 
                           value={formData.address}
                           onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-white focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
+                          className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-[10px] font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
                           placeholder="Morada completa..."
                         />
                       </div>
@@ -410,7 +410,7 @@ export function SpecialistSettingsPage() {
 
               {activeSection === 'appearance' && (
                 <div className="p-8">
-                  <h2 className="text-[12px] font-semibold text-white mb-8 flex items-center gap-3 pb-4 border-b border-border">
+                  <h2 className="text-[12px] font-semibold text-foreground mb-8 flex items-center gap-3 pb-4 border-b border-border">
                     <Layout className="text-accent" size={20} />
                     {t('visualIdentity')}
                   </h2>
@@ -426,7 +426,7 @@ export function SpecialistSettingsPage() {
                           </div>
                           {isUploading.logo && (
                             <div className="absolute inset-0 bg-black/60 rounded-sm flex items-center justify-center">
-                              <Loader2 className="animate-spin text-white" size={24} />
+                              <Loader2 className="animate-spin text-foreground" size={24} />
                             </div>
                           )}
                         </div>
@@ -466,7 +466,7 @@ export function SpecialistSettingsPage() {
                           )}
                           {isUploading.cover && (
                             <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                              <Loader2 className="animate-spin text-white" size={32} />
+                              <Loader2 className="animate-spin text-foreground" size={32} />
                             </div>
                           )}
                         </div>

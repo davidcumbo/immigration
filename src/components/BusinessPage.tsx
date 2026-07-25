@@ -136,7 +136,7 @@ function PostItem({
       )}
       <div className="p-6">
         {post.title && (
-          <h3 className="text-base font-semibold text-white mb-2 tracking-tighter">
+          <h3 className="text-base font-semibold text-foreground mb-2 tracking-tighter">
             {post.title}
           </h3>
         )}
@@ -1377,11 +1377,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           className="max-w-md w-full bg-surface border border-white/10 rounded-2xl p-8 backdrop-blur-sm text-center"
         >
           <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
-          <h1 className="text-2xl font-bold text-white mb-2">{t('pageUnavailable') || 'Página Indisponível'}</h1>
+          <h1 className="text-2xl font-bold text-foreground mb-2">{t('pageUnavailable') || 'Página Indisponível'}</h1>
           <p className="text-slate-400 mb-8">{t('businessDeactivatedByAdmin') || 'Esta página foi desativada pela administração.'}</p>
           <button 
             onClick={() => navigate('/specialists')}
-            className="w-full py-3 bg-white/10 text-white font-bold rounded-xl hover:bg-foreground/20 transition-all shadow-lg active:scale-95 border border-white/10"
+            className="w-full py-3 bg-white/10 text-foreground font-bold rounded-xl hover:bg-foreground/20 transition-all shadow-lg active:scale-95 border border-white/10"
           >
             {t('backToSpecialists') || 'Voltar para Especialistas'}
           </button>
@@ -1409,7 +1409,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <LayoutDashboard size={28} />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-semibold text-white">Painel Profissional</h1>
+                <h1 className="text-2xl md:text-3xl font-semibold text-foreground">Painel Profissional</h1>
                 <div className="flex items-center gap-2 mt-2">
                   <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
                   <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{profile.name}</p>
@@ -1419,7 +1419,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <div className="flex items-center gap-3">
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="px-6 py-4 bg-surface hover:bg-surface-2 text-white rounded-sm font-semibold text-[10px] transition-all border border-border flex items-center gap-2"
+                className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-[10px] transition-all border border-border flex items-center gap-2"
               >
                 <LucideSettings size={14} /> Configurações
               </button>
@@ -1473,7 +1473,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <Calendar size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">{t('appointments')}</h3>
+                      <h3 className="text-sm font-semibold text-foreground">{t('appointments')}</h3>
                       <p className="text-[9px] text-muted-foreground font-semibold">{t('manageAppointments')}</p>
                     </div>
                   </div>
@@ -1489,7 +1489,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-semibold text-white">{booking.user?.full_name}</p>
+                              <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
                               <p className="text-[9px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
@@ -1529,7 +1529,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-[11px] font-semibold text-white">{booking.user?.full_name}</p>
+                              <p className="text-[11px] font-semibold text-foreground">{booking.user?.full_name}</p>
                               <div className="flex items-center gap-2 text-[9px] text-muted-foreground">
                                 <span>{booking.service?.title}</span>
                                 <span className="w-1 h-1 bg-border rounded-full" />
@@ -1578,7 +1578,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <Zap size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">Gerenciar Serviços</h3>
+                      <h3 className="text-sm font-semibold text-foreground">Gerenciar Serviços</h3>
                       <p className="text-[9px] text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
                     </div>
                   </div>
@@ -1593,7 +1593,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {profile.services?.map((service) => (
                     <div key={service.id} className="p-6 bg-surface-2/40 border border-border rounded-sm group hover:border-accent/40 transition-all">
                       <div className="flex justify-between items-start mb-4">
-                        <h4 className="font-semibold text-white text-[12px] leading-tight">{service.title}</h4>
+                        <h4 className="font-semibold text-foreground text-[12px] leading-tight">{service.title}</h4>
                         <div className="flex items-center gap-2">
                            <button className="p-2.5 hover:bg-foreground/5 border border-transparent hover:border-border text-muted-foreground hover:text-foreground rounded-sm transition-all"><Edit3 size={14} /></button>
                            <button onClick={() => handleDeleteService(service.id)} className="p-2.5 hover:bg-accent/10 border border-transparent hover:border-accent/20 text-muted-foreground hover:text-accent rounded-sm transition-all"><Trash2 size={14} /></button>
@@ -1627,7 +1627,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <FileText size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">Cardápio Interativo</h3>
+                      <h3 className="text-sm font-semibold text-foreground">Cardápio Interativo</h3>
                       <p className="text-[9px] text-muted-foreground font-semibold">Ferramenta Estratégica</p>
                     </div>
                   </div>
@@ -1638,7 +1638,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     onClick={() => setShowMenuEditor(true)}
                     className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-[10px] hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
                   >
-                    <Zap size={14} className="fill-current animate-pulse text-white" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
+                    <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                   </button>
                   {interactiveMenu && (
                     <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
@@ -1658,7 +1658,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <ImageIcon size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">Presença Social</h3>
+                      <h3 className="text-sm font-semibold text-foreground">Presença Social</h3>
                       <p className="text-[9px] text-muted-foreground font-semibold">Autoridade Digital</p>
                     </div>
                   </div>
@@ -1671,7 +1671,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         setShowProfessionalPanel(false);
                         setTimeout(() => setShowCreatePost(true), 500);
                     }}
-                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-white font-semibold rounded-sm text-[10px] transition-all active:scale-95 border border-border"
+                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-foreground font-semibold rounded-sm text-[10px] transition-all active:scale-95 border border-border"
                   >
                     Gerenciar Postagens
                   </button>
@@ -1722,7 +1722,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </div>
                       {profile.isVerified && (
                         <div className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
-                          <CheckCircle size={12} className="text-white" />
+                          <CheckCircle size={12} className="text-foreground" />
                         </div>
                       )}
                     </div>
@@ -1732,14 +1732,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="flex-1 pb-2">
                     <div className="flex flex-col gap-2">
                       <div>
-                        <h1 className="text-[15px] font-semibold text-white flex items-center gap-2">
+                        <h1 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
                           {profile.name}
                         </h1>
                         <div className="flex items-center gap-2 mt-1">
                           <p className="text-[10px] md:text-xs font-bold text-slate-500">
                             s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
                           </p>
-                          <span className="text-[10px] md:text-xs font-semibold text-white/70 px-2 py-0.5 bg-white/5 rounded-md">
+                          <span className="text-[10px] md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-white/5 rounded-md">
                             {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
                           </span>
                         </div>
@@ -1761,7 +1761,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </button>
                       <button 
                         onClick={() => setShowContactModal(true)}
-                        className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-white border border-border cursor-pointer"
+                        className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border cursor-pointer"
                       >
                         <MessageSquare size={18} />
                       </button>
@@ -1777,7 +1777,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       </button>
                       <button 
                         onClick={handleEdit}
-                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-white border border-border rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
+                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-[10px] md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
@@ -1785,7 +1785,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
                   <button 
                     onClick={() => setActiveSharePostId(activeSharePostId === 'profile' ? null : 'profile')}
-                    className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-white border border-border relative cursor-pointer"
+                    className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border relative cursor-pointer"
                   >
                     <Share2 size={18} />
                     <AnimatePresence>
@@ -1810,7 +1810,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         className={cn(
                           "px-4 py-4 text-[10px] font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
                           activeTab === tab 
-                            ? "text-white bg-surface-2 rounded-t-sm" 
+                            ? "text-foreground bg-surface-2 rounded-t-sm" 
                             : "text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -1862,7 +1862,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <input 
                         type="text"
                         placeholder={t('postTitlePlaceholder')}
-                        className="w-full bg-transparent border-none focus:ring-0 text-lg font-bold py-2 outline-none mb-2 text-white placeholder:text-slate-500"
+                        className="w-full bg-transparent border-none focus:ring-0 text-lg font-bold py-2 outline-none mb-2 text-foreground placeholder:text-slate-500"
                         value={newPostTitle}
                         onChange={(e) => setNewPostTitle(e.target.value)}
                       />
@@ -1879,7 +1879,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                                   placeholder="Filtrar grupos..."
                                   value={groupSearchQuery}
                                   onChange={(e) => setGroupSearchQuery(e.target.value)}
-                                  className="bg-transparent border-none text-[10px] text-white focus:outline-none w-24 md:w-56"
+                                  className="bg-transparent border-none text-[10px] text-foreground focus:outline-none w-24 md:w-56"
                                 />
                               </div>
                             </div>
@@ -1944,7 +1944,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           {newPostImage && (
                             <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
                               <img src={newPostImage} alt="Post preview" className="w-full max-h-[400px] object-cover opacity-80" />
-                              <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-background/60 rounded-sm text-white hover:bg-surface transition-all shadow-lg border border-border"><X size={18} /></button>
+                              <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-background/60 rounded-sm text-foreground hover:bg-surface transition-all shadow-lg border border-border"><X size={18} /></button>
                             </div>
                           )}
                         </>
@@ -1956,7 +1956,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           onClick={() => setPostType('image')}
                           className={cn(
                             "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
-                            postType === 'image' ? "bg-surface-2 text-white" : "text-muted-foreground hover:text-foreground"
+                            postType === 'image' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <ImageIcon size={18} />
@@ -1966,7 +1966,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           onClick={() => setPostType('video')}
                           className={cn(
                             "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-[10px] transition-all",
-                            postType === 'video' ? "bg-surface-2 text-white" : "text-muted-foreground hover:text-foreground"
+                            postType === 'video' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <Video size={18} />
@@ -1976,7 +1976,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                       <div className="flex-1 max-w-md flex items-center justify-end gap-2">
                         {postType === 'image' ? (
-                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-white font-semibold text-[10px] transition-colors">
+                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-foreground font-semibold text-[10px] transition-colors">
                             <PlusCircle size={16} />
                             {t('uploadPhoto') || 'Upload'}
                             <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
@@ -1987,7 +1987,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             placeholder="Link do YouTube..."
                             value={newVideoUrl}
                             onChange={(e) => setNewVideoUrl(e.target.value)}
-                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-[10px] font-semibold text-white focus:outline-none focus:border-white/20"
+                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-[10px] font-semibold text-foreground focus:outline-none focus:border-white/20"
                           />
                         )}
                         
@@ -2057,10 +2057,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {profile.services.map((service) => (
                   <div key={service.id} className="p-6 bg-surface border border-border rounded-sm flex flex-col justify-between hover:border-[#444546] transition-all group shadow-sm">
                     <div className="mb-4">
-                      <h4 className="text-sm font-semibold mb-2 text-white group-hover:text-accent transition-colors">{service.title}</h4>
+                      <h4 className="text-sm font-semibold mb-2 text-foreground group-hover:text-accent transition-colors">{service.title}</h4>
                       <p className="text-sm text-foreground line-clamp-2 mb-4 font-medium">"{service.description}"</p>
                       <div className="flex flex-wrap gap-2">
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-white/50 bg-surface-2 px-2 py-1 rounded-sm">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground/50 bg-surface-2 px-2 py-1 rounded-sm">
                           <Clock size={12} /> {service.duration}
                         </div>
                         <div className="flex items-center gap-1.5 text-[10px] font-semibold text-accent bg-accent/10 px-2 py-1 rounded-sm">
@@ -2114,12 +2114,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               {activeTab === 'menu' && !interactiveMenu && (
               <div id="empty-menu-message" className="py-20 text-center px-4 bg-surface rounded-sm border border-border animate-in fade-in slide-in-from-bottom-4 duration-500 shadow-sm">
                 <AlertCircle className="text-accent mx-auto mb-6" size={40} />
-                <h3 className="text-xl font-semibold text-white mb-2">{t('noMenuAvailable')}</h3>
+                <h3 className="text-xl font-semibold text-foreground mb-2">{t('noMenuAvailable')}</h3>
                 <p className="text-muted-foreground max-w-md mx-auto font-medium">"{t('noMenuContactInfo')}"</p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                   <button 
                     onClick={() => setActiveTab('services')}
-                    className="px-6 py-2 bg-surface-2 text-white font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
+                    className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
                   >
                     {t('viewServices')}
                   </button>
@@ -2138,7 +2138,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {/* Bookings Section */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between px-2">
-                    <h3 className="font-semibold text-white text-[10px] flex items-center gap-2">
+                    <h3 className="font-semibold text-foreground text-[10px] flex items-center gap-2">
                       <Calendar size={16} className="text-accent" />
                       {t('appointments')}
                     </h3>
@@ -2154,7 +2154,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-white tracking-tight">{booking.user?.full_name}</p>
+                              <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
                               <p className="text-[10px] text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
                             </div>
                           </div>
@@ -2194,7 +2194,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
                             </div>
                             <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-white tracking-tight">{booking.user?.full_name}</p>
+                              <p className="text-sm font-semibold text-foreground tracking-tight">{booking.user?.full_name}</p>
                               <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                                 <span>{booking.service?.title}</span>
                                 <span className="w-1 h-1 bg-border rounded-full" />
@@ -2236,7 +2236,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 {/* Notifications Section */}
                 <div className="space-y-4 pt-8 border-t border-border">
-                  <h3 className="font-semibold text-white text-[10px] flex items-center gap-2 px-2">
+                  <h3 className="font-semibold text-foreground text-[10px] flex items-center gap-2 px-2">
                     <Bell size={16} className="text-accent" />
                     {t('notifications')}
                   </h3>
@@ -2258,7 +2258,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             <div className="flex-1 text-left font-medium">
                               <div className="flex items-center gap-2 mb-1">
                                 {!notification.is_read && <div className="w-1.5 h-1.5 bg-accent rounded-full" />}
-                                <h4 className="font-semibold text-white text-sm tracking-tight">{notification.title}</h4>
+                                <h4 className="font-semibold text-foreground text-sm tracking-tight">{notification.title}</h4>
                               </div>
                               <p className="text-xs text-foreground leading-relaxed">"{notification.content || notification.message}"</p>
                             </div>
@@ -2280,7 +2280,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             {activeTab === 'reviews' && (
               <div className="space-y-6">
                 <div className="bg-surface border border-border rounded-sm p-8 text-center flex flex-col items-center shadow-sm">
-                  <div className="text-5xl font-semibold mb-4 text-white">{averageRating}</div>
+                  <div className="text-5xl font-semibold mb-4 text-foreground">{averageRating}</div>
                   <div className="flex justify-center gap-1.5 mb-4">
                     {[1, 2, 3, 4, 5].map((i) => (
                       <Star key={i} size={24} className={i <= Math.round(Number(averageRating)) ? "fill-accent text-accent" : "text-border"} />
@@ -2306,7 +2306,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             <Avatar src={review.user?.avatar_url} className="w-full h-full" />
                           </div>
                           <div className="text-left font-medium">
-                            <p className="text-sm font-semibold text-white tracking-tight">{review.user?.full_name || t('user')}</p>
+                            <p className="text-sm font-semibold text-foreground tracking-tight">{review.user?.full_name || t('user')}</p>
                             <p className="text-[10px] text-muted-foreground font-semibold">{new Date(review.created_at).toLocaleDateString()}</p>
                           </div>
                         </div>
@@ -2331,7 +2331,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         <div className="lg:col-span-4 space-y-6">
           {/* Intro/About Card */}
           <div className="bg-surface border border-border rounded-sm p-6 shadow-sm">
-            <h3 className="text-sm font-semibold mb-4 text-white">{t('intro') || 'Intro'}</h3>
+            <h3 className="text-sm font-semibold mb-4 text-foreground">{t('intro') || 'Intro'}</h3>
             
             {profile.bio && (
               <p className="text-sm text-foreground leading-relaxed mb-6 whitespace-pre-wrap border-l-2 border-accent/20 pl-4 py-1 font-medium">
@@ -2396,7 +2396,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <User size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-white">Especialistas Sugeridos</h3>
+              <h3 className="text-xs font-semibold text-foreground">Especialistas Sugeridos</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2422,7 +2422,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-[11px] font-semibold text-white truncate tracking-tight flex items-center gap-1.5">
+                        <h4 className="text-[11px] font-semibold text-foreground truncate tracking-tight flex items-center gap-1.5">
                           {spec.business_name || spec.name}
                           {spec.is_verified && <CheckCircle size={10} className="text-accent fill-current" />}
                         </h4>
@@ -2447,7 +2447,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Briefcase size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-white">Serviços Sugeridos</h3>
+              <h3 className="text-xs font-semibold text-foreground">Serviços Sugeridos</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2470,7 +2470,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <span className="text-[8px] font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
                         <span className="text-[8px] font-semibold text-muted-foreground">{service.duration}</span>
                       </div>
-                      <h4 className="text-[11px] font-semibold text-white tracking-tight line-clamp-1">{service.title}</h4>
+                      <h4 className="text-[11px] font-semibold text-foreground tracking-tight line-clamp-1">{service.title}</h4>
                       <p className="text-[9px] text-muted-foreground font-bold mt-0.5 line-clamp-1">por {service.businessName}</p>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-border/30 flex items-center justify-between">
@@ -2483,7 +2483,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             navigate(`/specialists/${service.businessId}`);
                           }
                         }}
-                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-white border border-border transition-all rounded-sm font-semibold text-[8px]"
+                        className="px-2.5 py-1 bg-surface-2 hover:bg-border text-foreground border border-border transition-all rounded-sm font-semibold text-[8px]"
                       >
                         Agendar
                       </button>
@@ -2498,7 +2498,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Globe size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-white">Comunidades Relacionadas</h3>
+              <h3 className="text-xs font-semibold text-foreground">Comunidades Relacionadas</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2536,11 +2536,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
           {/* Featured Section */}
           <div className="bg-surface border border-border rounded-sm p-6 shadow-sm">
-            <h3 className="text-sm font-semibold mb-4 text-white">{t('featured') || 'Destaques'}</h3>
+            <h3 className="text-sm font-semibold mb-4 text-foreground">{t('featured') || 'Destaques'}</h3>
             <div className="grid grid-cols-3 gap-2">
               {[1, 2, 3, 4, 5, 6].map(i => (
                 <div key={i} className="aspect-square rounded-sm bg-surface-2 overflow-hidden border border-border flex items-center justify-center">
-                  <ImageIcon size={24} className="text-white/10" />
+                  <ImageIcon size={24} className="text-foreground/10" />
                 </div>
               ))}
             </div>
@@ -2569,7 +2569,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden flex flex-col max-h-[90vh]"
             >
               <div className="p-6 border-b border-border flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-semibold text-white">{t('createService')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('createService')}</h3>
                 <button onClick={() => setShowCreateService(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
@@ -2581,7 +2581,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     type="text" 
                     value={newService.name}
                     onChange={(e) => setNewService({ ...newService, name: e.target.value })}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
                     placeholder={t('serviceNamePlaceholder')}
                   />
                 </div>
@@ -2591,7 +2591,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     value={newService.description}
                     onChange={(e) => setNewService({ ...newService, description: e.target.value })}
                     rows={3}
-                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all resize-none text-white"
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all resize-none text-foreground"
                     placeholder={t('serviceDescriptionPlaceholder')}
                   />
                 </div>
@@ -2602,7 +2602,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <select 
                         value={newService.currency}
                         onChange={(e) => setNewService({ ...newService, currency: e.target.value })}
-                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-white"
+                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-foreground"
                       >
                         <option value="Kwanza">{t('kwanza')}</option>
                         <option value="Dólar">{t('dollar')}</option>
@@ -2615,7 +2615,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         type="text" 
                         value={newService.price}
                         onChange={(e) => setNewService({ ...newService, price: e.target.value })}
-                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
+                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
                         placeholder="0.00"
                       />
                     </div>
@@ -2633,7 +2633,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           if (unit === 'months') defaultValue = '1';
                           setNewService({ ...newService, durationUnit: unit, durationValue: defaultValue });
                         }}
-                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-white"
+                        className="bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all text-foreground"
                       >
                         <option value="minutes">{t('minutes')}</option>
                         <option value="hours">{t('hours')}</option>
@@ -2643,7 +2643,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <select 
                         value={newService.durationValue}
                         onChange={(e) => setNewService({ ...newService, durationValue: e.target.value })}
-                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-white"
+                        className="flex-1 bg-surface-2 border border-border rounded-sm p-3 text-sm outline-none focus:border-accent/50 transition-all text-foreground"
                       >
                         {newService.durationUnit === 'minutes' && Array.from({ length: 16 }, (_, i) => i + 40).map(v => (
                           <option key={v} value={v.toString()}>{v}</option>
@@ -2678,7 +2678,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           }}
                           className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
                         />
-                        <span className="text-xs text-white font-semibold">{t(day.toLowerCase())}</span>
+                        <span className="text-xs text-foreground font-semibold">{t(day.toLowerCase())}</span>
                       </label>
                     ))}
                   </div>
@@ -2702,7 +2702,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             }}
                             className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent"
                           />
-                          <span className="text-[10px] text-white font-semibold">{hour}</span>
+                          <span className="text-[10px] text-foreground font-semibold">{hour}</span>
                         </label>
                       );
                     })}
@@ -2751,7 +2751,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
             >
               <div className="p-6 border-b border-border flex items-center justify-between shadow-sm">
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-foreground">
                   {contactRecipient ? `${t('contact')} ${contactRecipient.name}` : `${t('contact')} ${profile.name}`}
                 </h3>
                 <button 
@@ -2774,7 +2774,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 
                 <textarea 
                   placeholder={t('typeYourMessage')}
-                  className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-white"
+                  className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
                   value={contactMessage}
                   onChange={(e) => setContactMessage(e.target.value)}
                   autoFocus
@@ -2823,7 +2823,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
             >
               <div className="p-6 border-b border-border flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-white">{t('evaluate')} {profile.name}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('evaluate')} {profile.name}</h3>
                 <button onClick={() => setShowReviewModal(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
@@ -2854,7 +2854,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <label className="text-[10px] font-semibold text-muted-foreground mb-2 block">{t('yourComment')}</label>
                   <textarea 
                     placeholder={t('reviewPlaceholder')}
-                    className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-white"
+                    className="w-full bg-surface-2 border border-border focus:border-accent/50 text-sm resize-none h-32 rounded-sm px-4 py-3 placeholder:text-muted-foreground outline-none transition-all text-foreground"
                     value={newReview.comment}
                     onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
                   />
@@ -2889,7 +2889,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto scrollbar-hide"
             >
               <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-surface z-10 shadow-sm">
-                <h2 className="text-sm font-semibold text-white">{t('editBusinessProfile')}</h2>
+                <h2 className="text-sm font-semibold text-foreground">{t('editBusinessProfile')}</h2>
                 <button onClick={() => setIsEditing(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
@@ -2902,7 +2902,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('businessNameLabel')}</label>
                       <input 
                         type="text"
-                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
+                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
                         value={editForm.business_name}
                         onChange={(e) => setEditForm({ ...editForm, business_name: e.target.value })}
                       />
@@ -2916,7 +2916,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <select 
                             value={editForm.continent_id}
                             onChange={handleContinentChange}
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none text-white"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none text-foreground"
                           >
                             <option value="">{t('selectContinent')}</option>
                             {continents.map(c => (
@@ -2933,7 +2933,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <select 
                             value={editForm.country_id}
                             onChange={handleCountryChange}
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none disabled:opacity-50 text-white"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm appearance-none disabled:opacity-50 text-foreground"
                             disabled={!editForm.continent_id || loadingLocations}
                           >
                             <option value="">{t('selectCountry')}</option>
@@ -2951,7 +2951,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                         <input 
                           type="text"
-                          className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
+                          className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
                           value={editForm.address}
                           onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
                         />
@@ -2965,7 +2965,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
                             type="email"
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
                             value={editForm.email}
                             onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                           />
@@ -2977,7 +2977,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
                           <input 
                             type="tel"
-                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-white"
+                            className="w-full pl-12 pr-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm text-foreground"
                             value={editForm.phone}
                             onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                           />
@@ -3003,7 +3003,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <div className="space-y-2">
                       <label className="text-[10px] font-semibold text-muted-foreground ml-1">{t('bio')}</label>
                       <textarea 
-                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm h-32 resize-none text-white"
+                        className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm h-32 resize-none text-foreground"
                         value={editForm.bio}
                         onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
                       />
@@ -3039,7 +3039,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               className="bg-surface border border-border rounded-sm w-full max-w-md p-8 text-center"
             >
               <AlertCircle className="text-accent mx-auto mb-6" size={40} />
-              <h2 className="text-xl font-semibold mb-4 text-white">{t('editConfirmationTitle')}</h2>
+              <h2 className="text-xl font-semibold mb-4 text-foreground">{t('editConfirmationTitle')}</h2>
               <p className="text-muted-foreground mb-8 leading-relaxed font-semibold text-[10px]">
                 {t('editConfirmationDesc')}
               </p>
@@ -3055,7 +3055,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 </button>
                 <button 
                   onClick={() => setShowEditConfirmation(false)}
-                  className="w-full py-4 bg-surface-2 text-white font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
+                  className="w-full py-4 bg-surface-2 text-foreground font-semibold rounded-sm hover:bg-border transition-all text-[10px] border border-border"
                 >
                   {t('cancel')}
                 </button>
@@ -3125,7 +3125,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               />
               <button 
                 onClick={() => setSelectedImage(null)}
-                className="absolute -top-12 right-0 p-2 text-white/70 hover:text-foreground transition-colors"
+                className="absolute -top-12 right-0 p-2 text-foreground/70 hover:text-foreground transition-colors"
               >
                 <X size={32} />
               </button>
@@ -3153,7 +3153,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               onClick={(e) => e.stopPropagation()}
             >
               <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
-              <h3 className="text-sm font-semibold text-white mb-3">
+              <h3 className="text-sm font-semibold text-foreground mb-3">
                 {t('activationRejected')}
               </h3>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed mb-8 px-4">

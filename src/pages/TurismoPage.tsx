@@ -36,7 +36,7 @@ export function TurismoPage() {
               </div>
             )}
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('turismo')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">

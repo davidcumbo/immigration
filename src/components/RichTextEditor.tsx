@@ -51,7 +51,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleBold().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('bold') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('bold') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bold')}
       >
@@ -61,7 +61,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleItalic().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('italic') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('italic') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('italic')}
       >
@@ -74,7 +74,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('bulletList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('bulletList') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bulletList')}
       >
@@ -84,7 +84,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('orderedList') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('orderedList') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('orderedList')}
       >
@@ -97,7 +97,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleSubscript().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('subscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('subscript') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('subscript')}
       >
@@ -108,7 +108,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().toggleSuperscript().run()}
         className={cn(
           "p-1.5 rounded transition-colors",
-          editor.isActive('superscript') ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+          editor.isActive('superscript') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('superscript')}
       >
@@ -122,7 +122,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
           onClick={() => setShowTableConfig(!showTableConfig)}
           className={cn(
             "p-1.5 rounded transition-colors",
-            showTableConfig ? "bg-blue-900 text-white" : "text-muted-foreground hover:bg-foreground/5"
+            showTableConfig ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
           )}
           title={t('insertTable')}
         >
@@ -139,7 +139,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                   onChange={(e) => setTableCols(parseInt(e.target.value))}
                   className="w-full accent-blue-600"
                 />
-                <div className="text-center text-xs text-white">{tableCols}</div>
+                <div className="text-center text-xs text-foreground">{tableCols}</div>
               </div>
               <div>
                 <label className="text-[10px] font-bold text-muted-foreground block mb-1">{t('rows')} (2-20)</label>
@@ -148,7 +148,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                   onChange={(e) => setTableRows(parseInt(e.target.value))}
                   className="w-full accent-blue-600"
                 />
-                <div className="text-center text-xs text-white">{tableRows}</div>
+                <div className="text-center text-xs text-foreground">{tableRows}</div>
               </div>
               <button 
                 onClick={insertTable}

@@ -247,7 +247,7 @@ export function AdminDashboardSkeleton() {
 
 export function SettingsSkeleton() {
   return (
-    <div className="min-h-screen bg-surface text-white animate-pulse">
+    <div className="min-h-screen bg-surface text-foreground animate-pulse">
       <div className="max-w-6xl mx-auto px-4 py-8">
         <header className="mb-8 space-y-2">
           <Skeleton className="h-10 w-64" />

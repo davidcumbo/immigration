@@ -97,7 +97,7 @@ export function SpecialistsPage() {
               <Star size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('internationalSpecialists')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -119,7 +119,7 @@ export function SpecialistsPage() {
             <select 
               value={filterCategory} 
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>
               {categories.map(category => (
@@ -131,7 +131,7 @@ export function SpecialistsPage() {
             <select 
               value={filterLocation} 
               onChange={(e) => setFilterLocation(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allLocations') || 'Qualquer Localização'}</option>
               {locations.map(location => (
@@ -148,7 +148,7 @@ export function SpecialistsPage() {
               placeholder={t('searchSpecialists') || 'Procurar por nome ou categoria...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
             />
             {searchTerm && (
               <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -173,7 +173,7 @@ export function SpecialistsPage() {
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
                   <User size={64} />
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-2">{t('noSpecialistsFound')}</h3>
+                <h3 className="text-xl font-semibold text-foreground mb-2">{t('noSpecialistsFound')}</h3>
                 <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
               </div>
             ) : (
@@ -213,7 +213,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
               </div>
               {specialist.isVerified && (
                 <div className="absolute -bottom-2 -right-2 bg-accent rounded-sm p-1.5 border-4 border-surface shadow-sm">
-                  <CheckCircle2 size={12} className="text-white" />
+                  <CheckCircle2 size={12} className="text-foreground" />
                 </div>
               )}
             </div>
@@ -221,7 +221,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
                 <Star size={10} className="fill-accent text-accent" />
-                <span className="text-[10px] font-semibold text-white">{specialist.rating}</span>
+                <span className="text-[10px] font-semibold text-foreground">{specialist.rating}</span>
                 <span className="text-[8px] font-bold text-muted-foreground ml-1">({specialist.reviews})</span>
               </div>
               <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground font-bold opacity-90">
@@ -240,7 +240,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
       <div className="flex-1 flex flex-col items-center text-center">
         <div className="mb-4">
           <div className="flex items-center justify-center gap-2">
-            <h3 className="text-base font-semibold group-hover:text-accent transition-colors leading-tight text-white">
+            <h3 className="text-base font-semibold group-hover:text-accent transition-colors leading-tight text-foreground">
               {specialist.name}
             </h3>
           </div>
@@ -255,7 +255,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
           </button>
           <Link 
             to={`/specialists/${specialist.id}?tab=menu`}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-surface border border-border hover:bg-surface-2 text-white rounded-sm transition-all font-semibold text-[9px]"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-[9px]"
           >
             {t('viewServiceMenu')} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
           </Link>

@@ -72,7 +72,7 @@ export function CommunityGroupsPage() {
   };
 
   return (
-    <div className="p-6 md:p-12 bg-background min-h-screen text-white">
+    <div className="p-6 md:p-12 bg-background min-h-screen text-foreground">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
@@ -81,7 +81,7 @@ export function CommunityGroupsPage() {
               <Users size={12} className="fill-current" />
               {t('communityGroups')}
             </div>
-            <h1 className="text-[15px] font-semibold text-white mb-2">
+            <h1 className="text-[15px] font-semibold text-foreground mb-2">
               {t('communityGroups')}
             </h1>
             <p className="text-muted-foreground text-[10px] font-semibold opacity-80">
@@ -123,7 +123,7 @@ export function CommunityGroupsPage() {
                     {group.icon || <Users size={24} className="text-accent" />}
                   </div>
                   <div>
-                    <h3 className="text-md font-semibold text-white group-hover:text-accent transition-colors">{group.name}</h3>
+                    <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors">{group.name}</h3>
                     <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold opacity-80">
                       <ShieldCheck size={12} className="text-accent" />
                       <span>Oficial EdX</span>
@@ -162,10 +162,10 @@ export function CommunityGroupsPage() {
             <ShieldCheck size={48} />
           </div>
           <div className="flex-1 text-center md:text-left">
-            <h2 className="text-md font-semibold mb-2 text-white">{t('verifiedCommunities')}</h2>
+            <h2 className="text-md font-semibold mb-2 text-foreground">{t('verifiedCommunities')}</h2>
             <p className="text-muted-foreground text-[11px] font-semibold opacity-80 leading-relaxed">{t('verifiedCommunitiesDesc')}</p>
           </div>
-          <button className="px-8 py-4 bg-surface border border-border text-white hover:bg-surface-2 font-semibold text-[10px] rounded-sm transition-colors">
+          <button className="px-8 py-4 bg-surface border border-border text-foreground hover:bg-surface-2 font-semibold text-[10px] rounded-sm transition-colors">
             {t('learnMore')}
           </button>
         </div>

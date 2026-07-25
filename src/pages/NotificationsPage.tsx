@@ -130,7 +130,7 @@ export function NotificationsPage() {
               <ArrowLeft size={32} />
             </button>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('notifications')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -156,7 +156,7 @@ export function NotificationsPage() {
               <div className="w-20 h-20 bg-surface-2 border border-border rounded-sm flex items-center justify-center mx-auto mb-6 opacity-80">
                 <Bell size={40} className="text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-semibold text-white mb-2">{t('noNotifications') || 'Sem notificações'}</h3>
+              <h3 className="text-lg font-semibold text-foreground mb-2">{t('noNotifications') || 'Sem notificações'}</h3>
               <p className="text-muted-foreground text-[10px] font-semibold opacity-75 max-w-xs mx-auto leading-relaxed">
                 {t('noNotificationsDesc') || 'Você não tem notificações no momento.'}
               </p>
@@ -187,7 +187,7 @@ export function NotificationsPage() {
                     )}
                     <p className={cn(
                       "text-[11px] font-semibold leading-relaxed mb-2",
-                      notification.is_read ? "text-muted-foreground" : "text-white"
+                      notification.is_read ? "text-muted-foreground" : "text-foreground"
                     )}>
                       {notification.content || notification.message}
                     </p>

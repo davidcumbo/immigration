@@ -126,7 +126,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
                 <Avatar 
                   src={journey.author.avatar} 
                   className="w-full h-full"
-                  iconClassName="text-white"
+                  iconClassName="text-foreground"
                 />
               </div>
               {journey.author.isVerified && (
@@ -159,7 +159,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
 
         {/* Title */}
         <div className="px-3 pb-1">
-          <h3 className="text-[18px] font-semibold text-white tracking-tight leading-tight hover:text-accent transition-colors">
+          <h3 className="text-[18px] font-semibold text-foreground tracking-tight leading-tight hover:text-accent transition-colors">
             {journey.title}
           </h3>
         </div>
@@ -191,7 +191,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
           journey.objective && (
             <div className="w-full bg-background border-y border-border/30 p-4 relative overflow-hidden flex items-center justify-center min-h-[100px]">
               <div className="absolute inset-0 opacity-[0.03] flex items-center justify-center pointer-events-none">
-                <Compass className="w-32 h-32 text-white" />
+                <Compass className="w-32 h-32 text-foreground" />
               </div>
               <div className="bg-background/80 border border-accent/40 p-3 rounded-sm w-full max-w-xl text-center shadow-lg relative z-10">
                 <span className="text-[8px] font-semibold text-accent block mb-1">
@@ -228,7 +228,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-[10px] font-semibold rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md active:scale-95"
           >
             <span>Interagir</span>
-            <ArrowRight size={12} className="text-white group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight size={12} className="text-foreground group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
 

@@ -662,7 +662,7 @@ export function TurismoJourneyMap({
           {onShare && (
             <button
               onClick={onShare}
-              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Share2 size={11} className="text-accent" />
               <span>Partilhar</span>
@@ -673,7 +673,7 @@ export function TurismoJourneyMap({
           {isOwner && onEdit && (
             <button
               onClick={onEdit}
-              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground rounded-sm text-[9px] font-semibold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Edit3 size={11} className="text-accent" />
               <span>Editar</span>
@@ -682,7 +682,7 @@ export function TurismoJourneyMap({
 
           <div className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1 border-l border-surface pl-3">
             <span>Zoom:</span>
-            <span className="text-white bg-[#171719] px-1.5 py-0.5 border border-surface-2 rounded-sm not-font-bold">
+            <span className="text-foreground bg-[#171719] px-1.5 py-0.5 border border-surface-2 rounded-sm not-font-bold">
               {Math.round(zoom * 100)}%
             </span>
           </div>
@@ -698,14 +698,14 @@ export function TurismoJourneyMap({
       {/* Main Map Body wrapper with coordinate grid rulers */}
       <div className="flex-1 relative overflow-hidden flex">
         {/* Classic map edge ruler tick marks */}
-        <div className="absolute top-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-white z-10">
+        <div className="absolute top-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-foreground z-10">
           <span>W 42° 10'</span>
           <span>W 42° 00'</span>
           <span>W 41° 50'</span>
           <span>W 41° 40'</span>
           <span>W 41° 30'</span>
         </div>
-        <div className="absolute bottom-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-white z-10">
+        <div className="absolute bottom-2 left-4 right-4 pointer-events-none flex justify-between text-[7px] font-mono opacity-25 text-foreground z-10">
           <span>E 12° 10'</span>
           <span>E 12° 20'</span>
           <span>E 12° 30'</span>
@@ -993,7 +993,7 @@ export function TurismoJourneyMap({
                   <div className="space-y-1">
                     <h2 
                       id="vlog-cover-title"
-                      className="font-semibold text-white leading-tight tracking-wide group-hover:text-accent transition-all duration-300"
+                      className="font-semibold text-foreground leading-tight tracking-wide group-hover:text-accent transition-all duration-300"
                       style={{ fontSize: `${Math.max(10, Math.round(14 * timelineScale))}px` }}
                     >
                       {journey.title}
@@ -1125,7 +1125,7 @@ export function TurismoJourneyMap({
                         e.stopPropagation();
                         setIsJourneyStarted(!isJourneyStarted);
                       }}
-                      className={`flex-1 py-2 border rounded-md text-center font-semibold text-white transition-all duration-300 cursor-pointer flex items-center justify-center gap-1 shadow-lg ${
+                      className={`flex-1 py-2 border rounded-md text-center font-semibold text-foreground transition-all duration-300 cursor-pointer flex items-center justify-center gap-1 shadow-lg ${
                         isJourneyStarted 
                           ? 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300' 
                           : 'bg-accent border-red-600 hover:bg-accent hover:border-accent hover:scale-[1.02] shadow-red-600/20 shadow-md'
@@ -1202,7 +1202,7 @@ export function TurismoJourneyMap({
                         Etapa {String(index + 1).padStart(2, '0')}
                       </span>
                       <h3 
-                        className="font-semibold text-white line-clamp-1 group-hover:text-accent transition-colors leading-tight"
+                        className="font-semibold text-foreground line-clamp-1 group-hover:text-accent transition-colors leading-tight"
                         style={{ fontSize: `${Math.max(9, Math.round(11 * timelineScale))}px` }}
                       >
                         {step.title}
@@ -1263,7 +1263,7 @@ export function TurismoJourneyMap({
                   style={{ left: 0, top: stepY }}
                 >
                   <div 
-                    className="rounded-full bg-[#0a0a0d] border-2 border-accent flex items-center justify-center font-semibold text-white shadow-[0_0_15px_rgba(29, 155, 240,0.45)] relative"
+                    className="rounded-full bg-[#0a0a0d] border-2 border-accent flex items-center justify-center font-semibold text-foreground shadow-[0_0_15px_rgba(29, 155, 240,0.45)] relative"
                     style={{
                       width: Math.round(36 * timelineScale),
                       height: Math.round(36 * timelineScale),
@@ -1328,7 +1328,7 @@ export function TurismoJourneyMap({
                       <div 
                         className={`absolute rounded-sm bg-background border ${
                           isDone ? 'border-success/80 group-hover:bg-success' : 'border-violet-500/80 group-hover:bg-progress'
-                        } flex items-center justify-center font-semibold text-white z-20 shadow-md transition-colors`}
+                        } flex items-center justify-center font-semibold text-foreground z-20 shadow-md transition-colors`}
                         style={{
                           top: -Math.round(11 * timelineScale),
                           left: -Math.round(11 * timelineScale),
@@ -1355,7 +1355,7 @@ export function TurismoJourneyMap({
                         </span>
                         <h3 
                           className={`font-semibold line-clamp-1 transition-colors leading-tight ${
-                            isDone ? 'line-through text-zinc-500' : 'text-white group-hover:text-violet-400'
+                            isDone ? 'line-through text-zinc-500' : 'text-foreground group-hover:text-violet-400'
                           }`}
                           style={{ fontSize: `${Math.max(9, Math.round(11 * timelineScale))}px` }}
                         >
@@ -1426,14 +1426,14 @@ export function TurismoJourneyMap({
         <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-30">
           <button
             onClick={zoomIn}
-            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
+            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
             title="Zoom In"
           >
             <ZoomIn size={14} />
           </button>
           <button
             onClick={zoomOut}
-            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-white flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
+            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
             title="Zoom Out"
           >
             <ZoomOut size={14} />
@@ -1471,7 +1471,7 @@ export function TurismoJourneyMap({
                   <span className="font-semibold text-accent text-[9px] bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/10">
                     Descrição da Jornada
                   </span>
-                  <h3 className="text-sm font-semibold text-white mt-2.5">
+                  <h3 className="text-sm font-semibold text-foreground mt-2.5">
                     {journey.title}
                   </h3>
                 </div>
@@ -1557,7 +1557,7 @@ export function TurismoJourneyMap({
 
                 {showSubStepPrompt ? (
                   /* Wizard-style Sub-step view choice */
-                  <div className="flex-1 p-8 space-y-6 bg-background text-white flex flex-col justify-center items-center text-center overflow-y-auto custom-scrollbar">
+                  <div className="flex-1 p-8 space-y-6 bg-background text-foreground flex flex-col justify-center items-center text-center overflow-y-auto custom-scrollbar">
                     <div className="w-16 h-16 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-accent animate-pulse shrink-0">
                       <Info size={28} />
                     </div>
@@ -1566,7 +1566,7 @@ export function TurismoJourneyMap({
                       <span className="text-[9px] font-semibold text-accent">
                         Sub-linha de Tempo Disponível
                       </span>
-                      <h3 className="text-base md:text-lg font-semibold tracking-tight text-white leading-snug max-w-md">
+                      <h3 className="text-base md:text-lg font-semibold tracking-tight text-foreground leading-snug max-w-md">
                         Esta etapa possui {(() => {
                           const parsed = parseStepDescription(selectedStep.description);
                           const subSteps = selectedStep.turismo_journey_sub_steps && selectedStep.turismo_journey_sub_steps.length > 0
@@ -1645,7 +1645,7 @@ export function TurismoJourneyMap({
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ type: "spring", stiffness: 350, damping: 26, mass: 0.9 }}
-                      className="flex-1 overflow-y-auto custom-scrollbar text-white bg-background flex flex-col"
+                      className="flex-1 overflow-y-auto custom-scrollbar text-foreground bg-background flex flex-col"
                     >
                       {/* Step Media */}
                       {selectedStep.media_url && (
@@ -1662,7 +1662,7 @@ export function TurismoJourneyMap({
                       {/* Content details wrapper */}
                       <div className="p-6 space-y-5 flex-1">
                       <div>
-                        <h3 className="text-lg md:text-xl font-semibold tracking-tight text-white mb-2 leading-snug">
+                        <h3 className="text-lg md:text-xl font-semibold tracking-tight text-foreground mb-2 leading-snug">
                           {selectedStep.title}
                         </h3>
                         
@@ -1688,7 +1688,7 @@ export function TurismoJourneyMap({
                         <span className="text-[10px] font-semibold text-muted-foreground">Dificuldade</span>
                         <div className="flex items-center gap-2">
                           {renderStars(selectedStep.difficulty)}
-                          <span className="text-[9px] text-white font-semibold bg-surface-2 px-2 py-0.5 rounded-sm">
+                          <span className="text-[9px] text-foreground font-semibold bg-surface-2 px-2 py-0.5 rounded-sm">
                             {getDifficultyLabel(selectedStep.difficulty)}
                           </span>
                         </div>
@@ -1877,7 +1877,7 @@ export function TurismoJourneyMap({
                 <span className="text-[8px] font-semibold text-accent">
                   Título da Sub-etapa
                 </span>
-                <h3 className="text-sm font-semibold text-white tracking-tight leading-snug">
+                <h3 className="text-sm font-semibold text-foreground tracking-tight leading-snug">
                   {selectedSubStepDetail.sub.title}
                 </h3>
                 
@@ -1918,7 +1918,7 @@ export function TurismoJourneyMap({
                   <span className="text-[8px] font-semibold text-zinc-500 block">
                     Prazo / Data
                   </span>
-                  <p className="text-xs font-bold text-white">
+                  <p className="text-xs font-bold text-foreground">
                     {selectedSubStepDetail.sub.step_date || 'Sem Data'}
                   </p>
                 </div>
@@ -1926,7 +1926,7 @@ export function TurismoJourneyMap({
                   <span className="text-[8px] font-semibold text-zinc-500 block">
                     Localização
                   </span>
-                  <p className="text-xs font-bold text-white">
+                  <p className="text-xs font-bold text-foreground">
                     {selectedSubStepDetail.sub.location || 'Sem Localização'}
                   </p>
                 </div>
@@ -1965,7 +1965,7 @@ export function TurismoJourneyMap({
                         setSelectedStep(parent);
                       }
                     }}
-                    className="flex-1 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-white text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
+                    className="flex-1 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
                   >
                     <ChevronLeft size={10} />
                     <span>{selectedSubStepDetail.currentSubIdx === 0 ? 'Voltar à Etapa' : 'Recuar'}</span>
@@ -2014,7 +2014,7 @@ export function TurismoJourneyMap({
                 // Fallback to single Close button if opened without list context
                 <button
                   onClick={() => setSelectedSubStepDetail(null)}
-                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-white text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
+                  className="w-full py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-[10px] font-semibold rounded-sm transition-all cursor-pointer text-center"
                 >
                   Fechar Detalhes
                 </button>

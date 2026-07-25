@@ -78,7 +78,7 @@ export function ScholarshipsPage() {
               <GraduationCap size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('globalScholarships')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -124,7 +124,7 @@ export function ScholarshipsPage() {
                 <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 border border-border opacity-40">
                   <GraduationCap size={64} />
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-2">{t('noScholarshipsFound')}</h3>
+                <h3 className="text-xl font-semibold text-foreground mb-2">{t('noScholarshipsFound')}</h3>
                 <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentLevel')}</p>
               </div>
             ) : (
@@ -151,7 +151,7 @@ export function ScholarshipsPage() {
                     </span>
                   </div>
 
-                  <h3 className="text-[13px] font-semibold text-white mb-4 line-clamp-2 group-hover:text-accent transition-colors leading-tight">
+                  <h3 className="text-[13px] font-semibold text-foreground mb-4 line-clamp-2 group-hover:text-accent transition-colors leading-tight">
                     {scholarship.title}
                   </h3>
 
@@ -160,14 +160,14 @@ export function ScholarshipsPage() {
                   <div className="grid grid-cols-2 gap-4 mb-8">
                     <div className="bg-surface-2/30 p-4 rounded-sm border border-border">
                       <p className="text-[7px] font-semibold text-muted-foreground mb-1">{t('country')}</p>
-                      <div className="flex items-center gap-2 text-white/90 font-semibold text-[9px]">
+                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-[9px]">
                         <MapPin size={14} className="text-accent" />
                         <span className="truncate">{scholarship.country}</span>
                       </div>
                     </div>
                     <div className="bg-surface-2/30 p-4 rounded-sm border border-border">
                       <p className="text-[7px] font-semibold text-muted-foreground mb-1">{t('deadline')}</p>
-                      <div className="flex items-center gap-2 text-white/90 font-semibold text-[9px]">
+                      <div className="flex items-center gap-2 text-foreground/90 font-semibold text-[9px]">
                         <Calendar size={14} className="text-accent" />
                         <span className="truncate">{new Date(scholarship.deadline).toLocaleDateString()}</span>
                       </div>
@@ -228,7 +228,7 @@ export function ScholarshipsPage() {
                         <GraduationCap className="text-accent" size={32} />
                       </div>
                       <div>
-                        <h2 className="text-xl font-semibold leading-tight text-white">{selectedScholarship.title}</h2>
+                        <h2 className="text-xl font-semibold leading-tight text-foreground">{selectedScholarship.title}</h2>
                         <p className="text-muted-foreground font-semibold text-[10px] tracking-[0.2em] mt-1">{selectedScholarship.provider}</p>
                       </div>
                     </div>
@@ -244,7 +244,7 @@ export function ScholarshipsPage() {
                     <div>
                         <div className="flex items-center gap-3 mb-6">
                            <div className="w-1.5 h-6 bg-accent rounded-sm" />
-                           <h3 className="text-sm font-semibold text-white">{t('scholarshipRequirements')}</h3>
+                           <h3 className="text-sm font-semibold text-foreground">{t('scholarshipRequirements')}</h3>
                         </div>
                         <div className="text-slate-300 leading-[1.8] whitespace-pre-wrap text-[14px] font-medium opacity-90 indent-8 bg-surface-2/30 p-8 rounded-sm border border-border">
                            {selectedScholarship.requirements}

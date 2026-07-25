@@ -145,7 +145,7 @@ export default function MyGroups() {
   }, [filteredGroups, pinnedIds]);
 
   return (
-    <div className="min-h-screen bg-background text-white pb-20">
+    <div className="min-h-screen bg-background text-foreground pb-20">
       <div className="max-w-4xl mx-auto px-4 pt-12">
         {/* Header */}
         <div className="flex items-center justify-between mb-8 border-b border-border pb-8">
@@ -157,7 +157,7 @@ export default function MyGroups() {
               <ArrowLeft size={24} />
             </Link>
             <div>
-              <h1 className="text-[15px] font-semibold flex items-center gap-3 text-white">
+              <h1 className="text-[15px] font-semibold flex items-center gap-3 text-foreground">
                 <Users className="text-accent" size={28} />
                 {t('myGroups')}
               </h1>
@@ -198,7 +198,7 @@ export default function MyGroups() {
           <input 
             type="text"
             placeholder={t('searchGroups') || "Search your groups..."}
-            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-white text-[10px] font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
+            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-foreground text-[10px] font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -264,7 +264,7 @@ export default function MyGroups() {
                         {group.flag || '🌍'}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-md font-semibold text-white group-hover:text-accent transition-colors truncate">
+                        <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors truncate">
                           {group.name}
                         </h3>
                         <div className="text-muted-foreground text-[9px] font-semibold opacity-80 mt-1 flex items-center gap-1.5">

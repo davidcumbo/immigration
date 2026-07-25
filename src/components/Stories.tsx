@@ -386,7 +386,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
               {/* Label/Description at the bottom */}
               <div className="absolute bottom-2 left-2 right-2 z-10">
-                <p className="text-[9px] font-semibold text-white leading-tight line-clamp-2 drop-shadow-md">
+                <p className="text-[9px] font-semibold text-foreground leading-tight line-clamp-2 drop-shadow-md">
                    {item.targetScreen || t('publicity')}
                 </p>
               </div>
@@ -495,11 +495,11 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                            <div className="bg-accent text-accent-foreground text-[10px] font-semibold px-2 py-1 rounded-md">
                              {item.targetScreen || t('publicity')}
                            </div>
-                           <span className="text-white/60 text-[10px] font-bold">{item.timestamp}</span>
+                           <span className="text-foreground/60 text-[10px] font-bold">{item.timestamp}</span>
                          </div>
 
                          {item.description && (
-                           <p className="text-white text-sm mb-6 font-medium line-clamp-3">
+                           <p className="text-foreground text-sm mb-6 font-medium line-clamp-3">
                              {item.description}
                            </p>
                          )}
@@ -544,7 +544,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               {/* Static Controls (Top) */}
               <div className="absolute top-6 left-6 right-6 z-20 flex items-center justify-between pointer-events-none">
                 <div className="bg-black/20 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 pointer-events-auto">
-                   <h2 className="text-white text-xs font-semibold tracking-[0.2em]">{t('publicity')}</h2>
+                   <h2 className="text-foreground text-xs font-semibold tracking-[0.2em]">{t('publicity')}</h2>
                 </div>
                 <button 
                   onClick={() => setSelectedPublicity(null)} 
@@ -563,7 +563,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-[8px] text-white/40 font-bold tracking-tighter">Scroll</span>
+                 <span className="text-[8px] text-foreground/40 font-bold tracking-tighter">Scroll</span>
               </div>
             </div>
           </motion.div>

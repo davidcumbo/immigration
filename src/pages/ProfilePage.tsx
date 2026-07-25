@@ -502,7 +502,7 @@ export function ProfilePage() {
 
   if (loadingProfile) {
     return (
-      <div className="min-h-screen bg-background text-white p-4">
+      <div className="min-h-screen bg-background text-foreground p-4">
         <div className="max-w-5xl mx-auto space-y-8">
           <ProfileSkeleton />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
@@ -525,7 +525,7 @@ export function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-white">
+      <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
         <p>{t('profileNotFound')}</p>
       </div>
     );
@@ -567,8 +567,8 @@ export function ProfilePage() {
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
-                        <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
-                        <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
+                        <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
+                        <p className="max-w-2xl text-foreground/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
                       </div>
                     )}
                     <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-[8px] font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
@@ -597,7 +597,7 @@ export function ProfilePage() {
                   </div>
                   {profile.role === 'admin' && (
                     <div className="absolute bottom-0 right-0 bg-accent rounded-full p-1 border-2 border-surface">
-                      <CheckCircle2 size={12} className="text-white fill-accent" />
+                      <CheckCircle2 size={12} className="text-foreground fill-accent" />
                     </div>
                   )}
                 </div>
@@ -606,7 +606,7 @@ export function ProfilePage() {
                 <div className="flex-1 pb-2">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div className="space-y-2">
-                      <h1 className="text-[15px] font-semibold text-white">
+                      <h1 className="text-[15px] font-semibold text-foreground">
                         {profile.full_name || 'DAVID CUMBO'}
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
@@ -663,7 +663,7 @@ export function ProfilePage() {
                       className={cn(
                         "px-4 py-4 text-[10px] font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap",
                         activeTab === tab.id 
-                          ? "text-white bg-surface-2 rounded-t-sm" 
+                          ? "text-foreground bg-surface-2 rounded-t-sm" 
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -744,7 +744,7 @@ export function ProfilePage() {
                             <MapPin className="text-accent" size={28} />
                           </div>
                           
-                          <h3 className="text-xs font-semibold text-white mb-2">
+                          <h3 className="text-xs font-semibold text-foreground mb-2">
                             {t('myJourney')}
                           </h3>
                           
@@ -763,7 +763,7 @@ export function ProfilePage() {
                             
                             <button 
                               onClick={() => navigate('/process')}
-                              className="w-full sm:w-auto px-8 py-3 bg-background border border-border text-white rounded-sm font-semibold text-[9px] hover:opacity-85 transition-all flex items-center justify-center gap-2.5"
+                              className="w-full sm:w-auto px-8 py-3 bg-background border border-border text-foreground rounded-sm font-semibold text-[9px] hover:opacity-85 transition-all flex items-center justify-center gap-2.5"
                             >
                               <BookOpen size={14} />
                               {t('viewGuide')}
@@ -841,7 +841,7 @@ export function ProfilePage() {
                                   <Avatar src={booking.business?.logo_url} className="w-full h-full" />
                                 </div>
                                 <div>
-                                  <h4 className="font-bold text-white text-sm tracking-tight">{booking.business?.business_name}</h4>
+                                  <h4 className="font-bold text-foreground text-sm tracking-tight">{booking.business?.business_name}</h4>
                                   <p className="text-[9px] text-accent font-semibold mt-0.5">{booking.service?.title}</p>
                                   <div className="flex items-center gap-2 mt-2">
                                     <span className={cn(
@@ -859,9 +859,9 @@ export function ProfilePage() {
                               
                               <div className="flex flex-col items-end gap-3 text-right">
                                 <div className="flex items-center gap-3 text-[10px] font-semibold text-muted-foreground bg-black/40 px-3 py-1.5 rounded-sm border border-border">
-                                  <span className="text-white">{booking.booking_date}</span>
+                                  <span className="text-foreground">{booking.booking_date}</span>
                                   <span className="opacity-30">|</span>
-                                  <span className="text-white">{booking.booking_time}</span>
+                                  <span className="text-foreground">{booking.booking_time}</span>
                                 </div>
                                 
                                 <div className="flex items-center gap-2">
@@ -955,7 +955,7 @@ export function ProfilePage() {
                 </div>
               </div>
               <div className="p-4 pt-6">
-                <h3 className="text-lg font-semibold text-white tracking-tighter">r/UnitedAfrica</h3>
+                <h3 className="text-lg font-semibold text-foreground tracking-tighter">r/UnitedAfrica</h3>
                 <p className="text-muted-foreground text-xs font-semibold mt-1 leading-tight">
                   Central de união dos 54 Estados Federados. Uma rede soberana para o progresso continental.
                 </p>
@@ -1151,7 +1151,7 @@ export function ProfilePage() {
           >
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-6">
-                <h3 className="text-lg font-bold text-white">{t('createPost')}</h3>
+                <h3 className="text-lg font-bold text-foreground">{t('createPost')}</h3>
                 <RichTextToolbar editor={editor} />
               </div>
               <button onClick={() => setShowCreatePost(false)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors">
@@ -1161,7 +1161,7 @@ export function ProfilePage() {
 
             <div className="bg-background rounded-sm p-4 mb-6">
               <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-full bg-surface-2 border border-border flex items-center justify-center text-white font-bold text-lg flex-shrink-0 overflow-hidden">
+                <div className="w-12 h-12 rounded-full bg-surface-2 border border-border flex items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
                   <Avatar src={profile.avatar_url} className="w-full h-full" />
                 </div>
                 <div className="flex-1 space-y-3">
@@ -1185,7 +1185,7 @@ export function ProfilePage() {
                               placeholder="Filtrar grupos..."
                               value={groupSearchQuery}
                               onChange={(e) => setGroupSearchQuery(e.target.value)}
-                              className="bg-transparent border-none text-[10px] text-white focus:outline-none w-24 md:w-56"
+                              className="bg-transparent border-none text-[10px] text-foreground focus:outline-none w-24 md:w-56"
                             />
                           </div>
                         </div>
@@ -1336,7 +1336,7 @@ export function ProfilePage() {
             <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-6">
               <AlertCircle className="text-accent" size={32} />
             </div>
-            <h3 className="text-xl font-semibold text-white mb-3 tracking-tight">
+            <h3 className="text-xl font-semibold text-foreground mb-3 tracking-tight">
               {t('activationRejected')}
             </h3>
             <p className="text-muted-foreground text-sm leading-relaxed mb-8 px-4 font-semibold">

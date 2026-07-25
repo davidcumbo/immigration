@@ -29,13 +29,13 @@ const UserItem = React.memo(({ user, onUpdate }: { user: any, onUpdate: (id: str
           {user.name?.[0]}
         </div>
         <div>
-          <h3 className="text-white font-bold">{user.name}</h3>
+          <h3 className="text-foreground font-bold">{user.name}</h3>
           <p className="text-muted-foreground text-xs font-bold">{user.role}</p>
         </div>
       </div>
       <button 
         onClick={() => onUpdate(user.id)}
-        className="px-4 py-2 bg-surface-2 hover:bg-[#333335] text-white text-xs font-bold rounded-full transition-colors"
+        className="px-4 py-2 bg-surface-2 hover:bg-[#333335] text-foreground text-xs font-bold rounded-full transition-colors"
       >
         EDIT
       </button>
@@ -89,14 +89,14 @@ export function OptimizedUsersPage() {
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white tracking-tighter">Optimized <span className="text-accent">Network</span></h1>
+          <h1 className="text-2xl font-semibold text-foreground tracking-tighter">Optimized <span className="text-accent">Network</span></h1>
           <p className="text-muted-foreground text-xs font-bold mt-1">Found {userCount} members in cache</p>
         </div>
         
         <div className="flex items-center gap-2">
           <button 
             onClick={() => refetch()}
-            className="p-3 bg-surface-2 hover:bg-[#333335] text-white rounded-full transition-all active:rotate-180"
+            className="p-3 bg-surface-2 hover:bg-[#333335] text-foreground rounded-full transition-all active:rotate-180"
           >
             <RefreshCw size={18} />
           </button>
@@ -112,7 +112,7 @@ export function OptimizedUsersPage() {
           type="text"
           placeholder="SEARCH MEMBERS..."
           onChange={(e) => debouncedSearch(e.target.value)}
-          className="w-full pl-12 pr-6 py-4 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-xs font-bold text-white placeholder-muted-foreground"
+          className="w-full pl-12 pr-6 py-4 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-xs font-bold text-foreground placeholder-muted-foreground"
         />
       </div>
 

@@ -57,7 +57,7 @@ export function CommunityPage() {
   }, [countriesWithNames, searchQuery]);
 
   return (
-    <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-background min-h-screen text-white">
+    <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
@@ -65,7 +65,7 @@ export function CommunityPage() {
             <Users size={32} className="text-accent" />
           </div>
           <div>
-            <h1 className="text-[15px] font-semibold text-white mb-2">{t('exploreCommunities')}</h1>
+            <h1 className="text-[15px] font-semibold text-foreground mb-2">{t('exploreCommunities')}</h1>
             <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">{t('connectPeopleDesc')}</p>
           </div>
         </div>
@@ -112,7 +112,7 @@ export function CommunityPage() {
             placeholder={t('searchGroups')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-white text-[10px] font-semibold outline-none focus:border-accent/50 transition-all"
+            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-foreground text-[10px] font-semibold outline-none focus:border-accent/50 transition-all"
           />
         </div>
       </div>
@@ -134,7 +134,7 @@ export function CommunityPage() {
                     {country.flag}
                   </div>
                   <div className="text-left font-semibold">
-                    <h3 className="text-xl font-semibold mb-1 text-white">{country.name}</h3>
+                    <h3 className="text-xl font-semibold mb-1 text-foreground">{country.name}</h3>
                     <div className="flex items-center gap-4 text-[10px] font-semibold text-muted-foreground">
                       <span className="flex items-center gap-1.5"><Users size={14} className="text-accent" /> {country.members} {t('members')}</span>
                       <span className="flex items-center gap-1.5"><MessageSquare size={14} className="text-accent" /> {country.groups} {t('groups')}</span>
@@ -160,7 +160,7 @@ export function CommunityPage() {
                     <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                       {country.subGroups.map((group) => (
                         <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
-                          <h4 className="font-semibold text-[10px] mb-4 leading-tight group-hover:text-accent transition-colors text-white">{group.name}</h4>
+                          <h4 className="font-semibold text-[10px] mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{group.name}</h4>
                           <div className="flex items-center gap-3 text-[9px] font-semibold text-muted-foreground mb-8">
                             <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
                           </div>

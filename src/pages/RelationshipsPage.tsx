@@ -417,7 +417,7 @@ export function RelationshipsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-white pb-32">
+    <div className="min-h-screen bg-background text-foreground pb-32">
       {/* Dynamic Header */}
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
@@ -426,7 +426,7 @@ export function RelationshipsPage() {
               <Heart size={32} className="text-accent animate-pulse" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -508,7 +508,7 @@ export function RelationshipsPage() {
                 <select 
                   value={filterType} 
                   onChange={(e) => setFilterType(e.target.value as any)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
                   <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
                   <option value="dating">{language === 'pt' ? 'Apenas Romance / Namoro' : 'Romance / Dating Only'}</option>
@@ -519,7 +519,7 @@ export function RelationshipsPage() {
                 <select 
                   value={filterOrigin} 
                   onChange={(e) => setFilterOrigin(e.target.value)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
                   <option value="all">{language === 'pt' ? 'Qualquer País de Origem' : 'Any Origin Country'}</option>
                   {originCountries.map(country => (
@@ -531,7 +531,7 @@ export function RelationshipsPage() {
                 <select 
                   value={filterGender} 
                   onChange={(e) => setFilterGender(e.target.value)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
                   <option value="all">{language === 'pt' ? 'Qualquer Gênero' : 'Any Gender'}</option>
                   <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
@@ -547,7 +547,7 @@ export function RelationshipsPage() {
                   placeholder={language === 'pt' ? 'Pesquisar interesses ou cidades...' : 'Search interests or cities...'}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+                  className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
                 />
                 {searchTerm && (
                   <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -619,7 +619,7 @@ export function RelationshipsPage() {
                       <div className="p-4 flex-grow flex flex-col justify-between">
                         <div className="space-y-2">
                           <div className="flex items-baseline justify-between">
-                            <h3 className="text-sm font-semibold tracking-wide text-white group-hover:text-accent transition-colors">
+                            <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
                               {cand.name}, <span className="text-gray-300 font-medium not-italic">{cand.age}</span>
                             </h3>
                             <span className="text-gray-500 text-[10px] font-bold">{cand.gender}</span>
@@ -714,7 +714,7 @@ export function RelationshipsPage() {
               <div className="p-4 border-b border-border bg-surface flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Heart size={14} className="text-accent fill-accent" />
-                  <span className="font-semibold text-xs text-white">
+                  <span className="font-semibold text-xs text-foreground">
                     {language === 'pt' ? 'Suas Conexões' : 'Your Connections'}
                   </span>
                 </div>
@@ -752,7 +752,7 @@ export function RelationshipsPage() {
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-baseline justify-between mb-0.5">
-                            <span className="font-semibold text-xs tracking-wide text-white truncate">
+                            <span className="font-semibold text-xs tracking-wide text-foreground truncate">
                               {cand.name}, <span className="font-medium text-gray-400 normal-case">{cand.age}</span>
                             </span>
                             <span className="text-[9px] text-gray-500 font-medium">
@@ -890,7 +890,7 @@ export function RelationshipsPage() {
                       placeholder={language === 'pt' ? 'Envie uma mensagem...' : 'Send a message...'}
                       value={newMessageText}
                       onChange={(e) => setNewMessageText(e.target.value)}
-                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all placeholder:text-gray-500"
+                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all placeholder:text-gray-500"
                     />
                     <button 
                       type="submit" 
@@ -931,7 +931,7 @@ export function RelationshipsPage() {
             <div className="lg:col-span-7 bg-surface border border-border rounded-sm p-6 space-y-6 shadow-md">
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-white">
+                  <h2 className="text-sm font-semibold text-foreground">
                     {language === 'pt' ? 'Configuração do Perfil' : 'Profile Settings'}
                   </h2>
                   <p className="text-xs text-gray-400">
@@ -979,7 +979,7 @@ export function RelationshipsPage() {
                       type="text" 
                       value={myProfile.name}
                       onChange={(e) => saveMyProfile({ ...myProfile, name: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
 
@@ -990,7 +990,7 @@ export function RelationshipsPage() {
                       type="number" 
                       value={myProfile.age}
                       onChange={(e) => saveMyProfile({ ...myProfile, age: parseInt(e.target.value) || 18 })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
                 </div>
@@ -1002,7 +1002,7 @@ export function RelationshipsPage() {
                     <select 
                       value={myProfile.gender}
                       onChange={(e) => saveMyProfile({ ...myProfile, gender: e.target.value })}
-                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                     >
                       <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
                       <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
@@ -1015,7 +1015,7 @@ export function RelationshipsPage() {
                     <select 
                       value={myProfile.looking_for}
                       onChange={(e) => saveMyProfile({ ...myProfile, looking_for: e.target.value as any })}
-                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-white focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                     >
                       <option value="both">{language === 'pt' ? 'Dating & Amigos' : 'Dating & Friends'}</option>
                       <option value="dating">{language === 'pt' ? 'Apenas Dating / Namoro' : 'Romance / Dating Only'}</option>
@@ -1033,7 +1033,7 @@ export function RelationshipsPage() {
                       value={myProfile.origin}
                       placeholder="Brasil, Portugal, Angola..."
                       onChange={(e) => saveMyProfile({ ...myProfile, origin: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
 
@@ -1045,7 +1045,7 @@ export function RelationshipsPage() {
                       value={myProfile.current_location}
                       placeholder="Lisboa, Toronto, Dublin..."
                       onChange={(e) => saveMyProfile({ ...myProfile, current_location: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
                 </div>
@@ -1058,7 +1058,7 @@ export function RelationshipsPage() {
                     value={myProfile.bio}
                     placeholder={language === 'pt' ? 'Fale um pouco sobre você, seu trabalho, o que gosta de fazer no final de semana e o tipo de pessoa que gostaria de encontrar...' : 'Tell us a bit about yourself, your work, what you like doing on weekends, and what kind of connections you would like to make...'}
                     onChange={(e) => saveMyProfile({ ...myProfile, bio: e.target.value })}
-                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all resize-none leading-relaxed"
+                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all resize-none leading-relaxed"
                   />
                 </div>
 
@@ -1074,7 +1074,7 @@ export function RelationshipsPage() {
                       value={myProfile.instagram}
                       placeholder="@seu_perfil"
                       onChange={(e) => saveMyProfile({ ...myProfile, instagram: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
 
@@ -1088,7 +1088,7 @@ export function RelationshipsPage() {
                       value={myProfile.whatsapp}
                       placeholder="+55 11 99999-9999"
                       onChange={(e) => saveMyProfile({ ...myProfile, whatsapp: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
                 </div>
@@ -1101,7 +1101,7 @@ export function RelationshipsPage() {
                     value={myProfile.avatar}
                     placeholder="Cole um link de imagem do Unsplash ou mantenha o do Google"
                     onChange={(e) => saveMyProfile({ ...myProfile, avatar: e.target.value })}
-                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-white transition-all"
+                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                   />
                 </div>
 
@@ -1131,7 +1131,7 @@ export function RelationshipsPage() {
                       value={newInterest}
                       onChange={(e) => setNewInterest(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddInterest(); } }}
-                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3 py-1.5 text-white transition-all"
+                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3 py-1.5 text-foreground transition-all"
                     />
                     <button 
                       type="button" 
@@ -1205,7 +1205,7 @@ export function RelationshipsPage() {
 
                   <div className="p-4 space-y-2">
                     <div className="flex items-baseline justify-between">
-                      <h4 className="font-semibold text-sm tracking-wide text-white">
+                      <h4 className="font-semibold text-sm tracking-wide text-foreground">
                         {myProfile.name}, <span className="font-medium text-gray-300 not-italic">{myProfile.age}</span>
                       </h4>
                       <span className="text-gray-500 text-[10px] font-bold">{myProfile.gender}</span>
@@ -1266,7 +1266,7 @@ export function RelationshipsPage() {
                         strokeDashoffset={175.9 - (175.9 * calculateCompleteness()) / 100}
                       />
                     </svg>
-                    <span className="absolute font-semibold text-xs text-white">
+                    <span className="absolute font-semibold text-xs text-foreground">
                       {calculateCompleteness()}%
                     </span>
                   </div>

@@ -51,7 +51,7 @@ export function ServicesPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
@@ -60,7 +60,7 @@ export function ServicesPage() {
               <Briefcase size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('availableServices') || 'Serviços Disponíveis'}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -77,7 +77,7 @@ export function ServicesPage() {
             <input 
               type="text" 
               placeholder={t('searchServices') || 'Procurar serviços ou empresas...'}
-              className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-white focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-[10px] font-semibold"
+              className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-[10px] font-semibold"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -97,7 +97,7 @@ export function ServicesPage() {
             <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 opacity-40 border border-border">
               <Briefcase size={64} />
             </div>
-            <h3 className="text-xl font-semibold text-white mb-2">{t('noServicesFound')}</h3>
+            <h3 className="text-xl font-semibold text-foreground mb-2">{t('noServicesFound')}</h3>
             <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
@@ -122,7 +122,7 @@ export function ServicesPage() {
                          )}
                       </div>
                       <div className="flex items-center gap-2 mb-2">
-                        <h4 className="font-semibold text-sm text-white truncate max-w-full">
+                        <h4 className="font-semibold text-sm text-foreground truncate max-w-full">
                           {service.business_profiles?.business_name}
                         </h4>
                         {service.business_profiles?.is_verified && (
@@ -149,13 +149,13 @@ export function ServicesPage() {
                               <Star size={10} className="fill-accent text-accent" /> {service.business_profiles?.rating || '5.0'}
                             </div>
                           </div>
-                          <h3 className="text-xl font-semibold text-white group-hover:text-accent transition-colors leading-tight">
+                          <h3 className="text-xl font-semibold text-foreground group-hover:text-accent transition-colors leading-tight">
                             {service.title}
                           </h3>
                         </div>
                         <div className="bg-surface-2 border border-border px-8 py-4 rounded-sm text-center min-w-[140px] shadow-inner">
                            <p className="text-[10px] font-semibold text-muted-foreground mb-1 opacity-90">{t('price') || 'PREÇO'}</p>
-                           <p className="text-xl font-semibold text-white">
+                           <p className="text-xl font-semibold text-foreground">
                              {service.currency === 'Euro' ? '€' : service.currency === 'Kwanza' ? 'Kz' : '$'}
                              {service.price}
                            </p>
@@ -186,7 +186,7 @@ export function ServicesPage() {
                       </button>
                       <Link 
                         to={`/specialists/${service.business_id}?tab=menu`}
-                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-white rounded-sm transition-all font-semibold text-[10px] shadow-sm"
+                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-[10px] shadow-sm"
                       >
                         <User size={14} className="text-accent" /> {t('viewServiceMenu')}
                       </Link>

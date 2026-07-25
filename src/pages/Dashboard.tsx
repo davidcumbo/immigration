@@ -1105,7 +1105,7 @@ export function Dashboard() {
               <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface/30">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <Shield size={24} className="text-white" />
+                    <Shield size={24} className="text-foreground" />
                   </div>
                   <div>
                     <h3 className="font-semibold text-foreground">{t('supportLabel')}</h3>

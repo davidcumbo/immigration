@@ -641,6 +641,16 @@ const translations = {
   appearance: { en: "Appearance", pt: "Aparência", fr: "Apparence" },
   darkMode: { en: "Dark", pt: "Escuro", fr: "Sombre" },
   lightMode: { en: "Light", pt: "Claro", fr: "Clair" },
+  editSpecialistDesc: {
+    en: "Edit your specialist page information.",
+    pt: "Edite as informações da sua página de especialista.",
+    fr: "Modifiez les informations de votre page spécialiste."
+  },
+  specialistChangesNotice: {
+    en: "Changes will be visible on your public specialist page.",
+    pt: "As alterações serão visíveis na sua página pública de especialista.",
+    fr: "Les modifications seront visibles sur votre page spécialiste publique."
+  },
 };
 
 interface LanguageContextType {

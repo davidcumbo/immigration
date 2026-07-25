@@ -63,7 +63,7 @@ export function AccessibilityPage() {
             <li className="bg-surface-2 p-3.5 rounded-sm border border-border flex items-start gap-3">
               <Eye className="text-accent shrink-0 mt-0.5" size={18} />
               <div>
-                <strong className="text-white text-xs font-semibold block mb-0.5">
+                <strong className="text-foreground text-xs font-semibold block mb-0.5">
                   {isPt ? 'Contraste WCAG AA Elevado' : 'High WCAG AA Contrast'}
                 </strong>
                 <span className="text-xs text-muted-foreground font-medium leading-relaxed">
@@ -76,7 +76,7 @@ export function AccessibilityPage() {
             <li className="bg-surface-2 p-3.5 rounded-sm border border-border flex items-start gap-3">
               <Sparkles className="text-accent shrink-0 mt-0.5" size={18} />
               <div>
-                <strong className="text-white text-xs font-semibold block mb-0.5">
+                <strong className="text-foreground text-xs font-semibold block mb-0.5">
                   {isPt ? 'Tipografia Escalonável' : 'Scalable Typography'}
                 </strong>
                 <span className="text-xs text-muted-foreground font-medium leading-relaxed">
@@ -103,15 +103,15 @@ export function AccessibilityPage() {
                 : 'All interactive controls across IMMIGRATION7 can be accessed using standard keyboard inputs:'}
           </p>
           <div className="bg-surface-2 p-4 rounded-sm border border-border space-y-2">
-            <div className="flex items-center gap-2 text-white text-xs font-semibold">
+            <div className="flex items-center gap-2 text-foreground text-xs font-semibold">
               <Keyboard size={16} className="text-accent" />
               <span>{isPt ? 'Atalhos Principais' : 'Key Commands'}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground font-medium">
-              <div><strong className="text-white">Tab:</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
-              <div><strong className="text-white">Shift + Tab:</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
-              <div><strong className="text-white">Enter / Espaço:</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
-              <div><strong className="text-white">Esc:</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
+              <div><strong className="text-foreground">Tab:</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
+              <div><strong className="text-foreground">Shift + Tab:</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
+              <div><strong className="text-foreground">Enter / Espaço:</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
+              <div><strong className="text-foreground">Esc:</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
             </div>
           </div>
         </div>
@@ -151,7 +151,7 @@ export function AccessibilityPage() {
           </p>
           <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
             <Mail className="text-accent" size={18} />
-            <span className="text-white text-xs font-semibold">accessibility@immigration7.com</span>
+            <span className="text-foreground text-xs font-semibold">accessibility@immigration7.com</span>
           </div>
         </div>
       )
@@ -171,7 +171,7 @@ export function AccessibilityPage() {
         <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-white font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
@@ -181,7 +181,7 @@ export function AccessibilityPage() {
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-white">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
           </Link>
         </div>
 
@@ -192,7 +192,7 @@ export function AccessibilityPage() {
               <Accessibility size={13} />
               <span>{isPt ? 'Inclusão Digital' : isFr ? 'Inclusion Numérique' : 'Digital Inclusion'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-white">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Acessibilidade Universal' : isFr ? 'Accessibilité Universelle' : 'Universal Accessibility'}
             </h1>
             <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-relaxed">
@@ -211,7 +211,7 @@ export function AccessibilityPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isPt ? 'Pesquisar na acessibilidade...' : isFr ? 'Rechercher...' : 'Search accessibility...'}
-                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
+                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-foreground placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
                 />
               </div>
             </div>
@@ -254,7 +254,7 @@ export function AccessibilityPage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-surface border border-border rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
               >
-                <h2 className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />
                   {sec.title}
                 </h2>
@@ -279,7 +279,7 @@ export function AccessibilityPage() {
             © {new Date().getFullYear()} IMMIGRATION7, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-white">
+          <div className="flex flex-wrap items-center gap-4 text-foreground">
             <Link to="/about" className="hover:text-accent transition-colors">
               {isPt ? 'Sobre' : 'About'}
             </Link>

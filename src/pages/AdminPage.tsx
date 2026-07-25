@@ -52,7 +52,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
       <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-white/10 rounded-xl p-8 shadow-2xl">
-        <h3 className="text-2xl font-bold mb-6 text-white">{t('createCoverAd')}</h3>
+        <h3 className="text-2xl font-bold mb-6 text-foreground">{t('createCoverAd')}</h3>
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="text-[10px] font-semibold text-slate-500 mb-2 block">{t('adPublicIdLabel')}</label>
@@ -61,7 +61,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               type="text"
               value={formData.public_id}
               onChange={(e) => setFormData({ ...formData, public_id: e.target.value })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
               placeholder={t('publicIdPlaceholder')}
             />
           </div>
@@ -72,7 +72,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               type="url"
               value={formData.image_url}
               onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
               placeholder="https://images.unsplash.com/..."
             />
           </div>
@@ -83,7 +83,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
               type="number"
               value={formData.duration_days}
               onChange={(e) => setFormData({ ...formData, duration_days: parseInt(e.target.value) })}
-              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+              className="w-full px-4 py-3 bg-border border border-transparent rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
               min="1"
             />
           </div>
@@ -150,7 +150,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
       <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <h3 className="text-xl font-bold text-white">{t('postNewScholarship')}</h3>
+          <h3 className="text-xl font-bold text-foreground">{t('postNewScholarship')}</h3>
           <button onClick={onClose} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-slate-400">
             <X size={20} />
           </button>
@@ -164,7 +164,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 type="text" 
                 value={formData.title}
                 onChange={(e) => setFormData({...formData, title: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
                 placeholder="Ex: Bolsa de Mérito 2024"
               />
             </div>
@@ -175,7 +175,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 type="text" 
                 value={formData.provider}
                 onChange={(e) => setFormData({...formData, provider: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
                 placeholder="Ex: Fundação Calouste Gulbenkian"
               />
             </div>
@@ -189,7 +189,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 type="text" 
                 value={formData.country}
                 onChange={(e) => setFormData({...formData, country: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
                 placeholder="Ex: Portugal"
               />
             </div>
@@ -200,7 +200,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 type="text" 
                 value={formData.education_level}
                 onChange={(e) => setFormData({...formData, education_level: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
                 placeholder="Ex: Mestrado"
               />
             </div>
@@ -214,7 +214,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 type="date" 
                 value={formData.deadline}
                 onChange={(e) => setFormData({...formData, deadline: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
               />
             </div>
             <div className="space-y-2">
@@ -223,7 +223,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 required
                 value={formData.funding_type}
                 onChange={(e) => setFormData({...formData, funding_type: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-bold"
+                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-bold"
               >
                 <option value="total">{t('totalFunded')}</option>
                 <option value="partial">{t('partiallyFunded')}</option>
@@ -237,7 +237,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
               required
               value={formData.requirements}
               onChange={(e) => setFormData({...formData, requirements: e.target.value})}
-              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none min-h-[100px] resize-none transition-all text-slate-400"
+              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none min-h-[100px] resize-none transition-all text-slate-400"
               placeholder={t('jobDescPlaceholder')}
             />
           </div>
@@ -249,7 +249,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
               type="url" 
               value={formData.link}
               onChange={(e) => setFormData({...formData, link: e.target.value})}
-              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-white focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
               placeholder="https://exemplo.com/bolsa"
             />
           </div>
@@ -1125,7 +1125,7 @@ export function AdminPage() {
               <Shield size={20} className="fill-current/10" />
             </div>
             <div>
-              <h1 className="text-xs font-semibold text-white">{t('adminDashboard') || 'Painel Admin'}</h1>
+              <h1 className="text-xs font-semibold text-foreground">{t('adminDashboard') || 'Painel Admin'}</h1>
               <p className="text-[9px] text-accent font-semibold tracking-[0.2em]">{t('platformManagement') || 'Controle'}</p>
             </div>
           </div>
@@ -1161,7 +1161,7 @@ export function AdminPage() {
                     : "bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
                 )}
               >
-                <tab.icon size={16} className={isActive ? "text-white" : "text-muted-foreground group-hover:text-slate-300 transition-colors"} />
+                <tab.icon size={16} className={isActive ? "text-foreground" : "text-muted-foreground group-hover:text-slate-300 transition-colors"} />
                 <span className="truncate">{tab.label}</span>
                 {isActive && (
                   <motion.div 
@@ -1191,7 +1191,7 @@ export function AdminPage() {
         <header className="bg-surface border-b border-border p-6 md:p-8 relative overflow-hidden flex flex-col justify-center">
           <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div className="relative z-10">
-            <h2 className="text-xl md:text-2xl font-semibold text-white">
+            <h2 className="text-xl md:text-2xl font-semibold text-foreground">
               {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
               {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
               {activeTab === 'users' && (t('tabUsers') || 'Usuários')}
@@ -1256,7 +1256,7 @@ export function AdminPage() {
                       </div>
                       <p className="text-[9px] font-semibold text-muted-foreground mb-1">{stat.label}</p>
                     </div>
-                    <p className="text-2xl font-semibold text-white">{stat.value.toLocaleString()}</p>
+                    <p className="text-2xl font-semibold text-foreground">{stat.value.toLocaleString()}</p>
                   </motion.div>
                 ))}
               </div>
@@ -1401,7 +1401,7 @@ export function AdminPage() {
                             {profile.name?.charAt(0)}
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-white truncate max-w-[120px]">{profile.name}</p>
+                            <p className="text-xs font-bold text-foreground truncate max-w-[120px]">{profile.name}</p>
                             <p className="text-[9px] font-semibold text-muted-foreground">Destaque</p>
                           </div>
                         </div>
@@ -1419,13 +1419,13 @@ export function AdminPage() {
                   <div className="flex flex-1 flex-col justify-center p-6 bg-blue-600/5 rounded-sm border border-blue-500/10 text-center">
                     <ImageIcon size={32} className="text-blue-500 mx-auto mb-4" />
                     <p className="text-[10px] font-semibold text-slate-500 mb-1">Incidência Turismo</p>
-                    <p className="text-3xl font-semibold text-white">{analyticsData.tourismIncidence}</p>
+                    <p className="text-3xl font-semibold text-foreground">{analyticsData.tourismIncidence}</p>
                     <p className="text-[9px] font-medium text-slate-500 mt-2">Posts com foco em turismo e fotos</p>
                   </div>
                   <div className="flex flex-1 flex-col justify-center p-6 bg-accent/5 rounded-sm border border-accent/10 text-center">
                     <ShieldCheck size={32} className="text-accent mx-auto mb-4" />
                     <p className="text-[10px] font-semibold text-slate-500 mb-1">Análises por IA</p>
-                    <p className="text-3xl font-semibold text-white">{analyticsData.aiUsage}</p>
+                    <p className="text-3xl font-semibold text-foreground">{analyticsData.aiUsage}</p>
                     <p className="text-[9px] font-medium text-slate-500 mt-2">Casos processados via Gemini Pro</p>
                   </div>
                 </div>
@@ -1490,7 +1490,7 @@ export function AdminPage() {
           {activeTab === 'verifications' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <h3 className="text-sm font-semibold text-white">{t('pendingBusinessVerifications')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('pendingBusinessVerifications')}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -1509,7 +1509,7 @@ export function AdminPage() {
                     ) : (
                       pendingProfiles.map((req) => (
                         <tr key={req.id} className="hover:bg-white/[0.01] transition-colors group">
-                          <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">{req.business_name}</td>
+                          <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{req.business_name}</td>
                           <td className="px-8 py-6 text-xs text-muted-foreground">
                             <div className="flex flex-wrap gap-1">
                               {req.categories?.map((catKey: string) => (
@@ -1519,7 +1519,7 @@ export function AdminPage() {
                               )) || translateValue(req.category)}
                             </div>
                           </td>
-                          <td className="px-8 py-6 text-xs text-white/90">{req.owner?.full_name}</td>
+                          <td className="px-8 py-6 text-xs text-foreground/90">{req.owner?.full_name}</td>
                           <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(req.created_at).toLocaleDateString()}</td>
                           <td className="px-8 py-6 text-right">
                             <div className="flex items-center justify-end gap-2">
@@ -1540,7 +1540,7 @@ export function AdminPage() {
           {activeTab === 'users' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-white">{t('userManagement')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('userManagement')}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -1555,8 +1555,8 @@ export function AdminPage() {
                   <tbody className="divide-y divide-border">
                     {users.map((user) => (
                       <tr key={user.id} className="hover:bg-white/[0.01] transition-colors group">
-                        <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
-                        <td className="px-8 py-6 text-xs text-white/80">{user.email}</td>
+                        <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
+                        <td className="px-8 py-6 text-xs text-foreground/80">{user.email}</td>
                         <td className="px-8 py-6">
                               <span className={cn(
                                 "px-3 py-1 rounded-sm text-[8px] font-semibold border",
@@ -1589,7 +1589,7 @@ export function AdminPage() {
           {activeTab === 'businesses' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-white">{t('businessManagement')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('businessManagement')}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -1607,11 +1607,11 @@ export function AdminPage() {
                       const isOld = isOldBusiness(biz.created_at);
                       return (
                         <tr key={biz.id} className={cn("hover:bg-white/[0.01] transition-colors group", isOld && "bg-accent/[0.02]")}>
-                          <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">
+                          <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">
                             {biz.business_name}
                             {isOld && <span className="ml-2 text-[8px] bg-accent text-accent-foreground px-2 py-0.5 rounded-sm font-semibold shadow-md">{t('activeMoreThan4Months')}</span>}
                           </td>
-                          <td className="px-8 py-6 text-xs text-white/90 font-medium">{biz.owner?.full_name}</td>
+                          <td className="px-8 py-6 text-xs text-foreground/90 font-medium">{biz.owner?.full_name}</td>
                           <td className="px-8 py-6">
                             <span className={cn(
                               "px-3 py-1 rounded-sm text-[8px] font-semibold border",
@@ -1645,7 +1645,7 @@ export function AdminPage() {
           {activeTab === 'activations' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-white">{t('activationRequests')}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t('activationRequests')}</h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -1660,8 +1660,8 @@ export function AdminPage() {
                   <tbody className="divide-y divide-border">
                     {activationRequests.map((req) => (
                       <tr key={req.id} className="hover:bg-white/[0.01] transition-colors group">
-                        <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">{req.user?.full_name}</td>
-                        <td className="px-8 py-6 text-xs text-white/90 font-medium">{req.business?.business_name || t('account')}</td>
+                        <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{req.user?.full_name}</td>
+                        <td className="px-8 py-6 text-xs text-foreground/90 font-medium">{req.business?.business_name || t('account')}</td>
                         <td className="px-8 py-6 text-xs text-muted-foreground leading-relaxed">{req.reason}</td>
                         <td className="px-8 py-6 text-right">
                           <div className="flex items-center justify-end gap-2">
@@ -1682,7 +1682,7 @@ export function AdminPage() {
             <div className="space-y-12">
               <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
                 <div className="p-8 border-b border-border">
-                  <h3 className="text-sm font-semibold text-white">{t('deactivated')} - {t('users')}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('users')}</h3>
                   <p className="text-[8px] font-semibold text-muted-foreground mt-2 opacity-70">{t('activeMoreThan4Months')}</p>
                 </div>
                 <div className="overflow-x-auto">
@@ -1702,8 +1702,8 @@ export function AdminPage() {
                       ) : (
                         oldUsers.map((user) => (
                           <tr key={user.id} className="hover:bg-white/[0.01] transition-colors group">
-                            <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
-                            <td className="px-8 py-6 text-xs text-white/80 font-medium">{user.email}</td>
+                            <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
+                            <td className="px-8 py-6 text-xs text-foreground/80 font-medium">{user.email}</td>
                             <td className="px-8 py-6">
                               <span className={cn(
                                 "px-3 py-1 rounded-sm text-[8px] font-semibold border",
@@ -1730,7 +1730,7 @@ export function AdminPage() {
 
               <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
                 <div className="p-8 border-b border-border">
-                  <h3 className="text-sm font-semibold text-white">{t('deactivated')} - {t('businesses')}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('businesses')}</h3>
                   <p className="text-[8px] font-semibold text-muted-foreground mt-2 opacity-70">{t('activeMoreThan4Months')}</p>
                 </div>
                 <div className="overflow-x-auto">
@@ -1750,8 +1750,8 @@ export function AdminPage() {
                       ) : (
                         oldBusinesses.map((biz) => (
                           <tr key={biz.id} className="hover:bg-white/[0.01] transition-colors group">
-                            <td className="px-8 py-6 font-bold text-white group-hover:text-accent transition-colors text-sm">{biz.business_name}</td>
-                            <td className="px-8 py-6 text-xs text-white/80 font-medium">{biz.owner?.full_name}</td>
+                            <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{biz.business_name}</td>
+                            <td className="px-8 py-6 text-xs text-foreground/80 font-medium">{biz.owner?.full_name}</td>
                             <td className="px-8 py-6">
                               <span className={cn(
                                 "px-3 py-1 rounded-sm text-[8px] font-semibold border",
@@ -1803,7 +1803,7 @@ export function AdminPage() {
                         {user.full_name?.charAt(0) || '?'}
                       </div>
                       <div className="flex-1 text-left min-w-0">
-                        <div className="font-bold text-xs text-white truncate">{user.full_name}</div>
+                        <div className="font-bold text-xs text-foreground truncate">{user.full_name}</div>
                         <div className="text-[9px] text-muted-foreground font-semibold truncate">{user.email}</div>
                       </div>
                     </button>
@@ -1821,7 +1821,7 @@ export function AdminPage() {
                         {selectedUser.full_name?.charAt(0)}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-white truncate">{selectedUser.full_name}</div>
+                        <div className="font-bold text-xs text-foreground truncate">{selectedUser.full_name}</div>
                         <div className="text-[8px] text-accent font-semibold leading-none">Online</div>
                       </div>
                     </div>
@@ -1846,7 +1846,7 @@ export function AdminPage() {
                           )}>
                             <p className={cn(
                               "text-[8px] font-semibold",
-                              isMe ? "text-white/70" : "text-accent"
+                              isMe ? "text-foreground/70" : "text-accent"
                             )}>
                               {isMe ? "Equipe IMMIGRATION" : selectedUser.full_name}
                             </p>
@@ -1859,7 +1859,7 @@ export function AdminPage() {
                                 <p className="font-semibold text-[8px] mb-1 opacity-70">
                                   {repliedMsg.sender_id !== selectedUser.id ? 'Equipe IMMIGRATION' : selectedUser.full_name}
                                 </p>
-                                <p className="truncate text-white/80">{repliedMsg.message}</p>
+                                <p className="truncate text-foreground/80">{repliedMsg.message}</p>
                               </div>
                             )}
 
@@ -1869,7 +1869,7 @@ export function AdminPage() {
                                 <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-all" />
                               </div>
                             )}
-                            {msg.message && <p className="text-xs leading-relaxed font-bold text-white/90">{msg.message}</p>}
+                            {msg.message && <p className="text-xs leading-relaxed font-bold text-foreground/90">{msg.message}</p>}
                             
                             <div className="flex items-center justify-between gap-6 pt-1">
                               <p className={cn("text-[8px] font-semibold opacity-50")}>
@@ -1919,7 +1919,7 @@ export function AdminPage() {
                               sendMessage(selectedUser.id);
                             }
                           }}
-                          className="w-full px-5 py-4 bg-surface border border-border rounded-sm text-xs text-white focus:outline-none focus:border-accent transition-all resize-none pr-12 placeholder:text-muted-foreground placeholder:italic"
+                          className="w-full px-5 py-4 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:border-accent transition-all resize-none pr-12 placeholder:text-muted-foreground placeholder:italic"
                           rows={1}
                           placeholder="Escreva uma mensagem..."
                         />
@@ -1957,7 +1957,7 @@ export function AdminPage() {
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm font-semibold text-white">{t('manageFeedAds')}</h3>
+                      <h3 className="text-sm font-semibold text-foreground">{t('manageFeedAds')}</h3>
                       <p className="text-[8px] font-semibold text-muted-foreground opacity-70">{t('manageFeedAdsDesc')}</p>
                     </div>
                   </div>
@@ -1974,7 +1974,7 @@ export function AdminPage() {
               <div className="space-y-8">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-white">Gestão de Publicidade de Capa e Chat</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Gestão de Publicidade de Capa e Chat</h3>
                     <p className="text-[8px] font-semibold text-muted-foreground opacity-70 mt-1">Configure anúncios segmentados para capas de perfil ou fundos de chat.</p>
                   </div>
                   <button 
@@ -1999,7 +1999,7 @@ export function AdminPage() {
                           ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-accent/5">
                               <FileText className="text-accent mb-2" size={24} />
-                              <h4 className="font-bold text-xs text-white">{ad.title}</h4>
+                              <h4 className="font-bold text-xs text-foreground">{ad.title}</h4>
                               <p className="text-[10px] text-muted-foreground line-clamp-2 mt-2">{ad.content}</p>
                             </div>
                           )}
@@ -2008,7 +2008,7 @@ export function AdminPage() {
                             <div className="px-2 py-1 bg-accent text-accent-foreground text-[8px] font-semibold rounded-sm shadow-lg">
                               {ad.placement}
                             </div>
-                            <div className="px-2 py-1 bg-background border border-border text-white text-[8px] font-semibold rounded-sm shadow-lg">
+                            <div className="px-2 py-1 bg-background border border-border text-foreground text-[8px] font-semibold rounded-sm shadow-lg">
                               {ad.type}
                             </div>
                           </div>
@@ -2057,7 +2057,7 @@ export function AdminPage() {
                 
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 relative z-10">
                   <div>
-                    <h3 className="text-2xl font-semibold mb-2 text-white">Alojamentos Pendentes</h3>
+                    <h3 className="text-2xl font-semibold mb-2 text-foreground">Alojamentos Pendentes</h3>
                     <p className="text-muted-foreground text-[10px] font-semibold opacity-80 max-w-xl">Revise cuidadosamente cada anúncio antes de torná-lo público para garantir a qualidade da plataforma.</p>
                   </div>
                   <div className="flex items-center gap-4">
@@ -2076,7 +2076,7 @@ export function AdminPage() {
                           <Home size={30} className="opacity-40" />
                         </div>
                         <div className="space-y-2">
-                          <p className="text-lg font-semibold text-white">Tudo em dia!</p>
+                          <p className="text-lg font-semibold text-foreground">Tudo em dia!</p>
                           <p className="text-muted-foreground text-[9px] font-semibold opacity-70">Nenhum alojamento aguardando aprovação.</p>
                         </div>
                       </div>
@@ -2101,7 +2101,7 @@ export function AdminPage() {
                           </div>
 
                           <div className="absolute bottom-6 left-6 right-6 space-y-1">
-                            <h4 className="font-semibold text-lg text-white truncate group-hover:text-accent transition-colors">{acc.title}</h4>
+                            <h4 className="font-semibold text-lg text-foreground truncate group-hover:text-accent transition-colors">{acc.title}</h4>
                             <div className="flex items-center gap-2 text-muted-foreground text-[9px] font-semibold">
                               <MapPin size={12} className="text-accent" />
                               <span className="truncate">{acc.location_city}, {acc.location_country}</span>
@@ -2126,7 +2126,7 @@ export function AdminPage() {
                             </div>
                             <div className="p-4 bg-background rounded-sm border border-border group-hover:border-accent/10 transition-all">
                               <p className="text-[9px] text-muted-foreground font-semibold mb-1 opacity-70">Quartos / Camas</p>
-                              <p className="text-lg font-semibold text-white leading-none">
+                              <p className="text-lg font-semibold text-foreground leading-none">
                                 {acc.bedrooms || 0} / {acc.beds || 0}
                               </p>
                             </div>
@@ -2138,7 +2138,7 @@ export function AdminPage() {
                             </div>
                             <div className="min-w-0">
                               <p className="text-[9px] text-muted-foreground font-semibold opacity-70 mb-0.5">Proprietário</p>
-                              <p className="text-xs font-bold truncate text-white leading-none mb-1">{acc.owner?.full_name || 'Desconhecido'}</p>
+                              <p className="text-xs font-bold truncate text-foreground leading-none mb-1">{acc.owner?.full_name || 'Desconhecido'}</p>
                               <p className="text-[10px] text-accent font-semibold truncate">{acc.owner?.email}</p>
                             </div>
                           </div>
@@ -2147,7 +2147,7 @@ export function AdminPage() {
                             <div className="flex gap-3">
                               <button 
                                 onClick={() => setSelectedAccommodation(acc)}
-                                className="flex-1 py-3 bg-background border border-border hover:bg-border/40 text-white rounded-sm transition-all flex items-center justify-center gap-2 text-[9px] font-semibold active:scale-95"
+                                className="flex-1 py-3 bg-background border border-border hover:bg-border/40 text-foreground rounded-sm transition-all flex items-center justify-center gap-2 text-[9px] font-semibold active:scale-95"
                               >
                                 <Eye size={14} /> Detalhes
                               </button>
@@ -2189,7 +2189,7 @@ export function AdminPage() {
               <div className="bg-background border border-border rounded-sm p-8 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                   <div>
-                    <h3 className="text-sm font-semibold text-white">Gestão de Bolsas de Estudo</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Gestão de Bolsas de Estudo</h3>
                     <p className="text-[8px] font-semibold text-muted-foreground mt-1 opacity-70">Publique e gerencie bolsas de estudo para os usuários.</p>
                   </div>
                   <button 
@@ -2230,11 +2230,11 @@ export function AdminPage() {
                           <div className="grid grid-cols-2 gap-3 text-[8px] font-semibold">
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
                               <p className="text-muted-foreground mb-1 opacity-70">País</p>
-                              <p className="text-white truncate">{scholarship.country}</p>
+                              <p className="text-foreground truncate">{scholarship.country}</p>
                             </div>
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
                               <p className="text-muted-foreground mb-1 opacity-70">Nível</p>
-                              <p className="text-white truncate">{scholarship.education_level}</p>
+                              <p className="text-foreground truncate">{scholarship.education_level}</p>
                             </div>
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
                               <p className="text-muted-foreground mb-1 opacity-70">{t('funding')}</p>
@@ -2258,7 +2258,7 @@ export function AdminPage() {
               <div className="bg-background border border-border rounded-sm p-8 shadow-sm">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                   <div>
-                    <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <BookOpen className="text-accent" size={18} />
                       Gestão do Blog da Emigração
                     </h3>
@@ -2314,7 +2314,7 @@ export function AdminPage() {
                                   <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="font-bold text-xs text-white line-clamp-1 truncate">{post.title}</p>
+                                  <p className="font-bold text-xs text-foreground line-clamp-1 truncate">{post.title}</p>
                                   <p className="text-[10px] text-muted-foreground truncate">{post.summary}</p>
                                 </div>
                               </div>
@@ -2399,7 +2399,7 @@ export function AdminPage() {
                         <X size={20} />
                       </button>
 
-                      <h4 className="text-xl font-semibold text-white tracking-tight mb-6 flex items-center gap-2">
+                      <h4 className="text-xl font-semibold text-foreground tracking-tight mb-6 flex items-center gap-2">
                         <BookOpen className="text-blue-500" size={20} />
                         {editingBlogPost ? 'Editar Artigo' : 'Publicar Novo Artigo'}
                       </h4>
@@ -2446,7 +2446,7 @@ export function AdminPage() {
                             <input 
                               type="text" 
                               required
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.title}
                               onChange={(e) => setBlogForm({...blogForm, title: e.target.value})}
                               placeholder="ex: Guia Completo para Visto Francês"
@@ -2457,7 +2457,7 @@ export function AdminPage() {
                             <label className="text-[10px] font-semibold text-slate-400">Slug (URL amigável)</label>
                             <input 
                               type="text"
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.slug}
                               onChange={(e) => setBlogForm({...blogForm, slug: e.target.value})}
                               placeholder="ex: guia-completo-visto-frances"
@@ -2467,7 +2467,7 @@ export function AdminPage() {
                           <div className="space-y-2">
                             <label className="text-[10px] font-semibold text-slate-400">Categoria</label>
                             <select 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.category}
                               onChange={(e) => setBlogForm({...blogForm, category: e.target.value})}
                             >
@@ -2485,7 +2485,7 @@ export function AdminPage() {
                             <label className="text-[10px] font-semibold text-slate-400">Autor</label>
                             <input 
                               type="text" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.author_name}
                               onChange={(e) => setBlogForm({...blogForm, author_name: e.target.value})}
                             />
@@ -2495,7 +2495,7 @@ export function AdminPage() {
                             <label className="text-[10px] font-semibold text-slate-400">Tempo de Leitura (minutos)</label>
                             <input 
                               type="number" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.read_time}
                               onChange={(e) => setBlogForm({...blogForm, read_time: Number(e.target.value)})}
                             />
@@ -2505,7 +2505,7 @@ export function AdminPage() {
                             <label className="text-[10px] font-semibold text-slate-400">Imagem de Capa (URL)</label>
                             <input 
                               type="url" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.cover_image}
                               onChange={(e) => setBlogForm({...blogForm, cover_image: e.target.value})}
                               placeholder="https://images.unsplash.com/..."
@@ -2517,7 +2517,7 @@ export function AdminPage() {
                           <label className="text-[10px] font-semibold text-slate-400">Resumo (SEO e Cards)</label>
                           <textarea 
                             required
-                            className="w-full h-20 bg-[#141415] border border-white/5 rounded-xl p-3 text-white focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                            className="w-full h-20 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors resize-none"
                             value={blogForm.summary}
                             onChange={(e) => setBlogForm({...blogForm, summary: e.target.value})}
                             placeholder="Um resumo curto do artigo para atrair leitores."
@@ -2528,7 +2528,7 @@ export function AdminPage() {
                           <label className="text-[10px] font-semibold text-slate-400">Conteúdo do Artigo (Suporta cabeçalhos como # e ## para formatação automática)</label>
                           <textarea 
                             required
-                            className="w-full h-80 bg-[#141415] border border-white/5 rounded-xl p-3 text-white font-mono focus:outline-none focus:border-blue-500 transition-colors resize-y"
+                            className="w-full h-80 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground font-mono focus:outline-none focus:border-blue-500 transition-colors resize-y"
                             value={blogForm.content}
                             onChange={(e) => setBlogForm({...blogForm, content: e.target.value})}
                             placeholder="# Meu Título\n\nTexto do artigo...\n\n## Subtítulo\n\nMais conteúdo..."
@@ -2550,7 +2550,7 @@ export function AdminPage() {
                           <button 
                             type="button" 
                             onClick={() => setShowCreateBlogModal(false)}
-                            className="px-5 py-3 bg-surface-2 hover:bg-border text-white rounded-xl text-xs font-bold transition-all"
+                            className="px-5 py-3 bg-surface-2 hover:bg-border text-foreground rounded-xl text-xs font-bold transition-all"
                           >
                             Cancelar
                           </button>
@@ -2573,7 +2573,7 @@ export function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                 <div>
-                  <h2 className="text-sm font-semibold text-white flex items-center gap-3">
+                  <h2 className="text-sm font-semibold text-foreground flex items-center gap-3">
                     <Zap className="text-accent" />
                     Panfilo.ai Intelligence Center
                   </h2>
@@ -2599,7 +2599,7 @@ export function AdminPage() {
                     </div>
                     <h3 className="font-semibold text-[9px] text-muted-foreground">Instruções Gerais</h3>
                   </div>
-                  <p className="text-2xl font-semibold text-white">{aiInstructions.filter(i => i.category === 'general').length}</p>
+                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'general').length}</p>
                 </div>
                 <div className="bg-background border border-border rounded-sm p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-4">
@@ -2608,7 +2608,7 @@ export function AdminPage() {
                     </div>
                     <h3 className="font-semibold text-[9px] text-muted-foreground">Regras de Visto</h3>
                   </div>
-                  <p className="text-2xl font-semibold text-white">{aiInstructions.filter(i => i.category === 'visa_rule').length}</p>
+                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'visa_rule').length}</p>
                 </div>
                 <div className="bg-background border border-border rounded-sm p-6 shadow-sm">
                   <div className="flex items-center gap-3 mb-4">
@@ -2617,7 +2617,7 @@ export function AdminPage() {
                     </div>
                     <h3 className="font-semibold text-[9px] text-muted-foreground">Memórias Recentes</h3>
                   </div>
-                  <p className="text-2xl font-semibold text-white">{aiInstructions.filter(i => i.category === 'memory').length}</p>
+                  <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'memory').length}</p>
                 </div>
               </div>
 
@@ -2636,7 +2636,7 @@ export function AdminPage() {
                     {aiInstructions.map((inst) => (
                       <tr key={inst.id} className="border-b border-border/40 hover:bg-white/[0.01] transition-colors">
                         <td className="px-6 py-4">
-                          <div className="font-bold text-xs text-white">{inst.title}</div>
+                          <div className="font-bold text-xs text-foreground">{inst.title}</div>
                           <div className="text-[10px] text-muted-foreground mt-1 line-clamp-1">{inst.content}</div>
                         </td>
                         <td className="px-6 py-4">
@@ -2711,7 +2711,7 @@ export function AdminPage() {
                     <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-background border border-border rounded-sm overflow-hidden shadow-2xl">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-semibold text-white">{selectedInstruction ? 'Editar Memória' : 'Nova Instrução de Cérebro'}</h3>
+                          <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? 'Editar Memória' : 'Nova Instrução de Cérebro'}</h3>
                           <p className="text-[8px] font-semibold text-muted-foreground mt-1">Isso afetará o comportamento imediato do Panfilo.ai</p>
                         </div>
                         <button onClick={() => setShowInstructionModal(false)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
@@ -2727,7 +2727,7 @@ export function AdminPage() {
                               type="text" 
                               value={aiInstructionForm.title}
                               onChange={(e) => setAiInstructionForm({...aiInstructionForm, title: e.target.value})}
-                              className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-white focus:ring-1 focus:ring-accent/50 outline-none transition-all"
+                              className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all"
                               placeholder="Ex: Regra de Visto de Estudo Portugal"
                             />
                           </div>
@@ -2737,7 +2737,7 @@ export function AdminPage() {
                               required
                               value={aiInstructionForm.category}
                               onChange={(e) => setAiInstructionForm({...aiInstructionForm, category: e.target.value})}
-                              className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-white focus:ring-1 focus:ring-accent/50 outline-none transition-all font-bold"
+                              className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all font-bold"
                             >
                               <option value="general">Instrução Geral (Cérebro)</option>
                               <option value="visa_rule">Regra Legal / Visto</option>
@@ -2753,7 +2753,7 @@ export function AdminPage() {
                             required
                             value={aiInstructionForm.content}
                             onChange={(e) => setAiInstructionForm({...aiInstructionForm, content: e.target.value})}
-                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-sm text-white focus:ring-1 focus:ring-accent/50 outline-none min-h-[200px] resize-none transition-all"
+                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none min-h-[200px] resize-none transition-all"
                             placeholder="Descreva aqui o que o Panfilo deve saber ou como deve agir..."
                           />
                         </div>
@@ -2789,7 +2789,7 @@ export function AdminPage() {
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border flex items-center justify-between bg-gradient-to-r from-accent/5 to-transparent">
                 <div>
-                  <h3 className="text-sm font-semibold text-white">{t('reportsManagement')}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('reportsManagement')}</h3>
                   <p className="text-[8px] font-semibold text-muted-foreground mt-1 opacity-70">{t('reportsManagementDesc')}</p>
                 </div>
                 <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center text-accent border border-accent/20 shadow-lg">
@@ -2814,7 +2814,7 @@ export function AdminPage() {
                       reports.map((report) => (
                         <tr key={report.id} className="hover:bg-white/[0.01] transition-colors group">
                           <td className="px-8 py-6">
-                            <div className="font-bold text-xs text-white group-hover:text-accent transition-colors">{report.reported_user?.full_name}</div>
+                            <div className="font-bold text-xs text-foreground group-hover:text-accent transition-colors">{report.reported_user?.full_name}</div>
                             <div className="text-[9px] text-muted-foreground font-semibold">{report.reported_user?.email}</div>
                             {report.reported_user?.status === 'banned' && (
                               <span className="text-[8px] bg-accent/20 text-accent px-2 py-0.5 rounded-sm border border-accent/30 font-semibold mt-2 inline-block shadow-sm">
@@ -2831,7 +2831,7 @@ export function AdminPage() {
                             </div>
                           </td>
                           <td className="px-8 py-6">
-                            <div className="text-xs text-white font-bold">{report.reporter?.full_name}</div>
+                            <div className="text-xs text-foreground font-bold">{report.reporter?.full_name}</div>
                             <div className="text-[9px] text-muted-foreground font-semibold">{report.reporter?.email}</div>
                           </td>
                           <td className="px-8 py-6">
@@ -2894,7 +2894,7 @@ export function AdminPage() {
                     <Home className="text-blue-500" size={24} />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-semibold tracking-tight text-white">{selectedAccommodation.title}</h3>
+                    <h3 className="text-2xl font-semibold tracking-tight text-foreground">{selectedAccommodation.title}</h3>
                     <p className="text-[10px] text-slate-500 font-semibold">{t(selectedAccommodation.property_type)}</p>
                   </div>
                 </div>
@@ -2952,7 +2952,7 @@ export function AdminPage() {
                   <div className="space-y-8">
                     <div>
                       <label className="text-[10px] font-semibold text-slate-500 mb-3 block opacity-70">{t('location')}</label>
-                      <div className="flex items-center gap-3 text-sm text-white font-bold bg-border/30 p-4 rounded-2xl border border-white/5 shadow-inner">
+                      <div className="flex items-center gap-3 text-sm text-foreground font-bold bg-border/30 p-4 rounded-2xl border border-white/5 shadow-inner">
                         <MapPin size={20} className="text-blue-500" />
                         <span>{selectedAccommodation.location_city}, {selectedAccommodation.location_country}</span>
                       </div>
@@ -2965,7 +2965,7 @@ export function AdminPage() {
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-500 font-semibold tracking-tighter opacity-70">{t('rooms')}</p>
-                          <p className="font-semibold text-white">{selectedAccommodation.rooms}</p>
+                          <p className="font-semibold text-foreground">{selectedAccommodation.rooms}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-4 p-4 bg-border/30 rounded-2xl border border-white/5 shadow-sm">
@@ -2974,7 +2974,7 @@ export function AdminPage() {
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-500 font-semibold tracking-tighter opacity-70">{t('bathrooms')}</p>
-                          <p className="font-semibold text-white">{selectedAccommodation.bathrooms}</p>
+                          <p className="font-semibold text-foreground">{selectedAccommodation.bathrooms}</p>
                         </div>
                       </div>
                     </div>
@@ -2986,7 +2986,7 @@ export function AdminPage() {
                           <Avatar src={selectedAccommodation.owner?.avatar_url} className="w-full h-full" />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-white truncate">{selectedAccommodation.owner?.full_name}</p>
+                          <p className="font-semibold text-foreground truncate">{selectedAccommodation.owner?.full_name}</p>
                           <p className="text-[10px] font-medium text-slate-500 tracking-tight truncate">{selectedAccommodation.owner?.email}</p>
                         </div>
                       </div>
@@ -2999,7 +2999,7 @@ export function AdminPage() {
                         </button>
                         <Link 
                           to={`/profile/${selectedAccommodation.owner?.id}`}
-                          className="flex-1 py-3 bg-border hover:bg-[#4a4b4c] text-white rounded-xl text-[10px] font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 border border-white/5 shadow-sm"
+                          className="flex-1 py-3 bg-border hover:bg-[#4a4b4c] text-foreground rounded-xl text-[10px] font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 border border-white/5 shadow-sm"
                         >
                           <User size={16} /> {t('viewProfile')}
                         </Link>
@@ -3058,14 +3058,14 @@ export function AdminPage() {
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowDeactivateModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-white/10 rounded-2xl p-8 shadow-2xl">
-              <h3 className="text-2xl font-semibold tracking-tight text-white mb-6 leading-tight">{t('deactivate')} {deactivationType}</h3>
+              <h3 className="text-2xl font-semibold tracking-tight text-foreground mb-6 leading-tight">{t('deactivate')} {deactivationType}</h3>
               <div className="space-y-8">
                 <div className="space-y-3">
                   <label className="text-[10px] font-semibold text-slate-500 mb-2 block opacity-70">{t('duration')} (Months)</label>
                   <select 
                     value={deactivationMonths} 
                     onChange={(e) => setDeactivationMonths(parseInt(e.target.value))}
-                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all shadow-inner appearance-none cursor-pointer"
+                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all shadow-inner appearance-none cursor-pointer"
                   >
                     {[1, 2, 3, 4].map(m => <option key={m} value={m} className="bg-surface-2">{m} {t('month')}{m > 1 ? 's' : ''}</option>)}
                   </select>
@@ -3084,12 +3084,12 @@ export function AdminPage() {
                   <textarea 
                     value={adminMessage} 
                     onChange={(e) => setAdminMessage(e.target.value)}
-                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all resize-none h-32 shadow-inner placeholder:text-slate-500 placeholder:italic"
+                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all resize-none h-32 shadow-inner placeholder:text-slate-500 placeholder:italic"
                     placeholder={t('writeReason')}
                   />
                 </div>
                 <div className="flex gap-4 pt-4">
-                  <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-[#4a4b4c] text-white rounded-xl font-semibold text-[10px] transition-all active:scale-95 border border-white/5 shadow-sm">{t('cancel')}</button>
+                  <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-[#4a4b4c] text-foreground rounded-xl font-semibold text-[10px] transition-all active:scale-95 border border-white/5 shadow-sm">{t('cancel')}</button>
                   <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-[10px] rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95 shadow-lg">
                     {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <XCircle size={18} />} {t('deactivate')}
                   </button>
@@ -3113,7 +3113,7 @@ export function AdminPage() {
                     {selectedUser?.full_name?.charAt(0) || '?'}
                   </div>
                   <div>
-                    <h3 className="font-semibold text-white">{selectedUser?.full_name || 'User'}</h3>
+                    <h3 className="font-semibold text-foreground">{selectedUser?.full_name || 'User'}</h3>
                     <p className="text-[10px] text-blue-500 font-semibold">{t('directChat')}</p>
                   </div>
                 </div>
@@ -3138,7 +3138,7 @@ export function AdminPage() {
                           "max-w-[80%] p-4 rounded-2xl space-y-2 shadow-md relative",
                           isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-white/5 rounded-tl-none px-5"
                         )}>
-                            <p className={cn("text-[9px] font-semibold", isMe ? "text-white/70" : "text-blue-500")}>
+                            <p className={cn("text-[9px] font-semibold", isMe ? "text-foreground/70" : "text-blue-500")}>
                               {isMe ? t('teamLabel') : selectedUser.full_name}
                             </p>
                           {msg.image_url && (
@@ -3170,7 +3170,7 @@ export function AdminPage() {
                           sendMessage(selectedUser.id);
                         }
                       }}
-                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 shadow-inner placeholder:text-slate-500 placeholder:italic"
+                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 shadow-inner placeholder:text-slate-500 placeholder:italic"
                       rows={1}
                       placeholder={t('writeMessage')}
                     />
@@ -3200,7 +3200,7 @@ export function AdminPage() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedProfile(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
               <div className="p-8 border-b border-white/10 flex items-center justify-between bg-surface/30">
-                <h3 className="text-2xl font-semibold tracking-tight text-white">{selectedProfile.business_name}</h3>
+                <h3 className="text-2xl font-semibold tracking-tight text-foreground">{selectedProfile.business_name}</h3>
                 <button onClick={() => setSelectedProfile(null)} className="p-3 hover:bg-foreground/5 rounded-full transition-all active:scale-95 text-slate-500 hover:text-foreground">
                   <XCircle size={28} />
                 </button>
@@ -3221,7 +3221,7 @@ export function AdminPage() {
                   </div>
                   <div className="p-4 bg-border/30 rounded-2xl border border-white/5 shadow-inner">
                     <label className="text-[10px] font-semibold text-slate-500 mb-2 block opacity-70">{t('owner')}</label>
-                    <p className="font-semibold text-white">{selectedProfile.owner?.full_name}</p>
+                    <p className="font-semibold text-foreground">{selectedProfile.owner?.full_name}</p>
                   </div>
                   <div className="col-span-2 p-4 bg-border/30 rounded-2xl border border-white/5 shadow-inner">
                     <label className="text-[10px] font-semibold text-slate-500 mb-2 block opacity-70">{t('address')}</label>
@@ -3257,7 +3257,7 @@ export function AdminPage() {
                       <Send size={16} /> {t('sendAsDirectMessage')}
                     </button>
                   </div>
-                  <textarea value={adminMessage} onChange={(e) => setAdminMessage(e.target.value)} placeholder={t('writeMessage')} className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none shadow-inner h-24 placeholder:text-slate-500 placeholder:italic" />
+                  <textarea value={adminMessage} onChange={(e) => setAdminMessage(e.target.value)} placeholder={t('writeMessage')} className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none shadow-inner h-24 placeholder:text-slate-500 placeholder:italic" />
                 </div>
               </div>
               <div className="p-8 bg-surface/30 border-t border-white/5 flex gap-4">
@@ -3290,7 +3290,7 @@ export function AdminPage() {
             >
               <div className="p-8 border-b border-white/5 flex items-center justify-between bg-surface/50">
                 <div>
-                  <h3 className="text-xl font-bold text-white">Criar Nova Publicidade</h3>
+                  <h3 className="text-xl font-bold text-foreground">Criar Nova Publicidade</h3>
                   <p className="text-[10px] font-semibold text-slate-500 mt-1">Configure os parâmetros do seu anúncio segmentado</p>
                 </div>
                 <button 
@@ -3406,7 +3406,7 @@ export function AdminPage() {
                 </div>
 
                 <div className="space-y-6">
-                  <h4 className="text-xs font-semibold text-white flex items-center gap-2">
+                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                     <Globe size={14} className="text-blue-500" /> Segmentação Geográfica
                   </h4>
                   <div className="grid grid-cols-2 gap-4">
@@ -3437,7 +3437,7 @@ export function AdminPage() {
                 </div>
 
                 <div className="space-y-6">
-                  <h4 className="text-xs font-semibold text-white flex items-center gap-2">
+                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
                     <Clock size={14} className="text-blue-500" /> Duração da Campanha
                   </h4>
                   <div className="grid grid-cols-4 gap-3">

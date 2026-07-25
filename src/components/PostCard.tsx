@@ -480,7 +480,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               isStamped ? "text-accent" : "text-muted-foreground"
             )}
           >
-             <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-white")} />
+             <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
           </button>
           <span className="text-[12px] font-bold text-foreground px-1">{stampsCount}</span>
           <button 

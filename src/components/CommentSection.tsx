@@ -196,7 +196,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
   return (
     <div className="px-4 py-4 border-t border-white/5 bg-black/20">
       <div className="mb-6 flex gap-3">
-        <div className="w-8 h-8 rounded-full overflow-hidden bg-secondary shrink-0 text-white">
+        <div className="w-8 h-8 rounded-full overflow-hidden bg-secondary shrink-0 text-foreground">
           <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
         </div>
         <div className="flex-1 flex gap-2">

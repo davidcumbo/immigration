@@ -196,7 +196,7 @@ export const BookingModal: React.FC = () => {
             <div className="w-20 h-20 bg-accent/10 rounded-sm flex items-center justify-center mx-auto mb-6 border border-accent/20">
               <Check size={40} className="text-accent" />
             </div>
-            <h2 className="text-xl font-semibold mb-4 text-white">{t('confirmBooking')}!</h2>
+            <h2 className="text-xl font-semibold mb-4 text-foreground">{t('confirmBooking')}!</h2>
             <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
               {t('bookingSuccess')}
             </p>
@@ -204,7 +204,7 @@ export const BookingModal: React.FC = () => {
         ) : (
           <>
             <div className="p-6 border-b border-border flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">{t('bookConsultation')}</h2>
+              <h2 className="text-sm font-semibold text-foreground">{t('bookConsultation')}</h2>
               <button onClick={closeBooking} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                 <X size={20} />
               </button>
@@ -227,7 +227,7 @@ export const BookingModal: React.FC = () => {
                       )}
                     >
                       <div>
-                        <div className="font-semibold text-[10px] text-white group-hover:text-accent transition-colors">{service.title}</div>
+                        <div className="font-semibold text-[10px] text-foreground group-hover:text-accent transition-colors">{service.title}</div>
                         <div className="text-[10px] text-muted-foreground font-semibold">{service.duration} • {service.price}</div>
                       </div>
                       {selectedService?.id === service.id && <CheckCircle2 size={18} className="text-accent" />}
@@ -248,7 +248,7 @@ export const BookingModal: React.FC = () => {
                         setBookingMonth(e.target.value);
                         setBookingDay('');
                       }}
-                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none text-white"
+                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none text-foreground"
                     >
                       <option value="">{t('selectMonth')}</option>
                       {months.map(m => (
@@ -267,7 +267,7 @@ export const BookingModal: React.FC = () => {
                       value={bookingDay}
                       onChange={(e) => setBookingDay(e.target.value)}
                       disabled={!bookingMonth}
-                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-white"
+                      className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-foreground"
                     >
                       <option value="">{t('selectDay')}</option>
                       {getAvailableDatesInMonth().map(day => (
@@ -287,7 +287,7 @@ export const BookingModal: React.FC = () => {
                     value={bookingTime}
                     onChange={(e) => setBookingTime(e.target.value)}
                     disabled={!bookingDay}
-                    className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-white"
+                    className="w-full pl-10 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-[10px] font-semibold outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50 text-foreground"
                   >
                     <option value="">{t('selectTime')}</option>
                     {(selectedService?.available_hours && selectedService.available_hours.length > 0 
@@ -310,7 +310,7 @@ export const BookingModal: React.FC = () => {
                 <div className="p-4 bg-accent/5 border border-accent/20 rounded-sm">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-semibold text-muted-foreground">{t('service')}</span>
-                    <span className="text-[10px] font-semibold text-white">{selectedService.title}</span>
+                    <span className="text-[10px] font-semibold text-foreground">{selectedService.title}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold text-muted-foreground">{t('total')}</span>

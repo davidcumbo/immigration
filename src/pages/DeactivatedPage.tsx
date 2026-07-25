@@ -91,15 +91,15 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
             <Shield className="text-black" size={32} />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('deactivatedAccount')}</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t('deactivatedAccount')}</h1>
             <p className="text-muted-foreground text-sm font-medium">{t('accountSuspendedByAdmin')}</p>
           </div>
         </div>
 
-        <div className="p-8 space-y-8 text-white">
+        <div className="p-8 space-y-8 text-foreground">
           <div className="bg-white/5 rounded-md p-6 border border-white/10">
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <MessageSquare size={20} className="text-white" />
+              <MessageSquare size={20} className="text-foreground" />
               {t('whyDeactivated')}
             </h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
@@ -127,7 +127,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
             </form>
           ) : (
             <div className="bg-white/10 border border-white/20 rounded-md p-6 text-center">
-              <h3 className="text-white font-bold mb-2">{t('requestSentTitle')}</h3>
+              <h3 className="text-foreground font-bold mb-2">{t('requestSentTitle')}</h3>
               <p className="text-muted-foreground text-sm">{t('teamReviewRequestSoon')}</p>
             </div>
           )}
@@ -135,7 +135,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
           {/* Chat with Admin */}
           <div className="border-t border-white/10 pt-8">
             <h3 className="text-sm font-bold text-muted-foreground mb-4 flex items-center gap-2">
-              <MessageSquare size={16} className="text-white" />
+              <MessageSquare size={16} className="text-foreground" />
               {t('adminConversation')}
             </h3>
             <div className="h-64 bg-black/30 rounded-md border border-white/10 p-4 overflow-y-auto mb-4 flex flex-col gap-3 custom-scrollbar">
@@ -148,7 +148,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
                     "max-w-[80%] p-3 rounded-md text-sm",
                     msg.sender_id === profile.id 
                       ? "bg-white text-black self-end rounded-tr-none font-medium" 
-                      : "bg-white/10 text-white self-start rounded-tl-none border border-white/10"
+                      : "bg-white/10 text-foreground self-start rounded-tl-none border border-white/10"
                   )}
                 >
                   {msg.content}

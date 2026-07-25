@@ -119,26 +119,26 @@ export function MyReservationsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background px-4 py-8 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-background px-4 py-8 text-foreground flex items-center justify-center">
         <Loader2 className="animate-spin text-accent" size={32} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-10 text-white">
+    <div className="min-h-screen bg-background pb-20 md:pb-10 text-foreground">
       {/* Header */}
       <div className="bg-background/80 border-b border-border sticky top-16 z-20 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center gap-4 mb-4">
             <button 
               onClick={() => navigate(-1)}
-              className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-white transition-colors flex items-center justify-center"
+              className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-foreground transition-colors flex items-center justify-center"
             >
               <ArrowLeft size={16} />
             </button>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-0.5">{t('bookings')}</h1>
+              <h1 className="text-[15px] font-semibold text-foreground mb-0.5">{t('bookings')}</h1>
               <p className="text-[10px] text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
             </div>
           </div>
@@ -150,7 +150,7 @@ export function MyReservationsPage() {
               placeholder={t('search')?.toUpperCase()}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-surface border border-border rounded-sm py-3 pl-10 pr-4 text-xs font-semibold placeholder-muted-foreground text-white focus:outline-none focus:border-accent/50 transition-all"
+              className="w-full bg-surface border border-border rounded-sm py-3 pl-10 pr-4 text-xs font-semibold placeholder-muted-foreground text-foreground focus:outline-none focus:border-accent/50 transition-all"
             />
           </div>
 
@@ -191,7 +191,7 @@ export function MyReservationsPage() {
             <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
               <Calendar size={28} className="text-accent" />
             </div>
-            <h3 className="text-sm font-semibold text-white mb-2">
+            <h3 className="text-sm font-semibold text-foreground mb-2">
               {activeTab === 'approved' ? t('noBookings') : t('noRequests')}
             </h3>
             <p className="text-[10px] text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
@@ -250,7 +250,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
             )}
           </div>
           <div>
-            <h4 className="text-sm font-semibold text-white group-hover:text-accent transition-colors">
+            <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors">
               {activeTab === 'my' ? booking.business?.business_name : booking.user?.full_name}
             </h4>
             <p className="text-xs font-semibold text-muted-foreground mt-1">{booking.service?.title}</p>
@@ -273,11 +273,11 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
 
         <div className="flex flex-col md:items-end gap-4">
           <div className="flex items-center gap-4 bg-surface-2/30 px-4 py-2.5 rounded-sm border border-border">
-            <div className="flex items-center gap-2 text-[10px] font-semibold text-white">
+            <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground">
               <Calendar size={14} className="text-accent" />
               <span>{booking.booking_date}</span>
             </div>
-            <div className="flex items-center gap-2 text-[10px] font-semibold text-white">
+            <div className="flex items-center gap-2 text-[10px] font-semibold text-foreground">
               <Clock size={14} className="text-accent" />
               <span>{booking.booking_time}</span>
             </div>
@@ -288,7 +288,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
               <>
                 <Link 
                   to={`/specialists/${booking.business?.id}`}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-white"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
                 >
                   <ExternalLink size={12} />
                   {t('viewBusiness')}
@@ -334,7 +334,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 )}
                 <Link 
                   to={`/messages?type=user&id=${booking.user_id}`}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-white"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-[10px] font-semibold transition-colors text-foreground"
                 >
                   <MessageCircle size={12} />
                   {t('message')}
@@ -350,7 +350,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
           <div className="flex items-center gap-2 text-[9px] text-accent font-semibold bg-accent/5 px-3 py-2 rounded-sm border border-accent/10">
             <AlertCircle size={12} />
             <span>{t('specialistUnavailable')}</span>
-            <Link to="/specialists" className="text-white hover:text-accent underline ml-1">{t('viewOtherSpecialists')}</Link>
+            <Link to="/specialists" className="text-foreground hover:text-accent underline ml-1">{t('viewOtherSpecialists')}</Link>
           </div>
           <button 
             onClick={() => onCancel(booking.id)}

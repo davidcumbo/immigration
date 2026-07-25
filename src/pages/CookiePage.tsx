@@ -44,7 +44,7 @@ export function CookiePage() {
           <ul className="space-y-3">
             <li className="bg-surface-2 p-4 rounded-sm border border-border">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="font-semibold text-white text-xs">
+                <span className="font-semibold text-foreground text-xs">
                   {isPt ? '1. Estritamente Necessários' : '1. Strictly Necessary Cookies'}
                 </span>
                 <span className="px-2 py-0.5 rounded-sm text-[9px] font-semibold bg-accent text-accent-foreground">
@@ -60,7 +60,7 @@ export function CookiePage() {
 
             <li className="bg-surface-2 p-4 rounded-sm border border-border">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="font-semibold text-white text-xs">
+                <span className="font-semibold text-foreground text-xs">
                   {isPt ? '2. Preferências e Idioma' : '2. Preference & Language Cookies'}
                 </span>
                 <span className="px-2 py-0.5 rounded-sm text-[9px] font-semibold bg-surface text-gray-300 border border-border">
@@ -106,7 +106,7 @@ export function CookiePage() {
           </p>
           <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
             <Mail className="text-accent" size={18} />
-            <span className="text-white text-xs font-semibold">privacy@immigration7.com</span>
+            <span className="text-foreground text-xs font-semibold">privacy@immigration7.com</span>
           </div>
         </div>
       )
@@ -126,7 +126,7 @@ export function CookiePage() {
         <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-white font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
@@ -136,7 +136,7 @@ export function CookiePage() {
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-white">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
           </Link>
         </div>
 
@@ -147,7 +147,7 @@ export function CookiePage() {
               <Cookie size={13} />
               <span>{isPt ? 'Política de Cookies' : isFr ? 'Politique des Cookies' : 'Cookie Policy'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-white">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Uso de Cookies' : isFr ? 'Utilisation des Cookies' : 'Cookie Use'}
             </h1>
             <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-relaxed">
@@ -166,7 +166,7 @@ export function CookiePage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isPt ? 'Pesquisar sobre cookies...' : isFr ? 'Rechercher...' : 'Search cookies...'}
-                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
+                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-foreground placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
                 />
               </div>
             </div>
@@ -209,7 +209,7 @@ export function CookiePage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-surface border border-border rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
               >
-                <h2 className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />
                   {sec.title}
                 </h2>

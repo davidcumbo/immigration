@@ -24,9 +24,9 @@ export default function UserDetailsModal({ userId, onClose }: { userId: string, 
         >
           <X size={20} />
         </button>
-        <h2 className="text-xl font-semibold text-white tracking-tighter">Member <span className="text-accent">Profile</span></h2>
+        <h2 className="text-xl font-semibold text-foreground tracking-tighter">Member <span className="text-accent">Profile</span></h2>
         <div className="mt-6 space-y-4">
-          <p className="text-muted-foreground text-sm">Loading detailed data for member ID: <span className="text-white font-mono">{userId}</span></p>
+          <p className="text-muted-foreground text-sm">Loading detailed data for member ID: <span className="text-foreground font-mono">{userId}</span></p>
           <div className="h-40 bg-surface-2 rounded-xl animate-pulse" />
         </div>
       </motion.div>

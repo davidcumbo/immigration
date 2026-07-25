@@ -513,7 +513,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   Jornada Interativa
                 </span>
                 
-                <h4 className="text-xs font-semibold text-white tracking-tight line-clamp-2">
+                <h4 className="text-xs font-semibold text-foreground tracking-tight line-clamp-2">
                   {journey.title}
                 </h4>
 
@@ -582,7 +582,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 <X size={14} />
               </button>
             </div>
-            <h3 className="text-sm font-semibold text-white pt-2">
+            <h3 className="text-sm font-semibold text-foreground pt-2">
               Partilhar Jornada
             </h3>
             <p className="text-[10px] text-zinc-400 font-bold leading-relaxed">

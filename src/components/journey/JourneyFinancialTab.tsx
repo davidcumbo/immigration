@@ -49,7 +49,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
             </div>
             <p className="text-[9px] font-semibold text-muted-foreground">{t('initialBudget')}</p>
           </div>
-          <p className="text-2xl font-semibold tracking-tight text-white">
+          <p className="text-2xl font-semibold tracking-tight text-foreground">
             {(profile?.initial_budget || 0).toLocaleString('pt-BR', { 
               style: 'currency', 
               currency: profile?.budget_currency || 'USD' 
@@ -82,7 +82,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
       {/* Transactions List - Elegant Dark Style */}
       <section className="bg-surface border border-border rounded-sm overflow-hidden shadow-xl shadow-black/30">
         <div className="p-6 border-b border-border flex items-center justify-between bg-background/30">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <Activity size={16} className="text-accent" /> {t('financialTransactions')}
             <button onClick={() => setActiveGuide('financial')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
@@ -127,7 +127,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
                     <Trash2 size={12} />
                   </button>
                 </div>
-                <p className="text-xs font-semibold text-white mb-1.5 line-clamp-1">{inc.description}</p>
+                <p className="text-xs font-semibold text-foreground mb-1.5 line-clamp-1">{inc.description}</p>
                 <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1.5">
                    <Clock size={10} /> {format(parseISO(inc.date), 'dd/MM/yyyy')}
                 </p>
@@ -150,12 +150,12 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
                     <Trash2 size={12} />
                   </button>
                 </div>
-                <p className="text-xs font-semibold text-white mb-1.5 line-clamp-1">{exp.description}</p>
+                <p className="text-xs font-semibold text-foreground mb-1.5 line-clamp-1">{exp.description}</p>
                 <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1.5">
                    <Clock size={10} /> {format(parseISO(exp.date), 'dd/MM/yyyy')}
                 </p>
               </div>
-              <p className="text-lg font-semibold mt-5 text-white">-{Number(exp.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
+              <p className="text-lg font-semibold mt-5 text-foreground">-{Number(exp.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
             </div>
           ))}
           {(expenses.length === 0 && income.length === 0) && (

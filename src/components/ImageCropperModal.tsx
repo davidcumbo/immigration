@@ -311,7 +311,7 @@ export function ImageCropperModal({
             <div className="flex gap-3">
               <button
                 onClick={onCancel}
-                className="px-4 py-2 bg-surface border border-border text-white text-[10px] font-semibold rounded-sm transition-colors"
+                className="px-4 py-2 bg-surface border border-border text-foreground text-[10px] font-semibold rounded-sm transition-colors"
               >
                 Cancelar
               </button>

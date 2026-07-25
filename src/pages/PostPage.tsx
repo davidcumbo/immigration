@@ -84,7 +84,7 @@ export function PostPage() {
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-white p-4">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-foreground p-4">
         <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
         <button 
           onClick={() => navigate(-1)}

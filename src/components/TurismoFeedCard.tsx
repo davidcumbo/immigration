@@ -128,10 +128,10 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               </div>
 
               <div>
-                 <p className="text-[11px] font-bold text-white line-clamp-2 leading-tight drop-shadow-md">
+                 <p className="text-[11px] font-bold text-foreground line-clamp-2 leading-tight drop-shadow-md">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
-                 <div className="flex items-center gap-1 mt-1 text-[10px] text-white/90 font-bold">
+                 <div className="flex items-center gap-1 mt-1 text-[10px] text-foreground/90 font-bold">
                    <Heart size={10} className="fill-white" />
                    {localReactions[post.id] || post.reactions_count}
                  </div>

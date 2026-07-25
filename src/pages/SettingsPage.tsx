@@ -273,7 +273,7 @@ export function SettingsPage() {
                         </div>
                         {isUploading && (
                           <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center">
-                            <Loader2 className="animate-spin text-white" size={24} />
+                            <Loader2 className="animate-spin text-foreground" size={24} />
                           </div>
                         )}
                       </div>

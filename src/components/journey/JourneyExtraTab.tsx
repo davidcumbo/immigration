@@ -37,7 +37,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
       {/* Tasks */}
       <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <CheckCircle2 size={16} className="text-accent" /> {t('tasks')}
             <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
@@ -45,7 +45,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
           </h3>
           <button 
             onClick={handleAddTask}
-            className="p-2 bg-background border border-border text-white rounded-sm hover:opacity-85 transition-all shadow-md"
+            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all shadow-md"
           >
             <Plus size={14} />
           </button>
@@ -69,7 +69,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
                 )}>
                   <Check size={12} className={task.is_completed ? "opacity-100" : "opacity-0"} />
                 </div>
-                <p className={cn("text-xs font-semibold text-white transition-all", task.is_completed && "line-through text-muted-foreground")}>{task.title}</p>
+                <p className={cn("text-xs font-semibold text-foreground transition-all", task.is_completed && "line-through text-muted-foreground")}>{task.title}</p>
               </div>
             </div>
           ))}
@@ -79,7 +79,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
       {/* Courses */}
       <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
         <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-white">
+          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <GraduationCap size={16} className="text-accent" /> {t('courses')}
             <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
               <AlertCircle size={12} />
@@ -87,7 +87,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
           </h3>
           <button 
             onClick={handleAddCourse}
-            className="p-2 bg-background border border-border text-white rounded-sm hover:opacity-85 transition-all shadow-md"
+            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all shadow-md"
           >
             <Plus size={14} />
           </button>
@@ -95,12 +95,12 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
         <div className="space-y-4">
           {courses.map((course) => (
             <div key={course.id} className="p-4 bg-background rounded-sm border border-border hover:border-accent/30 transition-all">
-              <p className="text-xs font-semibold text-white mb-1.5">{course.name}</p>
+              <p className="text-xs font-semibold text-foreground mb-1.5">{course.name}</p>
               <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-2">
                 <University size={10} /> {course.institution}
               </p>
               <div className="mt-3 flex items-center justify-between">
-                 <span className="px-2.5 py-1 bg-surface text-white border border-border text-[8px] font-semibold rounded-sm">
+                 <span className="px-2.5 py-1 bg-surface text-foreground border border-border text-[8px] font-semibold rounded-sm">
                    {course.status}
                  </span>
               </div>
@@ -111,7 +111,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
 
       {/* Notes */}
       <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
-        <h3 className="text-xs font-semibold flex items-center gap-3 text-white mb-8">
+        <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground mb-8">
           <FileText size={16} className="text-accent" /> {t('notes')}
           <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
             <AlertCircle size={12} />
@@ -119,7 +119,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
         </h3>
         <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
           <textarea 
-            className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[240px] outline-none text-white resize-none pb-12 font-semibold"
+            className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[240px] outline-none text-foreground resize-none pb-12 font-semibold"
             placeholder="Suas anotações pessoais estratégicas..."
             value={notes}
             onChange={(e) => handleUpdateNotes(e.target.value)}

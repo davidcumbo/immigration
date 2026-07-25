@@ -43,7 +43,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
         
         <div className="p-8 text-center">
           <Lock size={48} className="text-amber-500 mx-auto mb-6" />
-          <p className="text-white/80 mb-8 leading-relaxed">
+          <p className="text-foreground/80 mb-8 leading-relaxed">
             {t('loginRequiredDesc')}
           </p>
           
@@ -60,7 +60,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
             </button>
             <button 
               onClick={onClose}
-              className="w-full py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-foreground/10 transition-all"
+              className="w-full py-4 bg-white/5 text-foreground font-bold rounded-xl hover:bg-foreground/10 transition-all"
             >
               {t('cancel')}
             </button>

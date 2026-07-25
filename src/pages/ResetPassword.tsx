@@ -85,7 +85,7 @@ export function ResetPassword() {
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-white shadow-lg"
+            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-foreground shadow-lg"
           >
             <Globe size={14} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
@@ -134,7 +134,7 @@ export function ResetPassword() {
               className="w-full h-full object-contain p-2"
             />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight mb-2 text-white">
+          <h1 className="text-2xl font-bold tracking-tight mb-2 text-foreground">
             {t('resetPassword')}
           </h1>
           <p className="text-muted-foreground text-sm leading-relaxed mb-6">
@@ -149,7 +149,7 @@ export function ResetPassword() {
             className="text-center"
           >
             <CheckCircle2 size={40} className="text-accent mx-auto mb-6" />
-            <p className="text-white font-bold mb-4">{t('passwordUpdatedSuccess')}</p>
+            <p className="text-foreground font-bold mb-4">{t('passwordUpdatedSuccess')}</p>
             <p className="text-muted-foreground text-sm">
               {t('redirectingToLogin')}
             </p>
@@ -168,7 +168,7 @@ export function ResetPassword() {
                 type="password" 
                 required
                 placeholder={t('newPassword')}
-                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-white placeholder-muted-foreground"
+                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-foreground placeholder-muted-foreground"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -179,7 +179,7 @@ export function ResetPassword() {
                 type="password" 
                 required
                 placeholder={t('confirmNewPassword')}
-                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-white placeholder-muted-foreground"
+                className="w-full px-5 py-3.5 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-sm text-foreground placeholder-muted-foreground"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />

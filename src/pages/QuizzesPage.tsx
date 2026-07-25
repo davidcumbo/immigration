@@ -419,18 +419,18 @@ export function QuizzesPage() {
     const progress = ((currentQuestionIndex + 1) / activeQuiz.questions.length) * 100;
 
     return (
-      <div className="min-h-screen bg-background text-white p-4 md:p-8 flex flex-col items-center">
+      <div className="min-h-screen bg-background text-foreground p-4 md:p-8 flex flex-col items-center">
         <div className="w-full max-w-4xl bg-black border border-white/5 rounded-xl overflow-hidden">
           {/* Header */}
           <div className="p-6 flex items-center justify-between border-b border-white/5">
-            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-[10px] font-bold text-white">
+            <div className="px-3 py-1 bg-white/10 border border-white/20 rounded-md text-[10px] font-bold text-foreground">
               Questão {currentQuestionIndex + 1} de {activeQuiz.questions.length}
             </div>
             <div className="flex items-center gap-4">
               <span className="text-xs text-muted-foreground">{activeQuiz.category} • {activeQuiz.difficulty}</span>
               <button 
                 onClick={handleBackToList}
-                className="flex items-center gap-1 text-white hover:text-slate-300 transition-colors text-sm font-bold"
+                className="flex items-center gap-1 text-foreground hover:text-slate-300 transition-colors text-sm font-bold"
               >
                 <X size={16} /> Desistir
               </button>
@@ -507,7 +507,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-white font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
           </div>
         </div>
       </div>
@@ -519,21 +519,21 @@ export function QuizzesPage() {
     const correctCount = getCorrectCount();
 
     return (
-      <div className="min-h-screen bg-background text-white p-4 md:p-8 flex flex-col items-center overflow-y-auto custom-scrollbar">
+      <div className="min-h-screen bg-background text-foreground p-4 md:p-8 flex flex-col items-center overflow-y-auto custom-scrollbar">
         <div className="w-full max-w-4xl space-y-8">
           <div className="bg-black border border-white/5 rounded-xl overflow-hidden p-12 text-center">
             <div className="w-24 h-24 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-white/20">
-              <Trophy size={48} className="text-white" />
+              <Trophy size={48} className="text-foreground" />
             </div>
             <h1 className="text-4xl font-bold mb-4">Quiz Completo!</h1>
             <p className="text-muted-foreground mb-12">Parabéns por testar os seus conhecimentos</p>
 
             <div className="bg-black/40 rounded-2xl p-10 border border-white/5 mb-12 max-w-md mx-auto">
-              <div className="text-7xl font-semibold mb-4 text-white">
+              <div className="text-7xl font-semibold mb-4 text-foreground">
                 {score}%
               </div>
               <p className="text-lg font-medium text-slate-300 mb-6">{correctCount} de {activeQuiz.questions.length} questões corretas</p>
-              <div className="flex items-center justify-center gap-2 text-white font-bold text-xs">
+              <div className="flex items-center justify-center gap-2 text-foreground font-bold text-xs">
                 <Brain size={16} /> Continue a praticar!
               </div>
             </div>
@@ -572,23 +572,23 @@ export function QuizzesPage() {
                   <div key={q.id} className="p-6 bg-black/40 rounded-xl border border-white/5 flex gap-6">
                     <div className={cn(
                       "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                      isCorrect ? "bg-white/20 text-white" : "bg-white/5 text-slate-400"
+                      isCorrect ? "bg-white/20 text-foreground" : "bg-white/5 text-slate-400"
                     )}>
                       {isCorrect ? <CheckCircle size={20} /> : <X size={20} />}
                     </div>
                     <div className="space-y-3">
                       <h3 className="font-bold leading-relaxed">{idx + 1}. {q.text}</h3>
                       <div className="space-y-1 text-sm">
-                        <p className={cn(isCorrect ? "text-white" : "text-slate-400")}>
+                        <p className={cn(isCorrect ? "text-foreground" : "text-slate-400")}>
                           Sua resposta: <span className="font-medium">{userAnswer || 'Não respondida'}</span>
                         </p>
                         {!isCorrect && (
-                          <p className="text-white">
+                          <p className="text-foreground">
                             Resposta correta: <span className="font-medium">{correctAnswer}</span>
                           </p>
                         )}
                       </div>
-                      <p className="text-xs text-white/60 leading-relaxed">
+                      <p className="text-xs text-foreground/60 leading-relaxed">
                         {q.explanation}
                       </p>
                     </div>
@@ -609,7 +609,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-white font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-[10px] mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
           </div>
         </div>
       </div>
@@ -617,7 +617,7 @@ export function QuizzesPage() {
   }
 
   return (
-    <div className="p-4 md:p-10 pb-24 bg-background min-h-screen text-white overflow-y-auto custom-scrollbar">
+    <div className="p-4 md:p-10 pb-24 bg-background min-h-screen text-foreground overflow-y-auto custom-scrollbar">
       {/* Header Panel */}
       <div className="max-w-7xl mx-auto mb-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-border">
@@ -626,7 +626,7 @@ export function QuizzesPage() {
               <Brain size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 Quizzes sobre Emigração
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -646,7 +646,7 @@ export function QuizzesPage() {
             placeholder="Procurar quizzes por título ou descrição..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-white focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-[10px] font-semibold"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-[10px] font-semibold"
           />
         </div>
       </div>
@@ -675,7 +675,7 @@ export function QuizzesPage() {
                 className={cn(
                   "px-4 py-3 rounded-xl border text-xs font-bold transition-all truncate",
                   selectedCategory === cat 
-                    ? "bg-white/10 border-white/20 text-white" 
+                    ? "bg-white/10 border-white/20 text-foreground" 
                     : "bg-black/40 border-white/5 text-slate-400 hover:border-white/10 hover:bg-foreground/5"
                 )}
               >
@@ -719,13 +719,13 @@ export function QuizzesPage() {
           >
             <div className="flex items-start justify-between mb-8">
               <div className="w-14 h-14 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10">
-                <FileText size={24} className="text-white" />
+                <FileText size={24} className="text-foreground" />
               </div>
               <div className={cn(
                 "px-3 py-1 rounded-md text-[10px] font-bold",
-                quiz.difficulty === 'Fácil' ? "bg-white/10 text-white border border-white/20" :
-                quiz.difficulty === 'Médio' ? "bg-white/10 text-white border border-white/20" :
-                "bg-white/10 text-white border border-white/20"
+                quiz.difficulty === 'Fácil' ? "bg-white/10 text-foreground border border-white/20" :
+                quiz.difficulty === 'Médio' ? "bg-white/10 text-foreground border border-white/20" :
+                "bg-white/10 text-foreground border border-white/20"
               )}>
                 {quiz.difficulty}
               </div>

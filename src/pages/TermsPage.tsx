@@ -57,7 +57,7 @@ export function TermsPage() {
           </p>
           <ul className="list-disc pl-5 space-y-2 text-foreground">
             <li>
-              <strong className="text-white">{isPt ? 'Veracidade das Informações:' : isFr ? 'Exactitude :' : 'Information Accuracy:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? 'Veracidade das Informações:' : isFr ? 'Exactitude :' : 'Information Accuracy:'}</strong>{' '}
               {isPt 
                 ? 'Fornecer dados verdadeiros, exatos e atualizados no momento do registo.'
                 : isFr
@@ -65,7 +65,7 @@ export function TermsPage() {
                   : 'Provide accurate, complete, and current information during registration.'}
             </li>
             <li>
-              <strong className="text-white">{isPt ? 'Segurança da Conta:' : isFr ? 'Sécurité du compte :' : 'Account Security:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? 'Segurança da Conta:' : isFr ? 'Sécurité du compte :' : 'Account Security:'}</strong>{' '}
               {isPt
                 ? 'Manter a confidencialidade das credenciais de acesso sob a sua inteira responsabilidade.'
                 : isFr
@@ -143,7 +143,7 @@ export function TermsPage() {
           </p>
           <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
             <Mail className="text-accent" size={18} />
-            <span className="text-white text-xs font-semibold">legal@immigration7.com</span>
+            <span className="text-foreground text-xs font-semibold">legal@immigration7.com</span>
           </div>
         </div>
       )
@@ -163,7 +163,7 @@ export function TermsPage() {
         <div className="flex items-center justify-between border-b border-border pb-6">
           <button 
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-white font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-[10px] transition-all cursor-pointer active:scale-95"
           >
             <ArrowLeft size={14} />
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
@@ -173,7 +173,7 @@ export function TermsPage() {
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-white">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
           </Link>
         </div>
 
@@ -184,7 +184,7 @@ export function TermsPage() {
               <Scale size={13} />
               <span>{isPt ? 'Condições de Utilização' : isFr ? 'Conditions d\'Utilisation' : 'Terms & Conditions'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-white">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Termos de Serviço' : isFr ? 'Conditions d\'Utilisation' : 'Terms of Service'}
             </h1>
             <p className="text-[10px] sm:text-xs text-muted-foreground font-semibold leading-relaxed">
@@ -203,7 +203,7 @@ export function TermsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isPt ? 'Pesquisar nos termos...' : isFr ? 'Rechercher...' : 'Search terms...'}
-                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
+                  className="w-full bg-background border border-border hover:border-gray-500 rounded-sm py-2 pl-9 pr-4 text-xs text-foreground placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-medium"
                 />
               </div>
             </div>
@@ -246,7 +246,7 @@ export function TermsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-surface border border-border rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
               >
-                <h2 className="text-sm sm:text-base font-semibold text-white flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />
                   {sec.title}
                 </h2>

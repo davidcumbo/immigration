@@ -219,7 +219,7 @@ export function JobsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
@@ -228,7 +228,7 @@ export function JobsPage() {
               <Briefcase size={32} className="text-accent" />
             </div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white mb-2">
+              <h1 className="text-[15px] font-semibold text-foreground mb-2">
                 {t('jobPortal')}
               </h1>
               <p className="text-muted-foreground text-[10px] font-semibold leading-relaxed">
@@ -262,7 +262,7 @@ export function JobsPage() {
                 value={locationTerm}
                 onChange={(e) => setLocationTerm(e.target.value)}
                 placeholder={t('location') || 'Localização'}
-                className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs pl-8 pr-3 py-1.5 text-white focus:outline-none focus:ring-1 focus:ring-accent transition-all placeholder:text-gray-500 w-44"
+                className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs pl-8 pr-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent transition-all placeholder:text-gray-500 w-44"
               />
               {locationTerm && (
                 <button onClick={() => setLocationTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -280,7 +280,7 @@ export function JobsPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t('searchJobs') || 'Pesquisar empregos...'}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-white transition-all placeholder:text-gray-500"
+              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
             />
             {searchTerm && (
               <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
@@ -303,7 +303,7 @@ export function JobsPage() {
             <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 opacity-40 border border-border">
               <Briefcase size={64} />
             </div>
-            <h3 className="text-xl font-semibold text-white mb-2">{t('noJobsFound')}</h3>
+            <h3 className="text-xl font-semibold text-foreground mb-2">{t('noJobsFound')}</h3>
             <p className="text-muted-foreground text-[10px] font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
@@ -326,7 +326,7 @@ export function JobsPage() {
                     <Building2 size={32} className="text-accent" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-[12px] font-semibold mb-1 group-hover:text-accent transition-colors text-white">
+                    <h3 className="text-[12px] font-semibold mb-1 group-hover:text-accent transition-colors text-foreground">
                       {job.title}
                     </h3>
                     <div className="flex items-center gap-2 text-accent text-[9px] font-semibold tracking-[0.2em]">
@@ -367,7 +367,7 @@ export function JobsPage() {
                   <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
                     <Building2 size={24} className="text-accent" />
                   </div>
-                  <h3 className="text-[12px] font-semibold text-white truncate max-w-[200px] md:max-w-md">
+                  <h3 className="text-[12px] font-semibold text-foreground truncate max-w-[200px] md:max-w-md">
                     {selectedJob.title}
                   </h3>
                 </div>
@@ -387,7 +387,7 @@ export function JobsPage() {
                         <Building2 size={48} className="text-accent" />
                       </div>
                       <div>
-                        <h2 className="text-2xl md:text-3xl font-semibold mb-4 text-white leading-snug">{selectedJob.title}</h2>
+                        <h2 className="text-2xl md:text-3xl font-semibold mb-4 text-foreground leading-snug">{selectedJob.title}</h2>
                         <div className="flex flex-wrap gap-6 text-muted-foreground font-semibold text-[9px]">
                           <span className="flex items-center gap-2 text-accent">
                             <MapPin size={18} />
@@ -413,7 +413,7 @@ export function JobsPage() {
                         "px-4 py-4 border rounded-sm transition-all shadow-sm active:scale-95",
                         savedJobIds.has(selectedJob.id) 
                           ? "bg-accent/10 border-accent text-accent" 
-                          : "bg-surface border-border hover:bg-surface-2 text-white"
+                          : "bg-surface border-border hover:bg-surface-2 text-foreground"
                       )}
                     >
                       <Bookmark size={18} className={cn(savedJobIds.has(selectedJob.id) && "fill-current text-accent")} />
@@ -441,10 +441,10 @@ export function JobsPage() {
                         </div>
                         <div>
                           <p className="text-[8px] text-muted-foreground font-semibold mb-1">{t('postedBy')}</p>
-                          <p className="text-[11px] font-semibold text-white">{selectedJob.author?.full_name || t('recruiterEDX')}</p>
+                          <p className="text-[11px] font-semibold text-foreground">{selectedJob.author?.full_name || t('recruiterEDX')}</p>
                         </div>
                       </div>
-                      <button className="px-5 py-3 bg-surface border border-border hover:bg-surface-2 text-white text-[9px] font-semibold rounded-sm transition-all flex items-center gap-2 active:scale-95">
+                      <button className="px-5 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground text-[9px] font-semibold rounded-sm transition-all flex items-center gap-2 active:scale-95">
                         {t('viewProfile')}
                         <ExternalLink size={14} />
                       </button>

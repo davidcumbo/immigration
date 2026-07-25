@@ -75,11 +75,11 @@ function HelpTooltip({ content }: { content: string }) {
                   <div className="p-3 bg-accent/10 text-accent rounded-sm">
                     <AlertCircle size={24} />
                   </div>
-                  <h3 className="text-sm font-semibold text-white">{t('strategicHelp')}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('strategicHelp')}</h3>
                 </div>
                 
                 <div className="bg-surface-2 p-6 rounded-sm border border-border">
-                  <p className="text-sm text-white font-semibold leading-relaxed opacity-90 whitespace-pre-line">
+                  <p className="text-sm text-foreground font-semibold leading-relaxed opacity-90 whitespace-pre-line">
                     {content}
                   </p>
                 </div>
@@ -345,7 +345,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               <Zap size={24} className="fill-current" />
             </div>
             <div>
-              <h2 className="text-2xl font-semibold text-white">{t('menuConfigurator')}</h2>
+              <h2 className="text-2xl font-semibold text-foreground">{t('menuConfigurator')}</h2>
               <p className="text-[10px] text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
             </div>
           </div>
@@ -409,7 +409,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         <HelpTooltip content={examples.identidade} />
                       </label>
                       <div className="p-6 bg-surface-2 border border-border rounded-sm text-center">
-                         <span className="text-lg font-semibold opacity-40 text-white">{t('ourServiceMenu')}</span>
+                         <span className="text-lg font-semibold opacity-40 text-foreground">{t('ourServiceMenu')}</span>
                          <p className="text-[10px] text-accent/60 font-semibold mt-2">{t('exclusiveTitle')}</p>
                       </div>
                     </div>
@@ -428,7 +428,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                 <textarea 
                   value={data.description}
                   onChange={e => setData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-[10px] font-semibold text-white"
+                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-[10px] font-semibold text-foreground"
                   placeholder={t('mainDescriptionPlaceholder')}
                 />
               </div>
@@ -747,7 +747,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                     </div>
 
                     <div className="space-y-1">
-                      <div className="text-sm font-semibold text-white leading-tight flex items-center gap-2">
+                      <div className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2">
                         {pkg.name}
                         <span className="text-[9px] font-semibold px-2 py-0.5 bg-accent/10 text-accent rounded-sm border border-accent/20">{t('active')}</span>
                       </div>
@@ -764,7 +764,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                         <select 
                           value={pkg.currency || 'USD'}
                           onChange={e => handlePackageChange(pkg.id, 'currency', e.target.value)}
-                          className="w-full bg-surface-2 text-white border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
+                          className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
                         >
                           {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
                         </select>
@@ -779,7 +779,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             type="number"
                             value={pkg.price}
                             onChange={e => handlePackageChange(pkg.id, 'price', parseInt(e.target.value) || 0)}
-                            className="w-full bg-surface-2 text-white border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
+                            className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-[10px] font-semibold outline-none focus:border-accent/50"
                           />
                           <div className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-accent/40">{t('finalPrice')}</div>
                         </div>
@@ -849,7 +849,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                    </h3>
                    <div className="flex gap-4">
                      <input 
-                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-[10px] text-white"
+                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-[10px] text-foreground"
                        placeholder={t('generalChecklistPlaceholder')}
                        onKeyDown={(e: any) => {
                          if (e.key === 'Enter' && e.target.value) {
@@ -876,7 +876,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                        <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all shadow-sm">
                           <div className="flex items-center gap-4">
                              <CheckCircle size={18} className="text-accent" />
-                             <span className="font-semibold text-[10px] text-white">{item}</span>
+                             <span className="font-semibold text-[10px] text-foreground">{item}</span>
                           </div>
                           <button onClick={() => setData(prev => ({ ...prev, checklist: prev.checklist.filter((_, idx) => idx !== i) }))} className="text-muted-foreground hover:text-accent transition-colors">
                             <Trash2 size={18} />
@@ -906,7 +906,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                links[i].label = e.target.value;
                                setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
                             }}
-                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-white focus:border-accent/30 outline-none"
+                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-[10px] font-semibold text-foreground focus:border-accent/30 outline-none"
                             placeholder={t('linkNamePlaceholder')}
                           />
                           <input 
