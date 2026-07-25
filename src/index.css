@@ -66,7 +66,8 @@
 
 @layer base {
   body {
-    @apply bg-background text-foreground font-sans text-base;
+    @apply bg-background text-foreground font-sans text-base leading-relaxed;
+    font-family: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   }
 
   /* Heading hierarchy: serif, bold, with decreasing sizes */
@@ -134,6 +135,18 @@
   pre {
     @apply font-mono text-sm;
   }
+}
+
+/* Override Tailwind text sizes to be more readable globally */
+@layer utilities {
+  .text-xs { @apply text-[13px]; }
+  .text-sm { @apply text-[15px]; }
+  .text-base { @apply text-[16px]; }
+  .text-lg { @apply text-[18px]; }
+  .text-xl { @apply text-[20px]; }
+  .text-2xl { @apply text-[26px]; }
+  .text-3xl { @apply text-[32px]; }
+  .text-4xl { @apply text-[40px]; }
 }
 
 /* Custom scrollbar for dark theme */
