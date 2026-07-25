@@ -2,3 +2,6 @@
 # In production set them with: wrangler secret put <NAME>
 GEMINI_API_KEY=
 SUPABASE_ANON_KEY=
+# Cloudflare API token with "Workers AI: Read" (or Edit) permission — powers /api/chat
+# (GLM-4.7-Flash). Never the same as a deploy-scoped token; create a dedicated one.
+CLOUDFLARE_API_TOKEN=

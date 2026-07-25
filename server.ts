@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import { Readable } from "stream";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
@@ -39,6 +40,70 @@ function checkRateLimit(userId: string): { allowed: boolean; retryAfter: number 
     };
   }
   return { allowed: true, retryAfter: 0 };
+}
+
+// --- GLM-4.7-Flash chat (mirrors worker/index.ts's /api/chat for local `npm run dev`) ---
+const CHAT_RATE_LIMIT_MAX = 20; // streaming chat messages per user per hour
+const GENERATION_RATE_LIMIT_MAX = 10; // one-shot (non-streaming) generations per user per hour
+const CHAT_RATE_LIMIT_WINDOW_MS = 3_600_000;
+const CHAT_MAX_MESSAGES = 40;
+const CHAT_MAX_CHARS = 6000;
+const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+const chatRateBuckets = new Map<string, { count: number; windowStart: number }>();
+const genRateBuckets = new Map<string, { count: number; windowStart: number }>();
+
+const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
+
+## Your responsibilities:
+- Answer questions about immigration processes, visa types, requirements, and general guidance
+- Help users navigate the platform (creating posts, connecting with others, finding resources)
+- Provide general immigration information in a clear, friendly, and accessible way
+- Respond in the user's language — the platform serves users from many countries
+
+## Important rules:
+- You are NOT a licensed immigration attorney. Always clarify that your answers are general information, not legal advice. Encourage users to consult a qualified immigration attorney for specific legal guidance.
+- Never guarantee any immigration outcome (visa approval, green card, asylum, etc.)
+- Be empathetic — immigration can be stressful and emotional. Be patient, respectful, and supportive.
+- Do not share personal information about other users.
+- If you don't know something, say so honestly. Do not fabricate information.
+- Keep responses concise and easy to read. Use bullet points and short paragraphs.
+- If a user seems to be in distress or danger, encourage them to contact local emergency services or a qualified professional.
+
+## Tone:
+- Friendly, professional, and welcoming
+- Multilingual — always respond in the language the user is writing in
+- Clear and jargon-free when possible, or explain legal terms simply`;
+
+function checkChatRateLimit(
+  userId: string,
+  kind: "chat" | "gen"
+): { allowed: boolean; retryAfter: number } {
+  const buckets = kind === "chat" ? chatRateBuckets : genRateBuckets;
+  const max = kind === "chat" ? CHAT_RATE_LIMIT_MAX : GENERATION_RATE_LIMIT_MAX;
+  const now = Date.now();
+  const bucket = buckets.get(userId);
+  if (!bucket || now - bucket.windowStart >= CHAT_RATE_LIMIT_WINDOW_MS) {
+    buckets.set(userId, { count: 1, windowStart: now });
+    return { allowed: true, retryAfter: 0 };
+  }
+  bucket.count += 1;
+  if (bucket.count > max) {
+    return {
+      allowed: false,
+      retryAfter: Math.ceil((bucket.windowStart + CHAT_RATE_LIMIT_WINDOW_MS - now) / 1000),
+    };
+  }
+  return { allowed: true, retryAfter: 0 };
+}
+
+function sanitizeChatMessages(messages: unknown): { role: "user" | "assistant"; content: string }[] {
+  if (!Array.isArray(messages)) return [];
+  return messages
+    .filter(
+      (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()
+    )
+    .map((m) => ({ role: m.role, content: String(m.content).slice(0, CHAT_MAX_CHARS) }))
+    .slice(-CHAT_MAX_MESSAGES);
 }
 
 async function startServer() {
@@ -163,6 +228,93 @@ async function startServer() {
     } catch (error: any) {
       console.error("Gemini API proxy error:", error);
       res.status(500).json({ error: error.message || "Failed to generate content." });
+    }
+  });
+
+  app.post("/api/chat", async (req, res) => {
+    try {
+      if (!supabaseAuth) {
+        return res.status(500).json({ error: "Auth is not configured on the server." });
+      }
+      const authHeader = req.headers.authorization || "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+      if (!token) {
+        return res.status(401).json({ error: "Missing authentication token." });
+      }
+      const { data: userData, error: userErr } = await supabaseAuth.auth.getUser(token);
+      if (userErr || !userData?.user) {
+        return res.status(401).json({ error: "Invalid or expired session." });
+      }
+
+      const wantsStream = req.body?.stream !== false;
+      const rl = checkChatRateLimit(userData.user.id, wantsStream ? "chat" : "gen");
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfter));
+        return res.status(429).json({
+          error: "Chegaste ao limite de mensagens de IA por hora. Tenta novamente daqui a pouco.",
+          retry_after: rl.retryAfter,
+        });
+      }
+
+      const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+      const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+      const gatewayId = process.env.AI_GATEWAY_ID;
+      if (!accountId || !apiToken) {
+        return res.status(500).json({ error: "Cloudflare Workers AI is not configured on the server." });
+      }
+
+      const messages = sanitizeChatMessages(req.body?.messages);
+      if (messages.length === 0) {
+        return res.status(400).json({ error: "No messages provided." });
+      }
+
+      const system =
+        typeof req.body?.system === "string" && req.body.system.trim()
+          ? req.body.system.slice(0, 8000)
+          : DEFAULT_CHAT_SYSTEM_PROMPT;
+      const wantsJson = req.body?.json === true;
+      const url = gatewayId
+        ? `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat/chat/completions`
+        : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
+      const glmModel = gatewayId ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+
+      const upstream = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: glmModel,
+          messages: [{ role: "system", content: system }, ...messages],
+          stream: wantsStream,
+          max_tokens: typeof req.body?.max_tokens === "number" ? req.body.max_tokens : 1024,
+          temperature: typeof req.body?.temperature === "number" ? req.body.temperature : 0.7,
+          ...(wantsJson ? { response_format: { type: "json_object" } } : {}),
+        }),
+      });
+
+      if (!upstream.ok) {
+        const errText = await upstream.text().catch(() => "");
+        console.error("Workers AI error:", upstream.status, errText);
+        return res
+          .status(502)
+          .json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
+      }
+
+      if (!wantsStream) {
+        const data: any = await upstream.json();
+        return res.json({ text: data?.choices?.[0]?.message?.content ?? "" });
+      }
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      if (upstream.body) {
+        Readable.fromWeb(upstream.body as any).pipe(res);
+      } else {
+        res.end();
+      }
+    } catch (error: any) {
+      console.error("Chat proxy error:", error);
+      res.status(500).json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
     }
   });
 

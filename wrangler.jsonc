@@ -27,9 +27,14 @@
     { "binding": "RATE_LIMIT", "id": "5a03fe2e957b48b6bc9e8a06c97e361a" }
   ],
 
-  // Non-secret var. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY) go via `wrangler secret put`.
+  // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
+  // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
+  // dashboard (AI > AI Gateway) to get caching/rate-limiting/spend-limit controls for the
+  // GLM-4.7-Flash chat endpoint, then put its id here — leave empty to call Workers AI directly.
   "vars": {
-    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co"
+    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
+    "CLOUDFLARE_ACCOUNT_ID": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+    "AI_GATEWAY_ID": "immigration-chatbot"
   },
 
   "observability": { "enabled": true }

@@ -3,6 +3,11 @@
  *
  * Replaces the Express `server.ts` in production. Responsibilities:
  *   - POST /api/generate  → authenticated Gemini proxy (JWT + KV rate limit, model cascade)
+ *                           kept ONLY for vision-dependent calls (document/photo image analysis)
+ *                           that a text-only chat model cannot perform.
+ *   - POST /api/chat      → authenticated Cloudflare Workers AI (GLM-4.7-Flash) proxy, via AI
+ *                           Gateway when configured. Streams OpenAI-compatible SSE back to the
+ *                           client; also supports a non-streaming mode for one-shot generations.
  *   - POST /api/upload    → authenticated upload to R2 (public → /media, or private → signed URL)
  *   - POST /api/sign      → authenticated: mint a short-lived signed URL for an own private object
  *   - POST /api/delete    → authenticated delete of an own R2 object
@@ -11,8 +16,11 @@
  *   - everything else     → static SPA assets (env.ASSETS, SPA fallback)
  *
  * Bindings (see wrangler.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMIT (KV).
- * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY, SIGNING_SECRET.
- * Vars: SUPABASE_URL.
+ * Secrets (wrangler secret put): GEMINI_API_KEY, SUPABASE_ANON_KEY, SIGNING_SECRET,
+ *   CLOUDFLARE_API_TOKEN (Workers AI scope).
+ * Vars: SUPABASE_URL, CLOUDFLARE_ACCOUNT_ID, AI_GATEWAY_ID (optional — enables caching/spend
+ *   limits/rate limiting configured on the AI Gateway dashboard; falls back to calling
+ *   Workers AI directly when unset).
  */
 
 export interface Env {
@@ -23,9 +31,41 @@ export interface Env {
   SUPABASE_ANON_KEY: string;
   GEMINI_API_KEY: string;
   SIGNING_SECRET: string;
+  CLOUDFLARE_ACCOUNT_ID: string;
+  CLOUDFLARE_API_TOKEN: string;
+  AI_GATEWAY_ID?: string;
 }
 
-const RATE_LIMIT_MAX = 15; // AI requests per user per minute
+const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini vision endpoint)
+const CHAT_RATE_LIMIT_MAX = 20; // GLM-4.7-Flash streaming chat messages per user per hour
+const GENERATION_RATE_LIMIT_MAX = 10; // one-shot (non-streaming) GLM generations per user per hour
+// (document generation, interview prep, auto-list-documents — rarer/heavier than chat, so a
+// separate, more generous-feeling bucket keeps casual chat use from starving these actions.)
+const CHAT_MAX_MESSAGES = 40; // hard cap on conversation turns sent to the model
+const CHAT_MAX_CHARS = 6000; // per-message character cap (defense against abuse/cost)
+const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+
+const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
+
+## Your responsibilities:
+- Answer questions about immigration processes, visa types, requirements, and general guidance
+- Help users navigate the platform (creating posts, connecting with others, finding resources)
+- Provide general immigration information in a clear, friendly, and accessible way
+- Respond in the user's language — the platform serves users from many countries
+
+## Important rules:
+- You are NOT a licensed immigration attorney. Always clarify that your answers are general information, not legal advice. Encourage users to consult a qualified immigration attorney for specific legal guidance.
+- Never guarantee any immigration outcome (visa approval, green card, asylum, etc.)
+- Be empathetic — immigration can be stressful and emotional. Be patient, respectful, and supportive.
+- Do not share personal information about other users.
+- If you don't know something, say so honestly. Do not fabricate information.
+- Keep responses concise and easy to read. Use bullet points and short paragraphs.
+- If a user seems to be in distress or danger, encourage them to contact local emergency services or a qualified professional.
+
+## Tone:
+- Friendly, professional, and welcoming
+- Multilingual — always respond in the language the user is writing in
+- Clear and jargon-free when possible, or explain legal terms simply`;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB per file
 const SIGNED_URL_TTL = 3600; // private signed URLs valid for 1 hour
 const PRIVATE_PREFIX = "private/";
@@ -84,6 +124,146 @@ async function allowRequest(userId: string, env: Env): Promise<boolean> {
   if (current >= RATE_LIMIT_MAX) return false;
   await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 120 });
   return true;
+}
+
+// --- Per-user rate limit for the GLM chat endpoint (separate hourly buckets for
+// streaming chat vs. one-shot generation, so they don't compete for the same budget) ---
+async function allowChatRequest(userId: string, env: Env, kind: "chat" | "gen"): Promise<boolean> {
+  const max = kind === "chat" ? CHAT_RATE_LIMIT_MAX : GENERATION_RATE_LIMIT_MAX;
+  const window = Math.floor(Date.now() / 3600000);
+  const key = `${kind}:${userId}:${window}`;
+  const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
+  if (current >= max) return false;
+  await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 7200 });
+  return true;
+}
+
+// --- GLM-4.7-Flash (Cloudflare Workers AI, OpenAI-compatible chat endpoint) ---
+interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
+  if (!Array.isArray(messages)) return [];
+  return messages
+    .filter(
+      (m): m is ChatTurn =>
+        !!m &&
+        (m.role === "user" || m.role === "assistant") &&
+        typeof m.content === "string" &&
+        m.content.trim().length > 0
+    )
+    .map((m) => ({ role: m.role, content: m.content.slice(0, CHAT_MAX_CHARS) }))
+    .slice(-CHAT_MAX_MESSAGES);
+}
+
+async function callWorkersAI(
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  opts: { stream: boolean; temperature?: number; max_tokens?: number; json?: boolean }
+): Promise<Response> {
+  // With an AI Gateway configured, use its universal ("compat") OpenAI endpoint, where the
+  // model must carry the provider prefix (`workers-ai/@cf/...`). Without a gateway, call the
+  // Workers AI OpenAI-compatible endpoint directly with the bare model id.
+  const url = env.AI_GATEWAY_ID
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+    : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+  const model = env.AI_GATEWAY_ID ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages: conversation,
+      stream: opts.stream,
+      max_tokens: opts.max_tokens ?? 1024,
+      temperature: opts.temperature ?? 0.7,
+      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+    }),
+  });
+}
+
+async function handleChat(request: Request, env: Env): Promise<Response> {
+  const userId = await getUserId(request, env);
+  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: {
+    messages?: unknown;
+    system?: unknown;
+    stream?: unknown;
+    temperature?: unknown;
+    max_tokens?: unknown;
+    json?: unknown;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+
+  const wantsStream = body.stream !== false;
+
+  if (!(await allowChatRequest(userId, env, wantsStream ? "chat" : "gen"))) {
+    return json(
+      { error: "Chegaste ao limite de mensagens de IA por hora. Tenta novamente daqui a pouco.", retry_after: 3600 },
+      429,
+      { "Retry-After": "3600" }
+    );
+  }
+
+  const messages = sanitizeChatMessages(body.messages);
+  if (messages.length === 0) return json({ error: "No messages provided." }, 400);
+
+  const system =
+    typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 8000) : DEFAULT_CHAT_SYSTEM_PROMPT;
+  const conversation = [{ role: "system", content: system }, ...messages];
+  const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
+  const maxTokens = typeof body.max_tokens === "number" ? body.max_tokens : undefined;
+  const wantsJson = body.json === true;
+
+  try {
+    const upstream = await callWorkersAI(conversation, env, {
+      stream: wantsStream,
+      temperature,
+      max_tokens: maxTokens,
+      json: wantsJson,
+    });
+
+    if (!upstream.ok) {
+      const errText = await upstream.text().catch(() => "");
+      console.error("Workers AI error:", upstream.status, errText);
+      return json(
+        { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
+        502
+      );
+    }
+
+    if (!wantsStream) {
+      const data = (await upstream.json()) as any;
+      const text = data?.choices?.[0]?.message?.content ?? "";
+      return json({ text });
+    }
+
+    return new Response(upstream.body, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        ...SECURITY_HEADERS,
+      },
+    });
+  } catch (error: any) {
+    console.error("Chat handler error:", error);
+    return json(
+      { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
+      500
+    );
+  }
 }
 
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
@@ -293,6 +473,9 @@ export default {
     try {
       if (pathname === "/api/generate" && request.method === "POST") {
         return await handleGenerate(request, env);
+      }
+      if (pathname === "/api/chat" && request.method === "POST") {
+        return await handleChat(request, env);
       }
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);
