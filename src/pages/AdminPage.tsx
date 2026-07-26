@@ -165,7 +165,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 value={formData.title}
                 onChange={(e) => setFormData({...formData, title: e.target.value})}
                 className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-                placeholder="Ex: Bolsa de Mérito 2024"
+                placeholder={t('scholarshipTitlePlaceholder')}
               />
             </div>
             <div className="space-y-2">
@@ -176,7 +176,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 value={formData.provider}
                 onChange={(e) => setFormData({...formData, provider: e.target.value})}
                 className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-                placeholder="Ex: Fundação Calouste Gulbenkian"
+                placeholder={t('scholarshipProviderPlaceholder')}
               />
             </div>
           </div>
@@ -1294,11 +1294,11 @@ export function AdminPage() {
             { id: 'publicity', label: t('tabPublicity') || 'Histórias', icon: FileText },
             { id: 'publicity_cover_chat', label: t('tabPublicityCoverChat') || 'Capa & Chat', icon: ImageIcon },
             { id: 'scholarships', label: t('tabScholarships') || 'Bolsas', icon: BookOpen },
-            { id: 'blog', label: 'Blog da Emigração', icon: Edit },
+            { id: 'blog', label: t('tabBlog'), icon: Edit },
             { id: 'messages', label: t('tabMessages') || 'Mensagens', icon: MessageSquare },
             { id: 'accommodations', label: t('tabAccommodations') || 'Alojamentos', icon: Home },
             { id: 'reports', label: t('tabReports') || 'Denúncias', icon: AlertTriangle },
-            { id: 'panfiloai', label: 'Panfilo.ai Intelligence', icon: Zap },
+            { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
@@ -1353,29 +1353,29 @@ export function AdminPage() {
               {activeTab === 'publicity' && (t('tabPublicity') || 'Histórias')}
               {activeTab === 'publicity_cover_chat' && (t('tabPublicityCoverChat') || 'Capa & Chat')}
               {activeTab === 'scholarships' && (t('tabScholarships') || 'Bolsas')}
-              {activeTab === 'blog' && 'Blog da Emigração'}
+              {activeTab === 'blog' && t('tabBlog')}
               {activeTab === 'messages' && (t('tabMessages') || 'Mensagens')}
               {activeTab === 'accommodations' && (t('tabAccommodations') || 'Alojamentos')}
               {activeTab === 'reports' && (t('tabReports') || 'Denúncias')}
-              {activeTab === 'panfiloai' && 'Panfilo.ai Intelligence'}
+              {activeTab === 'panfiloai' && t('tabPanfiloAI')}
               {activeTab === 'credits' && t('aiCredits')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
-              {activeTab === 'geral' && 'Resumo de métricas e performance da plataforma.'}
-              {activeTab === 'verifications' && 'Gerencie e aprove solicitações de verificação de conta.'}
-              {activeTab === 'users' && 'Visualize, edite e gerencie usuários cadastrados.'}
-              {activeTab === 'businesses' && 'Controle perfis comerciais e novos registros.'}
-              {activeTab === 'activations' && 'Controle ativações e links globais.'}
-              {activeTab === 'deactivated' && 'Visualize contas desativadas ou suspensas.'}
-              {activeTab === 'publicity' && 'Histórias de publicidade do feed.'}
-              {activeTab === 'publicity_cover_chat' && 'Anúncios de Capa e Chat em destaque.'}
-              {activeTab === 'scholarships' && 'Gerencie candidaturas e ofertas de bolsas de estudo.'}
-              {activeTab === 'blog' && 'Publicações e rascunhos do Blog da Emigração.'}
-              {activeTab === 'messages' && 'Envie avisos globais e suporte técnico.'}
-              {activeTab === 'accommodations' && 'Acompanhe e valide listagens de alojamentos.'}
-              {activeTab === 'reports' && 'Revise denúncias de conteúdo impróprio.'}
-              {activeTab === 'panfiloai' && 'Métricas inteligentes e insights de IA.'}
-              {activeTab === 'credits' && 'Saldos, pacotes, preços e receita dos créditos de IA.'}
+              {activeTab === 'geral' && t('adminGeralDesc')}
+              {activeTab === 'verifications' && t('adminVerificationsDesc')}
+              {activeTab === 'users' && t('adminUsersDesc')}
+              {activeTab === 'businesses' && t('adminBusinessesDesc')}
+              {activeTab === 'activations' && t('adminActivationsDesc')}
+              {activeTab === 'deactivated' && t('adminDeactivatedDesc')}
+              {activeTab === 'publicity' && t('adminPublicityDesc')}
+              {activeTab === 'publicity_cover_chat' && t('adminPublicityCoverChatDesc')}
+              {activeTab === 'scholarships' && t('adminScholarshipsDesc')}
+              {activeTab === 'blog' && t('adminBlogDesc')}
+              {activeTab === 'messages' && t('adminMessagesDesc')}
+              {activeTab === 'accommodations' && t('adminAccommodationsDesc')}
+              {activeTab === 'reports' && t('adminReportsDesc')}
+              {activeTab === 'panfiloai' && t('adminPanfiloDesc')}
+              {activeTab === 'credits' && t('adminCreditsSubtitle')}
             </p>
           </div>
         </header>
@@ -1420,7 +1420,7 @@ export function AdminPage() {
                 {/* Registrations Chart */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Registros de Usuários</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('userRegistrations')}</h4>
                     <BarChart3 size={16} className="text-accent" />
                   </div>
                   <div className="h-[300px]">
@@ -1476,7 +1476,7 @@ export function AdminPage() {
                 {/* Businesses vs Services */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Expansão Comercial</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('businessExpansion')}</h4>
                     <Building2 size={16} className="text-accent" />
                   </div>
                   <div className="h-[300px]">
@@ -1572,13 +1572,13 @@ export function AdminPage() {
                 <div className="bg-background p-8 rounded-sm border border-border shadow-sm h-[400px] flex flex-col gap-6">
                   <div className="flex flex-1 flex-col justify-center p-6 bg-blue-600/5 rounded-sm border border-blue-500/10 text-center">
                     <ImageIcon size={32} className="text-blue-500 mx-auto mb-4" />
-                    <p className="text-sm font-semibold text-slate-500 mb-1">Incidência Turismo</p>
+                    <p className="text-sm font-semibold text-slate-500 mb-1">{t('tourismIncidence')}</p>
                     <p className="text-3xl font-semibold text-foreground">{analyticsData.tourismIncidence}</p>
                     <p className="text-xs font-medium text-slate-500 mt-2">Posts com foco em turismo e fotos</p>
                   </div>
                   <div className="flex flex-1 flex-col justify-center p-6 bg-accent/5 rounded-sm border border-accent/10 text-center">
                     <ShieldCheck size={32} className="text-accent mx-auto mb-4" />
-                    <p className="text-sm font-semibold text-slate-500 mb-1">Análises por IA</p>
+                    <p className="text-sm font-semibold text-slate-500 mb-1">{t('aiAnalytics')}</p>
                     <p className="text-3xl font-semibold text-foreground">{analyticsData.aiUsage}</p>
                     <p className="text-xs font-medium text-slate-500 mt-2">Casos processados via Gemini Pro</p>
                   </div>
@@ -1590,7 +1590,7 @@ export function AdminPage() {
                 {/* Messages Activity */}
                 <div className="bg-background p-8 rounded-sm border border-border shadow-sm lg:col-span-2 h-[350px] flex flex-col">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-foreground">Interação (Mensagens)</h4>
+                    <h4 className="text-sm font-semibold text-foreground">{t('interactionMessages')}</h4>
                     <MessageSquare size={18} className="text-blue-400" />
                   </div>
                   <div className="h-[300px]">
@@ -2128,8 +2128,8 @@ export function AdminPage() {
               <div className="space-y-8">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">Gestão de Publicidade de Capa e Chat</h3>
-                    <p className="text-xs font-semibold text-muted-foreground opacity-70 mt-1">Configure anúncios segmentados para capas de perfil ou fundos de chat.</p>
+                    <h3 className="text-sm font-semibold text-foreground">{t('coverChatAdManagement')}</h3>
+                    <p className="text-xs font-semibold text-muted-foreground opacity-70 mt-1">{t('coverChatAdConfigDesc')}</p>
                   </div>
                   <button 
                     onClick={() => { resetPublicityForm(); setShowCreatePublicityModal(true); }}
@@ -2178,7 +2178,7 @@ export function AdminPage() {
                             {ad.target_group_id && (
                               <div className="flex items-center gap-2">
                                 <Users size={12} className="text-accent" />
-                                <p className="text-xs font-semibold text-muted-foreground">Grupo Específico</p>
+                                <p className="text-xs font-semibold text-muted-foreground">{t('specificGroup')}</p>
                               </div>
                             )}
                           </div>
@@ -2231,7 +2231,7 @@ export function AdminPage() {
                         </div>
                         <div className="space-y-2">
                           <p className="text-lg font-semibold text-foreground">Tudo em dia!</p>
-                          <p className="text-muted-foreground text-xs font-semibold opacity-70">Nenhum alojamento aguardando aprovação.</p>
+                          <p className="text-muted-foreground text-xs font-semibold opacity-70">{t('noAccommodationsAwaitingApproval')}</p>
                         </div>
                       </div>
                     </div>
@@ -2291,7 +2291,7 @@ export function AdminPage() {
                               <User size={20} />
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs text-muted-foreground font-semibold opacity-70 mb-0.5">Proprietário</p>
+                              <p className="text-xs text-muted-foreground font-semibold opacity-70 mb-0.5">{t('owner')}</p>
                               <p className="text-xs font-bold truncate text-foreground leading-none mb-1">{acc.owner?.full_name || 'Desconhecido'}</p>
                               <p className="text-sm text-accent font-semibold truncate">{acc.owner?.email}</p>
                             </div>
@@ -2343,8 +2343,8 @@ export function AdminPage() {
               <div className="bg-background border border-border rounded-sm p-8 shadow-sm">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">Gestão de Bolsas de Estudo</h3>
-                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">Publique e gerencie bolsas de estudo para os usuários.</p>
+                    <h3 className="text-sm font-semibold text-foreground">{t('scholarshipManagement')}</h3>
+                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('scholarshipManagementDesc')}</p>
                   </div>
                   <button 
                     onClick={() => setShowCreateScholarshipModal(true)}
@@ -2383,11 +2383,11 @@ export function AdminPage() {
                           
                           <div className="grid grid-cols-2 gap-3 text-xs font-semibold">
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
-                              <p className="text-muted-foreground mb-1 opacity-70">País</p>
+                              <p className="text-muted-foreground mb-1 opacity-70">{t('countryColumn')}</p>
                               <p className="text-foreground truncate">{scholarship.country}</p>
                             </div>
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
-                              <p className="text-muted-foreground mb-1 opacity-70">Nível</p>
+                              <p className="text-muted-foreground mb-1 opacity-70">{t('levelColumn')}</p>
                               <p className="text-foreground truncate">{scholarship.education_level}</p>
                             </div>
                             <div className="p-3 bg-background rounded-sm border border-border shadow-inner">
@@ -2414,9 +2414,9 @@ export function AdminPage() {
                   <div>
                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <BookOpen className="text-accent" size={18} />
-                      Gestão do Blog da Emigração
+                      {t('blogManagementTitle')}
                     </h3>
-                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">Publique e gerencie artigos profissionais para otimizar o SEO e engajamento da plataforma.</p>
+                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('blogManagementDesc')}</p>
                   </div>
                   <button 
                     onClick={() => {
@@ -2449,7 +2449,7 @@ export function AdminPage() {
                         <th className="py-4 px-4">Autor</th>
                         <th className="py-4 px-4">Tempo de Leitura</th>
                         <th className="py-4 px-4">Status</th>
-                        <th className="py-4 px-4 text-right">Ações</th>
+                        <th className="py-4 px-4 text-right">{t('actionsColumn')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/40 text-sm">
@@ -2596,19 +2596,19 @@ export function AdminPage() {
                       }} className="space-y-6 text-sm text-slate-300">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Título do Artigo</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('articleTitle')}</label>
                             <input 
                               type="text" 
                               required
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.title}
                               onChange={(e) => setBlogForm({...blogForm, title: e.target.value})}
-                              placeholder="ex: Guia Completo para Visto Francês"
+                              placeholder={t('articleTitlePlaceholder')}
                             />
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Slug (URL amigável)</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('slugFriendlyUrl')}</label>
                             <input 
                               type="text"
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
@@ -2631,7 +2631,7 @@ export function AdminPage() {
                               <option value="Trabalho">Trabalho</option>
                               <option value="Estudo">Estudo</option>
                               <option value="Vida Fora">Vida Fora</option>
-                              <option value="Notícias">Notícias</option>
+                              <option value="Notícias">{t('newsCategory')}</option>
                             </select>
                           </div>
 
@@ -2697,7 +2697,7 @@ export function AdminPage() {
                             checked={blogForm.is_published}
                             onChange={(e) => setBlogForm({...blogForm, is_published: e.target.checked})}
                           />
-                          <label htmlFor="is_published_checkbox" className="text-xs text-slate-400 font-bold select-none cursor-pointer">Tornar este artigo público imediatamente</label>
+                          <label htmlFor="is_published_checkbox" className="text-xs text-slate-400 font-bold select-none cursor-pointer">{t('makeArticlePublicNow')}</label>
                         </div>
 
                         <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/5">
@@ -2729,9 +2729,9 @@ export function AdminPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-foreground flex items-center gap-3">
                     <Zap className="text-accent" />
-                    Panfilo.ai Intelligence Center
+                    {t('panfiloIntelligenceCenter')}
                   </h2>
-                  <p className="text-muted-foreground text-xs font-semibold mt-1">Gerencie o cérebro, memórias e regras do seu assistente de emigração.</p>
+                  <p className="text-muted-foreground text-xs font-semibold mt-1">{t('panfiloIntelligenceDesc')}</p>
                 </div>
                 <button 
                   onClick={() => {
@@ -2751,7 +2751,7 @@ export function AdminPage() {
                     <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
                       <FileText size={18} />
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">Instruções Gerais</h3>
+                    <h3 className="font-semibold text-xs text-muted-foreground">{t('generalInstructions')}</h3>
                   </div>
                   <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'general').length}</p>
                 </div>
@@ -2769,7 +2769,7 @@ export function AdminPage() {
                     <div className="p-2 bg-amber-500/10 rounded-sm text-amber-500 border border-amber-500/20">
                       <Clock size={18} />
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">Memórias Recentes</h3>
+                    <h3 className="font-semibold text-xs text-muted-foreground">{t('recentMemories')}</h3>
                   </div>
                   <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'memory').length}</p>
                 </div>
@@ -2779,11 +2779,11 @@ export function AdminPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-surface/60 border-b border-border">
-                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Título</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('titleColumn')}</th>
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Categoria</th>
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Status</th>
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Data</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Ações</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">{t('actionsColumn')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2866,7 +2866,7 @@ export function AdminPage() {
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
                           <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? 'Editar Memória' : 'Nova Instrução de Cérebro'}</h3>
-                          <p className="text-xs font-semibold text-muted-foreground mt-1">Isso afetará o comportamento imediato do Panfilo.ai</p>
+                          <p className="text-xs font-semibold text-muted-foreground mt-1">{t('affectsPanfiloImmediately')}</p>
                         </div>
                         <button onClick={() => setShowInstructionModal(false)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
                           <X size={20} />
@@ -2875,7 +2875,7 @@ export function AdminPage() {
                       <form onSubmit={handleSaveAiInstruction} className="p-6 space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <label className="text-xs font-semibold text-muted-foreground">Título Identificador</label>
+                            <label className="text-xs font-semibold text-muted-foreground">{t('identifierTitle')}</label>
                             <input 
                               required
                               type="text" 
@@ -2893,43 +2893,43 @@ export function AdminPage() {
                               onChange={(e) => setAiInstructionForm({...aiInstructionForm, category: e.target.value})}
                               className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all font-bold"
                             >
-                              <option value="general">Instrução Geral (Cérebro)</option>
+                              <option value="general">{t('generalInstructionBrain')}</option>
                               <option value="visa_rule">Regra Legal / Visto</option>
-                              <option value="memory">Memória / Histórico</option>
-                              <option value="update">Atualização de Sistema</option>
+                              <option value="memory">{t('memoryHistory')}</option>
+                              <option value="update">{t('systemUpdate')}</option>
                             </select>
                           </div>
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold text-muted-foreground">Instrução Detalhada / Conteúdo da Memória</label>
-                          <textarea 
+                          <label className="text-xs font-semibold text-muted-foreground">{t('detailedInstructionMemory')}</label>
+                          <textarea
                             required
                             value={aiInstructionForm.content}
                             onChange={(e) => setAiInstructionForm({...aiInstructionForm, content: e.target.value})}
                             className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none min-h-[200px] resize-none transition-all"
-                            placeholder="Descreva aqui o que o Panfilo deve saber ou como deve agir..."
+                            placeholder={t('describePanfiloKnowledge')}
                           />
                         </div>
 
                         <div className="flex items-center gap-3 py-2">
-                          <input 
+                          <input
                             type="checkbox"
                             id="is_active_inst"
                             checked={aiInstructionForm.is_active}
                             onChange={(e) => setAiInstructionForm({...aiInstructionForm, is_active: e.target.checked})}
                             className="w-4 h-4 rounded-sm border-border bg-surface text-accent focus:ring-accent/50"
                           />
-                          <label htmlFor="is_active_inst" className="text-xs font-semibold text-muted-foreground">Este conhecimento está ativo e sincronizado</label>
+                          <label htmlFor="is_active_inst" className="text-xs font-semibold text-muted-foreground">{t('knowledgeActiveSynced')}</label>
                         </div>
 
-                        <button 
-                          type="submit" 
+                        <button
+                          type="submit"
                           disabled={actionLoading}
                           className="w-full py-4 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95 shadow-lg text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" /> : <Zap size={16} />}
-                          {selectedInstruction ? 'Sincronizar Atualização' : 'Implantar no Cérebro'}
+                          {selectedInstruction ? t('syncUpdate') : t('deployToBrain')}
                         </button>
                       </form>
                     </motion.div>
@@ -2999,7 +2999,7 @@ export function AdminPage() {
                     </div>
                   ))}
                   {creditCosts.length === 0 && (
-                    <div className="p-6 text-center text-xs text-muted-foreground">Sem custos configurados.</div>
+                    <div className="p-6 text-center text-xs text-muted-foreground">{t('noCostsConfigured')}</div>
                   )}
                 </div>
               </div>
@@ -3834,7 +3834,7 @@ export function AdminPage() {
               <div className="p-8 border-b border-white/5 flex items-center justify-between bg-surface/50">
                 <div>
                   <h3 className="text-xl font-bold text-foreground">Criar Nova Publicidade</h3>
-                  <p className="text-sm font-semibold text-slate-500 mt-1">Configure os parâmetros do seu anúncio segmentado</p>
+                  <p className="text-sm font-semibold text-slate-500 mt-1">{t('configureTargetedAdParams')}</p>
                 </div>
                 <button 
                   onClick={() => setShowCreatePublicityModal(false)}
@@ -3858,7 +3858,7 @@ export function AdminPage() {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">Tipo de Conteúdo</label>
+                    <label className="text-sm font-semibold text-slate-500">{t('contentType')}</label>
                     <div className="grid grid-cols-2 gap-2 p-1 bg-surface rounded-xl border border-white/5">
                       {['image', 'text'].map((t) => (
                         <button
@@ -3878,7 +3878,7 @@ export function AdminPage() {
 
                 <div className="space-y-6 bg-surface/30 p-6 rounded-2xl border border-white/5">
                   <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">Título do Anúncio</label>
+                    <label className="text-sm font-semibold text-slate-500">{t('adTitle')}</label>
                     <input 
                       type="text" 
                       value={publicityTitle} 
@@ -3914,7 +3914,7 @@ export function AdminPage() {
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <label className="text-sm font-semibold text-slate-500">Conteúdo / Descrição</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('contentDescription')}</label>
                       <textarea 
                         value={publicityContent} 
                         onChange={(e) => setPublicityContent(e.target.value)}
@@ -3926,7 +3926,7 @@ export function AdminPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">Código ID (Botão)</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('buttonIdCode')}</label>
                       <input 
                         type="text" 
                         value={publicityCodeRef} 
@@ -3965,14 +3965,14 @@ export function AdminPage() {
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">País</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('countryFieldLabel')}</label>
                       <select 
                         value={publicityTargetCountry}
                         disabled={!publicityTargetContinent}
                         onChange={(e) => setPublicityTargetCountry(e.target.value)}
                         className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs outline-none focus:border-blue-500 appearance-none font-bold disabled:opacity-50"
                       >
-                        <option value="">Todos os Países</option>
+                        <option value="">{t('allCountriesOption')}</option>
                         {countries.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                       </select>
                     </div>
