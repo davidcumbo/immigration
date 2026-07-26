@@ -432,7 +432,7 @@ export function QuizzesPage() {
                 onClick={handleBackToList}
                 className="flex items-center gap-1 text-foreground hover:text-slate-300 transition-colors text-sm font-bold"
               >
-                <X size={16} /> Desistir
+                <X size={16} /> {t('giveUp')}
               </button>
             </div>
           </div>
@@ -485,7 +485,7 @@ export function QuizzesPage() {
               disabled={currentQuestionIndex === 0}
               className="flex items-center gap-2 px-6 py-3 bg-white/5 hover:bg-foreground/10 disabled:opacity-30 disabled:cursor-not-allowed rounded-md font-bold text-sm transition-all"
             >
-              <ArrowLeft size={18} /> Anterior
+              <ArrowLeft size={18} /> {t('previous')}
             </button>
             <button
               onClick={handleNext}
@@ -507,7 +507,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">{t('studentCopyright')}</p>
-            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
+            <p className="text-sm mt-1">{t('anInitiative')} <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
           </div>
         </div>
       </div>
@@ -525,7 +525,7 @@ export function QuizzesPage() {
             <div className="w-24 h-24 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-8 border border-white/20">
               <Trophy size={48} className="text-foreground" />
             </div>
-            <h1 className="text-4xl font-bold mb-4">Quiz Completo!</h1>
+            <h1 className="text-4xl font-bold mb-4">{t('quizComplete')}</h1>
             <p className="text-muted-foreground mb-12">{t('congratsTestingKnowledge')}</p>
 
             <div className="bg-black/40 rounded-2xl p-10 border border-white/5 mb-12 max-w-md mx-auto">
@@ -534,24 +534,24 @@ export function QuizzesPage() {
               </div>
               <p className="text-lg font-medium text-slate-300 mb-6">{correctCount} de {activeQuiz.questions.length} questões corretas</p>
               <div className="flex items-center justify-center gap-2 text-foreground font-bold text-xs">
-                <Brain size={16} /> Continue a praticar!
+                <Brain size={16} /> {t('keepPracticing')}
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground mb-8">A aguardar publicidade...</p>
+            <p className="text-xs text-muted-foreground mb-8">{t('waitingForAd')}</p>
 
             <div className="flex flex-col md:flex-row items-center justify-center gap-4">
               <button 
                 onClick={handleBackToList}
                 className="w-full md:w-auto px-10 py-4 bg-white/5 hover:bg-foreground/10 border border-white/10 rounded-md font-bold text-sm transition-all flex items-center justify-center gap-2"
               >
-                <ArrowLeft size={18} /> Voltar aos Quizzes
+                <ArrowLeft size={18} /> {t('backToQuizzes')}
               </button>
               <button 
                 onClick={handleRestart}
                 className="w-full md:w-auto px-10 py-4 bg-white text-black hover:bg-white/90 rounded-md font-bold text-sm transition-all"
               >
-                Tentar Novamente
+                {t('tryAgainBtn')}
               </button>
             </div>
           </div>
@@ -580,11 +580,11 @@ export function QuizzesPage() {
                       <h3 className="font-bold leading-relaxed">{idx + 1}. {q.text}</h3>
                       <div className="space-y-1 text-sm">
                         <p className={cn(isCorrect ? "text-foreground" : "text-slate-400")}>
-                          Sua resposta: <span className="font-medium">{userAnswer || 'Não respondida'}</span>
+                          {t('yourAnswerLabel')} <span className="font-medium">{userAnswer || 'Não respondida'}</span>
                         </p>
                         {!isCorrect && (
                           <p className="text-foreground">
-                            Resposta correta: <span className="font-medium">{correctAnswer}</span>
+                            {t('correctAnswerLabel')} <span className="font-medium">{correctAnswer}</span>
                           </p>
                         )}
                       </div>
@@ -609,7 +609,7 @@ export function QuizzesPage() {
           </div>
           <div className="text-right">
             <p className="text-xs">{t('studentCopyright')}</p>
-            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
+            <p className="text-sm mt-1">{t('anInitiative')} <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
           </div>
         </div>
       </div>
@@ -627,7 +627,7 @@ export function QuizzesPage() {
             </div>
             <div>
               <h1 className="text-base font-semibold text-foreground mb-2">
-                Quizzes sobre Emigração
+                {t('quizzesAboutEmigration')}
               </h1>
               <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
                 {filteredQuizzes.length} quizzes disponíveis • Teste os seus conhecimentos sobre vistos e processos!
@@ -656,7 +656,7 @@ export function QuizzesPage() {
         {/* Categories */}
         <div className="relative z-10">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-bold text-slate-200">Categoria</h3>
+            <h3 className="text-sm font-bold text-slate-200">{t('category')}</h3>
             <button 
               onClick={() => setSelectedCategory('Todos')}
               className={cn(
@@ -664,7 +664,7 @@ export function QuizzesPage() {
                 selectedCategory === 'Todos' ? "bg-white text-black" : "bg-white/5 text-slate-400 hover:bg-foreground/10"
               )}
             >
-              Todos
+              {t('allFilter')}
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
@@ -687,7 +687,7 @@ export function QuizzesPage() {
 
         {/* Difficulty */}
         <div className="mt-10 relative z-10">
-          <h3 className="text-sm font-bold text-slate-200 mb-6">Dificuldade</h3>
+          <h3 className="text-sm font-bold text-slate-200 mb-6">{t('difficulty')}</h3>
           <div className="flex flex-wrap gap-4">
             {['Todas', 'Fácil', 'Médio', 'Difícil'].map(diff => (
               <button
@@ -747,7 +747,7 @@ export function QuizzesPage() {
               onClick={() => handleStartQuiz(quiz)}
               className="w-full py-4 bg-white hover:bg-white/90 text-black rounded-xl font-bold text-sm flex items-center justify-center gap-3 transition-all"
             >
-              <Play size={18} className="fill-current" /> Começar Quiz
+              <Play size={18} className="fill-current" /> {t('startQuiz')}
             </button>
           </motion.div>
         ))}

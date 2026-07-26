@@ -126,7 +126,7 @@ export function CommunityGroupsPage() {
                     <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors">{group.name}</h3>
                     <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold opacity-80">
                       <ShieldCheck size={12} className="text-accent" />
-                      <span>Oficial EdX</span>
+                      <span>{t('officialEdx')}</span>
                     </div>
                   </div>
                 </div>

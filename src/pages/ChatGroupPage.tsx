@@ -1224,7 +1224,7 @@ export function ChatGroupPage() {
                   {ads[currentAdIndex].type === 'image' ? (
                     <img 
                       src={ads[currentAdIndex].image_url} 
-                      alt="Ad" 
+                      alt={t('adAlt')} 
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
                     />
@@ -1248,14 +1248,14 @@ export function ChatGroupPage() {
                             rel="noopener noreferrer"
                             className="bg-blue-600 text-black px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-blue-700 transition-all border border-white/10"
                           >
-                            Visitar Site
+                            {t('visitSite')}
                           </a>
                         )}
                       </div>
                     </div>
                   )}
                   <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
-                    Patrocinado
+                    {t('sponsored')}
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -1340,7 +1340,7 @@ export function ChatGroupPage() {
                )}
                style={activeTab === 'topics' ? { borderColor: groupColor, color: groupColor } : {}}
              >
-               <Hash size={16} /> TEMAS DISCUSSION
+               <Hash size={16} /> {t('discussionTopicsHeader')}
              </button>
              <button 
                onClick={() => {
@@ -1353,7 +1353,7 @@ export function ChatGroupPage() {
                )}
                style={activeTab === 'content' ? { borderColor: groupColor, color: groupColor } : {}}
              >
-               <Video size={16} /> CONTEÚDO
+               <Video size={16} /> {t('contentHeader')}
              </button>
           </div>
         </div>
@@ -1369,9 +1369,9 @@ export function ChatGroupPage() {
                   {/* Topic Feed / List */}
                   <div className="space-y-3">
                     {sortedTopics.length === 0 ? (
-                      <div className="text-center py-12 bg-surface rounded-2xl border border-white/10">
-                        <Hash className="mx-auto text-slate-500 mb-2" size={32} />
-                        <p className="text-slate-400 text-xs font-bold">Nenhum tema aberto ainda</p>
+                      <div className="text-center py-12 bg-surface rounded-sm border border-border">
+                        <Hash className="mx-auto text-muted-foreground mb-2" size={32} />
+                        <p className="text-muted-foreground text-xs font-bold">{t('noTopicOpenYet')}</p>
                       </div>
                     ) : (
                       sortedTopics.map((topic) => {
@@ -1386,7 +1386,7 @@ export function ChatGroupPage() {
                               setCurrentTopicId(topic.id);
                             }}
                             className={cn(
-                              "bg-surface border border-white/10 rounded-2xl p-5 hover:bg-surface-2 hover:border-accent/40 transition-all cursor-pointer group relative overflow-hidden shadow-sm",
+                              "bg-surface border border-border rounded-sm p-5 hover:bg-surface-2 hover:border-accent/40 transition-all cursor-pointer group relative overflow-hidden shadow-sm",
                               isActive && "border-accent bg-surface-2"
                             )}
                           >
@@ -1413,8 +1413,8 @@ export function ChatGroupPage() {
                                           setDeleteTopicConfirmInput('');
                                           setShowDeleteTopicModal(true);
                                         }}
-                                        className="p-1.5 bg-white/5 hover:bg-foreground/10 text-slate-400 hover:text-foreground border border-white/10 rounded-lg transition-all"
-                                        title="Eliminar Tema"
+                                        className="p-1.5 bg-white/5 hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-border rounded-sm transition-all"
+                                        title={t('deleteTopic')}
                                       >
                                         <Trash2 size={13} />
                                       </button>
@@ -1496,7 +1496,7 @@ export function ChatGroupPage() {
                               )}
                               <div className="pt-2 flex items-center justify-between border-t border-white/5 text-xs text-slate-400 font-bold">
                                 <span>{video.business?.business_name || video.author?.full_name || 'Especialista'}</span>
-                                <span className="text-accent font-semibold">Assistir</span>
+                                <span className="text-accent font-semibold">{t('watch')}</span>
                               </div>
                             </div>
                           </div>
@@ -1536,7 +1536,7 @@ export function ChatGroupPage() {
                         setSearchQuery('');
                     }}
                     className="p-1.5 hover:bg-foreground/10 rounded-full transition-all text-slate-400 hover:text-foreground shrink-0"
-                    title="Voltar aos temas"
+                    title={t('backToTopics')}
                   >
                     <ArrowLeft size={20} />
                   </button>
@@ -1548,7 +1548,7 @@ export function ChatGroupPage() {
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Pesquisar mensagens neste tema..."
+                        placeholder={t('searchMessagesInTopicPlaceholder')}
                         className="bg-transparent text-xs text-foreground placeholder-slate-400 focus:outline-none w-full font-medium"
                         autoFocus
                       />
@@ -1561,7 +1561,7 @@ export function ChatGroupPage() {
                         <button 
                           onClick={() => setSearchQuery('')}
                           className="text-slate-400 hover:text-foreground p-0.5 rounded-full hover:bg-foreground/10 transition-colors shrink-0"
-                          title="Limpar pesquisa"
+                          title={t('clearSearch')}
                         >
                           <X size={14} />
                         </button>
@@ -1573,7 +1573,7 @@ export function ChatGroupPage() {
                         }}
                         className="text-xs font-bold text-slate-300 hover:text-foreground px-2 py-1 hover:bg-foreground/10 rounded-lg transition-colors shrink-0"
                       >
-                        Fechar
+                        {t('close')}
                       </button>
                     </div>
                   ) : (
@@ -1597,7 +1597,7 @@ export function ChatGroupPage() {
                         <button 
                           onClick={() => setShowSearch(true)} 
                           className="p-2 hover:bg-foreground/10 rounded-full text-foreground transition-all active:scale-95 hover:bg-blue-500/20"
-                          title="Pesquisar mensagens"
+                          title={t('searchMessages')}
                         >
                           <Search size={20} />
                         </button>
@@ -1658,7 +1658,7 @@ export function ChatGroupPage() {
                                       <div className="flex items-center justify-between gap-2 text-slate-300">
                                         <span className="text-sm text-slate-400 flex items-center gap-1 shrink-0">
                                           <Calendar size={12} className="text-slate-400" />
-                                          Criado em:
+                                          {t('createdOnLabel')}
                                         </span>
                                         <span className="font-semibold text-slate-200 text-sm">
                                           {activeTopic.created_at ? new Date(activeTopic.created_at).toLocaleDateString('pt-BR', {
@@ -1682,7 +1682,7 @@ export function ChatGroupPage() {
                                     className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 transition-colors"
                                   >
                                     <Shield size={16} className="text-accent" />
-                                    Ver Regras do Grupo
+                                    {t('viewGroupRules')}
                                   </button>
 
                                   <button
@@ -1693,7 +1693,7 @@ export function ChatGroupPage() {
                                     className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 transition-colors"
                                   >
                                     <Search size={16} className="text-accent" />
-                                    Pesquisar Mensagens
+                                    {t('searchMessages')}
                                   </button>
 
                                   <button
@@ -1722,7 +1722,7 @@ export function ChatGroupPage() {
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-red-500/10 flex items-center gap-2.5 text-red-500 hover:text-red-400 transition-colors"
                                       >
                                         <Trash2 size={16} />
-                                        Eliminar Tema
+                                        {t('deleteTopic')}
                                       </button>
                                     </>
                                   )}
@@ -1740,7 +1740,7 @@ export function ChatGroupPage() {
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 text-amber-400 hover:text-amber-300 transition-colors"
                                       >
                                         <Users size={16} />
-                                        Gerenciar Membros
+                                        {t('manageMembers')}
                                       </button>
                                     </>
                                   )}
@@ -1756,7 +1756,7 @@ export function ChatGroupPage() {
                                         className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-red-500/10 flex items-center gap-2.5 text-red-400 transition-colors"
                                       >
                                         <UserMinus size={16} />
-                                        Sair do Grupo
+                                        {t('leaveGroupBtn')}
                                       </button>
                                     </>
                                   )}
@@ -1884,7 +1884,7 @@ export function ChatGroupPage() {
                                 <div className="space-y-2">
                                   <img 
                                     src={msg.mediaUrl} 
-                                    alt="Midia" 
+                                    alt={t('mediaAlt')} 
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setModalImage(msg.mediaUrl || null);
@@ -1971,7 +1971,7 @@ export function ChatGroupPage() {
                                   className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium transition-colors text-left"
                                 >
                                   <Reply size={15} className="text-accent" />
-                                  <span>Responder</span>
+                                  <span>{t('reply')}</span>
                                 </button>
 
                                 {/* Copiar texto */}
@@ -1985,7 +1985,7 @@ export function ChatGroupPage() {
                                     className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium transition-colors text-left"
                                   >
                                     <Copy size={15} className="text-slate-300" />
-                                    <span>Copiar texto</span>
+                                    <span>{t('copyText')}</span>
                                   </button>
                                 )}
 
@@ -1999,7 +1999,7 @@ export function ChatGroupPage() {
                                     className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium text-amber-400 hover:text-amber-300 transition-colors text-left"
                                   >
                                     <AlertTriangle size={15} />
-                                    <span>Denunciar</span>
+                                    <span>{t('report')}</span>
                                   </button>
                                 )}
 
@@ -2013,7 +2013,7 @@ export function ChatGroupPage() {
                                     className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium text-red-400 hover:text-red-300 transition-colors text-left border-t border-white/5 pt-2"
                                   >
                                     <Trash2 size={15} />
-                                    <span>Excluir mensagem</span>
+                                    <span>{t('deleteMessage')}</span>
                                   </button>
                                 )}
                               </div>
@@ -2043,7 +2043,7 @@ export function ChatGroupPage() {
                       <button 
                         onClick={() => setReplyingTo(null)}
                         className="p-1 hover:bg-foreground/10 rounded-full text-slate-400 hover:text-foreground transition-colors"
-                        title="Cancelar resposta"
+                        title={t('cancelReply')}
                       >
                         <X size={14} />
                       </button>
@@ -2055,7 +2055,7 @@ export function ChatGroupPage() {
                     <div className="mb-2 relative inline-block">
                       <img 
                         src={URL.createObjectURL(selectedImage)} 
-                        alt="Preview" 
+                        alt={t('previewAlt')} 
                         className="w-16 h-16 object-cover rounded-lg border border-white/20"
                       />
                       <button 
@@ -2106,7 +2106,7 @@ export function ChatGroupPage() {
                           <button 
                             onClick={resumeRecording} 
                             className="p-2 bg-white/10 hover:bg-foreground/20 text-foreground rounded-full transition-colors"
-                            title="Continuar"
+                            title={t('resume')}
                           >
                             <Play size={18} />
                           </button>
@@ -2114,7 +2114,7 @@ export function ChatGroupPage() {
                           <button 
                             onClick={pauseRecording} 
                             className="p-2 bg-white/10 hover:bg-foreground/20 text-foreground rounded-full transition-colors"
-                            title="Pausar"
+                            title={t('pause')}
                           >
                             <Pause size={18} />
                           </button>
@@ -2123,7 +2123,7 @@ export function ChatGroupPage() {
                         <button 
                           onClick={stopRecording}
                           className="p-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-full transition-colors"
-                          title="Finalizar e ouvir"
+                          title={t('finishAndListen')}
                         >
                           <Square size={18} />
                         </button>
@@ -2134,7 +2134,7 @@ export function ChatGroupPage() {
                             deleteRecording();
                           }}
                           className="p-2 text-slate-400 hover:bg-foreground/10 rounded-full transition-colors"
-                          title="Cancelar"
+                          title={t('cancel')}
                         >
                           <Trash2 size={18} />
                         </button>
@@ -2155,14 +2155,14 @@ export function ChatGroupPage() {
                       <button 
                         onClick={() => fileInputRef.current?.click()}
                         className="p-1.5 hover:bg-foreground/10 rounded-full text-slate-400 transition-colors"
-                        title="Anexar imagem"
+                        title={t('attachImage')}
                       >
                         <Paperclip size={18} />
                       </button>
 
                       <input 
                         type="text" 
-                        placeholder="Comentar..."
+                        placeholder={t('commentPlaceholder')}
                         className="flex-1 bg-transparent border-none outline-none text-sm placeholder:text-slate-500 text-foreground"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
@@ -2172,7 +2172,7 @@ export function ChatGroupPage() {
                       <button 
                         onClick={() => setIsAnonymous(!isAnonymous)}
                         className={cn("p-1.5 rounded-full transition-all", isAnonymous ? "bg-white text-black" : "text-slate-400 hover:bg-foreground/10")}
-                        title="Comentar anonimamente"
+                        title={t('commentAnonymously')}
                       >
                         <Ghost size={18} />
                       </button>
@@ -2190,7 +2190,7 @@ export function ChatGroupPage() {
                         onClick={handleSendMessage}
                         disabled={!inputText.trim() && !selectedImage}
                         className="p-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:bg-slate-600 text-black rounded-full transition-all active:scale-90"
-                        title="Enviar mensagem"
+                        title={t('sendMessageTitle')}
                       >
                         {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                       </button>
@@ -2205,55 +2205,55 @@ export function ChatGroupPage() {
           {/* Right Column: Community Sidebar */}
           <aside className="lg:col-span-4 space-y-4 sticky top-4">
             {/* About Community Card */}
-            <div className="bg-surface border border-white/10 rounded-lg overflow-hidden shadow-sm">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="h-8" style={{ backgroundColor: groupColor || '#0079d3' }} />
               <div className="p-3">
                 <div className="flex items-center gap-3 mb-3">
-                  <div 
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-foreground font-semibold text-xl border-2 border-surface"
+                  <div
+                    className="w-10 h-10 rounded-sm flex items-center justify-center text-foreground font-semibold text-xl border-2 border-surface"
                     style={{ backgroundColor: groupColor || '#0079d3' }}
                   >
                     <Users size={20} />
                   </div>
-                  <span className="font-bold text-xs">{t('aboutTheCommunity')}</span>
+                  <span className="text-sm font-semibold text-foreground">{t('aboutTheCommunity')}</span>
                 </div>
 
-                <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+                <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
                   {t('communityPurposeDesc')}
                 </p>
 
-                <div className="grid grid-cols-2 gap-4 mb-4 border-t border-white/5 pt-4">
+                <div className="grid grid-cols-2 gap-4 mb-4 border-t border-border pt-4">
                   <div>
-                    <p className="text-sm font-semibold">5.2k</p>
-                    <p className="text-sm text-slate-500">{t('members')}</p>
+                    <p className="text-sm font-semibold text-foreground">5.2k</p>
+                    <p className="text-sm text-muted-foreground">{t('members')}</p>
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
                       <div className="w-1.5 h-1.5 bg-accent rounded-full" />
-                      <p className="text-sm font-semibold">142</p>
+                      <p className="text-sm font-semibold text-foreground">142</p>
                     </div>
-                    <p className="text-sm text-slate-500">{t('online')}</p>
+                    <p className="text-sm text-muted-foreground">{t('online')}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 mb-4 text-sm text-slate-500 font-semibold border-t border-white/5 pt-4">
+                <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground font-semibold border-t border-border pt-4">
                   <Cake size={14} />
                   <span>{t('createdOn')} 15 Jan 2024</span>
                 </div>
 
                 <div className="space-y-2">
-                  <button 
+                  <button
                     onClick={() => setShowTopicSelector(true)}
-                    className="w-full py-2 text-foreground rounded-full font-semibold text-sm transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
+                    className="w-full py-2 text-foreground rounded-sm font-semibold text-xs transition-all shadow-sm active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
                     style={{ backgroundColor: groupColor || '#0079d3' }}
                   >
-                    Iniciar Discussão
+                    {t('startDiscussion')}
                   </button>
-                  <button 
+                  <button
                     onClick={() => setShowRulesModal(true)}
-                    className="w-full py-2 border rounded-full font-semibold text-sm transition-all hover:bg-foreground/5 active:scale-95"
+                    className="w-full py-2 border rounded-sm font-semibold text-xs transition-all hover:bg-foreground/5 active:scale-95"
                     style={{ borderColor: groupColor || '#0079d3', color: groupColor || '#0079d3' }}
-                  >Ver Regras</button>
+                  >{t('viewRules')}</button>
                 </div>
               </div>
             </div>
@@ -2280,13 +2280,13 @@ export function ChatGroupPage() {
                 onClick={() => navigate('/community')}
                 className="px-6 py-2 border border-white/30 text-foreground rounded-full font-semibold text-sm hover:bg-foreground/10 transition-all"
               >
-                Voltar
+                {t('back')}
               </button>
               <button 
                 onClick={handleJoinGroup}
                 className="px-8 py-2 bg-milk text-slate-900 rounded-full font-semibold text-sm hover:bg-milk/90 transition-all shadow-xl active:scale-95 border border-white/5"
               >
-                Join Community
+                {t('joinCommunity')}
               </button>
             </div>
           </div>
@@ -2305,7 +2305,7 @@ export function ChatGroupPage() {
             >
               <div className="flex items-center justify-between mb-6">
                 <h4 className="text-xl font-bold flex items-center gap-2" style={{ color: currentTopicColor === '#000000' ? '#35cd96' : currentTopicColor }}>
-                  <Hash size={24} /> Temas do Grupo
+                  <Hash size={24} /> {t('groupTopics')}
                 </h4>
                 <button onClick={() => setShowTopicSelector(false)} className="text-[#8696a0] hover:text-foreground p-2 bg-white/5 rounded-full transition-colors">
                   <X size={24} />
@@ -2328,7 +2328,7 @@ export function ChatGroupPage() {
                     <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center">
                       <Hash size={16} />
                     </div>
-                    <span className="font-bold text-sm">Geral</span>
+                    <span className="font-bold text-sm">{t('generalLabel')}</span>
                   </div>
                   {currentTopicId === 'general' && <Check size={16} />}
                 </button>
@@ -2366,7 +2366,7 @@ export function ChatGroupPage() {
                           setShowDeleteTopicModal(true);
                         }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-[#8696a0] hover:text-red-400 opacity-0 group-hover/topic:opacity-100 transition-opacity bg-black/40 rounded-full"
-                        title="Eliminar Tema"
+                        title={t('deleteTopic')}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -2376,7 +2376,7 @@ export function ChatGroupPage() {
               </div>
 
               <div className="pt-6 border-t border-white/10">
-                <p className="text-xs text-[#8696a0] mb-3 font-semibold tracking-[0.2em]">Criar Novo Tema</p>
+                <p className="text-xs text-[#8696a0] mb-3 font-semibold tracking-[0.2em]">{t('createNewTopic')}</p>
                 
                 <div className="flex flex-wrap gap-2 mb-4 max-h-24 overflow-y-auto p-1 custom-scrollbar">
                   {TOPIC_COLORS.map(color => (
@@ -2556,7 +2556,7 @@ export function ChatGroupPage() {
                     <span>{t('mutualRespect')}</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed pl-7">
-                    Seja respeitoso com todos os membros. Não toleramos discurso de ódio, assédio ou comportamento abusivo.
+                    {t('ruleRespectBody')}
                   </p>
                 </div>
 
@@ -2566,27 +2566,27 @@ export function ChatGroupPage() {
                     <span>{t('noSpamSelfPromotion')}</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed pl-7">
-                    Não publique links de spam, autopromoção excessiva ou conteúdo irrelevante para o propósito do grupo.
+                    {t('ruleSpamBody')}
                   </p>
                 </div>
 
                 <div className="p-4 bg-white/5 rounded-xl border border-white/5 space-y-1">
                   <div className="flex items-center gap-2 text-accent font-bold text-xs">
                     <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-semibold">3</span>
-                    <span>Ajuda e Partilha</span>
+                    <span>{t('helpAndSharing')}</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed pl-7">
-                    O objetivo principal é a entreajuda. Compartilhe informações úteis e ajude os novos membros sempre que possível.
+                    {t('ruleHelpBody')}
                   </p>
                 </div>
 
                 <div className="p-4 bg-white/5 rounded-xl border border-white/5 space-y-1">
                   <div className="flex items-center gap-2 text-accent font-bold text-xs">
                     <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-semibold">4</span>
-                    <span>Temas Relevantes</span>
+                    <span>{t('relevantTopics')}</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed pl-7">
-                    Ao criar um novo tema, certifique-se de que ele é relevante para a categoria da comunidade e adicione uma descrição clara.
+                    {t('ruleRelevantBody')}
                   </p>
                 </div>
               </div>
@@ -2596,7 +2596,7 @@ export function ChatGroupPage() {
                   onClick={() => setShowRulesModal(false)}
                   className="px-6 py-2.5 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold text-xs rounded-xl transition-all active:scale-95 shadow-md"
                 >
-                  Entendido
+                  {t('understood')}
                 </button>
               </div>
             </motion.div>
@@ -2621,7 +2621,7 @@ export function ChatGroupPage() {
               <button
                 onClick={() => setModalImage(null)}
                 className="absolute -top-12 right-0 p-2 bg-white/10 hover:bg-foreground/20 text-foreground rounded-full transition-all cursor-pointer"
-                title="Fechar"
+                title={t('close')}
               >
                 <X size={20} />
               </button>
@@ -2661,18 +2661,18 @@ export function ChatGroupPage() {
                   <AlertTriangle size={24} />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-base text-foreground">Eliminar Chat Definitivamente</h3>
+                  <h3 className="font-semibold text-base text-foreground">{t('deleteChatPermanently')}</h3>
                   <p className="text-xs text-red-400 font-medium">{t('irreversibleAction')}</p>
                 </div>
               </div>
 
               <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                Tem certeza de que deseja eliminar o chat <strong className="text-foreground">{groupName}</strong>? Todas as mensagens, tópicos e arquivos associados serão apagados permanentemente.
+                {t('confirmDeleteChatQ')} <strong className="text-foreground">{groupName}</strong>{t('deleteChatConsequence')}
               </p>
 
               <div className="bg-black/40 border border-white/10 rounded-xl p-3.5 mb-5 space-y-2">
                 <label className="block text-sm font-bold text-slate-300">
-                  Para confirmar a exclusão, digite <span className="text-red-400 font-semibold">ELIMINATE</span> (ou <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
+                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">ELIMINATE</span> ({t('orWord')} <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
                 </label>
                 <input
                   type="text"
@@ -2690,7 +2690,7 @@ export function ChatGroupPage() {
                   onClick={() => setShowDeleteChatModal(false)}
                   className="px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold text-slate-300 hover:bg-foreground/5 transition-all"
                 >
-                  Cancelar
+                  {t('cancel')}
                 </button>
                 <button
                   type="button"
@@ -2701,12 +2701,12 @@ export function ChatGroupPage() {
                   {isDeletingChat ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Eliminando...
+                      {t('deleting')}
                     </>
                   ) : (
                     <>
                       <Trash2 size={16} />
-                      Confirmar Exclusão
+                      {t('confirmDeletion')}
                     </>
                   )}
                 </button>
@@ -2748,18 +2748,18 @@ export function ChatGroupPage() {
                   <AlertTriangle size={24} />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-base text-foreground">Eliminar Tema Definitivamente</h3>
+                  <h3 className="font-semibold text-base text-foreground">{t('deleteTopicPermanently')}</h3>
                   <p className="text-xs text-red-400 font-medium">{t('irreversibleAction')}</p>
                 </div>
               </div>
 
               <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                Tem certeza de que deseja eliminar o tema <strong className="text-foreground">{topicToDelete.name}</strong>? Todas as mensagens e dados deste tema serão apagados permanentemente.
+                {t('confirmDeleteTopicQ')} <strong className="text-foreground">{topicToDelete.name}</strong>{t('deleteTopicConsequence')}
               </p>
 
               <div className="bg-black/40 border border-white/10 rounded-xl p-3.5 mb-5 space-y-2">
                 <label className="block text-sm font-bold text-slate-300">
-                  Para confirmar a exclusão, digite <span className="text-red-400 font-semibold">ELIMINATE</span> (ou <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
+                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">ELIMINATE</span> ({t('orWord')} <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
                 </label>
                 <input
                   type="text"
@@ -2780,7 +2780,7 @@ export function ChatGroupPage() {
                   }}
                   className="px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold text-slate-300 hover:bg-foreground/5 transition-all"
                 >
-                  Cancelar
+                  {t('cancel')}
                 </button>
                 <button
                   type="button"
@@ -2791,12 +2791,12 @@ export function ChatGroupPage() {
                   {isDeletingTopic ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Eliminando...
+                      {t('deleting')}
                     </>
                   ) : (
                     <>
                       <Trash2 size={16} />
-                      Confirmar Exclusão
+                      {t('confirmDeletion')}
                     </>
                   )}
                 </button>
@@ -2827,7 +2827,7 @@ export function ChatGroupPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-base text-foreground">{t('chatMembers')}</h3>
-                    <p className="text-xs text-slate-400">Gerenciar e remover participantes</p>
+                    <p className="text-xs text-slate-400">{t('manageAndRemoveParticipants')}</p>
                   </div>
                 </div>
                 <button
@@ -2842,11 +2842,11 @@ export function ChatGroupPage() {
                 {loadingMembers ? (
                   <div className="flex items-center justify-center py-12 text-slate-400 gap-2">
                     <Loader2 size={20} className="animate-spin text-accent" />
-                    <span className="text-xs">Carregando membros...</span>
+                    <span className="text-xs">{t('loadingMembers')}</span>
                   </div>
                 ) : groupMembersList.length === 0 ? (
                   <div className="text-center py-12 text-slate-500 text-xs font-medium">
-                    Nenhum outro membro encontrado.
+                    {t('noOtherMemberFound')}
                   </div>
                 ) : (
                   groupMembersList.map((member) => {
@@ -2881,7 +2881,7 @@ export function ChatGroupPage() {
                               {memberName}
                               {isOwner && (
                                 <span className="px-1.5 py-0.5 bg-accent/20 text-accent text-xs font-semibold rounded">
-                                  Criador
+                                  {t('creator')}
                                 </span>
                               )}
                             </div>
@@ -2898,7 +2898,7 @@ export function ChatGroupPage() {
                             title={t('removeMemberFromGroup')}
                           >
                             <UserX size={14} />
-                            Remover
+                            {t('remove')}
                           </button>
                         )}
                       </div>

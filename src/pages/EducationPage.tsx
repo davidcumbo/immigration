@@ -149,7 +149,7 @@ export function EducationPage() {
               <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
               <option value="€">{t('costEconomic')}</option>
               <option value="€€">{t('costMedium')}</option>
-              <option value="€€€">€€€ (Premium)</option>
+              <option value="€€€">{t('premiumCost')}</option>
             </select>
           </div>
 
@@ -413,7 +413,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
                         <Globe size={14} className="text-muted-foreground" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-xs text-muted-foreground font-semibold">Email</span>
+                        <span className="text-xs text-muted-foreground font-semibold">{t('emailLabel')}</span>
                         <span className="text-sm font-bold text-foreground break-all">{institution.contact_email}</span>
                       </div>
                     </div>

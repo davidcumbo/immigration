@@ -400,7 +400,7 @@ export function SpecialistSettingsPage() {
                           value={formData.address}
                           onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                           className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
-                          placeholder="Morada completa..."
+                          placeholder={t('fullAddressPlaceholder')}
                         />
                       </div>
                     </div>
@@ -446,7 +446,7 @@ export function SpecialistSettingsPage() {
                             onChange={(e) => handleImageUpload(e, 'logo')}
                           />
                           <p className="text-xs text-muted-foreground font-semibold opacity-80">
-                            JPG, PNG ou WebP. Proporção 1:1 recomendada.
+                            {t('avatarRatioHint')}
                           </p>
                         </div>
                       </div>
@@ -458,7 +458,7 @@ export function SpecialistSettingsPage() {
                       <div className="space-y-4">
                         <div className="relative w-full h-40 rounded-sm bg-surface overflow-hidden border border-border group">
                           {formData.cover_url ? (
-                            <img src={formData.cover_url} alt="Cover" className="w-full h-full object-cover" />
+                            <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <ImageIcon size={48} className="text-muted-foreground" />

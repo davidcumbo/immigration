@@ -161,7 +161,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
           {(expenses.length === 0 && income.length === 0) && (
             <div className="col-span-full py-16 text-center bg-background/40 border border-border rounded-sm shadow-xl shadow-black/10">
                <Activity className="mx-auto text-muted-foreground mb-4" size={24} />
-               <p className="text-xs text-muted-foreground font-semibold">Nenhum registro financeiro encontrado</p>
+               <p className="text-xs text-muted-foreground font-semibold">{t('noFinancialRecordFound')}</p>
             </div>
           )}
         </div>

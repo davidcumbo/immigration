@@ -1784,7 +1784,7 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-surface/20 flex items-center justify-between hover:bg-surface/40 transition-colors"
                         >
                           <span className="text-xs font-semibold flex items-center gap-3 text-foreground">
-                            <Globe size={13} className="text-accent" /> Informações Básicas
+                            <Globe size={13} className="text-accent" /> {t('basicInformation')}
                           </span>
                           {expandedSections.includes('basic') ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
                         </button>
@@ -1825,11 +1825,11 @@ export function MyJourneyPage() {
                                   value={editProfileData.current_status || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
                                 >
-                                  <option value="">Selecione...</option>
-                                  <option value="Planejamento">Planejamento</option>
+                                  <option value="">{t('selectOption')}</option>
+                                  <option value="Planejamento">{t('planning')}</option>
                                   <option value="Documentação">{t('documentationStatus')}</option>
-                                  <option value="Visto Aplicado">Visto Aplicado</option>
-                                  <option value="Aprovado">Aprovado</option>
+                                  <option value="Visto Aplicado">{t('visaApplied')}</option>
+                                  <option value="Aprovado">{t('approved')}</option>
                                   <option value="Em Viagem">{t('travelling')}</option>
                                 </select>
                                 <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
@@ -1846,14 +1846,14 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <User size={14} /> Dados Pessoais
+                            <User size={14} /> {t('personalData')}
                           </span>
                           {expandedSections.includes('personal') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('personal') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nome Completo</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('fullNameField')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1872,7 +1872,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Nacionalidade</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('nationality')}</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1883,18 +1883,18 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Estado Civil</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('maritalStatus')}</label>
                                 <select 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                   value={editProfileData.marital_status || ''}
                                   onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
                                 >
-                                  <option value="">Selecione...</option>
+                                  <option value="">{t('selectOption')}</option>
                                   {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                                 </select>
                               </div>
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Dependentes</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('dependents')}</label>
                                 <input 
                                   type="number" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1914,7 +1914,7 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <MapPin size={14} /> Localização Atual
+                            <MapPin size={14} /> {t('currentLocation')}
                           </span>
                           {expandedSections.includes('location') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
@@ -1931,7 +1931,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Cidade Atual</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentCity')}</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1941,13 +1941,13 @@ export function MyJourneyPage() {
                               </div>
                             </div>
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Status Legal Atual</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentLegalStatus')}</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.legal_status || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
                               >
-                                <option value="">Selecione...</option>
+                                <option value="">{t('selectOption')}</option>
                                 {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
                             </div>
@@ -1985,7 +1985,7 @@ export function MyJourneyPage() {
                                 value={editProfileData.education_level || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
                               >
-                                <option value="">Selecione...</option>
+                                <option value="">{t('selectOption')}</option>
                                 {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
                             </div>
@@ -2018,14 +2018,14 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <Briefcase size={14} /> Experiência Profissional
+                            <Briefcase size={14} /> {t('professionalExperience')}
                           </span>
                           {expandedSections.includes('professional') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('professional') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Cargo Atual</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentRole')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -2074,20 +2074,20 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <DollarSign size={14} /> Situação Financeira
+                            <DollarSign size={14} /> {t('financialSituation')}
                           </span>
                           {expandedSections.includes('financial') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('financial') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Renda Mensal</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('monthlyIncome')}</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.monthly_income_range || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, monthly_income_range: e.target.value })}
                               >
-                                <option value="">Selecione...</option>
+                                <option value="">{t('selectOption')}</option>
                                 {INCOME_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
                             </div>
@@ -2098,7 +2098,7 @@ export function MyJourneyPage() {
                                 value={editProfileData.savings_range || ''}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, savings_range: e.target.value })}
                               >
-                                <option value="">Selecione...</option>
+                                <option value="">{t('selectOption')}</option>
                                 {SAVINGS_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
                             </div>
@@ -2110,7 +2110,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_sponsor || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
                               />
-                              <label htmlFor="has_sponsor" className="text-sm font-bold text-slate-400">Tem patrocinador/suporte financeiro?</label>
+                              <label htmlFor="has_sponsor" className="text-sm font-bold text-slate-400">{t('hasSponsorQ')}</label>
                             </div>
                           </div>
                         )}
@@ -2123,7 +2123,7 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <Shield size={14} /> Histórico de Imigração
+                            <Shield size={14} /> {t('immigrationHistory')}
                           </span>
                           {expandedSections.includes('history') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
@@ -2156,7 +2156,7 @@ export function MyJourneyPage() {
                         onClick={handleSaveProfile}
                         className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 shadow-lg shadow-md border border-accent/20"
                       >
-                        Salvar Perfil Inteligente
+                        {t('saveSmartProfile')}
                       </button>
                     </div>
                   ) : (
@@ -2207,7 +2207,7 @@ export function MyJourneyPage() {
                           </span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">Nome</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('nameLabel')}</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
@@ -2347,7 +2347,7 @@ export function MyJourneyPage() {
                     </div>
                     <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
                       <p className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
-                         <CheckCircle2 size={12} className="text-accent" /> Panfilo.ai: Sincronizado
+                         <CheckCircle2 size={12} className="text-accent" /> {t('panfiloSynced')}
                       </p>
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full bg-accent" />
@@ -2392,7 +2392,7 @@ export function MyJourneyPage() {
                 <div className="flex items-center gap-4 border-t border-border pt-6">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-accent" />
-                    <p className="text-xs text-muted-foreground font-semibold">IA Assistente Ativa</p>
+                    <p className="text-xs text-muted-foreground font-semibold">{t('aiAssistantActive')}</p>
                   </div>
                   <div className="w-1 h-1 rounded-full bg-border" />
                   <p className="text-xs text-muted-foreground font-semibold">{t('realTimeProcessing')}</p>
@@ -2437,7 +2437,7 @@ export function MyJourneyPage() {
                     isDocGeneratorActive ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
                   )}
                 >
-                  <FilePlus size={12} /> Gerar
+                  <FilePlus size={12} /> {t('generate')}
                 </button>
               </div>
 
@@ -2469,7 +2469,7 @@ export function MyJourneyPage() {
                         <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('documentCountry')}</label>
                         <input 
                           type="text" 
-                          placeholder="Ex: Portugal, Angola, Brasil..."
+                          placeholder={t('countryListPlaceholder')}
                           className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocCountry}
                           onChange={(e) => setGenDocCountry(e.target.value)}
@@ -2508,12 +2508,12 @@ export function MyJourneyPage() {
                       {isGenerating ? (
                         <>
                           <RefreshCw className="animate-spin" size={14} />
-                          Gerando Documento...
+                          {t('generatingDocument')}
                         </>
                       ) : (
                         <>
                           <Sparkles size={14} />
-                          Gerar Documento
+                          {t('generateDocument')}
                         </>
                       )}
                     </button>
@@ -2531,14 +2531,14 @@ export function MyJourneyPage() {
                           <button 
                             onClick={handleCopyToClipboard}
                             className="p-3 bg-background hover:opacity-85 rounded-sm transition-all text-foreground border border-border"
-                            title="Copiar Texto"
+                            title={t('copyTextBtn')}
                           >
                             <Copy size={14} />
                           </button>
                           <button 
                             onClick={handleDownloadPDF}
                             className="p-3 bg-accent hover:opacity-85 rounded-sm transition-all text-accent-foreground border border-accent/20"
-                            title="Baixar PDF"
+                            title={t('downloadPdf')}
                           >
                             <Download size={14} />
                           </button>
@@ -2555,9 +2555,9 @@ export function MyJourneyPage() {
                   {documents.length === 0 && (
                 <div className="bg-surface border border-border rounded-sm p-8 text-center shadow-xl shadow-black/20">
                   <Sparkles className="mx-auto text-accent mb-4" size={24} />
-                  <h3 className="text-xs font-semibold text-foreground mb-2">Deixe o Panfilo.ai listar seus documentos</h3>
+                  <h3 className="text-xs font-semibold text-foreground mb-2">{t('letPanfiloListDocs')}</h3>
                   <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
-                    Com base no seu perfil, o Panfilo.ai pode listar automaticamente todos os documentos necessários para sua viagem.
+                    {t('panfiloCanListDocsDesc')}
                   </p>
                   <button 
                     onClick={handleAutoListDocuments}
@@ -2644,7 +2644,7 @@ export function MyJourneyPage() {
                               <AlertCircle size={14} />
                             </div>
                             <div>
-                              <p className="text-sm font-semibold text-accent">Documentos Rejeitados</p>
+                              <p className="text-sm font-semibold text-accent">{t('rejectedDocuments')}</p>
                               <p className="text-xs text-muted-foreground mt-1 font-semibold">
                                 {docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.
                               </p>
@@ -2718,7 +2718,7 @@ export function MyJourneyPage() {
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title="Editar / Re-upload">
+                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -2730,7 +2730,7 @@ export function MyJourneyPage() {
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
                                   className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
-                                  title="Re-analisar"
+                                  title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={doc.status === 'analyzing' ? "animate-spin" : ""} />
                                 </button>
@@ -2947,7 +2947,7 @@ export function MyJourneyPage() {
                                   <Eye size={12} />
                                   {t('view')}
                                 </button>
-                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title="Editar / Re-upload">
+                                <label className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border cursor-pointer" title={t('editReupload')}>
                                   <Edit2 size={12} />
                                   <input 
                                     type="file" 
@@ -2959,7 +2959,7 @@ export function MyJourneyPage() {
                                 <button 
                                   onClick={() => analyzeDocument(doc.id, doc.image_url!)}
                                   className="p-2.5 bg-background text-muted-foreground hover:text-accent rounded-sm transition-all hover:opacity-85 border border-border"
-                                  title="Re-analisar"
+                                  title={t('reanalyse')}
                                 >
                                   <RefreshCw size={12} className={isAnalyzing ? "animate-spin" : ""} />
                                 </button>
@@ -3204,7 +3204,7 @@ export function MyJourneyPage() {
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={newDocTitle}
                     onChange={(e) => setNewDocTitle(e.target.value)}
-                    placeholder="Ex: Passaporte, Visto..."
+                    placeholder={t('docTypePlaceholder')}
                   />
                 </div>
                 <div>
@@ -3278,7 +3278,7 @@ export function MyJourneyPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors flex items-center justify-center"
-                    title="Baixar Original"
+                    title={t('downloadOriginal')}
                   >
                     <Download size={13} />
                   </a>
@@ -3355,7 +3355,7 @@ export function MyJourneyPage() {
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
-                  <FilePlus className="text-accent" size={14} /> Preview do Documento IA
+                  <FilePlus className="text-accent" size={14} /> {t('aiDocumentPreview')}
                 </h3>
                 <button 
                   onClick={() => setGeneratedDoc(null)} 
@@ -3374,13 +3374,13 @@ export function MyJourneyPage() {
                   onClick={handleCopyToClipboard}
                   className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-sm transition-colors shadow-md"
                 >
-                  Copiar Texto
+                  {t('copyTextBtn')}
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
                   className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all shadow-lg shadow-md"
                 >
-                  Baixar em PDF
+                  {t('downloadAsPdf')}
                 </button>
               </div>
             </motion.div>
@@ -3437,21 +3437,21 @@ export function MyJourneyPage() {
                 {financialModalType === 'expense' && (
                   <div>
                     <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">
-                      Categoria
+                      {t('category')}
                     </label>
                     <select
                       className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold bg-surface"
                       value={financialCategory}
                       onChange={(e) => setFinancialCategory(e.target.value)}
                     >
-                      <option value="general">Geral</option>
+                      <option value="general">{t('generalLabel')}</option>
                       <option value="housing">{t('categoryAccommodationRent')}</option>
-                      <option value="transport">Transporte</option>
+                      <option value="transport">{t('catTransport')}</option>
                       <option value="food">{t('categoryFood')}</option>
                       <option value="visa">{t('categoryVisaFees')}</option>
                       <option value="education">{t('categoryEducationCourses')}</option>
-                      <option value="leisure">Lazer / Viagem</option>
-                      <option value="other">Outros</option>
+                      <option value="leisure">{t('catLeisureTravel')}</option>
+                      <option value="other">{t('catOthers')}</option>
                     </select>
                   </div>
                 )}

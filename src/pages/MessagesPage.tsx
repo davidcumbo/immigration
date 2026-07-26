@@ -845,7 +845,7 @@ export function MessagesPage() {
                          </div>
                          <h3 className="text-sm font-semibold text-foreground mb-2">{selectedConv.name}</h3>
                          <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
-                           Este é o início da vossa conversa segura no EDX Immigration. Sê sempre cordial e respeitoso.
+                           {t('secureConversationStart')}
                          </p>
                       </div>
                       {messages.map((msg, idx) => {
@@ -881,7 +881,7 @@ export function MessagesPage() {
                                 )}>
                                   {msg.image_url && (
                                     <div className="rounded-sm overflow-hidden mb-2 border border-white/10">
-                                      <img src={msg.image_url} alt="Sent" className="max-w-full cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(msg.image_url, '_blank')} />
+                                      <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(msg.image_url, '_blank')} />
                                     </div>
                                   )}
                                   <p className="whitespace-pre-wrap select-text">
@@ -913,14 +913,14 @@ export function MessagesPage() {
                                     <button 
                                       onClick={() => setReplyingTo(msg)} 
                                       className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-accent transition-all" 
-                                      title="Responder"
+                                      title={t('replyTitle')}
                                     >
                                       <MessageSquare size={12} />
                                     </button>
                                     <button 
                                       onClick={() => handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct')} 
                                       className={cn("p-1.5 hover:bg-surface-2 rounded-sm transition-all", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")} 
-                                      title="Salvar"
+                                      title={t('save')}
                                     >
                                       <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
                                     </button>
@@ -1026,7 +1026,7 @@ export function MessagesPage() {
                       className="mb-2.5 p-3 bg-surface border border-border rounded-sm flex items-center justify-between border-l-2 border-l-accent"
                     >
                       <div className="min-w-0 px-2 text-sm font-semibold">
-                        <p className="text-accent">Respondendo</p>
+                        <p className="text-accent">{t('replyingLabel')}</p>
                         <p className="text-muted-foreground truncate opacity-90 mt-0.5">"{replyingTo.message}"</p>
                       </div>
                       <button 
@@ -1059,7 +1059,7 @@ export function MessagesPage() {
                       }}
                       className="flex-1 bg-transparent border-none text-foreground text-sm leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
                       rows={1}
-                      placeholder="Escreva uma mensagem..."
+                      placeholder={t('writeAMessagePlaceholder')}
                     />
                   </div>
                   <button 
@@ -1067,7 +1067,7 @@ export function MessagesPage() {
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
                     className="px-6 py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
                   >
-                    <span>Enviar</span>
+                    <span>{t('send')}</span>
                     <Send size={11} />
                   </button>
                 </div>
@@ -1080,7 +1080,7 @@ export function MessagesPage() {
                </div>
                <h3 className="text-sm font-semibold text-foreground mb-2">{t('welcomeMessages')}</h3>
                <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
-                 Seleciona uma conversa na esquerda para começares a interagir com a nossa equipa ou especialistas.
+                 {t('selectConversationLeft')}
                </p>
             </div>
           )}

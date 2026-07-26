@@ -452,7 +452,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
           >
             <img 
               src={post.image} 
-              alt="Post" 
+              alt={t('postAlt')} 
               className="max-h-[600px] w-full object-contain"
               referrerPolicy="no-referrer"
             />

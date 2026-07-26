@@ -362,7 +362,7 @@ export function AccommodationsPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-foreground/80 truncate">{acc.profiles?.full_name}</p>
-                        <p className="text-xs font-semibold text-muted-foreground opacity-80">Anunciante</p>
+                        <p className="text-xs font-semibold text-muted-foreground opacity-80">{t('advertiser')}</p>
                       </div>
                     </div>
                     <button 
@@ -832,7 +832,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   type="text"
                   value={formData.location_country}
                   onChange={(e) => setFormData({ ...formData, location_country: e.target.value })}
-                  placeholder="Ex: Portugal"
+                  placeholder={t('countrySinglePlaceholder')}
                   className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
                 />
               </div>
@@ -843,7 +843,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   type="text"
                   value={formData.location_city}
                   onChange={(e) => setFormData({ ...formData, location_city: e.target.value })}
-                  placeholder="Ex: Lisboa"
+                  placeholder={t('citySinglePlaceholder')}
                   className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
                 />
               </div>

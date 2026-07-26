@@ -18,6 +18,7 @@ import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { Editor } from '@tiptap/react';
 import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
+import { FollowBusinessButton } from './FollowBusinessButton';
 import { PostSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
 import { Session } from '@supabase/supabase-js';
@@ -128,7 +129,7 @@ function PostItem({
         >
           <img 
             src={post.image_url} 
-            alt="Post" 
+            alt={t('postAlt')} 
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
             referrerPolicy="no-referrer" 
           />
@@ -1410,7 +1411,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <LayoutDashboard size={28} />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-semibold text-foreground">Painel Profissional</h1>
+                <h1 className="text-2xl md:text-3xl font-semibold text-foreground">{t('professionalPanel')}</h1>
                 <div className="flex items-center gap-2 mt-2">
                   <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
                   <p className="text-sm text-muted-foreground font-semibold opacity-85">{profile.name}</p>
@@ -1422,13 +1423,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 onClick={() => navigate('/specialist-settings')}
                 className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-sm transition-all border border-border flex items-center gap-2"
               >
-                <LucideSettings size={14} /> Configurações
+                <LucideSettings size={14} /> {t('settingsLabel')}
               </button>
               <button 
                 onClick={() => setShowProfessionalPanel(false)}
                 className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-semibold text-sm transition-all shadow-sm active:scale-95"
               >
-                Voltar ao Perfil
+                {t('backToProfile')}
               </button>
             </div>
           </div>
@@ -1446,7 +1447,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <Calendar size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{bookings?.length || 0}</div>
-              <div className="text-xs text-muted-foreground font-semibold">Agendamentos</div>
+              <div className="text-xs text-muted-foreground font-semibold">{t('appointmentsLabel')}</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all">
               <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
@@ -1580,14 +1581,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">{t('manageServicesBtn')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
+                      <p className="text-xs text-muted-foreground font-semibold">{t('addOrEditOffers')}</p>
                     </div>
                   </div>
                   <button 
                     onClick={() => setShowCreateService(true)}
                     className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                   >
-                    <Plus size={16} /> Criar Serviço
+                    <Plus size={16} /> {t('createServiceBtn')}
                   </button>
                 </div>
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1633,7 +1634,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
-                    Crie um cardápio interativo com planos de assessoria, checklist de imigração e fluxograma de processos para converter mais leads em clientes.
+                    {t('interactiveMenuPitch')}
                   </p>
                   <button 
                     onClick={() => setShowMenuEditor(true)}
@@ -1660,11 +1661,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </div>
                     <div>
                       <h3 className="text-sm font-semibold text-foreground">{t('socialPresence')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">Autoridade Digital</p>
+                      <p className="text-xs text-muted-foreground font-semibold">{t('digitalAuthority')}</p>
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
-                    Gerencie suas postagens, portfólio de cases de sucesso e depoimentos. Mantenha sua audiência engajada.
+                    {t('digitalAuthorityDesc')}
                   </p>
                   <button 
                     onClick={() => {
@@ -1674,7 +1675,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     }}
                     className="w-full py-4.5 bg-surface hover:bg-surface-2 text-foreground font-semibold rounded-sm text-sm transition-all active:scale-95 border border-border"
                   >
-                    Gerenciar Postagens
+                    {t('managePosts')}
                   </button>
                 </div>
               </div>
@@ -1694,7 +1695,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 {profile.cover ? (
                   <img 
                     src={profile.cover} 
-                    alt="Cover" 
+                    alt={t('coverAlt')} 
                     className="w-full h-full object-cover opacity-60" 
                     referrerPolicy="no-referrer" 
                   />
@@ -1760,7 +1761,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <Calendar size={14} className="shrink-0" />
                         <span>{t('bookNow')}</span>
                       </button>
-                      <button 
+                      <FollowBusinessButton businessId={profile.id} />
+                      <button
                         onClick={() => setShowContactModal(true)}
                         className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border cursor-pointer"
                       >
@@ -1774,14 +1776,15 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         className="px-8 py-2 md:py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:opacity-90 shadow-lg shadow-md flex items-center gap-2 cursor-pointer"
                       >
                         <LayoutDashboard size={16} />
-                        Painel profissional
+                        {t('professionalPanelLower')}
                       </button>
-                      <button 
+                      <button
                         onClick={handleEdit}
                         className="px-8 py-2 md:py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
+                      <FollowBusinessButton businessId={profile.id} isOwner />
                     </div>
                   )}
                   <button 
@@ -1872,12 +1875,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <div className="space-y-4">
                           <div className="bg-surface rounded-sm border border-border p-4">
                             <div className="flex items-center justify-between mb-4">
-                              <p className="text-sm font-semibold text-muted-foreground">Selecionar Grupos</p>
+                              <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
                               <div className="flex items-center gap-2 bg-surface-2 rounded-sm px-3 py-1 border border-border">
                                 <Search size={14} className="text-muted-foreground" />
                                 <input
                                   type="text"
-                                  placeholder="Filtrar grupos..."
+                                  placeholder={t('filterGroupsPlaceholder')}
                                   value={groupSearchQuery}
                                   onChange={(e) => setGroupSearchQuery(e.target.value)}
                                   className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
@@ -1919,7 +1922,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             <div className="mt-4 flex items-center justify-between text-xs font-semibold text-muted-foreground bg-surface-2 p-2 rounded-sm">
                               <span>Selecionados: {selectedGroupIds.length}</span>
                               {selectedGroupIds.length > 0 && (
-                                <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">Limpar</button>
+                                <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
                               )}
                             </div>
                           </div>
@@ -1944,7 +1947,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           />
                           {newPostImage && (
                             <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
-                              <img src={newPostImage} alt="Post preview" className="w-full max-h-[400px] object-cover opacity-80" />
+                              <img src={newPostImage} alt={t('postPreviewAlt')} className="w-full max-h-[400px] object-cover opacity-80" />
                               <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-background/60 rounded-sm text-foreground hover:bg-surface transition-all shadow-lg border border-border"><X size={18} /></button>
                             </div>
                           )}
@@ -2397,7 +2400,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <User size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">Especialistas Sugeridos</h3>
+              <h3 className="text-xs font-semibold text-foreground">{t('suggestedSpecialists')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2436,7 +2439,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       onClick={() => navigate(`/specialists/${spec.id}`)}
                       className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 transition-all rounded-sm font-semibold text-xs shrink-0"
                     >
-                      Seguir
+                      {t('followBtn')}
                     </button>
                   </div>
                 ))}
@@ -2486,7 +2489,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         }}
                         className="px-2.5 py-1 bg-surface-2 hover:bg-border text-foreground border border-border transition-all rounded-sm font-semibold text-xs"
                       >
-                        Agendar
+                        {t('scheduleBtn')}
                       </button>
                     </div>
                   </div>
@@ -2499,7 +2502,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Globe size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">Comunidades Relacionadas</h3>
+              <h3 className="text-xs font-semibold text-foreground">{t('relatedCommunities')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2512,7 +2515,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : relatedCommunities.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem comunidades no momento</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noCommunitiesNow')}</p>
             ) : (
               <div className="space-y-3">
                 {relatedCommunities.slice(0, 3).map((group) => (
@@ -3120,7 +3123,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             >
               <img 
                 src={selectedImage} 
-                alt="Full post content" 
+                alt={t('fullPostContentAlt')} 
                 className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
                 referrerPolicy="no-referrer"
               />

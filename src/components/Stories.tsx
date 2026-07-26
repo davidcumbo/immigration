@@ -381,7 +381,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 {item.type === 'video' ? (
                   <video src={item.mediaUrl} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                 ) : (
-                  <img src={item.mediaUrl} alt="Story" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
+                  <img src={item.mediaUrl} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
               </div>
@@ -565,7 +565,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-xs text-foreground/40 font-bold tracking-tighter">Scroll</span>
+                 <span className="text-xs text-foreground/40 font-bold tracking-tighter">{t('scrollHint')}</span>
               </div>
             </div>
           </motion.div>
@@ -602,7 +602,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       {newPublicityFile?.type.startsWith('video') ? (
                         <video src={newPublicityMedia} className="w-full h-full object-cover" autoPlay muted loop playsInline />
                       ) : (
-                        <img src={newPublicityMedia} alt="Preview" className="w-full h-full object-cover" />
+                        <img src={newPublicityMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                       )}
                       <button 
                         onClick={() => setNewPublicityMedia(null)}

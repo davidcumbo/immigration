@@ -1031,7 +1031,7 @@ export function RelationshipsPage() {
                     <input 
                       type="text" 
                       value={myProfile.origin}
-                      placeholder="Brasil, Portugal, Angola..."
+                      placeholder={t('countryExamplesPlaceholder')}
                       onChange={(e) => saveMyProfile({ ...myProfile, origin: e.target.value })}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
@@ -1043,7 +1043,7 @@ export function RelationshipsPage() {
                     <input 
                       type="text" 
                       value={myProfile.current_location}
-                      placeholder="Lisboa, Toronto, Dublin..."
+                      placeholder={t('cityExamplesPlaceholder')}
                       onChange={(e) => saveMyProfile({ ...myProfile, current_location: e.target.value })}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
@@ -1067,12 +1067,12 @@ export function RelationshipsPage() {
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                       <Instagram size={12} className="text-accent" />
-                      Instagram (Opcional)
+                      {t('instagramOptional')}
                     </label>
                     <input 
                       type="text" 
                       value={myProfile.instagram}
-                      placeholder="@seu_perfil"
+                      placeholder={t('yourHandlePlaceholder')}
                       onChange={(e) => saveMyProfile({ ...myProfile, instagram: e.target.value })}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
@@ -1081,7 +1081,7 @@ export function RelationshipsPage() {
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                       <Send size={12} className="text-accent rotate-45" />
-                      WhatsApp (Opcional)
+                      {t('whatsappOptional')}
                     </label>
                     <input 
                       type="text" 

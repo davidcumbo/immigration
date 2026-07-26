@@ -108,10 +108,10 @@ export function AccessibilityPage() {
               <span>{isPt ? 'Atalhos Principais' : 'Key Commands'}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground font-medium">
-              <div><strong className="text-foreground">Tab:</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
-              <div><strong className="text-foreground">Shift + Tab:</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
+              <div><strong className="text-foreground">{t('keyTab')}</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
+              <div><strong className="text-foreground">{t('keyShiftTab')}</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
               <div><strong className="text-foreground">{t('enterSpaceKeys')}</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
-              <div><strong className="text-foreground">Esc:</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
+              <div><strong className="text-foreground">{t('keyEsc')}</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
             </div>
           </div>
         </div>

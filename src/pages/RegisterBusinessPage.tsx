@@ -355,7 +355,7 @@ export function RegisterBusinessPage() {
                         value={formData.business_name}
                         onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
                         className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
-                        placeholder="Ex: Consultoria Edx"
+                        placeholder={t('consultancyNamePlaceholder')}
                       />
                     </div>
 
@@ -570,7 +570,7 @@ export function RegisterBusinessPage() {
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
                           <div className="w-28 h-28 rounded-full bg-background border-2 border-border overflow-hidden flex items-center justify-center shadow-inner">
                             {formData.logo_url ? (
-                              <img src={formData.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                              <img src={formData.logo_url} alt={t('logoAlt')} className="w-full h-full object-cover" />
                             ) : (
                               <Building2 size={36} className="text-muted-foreground" />
                             )}
@@ -587,7 +587,7 @@ export function RegisterBusinessPage() {
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
                           <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center shadow-inner">
                             {formData.cover_url ? (
-                              <img src={formData.cover_url} alt="Cover" className="w-full h-full object-cover" />
+                              <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
                             ) : (
                               <ImageIcon size={36} className="text-muted-foreground" />
                             )}
@@ -706,7 +706,7 @@ export function RegisterBusinessPage() {
                             <span className="text-sm font-semibold text-muted-foreground">{t('logo')}:</span>
                             <div className="w-12 h-12 rounded-full bg-background border border-border overflow-hidden flex items-center justify-center shrink-0">
                               {formData.logo_url ? (
-                                <img src={formData.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                                <img src={formData.logo_url} alt={t('logoAlt')} className="w-full h-full object-cover" />
                               ) : (
                                 <Building2 size={20} className="text-muted-foreground" />
                               )}
@@ -716,7 +716,7 @@ export function RegisterBusinessPage() {
                             <span className="text-sm font-semibold text-muted-foreground">{t('coverImage')}:</span>
                             <div className="w-full max-w-[120px] h-12 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                               {formData.cover_url ? (
-                                <img src={formData.cover_url} alt="Cover" className="w-full h-full object-cover" />
+                                <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
                               ) : (
                                 <ImageIcon size={20} className="text-muted-foreground" />
                               )}

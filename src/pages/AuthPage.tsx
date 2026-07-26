@@ -172,7 +172,7 @@ export function AuthPage() {
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">
           <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5 shadow-md">
-            <img src={logoImg} alt="Logo" className="w-full h-full object-contain" />
+            <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
           </div>
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
             IMMIGRATION7
@@ -336,7 +336,7 @@ export function AuthPage() {
                         <div className="relative group">
                           <div className="w-16 h-16 bg-surface rounded-sm border border-border overflow-hidden flex items-center justify-center">
                             {(avatarPreview || formData.avatar_url) ? (
-                              <img src={avatarPreview || formData.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                              <img src={avatarPreview || formData.avatar_url} alt={t('avatarAlt')} className="w-full h-full object-cover" />
                             ) : (
                               <User size={26} className="text-muted-foreground" />
                             )}
@@ -515,52 +515,18 @@ export function AuthPage() {
 
                 {/* Legal notice */}
                 <p className="text-sm font-medium text-muted-foreground leading-relaxed mt-4">
-                  {language === 'pt' ? (
-                    <>
-                      Ao continuar, concordas com os nossos{' '}
-                      <Link to="/terms" className="text-accent font-semibold hover:underline">
-                        Termos de Serviço
-                      </Link>
-                      ,{' '}
-                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
-                        Política de Privacidade
-                      </Link>{' '}
-                      e{' '}
-                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
-                        Uso de cookies
-                      </Link>.
-                    </>
-                  ) : language === 'fr' ? (
-                    <>
-                      En continuant, vous acceptez nos{' '}
-                      <Link to="/terms" className="text-accent font-semibold hover:underline">
-                        Conditions d'utilisation
-                      </Link>
-                      ,{' '}
-                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
-                        Politique de Confidentialité
-                      </Link>{' '}
-                      et{' '}
-                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
-                        Utilisation des cookies
-                      </Link>.
-                    </>
-                  ) : (
-                    <>
-                      By continuing, you agree to our{' '}
-                      <Link to="/terms" className="text-accent font-semibold hover:underline">
-                        Terms of Service
-                      </Link>
-                      ,{' '}
-                      <Link to="/privacy" className="text-accent font-semibold hover:underline">
-                        Privacy Policy
-                      </Link>{' '}
-                      and{' '}
-                      <Link to="/cookies" className="text-accent font-semibold hover:underline">
-                        Cookie Use
-                      </Link>.
-                    </>
-                  )}
+                  {t('legalAgreePrefix')}{' '}
+                  <Link to="/terms" className="text-accent font-semibold hover:underline">
+                    {t('termsOfServiceLink')}
+                  </Link>
+                  ,{' '}
+                  <Link to="/privacy" className="text-accent font-semibold hover:underline">
+                    {t('privacyPolicyLink')}
+                  </Link>{' '}
+                  {t('and')}{' '}
+                  <Link to="/cookies" className="text-accent font-semibold hover:underline">
+                    {t('cookieUseLink')}
+                  </Link>.
                 </p>
 
               </div>
@@ -577,7 +543,7 @@ export function AuthPage() {
           <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(29,155,240,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
             <img 
               src={logoImg} 
-              alt="Airplane Logo" 
+              alt={t('airplaneLogoAlt')} 
               className="w-full h-full object-contain"
             />
           </div>

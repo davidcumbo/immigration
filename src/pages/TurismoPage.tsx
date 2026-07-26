@@ -40,7 +40,7 @@ export function TurismoPage() {
                 {t('turismo')}
               </h1>
               <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                Turismo & Experiências Interativas
+                {t('tourismExperiencesTitle')}
               </p>
             </div>
           </div>
@@ -57,7 +57,7 @@ export function TurismoPage() {
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
                   }`}
                 >
-                  Jornadas
+                  {t('journeysTab')}
                 </button>
                 <button
                   onClick={() => setActiveTab('stories')}
@@ -67,7 +67,7 @@ export function TurismoPage() {
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
                   }`}
                 >
-                  Histórias
+                  {t('storiesTab')}
                 </button>
               </div>
             )}
@@ -80,7 +80,7 @@ export function TurismoPage() {
                 }}
                 className="px-6 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
               >
-                <Plus size={18} /> Novo Post
+                <Plus size={18} /> {t('newPostBtn')}
               </button>
             )}
           </div>

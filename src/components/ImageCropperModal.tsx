@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ZoomIn, ZoomOut, Move, Check, X, RotateCcw } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useLanguage } from '../lib/LanguageContext';
 
 interface ImageCropperModalProps {
   imageFile: File;
@@ -19,6 +20,7 @@ export function ImageCropperModal({
   onCrop,
   onCancel,
 }: ImageCropperModalProps) {
+  const { t } = useLanguage();
   const [imageUrl, setImageUrl] = useState<string>('');
   const [zoom, setZoom] = useState<number>(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -185,7 +187,7 @@ export function ImageCropperModal({
         {/* Modal Header */}
         <div className="p-4 border-b border-surface-2 bg-surface flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-accent">✂️ Organizar & Cortar Imagem</span>
+            <span className="text-xs font-semibold text-accent">{t('organiseCropImage')}</span>
           </div>
           <button
             onClick={onCancel}
@@ -199,7 +201,7 @@ export function ImageCropperModal({
         <div className="p-6 bg-background flex flex-col items-center justify-center">
           <p className="text-sm font-semibold text-zinc-500 mb-4 flex items-center gap-1.5">
             <Move size={12} className="text-accent" />
-            Arraste para ajustar a posição da foto dentro das delimitações
+            {t('dragToAdjustPhoto')}
           </p>
 
           {/* Outer container to bound the overflow/background image with transparent mask walls */}
@@ -223,7 +225,7 @@ export function ImageCropperModal({
                 {imageUrl && (
                   <img
                     src={imageUrl}
-                    alt="Out of bounds preview"
+                    alt={t('outOfBoundsPreviewAlt')}
                     style={{
                       width: imgWidthStyle,
                       height: imgHeightStyle,
@@ -242,7 +244,7 @@ export function ImageCropperModal({
                     <img
                       ref={imageRef}
                       src={imageUrl}
-                      alt="To Crop"
+                      alt={t('toCropAlt')}
                       onLoad={handleImageLoad}
                       style={{
                         width: imgWidthStyle,
@@ -281,7 +283,7 @@ export function ImageCropperModal({
         <div className="p-5 border-t border-surface-2 bg-background space-y-4">
           {/* Zoom Control Slider */}
           <div className="flex items-center gap-4">
-            <span className="text-sm font-semibold text-muted-foreground min-w-[40px]">Zoom</span>
+            <span className="text-sm font-semibold text-muted-foreground min-w-[40px]">{t('zoomLabelPlain')}</span>
             <ZoomOut size={14} className="text-zinc-500" />
             <input
               type="range"
@@ -305,7 +307,7 @@ export function ImageCropperModal({
               className="px-3 py-2 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm text-sm font-semibold flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw size={12} />
-              <span>Redefinir</span>
+              <span>{t('resetBtn')}</span>
             </button>
 
             <div className="flex gap-3">
@@ -313,14 +315,14 @@ export function ImageCropperModal({
                 onClick={onCancel}
                 className="px-4 py-2 bg-surface border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
               >
-                Cancelar
+                {t('cancel')}
               </button>
               <button
                 onClick={handleConfirmCrop}
                 className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all shadow-lg shadow-md"
               >
                 <Check size={12} />
-                <span>Cortar & Aplicar</span>
+                <span>{t('cropAndApply')}</span>
               </button>
             </div>
           </div>

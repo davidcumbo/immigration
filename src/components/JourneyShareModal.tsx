@@ -472,7 +472,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         {/* LEFT SIDE: Preview Area */}
         <div className="flex-1 bg-[#050506] p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-800/80 overflow-y-auto max-h-[45vh] md:max-h-none select-none">
           <span className="text-xs text-zinc-500 font-semibold mb-4 self-start">
-            Visualização Prévia do Cartão
+            {t('cardPreview')}
           </span>
 
           {/* Device Mockup with Custom Aspect Ratio Frame */}
@@ -488,7 +488,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="relative w-full overflow-hidden shrink-0" style={{ height: '40%' }}>
                 <img 
                   src={journey.media_url} 
-                  alt="Cover" 
+                  alt={t('coverAlt')} 
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
@@ -510,7 +510,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <div className="p-4 flex flex-col justify-between flex-1 text-left">
               <div className="space-y-2">
                 <span className="text-xs text-accent font-semibold bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-accent/20">
-                  Jornada Interativa
+                  {t('interactiveJourney')}
                 </span>
                 
                 <h4 className="text-xs font-semibold text-foreground tracking-tight line-clamp-2">
@@ -551,7 +551,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
                 {previewQrLoaded && qrCodeUrl ? (
                   <div className="bg-white p-0.5 rounded-sm shrink-0 shadow-lg">
-                    <img src={qrCodeUrl} alt="QR Preview" className="w-10 h-10" />
+                    <img src={qrCodeUrl} alt={t('qrPreviewAlt')} className="w-10 h-10" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 bg-zinc-900 animate-pulse rounded-sm" />
@@ -572,28 +572,28 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-sm text-accent font-semibold bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30">
-                Partilha Ativa
+                {t('sharingActive')}
               </span>
               <button
                 onClick={onClose}
                 className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 rounded-md text-zinc-400 hover:text-foreground transition-all cursor-pointer"
-                title="Fechar"
+                title={t('close')}
               >
                 <X size={14} />
               </button>
             </div>
             <h3 className="text-sm font-semibold text-foreground pt-2">
-              Partilhar Jornada
+              {t('shareJourney')}
             </h3>
             <p className="text-sm text-zinc-400 font-bold leading-relaxed">
-              Compartilhe a sua rota interativa de imigração e turismo com o mundo de forma premium.
+              {t('shareJourneyDesc')}
             </p>
           </div>
 
           {/* Format selector */}
           <div className="space-y-2.5 pt-4">
             <span className="text-xs text-zinc-500 font-semibold block">
-              1. Escolher Formato do Cartão
+              {t('step1ChooseCardFormat')}
             </span>
             <div className="grid grid-cols-3 gap-2">
               {(['9:16', '4:5', '1:1'] as AspectRatio[]).map((ratio) => (
@@ -616,7 +616,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           {/* Action Button: Exporter */}
           <div className="pt-4 space-y-2">
             <span className="text-xs text-zinc-500 font-semibold block">
-              2. Gerar Cartão Premium
+              {t('step2GeneratePremiumCard')}
             </span>
             <button
               onClick={handleDownloadCard}
@@ -640,7 +640,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           {/* Other options */}
           <div className="pt-4 border-t border-zinc-800/80 mt-4 space-y-3">
             <span className="text-xs text-zinc-500 font-semibold block">
-              3. Opções Rápidas
+              {t('step3QuickOptions')}
             </span>
 
             <div className="grid grid-cols-2 gap-2">
@@ -659,7 +659,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-xs font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Share2 size={11} className="text-accent" />
-                <span>Partilhar</span>
+                <span>{t('shareBtn')}</span>
               </button>
             </div>
           </div>
@@ -675,10 +675,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             )}
             <div className="text-left space-y-1 min-w-0">
               <span className="text-xs font-semibold text-accent">
-                QR Code Permanente
+                {t('permanentQrCode')}
               </span>
               <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-                Este QR Code aponta para o link único desta jornada e continuará atualizado sempre que fizer alterações.
+                {t('qrCodeDesc')}
               </p>
               {qrCodeUrl && (
                 <a
@@ -686,7 +686,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   download={`edx_journey_${journey.id}_qr.png`}
                   className="text-xs text-zinc-300 hover:text-foreground font-semibold block underline"
                 >
-                  Baixar QR Code PNG
+                  {t('downloadQrPng')}
                 </a>
               )}
             </div>

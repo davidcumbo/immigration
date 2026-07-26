@@ -255,7 +255,7 @@ export default function MyGroups() {
                     {isPinned && (
                       <div className="absolute top-2 left-2 bg-accent text-accent-foreground text-xs font-semibold px-2 py-0.5 rounded-sm flex items-center gap-1 z-10">
                         <Pin size={10} className="fill-black" />
-                        <span>Fixado</span>
+                        <span>{t('pinned')}</span>
                       </div>
                     )}
 

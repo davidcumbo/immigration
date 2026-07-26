@@ -1155,7 +1155,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 {loadingBookings ? (
                   <div className="flex flex-col items-center justify-center py-16">
                     <Loader2 className="animate-spin text-accent mb-4" size={28} />
-                    <p className="text-sm text-muted-foreground font-semibold opacity-85">Carregando reservas...</p>
+                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('loadingBookings')}</p>
                   </div>
                 ) : userBookings.length === 0 ? (
                   <div className="text-center py-16">
@@ -1164,7 +1164,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     </div>
                     <h3 className="text-sm font-semibold text-foreground mb-2">{t('noReservations')}</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
-                      Você ainda não tem nenhuma reserva marcada. Explore nossos especialistas para começar.
+                      {t('noBookingsExploreSpecialists')}
                     </p>
                     <Link 
                       to="/specialists"
@@ -1249,14 +1249,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             <div className="space-y-2 pt-2 border-t border-border">
                               <div className="flex items-start gap-2.5 text-xs text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                                <span>{t('specialistUnavailableMsg')} <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">Ver outros especialistas</Link></span>
+                                <span>{t('specialistUnavailableMsg')} <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">{t('viewOtherSpecialistsBtn')}</Link></span>
                               </div>
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
                                 className="w-full flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
                               >
                                 <CancelIcon size={12} />
-                                Eliminar Reserva
+                                {t('deleteBooking')}
                               </button>
                             </div>
                           )}
@@ -1397,7 +1397,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-all active:scale-95"
                     >
                       <CancelIcon size={16} />
-                      Eliminar Registro
+                      {t('deleteRecord')}
                     </button>
                   )}
                 </div>
@@ -1408,14 +1408,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <div className="space-y-1">
                       <p className="text-sm font-semibold text-accent">{t('importantInformation')}</p>
                       <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
-                        O especialista não pôde confirmar este agendamento para o horário solicitado. Por favor, tente escolher outro especialista ou entre em contato direto se houver de dúvidas.
+                        {t('specialistCouldNotConfirm')}
                       </p>
                       <Link 
                         to="/specialists" 
                         onClick={() => setSelectedBookingForDetail(null)}
                         className="inline-block text-accent hover:text-foreground font-semibold text-xs hover:underline mt-2"
                       >
-                        Descobrir outros especialistas
+                        {t('discoverOtherSpecialists')}
                       </Link>
                     </div>
                   </div>

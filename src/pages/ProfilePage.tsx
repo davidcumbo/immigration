@@ -561,7 +561,7 @@ export function ProfilePage() {
                     {ads[currentAdIndex].type === 'image' ? (
                       <img 
                         src={ads[currentAdIndex].image_url} 
-                        alt="Ad" 
+                        alt={t('adAlt')} 
                         className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"
                       />
@@ -611,7 +611,7 @@ export function ProfilePage() {
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="bg-accent text-accent-foreground text-sm font-bold px-2 py-0.5 rounded">
-                          Cidadão Tier 2
+                          {t('citizenTier2')}
                         </span>
                         <span className="text-muted-foreground text-sm font-medium">
                           u/{profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
@@ -700,7 +700,7 @@ export function ProfilePage() {
                           <div className="w-8 h-8 rounded-full bg-surface border border-border flex items-center justify-center overflow-hidden">
                              <Avatar src={profile.avatar_url} className="w-full h-full" />
                           </div>
-                          <span className="text-slate-500 text-xs font-medium">Crie um post...</span>
+                          <span className="text-slate-500 text-xs font-medium">{t('createAPostPlaceholder')}</span>
                         </button>
                       </div>
                     )}
@@ -796,7 +796,7 @@ export function ProfilePage() {
                             <div key={journey.id} className="relative">
                               {isOwnProfile && journey.status === 'draft' && (
                                 <div className="absolute top-2.5 right-2.5 z-20 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs font-semibold px-2 py-0.5 rounded-sm">
-                                  Rascunho
+                                  {t('draft')}
                                 </div>
                               )}
                               <TurismoJourneyFeedCard journey={journey} session={session} />
@@ -957,13 +957,13 @@ export function ProfilePage() {
               <div className="p-4 pt-6">
                 <h3 className="text-lg font-semibold text-foreground tracking-tighter">r/UnitedAfrica</h3>
                 <p className="text-muted-foreground text-xs font-semibold mt-1 leading-tight">
-                  Central de união dos 54 Estados Federados. Uma rede soberana para o progresso continental.
+                  {t('unitedAfricaDesc')}
                 </p>
                 
                 <div className="grid grid-cols-2 gap-4 mt-6">
                   <div>
                     <p className="text-xl font-semibold text-accent tracking-tighter">54</p>
-                    <p className="text-sm font-semibold text-muted-foreground">Estados</p>
+                    <p className="text-sm font-semibold text-muted-foreground">{t('statesLabel')}</p>
                   </div>
                   <div>
                     <p className="text-xl font-semibold text-accent tracking-tighter">45.2M</p>
@@ -972,7 +972,7 @@ export function ProfilePage() {
                 </div>
 
                 <Link to="/countries" className="block w-full mt-6 py-2 bg-white text-center text-black font-semibold text-sm rounded-sm hover:bg-gray-200 transition-colors">
-                  Unir-se ao estado
+                  {t('joinTheState')}
                 </Link>
               </div>
             </div>
@@ -1001,10 +1001,10 @@ export function ProfilePage() {
               </div>
               <div className="p-3 bg-[#151516] flex gap-2 border-t border-border">
                 <button className="flex-1 py-1.5 px-2 border border-accent text-accent text-xs font-semibold rounded-sm hover:bg-accent/10 transition-colors">
-                   Guias Digitais
+                   {t('digitalGuides')}
                 </button>
                 <button className="flex-1 py-1.5 px-2 border border-border text-muted-foreground text-xs font-semibold rounded-sm hover:bg-foreground/5 transition-colors">
-                   Consultorias
+                   {t('consultancies')}
                 </button>
               </div>
             </div>
@@ -1017,13 +1017,13 @@ export function ProfilePage() {
                   {t('myGroups')}
                 </h3>
                 <Link to="/my-groups" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
-                  Ver Todos
+                  {t('viewAllPlural')}
                 </Link>
               </div>
               <div className="p-2 space-y-1.5">
                 {!userJoinedGroups || userJoinedGroups.length === 0 ? (
                   <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-                    <p className="text-xs text-muted-foreground font-semibold">Nenhum grupo encontrado</p>
+                    <p className="text-xs text-muted-foreground font-semibold">{t('noGroupFound')}</p>
                   </div>
                 ) : (
                   userJoinedGroups.map((group: any) => (
@@ -1037,7 +1037,7 @@ export function ProfilePage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <h4 className="text-sm font-semibold truncate text-foreground">r/{group.name?.replace(/\s+/g, '')}</h4>
-                        <span className="text-xs text-muted-foreground font-semibold">Comunidade Ativa</span>
+                        <span className="text-xs text-muted-foreground font-semibold">{t('activeCommunity')}</span>
                       </div>
                     </Link>
                   ))
@@ -1113,13 +1113,13 @@ export function ProfilePage() {
                         onClick={() => navigate('/dashboard')}
                         className="w-full py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:bg-[#008f45] transition-colors"
                       >
-                         Dashboard Especialista
+                         {t('specialistDashboard')}
                       </button>
                       <button 
                         onClick={() => navigate(`/specialists/${businessProfile.id}`)}
                         className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
                       >
-                         Ver Perfil de Negócio
+                         {t('viewBusinessProfile')}
                       </button>
                     </div>
                  )}
@@ -1130,7 +1130,7 @@ export function ProfilePage() {
                         onClick={() => navigate('/register-business')}
                         className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
                       >
-                         Tornar-se Especialista
+                         {t('becomeSpecialist')}
                       </button>
                     </div>
                  )}
@@ -1177,12 +1177,12 @@ export function ProfilePage() {
                     <div className="space-y-4">
                       <div className="bg-surface-2 rounded-sm border border-border p-4">
                         <div className="flex items-center justify-between mb-4">
-                          <p className="text-sm font-semibold text-muted-foreground">Selecionar Grupos</p>
+                          <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
                           <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
                             <Search size={14} className="text-muted-foreground" />
                             <input
                               type="text"
-                              placeholder="Filtrar grupos..."
+                              placeholder={t('filterGroupsPlaceholder')}
                               value={groupSearchQuery}
                               onChange={(e) => setGroupSearchQuery(e.target.value)}
                               className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
@@ -1224,7 +1224,7 @@ export function ProfilePage() {
                         <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
                           <span>Selecionados: {selectedGroupIds.length}</span>
                           {selectedGroupIds.length > 0 && (
-                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">Limpar</button>
+                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
                           )}
                         </div>
                       </div>
@@ -1249,7 +1249,7 @@ export function ProfilePage() {
                       />
                       {newPostImage && (
                         <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
-                          <img src={newPostImage} alt="Post preview" className="w-full h-48 object-cover" />
+                          <img src={newPostImage} alt={t('postPreviewAlt')} className="w-full h-48 object-cover" />
                           <button 
                             onClick={() => setNewPostImage(null)}
                             className="absolute top-2 right-2 p-1 bg-black/50 rounded-full hover:bg-black/70 transition-colors"

@@ -4,6 +4,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { ImageCropperModal } from './ImageCropperModal';
+import { useLanguage } from '../lib/LanguageContext';
 
 interface ImageUploadProps {
   onUpload: (url: string) => void;
@@ -14,6 +15,7 @@ interface ImageUploadProps {
 }
 
 export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }: ImageUploadProps) {
+  const { t } = useLanguage();
   const { addToast } = useToast();
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(currentUrl || null);
@@ -56,7 +58,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }:
         )}>
           {preview ? (
             <>
-              <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+              <img src={preview} alt={t('previewAlt')} className="w-full h-full object-cover" />
               <button 
                 onClick={() => { setPreview(null); onUpload(''); }}
                 className="absolute top-2 right-2 p-1 bg-black/60 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"
@@ -67,7 +69,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }:
           ) : (
             <div className="text-center">
               <Camera className="mx-auto text-muted-foreground mb-2" size={32} />
-              <p className="text-xs text-muted-foreground">Click to upload image</p>
+              <p className="text-xs text-muted-foreground">{t('clickToUploadImage')}</p>
             </div>
           )}
           

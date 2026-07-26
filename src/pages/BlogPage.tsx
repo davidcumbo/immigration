@@ -330,6 +330,7 @@ export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
 
 // Curated live updated News Ticker helper
 function NewsTicker() {
+  const { t } = useLanguage();
   const [currentTickerIndex, setCurrentTickerIndex] = React.useState(0);
   const tickers = [
     "Aviso: Consulado de Portugal no Brasil abre novas vagas de agendamento para Visto de Estudo na próxima segunda-feira.",
@@ -348,7 +349,7 @@ function NewsTicker() {
   return (
     <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs shadow-xl">
       <span className="flex items-center gap-1.5 font-semibold text-xs bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
-        <Rss size={12} className="animate-pulse text-foreground" /> PLANTÃO 24H
+        <Rss size={12} className="animate-pulse text-foreground" /> {t('breakingNews24h')}
       </span>
       <span className="text-slate-300 font-semibold transition-all duration-500 animate-in fade-in slide-in-from-right-2">
         {tickers[currentTickerIndex]}
@@ -509,7 +510,7 @@ export function BlogPage() {
           onClick={() => setSelectedPostId(null)}
           className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground mb-8 transition-colors"
         >
-          <ArrowLeft size={16} /> Voltar ao Blog
+          <ArrowLeft size={16} /> {t('backToBlog')}
         </button>
 
         {/* Cover Image */}
@@ -548,7 +549,7 @@ export function BlogPage() {
                   ? "bg-accent/10 text-accent border-accent/30" 
                   : "bg-surface text-muted-foreground border-border hover:text-foreground"
               )}
-              title="Salvar artigo"
+              title={t('saveArticleTitle')}
             >
               <Bookmark size={16} />
             </button>
@@ -573,7 +574,7 @@ export function BlogPage() {
           <div className="space-y-1.5 text-center md:text-left">
             <h4 className="text-sm font-semibold text-foreground flex items-center justify-center md:justify-start gap-2">
               <Sparkles size={16} className="text-accent" />
-              Precisa de ajuda com seu processo?
+              {t('needHelpWithProcess')}
             </h4>
             <p className="text-xs text-muted-foreground max-w-md">{t('qualifiedSpecialistsReady')}</p>
           </div>
@@ -582,7 +583,7 @@ export function BlogPage() {
             to="/specialists"
             className="px-5 py-2.5 bg-accent text-accent-foreground rounded-sm text-xs font-semibold hover:brightness-110 active:scale-95 transition-all text-center whitespace-nowrap"
           >
-            Falar com Especialistas
+            {t('talkToSpecialists')}
           </Link>
         </div>
       </div>
@@ -599,10 +600,10 @@ export function BlogPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold text-foreground mb-2">
-              Blog da Emigração
+              {t('emigrationBlogTitle')}
             </h1>
             <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-              Conselhos práticos, guias atualizados de vistos, novidades regulatórias e histórias inspiradoras de cidadãos que conquistaram uma vida melhor no exterior.
+              {t('emigrationBlogDesc')}
             </p>
           </div>
         </div>
@@ -636,7 +637,7 @@ export function BlogPage() {
           )}
         >
           <BookOpen size={16} className={cn(activeSection === 'artigos' ? "text-accent" : "text-muted-foreground")} />
-          Guias & Artigos
+          {t('guidesAndArticles')}
         </button>
         <button 
           id="tab-blog-news"
@@ -649,7 +650,7 @@ export function BlogPage() {
           )}
         >
           <Newspaper size={16} className={cn(activeSection === 'noticias' ? "text-accent" : "text-muted-foreground")} />
-          Central de Notícias 24h
+          {t('newsCentre24h')}
           <span className="flex h-2 w-2 relative">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
@@ -681,7 +682,7 @@ export function BlogPage() {
           {filteredPosts.length === 0 ? (
             <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-bold text-foreground">Nenhum artigo encontrado</h3>
+              <h3 className="text-lg font-bold text-foreground">{t('noArticleFound')}</h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noArticlesMatchFilters')}</p>
             </div>
           ) : (
@@ -724,7 +725,7 @@ export function BlogPage() {
                         onClick={() => setSelectedPostId(featuredPost.id)}
                         className="flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-accent transition-colors"
                       >
-                        Ler Artigo <ChevronRight size={14} />
+                        {t('readArticle')} <ChevronRight size={14} />
                       </button>
                     </div>
                   </div>
@@ -772,7 +773,7 @@ export function BlogPage() {
                           onClick={() => setSelectedPostId(post.id)}
                           className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
                         >
-                          Ler Artigo <ChevronRight size={12} />
+                          {t('readArticle')} <ChevronRight size={12} />
                         </button>
                       </div>
                     </div>
@@ -825,7 +826,7 @@ export function BlogPage() {
                     />
                     <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20 shadow-md">
                       <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                      PLANTÃO DESTAQUE
+                      {t('featuredBreaking')}
                     </span>
                     <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent lg:hidden" />
                   </div>
@@ -863,7 +864,7 @@ export function BlogPage() {
                         onClick={() => setSelectedPostId(featuredNews.id)}
                         className="flex items-center gap-1.5 text-sm font-semibold text-accent hover:text-foreground transition-colors"
                       >
-                        Ler Notícia <ChevronRight size={14} />
+                        {t('readNews')} <ChevronRight size={14} />
                       </button>
                     </div>
                   </div>
@@ -921,7 +922,7 @@ export function BlogPage() {
                           onClick={() => setSelectedPostId(post.id)}
                           className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
                         >
-                          Ler Notícia <ChevronRight size={12} />
+                          {t('readNews')} <ChevronRight size={12} />
                         </button>
                       </div>
                     </div>

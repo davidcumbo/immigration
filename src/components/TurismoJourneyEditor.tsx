@@ -341,7 +341,7 @@ export function TurismoJourneyEditor({
             <span className="text-accent">🕸️</span> {initialJourney ? 'Editar Jornada Interativa' : 'Criar Nova Jornada Interativa'}
           </h2>
           <p className="text-xs text-muted-foreground font-semibold mt-1">
-            Transforme sua viagem ou conquista num mapa de teia conectada
+            {t('transformTripIntoWeb')}
           </p>
         </div>
         <div className="flex gap-3 shrink-0">
@@ -349,7 +349,7 @@ export function TurismoJourneyEditor({
             onClick={onCancel}
             className="px-4 py-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-foreground transition-all active:scale-95"
           >
-            Cancelar
+            {t('cancel')}
           </button>
           <button
             onClick={handleSubmitJourney}
@@ -370,7 +370,7 @@ export function TurismoJourneyEditor({
         {/* SECTION 1: Detalhes da Experiência */}
         <div className="bg-background border border-surface rounded-sm p-5 space-y-4 shadow-xl">
           <h3 className="text-xs font-semibold text-accent pb-2 border-b border-surface">
-            1. Detalhes da Experiência
+            {t('step1ExperienceDetails')}
           </h3>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -379,7 +379,7 @@ export function TurismoJourneyEditor({
               {/* Title */}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Título da Experiência *
+                  {t('experienceTitleRequired')}
                 </label>
                 <input
                   type="text"
@@ -393,7 +393,7 @@ export function TurismoJourneyEditor({
               {/* Objective */}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Objetivo Final / Conquista *
+                  {t('finalGoalRequired')}
                 </label>
                 <input
                   type="text"
@@ -407,7 +407,7 @@ export function TurismoJourneyEditor({
               {/* Description */}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Descrição Geral
+                  {t('generalDescription')}
                 </label>
                 <textarea
                   value={description}
@@ -424,11 +424,11 @@ export function TurismoJourneyEditor({
               {/* Main Photo Upload */}
               <div className="space-y-2 flex-1 flex flex-col">
                 <label className="text-sm font-semibold text-muted-foreground block">
-                  Foto Principal / Banner
+                  {t('mainPhotoBanner')}
                 </label>
                 {mediaUrl ? (
                   <div className="w-full aspect-video rounded-sm overflow-hidden relative border border-border group flex-1 min-h-[160px]">
-                    <img src={mediaUrl} alt="Main" className="w-full h-full object-cover" />
+                    <img src={mediaUrl} alt={t('mainAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setMediaUrl('')}
                       className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-accent rounded-sm text-accent-foreground transition-colors"
@@ -440,7 +440,7 @@ export function TurismoJourneyEditor({
                   <label className="w-full aspect-video rounded-sm border border-dashed border-border bg-surface hover:bg-[#222224] hover:border-accent/30 transition-all flex flex-col items-center justify-center cursor-pointer gap-2 flex-1 min-h-[160px]">
                     <Camera size={24} className="text-accent/50" />
                     <span className="text-xs font-semibold text-muted-foreground">
-                      Selecionar Foto Principal
+                      {t('selectMainPhoto')}
                     </span>
                     <input
                       type="file"
@@ -462,7 +462,7 @@ export function TurismoJourneyEditor({
               {/* Status (Draft vs Published) */}
               <div className="flex items-center justify-between border-t border-surface pt-4">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Status da Publicação
+                  {t('publicationStatus')}
                 </label>
                 <div className="flex gap-2">
                   <button
@@ -474,7 +474,7 @@ export function TurismoJourneyEditor({
                         : 'bg-transparent border-surface-2 text-muted-foreground'
                     }`}
                   >
-                    Rascunho
+                    {t('draft')}
                   </button>
                   <button
                     type="button"
@@ -485,7 +485,7 @@ export function TurismoJourneyEditor({
                         : 'bg-transparent border-surface-2 text-muted-foreground'
                     }`}
                   >
-                    Público
+                    {t('publicVisibility')}
                   </button>
                 </div>
               </div>
@@ -502,10 +502,10 @@ export function TurismoJourneyEditor({
               <div className="flex justify-between items-center pb-2 border-b border-surface">
                 <div>
                   <h3 className="text-xs font-semibold text-accent">
-                    2. Etapas da Jornada
+                    {t('step2JourneySteps')}
                   </h3>
                   <p className="text-sm font-semibold text-muted-foreground mt-0.5">
-                    Etapas: <span className="text-foreground">{steps.length}/30</span>
+                    {t('stepsLabel')} <span className="text-foreground">{steps.length}/30</span>
                   </p>
                 </div>
 
@@ -516,7 +516,7 @@ export function TurismoJourneyEditor({
                 className="px-3.5 py-2 bg-surface border border-border hover:bg-accent/10 hover:border-accent/30 hover:text-foreground rounded-sm text-xs font-semibold text-accent transition-all disabled:opacity-35 flex items-center gap-1"
               >
                 <Plus size={11} />
-                Adicionar Etapa
+                {t('addStep')}
               </button>
             </div>
 
@@ -531,14 +531,14 @@ export function TurismoJourneyEditor({
               <div className="py-12 text-center border border-dashed border-surface rounded-sm text-muted-foreground">
                 <ImageIcon size={32} className="mx-auto text-zinc-700 mb-2" />
                 <p className="text-sm font-semibold">
-                  Nenhuma etapa adicionada à jornada.
+                  {t('noStepAddedToJourney')}
                 </p>
                 <button
                   type="button"
                   onClick={() => handleOpenStepModal(null, null)}
                   className="mt-3 text-xs font-semibold text-accent hover:underline"
                 >
-                  + Clique aqui para adicionar a primeira etapa
+                  {t('clickToAddFirstStep')}
                 </button>
               </div>
             ) : (
@@ -610,10 +610,10 @@ export function TurismoJourneyEditor({
                                 ? 'border-violet-500/50 text-violet-400 bg-violet-950/10'
                                 : 'border-border text-muted-foreground hover:border-accent/40 hover:text-foreground'
                             }`}
-                            title="Adicionar Sub-etapa"
+                            title={t('addSubStepTitle')}
                           >
                             <ListPlus size={11} className={isAddingSub ? 'text-violet-400' : 'text-accent'} />
-                            <span>+ Sub-etapa</span>
+                            <span>{t('addSubStepShort')}</span>
                           </button>
 
                           {/* Edit */}
@@ -621,7 +621,7 @@ export function TurismoJourneyEditor({
                             type="button"
                             onClick={() => handleOpenStepModal(step, idx)}
                             className="p-1.5 bg-surface-2 border border-border text-foreground hover:border-accent/40 rounded-sm transition-all ml-1"
-                            title="Editar Etapa"
+                            title={t('editStep')}
                           >
                             <Edit3 size={11} />
                           </button>
@@ -630,7 +630,7 @@ export function TurismoJourneyEditor({
                             type="button"
                             onClick={() => handleDeleteStep(idx, step.id)}
                             className="p-1.5 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all"
-                            title="Excluir Etapa"
+                            title={t('deleteStep')}
                           >
                             <Trash2 size={11} />
                           </button>
@@ -659,7 +659,7 @@ export function TurismoJourneyEditor({
                                 type="button"
                                 onClick={() => handleRemoveSubStepInline(step.id, sub.id)}
                                 className="p-1 text-zinc-500 hover:text-accent transition-colors shrink-0"
-                                title="Remover Sub-etapa"
+                                title={t('removeSubStep')}
                               >
                                 <Trash2 size={11} />
                               </button>
@@ -678,7 +678,7 @@ export function TurismoJourneyEditor({
                                   <label className="text-xs font-semibold text-zinc-400">{t('titleRequired')}</label>
                                   <input
                                     type="text"
-                                    placeholder="Ex: Reservar passagens internas"
+                                    placeholder={t('bookInternalTicketsPlaceholder')}
                                     value={editorSubTitle}
                                     onChange={(e) => setEditorSubTitle(e.target.value)}
                                     className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1 text-xs text-foreground focus:outline-none focus:border-accent/40 font-bold"
@@ -686,20 +686,20 @@ export function TurismoJourneyEditor({
                                 </div>
                                 <div className="grid grid-cols-2 gap-1.5">
                                   <div className="space-y-0.5">
-                                    <label className="text-xs font-semibold text-zinc-400">Data/Dia</label>
+                                    <label className="text-xs font-semibold text-zinc-400">{t('dateDay')}</label>
                                     <input
                                       type="text"
-                                      placeholder="Ex: Dia 2"
+                                      placeholder={t('dayTwoPlaceholder')}
                                       value={editorSubDate}
                                       onChange={(e) => setEditorSubDate(e.target.value)}
                                       className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
                                     />
                                   </div>
                                   <div className="space-y-0.5">
-                                    <label className="text-xs font-semibold text-zinc-400">Local</label>
+                                    <label className="text-xs font-semibold text-zinc-400">{t('place')}</label>
                                     <input
                                       type="text"
-                                      placeholder="Ex: Luanda"
+                                      placeholder={t('luandaPlaceholder')}
                                       value={editorSubLocation}
                                       onChange={(e) => setEditorSubLocation(e.target.value)}
                                       className="w-full bg-background border border-surface-2 rounded-sm px-2 py-1 text-sm text-foreground focus:outline-none focus:border-accent/40"
@@ -712,7 +712,7 @@ export function TurismoJourneyEditor({
                                 <label className="text-xs font-semibold text-zinc-400">{t('additionalDescription')}</label>
                                 <input
                                   type="text"
-                                  placeholder="Detalhes adicionais, links ou notas..."
+                                  placeholder={t('extraDetailsLinksNotes')}
                                   value={editorSubDesc}
                                   onChange={(e) => setEditorSubDesc(e.target.value)}
                                   className="w-full bg-background border border-surface-2 rounded-sm px-2.5 py-1 text-xs text-foreground focus:outline-none focus:border-accent/40"
@@ -725,14 +725,14 @@ export function TurismoJourneyEditor({
                                   onClick={() => setEditorAddingSubStepStepId(null)}
                                   className="px-2.5 py-1 text-xs font-semibold text-zinc-500 hover:text-foreground"
                                 >
-                                  Cancelar
+                                  {t('cancel')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleAddSubStepInline(step.id)}
                                   className="px-3.5 py-1 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-[8.5px] rounded-sm transition-all"
                                 >
-                                  Salvar Sub-etapa
+                                  {t('saveSubStep')}
                                 </button>
                               </div>
                             </div>
@@ -750,7 +750,7 @@ export function TurismoJourneyEditor({
         {/* Real-time Mindmap Preview */}
         <div className="space-y-2">
           <span className="text-sm font-semibold text-muted-foreground">
-            Pré-visualização do Mapa em Tempo Real
+            {t('realTimeMapPreview')}
           </span>
           <div className="opacity-85 hover:opacity-100 transition-opacity border border-surface">
             <TurismoJourneyMap
@@ -790,13 +790,13 @@ export function TurismoJourneyEditor({
               {/* Step Title */}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Título da Etapa *
+                  {t('stepTitleRequired')}
                 </label>
                 <input
                   type="text"
                   value={stepTitle}
                   onChange={e => setStepTitle(e.target.value)}
-                  placeholder="Ex: Reunir documentos / Comprar Passagem"
+                  placeholder={t('gatherDocsPlaceholder')}
                   className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-700 outline-none focus:border-accent/40 font-bold"
                 />
               </div>
@@ -804,7 +804,7 @@ export function TurismoJourneyEditor({
               {/* Step Description */}
               <div className="space-y-1.5">
                 <label className="text-sm font-semibold text-muted-foreground">
-                  Descrição da Etapa
+                  {t('stepDescription')}
                 </label>
                 <textarea
                   value={stepDesc}
@@ -819,7 +819,7 @@ export function TurismoJourneyEditor({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-muted-foreground">
-                    Data da Etapa
+                    {t('stepDate')}
                   </label>
                   <input
                     type="text"
@@ -831,13 +831,13 @@ export function TurismoJourneyEditor({
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-muted-foreground">
-                    Local / Cidade
+                    {t('placeCity')}
                   </label>
                   <input
                     type="text"
                     value={stepLocation}
                     onChange={e => setStepLocation(e.target.value)}
-                    placeholder="Ex: Luanda, Angola"
+                    placeholder={t('luandaAngolaPlaceholder')}
                     className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-700 outline-none focus:border-accent/40 font-bold"
                   />
                 </div>
@@ -846,7 +846,7 @@ export function TurismoJourneyEditor({
               {/* Difficulty Star Selector */}
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-muted-foreground block">
-                  Nível de Dificuldade
+                  {t('difficultyLevel')}
                 </label>
                 <div className="flex gap-2 items-center bg-surface border border-surface-2 rounded-sm p-3">
                   <div className="flex gap-1.5">
@@ -882,7 +882,7 @@ export function TurismoJourneyEditor({
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
                   <label className="text-sm font-semibold text-muted-foreground block">
-                    Foto da Etapa
+                    {t('stepPhoto')}
                   </label>
                   
                   {/* Photo Option Tabs */}
@@ -894,7 +894,7 @@ export function TurismoJourneyEditor({
                         imageTab === 'upload' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
                       }`}
                     >
-                      Upload
+                      {t('uploadTab')}
                     </button>
                     <button
                       type="button"
@@ -903,7 +903,7 @@ export function TurismoJourneyEditor({
                         imageTab === 'gallery' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
                       }`}
                     >
-                      Galeria
+                      {t('galleryTab')}
                     </button>
                   </div>
                 </div>
@@ -911,7 +911,7 @@ export function TurismoJourneyEditor({
                 {/* Selected step photo preview */}
                 {stepMedia && (
                   <div className="w-full aspect-[2/1] rounded-sm overflow-hidden relative border border-border">
-                    <img src={stepMedia} alt="Preview" className="w-full h-full object-cover" />
+                    <img src={stepMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setStepMedia('')}
                       className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-accent rounded-sm text-accent-foreground transition-colors"
@@ -953,7 +953,7 @@ export function TurismoJourneyEditor({
                   <div className="border border-surface-2 rounded-sm p-3 bg-background max-h-[140px] overflow-y-auto custom-scrollbar">
                     {personalGallery.length === 0 ? (
                       <p className="text-xs font-semibold text-center text-muted-foreground py-4">
-                        Nenhuma foto anterior disponível na galeria.
+                        {t('noPreviousPhotoInGallery')}
                       </p>
                     ) : (
                       <div className="grid grid-cols-4 gap-2">
@@ -975,12 +975,12 @@ export function TurismoJourneyEditor({
               {/* Connections (Dependencies) */}
               <div className="space-y-2 pt-2 border-t border-surface">
                 <label className="text-sm font-semibold text-muted-foreground block">
-                  Conexões / Esta etapa depende de ou se relaciona com:
+                  {t('connectionsDependsOn')}
                 </label>
                 
                 {steps.filter((_, idx) => idx !== editingIndex).length === 0 ? (
                   <p className="text-xs font-semibold text-zinc-600 bg-black/20 p-3 rounded-sm">
-                    Adicione pelo menos mais uma etapa para criar conexões.
+                    {t('addOneMoreStepForConnections')}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-2 border border-surface-2 bg-background p-3 rounded-sm max-h-[140px] overflow-y-auto custom-scrollbar">
@@ -1032,14 +1032,14 @@ export function TurismoJourneyEditor({
                 onClick={() => setIsStepModalOpen(false)}
                 className="px-3.5 py-2 bg-surface-2 border border-border text-foreground text-sm font-semibold rounded-sm transition-colors"
               >
-                Cancelar
+                {t('cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleSaveStepModal}
                 className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-colors"
               >
-                Salvar Etapa
+                {t('saveStep')}
               </button>
             </div>
           </div>

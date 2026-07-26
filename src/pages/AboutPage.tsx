@@ -24,7 +24,7 @@ import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
 export function AboutPage() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
 
   const isPt = language === 'pt';
   const isFr = language === 'fr';
@@ -204,7 +204,7 @@ export function AboutPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 p-3.5 bg-surface border border-border rounded-sm">
-                  <p className="text-accent font-semibold text-xs mb-0.5">Founder & CEO</p>
+                  <p className="text-accent font-semibold text-xs mb-0.5">{t('founderCeo')}</p>
                   <h3 className="text-lg font-semibold text-foreground">David Cumbo</h3>
                   <p className="text-muted-foreground text-sm font-bold">
                     {isPt ? 'Conhecido globalmente como' : 'Known globally as'} <span className="font-semibold text-foreground">D.C</span>

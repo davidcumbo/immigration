@@ -454,7 +454,7 @@ export function Feed() {
                 <h3 className="text-xs font-semibold text-foreground">{t('breakingNews')}</h3>
               </div>
               <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                Ver Todas <ChevronRight size={10} />
+                {t('viewAllFem')} <ChevronRight size={10} />
               </Link>
             </div>
             
@@ -504,10 +504,10 @@ export function Feed() {
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Briefcase size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">Empregos Recentes</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('recentJobs')}</h3>
               </div>
               <Link to="/jobs" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                Ver Todos <ChevronRight size={10} />
+                {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
             
@@ -518,7 +518,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarJobs.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem vagas recentes</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noRecentVacancies')}</p>
             ) : (
               <div className="space-y-3">
                 {sidebarJobs.map((job) => (
@@ -538,7 +538,7 @@ export function Feed() {
                         Por {job.author?.full_name || 'Recrutador'}
                       </span>
                       <span className="text-xs font-semibold bg-accent/10 text-accent px-1.5 py-0.5 rounded-sm group-hover:bg-accent group-hover:text-foreground transition-all">
-                        Candidatar
+                        {t('applyBtn')}
                       </span>
                     </div>
                   </div>
@@ -552,10 +552,10 @@ export function Feed() {
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Home size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">Alojamentos Recomendados</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('recommendedAccommodations')}</h3>
               </div>
               <Link to="/accommodations" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                Ver Todos <ChevronRight size={10} />
+                {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
             
@@ -608,7 +608,7 @@ export function Feed() {
                 <h3 className="text-xs font-semibold text-foreground">{t('blogArticles')}</h3>
               </div>
               <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                Ver Todos <ChevronRight size={10} />
+                {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
             
@@ -653,10 +653,10 @@ export function Feed() {
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Star className="text-accent fill-accent" size={16} />
-                <h3 className="text-xs font-semibold text-foreground">Especialistas Recomendados</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('recommendedSpecialists')}</h3>
               </div>
               <Link to="/specialists" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
-                Ver Todos <ChevronRight size={10} />
+                {t('viewAllPlural')} <ChevronRight size={10} />
               </Link>
             </div>
             

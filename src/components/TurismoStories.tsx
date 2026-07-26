@@ -642,7 +642,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                 {newMedia ? (
                   <div className="space-y-4">
                     <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative shadow-2xl border border-border">
-                      <img src={newMedia} alt="Preview" className="w-full h-full object-cover" />
+                      <img src={newMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                       <button 
                         onClick={() => setNewMedia(null)}
                         className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"

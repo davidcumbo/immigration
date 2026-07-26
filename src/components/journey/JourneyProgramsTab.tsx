@@ -370,7 +370,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             subTab === 'other_programs' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
           )}
         >
-          🇪🇺 Outros Programas
+          {t('otherProgramsTab')}
         </button>
       </div>
 
@@ -395,10 +395,10 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   <span className="text-xs font-semibold text-foreground">{t('dvProgramTitle')}</span>
                 </div>
                 <h2 className="text-xl md:text-3xl font-semibold tracking-tight text-foreground">
-                  DV Lottery – Diversity Visa Program
+                  {t('dvLotteryFullTitle')}
                 </h2>
                 <p className="text-xs md:text-sm text-muted-foreground font-semibold leading-relaxed">
-                  Preparação Completa com IA • Evite Erros • Aumente suas Chances
+                  {t('fullAiPrepDesc')}
                 </p>
                 <div className="pt-4">
                   <button 
@@ -409,7 +409,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     }}
                     className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all shadow-lg shadow-accent/15 transform active:scale-95 inline-flex items-center gap-3 intense-glow"
                   >
-                    <Sparkles size={14} /> Iniciar Preparação Guiada com IA
+                    <Sparkles size={14} /> {t('startGuidedAiPrep')}
                   </button>
                 </div>
               </div>
@@ -436,7 +436,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       <input
                         type="text"
                         className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                        placeholder="Ex: Angola, Portugal, Brasil..."
+                        placeholder={t('countryListPlaceholder2')}
                         value={eligibilityCountry}
                         onChange={(e) => setEligibilityCountry(e.target.value)}
                       />
@@ -449,7 +449,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                         value={eligibilityEducation}
                         onChange={(e) => setEligibilityEducation(e.target.value)}
                       >
-                        <option value="" className="bg-surface">Selecione...</option>
+                        <option value="" className="bg-surface">{t('selectOption')}</option>
                         <option value="Ensino Médio" className="bg-surface">{t('highSchoolComplete')}</option>
                         <option value="Ensino Superior" className="bg-surface">{t('higherEducationUnderGrad')}</option>
                         <option value="Mestrado" className="bg-surface">{t('mastersPostgrad')}</option>
@@ -478,11 +478,11 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     >
                       {eligibilityLoading ? (
                         <>
-                          <RefreshCw className="animate-spin" size={12} /> Analisando...
+                          <RefreshCw className="animate-spin" size={12} /> {t('analysingEllipsis')}
                         </>
                       ) : (
                         <>
-                          <Sparkles size={12} /> Analisar com IA
+                          <Sparkles size={12} /> {t('analyseWithAI')}
                         </>
                       )}
                     </button>
@@ -529,8 +529,8 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       <CheckCircle2 size={18} />
                     </div>
                     <div>
-                      <h3 className="text-xs font-semibold text-foreground">Passo a Passo Interativo</h3>
-                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">Sincronizado Localmente</p>
+                      <h3 className="text-xs font-semibold text-foreground">{t('interactiveStepByStep')}</h3>
+                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('syncedLocally')}</p>
                     </div>
                   </div>
 
@@ -584,7 +584,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       </div>
                       <div>
                         <h3 className="text-xs font-semibold text-foreground">{t('preApplicationWizard')}</h3>
-                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">Prepare os dados corretos sem falhas</p>
+                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('prepareCorrectDataNoErrors')}</p>
                       </div>
                     </div>
 
@@ -615,10 +615,10 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           exit={{ opacity: 0, x: -10 }}
                           className="space-y-6"
                         >
-                          <h4 className="text-xs font-semibold text-accent">Passo 1: Dados Pessoais</h4>
+                          <h4 className="text-xs font-semibold text-accent">{t('step1PersonalData')}</h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Nome Completo (Conforme Passaporte)</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('fullNameAsPassport')}</label>
                               <input 
                                 type="text"
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
@@ -647,15 +647,15 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               />
                             </div>
                             <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Estado Civil Atual</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('currentMaritalStatus')}</label>
                               <select 
                                 className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
                                 value={wizardData.maritalStatus}
                                 onChange={(e) => setWizardData({ ...wizardData, maritalStatus: e.target.value })}
                               >
-                                <option value="Solteiro(a)">Solteiro(a)</option>
-                                <option value="Casado(a)">Casado(a)</option>
-                                <option value="Divorciado(a)">Divorciado(a)</option>
+                                <option value="Solteiro(a)">{t('single')}</option>
+                                <option value="Casado(a)">{t('married')}</option>
+                                <option value="Divorciado(a)">{t('divorced')}</option>
                                 <option value="Viúvo(a)">{t('widowed')}</option>
                                 <option value="União Estável">{t('civilUnion')}</option>
                               </select>
@@ -678,11 +678,11 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             {/* Requirements box */}
                             <div className="bg-background/60 border border-border p-5 rounded-sm space-y-3">
                               <h5 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                <Info size={12} className="text-accent" /> Requisitos Oficiais da Foto
+                                <Info size={12} className="text-accent" /> {t('officialPhotoRequirements')}
                               </h5>
                               <ul className="space-y-1.5 text-xs font-semibold text-muted-foreground">
                                 <li>{t('photoReqDimensions')}</li>
-                                <li>• Fundo branco puro e uniforme</li>
+                                <li>{t('photoReqWhiteBg')}</li>
                                 <li>{t('photoReqSize')}</li>
                                 <li>{t('photoReqNoAccessories')}</li>
                                 <li>{t('photoReqNeutral')}</li>
@@ -697,7 +697,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                   <div className="relative w-full max-w-[200px] aspect-square rounded-sm overflow-hidden border border-border mx-auto group">
                                     <img 
                                       src={wizardData.photoPreview} 
-                                      alt="Candidatura" 
+                                      alt={t('applicationAlt')} 
                                       className="w-full h-full object-cover" 
                                       referrerPolicy="no-referrer"
                                     />
@@ -705,7 +705,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                       <button 
                                         onClick={handleResetPhoto}
                                         className="p-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center shadow-lg"
-                                        title="Remover foto"
+                                        title={t('removePhoto')}
                                       >
                                         <Trash2 size={14} />
                                       </button>
@@ -789,7 +789,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                         >
                           <h4 className="text-xs font-semibold text-accent">{t('step3Family')}</h4>
                           <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
-                            No DV Lottery, você é obrigado a declarar seu cônjuge e todos os seus filhos solteiros menores de 21 anos, sob pena de desqualificação irrevogável!
+                            {t('dvDeclareSpouseWarning')}
                           </p>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
@@ -808,9 +808,9 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               <div className="bg-background/40 border border-border p-4 rounded-sm flex items-start gap-3">
                                 <Users size={16} className="text-muted-foreground mt-0.5" />
                                 <div>
-                                  <p className="text-xs font-semibold text-foreground">Status: Solteiro(a)</p>
+                                  <p className="text-xs font-semibold text-foreground">{t('statusSingle')}</p>
                                   <p className="text-xs text-muted-foreground font-semibold mt-1 leading-relaxed">
-                                    Nenhum cônjuge declarado no Passo 1. Modifique o estado civil se for casado(a).
+                                    {t('noSpouseDeclaredStep1')}
                                   </p>
                                 </div>
                               </div>
@@ -893,7 +893,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                           <div className="bg-background/50 border border-border rounded-sm p-6 space-y-4">
                             <div className="grid grid-cols-2 gap-4 text-sm font-semibold">
                               <div>
-                                <span className="text-muted-foreground">Nome Oficial:</span>
+                                <span className="text-muted-foreground">{t('officialNameLabel')}</span>
                                 <p className="text-foreground mt-1">{wizardData.fullName || '---'}</p>
                               </div>
                               <div>
@@ -901,7 +901,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                 <p className="text-foreground mt-1">{wizardData.birthCountry || '---'} ({wizardData.dob || '---'})</p>
                               </div>
                               <div>
-                                <span className="text-muted-foreground">Estado Civil:</span>
+                                <span className="text-muted-foreground">{t('maritalStatusLabel')}</span>
                                 <p className="text-foreground mt-1">{wizardData.maritalStatus}</p>
                               </div>
                               <div>
@@ -911,7 +911,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                 </p>
                               </div>
                               <div>
-                                <span className="text-muted-foreground">Escolaridade:</span>
+                                <span className="text-muted-foreground">{t('educationLabelColon')}</span>
                                 <p className="text-foreground mt-1">{wizardData.educationLevel}</p>
                               </div>
                               <div>
@@ -921,10 +921,10 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                     wizardData.photoAnalysis?.overallStatus === 'approved' ? (
                                       <span className="text-green-400 font-bold">{t('standardApproved')}</span>
                                     ) : (
-                                      <span className="text-accent font-bold">❌ Foto Reprovada</span>
+                                      <span className="text-accent font-bold">{t('photoRejected')}</span>
                                     )
                                   ) : (
-                                    <span className="text-accent font-bold">❌ Falta Carregar</span>
+                                    <span className="text-accent font-bold">{t('photoMissing')}</span>
                                   )}
                                 </p>
                               </div>
@@ -947,7 +947,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                 }}
                                 className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
                               >
-                                Concluir e Salvar Estratégia
+                                {t('finishAndSaveStrategy')}
                               </button>
                             </div>
                           </div>
@@ -962,14 +962,14 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                         disabled={wizardStep === 1}
                         className="px-4 py-2 bg-background border border-border text-xs font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-20 flex items-center gap-2"
                       >
-                        <ArrowLeft size={11} /> Voltar
+                        <ArrowLeft size={11} /> {t('back')}
                       </button>
                       <button
                         onClick={handleWizardNext}
                         disabled={wizardStep === 5}
                         className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
                       >
-                        Avançar <ArrowRight size={11} />
+                        {t('advance')} <ArrowRight size={11} />
                       </button>
                     </div>
                   </div>
@@ -996,21 +996,21 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       <div className="border-l-2 border-accent pl-4 space-y-2">
                         <p className="text-foreground text-sm font-semibold">{t('goldenTipSpouse')}</p>
                         <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          Se você for casado(a) e ambos atenderem aos requisitos de escolaridade ou experiência, AMBOS devem se inscrever de forma independente declarando um ao outro. Isso dobra matematicamente as chances do casal de ser sorteado!
+                          {t('goldenTipBody')}
                         </p>
                       </div>
 
                       <div className="border-l-2 border-accent pl-4 space-y-2">
                         <p className="text-foreground text-sm font-semibold">{t('crucialDisqualificationWarning')}</p>
                         <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          Mais de 50% dos inscritos no DV Lottery são desclassificados antes mesmo do sorteio devido a fotos fora do padrão oficial de fundo branco (por exemplo, sombras ou nitidez inadequada) ou falha em listar todos os filhos menores de 21 anos. Siga atentamente o Wizard de fotos.
+                          {t('disqualificationWarningBody')}
                         </p>
                       </div>
 
                       <div className="border-l-2 border-accent pl-4 space-y-2">
                         <p className="text-foreground text-sm font-semibold">{t('criticalSubmissionTimeline')}</p>
                         <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          O portal de submissão do Departamento de Estado americano costuma abrir apenas no início de Outubro e encerrar em Novembro. Não deixe para a última semana devido ao tráfego elevado no site governamental.
+                          {t('submissionTimelineBody')}
                         </p>
                       </div>
                     </div>
@@ -1036,9 +1036,9 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   <Globe size={12} />
                   <span className="text-xs font-semibold text-foreground">{t('canadianImmigrationProgram')}</span>
                 </div>
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">Express Entry Canada</h2>
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('expressEntryCanada')}</h2>
                 <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
-                  O sistema de pontos (CRS - Comprehensive Ranking System) para trabalhadores qualificados que buscam residência permanente no Canadá.
+                  {t('crsSystemDesc')}
                 </p>
               </div>
             </div>
@@ -1048,30 +1048,30 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                 <h3 className="text-xs font-semibold text-foreground">{t('expressEntryBaseRequirements')}</h3>
                 <ul className="space-y-3 text-sm font-semibold text-muted-foreground">
                   <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> Fluência em Idiomas (Inglês IELTS/CELPIP ou Francês TEF/TCF)
+                    <CheckCircle2 size={12} className="text-accent" /> {t('reqLanguageFluency')}
                   </li>
                   <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> Escolaridade Avaliada por Equivalência Canadense (WES/ICES)
+                    <CheckCircle2 size={12} className="text-accent" /> {t('reqEducationEquivalence')}
                   </li>
                   <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> Pelo menos 1 ano de Experiência de Trabalho Qualificado contínua
+                    <CheckCircle2 size={12} className="text-accent" /> {t('reqOneYearExperience')}
                   </li>
                   <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> Prova de Fundos Suficientes para Estabelecimento
+                    <CheckCircle2 size={12} className="text-accent" /> {t('reqProofOfFunds')}
                   </li>
                 </ul>
               </div>
 
               <div className="bg-surface border border-border rounded-sm p-6 shadow-xl space-y-4">
-                <h3 className="text-xs font-semibold text-foreground">Calculadora CRS Preview</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('crsCalculatorPreview')}</h3>
                 <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
-                  Estamos integrando o calculador CRS oficial guiado por IA para avaliar seu perfil contra os últimos cortes de pontos.
+                  {t('crsCalculatorDesc')}
                 </p>
                 <button
                   onClick={() => addToast('Simulador CRS em desenvolvimento!', 'info')}
                   className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all"
                 >
-                  Simular Score Futuro
+                  {t('simulateFutureScore')}
                 </button>
               </div>
             </div>
@@ -1090,7 +1090,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             <div className="bg-surface border border-border rounded-sm p-8 shadow-2xl relative overflow-hidden">
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('otherImmigrationChannels')}</h2>
               <p className="text-xs text-muted-foreground font-semibold leading-relaxed mt-2">
-                Conheça outras rotas para União Europeia, Vistos de Nómada Digital, Investimento e Estudos.
+                {t('otherRoutesDesc')}
               </p>
             </div>
 

@@ -3,6 +3,7 @@ import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCirc
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
+import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -191,7 +192,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 value={formData.country}
                 onChange={(e) => setFormData({...formData, country: e.target.value})}
                 className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-                placeholder="Ex: Portugal"
+                placeholder={t('countryExamplePlaceholder')}
               />
             </div>
             <div className="space-y-2">
@@ -202,7 +203,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
                 value={formData.education_level}
                 onChange={(e) => setFormData({...formData, education_level: e.target.value})}
                 className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
-                placeholder="Ex: Mestrado"
+                placeholder={t('levelExamplePlaceholder')}
               />
             </div>
           </div>
@@ -586,6 +587,9 @@ export function AdminPage() {
   // Id of the user whose full profile is open in the users tab (null = show the list).
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
   const [usersVersion, setUsersVersion] = useState(0);
+  // Same pattern for the businesses tab.
+  const [detailBusinessId, setDetailBusinessId] = useState<string | null>(null);
+  const [businessesVersion, setBusinessesVersion] = useState(0);
   const [adminMessage, setAdminMessage] = useState('');
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -634,9 +638,15 @@ export function AdminPage() {
     }
   }, [activeTab, isAdmin]);
 
-  // Leaving the users tab closes any open user profile.
+  // Close a detail view when its own tab is left — but not when another tab opens it
+  // (the business page cross-links into a user profile by switching tabs).
+  const previousTabRef = React.useRef(activeTab);
   useEffect(() => {
-    setDetailUserId(null);
+    const previous = previousTabRef.current;
+    previousTabRef.current = activeTab;
+    if (previous === activeTab) return;
+    if (previous === 'users') setDetailUserId(null);
+    if (previous === 'businesses') setDetailBusinessId(null);
   }, [activeTab]);
 
   useEffect(() => {
@@ -681,7 +691,7 @@ export function AdminPage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
         <div className="text-center">
           <Shield size={64} className="text-accent mx-auto mb-6" />
-          <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
+          <h1 className="text-2xl font-bold mb-2">{t('accessDenied')}</h1>
           <p className="text-slate-400">{t('noPermissionViewPage')}</p>
         </div>
       </div>
@@ -810,6 +820,7 @@ export function AdminPage() {
           .order('created_at', { ascending: false });
         if (error) throw error;
         setBusinesses(data || []);
+        setBusinessesVersion((v) => v + 1);
       } else if (activeTab === 'activations') {
         const { data, error } = await supabase
           .from('activation_requests')
@@ -1566,12 +1577,12 @@ export function AdminPage() {
                           </div>
                           <div>
                             <p className="text-xs font-bold text-foreground truncate max-w-[120px]">{profile.name}</p>
-                            <p className="text-xs font-semibold text-muted-foreground">Destaque</p>
+                            <p className="text-xs font-semibold text-muted-foreground">{t('featured2')}</p>
                           </div>
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-semibold text-blue-500">{profile.count}</p>
-                          <p className="text-xs font-semibold text-slate-500">Posts</p>
+                          <p className="text-xs font-semibold text-slate-500">{t('postsLabel')}</p>
                         </div>
                       </div>
                     ))}
@@ -1590,7 +1601,7 @@ export function AdminPage() {
                     <ShieldCheck size={32} className="text-accent mx-auto mb-4" />
                     <p className="text-sm font-semibold text-slate-500 mb-1">{t('aiAnalytics')}</p>
                     <p className="text-3xl font-semibold text-foreground">{analyticsData.aiUsage}</p>
-                    <p className="text-xs font-medium text-slate-500 mt-2">Casos processados via Gemini Pro</p>
+                    <p className="text-xs font-medium text-slate-500 mt-2">{t('casesViaGeminiPro')}</p>
                   </div>
                 </div>
               </div>
@@ -1769,7 +1780,26 @@ export function AdminPage() {
             </div>
           )}
 
-          {activeTab === 'businesses' && (
+          {activeTab === 'businesses' && detailBusinessId && (
+            <AdminBusinessDetail
+              key={detailBusinessId}
+              businessId={detailBusinessId}
+              refreshKey={businessesVersion}
+              onBack={() => setDetailBusinessId(null)}
+              onMessage={(user) => { setSelectedUser(user); setAdminMessage(''); }}
+              onOpenUser={(userId) => {
+                setDetailBusinessId(null);
+                setDetailUserId(userId);
+                setActiveTab('users');
+              }}
+              onAction={(bizId, action, ownerId) => {
+                if (action === 'delete') setDetailBusinessId(null);
+                handleBusinessAction(bizId, action, ownerId);
+              }}
+            />
+          )}
+
+          {activeTab === 'businesses' && !detailBusinessId && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border">
                 <h3 className="text-sm font-semibold text-foreground">{t('businessManagement')}</h3>
@@ -1789,7 +1819,11 @@ export function AdminPage() {
                     {businesses.map((biz) => {
                       const isOld = isOldBusiness(biz.created_at);
                       return (
-                        <tr key={biz.id} className={cn("hover:bg-white/[0.01] transition-colors group", isOld && "bg-accent/[0.02]")}>
+                        <tr
+                          key={biz.id}
+                          onClick={() => setDetailBusinessId(biz.id)}
+                          className={cn("hover:bg-white/[0.01] transition-colors group cursor-pointer", isOld && "bg-accent/[0.02]")}
+                        >
                           <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">
                             {biz.business_name}
                             {isOld && <span className="ml-2 text-xs bg-accent text-accent-foreground px-2 py-0.5 rounded-sm font-semibold shadow-md">{t('activeMoreThan4Months')}</span>}
@@ -1806,7 +1840,8 @@ export function AdminPage() {
                           </td>
                           <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(biz.created_at).toLocaleDateString()}</td>
                           <td className="px-8 py-6 text-right">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                              <button onClick={() => setDetailBusinessId(biz.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('viewBusinessDetails')}><Eye size={16} /></button>
                               <button onClick={() => { setSelectedUser(biz.owner); setAdminMessage(''); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('contactAdmin')}><MessageSquare size={16} /></button>
                               {biz.status === 'active' ? (
                                 <button onClick={() => handleBusinessAction(biz.id, 'deactivate', biz.owner?.id)} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
@@ -2005,7 +2040,7 @@ export function AdminPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-xs text-foreground truncate">{selectedUser.full_name}</div>
-                        <div className="text-xs text-accent font-semibold leading-none">Online</div>
+                        <div className="text-xs text-accent font-semibold leading-none">{t('online')}</div>
                       </div>
                     </div>
                     <button 
@@ -2048,7 +2083,7 @@ export function AdminPage() {
 
                             {msg.image_url && (
                               <div className="relative group/img overflow-hidden rounded-sm border border-border bg-black/20">
-                                <img src={msg.image_url} alt="Sent" className="max-w-full rounded-sm cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                                <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-sm cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
                                 <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-all" />
                               </div>
                             )}
@@ -2104,7 +2139,7 @@ export function AdminPage() {
                           }}
                           className="w-full px-5 py-4 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:border-accent transition-all resize-none pr-12 placeholder:text-muted-foreground placeholder:italic"
                           rows={1}
-                          placeholder="Escreva uma mensagem..."
+                          placeholder={t('writeAMessagePlaceholder')}
                         />
                         <label className="absolute right-3 bottom-3 p-2 hover:bg-foreground/10 rounded-sm cursor-pointer transition-all active:scale-95">
                           <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
@@ -2164,21 +2199,21 @@ export function AdminPage() {
                     onClick={() => { resetPublicityForm(); setShowCreatePublicityModal(true); }}
                     className="px-6 py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95 shadow-lg"
                   >
-                    <Plus size={16} /> Criar Nova Publicidade
+                    <Plus size={16} /> {t('createNewAd')}
                   </button>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {publicities.length === 0 ? (
                     <div className="col-span-full py-20 text-center text-muted-foreground bg-surface/30 rounded-sm border border-dashed border-border text-xs">
-                      Nenhuma publicidade encontrada.
+                      {t('noAdvertisingFound')}
                     </div>
                   ) : (
                     publicities.map((ad) => (
                       <div key={ad.id} className="bg-surface/30 border border-border rounded-sm overflow-hidden group hover:border-accent/30 transition-all shadow-sm">
                         <div className="h-48 bg-background relative overflow-hidden">
                           {ad.type === 'image' ? (
-                            <img src={ad.image_url || undefined} alt="Ad preview" className="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
+                            <img src={ad.image_url || undefined} alt={t('adPreviewAlt')} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
                           ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-accent/5">
                               <FileText className="text-accent mb-2" size={24} />
@@ -2240,13 +2275,13 @@ export function AdminPage() {
                 
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 relative z-10">
                   <div>
-                    <h3 className="text-2xl font-semibold mb-2 text-foreground">Alojamentos Pendentes</h3>
+                    <h3 className="text-2xl font-semibold mb-2 text-foreground">{t('pendingAccommodations')}</h3>
                     <p className="text-muted-foreground text-sm font-semibold opacity-80 max-w-xl">{t('reviewEachListingCarefully')}</p>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="px-6 py-3 bg-accent/5 text-accent rounded-sm border border-accent/10 flex flex-col items-center shadow-lg">
                       <span className="text-2xl font-semibold">{accommodations.length}</span>
-                      <span className="text-xs font-semibold opacity-70 leading-none">Pendentes</span>
+                      <span className="text-xs font-semibold opacity-70 leading-none">{t('pendingPlural')}</span>
                     </div>
                   </div>
                 </div>
@@ -2308,7 +2343,7 @@ export function AdminPage() {
                               </p>
                             </div>
                             <div className="p-4 bg-background rounded-sm border border-border group-hover:border-accent/10 transition-all">
-                              <p className="text-xs text-muted-foreground font-semibold mb-1 opacity-70">Quartos / Camas</p>
+                              <p className="text-xs text-muted-foreground font-semibold mb-1 opacity-70">{t('roomsBeds')}</p>
                               <p className="text-lg font-semibold text-foreground leading-none">
                                 {acc.bedrooms || 0} / {acc.beds || 0}
                               </p>
@@ -2332,13 +2367,13 @@ export function AdminPage() {
                                 onClick={() => setSelectedAccommodation(acc)}
                                 className="flex-1 py-3 bg-background border border-border hover:bg-border/40 text-foreground rounded-sm transition-all flex items-center justify-center gap-2 text-xs font-semibold active:scale-95"
                               >
-                                <Eye size={14} /> Detalhes
+                                <Eye size={14} /> {t('detailsLabel')}
                               </button>
                               <button 
                                 onClick={() => { setSelectedUser(acc.owner); setAdminMessage(''); }}
                                 className="flex-1 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm transition-all flex items-center justify-center gap-2 text-xs font-semibold active:scale-95"
                               >
-                                <MessageSquare size={14} /> Contato
+                                <MessageSquare size={14} /> {t('contactLabel2')}
                               </button>
                             </div>
                             <div className="flex gap-3">
@@ -2379,14 +2414,14 @@ export function AdminPage() {
                     onClick={() => setShowCreateScholarshipModal(true)}
                     className="px-6 py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95 shadow-lg"
                   >
-                    <Plus size={16} /> Postar Bolsa
+                    <Plus size={16} /> {t('postScholarship')}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {scholarships.length === 0 ? (
                     <div className="col-span-full py-20 text-center text-muted-foreground bg-surface/30 rounded-sm border border-dashed border-border text-xs">
-                      Nenhuma bolsa encontrada.
+                      {t('noScholarshipFound')}
                     </div>
                   ) : (
                     scholarships.map((scholarship) => (
@@ -2465,7 +2500,7 @@ export function AdminPage() {
                     }}
                     className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 shadow-lg shadow-md whitespace-nowrap"
                   >
-                    <Plus size={16} /> Novo Artigo
+                    <Plus size={16} /> {t('newArticle')}
                   </button>
                 </div>
 
@@ -2473,11 +2508,11 @@ export function AdminPage() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-border text-xs font-semibold text-muted-foreground bg-surface/60">
-                        <th className="py-4 px-4">Artigo</th>
-                        <th className="py-4 px-4">Categoria</th>
-                        <th className="py-4 px-4">Autor</th>
+                        <th className="py-4 px-4">{t('articleLabel')}</th>
+                        <th className="py-4 px-4">{t('category')}</th>
+                        <th className="py-4 px-4">{t('authorLabel')}</th>
                         <th className="py-4 px-4">{t('readTime')}</th>
-                        <th className="py-4 px-4">Status</th>
+                        <th className="py-4 px-4">{t('statusColumnLabel')}</th>
                         <th className="py-4 px-4 text-right">{t('actionsColumn')}</th>
                       </tr>
                     </thead>
@@ -2485,7 +2520,7 @@ export function AdminPage() {
                       {blogPosts.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="py-12 text-center text-muted-foreground text-xs">
-                            Nenhum artigo encontrado no banco de dados. Os posts padrões estão sendo servidos na página do Blog.
+                            {t('noArticleInDatabase')}
                           </td>
                         </tr>
                       ) : (
@@ -2534,7 +2569,7 @@ export function AdminPage() {
                                     setShowCreateBlogModal(true);
                                   }}
                                   className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
-                                  title="Editar Artigo"
+                                  title={t('editArticle')}
                                 >
                                   <Edit size={14} />
                                 </button>
@@ -2551,7 +2586,7 @@ export function AdminPage() {
                                     }
                                   }}
                                   className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
-                                  title="Excluir Artigo"
+                                  title={t('deleteArticle')}
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -2643,29 +2678,29 @@ export function AdminPage() {
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.slug}
                               onChange={(e) => setBlogForm({...blogForm, slug: e.target.value})}
-                              placeholder="ex: guia-completo-visto-frances"
+                              placeholder={t('slugExamplePlaceholder')}
                             />
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Categoria</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('category')}</label>
                             <select 
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
                               value={blogForm.category}
                               onChange={(e) => setBlogForm({...blogForm, category: e.target.value})}
                             >
-                              <option value="Geral">Geral</option>
-                              <option value="Vistos">Vistos</option>
-                              <option value="Cidadania">Cidadania</option>
-                              <option value="Trabalho">Trabalho</option>
-                              <option value="Estudo">Estudo</option>
-                              <option value="Vida Fora">Vida Fora</option>
+                              <option value="Geral">{t('generalLabel')}</option>
+                              <option value="Vistos">{t('catVisas')}</option>
+                              <option value="Cidadania">{t('catCitizenship')}</option>
+                              <option value="Trabalho">{t('catWork')}</option>
+                              <option value="Estudo">{t('catStudy')}</option>
+                              <option value="Vida Fora">{t('catLifeAbroad')}</option>
                               <option value="Notícias">{t('newsCategory')}</option>
                             </select>
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Autor</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('authorLabel')}</label>
                             <input 
                               type="text" 
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
@@ -2697,7 +2732,7 @@ export function AdminPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-slate-400">Resumo (SEO e Cards)</label>
+                          <label className="text-sm font-semibold text-slate-400">{t('summarySeoCards')}</label>
                           <textarea 
                             required
                             className="w-full h-20 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors resize-none"
@@ -2735,13 +2770,13 @@ export function AdminPage() {
                             onClick={() => setShowCreateBlogModal(false)}
                             className="px-5 py-3 bg-surface-2 hover:bg-border text-foreground rounded-xl text-xs font-bold transition-all"
                           >
-                            Cancelar
+                            {t('cancel')}
                           </button>
                           <button 
                             type="submit" 
                             className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-black font-semibold text-xs rounded-xl transition-all shadow-lg"
                           >
-                            Salvar Artigo
+                            {t('saveArticle')}
                           </button>
                         </div>
                       </form>
@@ -2770,7 +2805,7 @@ export function AdminPage() {
                   }}
                   className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold text-xs rounded-sm flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-md"
                 >
-                  <Plus size={16} /> Adicionar Instrução/Memória
+                  <Plus size={16} /> {t('addInstructionMemory')}
                 </button>
               </div>
 
@@ -2809,9 +2844,9 @@ export function AdminPage() {
                   <thead>
                     <tr className="bg-surface/60 border-b border-border">
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('titleColumn')}</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Categoria</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Status</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Data</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('category')}</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('statusColumnLabel')}</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">{t('dateLabel')}</th>
                       <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">{t('actionsColumn')}</th>
                     </tr>
                   </thead>
@@ -2836,11 +2871,11 @@ export function AdminPage() {
                         <td className="px-6 py-4">
                           {inst.is_active ? (
                             <span className="flex items-center gap-1.5 text-xs text-green-500 font-bold">
-                              <CheckCircle2 size={14} /> Ativo
+                              <CheckCircle2 size={14} /> {t('activeStatus')}
                             </span>
                           ) : (
                             <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold">
-                              <Clock size={14} /> Inativo
+                              <Clock size={14} /> {t('inactiveStatus')}
                             </span>
                           )}
                         </td>
@@ -2878,7 +2913,7 @@ export function AdminPage() {
                     {aiInstructions.length === 0 && (
                       <tr>
                         <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
-                          O cérebro do Panfilo está vazio. Adicione as primeiras memórias ou instruções.
+                          {t('panfiloBrainEmpty')}
                         </td>
                       </tr>
                     )}
@@ -2915,7 +2950,7 @@ export function AdminPage() {
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-xs font-semibold text-muted-foreground">Categoria Hub</label>
+                            <label className="text-xs font-semibold text-muted-foreground">{t('categoryHub')}</label>
                             <select 
                               required
                               value={aiInstructionForm.category}
@@ -2923,7 +2958,7 @@ export function AdminPage() {
                               className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all font-bold"
                             >
                               <option value="general">{t('generalInstructionBrain')}</option>
-                              <option value="visa_rule">Regra Legal / Visto</option>
+                              <option value="visa_rule">{t('legalVisaRule')}</option>
                               <option value="memory">{t('memoryHistory')}</option>
                               <option value="update">{t('systemUpdate')}</option>
                             </select>
@@ -3117,7 +3152,7 @@ export function AdminPage() {
                       {creditPackages.length === 0 && (
                         <tr>
                           <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground text-xs">
-                            Ainda não há pacotes. Cria o Price na Stripe e adiciona-o aqui.
+                            {t('noPacksYetStripeHint')}
                           </td>
                         </tr>
                       )}
@@ -3188,7 +3223,7 @@ export function AdminPage() {
                       {creditWallets.length === 0 && (
                         <tr>
                           <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
-                            Sem carteiras.
+                            {t('noWallets')}
                           </td>
                         </tr>
                       )}
@@ -3274,7 +3309,7 @@ export function AdminPage() {
                             value={packageForm.name}
                             onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
                             className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-                            placeholder="Pacote Inicial"
+                            placeholder={t('starterPackPlaceholder')}
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -3314,7 +3349,7 @@ export function AdminPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <label className="text-xs font-semibold text-muted-foreground">Moeda</label>
+                            <label className="text-xs font-semibold text-muted-foreground">{t('currencyLabel')}</label>
                             <input
                               required
                               type="text"
@@ -3324,7 +3359,7 @@ export function AdminPage() {
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-xs font-semibold text-muted-foreground">Ordem</label>
+                            <label className="text-xs font-semibold text-muted-foreground">{t('orderLabel')}</label>
                             <input
                               type="number"
                               value={packageForm.sort_order}
@@ -3715,7 +3750,7 @@ export function AdminPage() {
                             </p>
                           {msg.image_url && (
                              <div className="rounded-xl overflow-hidden border border-white/5 mb-2 bg-black/20">
-                              <img src={msg.image_url} alt="Sent" className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}
@@ -3808,13 +3843,13 @@ export function AdminPage() {
                   <div className="space-y-3">
                     <label className="text-sm font-semibold text-slate-500 block opacity-70">{t('logo')}</label>
                     <div className="h-40 bg-border rounded-2xl overflow-hidden border border-white/5 shadow-md group">
-                      <img src={selectedProfile.logo_url || undefined} alt="Logo" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                      <img src={selectedProfile.logo_url || undefined} alt={t('logoAlt')} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                     </div>
                   </div>
                   <div className="space-y-3">
                     <label className="text-sm font-semibold text-slate-500 block opacity-70">{t('cover')}</label>
                     <div className="h-40 bg-border rounded-2xl overflow-hidden border border-white/5 shadow-md group">
-                      <img src={selectedProfile.cover_url || undefined} alt="Cover" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                      <img src={selectedProfile.cover_url || undefined} alt={t('coverAlt')} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                     </div>
                   </div>
                 </div>
@@ -3862,7 +3897,7 @@ export function AdminPage() {
             >
               <div className="p-8 border-b border-white/5 flex items-center justify-between bg-surface/50">
                 <div>
-                  <h3 className="text-xl font-bold text-foreground">Criar Nova Publicidade</h3>
+                  <h3 className="text-xl font-bold text-foreground">{t('createNewAd')}</h3>
                   <p className="text-sm font-semibold text-slate-500 mt-1">{t('configureTargetedAdParams')}</p>
                 </div>
                 <button 
@@ -3876,13 +3911,13 @@ export function AdminPage() {
               <div className="p-8 space-y-8 overflow-y-auto">
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">Posicionamento</label>
+                    <label className="text-sm font-semibold text-slate-500">{t('placement')}</label>
                     <div className="grid grid-cols-1 p-1 bg-surface rounded-xl border border-white/5">
                       <button
                         onClick={() => setPublicityPlacement('cover')}
                         className="py-2 text-sm font-semibold rounded-lg transition-all bg-blue-600 text-black shadow-lg"
                       >
-                        Capa de Perfil
+                        {t('profileCover')}
                       </button>
                     </div>
                   </div>
@@ -3961,11 +3996,11 @@ export function AdminPage() {
                         value={publicityCodeRef} 
                         onChange={(e) => setPublicityCodeRef(e.target.value)}
                         className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs font-bold outline-none focus:border-blue-500"
-                        placeholder="Ex: PROMO20"
+                        placeholder={t('promoCodePlaceholder')}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">Link Externo</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('externalLink')}</label>
                       <input 
                         type="text" 
                         value={publicityLink} 
@@ -3979,11 +4014,11 @@ export function AdminPage() {
 
                 <div className="space-y-6">
                   <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Globe size={14} className="text-blue-500" /> Segmentação Geográfica
+                    <Globe size={14} className="text-blue-500" /> {t('geographicTargeting')}
                   </h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">Continente</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('continentLabel')}</label>
                       <select 
                         value={publicityTargetContinent}
                         onChange={(e) => handleContinentChangeForPublicity(e.target.value)}
@@ -4010,7 +4045,7 @@ export function AdminPage() {
 
                 <div className="space-y-6">
                   <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Clock size={14} className="text-blue-500" /> Duração da Campanha
+                    <Clock size={14} className="text-blue-500" /> {t('campaignDuration')}
                   </h4>
                   <div className="grid grid-cols-4 gap-3">
                     {[4, 10, 20, 30].map((days) => (
@@ -4035,13 +4070,13 @@ export function AdminPage() {
                   onClick={() => setShowCreatePublicityModal(false)}
                   className="px-6 py-3 text-sm font-semibold text-slate-500 hover:text-foreground transition-all shadow-none"
                 >
-                  Cancelar
+                  {t('cancel')}
                 </button>
                 <button 
                   onClick={handleCreatePublicity}
                   className="px-10 py-3 bg-blue-600 text-black font-semibold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg active:scale-95"
                 >
-                  Publicar Anúncio
+                  {t('publishAd')}
                 </button>
               </div>
             </motion.div>

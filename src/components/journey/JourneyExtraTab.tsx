@@ -125,7 +125,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
             onChange={(e) => handleUpdateNotes(e.target.value)}
           />
           <div className="p-2 flex justify-end">
-             <span className="text-xs text-muted-foreground font-semibold">Auto-save connected</span>
+             <span className="text-xs text-muted-foreground font-semibold">{t('autoSaveConnected')}</span>
           </div>
         </div>
       </section>

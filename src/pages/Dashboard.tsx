@@ -446,7 +446,7 @@ export function Dashboard() {
               activeTab === 'user' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            Dashboard Cliente
+            {t('clientDashboard')}
           </button>
           <button 
             onClick={() => setActiveTab('professional')}
@@ -455,7 +455,7 @@ export function Dashboard() {
               activeTab === 'professional' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            Painel Profissional
+            {t('professionalPanel')}
           </button>
         </div>
       )}
@@ -473,7 +473,7 @@ export function Dashboard() {
                 <LayoutDashboard size={28} />
               </div>
               <div>
-                <h1 className="text-base font-semibold text-foreground">Painel Profissional</h1>
+                <h1 className="text-base font-semibold text-foreground">{t('professionalPanel')}</h1>
                 <div className="flex items-center gap-2 mt-2">
                   <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
                   <p className="text-sm text-muted-foreground font-semibold opacity-85">{businessProfile.name}</p>
@@ -485,13 +485,13 @@ export function Dashboard() {
                 onClick={() => navigate('/specialist-settings')}
                 className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-sm transition-all border border-border flex items-center gap-2"
               >
-                <Settings size={14} /> Configurações
+                <Settings size={14} /> {t('settingsLabel')}
               </button>
               <button 
                 onClick={() => navigate(`/specialists/${businessProfile.id}`)}
                 className="px-8 py-4 bg-accent text-accent-foreground hover:opacity-90 rounded-sm font-semibold text-sm transition-all shadow-sm active:scale-95"
               >
-                Ver Página Pública
+                {t('viewPublicPage')}
               </button>
             </div>
           </div>
@@ -1151,7 +1151,7 @@ export function Dashboard() {
                           )}
                           {msg.image_url && (
                              <div className="rounded-lg overflow-hidden border border-white/5 mb-2 bg-black/20">
-                              <img src={msg.image_url} alt="Sent" className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}

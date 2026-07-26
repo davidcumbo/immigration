@@ -875,13 +875,13 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <h3 className="text-sm font-semibold text-accent mb-4">{t('benefits')}</h3>
                 <ul className="space-y-2">
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-accent" /> Cobertura total de propinas
+                    <CheckCircle2 size={16} className="text-accent" /> {t('fullTuitionCoverage')}
                   </li>
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-accent" /> Subsídio de alojamento
+                    <CheckCircle2 size={16} className="text-accent" /> {t('accommodationAllowance')}
                   </li>
                   <li className="flex items-center gap-2 text-sm text-slate-300">
-                    <CheckCircle2 size={16} className="text-accent" /> Seguro de saúde incluído
+                    <CheckCircle2 size={16} className="text-accent" /> {t('healthInsuranceIncluded')}
                   </li>
                 </ul>
               </div>
@@ -889,7 +889,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 to={result.link}
                 className="w-full py-4 bg-accent text-accent-foreground font-semibold rounded-xl hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
               >
-                Candidatar-se Agora <ArrowRight size={20} />
+                {t('applyNowBtn')} <ArrowRight size={20} />
               </Link>
             </div>
           </div>
@@ -929,7 +929,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 to={result.link}
                 className="px-8 py-3 bg-white text-black font-semibold rounded-full hover:bg-slate-200 transition-all text-sm"
               >
-                Aderir à Comunidade
+                {t('joinCommunityPt')}
               </Link>
             </div>
             <p className="text-slate-300 text-lg leading-relaxed max-w-3xl">
@@ -960,13 +960,13 @@ function FullResultView({ result }: { result: SearchResult }) {
                     to={result.link}
                     className="px-6 py-2 bg-blue-500 text-black font-semibold rounded-full hover:bg-blue-600 transition-all text-sm"
                   >
-                    Seguir
+                    {t('followBtn')}
                   </Link>
                   <Link 
                     to={result.link}
                     className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-full hover:bg-border transition-all text-sm border border-border"
                   >
-                    Mensagem
+                    {t('messageBtn')}
                   </Link>
                 </div>
               </div>
@@ -974,15 +974,15 @@ function FullResultView({ result }: { result: SearchResult }) {
               <div className="flex gap-8 mb-8">
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-slate-500">Seguidores</p>
+                  <p className="text-sm font-bold text-slate-500">{t('followers')}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-slate-500">Seguindo</p>
+                  <p className="text-sm font-bold text-slate-500">{t('following')}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-slate-500">Posts</p>
+                  <p className="text-sm font-bold text-slate-500">{t('postsLabel')}</p>
                 </div>
               </div>
 

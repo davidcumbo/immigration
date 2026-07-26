@@ -5,6 +5,7 @@ import { Skeleton, PostSkeleton } from '../components/ui/Skeleton';
 import { motion, AnimatePresence } from 'motion/react';
 import { RefreshCw, Search, UserPlus, Filter } from 'lucide-react';
 import debounce from 'lodash.debounce';
+import { useLanguage } from '../lib/LanguageContext';
 
 // 1. Lazy Loading for complex sub-components
 const UserDetailsModal = lazy(() => import('../components/UserDetailsModal'));
@@ -44,6 +45,7 @@ const UserItem = React.memo(({ user, onUpdate }: { user: any, onUpdate: (id: str
 });
 
 export function OptimizedUsersPage() {
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -83,13 +85,13 @@ export function OptimizedUsersPage() {
   // 8. useMemo for derived data
   const userCount = useMemo(() => users?.length || 0, [users]);
 
-  if (isError) return <div>Error loading users.</div>;
+  if (isError) return <div>{t('errorLoadingUsers')}</div>;
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground tracking-tighter">Optimized <span className="text-accent">Network</span></h1>
+          <h1 className="text-2xl font-semibold text-foreground tracking-tighter">{t('optimizedLabel')} <span className="text-accent">{t('networkLabel')}</span></h1>
           <p className="text-muted-foreground text-xs font-bold mt-1">Found {userCount} members in cache</p>
         </div>
         
@@ -101,7 +103,7 @@ export function OptimizedUsersPage() {
             <RefreshCw size={18} />
           </button>
           <button className="px-6 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent transition-colors flex items-center gap-2 text-xs shadow-lg">
-            <UserPlus size={16} /> New User
+            <UserPlus size={16} /> {t('newUser')}
           </button>
         </div>
       </div>
@@ -110,7 +112,7 @@ export function OptimizedUsersPage() {
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={18} />
         <input 
           type="text"
-          placeholder="SEARCH MEMBERS..."
+          placeholder={t('searchMembersPlaceholder')}
           onChange={(e) => debouncedSearch(e.target.value)}
           className="w-full pl-12 pr-6 py-4 bg-surface-2 border border-transparent rounded-full focus:outline-none focus:border-accent focus:bg-surface transition-all text-xs font-bold text-foreground placeholder-muted-foreground"
         />

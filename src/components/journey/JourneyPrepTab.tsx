@@ -459,7 +459,7 @@ REGRAS CRUCIAIS:
               </button>
             </h2>
             <p className="text-muted-foreground text-xs mb-12 leading-relaxed max-w-2xl mx-auto font-semibold ">
-              Prepare-se para a sua entrevista consular com o Panfilo.ai. Uma simulação personalizada baseada no seu perfil completo e documentos submetidos para garantir sua aprovação.
+              {t('consularInterviewPrepDesc')}
             </p>
             <motion.button 
               whileHover={{ scale: 1.01 }}
@@ -472,12 +472,12 @@ REGRAS CRUCIAIS:
                 {isPreparingInterview ? (
                   <>
                     <RefreshCw size={14} className="animate-spin" />
-                    ANALISANDO PERFIL...
+                    {t('analysingProfileCaps')}
                   </>
                 ) : (
                   <>
                     <Sparkles size={14} />
-                    INICIAR SIMULAÇÃO
+                    {t('startSimulationCaps')}
                   </>
                 )}
               </span>
@@ -550,10 +550,10 @@ REGRAS CRUCIAIS:
                       addToast('Guia copiado!', 'success');
                     }}
                     className="px-4 py-2.5 bg-background text-muted-foreground hover:text-foreground rounded-sm transition-all border border-border shadow-md hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-sm font-semibold"
-                    title="Copiar Guia"
+                    title={t('copyGuide')}
                   >
                     <Copy size={14} />
-                    <span>Copiar Guia</span>
+                    <span>{t('copyGuide')}</span>
                   </button>
                 </div>
               </motion.div>
@@ -577,7 +577,7 @@ REGRAS CRUCIAIS:
                 </div>
                 <div>
                   <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    Simulação ao Vivo com Panfilo
+                    {t('liveSimulationWithPanfilo')}
                     <span className="px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/20 text-xs text-accent font-bold">BETA</span>
                   </h3>
                   <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('trainAnswersRealTime')}</p>
@@ -600,7 +600,7 @@ REGRAS CRUCIAIS:
                         }`}
                       >
                         <Mic size={9} />
-                        Entrevista
+                        {t('interviewMode')}
                       </button>
                       <button
                         onClick={() => handleModeChange('doubts')}
@@ -611,14 +611,14 @@ REGRAS CRUCIAIS:
                         }`}
                       >
                         <MessageSquare size={9} />
-                        Dúvidas
+                        {t('questionsMode')}
                       </button>
                     </div>
                   </div>
 
                   {/* Seletor de Agente / Interlocutor (Debe estar ABAIXO e so ativo se chatMode === 'interview') */}
                   <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">Interlocutor:</span>
+                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">{t('interlocutorLabel')}</span>
                     <div className="flex bg-background p-0.5 border border-border rounded-sm relative shrink-0">
                       <button
                         onClick={() => chatMode === 'interview' && handleRoleChange('emigration_agent')}
@@ -633,7 +633,7 @@ REGRAS CRUCIAIS:
                         title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
                       >
                         <Shield size={9} />
-                        Imigração
+                        {t('immigration')}
                       </button>
                       <button
                         onClick={() => chatMode === 'interview' && handleRoleChange('embassy_agent')}
@@ -648,7 +648,7 @@ REGRAS CRUCIAIS:
                         title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
                       >
                         <Building size={9} />
-                        Embaixada
+                        {t('embassy')}
                       </button>
                     </div>
                   </div>
@@ -787,7 +787,7 @@ REGRAS CRUCIAIS:
                 disabled={isSendingMessage || !inputMessage.trim()}
                 className="px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
               >
-                <span>Enviar</span>
+                <span>{t('send')}</span>
                 <Send size={12} />
               </button>
             </div>

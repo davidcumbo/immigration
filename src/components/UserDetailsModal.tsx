@@ -1,8 +1,10 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { X } from 'lucide-react';
+import { useLanguage } from '../lib/LanguageContext';
 
 export default function UserDetailsModal({ userId, onClose }: { userId: string, onClose: () => void }) {
+  const { t } = useLanguage();
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <motion.div 
@@ -24,9 +26,9 @@ export default function UserDetailsModal({ userId, onClose }: { userId: string, 
         >
           <X size={20} />
         </button>
-        <h2 className="text-xl font-semibold text-foreground tracking-tighter">Member <span className="text-accent">Profile</span></h2>
+        <h2 className="text-xl font-semibold text-foreground tracking-tighter">{t('memberLabel')} <span className="text-accent">{t('profileLabel')}</span></h2>
         <div className="mt-6 space-y-4">
-          <p className="text-muted-foreground text-sm">Loading detailed data for member ID: <span className="text-foreground font-mono">{userId}</span></p>
+          <p className="text-muted-foreground text-sm">{t('loadingMemberData')} <span className="text-foreground font-mono">{userId}</span></p>
           <div className="h-40 bg-surface-2 rounded-xl animate-pulse" />
         </div>
       </motion.div>
