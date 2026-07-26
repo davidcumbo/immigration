@@ -539,10 +539,10 @@ REGRAS CRUCIAIS:
                       addToast('Simulação reiniciada com sucesso! Pode iniciar uma nova.', 'info');
                     }}
                     className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-accent-foreground hover:bg-accent rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
-                    title="Reiniciar a Simulação"
+                    title={t('restartSimulation')}
                   >
                     <RotateCcw size={14} />
-                    <span>Reiniciar a Simulação</span>
+                    <span>{t('restartSimulation')}</span>
                   </button>
                   <button 
                     onClick={() => {
@@ -580,7 +580,7 @@ REGRAS CRUCIAIS:
                     Simulação ao Vivo com Panfilo
                     <span className="px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/20 text-xs text-accent font-bold">BETA</span>
                   </h3>
-                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">Treine as suas respostas em tempo real</p>
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('trainAnswersRealTime')}</p>
                 </div>
               </div>
 
@@ -589,7 +589,7 @@ REGRAS CRUCIAIS:
                 <div className="flex flex-col gap-2.5 w-full sm:w-auto">
                   {/* Seletor de Modo (Debe estar ACIMA) */}
                   <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">Modo de Conversa:</span>
+                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">{t('conversationMode')}</span>
                     <div className="flex bg-background p-0.5 border border-border rounded-sm shrink-0">
                       <button
                         onClick={() => handleModeChange('interview')}
@@ -680,7 +680,7 @@ REGRAS CRUCIAIS:
                       addToast('Simulação reiniciada!', 'info');
                     }}
                     className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
-                    title="Reiniciar Simulação"
+                    title={t('restartSimulationShort')}
                   >
                     <RotateCcw size={14} />
                   </button>
@@ -754,7 +754,7 @@ REGRAS CRUCIAIS:
                   </div>
                   <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
-                    <span>Panfilo está respondendo...</span>
+                    <span>{t('panfiloIsResponding')}</span>
                   </div>
                 </div>
               )}

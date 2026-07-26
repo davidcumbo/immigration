@@ -451,7 +451,7 @@ export function Feed() {
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Rss size={16} className="text-accent animate-pulse" />
-                <h3 className="text-xs font-semibold text-foreground">Notícias de Última Hora</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('breakingNews')}</h3>
               </div>
               <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todas <ChevronRight size={10} />
@@ -465,7 +465,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarNews.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Nenhuma notícia disponível</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noNewsAvailable')}</p>
             ) : (
               <div className="space-y-4">
                 {sidebarNews.map((news) => (
@@ -566,7 +566,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarAccommodations.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem alojamentos disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noAccommodationsAvailable')}</p>
             ) : (
               <div className="space-y-3">
                 {sidebarAccommodations.map((acc) => (
@@ -605,7 +605,7 @@ export function Feed() {
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Globe size={16} className="text-accent" />
-                <h3 className="text-xs font-semibold text-foreground">Artigos do Blog</h3>
+                <h3 className="text-xs font-semibold text-foreground">{t('blogArticles')}</h3>
               </div>
               <Link to="/blog" className="text-sm font-semibold text-accent hover:underline flex items-center gap-0.5">
                 Ver Todos <ChevronRight size={10} />
@@ -619,7 +619,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarArticles.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem artigos disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noArticlesAvailable')}</p>
             ) : (
               <div className="space-y-3">
                 {sidebarArticles.map((article) => (
@@ -667,7 +667,7 @@ export function Feed() {
                 ))}
               </div>
             ) : sidebarSpecialists.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem especialistas disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noSpecialistsAvailable')}</p>
             ) : (
               <div className="space-y-3">
                 {sidebarSpecialists.map((spec) => (

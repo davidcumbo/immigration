@@ -967,7 +967,7 @@ export function ProfilePage() {
                   </div>
                   <div>
                     <p className="text-xl font-semibold text-accent tracking-tighter">45.2M</p>
-                    <p className="text-sm font-semibold text-muted-foreground">Cidadãos</p>
+                    <p className="text-sm font-semibold text-muted-foreground">{t('citizens')}</p>
                   </div>
                 </div>
 
@@ -1056,7 +1056,7 @@ export function ProfilePage() {
               <div className="p-2 space-y-1.5">
                 {!userBookings || userBookings.length === 0 ? (
                   <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-                    <p className="text-xs text-muted-foreground font-semibold">Nenhum serviço contratado</p>
+                    <p className="text-xs text-muted-foreground font-semibold">{t('noServiceHired')}</p>
                   </div>
                 ) : (
                   userBookings.slice(0, 5).map((booking: any) => (
@@ -1092,7 +1092,7 @@ export function ProfilePage() {
 
             {/* Intro/About Card */}
             <div className="bg-surface border border-border rounded-sm p-4 font-[Inter]">
-               <h3 className="text-sm font-semibold text-muted-foreground mb-4">Sobre o Cidadão</h3>
+               <h3 className="text-sm font-semibold text-muted-foreground mb-4">{t('aboutTheCitizen')}</h3>
                <div className="space-y-4">
                  <div className="flex items-center gap-3">
                    <div className="p-2 bg-surface-2 rounded-sm border border-border">
@@ -1230,7 +1230,7 @@ export function ProfilePage() {
                       </div>
 
                       <div className="bg-surface-2 rounded-sm border border-border p-4">
-                        <p className="text-sm font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
+                        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
                         <RichTextEditor 
                           content={newPostContent}
                           onChange={setNewPostContent}
@@ -1294,7 +1294,7 @@ export function ProfilePage() {
                     ) : (
                       <input 
                         type="text"
-                        placeholder="Link do YouTube..."
+                        placeholder={t('youtubeLinkPlaceholder')}
                         value={newPostVideoUrl}
                         onChange={(e) => setNewPostVideoUrl(e.target.value)}
                         className="flex-1 bg-surface border border-border rounded-sm px-4 py-2 text-sm focus:border-accent outline-none transition-all"

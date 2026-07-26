@@ -1099,7 +1099,7 @@ export function RelationshipsPage() {
                   <input 
                     type="text" 
                     value={myProfile.avatar}
-                    placeholder="Cole um link de imagem do Unsplash ou mantenha o do Google"
+                    placeholder={t('unsplashLinkPlaceholder')}
                     onChange={(e) => saveMyProfile({ ...myProfile, avatar: e.target.value })}
                     className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                   />

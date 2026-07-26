@@ -575,7 +575,7 @@ export function BlogPage() {
               <Sparkles size={16} className="text-accent" />
               Precisa de ajuda com seu processo?
             </h4>
-            <p className="text-xs text-muted-foreground max-w-md">Temos especialistas qualificados em nossa plataforma prontos para assessorar vistos, cidadanias e residência.</p>
+            <p className="text-xs text-muted-foreground max-w-md">{t('qualifiedSpecialistsReady')}</p>
           </div>
           <Link 
             id="link-blog-cta-specialists"
@@ -615,7 +615,7 @@ export function BlogPage() {
           <input 
             id="blog-search-input"
             type="text"
-            placeholder="Pesquisar guias, vistos ou países..."
+            placeholder={t('searchGuidesVisasCountries')}
             className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -682,7 +682,7 @@ export function BlogPage() {
             <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
               <h3 className="text-lg font-bold text-foreground">Nenhum artigo encontrado</h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">Não encontramos artigos correspondentes aos seus filtros de pesquisa atuais. Tente buscar outros termos.</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noArticlesMatchFilters')}</p>
             </div>
           ) : (
             <div className="space-y-10">
@@ -809,8 +809,8 @@ export function BlogPage() {
           {filteredNews.length === 0 ? (
             <div id="news-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-bold text-foreground">Nenhuma notícia encontrada</h3>
-              <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">Não encontramos notícias correspondentes às suas pesquisas atuais.</p>
+              <h3 className="text-lg font-bold text-foreground">{t('noNewsFound')}</h3>
+              <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noNewsMatchSearch')}</p>
             </div>
           ) : (
             <div className="space-y-10">

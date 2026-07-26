@@ -6,6 +6,7 @@ import { ZoomIn, ZoomOut, Maximize, MapPin, Calendar, Star, Info, ChevronRight, 
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { Avatar } from './Avatar';
+import { useLanguage } from '../lib/LanguageContext';
 
 interface TurismoJourneyMapProps {
   journey: TurismoJourney;
@@ -30,6 +31,7 @@ export function TurismoJourneyMap({
   onShare,
   onEdit,
 }: TurismoJourneyMapProps) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [zoom, setZoom] = useState(1);
   const [panX, setPanX] = useState(0);
@@ -615,7 +617,7 @@ export function TurismoJourneyMap({
       <div className="w-full px-4 py-2 bg-[#0e0e10] border-b border-surface flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-2">
           <Globe size={13} className="text-accent animate-pulse" />
-          <span className="text-xs text-muted-foreground font-semibold ml-1">Criado por:</span>
+          <span className="text-xs text-muted-foreground font-semibold ml-1">{t('createdByLabel')}</span>
           <button 
             onClick={() => navigate(`/profile/${journey.user_id}`)}
             className="flex items-center gap-1.5 hover:text-foreground transition-all cursor-pointer text-left bg-background hover:bg-surface border border-surface-2 px-2 py-0.5 rounded-sm"
@@ -1116,7 +1118,7 @@ export function TurismoJourneyMap({
                       style={{ fontSize: `${Math.max(7, Math.round(8 * timelineScale))}px` }}
                     >
                       <span>📖</span>
-                      <span>Ver Descrição</span>
+                      <span>{t('viewDescription2')}</span>
                     </button>
 
                     <button 
@@ -1140,7 +1142,7 @@ export function TurismoJourneyMap({
                       ) : (
                         <>
                           <span className="animate-pulse">▶</span>
-                          <span>Começar</span>
+                          <span>{t('startBtn')}</span>
                         </>
                       )}
                     </button>
@@ -1502,7 +1504,7 @@ export function TurismoJourneyMap({
                     }}
                     className="px-4 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent flex items-center gap-1.5"
                   >
-                    <span>Começar Jornada</span>
+                    <span>{t('startJourneyBtn')}</span>
                     <span>▶</span>
                   </button>
                 )}
@@ -1709,7 +1711,7 @@ export function TurismoJourneyMap({
                             {/* Main Description text */}
                             {parsed.text && (
                               <div className="space-y-1.5">
-                                <span className="text-sm font-semibold text-muted-foreground">Experiência / Relato</span>
+                                <span className="text-sm font-semibold text-muted-foreground">{t('experienceReport')}</span>
                                 <p className="text-xs text-zinc-300 leading-relaxed font-medium bg-background p-4 rounded-sm border border-surface whitespace-pre-wrap">
                                   {parsed.text}
                                 </p>
@@ -1722,7 +1724,7 @@ export function TurismoJourneyMap({
                       {/* Relations list */}
                       {selectedStep.connections && selectedStep.connections.length > 0 && (
                         <div className="space-y-2 pt-2 border-t border-surface">
-                          <span className="text-sm font-semibold text-muted-foreground">Próximas etapas conectadas</span>
+                          <span className="text-sm font-semibold text-muted-foreground">{t('nextConnectedSteps')}</span>
                           <div className="flex flex-wrap gap-2">
                             {selectedStep.connections.map(targetId => {
                               const target = initializedSteps.find(s => s.id === targetId);
@@ -1924,7 +1926,7 @@ export function TurismoJourneyMap({
                 </div>
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-zinc-500 block">
-                    Localização
+                    {t('locationField')}
                   </span>
                   <p className="text-xs font-bold text-foreground">
                     {selectedSubStepDetail.sub.location || 'Sem Localização'}

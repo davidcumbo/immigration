@@ -800,7 +800,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="Ex: Apartamento T2 Moderno no Centro de Lisboa"
+                  placeholder={t('accommodationTitlePlaceholder')}
                   className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all font-bold"
                 />
               </div>
@@ -811,7 +811,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   rows={4}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Descreva as características, localização e o que está incluído..."
+                  placeholder={t('describeFeaturesPlaceholder')}
                   className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 resize-none transition-all"
                 />
               </div>
@@ -937,7 +937,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   type="email"
                   value={formData.contact_email}
                   onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
-                  placeholder="seu@email.com"
+                  placeholder={t('yourEmailPlaceholder')}
                   className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all font-bold"
                 />
               </div>

@@ -662,7 +662,7 @@ export function MessagesPage() {
           </div>
           <div className="flex-1 hidden md:flex flex-col bg-background p-8 justify-center items-center">
             <Loader2 className="animate-spin text-accent mb-2" size={32} />
-            <span className="text-sm text-muted-foreground font-semibold opacity-85">Carregando painel de mensagens...</span>
+            <span className="text-sm text-muted-foreground font-semibold opacity-85">{t('loadingMessagesPanel')}</span>
           </div>
         </div>
       );
@@ -800,7 +800,7 @@ export function MessagesPage() {
                     )}>
                       {selectedConv.name}
                     </h2>
-                    <span className="text-xs font-semibold text-accent opacity-90 mt-0.5">Ativo de momento</span>
+                    <span className="text-xs font-semibold text-accent opacity-90 mt-0.5">{t('activeNow')}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -954,7 +954,7 @@ export function MessagesPage() {
                       <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
                         <div className="flex items-center gap-2">
                           <Calendar size={15} className="text-accent" />
-                          <h4 className="text-xs font-semibold text-foreground">Serviços Reservados</h4>
+                          <h4 className="text-xs font-semibold text-foreground">{t('bookedServices')}</h4>
                         </div>
                         <button 
                           onClick={() => setShowServices(false)} 
@@ -971,7 +971,7 @@ export function MessagesPage() {
                         ) : bookings.length === 0 ? (
                           <div className="text-center py-12">
                             <Calendar size={28} className="mx-auto mb-4 text-muted-foreground opacity-50" />
-                            <p className="text-sm text-muted-foreground font-semibold opacity-85">Nenhum serviço agendado entre vocês.</p>
+                            <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('noServiceScheduledBetween')}</p>
                           </div>
                         ) : (
                           bookings.map((booking) => (

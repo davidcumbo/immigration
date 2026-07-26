@@ -342,7 +342,7 @@ export function SpecialistSettingsPage() {
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                         className="w-full bg-surface border border-border rounded-sm p-4 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none resize-none h-40 placeholder-muted-foreground"
-                        placeholder="Descreva as suas competências e experiência..."
+                        placeholder={t('describeSkillsPlaceholder')}
                       />
                     </div>
                   </div>
@@ -368,7 +368,7 @@ export function SpecialistSettingsPage() {
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                           className="w-full bg-surface border border-border rounded-sm p-4 pl-12 text-sm font-semibold text-foreground focus:border-accent focus:ring-1 focus:ring-accent/50 focus:outline-none placeholder-muted-foreground"
-                          placeholder="email@exemplo.com"
+                          placeholder={t('emailExamplePlaceholder')}
                         />
                       </div>
                     </div>

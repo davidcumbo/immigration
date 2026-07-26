@@ -658,7 +658,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">{t('adminDashboard') || 'Painel Admin'}</h3>
-                  <p className="text-xs font-semibold text-slate-500">Painel de Gestão</p>
+                  <p className="text-xs font-semibold text-slate-500">{t('managementPanel')}</p>
                 </div>
               </div>
             </div>
@@ -709,7 +709,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 className="flex items-center gap-3 px-3 py-2 text-foreground hover:bg-surface-2 rounded-lg transition-all"
               >
                 <Home size={18} className="text-muted-foreground" />
-                <span className="text-sm font-bold">Voltar ao Início</span>
+                <span className="text-sm font-bold">{t('backToHome')}</span>
               </Link>
             </div>
           </div>
@@ -1249,7 +1249,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             <div className="space-y-2 pt-2 border-t border-border">
                               <div className="flex items-start gap-2.5 text-xs text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
                                 <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                                <span>O especialista está indisponível. <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">Ver outros especialistas</Link></span>
+                                <span>{t('specialistUnavailableMsg')} <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">Ver outros especialistas</Link></span>
                               </div>
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
@@ -1340,7 +1340,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <div className="bg-surface-2/30 border border-border rounded-sm p-6 relative overflow-hidden">
                   <div className="flex items-center gap-3 mb-4">
                     <div className="w-1 h-3.5 bg-accent rounded-sm" />
-                    <h4 className="text-sm font-semibold text-muted-foreground">Serviço Agendado</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('serviceScheduled')}</h4>
                   </div>
                   <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
                     <p className="text-md font-semibold text-foreground">{selectedBookingForDetail.service?.title}</p>
@@ -1406,7 +1406,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
                     <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <p className="text-sm font-semibold text-accent">Informação Importante</p>
+                      <p className="text-sm font-semibold text-accent">{t('importantInformation')}</p>
                       <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
                         O especialista não pôde confirmar este agendamento para o horário solicitado. Por favor, tente escolher outro especialista ou entre em contato direto se houver de dúvidas.
                       </p>
@@ -1489,7 +1489,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     type="email"
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
-                    placeholder="email@exemplo.com"
+                    placeholder={t('emailExamplePlaceholder')}
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 transition-all font-semibold"
                   />
                 </div>

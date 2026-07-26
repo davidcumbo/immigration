@@ -17,7 +17,7 @@ import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
 export function AccessibilityPage() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<string>('compromisso');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -110,7 +110,7 @@ export function AccessibilityPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground font-medium">
               <div><strong className="text-foreground">Tab:</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
               <div><strong className="text-foreground">Shift + Tab:</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
-              <div><strong className="text-foreground">Enter / Espaço:</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
+              <div><strong className="text-foreground">{t('enterSpaceKeys')}</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
               <div><strong className="text-foreground">Esc:</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
             </div>
           </div>

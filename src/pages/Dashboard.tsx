@@ -742,7 +742,7 @@ export function Dashboard() {
                       {(!services || services.length === 0) && (
                         <div className="col-span-full py-20 text-center text-muted-foreground">
                           <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                          <p className="text-sm font-semibold opacity-80">Nenhum serviço disponível</p>
+                          <p className="text-sm font-semibold opacity-80">{t('noServiceAvailable')}</p>
                         </div>
                       )}
                     </div>
@@ -782,7 +782,7 @@ export function Dashboard() {
                       {interactiveMenu && (
                         <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10 w-fit px-6 mx-auto md:mx-0">
                            <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
-                           <span className="text-xs font-semibold text-accent">Cardápio Estratégico Ativo</span>
+                           <span className="text-xs font-semibold text-accent">{t('strategicMenuActive')}</span>
                         </div>
                       )}
                     </div>
@@ -979,7 +979,7 @@ export function Dashboard() {
                     value={newService.name}
                     onChange={e => setNewService({ ...newService, name: e.target.value })}
                     className="w-full bg-surface border border-border rounded-sm px-4 py-4 text-sm text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all placeholder-muted-foreground"
-                    placeholder="Ex: Consultoria de Visto D7"
+                    placeholder={t('serviceNameExamplePlaceholder')}
                   />
                 </div>
                 <div className="space-y-2">
@@ -988,7 +988,7 @@ export function Dashboard() {
                     value={newService.description}
                     onChange={e => setNewService({ ...newService, description: e.target.value })}
                     className="w-full bg-surface border border-border rounded-sm px-4 py-4 text-sm text-foreground font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all h-32 resize-none placeholder-muted-foreground"
-                    placeholder="Descreva o que está incluído no serviço..."
+                    placeholder={t('describeServiceIncludesPlaceholder')}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">

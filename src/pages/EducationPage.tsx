@@ -147,8 +147,8 @@ export function EducationPage() {
               className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
-              <option value="€">€ (Económico)</option>
-              <option value="€€">€€ (Médio)</option>
+              <option value="€">{t('costEconomic')}</option>
+              <option value="€€">{t('costMedium')}</option>
               <option value="€€€">€€€ (Premium)</option>
             </select>
           </div>

@@ -1439,7 +1439,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <Zap size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{profile.services?.length || 0}</div>
-              <div className="text-xs text-muted-foreground font-semibold">Serviços Ativos</div>
+              <div className="text-xs text-muted-foreground font-semibold">{t('activeServices')}</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
               <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
@@ -1453,14 +1453,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <Star size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{averageRating}</div>
-              <div className="text-xs text-muted-foreground font-semibold">Média Viral</div>
+              <div className="text-xs text-muted-foreground font-semibold">{t('viralAverage')}</div>
             </div>
             <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all bg-accent/5">
               <div className="p-3 bg-accent/20 text-accent rounded-sm border border-accent/30 w-fit mb-6 group-hover:scale-105 transition-transform">
                 <Check size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1">{profile.isVerified ? 'VIVO' : 'Pendente'}</div>
-              <div className="text-xs text-muted-foreground font-semibold">Status Verificação</div>
+              <div className="text-xs text-muted-foreground font-semibold">{t('verificationStatusShort')}</div>
             </div>
           </div>
 
@@ -1579,7 +1579,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <Zap size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground">Gerenciar Serviços</h3>
+                      <h3 className="text-sm font-semibold text-foreground">{t('manageServicesBtn')}</h3>
                       <p className="text-xs text-muted-foreground font-semibold">Adicione ou edite suas ofertas</p>
                     </div>
                   </div>
@@ -1611,7 +1611,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {(!profile.services || profile.services.length === 0) && (
                     <div className="col-span-full py-20 text-center text-muted-foreground">
                       <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                      <p className="text-sm font-semibold opacity-80">Nenhum serviço disponível</p>
+                      <p className="text-sm font-semibold opacity-80">{t('noServiceAvailable')}</p>
                     </div>
                   )}
                 </div>
@@ -1628,8 +1628,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <FileText size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground">Cardápio Interativo</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">Ferramenta Estratégica</p>
+                      <h3 className="text-sm font-semibold text-foreground">{t('interactiveMenuLabel')}</h3>
+                      <p className="text-xs text-muted-foreground font-semibold">{t('strategicTool')}</p>
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
@@ -1644,7 +1644,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {interactiveMenu && (
                     <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
                        <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
-                       <span className="text-xs font-semibold text-accent">Cardápio Estratégico Ativo</span>
+                       <span className="text-xs font-semibold text-accent">{t('strategicMenuActive')}</span>
                     </div>
                   )}
                 </div>
@@ -1659,7 +1659,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <ImageIcon size={24} />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground">Presença Social</h3>
+                      <h3 className="text-sm font-semibold text-foreground">{t('socialPresence')}</h3>
                       <p className="text-xs text-muted-foreground font-semibold">Autoridade Digital</p>
                     </div>
                   </div>
@@ -1925,7 +1925,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           </div>
 
                           <div className="bg-surface rounded-sm border border-border p-4">
-                            <p className="text-sm font-semibold text-muted-foreground mb-2">Descrição (Opcional)</p>
+                            <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
                             <RichTextEditor 
                               content={newPostContent}
                               onChange={setNewPostContent}
@@ -1985,7 +1985,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         ) : (
                           <input 
                             type="text"
-                            placeholder="Link do YouTube..."
+                            placeholder={t('youtubeLinkPlaceholder')}
                             value={newVideoUrl}
                             onChange={(e) => setNewVideoUrl(e.target.value)}
                             className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus:border-white/20"
@@ -2413,7 +2413,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : suggestedSpecialists.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Sem sugestões disponíveis</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noSuggestionsAvailable')}</p>
             ) : (
               <div className="space-y-4">
                 {suggestedSpecialists.map((spec) => (
@@ -2448,7 +2448,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           <div className="bg-surface border border-border rounded-sm p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4 border-b border-border pb-3">
               <Briefcase size={16} className="text-accent" />
-              <h3 className="text-xs font-semibold text-foreground">Serviços Sugeridos</h3>
+              <h3 className="text-xs font-semibold text-foreground">{t('suggestedServices')}</h3>
             </div>
             
             {loadingSuggestions ? (
@@ -2461,7 +2461,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 ))}
               </div>
             ) : suggestedServices.length === 0 ? (
-              <p className="text-sm text-muted-foreground font-semibold">Nenhum serviço sugerido</p>
+              <p className="text-sm text-muted-foreground font-semibold">{t('noSuggestedService')}</p>
             ) : (
               <div className="space-y-3">
                 {suggestedServices.slice(0, 3).map((service, idx) => (

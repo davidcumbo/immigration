@@ -385,7 +385,7 @@ export function TurismoJourneyEditor({
                   type="text"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  placeholder="Ex: Como consegui emigrar para Portugal"
+                  placeholder={t('journeyTitleExample')}
                   className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-600 outline-none focus:border-accent/40 font-bold tracking-tight"
                 />
               </div>
@@ -399,7 +399,7 @@ export function TurismoJourneyEditor({
                   type="text"
                   value={objective}
                   onChange={e => setObjective(e.target.value)}
-                  placeholder="Ex: Conseguir chegar e começar uma nova vida em Portugal"
+                  placeholder={t('journeyGoalExample')}
                   className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-600 outline-none focus:border-accent/40 font-bold tracking-tight"
                 />
               </div>
@@ -412,7 +412,7 @@ export function TurismoJourneyEditor({
                 <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  placeholder="Conte resumidamente como foi essa experiência no geral..."
+                  placeholder={t('summariseExperiencePlaceholder')}
                   rows={3}
                   className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-600 outline-none focus:border-accent/40 font-medium resize-none"
                 />
@@ -523,7 +523,7 @@ export function TurismoJourneyEditor({
             {stepsLimitReached && (
               <div className="p-3 bg-red-950/20 border border-red-900/40 rounded-sm text-accent text-xs font-semibold flex items-center gap-2">
                 <AlertCircle size={14} />
-                <span>Limite máximo de 30 etapas atingido.</span>
+                <span>{t('maxThirtyStepsReached')}</span>
               </div>
             )}
 
@@ -577,7 +577,7 @@ export function TurismoJourneyEditor({
                             onClick={() => moveStep(idx, 'up')}
                             disabled={idx === 0}
                             className="p-1 text-zinc-500 hover:text-foreground disabled:opacity-20 rounded-sm"
-                            title="Mover para cima"
+                            title={t('moveUp')}
                           >
                             <ArrowUp size={12} />
                           </button>
@@ -586,7 +586,7 @@ export function TurismoJourneyEditor({
                             onClick={() => moveStep(idx, 'down')}
                             disabled={idx === steps.length - 1}
                             className="p-1 text-zinc-500 hover:text-foreground disabled:opacity-20 rounded-sm"
-                            title="Mover para baixo"
+                            title={t('moveDown')}
                           >
                             <ArrowDown size={12} />
                           </button>
@@ -675,7 +675,7 @@ export function TurismoJourneyEditor({
                               
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="space-y-0.5">
-                                  <label className="text-xs font-semibold text-zinc-400">Título *</label>
+                                  <label className="text-xs font-semibold text-zinc-400">{t('titleRequired')}</label>
                                   <input
                                     type="text"
                                     placeholder="Ex: Reservar passagens internas"
@@ -709,7 +709,7 @@ export function TurismoJourneyEditor({
                               </div>
 
                               <div className="space-y-0.5">
-                                <label className="text-xs font-semibold text-zinc-400">Descrição adicional</label>
+                                <label className="text-xs font-semibold text-zinc-400">{t('additionalDescription')}</label>
                                 <input
                                   type="text"
                                   placeholder="Detalhes adicionais, links ou notas..."
@@ -809,7 +809,7 @@ export function TurismoJourneyEditor({
                 <textarea
                   value={stepDesc}
                   onChange={e => setStepDesc(e.target.value)}
-                  placeholder="Descreva em detalhes o que aconteceu ou o que é preciso fazer nesta etapa..."
+                  placeholder={t('describeStepDetailPlaceholder')}
                   rows={3}
                   className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-700 outline-none focus:border-accent/40 font-medium resize-none"
                 />
@@ -825,7 +825,7 @@ export function TurismoJourneyEditor({
                     type="text"
                     value={stepDate}
                     onChange={e => setStepDate(e.target.value)}
-                    placeholder="Ex: Março de 2025"
+                    placeholder={t('monthYearExample')}
                     className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground placeholder-zinc-700 outline-none focus:border-accent/40 font-bold"
                   />
                 </div>

@@ -506,8 +506,8 @@ export function QuizzesPage() {
             <span className="font-bold text-lg tracking-tighter">The Student</span>
           </div>
           <div className="text-right">
-            <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-xs">{t('studentCopyright')}</p>
+            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
           </div>
         </div>
       </div>
@@ -526,7 +526,7 @@ export function QuizzesPage() {
               <Trophy size={48} className="text-foreground" />
             </div>
             <h1 className="text-4xl font-bold mb-4">Quiz Completo!</h1>
-            <p className="text-muted-foreground mb-12">Parabéns por testar os seus conhecimentos</p>
+            <p className="text-muted-foreground mb-12">{t('congratsTestingKnowledge')}</p>
 
             <div className="bg-black/40 rounded-2xl p-10 border border-white/5 mb-12 max-w-md mx-auto">
               <div className="text-7xl font-semibold mb-4 text-foreground">
@@ -558,8 +558,8 @@ export function QuizzesPage() {
 
           {/* Review Section */}
           <div className="bg-black border border-white/5 rounded-xl overflow-hidden p-8 md:p-12">
-            <h2 className="text-2xl font-bold mb-2">Revisão de Respostas</h2>
-            <p className="text-muted-foreground text-sm mb-10">Veja as respostas corretas e explicações</p>
+            <h2 className="text-2xl font-bold mb-2">{t('answerReview')}</h2>
+            <p className="text-muted-foreground text-sm mb-10">{t('seeCorrectAnswers')}</p>
 
             <div className="space-y-6">
               {activeQuiz.questions.map((q, idx) => {
@@ -608,8 +608,8 @@ export function QuizzesPage() {
             <span className="font-bold text-lg tracking-tighter">The Student</span>
           </div>
           <div className="text-right">
-            <p className="text-xs">© 2026 The Student. Todos os direitos reservados.</p>
-            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> para educação em Angola</p>
+            <p className="text-xs">{t('studentCopyright')}</p>
+            <p className="text-sm mt-1">Uma iniciativa <span className="text-foreground font-bold">The Cedav</span> {t('forEducationInAngola')}</p>
           </div>
         </div>
       </div>
@@ -643,7 +643,7 @@ export function QuizzesPage() {
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
           <input 
             type="text" 
-            placeholder="Procurar quizzes por título ou descrição..."
+            placeholder={t('searchQuizzesPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"

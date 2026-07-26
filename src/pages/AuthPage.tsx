@@ -433,7 +433,7 @@ export function AuthPage() {
                         type="email" 
                         required
                         className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
-                        placeholder="exemplo@email.com"
+                        placeholder={t('authEmailPlaceholder')}
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       />

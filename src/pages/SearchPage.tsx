@@ -872,7 +872,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div className="space-y-6">
               <div className="p-6 bg-accent/5 border border-accent/10 rounded-2xl">
-                <h3 className="text-sm font-semibold text-accent mb-4">Benefícios</h3>
+                <h3 className="text-sm font-semibold text-accent mb-4">{t('benefits')}</h3>
                 <ul className="space-y-2">
                   <li className="flex items-center gap-2 text-sm text-slate-300">
                     <CheckCircle2 size={16} className="text-accent" /> Cobertura total de propinas

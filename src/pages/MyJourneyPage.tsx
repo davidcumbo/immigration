@@ -1756,7 +1756,7 @@ export function MyJourneyPage() {
                   {/* Profile Completion Bar */}
                   <div className="mb-8 space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
                     <div className="flex justify-between items-end">
-                      <span className="text-xs font-semibold text-muted-foreground">Prontidão do Perfil para IA</span>
+                      <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
                     <div className="h-1.5 bg-surface rounded-sm overflow-hidden border border-border/30">
@@ -1818,7 +1818,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">Situação Atual</label>
+                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('currentSituation')}</label>
                               <div className="relative">
                                 <select 
                                   className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none font-semibold"
@@ -1827,10 +1827,10 @@ export function MyJourneyPage() {
                                 >
                                   <option value="">Selecione...</option>
                                   <option value="Planejamento">Planejamento</option>
-                                  <option value="Documentação">Documentação</option>
+                                  <option value="Documentação">{t('documentationStatus')}</option>
                                   <option value="Visto Aplicado">Visto Aplicado</option>
                                   <option value="Aprovado">Aprovado</option>
-                                  <option value="Em Viagem">Em Viagem</option>
+                                  <option value="Em Viagem">{t('travelling')}</option>
                                 </select>
                                 <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
                               </div>
@@ -1863,7 +1863,7 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Data de Nascimento</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('dateOfBirth')}</label>
                                 <input 
                                   type="date" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1922,7 +1922,7 @@ export function MyJourneyPage() {
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">País Atual</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentCountry')}</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1959,7 +1959,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_been_in_destination_country || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
                               />
-                              <label htmlFor="has_been_in_destination_country" className="text-sm font-bold text-slate-400">Já esteve no país de destino?</label>
+                              <label htmlFor="has_been_in_destination_country" className="text-sm font-bold text-slate-400">{t('beenToDestination')}</label>
                             </div>
                           </div>
                         )}
@@ -1972,14 +1972,14 @@ export function MyJourneyPage() {
                           className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
                         >
                           <span className="text-sm font-bold flex items-center gap-2">
-                            <GraduationCap size={14} /> Educação
+                            <GraduationCap size={14} /> {t('educationField')}
                           </span>
                           {expandedSections.includes('education') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                         </button>
                         {expandedSections.includes('education') && (
                           <div className="p-4 space-y-4 bg-surface-2">
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nível de Escolaridade</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('educationLevelLabel2')}</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.education_level || ''}
@@ -1990,7 +1990,7 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Área de Estudo</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('fieldOfStudy')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -1999,7 +1999,7 @@ export function MyJourneyPage() {
                               />
                             </div>
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Nome da Instituição</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('institutionName')}</label>
                               <input 
                                 type="text" 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -2035,7 +2035,7 @@ export function MyJourneyPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Anos de Exp.</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('yearsExpShort')}</label>
                                 <input 
                                   type="number" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -2044,7 +2044,7 @@ export function MyJourneyPage() {
                                 />
                               </div>
                               <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">Área Profissional</label>
+                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('professionalField')}</label>
                                 <input 
                                   type="text" 
                                   className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
@@ -2061,7 +2061,7 @@ export function MyJourneyPage() {
                                 checked={editProfileData.has_job_offer_in_destination || false}
                                 onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
                               />
-                              <label htmlFor="has_job_offer_in_destination" className="text-sm font-bold text-slate-400">Tem oferta de emprego no destino?</label>
+                              <label htmlFor="has_job_offer_in_destination" className="text-sm font-bold text-slate-400">{t('hasJobOfferDestination')}</label>
                             </div>
                           </div>
                         )}
@@ -2092,7 +2092,7 @@ export function MyJourneyPage() {
                               </select>
                             </div>
                             <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">Poupança Disponível</label>
+                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('availableSavings')}</label>
                               <select 
                                 className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
                                 value={editProfileData.savings_range || ''}
@@ -2164,7 +2164,7 @@ export function MyJourneyPage() {
                       {/* AI Risk Assessment - Elegant Dark */}
                       <div className="p-5 bg-background border border-border rounded-sm mb-6 shadow-xl shadow-black/20">
                         <div className="flex items-center justify-between mb-3">
-                          <span className="text-xs font-semibold text-muted-foreground">Avaliação de Risco IA</span>
+                          <span className="text-xs font-semibold text-muted-foreground">{t('aiRiskAssessment')}</span>
                           <div className={cn(
                             "px-3 py-1 rounded-sm text-xs font-semibold flex items-center gap-2 border",
                             profile?.risk_level === 'low' ? "bg-accent/10 text-accent border-accent/20" :
@@ -2199,7 +2199,7 @@ export function MyJourneyPage() {
                           <span className="text-xs font-semibold text-foreground">{profile?.visa_type || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">Situação Atual</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('currentSituation')}</span>
                           <span className={cn(
                             "text-xs font-semibold px-2 py-1 rounded bg-background border border-border shadow-sm text-accent"
                           )}>
@@ -2211,7 +2211,7 @@ export function MyJourneyPage() {
                           <span className="text-xs font-semibold text-foreground">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
                         </div>
                         <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">Educação</span>
+                          <span className="text-xs text-muted-foreground font-semibold">{t('educationField')}</span>
                           <span className="text-xs font-semibold text-foreground">{profile?.education_level || '---'}</span>
                         </div>
                       </div>
@@ -2377,7 +2377,7 @@ export function MyJourneyPage() {
                   </div>
                   <div>
                     <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                    <p className="text-xs text-muted-foreground font-semibold mt-1">Análise Profunda da Jornada</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-1">{t('deepJourneyAnalysis')}</p>
                   </div>
                 </div>
 
@@ -2395,7 +2395,7 @@ export function MyJourneyPage() {
                     <p className="text-xs text-muted-foreground font-semibold">IA Assistente Ativa</p>
                   </div>
                   <div className="w-1 h-1 rounded-full bg-border" />
-                  <p className="text-xs text-muted-foreground font-semibold">Processamento em Tempo Real</p>
+                  <p className="text-xs text-muted-foreground font-semibold">{t('realTimeProcessing')}</p>
                 </div>
               </div>
             </div>
@@ -2448,25 +2448,25 @@ export function MyJourneyPage() {
                       <FilePlus className="text-accent" size={22} />
                     </div>
                     <div>
-                      <h2 className="text-xs font-semibold text-foreground">Gerador de Documentos</h2>
-                      <p className="text-xs text-muted-foreground font-semibold mt-1">Crie documentos oficiais com auxílio do Panfilo.ai</p>
+                      <h2 className="text-xs font-semibold text-foreground">{t('documentGenerator')}</h2>
+                      <p className="text-xs text-muted-foreground font-semibold mt-1">{t('documentGeneratorDesc')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-6">
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Nome do Documento</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('documentName')}</label>
                         <input 
                           type="text" 
-                          placeholder="Ex: Carta de Motivação, CV, Requerimento..."
+                          placeholder={t('documentNamePlaceholder')}
                           className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocName}
                           onChange={(e) => setGenDocName(e.target.value)}
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">País do Documento</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('documentCountry')}</label>
                         <input 
                           type="text" 
                           placeholder="Ex: Portugal, Angola, Brasil..."
@@ -2476,10 +2476,10 @@ export function MyJourneyPage() {
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Área / Contexto</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('areaContext')}</label>
                         <input 
                           type="text" 
-                          placeholder="Ex: Migração, Restaurante, VFS, Acadêmico..."
+                          placeholder={t('areaContextPlaceholder')}
                           className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                           value={genDocArea}
                           onChange={(e) => setGenDocArea(e.target.value)}
@@ -2488,9 +2488,9 @@ export function MyJourneyPage() {
                     </div>
                     <div className="space-y-6">
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">Informações Adicionais</label>
+                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('additionalInformation')}</label>
                         <textarea 
-                          placeholder="Nome completo, contatos, email, experiências específicas ou qualquer detalhe que deva constar no documento..."
+                          placeholder={t('additionalInfoPlaceholder')}
                           className="w-full bg-background border border-border rounded-sm p-4 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 focus:ring-0 transition-all min-h-[220px] resize-none font-semibold"
                           value={genDocAdditionalInfo}
                           onChange={(e) => setGenDocAdditionalInfo(e.target.value)}
@@ -2526,7 +2526,7 @@ export function MyJourneyPage() {
                       className="mt-12 space-y-6 bg-background/40 rounded-sm p-1 border border-border"
                     >
                       <div className="flex items-center justify-between p-4 border-b border-border">
-                        <h3 className="text-xs font-semibold text-accent">Documento Gerado com IA</h3>
+                        <h3 className="text-xs font-semibold text-accent">{t('documentGeneratedWithAI')}</h3>
                         <div className="flex gap-2">
                           <button 
                             onClick={handleCopyToClipboard}
@@ -3213,11 +3213,11 @@ export function MyJourneyPage() {
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold h-24 resize-none"
                     value={newDocDesc}
                     onChange={(e) => setNewDocDesc(e.target.value)}
-                    placeholder="Pequena descrição do documento..."
+                    placeholder={t('shortDocDescPlaceholder')}
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">Upload de Imagem</label>
+                  <label className="text-sm font-semibold text-muted-foreground mb-1.5 block">{t('imageUpload')}</label>
                   <div className="relative">
                     <input 
                       type="file" 
@@ -3269,7 +3269,7 @@ export function MyJourneyPage() {
               <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
                   <h3 className="text-xs font-semibold text-foreground mb-1">{viewingDocument.title}</h3>
-                  <p className="text-xs text-muted-foreground font-semibold">Visualização Protegida</p>
+                  <p className="text-xs text-muted-foreground font-semibold">{t('protectedPreview')}</p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <a 
@@ -3313,9 +3313,9 @@ export function MyJourneyPage() {
                           const errorMsg = document.createElement('div');
                           errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm shadow-xl';
                           errorMsg.innerHTML = `
-                            <p class="text-accent font-semibold text-sm mb-2">Sessão Expirada ou Erro de Rede</p>
-                            <p class="text-xs text-muted-foreground mb-4 font-semibold leading-relaxed">Não foi possível carregar o arquivo. Verifique sua conexão ou as permissões do servidor.</p>
-                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">Tentar abrir em nova aba</a>
+                            <p class="text-accent font-semibold text-sm mb-2">{t('sessionExpiredNetworkError')}</p>
+                            <p class="text-xs text-muted-foreground mb-4 font-semibold leading-relaxed">{t('couldNotLoadFile')}</p>
+                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">{t('tryOpenNewTab')}</a>
                           `;
                           parent.appendChild(errorMsg);
                         }
@@ -3332,7 +3332,7 @@ export function MyJourneyPage() {
                       <Sparkles size={14} />
                     </div>
                     <div>
-                      <h4 className="text-sm font-semibold text-accent mb-1.5">Análise do Panfilo.ai</h4>
+                      <h4 className="text-sm font-semibold text-accent mb-1.5">{t('panfiloAnalysis')}</h4>
                       <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">
                         {viewingDocument.ai_feedback}
                       </p>
@@ -3417,7 +3417,7 @@ export function MyJourneyPage() {
                     className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
                     value={financialDescription}
                     onChange={(e) => setFinancialDescription(e.target.value)}
-                    placeholder="Ex: Salário, Aluguel, Visto..."
+                    placeholder={t('expenseNamePlaceholder')}
                   />
                 </div>
                 <div>
@@ -3445,11 +3445,11 @@ export function MyJourneyPage() {
                       onChange={(e) => setFinancialCategory(e.target.value)}
                     >
                       <option value="general">Geral</option>
-                      <option value="housing">Acomodação / Aluguel</option>
+                      <option value="housing">{t('categoryAccommodationRent')}</option>
                       <option value="transport">Transporte</option>
-                      <option value="food">Alimentação</option>
-                      <option value="visa">Taxas de Visto / Documentos</option>
-                      <option value="education">Educação / Cursos</option>
+                      <option value="food">{t('categoryFood')}</option>
+                      <option value="visa">{t('categoryVisaFees')}</option>
+                      <option value="education">{t('categoryEducationCourses')}</option>
                       <option value="leisure">Lazer / Viagem</option>
                       <option value="other">Outros</option>
                     </select>

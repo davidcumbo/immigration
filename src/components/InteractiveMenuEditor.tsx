@@ -606,7 +606,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   <div className="flex gap-2">
                                      <input 
                                        className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
-                                       placeholder="Ex: Consultoria inicial de 45 min..."
+                                       placeholder={t('initialConsultPlaceholder')}
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter' && e.target.value) {
                                            handleServiceChange(service.id, 'includes', [...service.includes, e.target.value]);

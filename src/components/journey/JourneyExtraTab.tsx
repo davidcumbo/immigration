@@ -120,7 +120,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
         <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
           <textarea 
             className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[240px] outline-none text-foreground resize-none pb-12 font-semibold"
-            placeholder="Suas anotações pessoais estratégicas..."
+            placeholder={t('personalNotesPlaceholder')}
             value={notes}
             onChange={(e) => handleUpdateNotes(e.target.value)}
           />

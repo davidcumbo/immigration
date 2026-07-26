@@ -505,7 +505,7 @@ export function RegisterBusinessPage() {
                         value={formData.address}
                         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                         className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
-                        placeholder="Rua das Camelias, 123..."
+                        placeholder={t('streetAddressPlaceholder')}
                       />
                     </div>
 
@@ -517,7 +517,7 @@ export function RegisterBusinessPage() {
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                           className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
-                          placeholder="contato@negocio.com"
+                          placeholder={t('businessEmailPlaceholder')}
                         />
                       </div>
                       <div>

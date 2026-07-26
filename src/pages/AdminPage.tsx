@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
+import { AdminUserDetail } from '../components/AdminUserDetail';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -582,6 +583,9 @@ export function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [selectedProfile, setSelectedProfile] = useState<any>(null);
   const [selectedUser, setSelectedUser] = useState<any>(null);
+  // Id of the user whose full profile is open in the users tab (null = show the list).
+  const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const [usersVersion, setUsersVersion] = useState(0);
   const [adminMessage, setAdminMessage] = useState('');
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -630,6 +634,11 @@ export function AdminPage() {
     }
   }, [activeTab, isAdmin]);
 
+  // Leaving the users tab closes any open user profile.
+  useEffect(() => {
+    setDetailUserId(null);
+  }, [activeTab]);
+
   useEffect(() => {
     if (selectedUser) {
       fetchMessages(selectedUser.id);
@@ -673,7 +682,7 @@ export function AdminPage() {
         <div className="text-center">
           <Shield size={64} className="text-accent mx-auto mb-6" />
           <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
-          <p className="text-slate-400">You do not have permission to view this page.</p>
+          <p className="text-slate-400">{t('noPermissionViewPage')}</p>
         </div>
       </div>
     );
@@ -793,6 +802,7 @@ export function AdminPage() {
           .order('created_at', { ascending: false });
         if (error) throw error;
         setUsers(data || []);
+        setUsersVersion((v) => v + 1);
       } else if (activeTab === 'businesses') {
         const { data, error } = await supabase
           .from('business_profiles')
@@ -1448,7 +1458,7 @@ export function AdminPage() {
                 {/* Posts Chart */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Atividade de Posts</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('postActivity')}</h4>
                     <FileText size={16} className="text-accent" />
                   </div>
                   <div className="h-[300px]">
@@ -1498,7 +1508,7 @@ export function AdminPage() {
                 {/* Reservations Chart */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Demanda de Reservas</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('bookingDemand')}</h4>
                     <Clock size={16} className="text-accent" />
                   </div>
                   <div className="h-[300px]">
@@ -1522,7 +1532,7 @@ export function AdminPage() {
                 {/* Community Groups Insight */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Engajamento por Comunidade</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('engagementByCommunity')}</h4>
                     <Users size={16} className="text-accent" />
                   </div>
                   <div className="h-[300px]">
@@ -1544,7 +1554,7 @@ export function AdminPage() {
                 {/* Top active profiles */}
                 <div className="bg-background p-6 rounded-sm border border-border shadow-sm h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">Perfis Mais Ativos</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground">{t('mostActiveProfiles')}</h4>
                     <UserCheck size={16} className="text-accent" />
                   </div>
                   <div className="flex-1 space-y-4 overflow-y-auto pr-2">
@@ -1574,7 +1584,7 @@ export function AdminPage() {
                     <ImageIcon size={32} className="text-blue-500 mx-auto mb-4" />
                     <p className="text-sm font-semibold text-slate-500 mb-1">{t('tourismIncidence')}</p>
                     <p className="text-3xl font-semibold text-foreground">{analyticsData.tourismIncidence}</p>
-                    <p className="text-xs font-medium text-slate-500 mt-2">Posts com foco em turismo e fotos</p>
+                    <p className="text-xs font-medium text-slate-500 mt-2">{t('tourismFocusedPosts')}</p>
                   </div>
                   <div className="flex flex-1 flex-col justify-center p-6 bg-accent/5 rounded-sm border border-accent/10 text-center">
                     <ShieldCheck size={32} className="text-accent mx-auto mb-4" />
@@ -1611,7 +1621,7 @@ export function AdminPage() {
                 {/* Pie Chart: Status Distribution */}
                 <div className="bg-background p-8 rounded-sm border border-border shadow-sm h-[350px] flex flex-col">
                   <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-foreground">Status de Business</h4>
+                    <h4 className="text-sm font-semibold text-foreground">{t('businessStatus')}</h4>
                   </div>
                   <div className="h-[300px] flex items-center justify-center">
                     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -1691,7 +1701,21 @@ export function AdminPage() {
             </div>
           )}
 
-          {activeTab === 'users' && (
+          {activeTab === 'users' && detailUserId && (
+            <AdminUserDetail
+              key={detailUserId}
+              userId={detailUserId}
+              refreshKey={usersVersion}
+              onBack={() => setDetailUserId(null)}
+              onMessage={(user) => { setSelectedUser(user); setAdminMessage(''); }}
+              onAction={(userId, action) => {
+                if (action === 'delete') setDetailUserId(null);
+                handleUserAction(userId, action);
+              }}
+            />
+          )}
+
+          {activeTab === 'users' && !detailUserId && (
             <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
               <div className="p-8 border-b border-border">
                 <h3 className="text-sm font-semibold text-foreground">{t('userManagement')}</h3>
@@ -1708,7 +1732,11 @@ export function AdminPage() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {users.map((user) => (
-                      <tr key={user.id} className="hover:bg-white/[0.01] transition-colors group">
+                      <tr
+                        key={user.id}
+                        onClick={() => setDetailUserId(user.id)}
+                        className="hover:bg-white/[0.01] transition-colors group cursor-pointer"
+                      >
                         <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
                         <td className="px-8 py-6 text-xs text-foreground/80">{user.email}</td>
                         <td className="px-8 py-6">
@@ -1721,7 +1749,8 @@ export function AdminPage() {
                               </span>
                         </td>
                         <td className="px-8 py-6 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => setDetailUserId(user.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('viewUserDetails')}><Eye size={16} /></button>
                             <button onClick={() => { setSelectedUser(user); setAdminMessage(''); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('sendMessage')}><MessageSquare size={16} /></button>
                             {user.status === 'active' ? (
                               <button onClick={() => handleUserAction(user.id, 'deactivate')} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
@@ -2212,7 +2241,7 @@ export function AdminPage() {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 relative z-10">
                   <div>
                     <h3 className="text-2xl font-semibold mb-2 text-foreground">Alojamentos Pendentes</h3>
-                    <p className="text-muted-foreground text-sm font-semibold opacity-80 max-w-xl">Revise cuidadosamente cada anúncio antes de torná-lo público para garantir a qualidade da plataforma.</p>
+                    <p className="text-muted-foreground text-sm font-semibold opacity-80 max-w-xl">{t('reviewEachListingCarefully')}</p>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="px-6 py-3 bg-accent/5 text-accent rounded-sm border border-accent/10 flex flex-col items-center shadow-lg">
@@ -2230,7 +2259,7 @@ export function AdminPage() {
                           <Home size={30} className="opacity-40" />
                         </div>
                         <div className="space-y-2">
-                          <p className="text-lg font-semibold text-foreground">Tudo em dia!</p>
+                          <p className="text-lg font-semibold text-foreground">{t('allUpToDate')}</p>
                           <p className="text-muted-foreground text-xs font-semibold opacity-70">{t('noAccommodationsAwaitingApproval')}</p>
                         </div>
                       </div>
@@ -2447,7 +2476,7 @@ export function AdminPage() {
                         <th className="py-4 px-4">Artigo</th>
                         <th className="py-4 px-4">Categoria</th>
                         <th className="py-4 px-4">Autor</th>
-                        <th className="py-4 px-4">Tempo de Leitura</th>
+                        <th className="py-4 px-4">{t('readTime')}</th>
                         <th className="py-4 px-4">Status</th>
                         <th className="py-4 px-4 text-right">{t('actionsColumn')}</th>
                       </tr>
@@ -2646,7 +2675,7 @@ export function AdminPage() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Tempo de Leitura (minutos)</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('readTimeMinutes')}</label>
                             <input 
                               type="number" 
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
@@ -2656,7 +2685,7 @@ export function AdminPage() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">Imagem de Capa (URL)</label>
+                            <label className="text-sm font-semibold text-slate-400">{t('coverImageUrl')}</label>
                             <input 
                               type="url" 
                               className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
@@ -2674,18 +2703,18 @@ export function AdminPage() {
                             className="w-full h-20 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors resize-none"
                             value={blogForm.summary}
                             onChange={(e) => setBlogForm({...blogForm, summary: e.target.value})}
-                            placeholder="Um resumo curto do artigo para atrair leitores."
+                            placeholder={t('shortArticleSummaryPlaceholder')}
                           />
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-slate-400">Conteúdo do Artigo (Suporta cabeçalhos como # e ## para formatação automática)</label>
+                          <label className="text-sm font-semibold text-slate-400">{t('articleContentHeadingsHint')}</label>
                           <textarea 
                             required
                             className="w-full h-80 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground font-mono focus:outline-none focus:border-blue-500 transition-colors resize-y"
                             value={blogForm.content}
                             onChange={(e) => setBlogForm({...blogForm, content: e.target.value})}
-                            placeholder="# Meu Título\n\nTexto do artigo...\n\n## Subtítulo\n\nMais conteúdo..."
+                            placeholder={t('articleContentPlaceholder')}
                           />
                         </div>
 
@@ -2760,7 +2789,7 @@ export function AdminPage() {
                     <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
                       <ShieldCheck size={18} />
                     </div>
-                    <h3 className="font-semibold text-xs text-muted-foreground">Regras de Visto</h3>
+                    <h3 className="font-semibold text-xs text-muted-foreground">{t('visaRules')}</h3>
                   </div>
                   <p className="text-2xl font-semibold text-foreground">{aiInstructions.filter(i => i.category === 'visa_rule').length}</p>
                 </div>
@@ -2882,7 +2911,7 @@ export function AdminPage() {
                               value={aiInstructionForm.title}
                               onChange={(e) => setAiInstructionForm({...aiInstructionForm, title: e.target.value})}
                               className="w-full px-4 py-2 bg-surface border border-border rounded-sm text-sm text-foreground focus:ring-1 focus:ring-accent/50 outline-none transition-all"
-                              placeholder="Ex: Regra de Visto de Estudo Portugal"
+                              placeholder={t('visaRuleExamplePlaceholder')}
                             />
                           </div>
                           <div className="space-y-2">
@@ -3884,13 +3913,13 @@ export function AdminPage() {
                       value={publicityTitle} 
                       onChange={(e) => setPublicityTitle(e.target.value)}
                       className="w-full bg-surface border border-white/10 rounded-xl p-4 text-sm font-medium outline-none focus:border-blue-500 transition-all shadow-inner"
-                      placeholder="Ex: Oferta Especial de Viagem"
+                      placeholder={t('specialTravelOfferPlaceholder')}
                     />
                   </div>
 
                   {publicityType === 'image' ? (
                     <div className="space-y-4">
-                      <label className="text-sm font-semibold text-slate-500">Upload de Imagem</label>
+                      <label className="text-sm font-semibold text-slate-500">{t('imageUpload2')}</label>
                       <div className="relative group cursor-pointer">
                         <input 
                           type="file" 
@@ -3906,7 +3935,7 @@ export function AdminPage() {
                               <div className="w-12 h-12 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-500">
                                 <Plus size={24} />
                               </div>
-                              <p className="text-sm font-semibold text-slate-500 px-4">Clique para selecionar imagem</p>
+                              <p className="text-sm font-semibold text-slate-500 px-4">{t('clickToSelectImage')}</p>
                             </>
                           )}
                         </div>
@@ -3919,7 +3948,7 @@ export function AdminPage() {
                         value={publicityContent} 
                         onChange={(e) => setPublicityContent(e.target.value)}
                         className="w-full bg-surface border border-white/10 rounded-xl p-4 text-sm font-medium outline-none focus:border-blue-500 transition-all shadow-inner h-32 resize-none"
-                        placeholder="Descreva sua oferta ou mensagem..."
+                        placeholder={t('describeOfferPlaceholder')}
                       />
                     </div>
                   )}
@@ -3960,7 +3989,7 @@ export function AdminPage() {
                         onChange={(e) => handleContinentChangeForPublicity(e.target.value)}
                         className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs outline-none focus:border-blue-500 appearance-none font-bold"
                       >
-                        <option value="">Todos os Continentes</option>
+                        <option value="">{t('allContinentsOption')}</option>
                         {continents.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                       </select>
                     </div>

@@ -573,7 +573,7 @@ export function TurismoJourneyList({
               <div className="w-full px-4 py-2 bg-[#0e0e10] border-b border-surface flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
                 <div className="flex items-center gap-2">
                   <Globe size={13} className="text-accent animate-pulse" />
-                  <span className="text-xs text-muted-foreground font-semibold ml-1">Criado por:</span>
+                  <span className="text-xs text-muted-foreground font-semibold ml-1">{t('createdByLabel')}</span>
                   <button 
                     onClick={() => navigate(`/profile/${activeJourney.user_id}`)}
                     className="flex items-center gap-1.5 hover:text-foreground transition-all cursor-pointer text-left bg-background hover:bg-surface border border-surface-2 px-2 py-0.5 rounded-sm"
@@ -690,7 +690,7 @@ export function TurismoJourneyList({
                                   }
                                 }}
                                 className="px-3 py-1 bg-violet-600/20 hover:bg-violet-600/35 border border-violet-500/40 hover:border-violet-500/60 text-violet-300 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer h-7"
-                                title="Adicionar Sub-etapa para esta etapa"
+                                title={t('addSubStepForThis')}
                               >
                                 {addingSubStepToStepId === step.id ? 'Fechar' : '+ Sub-etapa'}
                               </button>
@@ -833,7 +833,7 @@ export function TurismoJourneyList({
                                         <div className="bg-[#0c0c0d] p-4 border border-surface-2 rounded-sm space-y-3 mt-3 animate-fade-in">
                                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                             <div className="space-y-1">
-                                              <label className="text-xs font-semibold text-zinc-400">Título da Sub-etapa *</label>
+                                              <label className="text-xs font-semibold text-zinc-400">{t('subStepTitleRequired')}</label>
                                               <input
                                                 type="text"
                                                 placeholder="Ex: Reservar passagens internas"
@@ -854,7 +854,7 @@ export function TurismoJourneyList({
                                                 />
                                               </div>
                                               <div className="space-y-1">
-                                                <label className="text-xs font-semibold text-zinc-400">Localização</label>
+                                                <label className="text-xs font-semibold text-zinc-400">{t('locationField')}</label>
                                                 <input
                                                   type="text"
                                                   placeholder="Ex: Luanda"
@@ -867,7 +867,7 @@ export function TurismoJourneyList({
                                           </div>
 
                                           <div className="space-y-1">
-                                            <label className="text-xs font-semibold text-zinc-400">Descrição adicional</label>
+                                            <label className="text-xs font-semibold text-zinc-400">{t('additionalDescription')}</label>
                                             <textarea
                                               rows={2}
                                               placeholder="Detalhes relevantes, links importantes ou notas adicionais..."
@@ -896,7 +896,7 @@ export function TurismoJourneyList({
                             {/* Connections */}
                             {step.connections && step.connections.length > 0 && (
                               <div className="space-y-1.5 pt-2">
-                                <span className="text-xs font-semibold text-muted-foreground block">Próximas Conexões</span>
+                                <span className="text-xs font-semibold text-muted-foreground block">{t('nextConnections')}</span>
                                 <div className="flex flex-wrap gap-2">
                                   {step.connections.map(targetId => {
                                     const target = activeSteps.find(s => s.id === targetId);
@@ -942,7 +942,7 @@ export function TurismoJourneyList({
                 className="px-4 py-2.5 bg-accent hover:bg-opacity-95 text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold transition-all active:scale-95 flex items-center gap-1.5 shadow-lg shadow-md"
               >
                 <Plus size={12} />
-                <span>+ Criar Experiência</span>
+                <span>{t('createExperienceBtn')}</span>
               </button>
             )}
           </div>

@@ -213,7 +213,7 @@ export default function MyGroups() {
           </div>
         ) : error ? (
           <div className="text-center py-20 bg-accent/5 rounded-sm border border-border">
-            <p className="text-accent font-semibold text-xs">Erro ao carregar seus grupos.</p>
+            <p className="text-accent font-semibold text-xs">{t('errorLoadingYourGroups')}</p>
           </div>
         ) : sortedGroups.length === 0 ? (
           <div className="text-center py-20 bg-surface-2 rounded-sm border border-border">
@@ -269,7 +269,7 @@ export default function MyGroups() {
                         </h3>
                         <div className="text-muted-foreground text-xs font-semibold opacity-80 mt-1 flex items-center gap-1.5">
                           <MessageSquare size={12} className="text-accent" />
-                          <span>Clique para conversar</span>
+                          <span>{t('clickToChat')}</span>
                         </div>
                       </div>
 

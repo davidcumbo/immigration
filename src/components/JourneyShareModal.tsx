@@ -626,12 +626,12 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               {isGenerating ? (
                 <>
                   <Loader2 className="animate-spin" size={12} />
-                  <span>Gerando Cartão...</span>
+                  <span>{t('generatingCard')}</span>
                 </>
               ) : (
                 <>
                   <Download size={12} />
-                  <span>Criar Cartão de Partilha</span>
+                  <span>{t('createShareCard')}</span>
                 </>
               )}
             </button>
