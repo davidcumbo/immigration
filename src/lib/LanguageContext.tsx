@@ -2434,6 +2434,9 @@ const translations = {
   // --- Preset image labels ---
   catMensFashionPlain: { en: "Men's Fashion", pt: "Moda Masculina", fr: "Mode homme", es: "Moda Masculina" },
   catWomensFashionPlain: { en: "Women's Fashion", pt: "Moda Feminina", fr: "Mode femme", es: "Moda Femenina" },
+
+  // --- Rating label ---
+  ratingLabel: { en: "Rating:", pt: "Classificação:", fr: "Note :", es: "Calificación:" },
 };
 
 interface LanguageContextType {
