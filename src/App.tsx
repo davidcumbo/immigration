@@ -60,6 +60,7 @@ import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ChatWidget } from './components/ChatWidget';
+import { ComplianceGate } from './components/ComplianceGate';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
@@ -396,6 +397,8 @@ function AppContent() {
           </Layout>
         <BookingModal />
         {session && <ChatWidget />}
+        {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
+        {session && <ComplianceGate />}
       </BookingProvider>
     </ToastProvider>
   );

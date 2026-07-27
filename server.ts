@@ -129,6 +129,20 @@ async function callUserRpc(fn: string, args: Record<string, unknown>, token: str
   return { ok: r.ok, status: r.status, data };
 }
 
+// Mirrors the Worker's compliance lock so local dev behaves like production
+// (see supabase/migrations/20260726000002_forced_compliance.sql).
+async function hasPendingCompliance(token: string): Promise<boolean> {
+  try {
+    const { ok, data } = await callUserRpc("has_pending_compliance", {}, token);
+    return ok && data === true;
+  } catch {
+    return false;
+  }
+}
+
+const COMPLIANCE_LOCK_MESSAGE =
+  "Conta bloqueada: conclui a verificação exigida pela administração (foto ou localização) para continuar.";
+
 async function deductCredits(token: string, feature: AIFeature): Promise<CreditResult> {
   const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token);
   if (ok && data?.success) {
@@ -214,6 +228,10 @@ async function startServer() {
           error: "Too many AI requests. Please wait a moment and try again.",
           retry_after: rl.retryAfter,
         });
+      }
+
+      if (await hasPendingCompliance(token)) {
+        return res.status(423).json({ error: COMPLIANCE_LOCK_MESSAGE });
       }
 
       const { model, contents, config } = req.body;
@@ -327,6 +345,10 @@ async function startServer() {
           error: "Chegaste ao limite de mensagens de IA por hora. Tenta novamente daqui a pouco.",
           retry_after: rl.retryAfter,
         });
+      }
+
+      if (await hasPendingCompliance(token)) {
+        return res.status(423).json({ error: COMPLIANCE_LOCK_MESSAGE });
       }
 
       const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;

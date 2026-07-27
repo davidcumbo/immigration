@@ -214,6 +214,22 @@ async function callUserRpc(
   return { ok: r.ok, status: r.status, data };
 }
 
+// --- Forced compliance lock (see supabase/migrations/20260726000002_forced_compliance.sql) ---
+// RESTRICTIVE RLS already blocks a locked user's database writes, but these API routes spend
+// real money (AI inference) or R2 storage, so they get the same veto server-side. Fails CLOSED
+// only for an explicit `true`: a Supabase outage must not lock every user out of the AI.
+async function hasPendingCompliance(token: string, env: Env): Promise<boolean> {
+  try {
+    const { ok, data } = await callUserRpc("has_pending_compliance", {}, token, env);
+    return ok && data === true;
+  } catch {
+    return false;
+  }
+}
+
+const COMPLIANCE_LOCK_MESSAGE =
+  "Conta bloqueada: conclui a verificação exigida pela administração (foto ou localização) para continuar.";
+
 async function deductCredits(token: string, feature: AIFeature, env: Env): Promise<CreditOk | CreditErr> {
   const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token, env);
   if (ok && data?.success) {
@@ -324,6 +340,10 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     body = (await request.json()) as typeof body;
   } catch {
     return json({ error: "Invalid request body." }, 400);
+  }
+
+  if (await hasPendingCompliance(token, env)) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
   }
 
   if (!(await allowChatRequest(userId, env))) {
@@ -455,6 +475,10 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (await hasPendingCompliance(token, env)) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
+  }
 
   if (!(await allowRequest(userId, env))) {
     return json({ error: "Too many AI requests. Please wait a moment.", retry_after: 60 }, 429, {
@@ -592,13 +616,21 @@ async function callServiceRoleRpc(
 
 // --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
 async function handleUpload(request: Request, env: Env, origin: string): Promise<Response> {
-  const userId = await getUserId(getBearerToken(request), env);
-  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
   const form = await request.formData();
   const file = form.get("file");
   const bucket = String(form.get("bucket") || "misc").replace(/[^a-zA-Z0-9_-]/g, "");
   const isPrivate = String(form.get("visibility") || "public") === "private";
+
+  // A locked account may upload exactly one thing: the public avatar copy of the
+  // forced camera capture. Everything else would be free R2 storage for a user
+  // who is supposed to be unable to act on the platform.
+  if ((bucket !== "avatars" || isPrivate) && (await hasPendingCompliance(token, env))) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
+  }
 
   if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
