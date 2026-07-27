@@ -1,0 +1,124 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { UserPlus, UserCheck, Users, Loader2 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
+import { useLanguage } from '../lib/LanguageContext';
+import { useToast } from '../lib/ToastContext';
+import { cn } from '../lib/utils';
+
+/**
+ * Follow / unfollow a business page, with the live follower count beside it.
+ *
+ * The row in business_followers IS the follow — RLS only lets a user create a row for
+ * themselves and delete their own, and there is no UPDATE grant at all, so the button
+ * cannot be used to act on anyone else's behalf. The count on business_profiles is
+ * maintained by a database trigger, not by this component.
+ */
+export function FollowBusinessButton({
+  businessId,
+  isOwner = false,
+  className,
+}: {
+  businessId: string;
+  isOwner?: boolean;
+  className?: string;
+}) {
+  const { user } = useAuth();
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const [count, setCount] = useState<number | null>(null);
+  const [following, setFollowing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!businessId) return;
+    const [{ count: total }, mine] = await Promise.all([
+      supabase
+        .from('business_followers')
+        .select('id', { count: 'exact', head: true })
+        .eq('business_id', businessId),
+      user
+        ? supabase
+            .from('business_followers')
+            .select('id')
+            .eq('business_id', businessId)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null } as any),
+    ]);
+    setCount(total ?? 0);
+    setFollowing(Boolean(mine?.data));
+  }, [businessId, user]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const toggle = async () => {
+    if (!user) {
+      addToast(t('signInToAccessFeatures'), 'error');
+      return;
+    }
+    const next = !following;
+    // Optimistic: the button reacts immediately, and rolls back if the write fails.
+    setFollowing(next);
+    setCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
+    setBusy(true);
+    try {
+      if (next) {
+        const { error } = await supabase
+          .from('business_followers')
+          .insert({ business_id: businessId, user_id: user.id });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('business_followers')
+          .delete()
+          .eq('business_id', businessId)
+          .eq('user_id', user.id);
+        if (error) throw error;
+      }
+    } catch (err: any) {
+      setFollowing(!next);
+      setCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
+      // A pending photo/GPS demand is enforced as an RLS veto, so surface that plainly.
+      const blocked = err?.code === '42501' || /row-level security/i.test(err?.message || '');
+      addToast(blocked ? t('accountLockedApi') : (err?.message || t('forcedSubmitError')), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const followers = (
+    <span className="flex items-center gap-1.5 text-sm md:text-xs font-semibold text-muted-foreground">
+      <Users size={14} className="shrink-0" />
+      {count ?? '—'} {t('followers')}
+    </span>
+  );
+
+  // The owner sees the audience number, not a button to follow themselves.
+  if (isOwner) {
+    return <div className={cn("flex items-center", className)}>{followers}</div>;
+  }
+
+  return (
+    <div className={cn("flex items-center gap-3", className)}>
+      <button
+        onClick={toggle}
+        disabled={busy}
+        className={cn(
+          "px-5 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold text-sm md:text-xs tracking-[0.1em] border transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60",
+          following
+            ? "bg-surface-2 text-foreground border-border hover:bg-border"
+            : "bg-accent text-accent-foreground border-accent hover:opacity-90 shadow-lg"
+        )}
+      >
+        {busy
+          ? <Loader2 size={14} className="animate-spin shrink-0" />
+          : following ? <UserCheck size={14} className="shrink-0" /> : <UserPlus size={14} className="shrink-0" />}
+        <span>{following ? t('followingButton') : t('follow')}</span>
+      </button>
+      {followers}
+    </div>
+  );
+}
+
+export default FollowBusinessButton;

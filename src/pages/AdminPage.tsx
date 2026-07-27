@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
@@ -150,34 +150,34 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <h3 className="text-xl font-bold text-foreground">{t('postNewScholarship')}</h3>
-          <button onClick={onClose} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-slate-400">
+      <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+        <div className="p-6 border-b border-border flex items-center justify-between">
+          <h3 className="text-base font-semibold text-foreground">{t('postNewScholarship')}</h3>
+          <button onClick={onClose} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
             <X size={20} />
           </button>
         </div>
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('scholarshipTitleLabel')}</label>
-              <input 
+              <label className="text-sm font-semibold text-muted-foreground">{t('scholarshipTitleLabel')}</label>
+              <input
                 required
-                type="text" 
+                type="text"
                 value={formData.title}
                 onChange={(e) => setFormData({...formData, title: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                 placeholder={t('scholarshipTitlePlaceholder')}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('offeringEntityLabel')}</label>
-              <input 
+              <label className="text-sm font-semibold text-muted-foreground">{t('offeringEntityLabel')}</label>
+              <input
                 required
-                type="text" 
+                type="text"
                 value={formData.provider}
                 onChange={(e) => setFormData({...formData, provider: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                 placeholder={t('scholarshipProviderPlaceholder')}
               />
             </div>
@@ -185,24 +185,24 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('countryLabel')}</label>
-              <input 
+              <label className="text-sm font-semibold text-muted-foreground">{t('countryLabel')}</label>
+              <input
                 required
-                type="text" 
+                type="text"
                 value={formData.country}
                 onChange={(e) => setFormData({...formData, country: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                 placeholder={t('countryExamplePlaceholder')}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('educationLevelLabel')}</label>
-              <input 
+              <label className="text-sm font-semibold text-muted-foreground">{t('educationLevelLabel')}</label>
+              <input
                 required
-                type="text" 
+                type="text"
                 value={formData.education_level}
                 onChange={(e) => setFormData({...formData, education_level: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                 placeholder={t('levelExamplePlaceholder')}
               />
             </div>
@@ -210,22 +210,22 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('deadlineLabel')}</label>
-              <input 
+              <label className="text-sm font-semibold text-muted-foreground">{t('deadlineLabel')}</label>
+              <input
                 required
-                type="date" 
+                type="date"
                 value={formData.deadline}
                 onChange={(e) => setFormData({...formData, deadline: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-500">{t('fundingTypeLabel')}</label>
-              <select 
+              <label className="text-sm font-semibold text-muted-foreground">{t('fundingTypeLabel')}</label>
+              <select
                 required
                 value={formData.funding_type}
                 onChange={(e) => setFormData({...formData, funding_type: e.target.value})}
-                className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-bold"
+                className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
               >
                 <option value="total">{t('totalFunded')}</option>
                 <option value="partial">{t('partiallyFunded')}</option>
@@ -234,34 +234,34 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-500">{t('scholarshipRequirementsLabel')}</label>
-            <textarea 
+            <label className="text-sm font-semibold text-muted-foreground">{t('scholarshipRequirementsLabel')}</label>
+            <textarea
               required
               value={formData.requirements}
               onChange={(e) => setFormData({...formData, requirements: e.target.value})}
-              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none min-h-[100px] resize-none transition-all text-slate-400"
+              className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none min-h-[100px] resize-none focus:border-accent/50 transition-colors"
               placeholder={t('jobDescPlaceholder')}
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-500">{t('scholarshipLinkLabel')}</label>
-            <input 
+            <label className="text-sm font-semibold text-muted-foreground">{t('scholarshipLinkLabel')}</label>
+            <input
               required
-              type="url" 
+              type="url"
               value={formData.link}
               onChange={(e) => setFormData({...formData, link: e.target.value})}
-              className="w-full px-4 py-2 bg-border border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
+              className="w-full px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
               placeholder="https://exemplo.com/bolsa"
             />
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={loading}
-            className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-black font-semibold rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95 shadow-lg"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50"
           >
-            {loading ? <Loader2 className="animate-spin" /> : <Plus size={20} />}
+            {loading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
             {t('postScholarshipBtn')}
           </button>
         </form>
@@ -274,7 +274,7 @@ export function AdminPage() {
   const { t, translateValue } = useLanguage();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'verifications' | 'users' | 'businesses' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'accommodations' | 'reports' | 'scholarships' | 'panfiloai' | 'blog' | 'credits';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'verifications' | 'users' | 'businesses' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'accommodations' | 'reports' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -364,11 +364,11 @@ export function AdminPage() {
     try {
       setLoading(true);
       if (publicityType === 'image' && !publicityImage) {
-        addToast('Por favor, faça upload de uma imagem.', 'error');
+        addToast(t('toastUploadAnImage'), 'error');
         return;
       }
       if (publicityType === 'text' && (!publicityTitle || !publicityContent)) {
-        addToast('Título e conteúdo são obrigatórios para anúncios de texto.', 'error');
+        addToast(t('toastTitleAndContentRequired'), 'error');
         return;
       }
 
@@ -393,7 +393,7 @@ export function AdminPage() {
 
       if (error) throw error;
       
-      addToast('Anúncio criado com sucesso!', 'success');
+      addToast(t('toastAdCreated'), 'success');
       setShowCreatePublicityModal(false);
       resetPublicityForm();
       fetchData();
@@ -420,11 +420,11 @@ export function AdminPage() {
   };
 
   const handleDeletePublicity = async (id: string) => {
-    if (!confirm('Deseja excluir este anúncio?')) return;
+    if (!confirm(t('confirmDeleteAd'))) return;
     try {
       const { error } = await supabase.from('advertisements').delete().eq('id', id);
       if (error) throw error;
-      addToast('Anúncio excluído.', 'success');
+      addToast(t('toastAdDeleted'), 'success');
       fetchData();
     } catch (error: any) {
       addToast(error.message, 'error');
@@ -449,13 +449,13 @@ export function AdminPage() {
           .update(payload)
           .eq('id', selectedInstruction.id);
         if (error) throw error;
-        addToast('Instrução atualizada com sucesso!', 'success');
+        addToast(t('toastInstructionUpdated'), 'success');
       } else {
         const { error } = await supabase
           .from('journey_ai_instructions')
           .insert([payload]);
         if (error) throw error;
-        addToast('Nova instrução adicionada ao cérebro do Panfilo!', 'success');
+        addToast(t('toastNewInstructionAdded'), 'success');
       }
 
       setShowInstructionModal(false);
@@ -464,7 +464,7 @@ export function AdminPage() {
       fetchData();
     } catch (err: any) {
       console.error('Error saving AI instruction:', err);
-      addToast('Erro ao salvar instrução: ' + err.message, 'error');
+      addToast(t('errSaveInstructionPrefix') + err.message, 'error');
     } finally {
       setActionLoading(false);
     }
@@ -481,7 +481,7 @@ export function AdminPage() {
       return;
     }
     if (creditAdjustReason.trim().length < 3) {
-      addToast('Indica um motivo para o ajuste.', 'error');
+      addToast(t('toastGiveAdjustmentReason'), 'error');
       return;
     }
     try {
@@ -525,7 +525,7 @@ export function AdminPage() {
         const { error } = await supabase.from('ai_credit_packages').insert([payload]);
         if (error) throw error;
       }
-      addToast('Pacote guardado com sucesso!', 'success');
+      addToast(t('toastPackageSaved'), 'success');
       setShowPackageModal(false);
       setEditingPackage(null);
       setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
@@ -553,7 +553,7 @@ export function AdminPage() {
 
   const handleUpdateCost = async (featureKey: string, newCost: number) => {
     if (!Number.isFinite(newCost) || newCost < 1) {
-      addToast('O custo tem de ser pelo menos 1 crédito.', 'error');
+      addToast(t('toastCostMinOneCredit'), 'error');
       return;
     }
     try {
@@ -570,14 +570,14 @@ export function AdminPage() {
   };
 
   const handleDeleteAiInstruction = async (id: string) => {
-    if (!confirm('Tem certeza que deseja apagar esta memória/instrução?')) return;
+    if (!confirm(t('confirmDeleteMemory'))) return;
     try {
       const { error } = await supabase.from('journey_ai_instructions').delete().eq('id', id);
       if (error) throw error;
-      addToast('Memória removida.', 'success');
+      addToast(t('toastMemoryRemoved'), 'success');
       fetchData();
     } catch (err: any) {
-      addToast('Erro ao remover: ' + err.message, 'error');
+      addToast(t('errRemovePrefix') + err.message, 'error');
     }
   };
 
@@ -590,6 +590,32 @@ export function AdminPage() {
   // Same pattern for the businesses tab.
   const [detailBusinessId, setDetailBusinessId] = useState<string | null>(null);
   const [businessesVersion, setBusinessesVersion] = useState(0);
+  const [badReviewPages, setBadReviewPages] = useState<any[]>([]);
+  const [badReviewsModal, setBadReviewsModal] = useState<{ businessId: string; businessName: string } | null>(null);
+  const [badReviewsList, setBadReviewsList] = useState<any[]>([]);
+  const [loadingBadReviews, setLoadingBadReviews] = useState(false);
+
+  // Reviews are publicly readable (reviews_public_select), so this is a plain filtered
+  // fetch — no extra RPC needed, unlike the cross-business ranking in admin_business_review_stats.
+  const openBadReviewsModal = async (businessId: string, businessName: string) => {
+    setBadReviewsModal({ businessId, businessName });
+    setLoadingBadReviews(true);
+    try {
+      const { data, error } = await supabase
+        .from('reviews')
+        .select('id, rating, comment, created_at, user:profiles(id, full_name, email, avatar_url)')
+        .eq('business_id', businessId)
+        .lte('rating', 2)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setBadReviewsList(data || []);
+    } catch (err) {
+      console.error('Error fetching bad reviews:', err);
+      setBadReviewsList([]);
+    } finally {
+      setLoadingBadReviews(false);
+    }
+  };
   const [adminMessage, setAdminMessage] = useState('');
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -924,6 +950,11 @@ export function AdminPage() {
           console.warn('AI Instructions table might not exist yet, creating initial structure if needed.');
         }
         setAiInstructions(data || []);
+      } else if (activeTab === 'badreviews') {
+        // Aggregated server-side by an admin-only RPC, so the browser never pulls every review.
+        const { data, error } = await supabase.rpc('admin_business_review_stats', {});
+        if (error) throw error;
+        setBadReviewPages(data || []);
       } else if (activeTab === 'credits') {
         // RLS lets admins read every wallet/purchase/transaction; non-admins only see their own.
         const [
@@ -981,9 +1012,9 @@ export function AdminPage() {
       setLoading(true);
       const { url: publicUrl } = await uploadToR2('publicity', file);
       setPublicityImage(publicUrl);
-      addToast('Imagem carregada com sucesso!', 'success');
+      addToast(t('toastImageUploaded'), 'success');
     } catch (error: any) {
-      addToast('Erro ao carregar imagem: ' + error.message, 'error');
+      addToast(t('errLoadImagePrefix') + error.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -1038,7 +1069,7 @@ export function AdminPage() {
       addToast(`Denúncia ${action === 'ban' ? 'resolvida com banimento' : action === 'dismiss' ? 'rejeitada' : 'resolvida'} com sucesso!`, 'success');
     } catch (err) {
       console.error('Error handling report action:', err);
-      addToast('Erro ao processar denúncia.', 'error');
+      addToast(t('toastErrProcessReport'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1128,7 +1159,7 @@ export function AdminPage() {
       addToast(`Alojamento ${action === 'active' ? 'aprovado' : 'rejeitado'} com sucesso!`, 'success');
     } catch (err) {
       console.error('Error handling accommodation action:', err);
-      addToast('Erro ao processar ação no alojamento.', 'error');
+      addToast(t('toastErrAccommodationAction'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1230,7 +1261,7 @@ export function AdminPage() {
   };
 
   const deleteConversation = async (userId: string) => {
-    if (!confirm('Deseja apagar toda a conversa com este usuário? Esta ação não pode ser desfeita.')) return;
+    if (!confirm(t('confirmDeleteWholeConversationUser'))) return;
 
     try {
       const { error } = await supabase
@@ -1241,17 +1272,17 @@ export function AdminPage() {
       if (error) throw error;
 
       setMessages([]);
-      addToast('Conversa apagada com sucesso.', 'success');
+      addToast(t('toastConversationDeleted'), 'success');
     } catch (err) {
       console.error('Error deleting conversation:', err);
-      addToast('Erro ao apagar conversa.', 'error');
+      addToast(t('toastErrDeleteConversation'), 'error');
     }
   };
 
   const sendMessage = async (receiverId: string, imageUrl?: string) => {
     if (!receiverId) {
       console.error('Error: receiverId is missing');
-      addToast('Erro: Destinatário não identificado.', 'error');
+      addToast(t('toastErrRecipientUnknown'), 'error');
       return;
     }
     if (!adminMessage.trim() && !imageUrl) return;
@@ -1308,8 +1339,8 @@ export function AdminPage() {
           {[
             { id: 'geral', label: t('tabAnalyticsGeral') || 'Geral', icon: BarChart3 },
             { id: 'verifications', label: t('tabVerifications') || 'Verificações', icon: ShieldCheck },
-            { id: 'users', label: t('tabUsers') || 'Usuários', icon: Users },
-            { id: 'businesses', label: t('tabBusinesses') || 'Negócios', icon: Building2 },
+            { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
+            { id: 'businesses', label: t('tabBusinesses') || t('catBusiness'), icon: Building2 },
             { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
             { id: 'deactivated', label: t('tabDeactivated') || 'Desativados', icon: Ban },
             { id: 'publicity', label: t('tabPublicity') || 'Histórias', icon: FileText },
@@ -1320,6 +1351,7 @@ export function AdminPage() {
             { id: 'accommodations', label: t('tabAccommodations') || 'Alojamentos', icon: Home },
             { id: 'reports', label: t('tabReports') || 'Denúncias', icon: AlertTriangle },
             { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
+            { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
@@ -1367,8 +1399,8 @@ export function AdminPage() {
             <h2 className="text-xl md:text-2xl font-semibold text-foreground">
               {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
               {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
-              {activeTab === 'users' && (t('tabUsers') || 'Usuários')}
-              {activeTab === 'businesses' && (t('tabBusinesses') || 'Negócios')}
+              {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
+              {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
               {activeTab === 'activations' && (t('tabActivations') || 'Ativações')}
               {activeTab === 'deactivated' && (t('tabDeactivated') || 'Desativados')}
               {activeTab === 'publicity' && (t('tabPublicity') || 'Histórias')}
@@ -1379,6 +1411,7 @@ export function AdminPage() {
               {activeTab === 'accommodations' && (t('tabAccommodations') || 'Alojamentos')}
               {activeTab === 'reports' && (t('tabReports') || 'Denúncias')}
               {activeTab === 'panfiloai' && t('tabPanfiloAI')}
+              {activeTab === 'badreviews' && t('tabBadReviews')}
               {activeTab === 'credits' && t('aiCredits')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
@@ -1396,6 +1429,7 @@ export function AdminPage() {
               {activeTab === 'accommodations' && t('adminAccommodationsDesc')}
               {activeTab === 'reports' && t('adminReportsDesc')}
               {activeTab === 'panfiloai' && t('adminPanfiloDesc')}
+              {activeTab === 'badreviews' && t('adminBadReviewsDesc')}
               {activeTab === 'credits' && t('adminCreditsSubtitle')}
             </p>
           </div>
@@ -1411,10 +1445,10 @@ export function AdminPage() {
               {/* Stats Overview */}
               <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
                 {[
-                  { label: 'Usuários', value: analyticsData.totalUsers, icon: User },
-                  { label: 'Negócios', value: analyticsData.totalBusinesses, icon: Building2 },
+                  { label: t('usersPlural'), value: analyticsData.totalUsers, icon: User },
+                  { label: t('catBusiness'), value: analyticsData.totalBusinesses, icon: Building2 },
                   { label: 'Posts', value: analyticsData.totalPosts, icon: FileText },
-                  { label: 'Serviços', value: analyticsData.totalServices, icon: Globe },
+                  { label: t('servicesLabel'), value: analyticsData.totalServices, icon: Globe },
                   { label: 'Reservas', value: analyticsData.totalReservations, icon: CheckCircle2 },
                   { label: 'Publicidade', value: analyticsData.totalPublicity, icon: Zap },
                 ].map((stat, i) => (
@@ -2434,7 +2468,7 @@ export function AdminPage() {
                             </div>
                             <button 
                               onClick={async () => {
-                                if (confirm('Deseja excluir esta bolsa?')) {
+                                if (confirm(t('confirmDeleteScholarship'))) {
                                   const { error } = await supabase.from('scholarships').delete().eq('id', scholarship.id);
                                   if (!error) fetchData();
                                 }
@@ -2575,12 +2609,12 @@ export function AdminPage() {
                                 </button>
                                 <button 
                                   onClick={async () => {
-                                    if (confirm('Deseja realmente excluir este artigo do blog?')) {
+                                    if (confirm(t('confirmDeleteBlogArticle'))) {
                                       const { error } = await supabase.from('blog_posts').delete().eq('id', post.id);
                                       if (error) {
-                                        addToast('Erro ao excluir artigo: ' + error.message, 'error');
+                                        addToast(t('errDeleteArticlePrefix') + error.message, 'error');
                                       } else {
-                                        addToast('Artigo excluído!', 'success');
+                                        addToast(t('toastArticleDeleted'), 'success');
                                         fetchData();
                                       }
                                     }
@@ -2608,17 +2642,17 @@ export function AdminPage() {
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.95 }}
-                      className="bg-[#1c1d1e] border border-white/10 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-8 shadow-2xl relative text-left"
+                      className="bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[90vh] overflow-y-auto p-8 shadow-2xl relative text-left"
                     >
-                      <button 
+                      <button
                         onClick={() => setShowCreateBlogModal(false)}
-                        className="absolute top-6 right-6 p-2 text-slate-400 hover:text-foreground hover:bg-foreground/5 rounded-full transition-all"
+                        className="absolute top-6 right-6 p-2 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
                       >
                         <X size={20} />
                       </button>
 
-                      <h4 className="text-xl font-semibold text-foreground tracking-tight mb-6 flex items-center gap-2">
-                        <BookOpen className="text-blue-500" size={20} />
+                      <h4 className="text-base font-semibold text-foreground mb-6 flex items-center gap-2">
+                        <BookOpen className="text-accent" size={20} />
                         {editingBlogPost ? 'Editar Artigo' : 'Publicar Novo Artigo'}
                       </h4>
 
@@ -2655,16 +2689,16 @@ export function AdminPage() {
                           fetchData();
                         } catch (err: any) {
                           console.error(err);
-                          addToast('Erro ao salvar no banco: ' + (err.message || err), 'error');
+                          addToast(t('errSaveToDbPrefix') + (err.message || err), 'error');
                         }
-                      }} className="space-y-6 text-sm text-slate-300">
+                      }} className="space-y-6 text-sm">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('articleTitle')}</label>
-                            <input 
-                              type="text" 
+                            <label className="text-sm font-semibold text-muted-foreground">{t('articleTitle')}</label>
+                            <input
+                              type="text"
                               required
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                               value={blogForm.title}
                               onChange={(e) => setBlogForm({...blogForm, title: e.target.value})}
                               placeholder={t('articleTitlePlaceholder')}
@@ -2672,10 +2706,10 @@ export function AdminPage() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('slugFriendlyUrl')}</label>
-                            <input 
+                            <label className="text-sm font-semibold text-muted-foreground">{t('slugFriendlyUrl')}</label>
+                            <input
                               type="text"
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                               value={blogForm.slug}
                               onChange={(e) => setBlogForm({...blogForm, slug: e.target.value})}
                               placeholder={t('slugExamplePlaceholder')}
@@ -2683,9 +2717,9 @@ export function AdminPage() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('category')}</label>
-                            <select 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                            <label className="text-sm font-semibold text-muted-foreground">{t('category')}</label>
+                            <select
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
                               value={blogForm.category}
                               onChange={(e) => setBlogForm({...blogForm, category: e.target.value})}
                             >
@@ -2700,30 +2734,30 @@ export function AdminPage() {
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('authorLabel')}</label>
-                            <input 
-                              type="text" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                            <label className="text-sm font-semibold text-muted-foreground">{t('authorLabel')}</label>
+                            <input
+                              type="text"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                               value={blogForm.author_name}
                               onChange={(e) => setBlogForm({...blogForm, author_name: e.target.value})}
                             />
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('readTimeMinutes')}</label>
-                            <input 
-                              type="number" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                            <label className="text-sm font-semibold text-muted-foreground">{t('readTimeMinutes')}</label>
+                            <input
+                              type="number"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                               value={blogForm.read_time}
                               onChange={(e) => setBlogForm({...blogForm, read_time: Number(e.target.value)})}
                             />
                           </div>
 
                           <div className="space-y-2">
-                            <label className="text-sm font-semibold text-slate-400">{t('coverImageUrl')}</label>
-                            <input 
-                              type="url" 
-                              className="w-full bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors"
+                            <label className="text-sm font-semibold text-muted-foreground">{t('coverImageUrl')}</label>
+                            <input
+                              type="url"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                               value={blogForm.cover_image}
                               onChange={(e) => setBlogForm({...blogForm, cover_image: e.target.value})}
                               placeholder="https://images.unsplash.com/..."
@@ -2732,10 +2766,10 @@ export function AdminPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-slate-400">{t('summarySeoCards')}</label>
-                          <textarea 
+                          <label className="text-sm font-semibold text-muted-foreground">{t('summarySeoCards')}</label>
+                          <textarea
                             required
-                            className="w-full h-20 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                            className="w-full h-20 bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors resize-none"
                             value={blogForm.summary}
                             onChange={(e) => setBlogForm({...blogForm, summary: e.target.value})}
                             placeholder={t('shortArticleSummaryPlaceholder')}
@@ -2743,10 +2777,10 @@ export function AdminPage() {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-semibold text-slate-400">{t('articleContentHeadingsHint')}</label>
-                          <textarea 
+                          <label className="text-sm font-semibold text-muted-foreground">{t('articleContentHeadingsHint')}</label>
+                          <textarea
                             required
-                            className="w-full h-80 bg-[#141415] border border-white/5 rounded-xl p-3 text-foreground font-mono focus:outline-none focus:border-blue-500 transition-colors resize-y"
+                            className="w-full h-80 bg-surface-2 border border-border rounded-sm p-3 text-sm text-foreground font-mono outline-none focus:border-accent/50 transition-colors resize-y"
                             value={blogForm.content}
                             onChange={(e) => setBlogForm({...blogForm, content: e.target.value})}
                             placeholder={t('articleContentPlaceholder')}
@@ -2754,27 +2788,27 @@ export function AdminPage() {
                         </div>
 
                         <div className="flex items-center gap-3 py-2">
-                          <input 
-                            type="checkbox" 
+                          <input
+                            type="checkbox"
                             id="is_published_checkbox"
-                            className="rounded bg-[#141415] border-white/5 text-blue-600 focus:ring-blue-500"
+                            className="rounded-sm bg-surface-2 border-border text-accent focus:ring-accent/50"
                             checked={blogForm.is_published}
                             onChange={(e) => setBlogForm({...blogForm, is_published: e.target.checked})}
                           />
-                          <label htmlFor="is_published_checkbox" className="text-xs text-slate-400 font-bold select-none cursor-pointer">{t('makeArticlePublicNow')}</label>
+                          <label htmlFor="is_published_checkbox" className="text-xs font-bold text-muted-foreground select-none cursor-pointer">{t('makeArticlePublicNow')}</label>
                         </div>
 
-                        <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/5">
-                          <button 
-                            type="button" 
+                        <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+                          <button
+                            type="button"
                             onClick={() => setShowCreateBlogModal(false)}
-                            className="px-5 py-3 bg-surface-2 hover:bg-border text-foreground rounded-xl text-xs font-bold transition-all"
+                            className="px-5 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                           >
                             {t('cancel')}
                           </button>
-                          <button 
-                            type="submit" 
-                            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-black font-semibold text-xs rounded-xl transition-all shadow-lg"
+                          <button
+                            type="submit"
+                            className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
                           >
                             {t('saveArticle')}
                           </button>
@@ -2929,7 +2963,7 @@ export function AdminPage() {
                     <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-background border border-border rounded-sm overflow-hidden shadow-2xl">
                       <div className="p-6 border-b border-border flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? 'Editar Memória' : 'Nova Instrução de Cérebro'}</h3>
+                          <h3 className="text-sm font-semibold text-foreground">{selectedInstruction ? t('editMemory') : t('newBrainInstruction')}</h3>
                           <p className="text-xs font-semibold text-muted-foreground mt-1">{t('affectsPanfiloImmediately')}</p>
                         </div>
                         <button onClick={() => setShowInstructionModal(false)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
@@ -3000,6 +3034,96 @@ export function AdminPage() {
                   </div>
                 )}
               </AnimatePresence>
+            </div>
+          )}
+
+          {activeTab === 'badreviews' && (
+            <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+              <div className="p-8 border-b border-border">
+                <h3 className="text-sm font-semibold text-foreground">{t('badReviewsTitle')}</h3>
+                <p className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">{t('badReviewsHint')}</p>
+              </div>
+              {badReviewPages.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-8 py-4">{t('page')}</th>
+                        <th className="px-8 py-4">{t('owner')}</th>
+                        <th className="px-8 py-4">{t('averageRating')}</th>
+                        <th className="px-8 py-4">{t('badRatings')}</th>
+                        <th className="px-8 py-4">{t('status')}</th>
+                        <th className="px-8 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {badReviewPages.map((row) => (
+                        <tr
+                          key={row.business_id}
+                          onClick={() => { setDetailBusinessId(row.business_id); setActiveTab('businesses'); }}
+                          className="hover:bg-white/[0.01] transition-colors group cursor-pointer"
+                        >
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-3">
+                              <Avatar
+                                src={row.logo_url}
+                                alt={row.business_name || ''}
+                                className="w-10 h-10 rounded-sm border border-border shrink-0"
+                              />
+                              <span className="font-bold text-foreground group-hover:text-accent transition-colors text-sm">
+                                {row.business_name || '—'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6 text-xs text-foreground/90 font-medium">{row.owner_name || '—'}</td>
+                          <td className="px-8 py-6">
+                            <span className={cn(
+                              "px-3 py-1 rounded-sm text-xs font-semibold border",
+                              Number(row.avg_rating) < 2.5
+                                ? "bg-red-500/10 text-red-500 border-red-500/20"
+                                : "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                            )}>
+                              ★ {row.avg_rating} · {row.reviews_count}
+                            </span>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={cn(
+                              "text-xs font-semibold",
+                              row.bad_reviews_count > 0 ? "text-red-500" : "text-muted-foreground"
+                            )}>
+                              {row.bad_reviews_count}
+                            </span>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={cn(
+                              "px-3 py-1 rounded-sm text-xs font-semibold border",
+                              row.status === 'deactivated'
+                                ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
+                                : "bg-accent/10 text-accent border-accent/20"
+                            )}>
+                              {t(row.status) || row.status}
+                            </span>
+                          </td>
+                          <td className="px-8 py-6 text-right" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() => openBadReviewsModal(row.business_id, row.business_name)}
+                              className="p-2 hover:bg-red-500/10 text-red-500 border border-transparent hover:border-red-500/20 rounded-sm active:scale-95 transition-all inline-flex items-center gap-2"
+                              title={t('viewBadReviews')}
+                            >
+                              <ThumbsDown size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-12 text-center">
+                  <ThumbsUp size={32} className="text-accent mx-auto mb-4" />
+                  <p className="text-sm font-semibold text-foreground">{t('noBadReviews')}</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -3180,7 +3304,7 @@ export function AdminPage() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                        <th className="px-6 py-4">{t('tabUsers') || 'Usuário'}</th>
+                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
                         <th className="px-6 py-4">{t('currentBalanceLabel')}</th>
                         <th className="px-6 py-4">{t('totalPurchased')}</th>
                         <th className="px-6 py-4">{t('totalUsed')}</th>
@@ -3431,7 +3555,7 @@ export function AdminPage() {
                           </td>
                           <td className="px-8 py-6 max-w-xs">
                             <div className="text-xs line-clamp-2 text-slate-400 font-medium">
-                              {report.message?.type === 'text' ? report.message.text : `[Mídia: ${report.message?.type}]`}
+                              {report.message?.type === 'text' ? report.message.text : `[${t('mediaLabel')}: ${report.message?.type}]`}
                             </div>
                             <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-50">
                               {new Date(report.created_at).toLocaleString()}
@@ -3491,6 +3615,91 @@ export function AdminPage() {
       )}
 
       <AnimatePresence>
+        {badReviewsModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setBadReviewsModal(null)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden flex flex-col max-h-[85vh] shadow-2xl"
+            >
+              <div className="p-8 border-b border-white/10 flex items-center justify-between bg-surface/30 shrink-0">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20 shadow-inner">
+                    <ThumbsDown className="text-red-500" size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold tracking-tight text-foreground">{t('badReviewsTitle')}</h3>
+                    <p className="text-sm text-muted-foreground font-semibold">{badReviewsModal.businessName}</p>
+                  </div>
+                </div>
+                <button onClick={() => setBadReviewsModal(null)} className="p-3 hover:bg-foreground/5 rounded-full transition-all active:scale-95 text-muted-foreground hover:text-foreground">
+                  <XCircle size={24} />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto custom-scrollbar">
+                {loadingBadReviews ? (
+                  <div className="p-16 flex items-center justify-center">
+                    <Loader2 size={24} className="animate-spin text-accent" />
+                  </div>
+                ) : badReviewsList.length > 0 ? (
+                  <div className="divide-y divide-border/40">
+                    {badReviewsList.map((review) => (
+                      <div key={review.id} className="p-6 flex items-start gap-4">
+                        <button
+                          onClick={() => {
+                            if (!review.user?.id) return;
+                            setBadReviewsModal(null);
+                            setDetailUserId(review.user.id);
+                            setActiveTab('users');
+                          }}
+                          className="shrink-0"
+                          title={t('viewUserDetails')}
+                        >
+                          <Avatar
+                            src={review.user?.avatar_url}
+                            alt={review.user?.full_name || ''}
+                            className="w-10 h-10 rounded-sm border border-border hover:border-accent/40 transition-colors"
+                          />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-4">
+                            <button
+                              onClick={() => {
+                                if (!review.user?.id) return;
+                                setBadReviewsModal(null);
+                                setDetailUserId(review.user.id);
+                                setActiveTab('users');
+                              }}
+                              className="text-xs font-bold text-foreground hover:text-accent transition-colors truncate text-left"
+                            >
+                              {review.user?.full_name || t('user')}
+                            </button>
+                            <span className="text-xs font-semibold text-red-500 shrink-0">
+                              {'★'.repeat(Math.max(0, review.rating || 0))}{'☆'.repeat(Math.max(0, 5 - (review.rating || 0)))}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground truncate">{review.user?.email}</p>
+                          {review.comment && (
+                            <p className="text-xs text-foreground leading-relaxed mt-2">{review.comment}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-2">{new Date(review.created_at).toLocaleString()}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-16 text-center text-xs text-muted-foreground">{t('noBadReviewsForPage')}</div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+
         {selectedAccommodation && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedAccommodation(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
@@ -3893,44 +4102,44 @@ export function AdminPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-surface-2 border border-white/10 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+              className="bg-surface border border-border rounded-sm w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
             >
-              <div className="p-8 border-b border-white/5 flex items-center justify-between bg-surface/50">
+              <div className="p-6 border-b border-border flex items-center justify-between">
                 <div>
-                  <h3 className="text-xl font-bold text-foreground">{t('createNewAd')}</h3>
-                  <p className="text-sm font-semibold text-slate-500 mt-1">{t('configureTargetedAdParams')}</p>
+                  <h3 className="text-base font-semibold text-foreground">{t('createNewAd')}</h3>
+                  <p className="text-sm font-semibold text-muted-foreground mt-1">{t('configureTargetedAdParams')}</p>
                 </div>
-                <button 
+                <button
                   onClick={() => setShowCreatePublicityModal(false)}
-                  className="p-3 hover:bg-foreground/5 rounded-xl transition-all"
+                  className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
                 >
                   <Plus size={20} className="rotate-45" />
                 </button>
               </div>
 
-              <div className="p-8 space-y-8 overflow-y-auto">
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">{t('placement')}</label>
-                    <div className="grid grid-cols-1 p-1 bg-surface rounded-xl border border-white/5">
+              <div className="p-6 space-y-6 overflow-y-auto">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-muted-foreground">{t('placement')}</label>
+                    <div className="grid grid-cols-1 p-1 bg-surface-2 rounded-sm border border-border">
                       <button
                         onClick={() => setPublicityPlacement('cover')}
-                        className="py-2 text-sm font-semibold rounded-lg transition-all bg-blue-600 text-black shadow-lg"
+                        className="py-2 text-xs font-semibold rounded-sm transition-all bg-accent text-accent-foreground shadow-sm"
                       >
                         {t('profileCover')}
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">{t('contentType')}</label>
-                    <div className="grid grid-cols-2 gap-2 p-1 bg-surface rounded-xl border border-white/5">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-muted-foreground">{t('contentType')}</label>
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
                       {['image', 'text'].map((t) => (
                         <button
                           key={t}
                           onClick={() => setPublicityType(t as any)}
                           className={cn(
-                            "py-2 text-sm font-semibold rounded-lg transition-all",
-                            publicityType === t ? "bg-blue-600 text-black shadow-lg" : "text-slate-500 hover:text-foreground"
+                            "py-2 text-xs font-semibold rounded-sm transition-all",
+                            publicityType === t ? "bg-accent text-accent-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           {t === 'image' ? 'Imagem' : 'Escrita'}
@@ -3940,49 +4149,49 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                <div className="space-y-6 bg-surface/30 p-6 rounded-2xl border border-white/5">
-                  <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500">{t('adTitle')}</label>
-                    <input 
-                      type="text" 
-                      value={publicityTitle} 
+                <div className="space-y-4 bg-surface-2 p-6 rounded-sm border border-border">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-muted-foreground">{t('adTitle')}</label>
+                    <input
+                      type="text"
+                      value={publicityTitle}
                       onChange={(e) => setPublicityTitle(e.target.value)}
-                      className="w-full bg-surface border border-white/10 rounded-xl p-4 text-sm font-medium outline-none focus:border-blue-500 transition-all shadow-inner"
+                      className="w-full bg-surface border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
                       placeholder={t('specialTravelOfferPlaceholder')}
                     />
                   </div>
 
                   {publicityType === 'image' ? (
-                    <div className="space-y-4">
-                      <label className="text-sm font-semibold text-slate-500">{t('imageUpload2')}</label>
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-muted-foreground">{t('imageUpload2')}</label>
                       <div className="relative group cursor-pointer">
-                        <input 
-                          type="file" 
-                          accept="image/*" 
+                        <input
+                          type="file"
+                          accept="image/*"
                           onChange={handlePublicityImageUpload}
-                          className="absolute inset-0 opacity-0 cursor-pointer z-10" 
+                          className="absolute inset-0 opacity-0 cursor-pointer z-10"
                         />
-                        <div className="h-48 border-2 border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center gap-3 transition-all group-hover:border-blue-500/50 bg-surface/50 text-center">
+                        <div className="h-48 border-2 border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-3 transition-all group-hover:border-accent/50 bg-surface text-center">
                           {publicityImage ? (
-                            <img src={publicityImage} className="w-full h-full object-cover rounded-xl" />
+                            <img src={publicityImage} className="w-full h-full object-cover rounded-sm" />
                           ) : (
                             <>
-                              <div className="w-12 h-12 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-500">
+                              <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                                 <Plus size={24} />
                               </div>
-                              <p className="text-sm font-semibold text-slate-500 px-4">{t('clickToSelectImage')}</p>
+                              <p className="text-sm font-semibold text-muted-foreground px-4">{t('clickToSelectImage')}</p>
                             </>
                           )}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      <label className="text-sm font-semibold text-slate-500">{t('contentDescription')}</label>
-                      <textarea 
-                        value={publicityContent} 
+                    <div className="space-y-2">
+                      <label className="text-sm font-semibold text-muted-foreground">{t('contentDescription')}</label>
+                      <textarea
+                        value={publicityContent}
                         onChange={(e) => setPublicityContent(e.target.value)}
-                        className="w-full bg-surface border border-white/10 rounded-xl p-4 text-sm font-medium outline-none focus:border-blue-500 transition-all shadow-inner h-32 resize-none"
+                        className="w-full bg-surface border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors h-32 resize-none"
                         placeholder={t('describeOfferPlaceholder')}
                       />
                     </div>
@@ -3990,51 +4199,51 @@ export function AdminPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">{t('buttonIdCode')}</label>
-                      <input 
-                        type="text" 
-                        value={publicityCodeRef} 
+                      <label className="text-sm font-semibold text-muted-foreground">{t('buttonIdCode')}</label>
+                      <input
+                        type="text"
+                        value={publicityCodeRef}
                         onChange={(e) => setPublicityCodeRef(e.target.value)}
-                        className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs font-bold outline-none focus:border-blue-500"
+                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
                         placeholder={t('promoCodePlaceholder')}
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">{t('externalLink')}</label>
-                      <input 
-                        type="text" 
-                        value={publicityLink} 
+                      <label className="text-sm font-semibold text-muted-foreground">{t('externalLink')}</label>
+                      <input
+                        type="text"
+                        value={publicityLink}
                         onChange={(e) => setPublicityLink(e.target.value)}
-                        className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs outline-none focus:border-blue-500"
+                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground outline-none focus:border-accent/50 transition-colors"
                         placeholder="https://exemplo.com"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-4">
                   <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Globe size={14} className="text-blue-500" /> {t('geographicTargeting')}
+                    <Globe size={14} className="text-accent" /> {t('geographicTargeting')}
                   </h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">{t('continentLabel')}</label>
-                      <select 
+                      <label className="text-sm font-semibold text-muted-foreground">{t('continentLabel')}</label>
+                      <select
                         value={publicityTargetContinent}
                         onChange={(e) => handleContinentChangeForPublicity(e.target.value)}
-                        className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs outline-none focus:border-blue-500 appearance-none font-bold"
+                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
                       >
                         <option value="">{t('allContinentsOption')}</option>
                         {continents.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-semibold text-slate-500">{t('countryFieldLabel')}</label>
-                      <select 
+                      <label className="text-sm font-semibold text-muted-foreground">{t('countryFieldLabel')}</label>
+                      <select
                         value={publicityTargetCountry}
                         disabled={!publicityTargetContinent}
                         onChange={(e) => setPublicityTargetCountry(e.target.value)}
-                        className="w-full bg-surface border border-white/10 rounded-xl p-3 text-xs outline-none focus:border-blue-500 appearance-none font-bold disabled:opacity-50"
+                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50"
                       >
                         <option value="">{t('allCountriesOption')}</option>
                         {countries.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
@@ -4043,9 +4252,9 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-4">
                   <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Clock size={14} className="text-blue-500" /> {t('campaignDuration')}
+                    <Clock size={14} className="text-accent" /> {t('campaignDuration')}
                   </h4>
                   <div className="grid grid-cols-4 gap-3">
                     {[4, 10, 20, 30].map((days) => (
@@ -4053,8 +4262,8 @@ export function AdminPage() {
                         key={days}
                         onClick={() => setPublicityDuration(days)}
                         className={cn(
-                          "py-4 rounded-xl border font-semibold text-sm transition-all",
-                          publicityDuration === days ? "bg-blue-600 text-black border-blue-500 shadow-lg shadow-blue-600/20" : "bg-surface text-slate-500 border-white/5 hover:border-white/20"
+                          "py-4 rounded-sm border font-semibold text-sm transition-all",
+                          publicityDuration === days ? "bg-accent text-accent-foreground border-accent shadow-sm" : "bg-surface-2 text-muted-foreground border-border hover:border-accent/30"
                         )}
                       >
                         {days} Dias
@@ -4065,16 +4274,16 @@ export function AdminPage() {
 
               </div>
 
-              <div className="p-8 bg-surface flex items-center justify-end gap-4 border-t border-white/5">
-                <button 
+              <div className="p-6 bg-surface-2 flex items-center justify-end gap-4 border-t border-border">
+                <button
                   onClick={() => setShowCreatePublicityModal(false)}
-                  className="px-6 py-3 text-sm font-semibold text-slate-500 hover:text-foreground transition-all shadow-none"
+                  className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {t('cancel')}
                 </button>
-                <button 
+                <button
                   onClick={handleCreatePublicity}
-                  className="px-10 py-3 bg-blue-600 text-black font-semibold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg active:scale-95"
+                  className="flex items-center justify-center px-8 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
                 >
                   {t('publishAd')}
                 </button>

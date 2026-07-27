@@ -604,6 +604,7 @@ export type Database = {
           deactivated_until: string | null
           deactivation_reason: string | null
           email: string | null
+          followers_count: number
           id: string
           is_verified: boolean | null
           logo_url: string | null
@@ -629,6 +630,7 @@ export type Database = {
           deactivated_until?: string | null
           deactivation_reason?: string | null
           email?: string | null
+          followers_count?: number
           id?: string
           is_verified?: boolean | null
           logo_url?: string | null
@@ -654,6 +656,7 @@ export type Database = {
           deactivated_until?: string | null
           deactivation_reason?: string | null
           email?: string | null
+          followers_count?: number
           id?: string
           is_verified?: boolean | null
           logo_url?: string | null
@@ -820,6 +823,161 @@ export type Database = {
             columns: ["continent_id"]
             isOneToOne: false
             referencedRelation: "continents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_followers: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_followers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_followers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compliance_demands: {
+        Row: {
+          accuracy_meters: number | null
+          client_country: string | null
+          client_ip: string | null
+          demand_type: string
+          evidence_path: string | null
+          fulfilled_at: string | null
+          id: string
+          latitude: number | null
+          longitude: number | null
+          reason: string | null
+          requested_at: string
+          requested_by: string | null
+          status: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          accuracy_meters?: number | null
+          client_country?: string | null
+          client_ip?: string | null
+          demand_type: string
+          evidence_path?: string | null
+          fulfilled_at?: string | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          accuracy_meters?: number | null
+          client_country?: string | null
+          client_ip?: string | null
+          demand_type?: string
+          evidence_path?: string | null
+          fulfilled_at?: string | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compliance_demands_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_locations: {
+        Row: {
+          accuracy_meters: number | null
+          captured_at: string
+          client_country: string | null
+          client_ip: string | null
+          demand_id: string | null
+          id: string
+          latitude: number
+          longitude: number
+          source: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          accuracy_meters?: number | null
+          captured_at?: string
+          client_country?: string | null
+          client_ip?: string | null
+          demand_id?: string | null
+          id?: string
+          latitude: number
+          longitude: number
+          source?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          accuracy_meters?: number | null
+          captured_at?: string
+          client_country?: string | null
+          client_ip?: string | null
+          demand_id?: string | null
+          id?: string
+          latitude?: number
+          longitude?: number
+          source?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_locations_demand_id_fkey"
+            columns: ["demand_id"]
+            isOneToOne: false
+            referencedRelation: "compliance_demands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_locations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2773,10 +2931,43 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_business_review_stats: {
+        Args: { p_bad_rating?: number; p_max_avg?: number }
+        Returns: {
+          avg_rating: number
+          bad_reviews_count: number
+          business_id: string
+          business_name: string
+          last_bad_at: string
+          last_bad_comment: string
+          logo_url: string
+          owner_id: string
+          owner_name: string
+          reviews_count: number
+          status: string
+        }[]
+      }
+      admin_cancel_compliance: {
+        Args: { p_demand_id: string }
+        Returns: Json
+      }
       admin_grant_credits: {
         Args: { p_amount: number; p_reason: string; p_user_id: string }
         Returns: Json
       }
+      admin_request_compliance: {
+        Args: { p_reason?: string; p_type: string; p_user_id: string }
+        Returns: Json
+      }
+      fulfill_gps_demand: {
+        Args: { p_accuracy?: number; p_latitude: number; p_longitude: number }
+        Returns: Json
+      }
+      fulfill_photo_demand: {
+        Args: { p_avatar_url: string; p_evidence_path: string }
+        Returns: Json
+      }
+      has_pending_compliance: { Args: never; Returns: boolean }
       apply_credit_chargeback: {
         Args: {
           p_disputed_amount: number

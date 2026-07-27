@@ -30,46 +30,46 @@ interface MarketItem {
 }
 
 const ECOMMERCE_CATEGORIES = [
-  { id: 'tenis_sapatilhas', dbCategory: 'apparel' as const, label: '👟 Ténis & Sapatilhas' },
-  { id: 'telemoveis_tecnologia', dbCategory: 'art' as const, label: '📱 Telemóveis & Tecnologia' },
-  { id: 'moda_masculina', dbCategory: 'guides' as const, label: '👔 Moda Masculina' },
-  { id: 'moda_feminina', dbCategory: 'services' as const, label: '👗 Moda Feminina' },
-  { id: 'relogios_acessorios', dbCategory: 'gastronomy' as const, label: '⌚ Relógios & Smartwatches' },
-  { id: 'computadores_tablets', dbCategory: 'art' as const, label: '💻 Computadores & Tablets' },
-  { id: 'eletrodomesticos_cozinha', dbCategory: 'gastronomy' as const, label: '🍳 Eletrodomésticos & Cozinha' },
-  { id: 'perfumes_cosmeticos', dbCategory: 'services' as const, label: '💄 Perfumes & Cosméticos' },
-  { id: 'saude_suplementos', dbCategory: 'services' as const, label: '🏥 Saúde & Suplementos' },
-  { id: 'desporto_fitness', dbCategory: 'apparel' as const, label: '⚽ Desporto & Fitness' },
-  { id: 'consolas_jogos', dbCategory: 'art' as const, label: '🎮 Consolas & Jogos' },
-  { id: 'joias_bijuteria', dbCategory: 'guides' as const, label: '💎 Joias & Bijuteria' },
-  { id: 'livros_ebooks', dbCategory: 'guides' as const, label: '📚 Livros & E-books' },
-  { id: 'casa_jardim_decoracao', dbCategory: 'gastronomy' as const, label: '🏠 Casa, Jardim & Decoração' },
-  { id: 'malas_mochilas', dbCategory: 'apparel' as const, label: '🎒 Malas & Mochilas' },
-  { id: 'calcado_feminino', dbCategory: 'apparel' as const, label: '🥿 Calçado Feminino' },
-  { id: 'auscultadores_colunas', dbCategory: 'art' as const, label: '🎧 Auscultadores & Colunas' },
-  { id: 'brinquedos_hobbies', dbCategory: 'art' as const, label: '🧸 Brinquedos & Hobbies' },
-  { id: 'animais_estimacao', dbCategory: 'gastronomy' as const, label: '🐱 Animais de Estimação' },
-  { id: 'ferramentas_bricolage', dbCategory: 'services' as const, label: '🛠️ Ferramentas & Bricolage' },
-  { id: 'camaras_fotografia', dbCategory: 'art' as const, label: '📷 Câmaras & Fotografia' },
-  { id: 'acessorios_carros', dbCategory: 'services' as const, label: '🚗 Acessórios para Carros' },
-  { id: 'oculos_acessorios', dbCategory: 'apparel' as const, label: '🕶️ Óculos & Acessórios' },
-  { id: 'bebes_criancas', dbCategory: 'guides' as const, label: '🍼 Bebés & Crianças' },
-  { id: 'outros', dbCategory: 'apparel' as const, label: '📦 Outros Produtos' }
+  { id: 'tenis_sapatilhas', dbCategory: 'apparel' as const, labelKey: 'catSneakers' },
+  { id: 'telemoveis_tecnologia', dbCategory: 'art' as const, labelKey: 'catPhones' },
+  { id: 'moda_masculina', dbCategory: 'guides' as const, labelKey: 'catMensFashion' },
+  { id: 'moda_feminina', dbCategory: 'services' as const, labelKey: 'catWomensFashion' },
+  { id: 'relogios_acessorios', dbCategory: 'gastronomy' as const, labelKey: 'catWatches' },
+  { id: 'computadores_tablets', dbCategory: 'art' as const, labelKey: 'catComputers' },
+  { id: 'eletrodomesticos_cozinha', dbCategory: 'gastronomy' as const, labelKey: 'catAppliances' },
+  { id: 'perfumes_cosmeticos', dbCategory: 'services' as const, labelKey: 'catPerfumes' },
+  { id: 'saude_suplementos', dbCategory: 'services' as const, labelKey: 'catHealth' },
+  { id: 'desporto_fitness', dbCategory: 'apparel' as const, labelKey: 'catSports' },
+  { id: 'consolas_jogos', dbCategory: 'art' as const, labelKey: 'catGaming' },
+  { id: 'joias_bijuteria', dbCategory: 'guides' as const, labelKey: 'catJewellery' },
+  { id: 'livros_ebooks', dbCategory: 'guides' as const, labelKey: 'catBooks' },
+  { id: 'casa_jardim_decoracao', dbCategory: 'gastronomy' as const, labelKey: 'catHomeGarden' },
+  { id: 'malas_mochilas', dbCategory: 'apparel' as const, labelKey: 'catBags' },
+  { id: 'calcado_feminino', dbCategory: 'apparel' as const, labelKey: 'catWomensFootwear' },
+  { id: 'auscultadores_colunas', dbCategory: 'art' as const, labelKey: 'catHeadphones' },
+  { id: 'brinquedos_hobbies', dbCategory: 'art' as const, labelKey: 'catToys' },
+  { id: 'animais_estimacao', dbCategory: 'gastronomy' as const, labelKey: 'catPets' },
+  { id: 'ferramentas_bricolage', dbCategory: 'services' as const, labelKey: 'catTools' },
+  { id: 'camaras_fotografia', dbCategory: 'art' as const, labelKey: 'catCameras' },
+  { id: 'acessorios_carros', dbCategory: 'services' as const, labelKey: 'catCarAccessories' },
+  { id: 'oculos_acessorios', dbCategory: 'apparel' as const, labelKey: 'catGlasses' },
+  { id: 'bebes_criancas', dbCategory: 'guides' as const, labelKey: 'catBabies' },
+  { id: 'outros', dbCategory: 'apparel' as const, labelKey: 'catOtherProducts' }
 ];
 
 const ECOMMERCE_CURRENCIES = [
-  { id: 'E', symbol: 'E', label: 'EmigrantCoins (E)', rate: 1.0 },
-  { id: 'EUR', symbol: '€', label: 'Euro (€)', rate: 10.0 },
-  { id: 'USD', symbol: '$', label: 'Dólar Americano ($)', rate: 9.5 },
-  { id: 'GBP', symbol: '£', label: 'Libra Esterlina (£)', rate: 12.0 },
-  { id: 'CHF', symbol: 'CHF', label: 'Franco Suíço (CHF)', rate: 10.5 },
-  { id: 'BRL', symbol: 'R$', label: 'Real Brasileiro (R$)', rate: 1.6 },
-  { id: 'AOA', symbol: 'Kz', label: 'Kwanza Angolano (Kz)', rate: 0.01 },
-  { id: 'XOF', symbol: 'FCFA', label: 'Franco CFA (FCFA)', rate: 0.015 },
-  { id: 'MZN', symbol: 'MT', label: 'Metical Moçambicano (MT)', rate: 0.14 },
-  { id: 'CAD', symbol: 'C$', label: 'Dólar Canadiano (C$)', rate: 7.0 },
-  { id: 'AUD', symbol: 'A$', label: 'Dólar Australiano (A$)', rate: 6.5 },
-  { id: 'JPY', symbol: '¥', label: 'Iene Japonês (¥)', rate: 0.06 }
+  { id: 'E', symbol: 'E', labelKey: 'currencyEmigrantCoins', rate: 1.0 },
+  { id: 'EUR', symbol: '€', labelKey: 'currencyEur', rate: 10.0 },
+  { id: 'USD', symbol: '$', labelKey: 'currencyUsd', rate: 9.5 },
+  { id: 'GBP', symbol: '£', labelKey: 'currencyGbp', rate: 12.0 },
+  { id: 'CHF', symbol: 'CHF', labelKey: 'currencyChf', rate: 10.5 },
+  { id: 'BRL', symbol: 'R$', labelKey: 'currencyBrl', rate: 1.6 },
+  { id: 'AOA', symbol: 'Kz', labelKey: 'currencyAoa', rate: 0.01 },
+  { id: 'XOF', symbol: 'FCFA', labelKey: 'currencyXof', rate: 0.015 },
+  { id: 'MZN', symbol: 'MT', labelKey: 'currencyMzn', rate: 0.14 },
+  { id: 'CAD', symbol: 'C$', labelKey: 'currencyCad', rate: 7.0 },
+  { id: 'AUD', symbol: 'A$', labelKey: 'currencyAud', rate: 6.5 },
+  { id: 'JPY', symbol: '¥', labelKey: 'currencyJpy', rate: 0.06 }
 ];
 
 const getCurrencyObj = (curId: string | undefined) => {
@@ -91,10 +91,10 @@ const mapDbCategoryToSubcategory = (dbCat: string): string => {
   return dbCat;
 };
 
-const getCategoryLabel = (displayCategory: string | undefined, dbCategory: string) => {
+const getCategoryLabelKey = (displayCategory: string | undefined, dbCategory: string) => {
   const catId = displayCategory || mapDbCategoryToSubcategory(dbCategory);
   const catObj = ECOMMERCE_CATEGORIES.find(c => c.id === catId);
-  return catObj ? catObj.label : 'Outros Produtos';
+  return catObj ? catObj.labelKey : 'catOtherProductsPlain';
 };
 
 interface PurchaseRecord {
@@ -117,12 +117,12 @@ interface SaleRecord {
 }
 
 const PRESET_IMAGES = [
-  { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600', name: 'Ténis & Sapatilhas' },
-  { url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600', name: 'Telemóveis & Tecnologia' },
-  { url: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600', name: 'Moda Masculina' },
-  { url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600', name: 'Moda Feminina' },
-  { url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600', name: 'Relógios & Acessórios' },
-  { url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', name: 'Outros Produtos' },
+  { url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=600', nameKey: 'catSneakersPlain' },
+  { url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600', nameKey: 'catPhonesPlain' },
+  { url: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=600', nameKey: 'catMensFashionPlain' },
+  { url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=600', nameKey: 'catWomensFashionPlain' },
+  { url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600', nameKey: 'catWatchesPlain' },
+  { url: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600', nameKey: 'catOtherProductsPlain' },
 ];
 
 const INITIAL_ITEMS: MarketItem[] = [
@@ -264,7 +264,7 @@ export function MarketPage() {
   const handleFileUpload = async (file: File) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      addToast('Por favor, selecione apenas arquivos de imagem.', 'error');
+      addToast(t('toastSelectImageFilesOnly'), 'error');
       return;
     }
     
@@ -273,10 +273,10 @@ export function MarketPage() {
       const { url: publicUrl } = await uploadToR2('market', file);
       setCustomImageUrl(publicUrl);
       setCustomImageActive(true);
-      addToast('Imagem de capa carregada com sucesso!', 'success');
+      addToast(t('toastCoverUploaded'), 'success');
     } catch (err: any) {
       console.error('Exceção no upload:', err);
-      addToast('Erro inesperado no upload.', 'error');
+      addToast(t('toastErrUnexpectedUpload'), 'error');
     } finally {
       setIsUploading(false);
     }
@@ -366,7 +366,7 @@ export function MarketPage() {
 
       if (error) {
         console.error('Erro ao buscar produtos:', error);
-        addToast('Erro ao carregar anúncios do mercado.', 'error');
+        addToast(t('toastErrLoadMarketAds'), 'error');
       } else if (data) {
         const items: MarketItem[] = data.map((d: any) => {
           let desc = d.description || '';
@@ -509,21 +509,21 @@ export function MarketPage() {
   // Handle Free EmigrantCoins Drop using security definer RPC
   const handleClaimFreeCoins = async () => {
     if (!session) {
-      addToast('Por favor, faça login para resgatar moedas.', 'error');
+      addToast(t('toastLoginToRedeem'), 'error');
       return;
     }
     try {
       const { error } = await supabase.rpc('claim_free_coins');
       if (error) {
         console.error('Erro no RPC claim_free_coins:', error);
-        addToast('Não foi possível resgatar: ' + error.message, 'error');
+        addToast(t('errRedeemFailedPrefix') + error.message, 'error');
       } else {
-        addToast('🎉 Você recebeu uma remessa de Apoio de E 250.00 EmigrantCoins!', 'success');
+        addToast(t('toastAidReceived'), 'success');
         fetchWallet();
       }
     } catch (err: any) {
       console.error('Exceção ao reivindicar moedas:', err);
-      addToast('Erro ao processar resgate de moedas.', 'error');
+      addToast(t('toastErrRedeemCoins'), 'error');
     }
   };
 
@@ -531,22 +531,22 @@ export function MarketPage() {
   const handleCreateListing = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session) {
-      addToast('Por favor, faça login para criar anúncios.', 'error');
+      addToast(t('toastLoginToCreateAds'), 'error');
       return;
     }
     if (!newItemName || !newItemPrice || !newItemDesc) {
-      addToast('Por favor, preencha todos os campos obrigatórios.', 'error');
+      addToast(t('toastFillRequiredFields'), 'error');
       return;
     }
 
     if (customImageActive && !customImageUrl) {
-      addToast('Por favor, faça o upload de uma imagem de capa ou use um preset.', 'error');
+      addToast(t('toastUploadCoverOrPreset'), 'error');
       return;
     }
 
     const priceNum = parseFloat(newItemPrice);
     if (isNaN(priceNum) || priceNum <= 0) {
-      addToast('Por favor, insira um preço válido maior que zero.', 'error');
+      addToast(t('toastEnterValidPrice'), 'error');
       return;
     }
 
@@ -574,9 +574,9 @@ export function MarketPage() {
 
       if (error) {
         console.error('Erro ao inserir item:', error);
-        addToast('Erro ao criar anúncio: ' + error.message, 'error');
+        addToast(t('errCreateAdPrefix') + error.message, 'error');
       } else {
-        addToast('🚀 Produto anunciado com sucesso no Mercado de Emigrantes!', 'success');
+        addToast(t('toastProductListed'), 'success');
         
         // Reset form
         setNewItemName('');
@@ -595,7 +595,7 @@ export function MarketPage() {
       }
     } catch (err: any) {
       console.error('Exceção ao criar anúncio:', err);
-      addToast('Erro inesperado ao anunciar produto.', 'error');
+      addToast(t('toastErrUnexpectedAdvertise'), 'error');
     }
   };
 
@@ -603,7 +603,7 @@ export function MarketPage() {
   const handleRemoveItem = async (itemId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!session) return;
-    if (!confirm('Deseja realmente remover esta listagem do Mercado?')) return;
+    if (!confirm(t('confirmRemoveListing'))) return;
     
     try {
       const { error } = await supabase
@@ -614,30 +614,30 @@ export function MarketPage() {
 
       if (error) {
         console.error('Erro ao excluir item:', error);
-        addToast('Erro ao remover listagem: ' + error.message, 'error');
+        addToast(t('errRemoveListingPrefix') + error.message, 'error');
       } else {
-        addToast('Listagem removida com sucesso.', 'success');
+        addToast(t('toastListingRemoved'), 'success');
         fetchMarketItems();
       }
     } catch (err) {
       console.error('Exceção ao excluir item:', err);
-      addToast('Erro inesperado ao remover item.', 'error');
+      addToast(t('toastErrUnexpectedRemoveItem'), 'error');
     }
   };
 
   // Buy Item Action (opens checkout)
   const handleOpenCheckout = (item: MarketItem) => {
     if (!session) {
-      addToast('Por favor, faça login para adquirir itens.', 'error');
+      addToast(t('toastLoginToBuy'), 'error');
       return;
     }
     if (item.seller.id === session.user.id) {
-      addToast('Você não pode comprar o seu próprio produto.', 'error');
+      addToast(t('toastCannotBuyOwnProduct'), 'error');
       return;
     }
 
     if (walletBalance < item.price) {
-      addToast('Saldo insuficiente em EmigrantCoins. Resgate moedas grátis no painel!', 'error');
+      addToast(t('toastInsufficientCoins'), 'error');
       return;
     }
 
@@ -652,7 +652,7 @@ export function MarketPage() {
     if (!selectedItemForCheckout) return;
 
     if (!selectedItemForCheckout.isDigital && !checkoutShippingAddress) {
-      addToast('Por favor, preencha o endereço de envio para produtos físicos.', 'error');
+      addToast(t('toastFillShippingAddress'), 'error');
       return;
     }
 
@@ -667,9 +667,9 @@ export function MarketPage() {
 
       if (error) {
         console.error('Erro no RPC process_market_purchase:', error);
-        addToast('Falha na compra: ' + error.message, 'error');
+        addToast(t('errPurchaseFailedPrefix') + error.message, 'error');
       } else {
-        addToast(`🎉 Compra concluída! Adquiriu ${selectedItemForCheckout.name}`, 'success');
+        addToast(`${t('purchaseCompletePrefix')} ${selectedItemForCheckout.name}`, 'success');
         
         // Refresh all local databases & dashboards
         await Promise.all([
@@ -684,7 +684,7 @@ export function MarketPage() {
       }
     } catch (err: any) {
       console.error('Exceção ao efetuar checkout:', err);
-      addToast('Erro de conexão ou processamento.', 'error');
+      addToast(t('toastErrConnection'), 'error');
     } finally {
       setIsProcessingCheckout(false);
     }
@@ -739,7 +739,7 @@ export function MarketPage() {
               {t('migrantMarketUpper')}
             </h1>
             <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMIGRATION7</span>. Adquira guias de mobilidade e imigração, agende consultorias de vistos, contrate serviços de tradução certificada de documentos, ou anuncie as suas próprias soluções profissionais utilizando a moeda simulada de apoio **EmigrantCoins (E)**.
+              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMIGRATION7</span>. {t('marketEcosystemDescLong')}
             </p>
           </div>
           
@@ -822,10 +822,10 @@ export function MarketPage() {
       {/* Tabs Controller Block */}
       <div className="flex border-b border-border mb-6 overflow-x-auto whitespace-nowrap scrollbar-none">
         {[
-          { id: 'browse', label: 'Explorar Mercado', icon: Store },
-          { id: 'sell', label: 'Publicar Anúncio', icon: Plus },
-          { id: 'my-shop', label: 'Meu Painel Vendedor', icon: TrendingUp },
-          { id: 'purchases', label: 'Minhas Compras', icon: Package }
+          { id: 'browse', labelKey: 'exploreMarket', icon: Store },
+          { id: 'sell', labelKey: 'publishListing', icon: Plus },
+          { id: 'my-shop', labelKey: 'mySellerPanel', icon: TrendingUp },
+          { id: 'purchases', labelKey: 'myPurchases', icon: Package }
         ].map(tab => (
           <button
             key={tab.id}
@@ -838,7 +838,7 @@ export function MarketPage() {
             )}
           >
             <tab.icon size={15} />
-            <span>{tab.label}</span>
+            <span>{t(tab.labelKey)}</span>
           </button>
         ))}
       </div>
@@ -870,9 +870,9 @@ export function MarketPage() {
                     onChange={(e) => setCategoryFilter(e.target.value)}
                     className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                   >
-                    <option value="all">{language === 'pt' ? 'Todos os Produtos' : 'All Products'}</option>
+                    <option value="all">{language === 'pt' ? t('allProducts') : 'All Products'}</option>
                     {ECOMMERCE_CATEGORIES.map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.label}</option>
+                      <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
                     ))}
                   </select>
                 </div>
@@ -953,7 +953,7 @@ export function MarketPage() {
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold text-muted-foreground">
-                              {getCategoryLabel(item.displayCategory, item.category)}
+                              {t(getCategoryLabelKey(item.displayCategory, item.category))}
                             </span>
                             <span className="text-sm text-muted-foreground font-bold">
                               {item.salesCount} vendas
@@ -1089,7 +1089,7 @@ export function MarketPage() {
                       className="w-full bg-surface-2 border border-border focus:border-accent rounded-sm py-2 px-3 text-xs text-foreground outline-none transition-all"
                     >
                       {ECOMMERCE_CATEGORIES.map(cat => (
-                        <option key={cat.id} value={cat.id}>{cat.label}</option>
+                        <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
                       ))}
                     </select>
                   </div>
@@ -1279,9 +1279,9 @@ export function MarketPage() {
                               "relative aspect-square rounded-sm overflow-hidden border bg-black group",
                               (!customImageActive && newItemImage === img.url) ? "border-accent" : "border-border hover:border-muted-foreground"
                             )}
-                            title={img.name}
+                            title={t(img.nameKey)}
                           >
-                            <img src={img.url} alt={img.name} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
+                            <img src={img.url} alt={t(img.nameKey)} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
                             {(!customImageActive && newItemImage === img.url) && (
                               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                                 <Check size={24} className="text-accent" />
@@ -1523,8 +1523,8 @@ export function MarketPage() {
                           {record.isDigital ? (
                             <button 
                               onClick={() => {
-                                alert(`💾 Download simulado do arquivo: ${record.itemName}.pdf iniciado com sucesso.`);
-                                addToast('Guia baixado com sucesso!', 'success');
+                                alert(`${t('simulatedDownloadPrefix')} ${record.itemName}.pdf ${t('simulatedDownloadSuffix')}`);
+                                addToast(t('toastGuideDownloaded'), 'success');
                               }}
                               className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-black text-xs font-semibold rounded-sm transition-colors flex items-center gap-1"
                             >
@@ -1748,7 +1748,7 @@ export function MarketPage() {
                 <div className="p-5 space-y-5">
                   <div className="space-y-2">
                     <span className="text-xs font-semibold text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20 inline-block">
-                      {getCategoryLabel(selectedItemDetail.displayCategory, selectedItemDetail.category)}
+                      {t(getCategoryLabelKey(selectedItemDetail.displayCategory, selectedItemDetail.category))}
                     </span>
                     <h2 className="text-lg font-semibold text-foreground tracking-tight leading-snug">
                       {selectedItemDetail.name}
@@ -1756,7 +1756,7 @@ export function MarketPage() {
                     <div className="flex items-center gap-4 text-sm text-muted-foreground font-semibold">
                       <span>{selectedItemDetail.salesCount} vendas</span>
                       <span>•</span>
-                      <span>Classificação: {selectedItemDetail.rating} de 5 ★</span>
+                      <span>{t('ratingLabel')} {selectedItemDetail.rating} {t('outOfFiveStars')}</span>
                     </div>
                   </div>
 
@@ -1774,7 +1774,7 @@ export function MarketPage() {
                               {(selectedItemDetail.price / getCurrencyObj(selectedItemDetail.currency).rate).toFixed(2)}
                             </span>
                             <span className="text-sm text-muted-foreground font-semibold ml-1">
-                              {getCurrencyObj(selectedItemDetail.currency).label.split(' (')[0]}
+                              {t(getCurrencyObj(selectedItemDetail.currency).labelKey).split(' (')[0]}
                             </span>
                           </div>
                           <div className="text-sm text-muted-foreground font-bold">
