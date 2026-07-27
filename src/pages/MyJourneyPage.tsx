@@ -240,15 +240,9 @@ export function MyJourneyPage() {
   const aiOutputsLoadedRef = useRef(false);
   
   const [activeTab, setActiveTab] = useState<'overview' | 'documents' | 'financial' | 'prep' | 'logistics' | 'programs' | 'extra'>('overview');
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editProfileData, setEditProfileData] = useState<Partial<JourneyProfile>>({});
-  const [expandedSections, setExpandedSections] = useState<string[]>(['basic']);
-
-  const toggleSection = (section: string) => {
-    setExpandedSections(prev => 
-      prev.includes(section) ? prev.filter(s => s !== section) : [...prev, section]
-    );
-  };
+  const [isProfileWizardOpen, setIsProfileWizardOpen] = useState(false);
+  const [wizardStep, setWizardStep] = useState(0);
 
   const calculateProfileCompletion = (p: JourneyProfile | null) => {
     if (!p) return 0;
@@ -289,18 +283,28 @@ export function MyJourneyPage() {
     };
   }, [documents]);
 
-  const handleStartEditing = () => {
+  const PROFILE_WIZARD_STEPS = [
+    { id: 'personal', label: t('personalData'), icon: User },
+    { id: 'goal', label: t('myPurpose'), icon: Heart },
+    { id: 'basic', label: t('basicInformation'), icon: Globe },
+    { id: 'location', label: t('currentLocation'), icon: MapPin },
+    { id: 'education', label: t('educationField'), icon: GraduationCap },
+    { id: 'professional', label: t('professionalExperience'), icon: Briefcase },
+    { id: 'financial', label: t('financialSituation'), icon: DollarSign },
+    { id: 'history', label: t('immigrationHistory'), icon: Shield },
+  ];
+
+  const handleOpenProfileWizard = () => {
     if (profile) {
-      setEditProfileData({
-        ...profile
-      });
+      setEditProfileData({ ...profile });
     }
-    setIsEditingProfile(true);
+    setWizardStep(0);
+    setIsProfileWizardOpen(true);
   };
 
-  const handleSaveProfile = async () => {
+  const handleFinishProfileWizard = async () => {
     await handleUpdateProfile(editProfileData);
-    setIsEditingProfile(false);
+    setIsProfileWizardOpen(false);
   };
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalyzingSituation, setIsAnalyzingSituation] = useState(false);
@@ -604,7 +608,7 @@ export function MyJourneyPage() {
 
     } catch (err) {
       console.error('fetchData fatal error:', err);
-      addToast('Erro ao carregar dados.', 'error');
+      addToast(t('toastErrLoadData'), 'error');
     } finally {
       setLoading(false);
     }
@@ -616,7 +620,6 @@ export function MyJourneyPage() {
       const { error } = await supabase.from('journey_profiles').update(updates).eq('id', user.id);
       if (error) throw error;
       setProfile(prev => prev ? { ...prev, ...updates } : null);
-      setIsEditingProfile(false);
       // Invalidate cache
       JOURNEY_CACHE.timestamp = 0;
     } catch (err) {
@@ -675,7 +678,7 @@ export function MyJourneyPage() {
       addToast(newPinnedStatus ? 'Documento fixado!' : 'Documento desfixado!', 'success');
     } catch (err) {
       console.error('Error toggling pin status:', err);
-      addToast('Erro ao atualizar status de fixação.', 'error');
+      addToast(t('toastErrUpdatePinStatus'), 'error');
     }
   };
 
@@ -849,7 +852,7 @@ export function MyJourneyPage() {
               ${getBrainInstructions()}
 
               Contexto do Usuário:
-              Nome: ${user?.user_metadata.full_name || 'Usuário'}
+              Nome: ${user?.user_metadata.full_name || t('userSingular')}
               Origem: ${profile.origin_country}
               Destino: ${profile.destination_country}
               Visto: ${profile.visa_type}
@@ -862,7 +865,7 @@ export function MyJourneyPage() {
                  - No feedback, diga: "Este documento parece ser um [Tipo Detectado]. Por favor, faça o upload deste documento no campo específico de [Tipo Detectado] e envie a [Título Esperado] aqui."
               
               2. Análise Técnica Profunda:
-                 - Verifique se o nome no documento coincide com "${user?.user_metadata.full_name || 'Usuário'}".
+                 - Verifique se o nome no documento coincide com "${user?.user_metadata.full_name || t('userSingular')}".
                  - Verifique datas de validade, emissão e expiração. Elas devem estar de acordo com as exigências oficiais de ${profile.destination_country}.
                  - Verifique a autenticidade aparente, clareza e se o documento está completo.
                  
@@ -965,7 +968,7 @@ export function MyJourneyPage() {
         Informações Adicionais: ${genDocAdditionalInfo}
 
         Dados do Usuário:
-        Nome: ${user.user_metadata.full_name || 'Usuário'}
+        Nome: ${user.user_metadata.full_name || t('userSingular')}
         Origem: ${profile.origin_country}
         Destino: ${profile.destination_country}
         Visto: ${profile.visa_type}
@@ -1000,7 +1003,7 @@ export function MyJourneyPage() {
   const handleCopyToClipboard = () => {
     if (!generatedDoc) return;
     navigator.clipboard.writeText(generatedDoc);
-    addToast('Documento copiado para a área de transferência!', 'success');
+    addToast(t('toastDocCopied'), 'success');
   };
 
   const prepareInterview = async () => {
@@ -1103,11 +1106,11 @@ export function MyJourneyPage() {
     if (!user) return;
     const amount = parseFloat(financialAmount);
     if (!financialDescription.trim()) {
-      addToast('Por favor, digite uma descrição válida.', 'error');
+      addToast(t('toastEnterValidDescription'), 'error');
       return;
     }
     if (isNaN(amount) || amount <= 0) {
-      addToast('Por favor, insira um valor numérico maior que zero.', 'error');
+      addToast(t('toastEnterValidNumber'), 'error');
       return;
     }
 
@@ -1123,7 +1126,7 @@ export function MyJourneyPage() {
 
         if (error) throw error;
         setExpenses([...expenses, data]);
-        addToast('Despesa adicionada com sucesso!', 'success');
+        addToast(t('toastExpenseAdded'), 'success');
       } else {
         const { data, error } = await supabase.from('journey_expenses').insert({
           user_id: user.id,
@@ -1135,12 +1138,12 @@ export function MyJourneyPage() {
 
         if (error) throw error;
         setIncome([...income, data]);
-        addToast('Entrada adicionada com sucesso!', 'success');
+        addToast(t('toastEntryAdded'), 'success');
       }
       setIsFinancialModalOpen(false);
     } catch (err) {
       console.error('Error adding transaction:', err);
-      addToast('Erro ao salvar transação.', 'error');
+      addToast(t('toastErrSaveTransaction'), 'error');
     }
   };
 
@@ -1198,7 +1201,7 @@ export function MyJourneyPage() {
         
         ${getBrainInstructions()}
 
-        Analise a situação atual de ${user.user_metadata.full_name || 'Usuário'} para o seu processo de emigração.
+        Analise a situação atual de ${user.user_metadata.full_name || t('userSingular')} para o seu processo de emigração.
         
         DADOS DO PERFIL (MUITO IMPORTANTE - USE ESTES DADOS NA SUA RESPOSTA):
         - Nome Completo: ${profile.full_name || 'Não informado'}
@@ -1307,7 +1310,7 @@ export function MyJourneyPage() {
   };
 
   const handleDeleteAllDocuments = async () => {
-    if (!user || !window.confirm('Tem certeza que deseja apagar os documentos não fixados? Esta ação não pode ser desfeita.')) return;
+    if (!user || !window.confirm(t('confirmDeleteUnpinnedDocs'))) return;
     
     try {
       // 1. Get non-pinned documents to find their storage paths
@@ -1340,9 +1343,9 @@ export function MyJourneyPage() {
         if (deleteError) throw deleteError;
 
         setDocuments(documents.filter(d => d.is_pinned));
-        addToast('Documentos não fixados removidos.', 'success');
+        addToast(t('toastUnpinnedDocsRemoved'), 'success');
       } else {
-        addToast('Nenhum documento para apagar (todos estão fixados ou a lista está vazia).', 'info');
+        addToast(t('toastNoDocsToDelete'), 'info');
       }
     } catch (err) {
       console.error('Error deleting documents:', err);
@@ -1360,7 +1363,7 @@ export function MyJourneyPage() {
         ${getBrainInstructions()}
 
         Analise o perfil completo do usuário para listar os documentos necessários:
-        - Nome: ${user.user_metadata.full_name || 'Usuário'}
+        - Nome: ${user.user_metadata.full_name || t('userSingular')}
         - Origem: ${profile.origin_country}
         - Destino: ${profile.destination_country}
         - Tipo de Visto: ${profile.visa_type}
@@ -1439,17 +1442,6 @@ export function MyJourneyPage() {
       if (error) throw error;
     } catch (err) {
       console.error('Error saving notes:', err);
-    }
-  };
-
-  const handleSavePurpose = async (purpose: string) => {
-    if (!profile) return;
-    setProfile({ ...profile, purpose });
-    try {
-      const { error } = await supabase.from('journey_profiles').update({ purpose }).eq('id', user.id);
-      if (error) throw error;
-    } catch (err) {
-      console.error('Error saving purpose:', err);
     }
   };
 
@@ -1739,33 +1731,27 @@ export function MyJourneyPage() {
                         <AlertCircle size={12} />
                       </button>
                     </h3>
-                    <button 
-                      onClick={() => {
-                        if (isEditingProfile) {
-                          setIsEditingProfile(false);
-                        } else {
-                          handleStartEditing();
-                        }
-                      }}
+                    <button
+                      onClick={handleOpenProfileWizard}
                       className="text-sm font-semibold text-accent hover:underline transition-colors"
                     >
-                      {isEditingProfile ? t('cancel') : t('edit')}
+                      {t('edit')}
                     </button>
                   </div>
 
                   {/* Profile Completion Bar */}
-                  <div className="mb-8 space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
+                  <div className="space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
                     <div className="flex justify-between items-end">
                       <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
                     </div>
                     <div className="h-1.5 bg-surface rounded-sm overflow-hidden border border-border/30">
-                      <motion.div 
+                      <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${completionPercentage}%` }}
                         className={cn(
                           "h-full transition-all duration-500",
-                          completionPercentage < 40 ? "bg-accent/85" : 
+                          completionPercentage < 40 ? "bg-accent/85" :
                           completionPercentage < 80 ? "bg-accent/85" : "bg-accent"
                         )}
                       />
@@ -1774,449 +1760,6 @@ export function MyJourneyPage() {
                       {completionPercentage < 100 ? "Preencha mais campos para uma análise de IA mais precisa." : "Perfil completo para análise profunda."}
                     </p>
                   </div>
-
-                  {isEditingProfile ? (
-                    <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-                      {/* Section: Basic Info */}
-                      <div className="bg-background/50 rounded-sm border border-border overflow-hidden shadow-md">
-                        <button 
-                          onClick={() => toggleSection('basic')}
-                          className="w-full p-4 bg-surface/20 flex items-center justify-between hover:bg-surface/40 transition-colors"
-                        >
-                          <span className="text-xs font-semibold flex items-center gap-3 text-foreground">
-                            <Globe size={13} className="text-accent" /> {t('basicInformation')}
-                          </span>
-                          {expandedSections.includes('basic') ? <ChevronUp size={14} className="text-muted-foreground" /> : <ChevronDown size={14} className="text-muted-foreground" />}
-                        </button>
-                        {expandedSections.includes('basic') && (
-                          <div className="p-5 space-y-5 bg-background">
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('originCountry')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
-                                value={editProfileData.origin_country || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, origin_country: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('destinationCountry')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
-                                value={editProfileData.destination_country || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, destination_country: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('visaType')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-none focus:border-accent/50 focus:ring-0 transition-all font-semibold"
-                                value={editProfileData.visa_type || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, visa_type: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('currentSituation')}</label>
-                              <div className="relative">
-                                <select 
-                                  className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none font-semibold"
-                                  value={editProfileData.current_status || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
-                                >
-                                  <option value="">{t('selectOption')}</option>
-                                  <option value="Planejamento">{t('planning')}</option>
-                                  <option value="Documentação">{t('documentationStatus')}</option>
-                                  <option value="Visto Aplicado">{t('visaApplied')}</option>
-                                  <option value="Aprovado">{t('approved')}</option>
-                                  <option value="Em Viagem">{t('travelling')}</option>
-                                </select>
-                                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: Personal Data */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('personal')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <User size={14} /> {t('personalData')}
-                          </span>
-                          {expandedSections.includes('personal') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('personal') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('fullNameField')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.full_name || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, full_name: e.target.value })}
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('dateOfBirth')}</label>
-                                <input 
-                                  type="date" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.date_of_birth || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, date_of_birth: e.target.value })}
-                                />
-                              </div>
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('nationality')}</label>
-                                <input 
-                                  type="text" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.nationality || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, nationality: e.target.value })}
-                                />
-                              </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('maritalStatus')}</label>
-                                <select 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.marital_status || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
-                                >
-                                  <option value="">{t('selectOption')}</option>
-                                  {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('dependents')}</label>
-                                <input 
-                                  type="number" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.number_of_dependents || 0}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, number_of_dependents: parseInt(e.target.value) })}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: Current Location */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('location')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <MapPin size={14} /> {t('currentLocation')}
-                          </span>
-                          {expandedSections.includes('location') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('location') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentCountry')}</label>
-                                <input 
-                                  type="text" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.current_country || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, current_country: e.target.value })}
-                                />
-                              </div>
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentCity')}</label>
-                                <input 
-                                  type="text" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.current_city || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, current_city: e.target.value })}
-                                />
-                              </div>
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentLegalStatus')}</label>
-                              <select 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.legal_status || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
-                              >
-                                <option value="">{t('selectOption')}</option>
-                                {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                              </select>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <input 
-                                type="checkbox"
-                                id="has_been_in_destination_country"
-                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
-                                checked={editProfileData.has_been_in_destination_country || false}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
-                              />
-                              <label htmlFor="has_been_in_destination_country" className="text-sm font-bold text-slate-400">{t('beenToDestination')}</label>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: Education */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('education')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <GraduationCap size={14} /> {t('educationField')}
-                          </span>
-                          {expandedSections.includes('education') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('education') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('educationLevelLabel2')}</label>
-                              <select 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.education_level || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
-                              >
-                                <option value="">{t('selectOption')}</option>
-                                {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                              </select>
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('fieldOfStudy')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.field_of_study || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, field_of_study: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('institutionName')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.institution_name || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, institution_name: e.target.value })}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: Professional */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('professional')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <Briefcase size={14} /> {t('professionalExperience')}
-                          </span>
-                          {expandedSections.includes('professional') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('professional') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('currentRole')}</label>
-                              <input 
-                                type="text" 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.current_job_title || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, current_job_title: e.target.value })}
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('yearsExpShort')}</label>
-                                <input 
-                                  type="number" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.years_of_experience || 0}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, years_of_experience: parseInt(e.target.value) })}
-                                />
-                              </div>
-                              <div>
-                                <label className="text-sm font-bold text-slate-500 mb-1 block">{t('professionalField')}</label>
-                                <input 
-                                  type="text" 
-                                  className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                  value={editProfileData.professional_field || ''}
-                                  onChange={(e) => setEditProfileData({ ...editProfileData, professional_field: e.target.value })}
-                                />
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <input 
-                                type="checkbox"
-                                id="has_job_offer_in_destination"
-                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
-                                checked={editProfileData.has_job_offer_in_destination || false}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
-                              />
-                              <label htmlFor="has_job_offer_in_destination" className="text-sm font-bold text-slate-400">{t('hasJobOfferDestination')}</label>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: Financial */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('financial')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <DollarSign size={14} /> {t('financialSituation')}
-                          </span>
-                          {expandedSections.includes('financial') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('financial') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('monthlyIncome')}</label>
-                              <select 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.monthly_income_range || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, monthly_income_range: e.target.value })}
-                              >
-                                <option value="">{t('selectOption')}</option>
-                                {INCOME_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                              </select>
-                            </div>
-                            <div>
-                              <label className="text-sm font-bold text-slate-500 mb-1 block">{t('availableSavings')}</label>
-                              <select 
-                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-all"
-                                value={editProfileData.savings_range || ''}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, savings_range: e.target.value })}
-                              >
-                                <option value="">{t('selectOption')}</option>
-                                {SAVINGS_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                              </select>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <input 
-                                type="checkbox"
-                                id="has_sponsor"
-                                className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
-                                checked={editProfileData.has_sponsor || false}
-                                onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
-                              />
-                              <label htmlFor="has_sponsor" className="text-sm font-bold text-slate-400">{t('hasSponsorQ')}</label>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Section: History */}
-                      <div className="border border-white/5 rounded-sm overflow-hidden">
-                        <button 
-                          onClick={() => toggleSection('history')}
-                          className="w-full p-4 bg-foreground/5 flex items-center justify-between hover:bg-foreground/10 transition-colors"
-                        >
-                          <span className="text-sm font-bold flex items-center gap-2">
-                            <Shield size={14} /> {t('immigrationHistory')}
-                          </span>
-                          {expandedSections.includes('history') ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                        {expandedSections.includes('history') && (
-                          <div className="p-4 space-y-4 bg-surface-2">
-                            <div className="space-y-3">
-                              {[
-                                { id: 'previous_visa_refusal', label: 'Visto já recusado?' },
-                                { id: 'previous_deportation', label: 'Já foi deportado?' },
-                                { id: 'previous_illegal_entry', label: 'Entrada ilegal anterior?' },
-                                { id: 'has_valid_visa', label: 'Possui visto válido?' }
-                              ].map(item => (
-                                <div key={item.id} className="flex items-center gap-3">
-                                  <input 
-                                    type="checkbox"
-                                    id={item.id}
-                                    className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
-                                    checked={(editProfileData as any)[item.id] || false}
-                                    onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
-                                  />
-                                  <label htmlFor={item.id} className="text-sm font-bold text-slate-400">{item.label}</label>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <button 
-                        onClick={handleSaveProfile}
-                        className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm hover:bg-opacity-90 transition-all rounded-sm mt-6 sticky bottom-0 z-10 shadow-lg shadow-md border border-accent/20"
-                      >
-                        {t('saveSmartProfile')}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* AI Risk Assessment - Elegant Dark */}
-                      <div className="p-5 bg-background border border-border rounded-sm mb-6 shadow-xl shadow-black/20">
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="text-xs font-semibold text-muted-foreground">{t('aiRiskAssessment')}</span>
-                          <div className={cn(
-                            "px-3 py-1 rounded-sm text-xs font-semibold flex items-center gap-2 border",
-                            profile?.risk_level === 'low' ? "bg-accent/10 text-accent border-accent/20" :
-                            profile?.risk_level === 'medium' ? "bg-accent/10 text-accent border-accent/20" :
-                            "bg-accent/10 text-accent border-accent/20"
-                          )}>
-                            <div className={cn("w-1.5 h-1.5 rounded-full", 
-                               profile?.risk_level === 'low' ? "bg-accent" :
-                               profile?.risk_level === 'medium' ? "bg-accent" : "bg-accent"
-                            )} />
-                            {profile?.risk_level || 'Pendente'}
-                          </div>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed font-semibold">
-                          {profile?.risk_level 
-                            ? `Com base no seu histórico, o risco é ${profile.risk_level === 'low' ? 'baixo' : profile.risk_level === 'medium' ? 'moderado' : 'alto'}.` 
-                            : "Aguardando análise profunda de dados e documentos pelo Panfilo.ai."}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('originCountry')}</span>
-                          <span className="text-xs font-semibold text-foreground">{profile?.origin_country || '---'}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('destinationCountry')}</span>
-                          <span className="text-xs font-semibold text-foreground">{profile?.destination_country || '---'}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('visaType')}</span>
-                          <span className="text-xs font-semibold text-foreground">{profile?.visa_type || '---'}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('currentSituation')}</span>
-                          <span className={cn(
-                            "text-xs font-semibold px-2 py-1 rounded bg-background border border-border shadow-sm text-accent"
-                          )}>
-                            {profile?.current_status || '---'}
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('nameLabel')}</span>
-                          <span className="text-xs font-semibold text-foreground">{profile?.full_name || user?.user_metadata?.full_name || '---'}</span>
-                        </div>
-                        <div className="flex justify-between items-center py-2.5 border-b border-border/40">
-                          <span className="text-xs text-muted-foreground font-semibold">{t('educationField')}</span>
-                          <span className="text-xs font-semibold text-foreground">{profile?.education_level || '---'}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </section>
               </div>
 
@@ -2250,113 +1793,417 @@ export function MyJourneyPage() {
                         </div>
                         <div>
                           <p className="text-xs font-semibold text-orange-500">{t('lowBalanceAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">Seu saldo atual é de {currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('yourCurrentBalanceIs')} {currentBalance.toLocaleString(undefined, { style: 'currency', currency: 'USD' })}.</p>
                         </div>
                       </motion.div>
                     )}
                   </div>
+                </div>
+            </div>
 
-                  {/* Purpose Section - Elegant Dark style with Integrated Countdown */}
-                  <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 relative overflow-hidden">
-                    {/* Background Countdown Accent */}
-                    {daysToTravel !== null && (
-                      <div className="absolute -top-10 -right-10 opacity-5 pointer-events-none text-accent">
-                        <span className="text-[180px] font-semibold tracking-tighter leading-none">{daysToTravel}</span>
+            {/* Unified Profile + Goal Wizard Modal */}
+            {isProfileWizardOpen && (
+              <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-surface border border-border rounded-sm w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+                  <div className="p-4 border-b border-border flex items-center justify-between">
+                    <div>
+                      <h4 className="text-base font-semibold text-foreground">{t('profile')}</h4>
+                      <p className="text-xs font-semibold text-muted-foreground mt-0.5">
+                        {t('step')} {wizardStep + 1}/{PROFILE_WIZARD_STEPS.length} · {PROFILE_WIZARD_STEPS[wizardStep].label}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setIsProfileWizardOpen(false)}
+                      className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  {/* Step Progress Bar */}
+                  <div className="px-4 pt-4 flex gap-1.5">
+                    {PROFILE_WIZARD_STEPS.map((s, idx) => (
+                      <div
+                        key={s.id}
+                        className={cn(
+                          "h-1.5 flex-1 rounded-full transition-colors",
+                          idx <= wizardStep ? "bg-accent" : "bg-surface-2"
+                        )}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="p-6 space-y-4 overflow-y-auto">
+                    {/* Step: Dados Pessoais */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'personal' && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('fullNameField')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.full_name || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, full_name: e.target.value })}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('dateOfBirth')}</label>
+                            <input
+                              type="date"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.date_of_birth || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, date_of_birth: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('nationality')}</label>
+                            <input
+                              type="text"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.nationality || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, nationality: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('maritalStatus')}</label>
+                            <select
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
+                              value={editProfileData.marital_status || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
+                            >
+                              <option value="">{t('selectOption')}</option>
+                              {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('dependents')}</label>
+                            <input
+                              type="number"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.number_of_dependents || 0}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, number_of_dependents: parseInt(e.target.value) })}
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
 
-                    <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-6 border-b border-border pb-6">
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 bg-accent/10 rounded-sm border border-accent/20 shadow-sm">
-                          <Heart size={20} className="text-accent" />
-                        </div>
-                        <div>
-                          <h3 className="text-xs font-semibold text-foreground leading-tight">
-                            {t('myPurpose')}
-                          </h3>
-                          <p className="text-xs text-muted-foreground font-semibold mt-1">{t('visionMotivation')}</p>
-                        </div>
-                      </div>
-
-                      {/* Integrated Countdown Display */}
-                      <div className="flex items-center gap-6 bg-background p-4 rounded-sm border border-border shadow-inner relative z-10">
-                        {daysToTravel !== null ? (
-                          <div className="flex items-center gap-4">
-                            <div className="text-center">
-                              <div className="text-2xl font-semibold text-accent tracking-tighter leading-none">{Math.max(0, daysToTravel)}</div>
-                              <div className="text-xs font-semibold text-muted-foreground mt-1">{t('daysUntilDeparture')}</div>
-                            </div>
-                            <div className="w-px h-8 bg-border" />
-                            <div className="text-right">
-                              <div className="text-sm font-semibold text-foreground">
-                                {profile?.travel_date ? format(parseISO(profile.travel_date), 'dd/MM/yyyy') : '---'}
-                              </div>
-                              <div className="text-xs font-semibold text-muted-foreground mt-1">{t('departureDate')}</div>
+                    {/* Step: Meu Objetivo */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'goal' && (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('goalsObjective')}</label>
+                            <div className="relative group">
+                              <select
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
+                                value={editProfileData.goal_type || ''}
+                                onChange={(e) => setEditProfileData({ ...editProfileData, goal_type: e.target.value })}
+                              >
+                                <option value="">{t('selectOption')}</option>
+                                {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                             </div>
                           </div>
-                        ) : (
-                          <button 
-                            onClick={() => setIsEditingProfile(true)}
-                            className="flex items-center gap-2 text-xs font-semibold text-accent hover:opacity-80 transition-colors"
-                          >
-                            <Clock size={12} /> {t('setTravelDate')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('goalsObjective')}</label>
-                        <div className="relative group">
-                          <select
-                            className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
-                            value={profile?.goal_type || ''}
-                            onChange={(e) => handleUpdateProfile({ goal_type: e.target.value })}
-                          >
-                            <option value="" className="bg-surface">{t('selectOption')}</option>
-                            {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('timeExpectation')}</label>
+                            <div className="relative group">
+                              <select
+                                className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
+                                value={editProfileData.timeline || ''}
+                                onChange={(e) => setEditProfileData({ ...editProfileData, timeline: e.target.value })}
+                              >
+                                <option value="">{t('selectOption')}</option>
+                                {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <div>
-                        <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('timeExpectation')}</label>
-                        <div className="relative group">
-                          <select
-                            className="w-full bg-background border border-border rounded-sm p-3.5 text-xs outline-none focus:border-accent/50 focus:ring-0 transition-all appearance-none text-foreground font-semibold"
-                            value={profile?.timeline || ''}
-                            onChange={(e) => handleUpdateProfile({ timeline: e.target.value })}
-                          >
-                            <option value="" className="bg-surface">{t('selectOption')}</option>
-                            {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt} className="bg-surface">{opt}</option>)}
-                          </select>
-                          <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
-                        </div>
-                      </div>
-                    </div>
 
-                    <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('detailedReport')}</label>
-                    <div className="bg-background border border-border rounded-sm p-1 shadow-inner focus-within:border-accent/50 transition-all">
-                      <textarea
-                        className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[160px] outline-none text-foreground resize-none font-semibold placeholder-muted-foreground/40"
-                        placeholder={t('purposePlaceholder')}
-                        value={profile?.purpose}
-                        onChange={(e) => handleSavePurpose(e.target.value)}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
-                      <p className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
-                         <CheckCircle2 size={12} className="text-accent" /> {t('panfiloSynced')}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-accent" />
-                        <span className="text-xs text-muted-foreground font-semibold">D.C. Framework Active</span>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('detailedReport')}</label>
+                          <textarea
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs leading-relaxed min-h-[160px] outline-none focus:border-accent/50 transition-colors text-foreground resize-none font-semibold"
+                            placeholder={t('purposePlaceholder')}
+                            value={editProfileData.purpose || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, purpose: e.target.value })}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </section>
+                    )}
+
+                    {/* Step: Informações Básicas / Destino */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'basic' && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('originCountry')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.origin_country || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, origin_country: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('destinationCountry')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.destination_country || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, destination_country: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('visaType')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.visa_type || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, visa_type: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentSituation')}</label>
+                          <div className="relative">
+                            <select
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors appearance-none text-foreground font-semibold"
+                              value={editProfileData.current_status || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
+                            >
+                              <option value="">{t('selectOption')}</option>
+                              <option value="Planejamento">{t('planning')}</option>
+                              <option value="Documentação">{t('documentationStatus')}</option>
+                              <option value="Visto Aplicado">{t('visaApplied')}</option>
+                              <option value="Aprovado">{t('approved')}</option>
+                              <option value="Em Viagem">{t('travelling')}</option>
+                            </select>
+                            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step: Localização Atual */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'location' && (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentCountry')}</label>
+                            <input
+                              type="text"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.current_country || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, current_country: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentCity')}</label>
+                            <input
+                              type="text"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.current_city || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, current_city: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentLegalStatus')}</label>
+                          <select
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.legal_status || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
+                          >
+                            <option value="">{t('selectOption')}</option>
+                            {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            id="has_been_in_destination_country"
+                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                            checked={editProfileData.has_been_in_destination_country || false}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
+                          />
+                          <label htmlFor="has_been_in_destination_country" className="text-xs font-semibold text-muted-foreground">{t('beenToDestination')}</label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step: Educação */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'education' && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('educationLevelLabel2')}</label>
+                          <select
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.education_level || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
+                          >
+                            <option value="">{t('selectOption')}</option>
+                            {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('fieldOfStudy')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.field_of_study || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, field_of_study: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('institutionName')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.institution_name || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, institution_name: e.target.value })}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step: Experiência Profissional */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'professional' && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('currentRole')}</label>
+                          <input
+                            type="text"
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.current_job_title || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, current_job_title: e.target.value })}
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('yearsExpShort')}</label>
+                            <input
+                              type="number"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.years_of_experience || 0}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, years_of_experience: parseInt(e.target.value) })}
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('professionalField')}</label>
+                            <input
+                              type="text"
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={editProfileData.professional_field || ''}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, professional_field: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            id="has_job_offer_in_destination"
+                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                            checked={editProfileData.has_job_offer_in_destination || false}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
+                          />
+                          <label htmlFor="has_job_offer_in_destination" className="text-xs font-semibold text-muted-foreground">{t('hasJobOfferDestination')}</label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step: Situação Financeira */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'financial' && (
+                      <div className="space-y-4">
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('monthlyIncome')}</label>
+                          <select
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.monthly_income_range || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, monthly_income_range: e.target.value })}
+                          >
+                            <option value="">{t('selectOption')}</option>
+                            {INCOME_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('availableSavings')}</label>
+                          <select
+                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                            value={editProfileData.savings_range || ''}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, savings_range: e.target.value })}
+                          >
+                            <option value="">{t('selectOption')}</option>
+                            {SAVINGS_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            id="has_sponsor"
+                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                            checked={editProfileData.has_sponsor || false}
+                            onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
+                          />
+                          <label htmlFor="has_sponsor" className="text-xs font-semibold text-muted-foreground">{t('hasSponsorQ')}</label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step: Histórico de Imigração */}
+                    {PROFILE_WIZARD_STEPS[wizardStep].id === 'history' && (
+                      <div className="space-y-3">
+                        {[
+                          { id: 'previous_visa_refusal', label: t('visaRefusedBefore') },
+                          { id: 'previous_deportation', label: t('alreadyDeported') },
+                          { id: 'previous_illegal_entry', label: 'Entrada ilegal anterior?' },
+                          { id: 'has_valid_visa', label: t('hasValidVisa') }
+                        ].map(item => (
+                          <div key={item.id} className="flex items-center gap-3">
+                            <input
+                              type="checkbox"
+                              id={item.id}
+                              className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                              checked={(editProfileData as any)[item.id] || false}
+                              onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
+                            />
+                            <label htmlFor={item.id} className="text-xs font-semibold text-muted-foreground">{item.label}</label>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-surface-2 border-t border-border flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => setWizardStep((s) => Math.max(0, s - 1))}
+                      disabled={wizardStep === 0}
+                      className="px-5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                    >
+                      {t('previous')}
+                    </button>
+                    {wizardStep < PROFILE_WIZARD_STEPS.length - 1 ? (
+                      <button
+                        onClick={() => setWizardStep((s) => Math.min(PROFILE_WIZARD_STEPS.length - 1, s + 1))}
+                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                      >
+                        {t('next')}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleFinishProfileWizard}
+                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                      >
+                        {t('finish')}
+                      </button>
+                    )}
+                  </div>
                 </div>
-            </div>
+              </div>
+            )}
 
             {/* Full Width AI Analysis Card - Facebook Dark Mode Polish */}
             <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden shadow-xl shadow-black/30 group">
