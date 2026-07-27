@@ -302,7 +302,7 @@ export function ProfilePage() {
       
       if (error) throw error;
       return (data || []).map((j: any) => {
-        const authorName = j.profiles?.full_name || t('anonymous') || 'Usuário';
+        const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
         return {
           id: j.id,

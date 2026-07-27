@@ -163,7 +163,7 @@ export function TurismoJourneyList({
   // Open Editor for Creation
   const handleCreateNew = () => {
     if (!currentUserId) {
-      alert('Faça login para criar uma jornada.');
+      alert(t('loginToCreateJourney'));
       return;
     }
     setEditingJourney(null);
@@ -298,7 +298,7 @@ export function TurismoJourneyList({
       }
     } catch (err) {
       console.error('Error saving journey:', err);
-      alert('Erro ao salvar jornada.');
+      alert(t('errSaveJourney'));
     } finally {
       setIsSaving(false);
     }
@@ -307,7 +307,7 @@ export function TurismoJourneyList({
   // Delete Journey
   const handleDeleteJourney = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Deseja realmente excluir esta jornada interativa? Esta ação é irreversível.')) return;
+    if (!confirm(t('confirmDeleteJourney'))) return;
 
     try {
       const { error } = await supabase
@@ -323,7 +323,7 @@ export function TurismoJourneyList({
       }
     } catch (err) {
       console.error('Error deleting journey:', err);
-      alert('Erro ao excluir jornada.');
+      alert(t('errDeleteJourney'));
     }
   };
 
@@ -346,7 +346,7 @@ export function TurismoJourneyList({
   // Add a sub-step from within the list timeline view
   const handleAddSubStepInList = async (stepId: string) => {
     if (!newSubTitle.trim()) {
-      alert('A sub-etapa precisa de um título.');
+      alert(t('alertSubStepNeedsTitle'));
       return;
     }
 
@@ -395,7 +395,7 @@ export function TurismoJourneyList({
       }));
     } catch (err) {
       console.error('Error adding sub-step in list:', err);
-      alert('Erro ao salvar sub-etapa no banco de dados.');
+      alert(t('errSaveSubStepDb'));
     }
   };
 
@@ -463,7 +463,7 @@ export function TurismoJourneyList({
 
   // Delete sub-step from list view
   const handleDeleteSubStepInList = async (stepId: string, subStepId: string) => {
-    if (!confirm('Deseja realmente excluir esta sub-etapa?')) return;
+    if (!confirm(t('confirmDeleteSubStep'))) return;
 
     const step = activeSteps.find(s => s.id === stepId);
     if (!step) return;
@@ -718,7 +718,7 @@ export function TurismoJourneyList({
                                 <span className="flex items-center gap-1">Prazo / Data: {step.step_date}</span>
                               )}
                               {step.location && (
-                                <span className="flex items-center gap-1 text-foreground">Localização: {step.location}</span>
+                                <span className="flex items-center gap-1 text-foreground">{t('locationColon')} {step.location}</span>
                               )}
                             </div>
 
@@ -1017,7 +1017,7 @@ export function TurismoJourneyList({
                         {/* Author info */}
                         <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-1">
                           <Avatar src={journey.user_avatar} className="w-3.5 h-3.5 rounded-full" />
-                          <span className="truncate max-w-[120px]">{journey.user_name || 'Usuário'}</span>
+                          <span className="truncate max-w-[120px]">{journey.user_name || t('userSingular')}</span>
                         </div>
 
                         <h3 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 leading-snug group-hover:text-accent transition-colors">

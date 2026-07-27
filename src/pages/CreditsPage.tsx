@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Sparkles, Wallet, TrendingUp, TrendingDown, Loader2, Check, AlertTriangle, ShoppingCart, Clock } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Loader2, Check, AlertTriangle, ShoppingCart, Clock, Zap } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { Skeleton } from '../components/ui/Skeleton';
 import {
   getWallet,
   getTransactions,
@@ -143,155 +143,190 @@ export function CreditsPage() {
   const balance = wallet?.balance ?? 0;
   const isLow = !loading && balance < LOW_BALANCE_THRESHOLD;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="animate-spin text-blue-500" size={32} />
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-background text-foreground p-6 md:p-10">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 bg-blue-600/10 rounded-xl">
-              <Sparkles className="text-blue-500" size={24} />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
+          <div className="flex items-center gap-6">
+            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+              <Zap size={32} className="text-accent" />
             </div>
-            <h1 className="text-2xl font-bold">{t('aiCredits')}</h1>
+            <div>
+              <h1 className="text-base font-semibold text-foreground mb-2">
+                {t('aiCredits')}
+              </h1>
+              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
+                {t('creditsPageSubtitle')}
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-slate-500">{t('creditsPageSubtitle')}</p>
         </div>
 
         {confirmingPayment && (
-          <div className="flex items-center gap-3 p-4 bg-blue-600/10 border border-blue-500/20 rounded-xl">
-            <Loader2 className="animate-spin text-blue-500 shrink-0" size={18} />
-            <p className="text-sm font-medium">{t('checkoutProcessing')}</p>
+          <div className="flex items-center gap-3 p-4 bg-accent/10 border border-accent/20 rounded-sm mb-8">
+            <Loader2 className="animate-spin text-accent shrink-0" size={18} />
+            <p className="text-sm font-semibold text-foreground">{t('checkoutProcessing')}</p>
           </div>
         )}
 
         {isLow && (
-          <div className="flex items-center gap-3 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-            <AlertTriangle className="text-amber-500 shrink-0" size={18} />
-            <p className="text-sm font-medium">{t('lowBalanceWarning')}</p>
+          <div className="flex items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm mb-8">
+            <AlertTriangle className="text-accent shrink-0" size={18} />
+            <p className="text-sm font-semibold text-foreground">{t('lowBalanceWarning')}</p>
           </div>
         )}
 
-        {/* Balance summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl">
-            <div className="flex items-center gap-2 text-slate-500 mb-2">
-              <Wallet size={16} />
-              <span className="text-sm font-semibold">{t('currentBalanceLabel')}</span>
-            </div>
-            <p className="text-2xl font-bold">
-              {balance} <span className="text-sm font-medium text-slate-500">{t('creditsUnit')}</span>
-            </p>
-          </div>
-          <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl">
-            <div className="flex items-center gap-2 text-slate-500 mb-2">
-              <TrendingUp size={16} />
-              <span className="text-sm font-semibold">{t('totalPurchased')}</span>
-            </div>
-            <p className="text-2xl font-bold">{wallet?.lifetime_purchased ?? 0}</p>
-          </div>
-          <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl">
-            <div className="flex items-center gap-2 text-slate-500 mb-2">
-              <TrendingDown size={16} />
-              <span className="text-sm font-semibold">{t('totalUsed')}</span>
-            </div>
-            <p className="text-2xl font-bold">{wallet?.lifetime_used ?? 0}</p>
-          </div>
+        {/* Balance Stats Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-20">
+          {loading ? (
+            <>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-surface border border-border rounded-sm p-8">
+                  <Skeleton className="h-9 w-16 mb-1" />
+                  <Skeleton className="h-4 w-24" />
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+                <div className="text-3xl font-semibold mb-1 text-accent group-hover:scale-105 transition-transform">{balance}</div>
+                <div className="text-muted-foreground text-sm font-semibold">{t('currentBalanceLabel')}</div>
+              </div>
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+                <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_purchased ?? 0}</div>
+                <div className="text-muted-foreground text-sm font-semibold">{t('totalPurchased')}</div>
+              </div>
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+                <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_used ?? 0}</div>
+                <div className="text-muted-foreground text-sm font-semibold">{t('totalUsed')}</div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Buy credits */}
-        <section className="space-y-4">
-          <div>
-            <h2 className="text-xl font-bold mb-1">{t('buyCredits')}</h2>
-            <p className="text-sm text-slate-500">{t('buyCreditsDesc')}</p>
+        {/* Buy Credits */}
+        <div className="mb-20">
+          <div className="flex items-center justify-between mb-6 px-1">
+            <h2 className="text-sm font-semibold text-foreground">{t('buyCredits')}</h2>
+            <span className="text-muted-foreground text-sm font-semibold opacity-90">{t('buyCreditsDesc')}</span>
           </div>
 
-          {packages.length === 0 ? (
-            <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl text-sm text-slate-500">
-              {t('noPackagesAvailable')}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {packages.map((pkg) => (
-                <motion.div
-                  key={pkg.id}
-                  whileHover={{ y: -2 }}
-                  className="p-6 bg-surface-2 border border-white/10 rounded-2xl flex flex-col"
-                >
-                  <h3 className="font-bold mb-1">{pkg.name}</h3>
-                  <p className="text-2xl font-bold mb-1">
-                    {pkg.credits_amount}{' '}
-                    <span className="text-sm font-medium text-slate-500">{t('creditsUnit')}</span>
-                  </p>
-                  <p className="text-sm text-slate-500 mb-4">{formatPrice(pkg.price_cents, pkg.currency)}</p>
-                  <button
-                    onClick={() => handleBuy(pkg.id)}
-                    disabled={buyingId !== null}
-                    className="mt-auto w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95"
-                  >
-                    {buyingId === pkg.id ? (
-                      <Loader2 className="animate-spin" size={18} />
-                    ) : (
-                      <ShoppingCart size={18} />
-                    )}
-                    {t('buyNow')}
-                  </button>
-                </motion.div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Cost per action */}
-        {costs.length > 0 && (
-          <section className="space-y-4">
-            <h2 className="text-xl font-bold">{t('creditsCosts')}</h2>
-            <div className="bg-surface-2 border border-white/10 rounded-2xl divide-y divide-white/5">
-              {costs.map((c) => (
-                <div key={c.feature_key} className="flex items-center justify-between gap-4 p-4">
-                  <span className="text-sm text-slate-400">
-                    {FEATURE_LABEL_KEYS[c.feature_key] ? t(FEATURE_LABEL_KEYS[c.feature_key]) : c.feature_key}
-                  </span>
-                  <span className="text-sm font-bold whitespace-nowrap">
-                    {c.credit_cost} {t('creditsUnit')}
-                  </span>
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-8 w-20" />
+                  <Skeleton className="h-10 w-full rounded-sm" />
                 </div>
               ))}
             </div>
-          </section>
+          ) : packages.length === 0 ? (
+            <div className="text-center p-12 bg-surface border border-border rounded-sm">
+              <p className="text-muted-foreground text-sm font-semibold">{t('noPackagesAvailable')}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {packages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all shadow-sm p-8 flex flex-col"
+                >
+                  <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm w-fit mb-4">
+                    <Zap size={10} className="fill-accent text-accent" />
+                    <span className="text-sm font-semibold text-foreground">{pkg.credits_amount}</span>
+                    <span className="text-xs font-bold text-muted-foreground ml-1">{t('creditsUnit')}</span>
+                  </div>
+
+                  <h3 className="text-base font-semibold text-foreground mb-1">{pkg.name}</h3>
+                  <p className="text-muted-foreground text-sm font-semibold mb-8">{formatPrice(pkg.price_cents, pkg.currency)}</p>
+
+                  <button
+                    onClick={() => handleBuy(pkg.id)}
+                    disabled={buyingId !== null}
+                    className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50"
+                  >
+                    {buyingId === pkg.id ? (
+                      <Loader2 className="animate-spin" size={14} />
+                    ) : (
+                      <ShoppingCart size={14} />
+                    )}
+                    {t('buyNow')}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Cost per action */}
+        {(loading || costs.length > 0) && (
+          <div className="mb-20">
+            <div className="flex items-center gap-2 mb-6 px-1">
+              <h2 className="text-sm font-semibold text-foreground">{t('creditsCosts')}</h2>
+            </div>
+            {loading ? (
+              <div className="bg-surface border border-border rounded-sm divide-y divide-border">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center justify-between p-4">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-surface border border-border rounded-sm divide-y divide-border">
+                {costs.map((c) => (
+                  <div key={c.feature_key} className="flex items-center justify-between p-4">
+                    <span className="text-sm font-semibold text-foreground">
+                      {FEATURE_LABEL_KEYS[c.feature_key] ? t(FEATURE_LABEL_KEYS[c.feature_key]) : c.feature_key}
+                    </span>
+                    <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+                      <span className="text-sm font-semibold text-foreground">{c.credit_cost}</span>
+                      <span className="text-xs font-bold text-muted-foreground">{t('creditsUnit')}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Usage history */}
-        <section className="space-y-4">
-          <h2 className="text-xl font-bold">{t('usageHistory')}</h2>
-          {transactions.length === 0 ? (
-            <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl text-sm text-slate-500">
-              {t('noTransactionsYet')}
+        <div className="mb-20">
+          <div className="flex items-center gap-2 mb-6 px-1">
+            <h2 className="text-sm font-semibold text-foreground">{t('usageHistory')}</h2>
+          </div>
+          {loading ? (
+            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center justify-between p-4">
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                  <Skeleton className="h-4 w-10" />
+                </div>
+              ))}
+            </div>
+          ) : transactions.length === 0 ? (
+            <div className="text-center p-12 bg-surface border border-border rounded-sm">
+              <p className="text-muted-foreground text-sm font-semibold">{t('noTransactionsYet')}</p>
             </div>
           ) : (
-            <div className="bg-surface-2 border border-white/10 rounded-2xl divide-y divide-white/5">
+            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
               {transactions.map((tx) => (
-                <div key={tx.id} className="flex items-center justify-between gap-4 p-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{describeTransaction(tx, t)}</p>
-                    <p className="text-xs text-slate-500">
+                <div key={tx.id} className="flex items-center justify-between p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{describeTransaction(tx, t)}</p>
+                    <p className="text-xs text-muted-foreground font-bold opacity-90 mt-1">
                       {new Date(tx.created_at).toLocaleString()}
                       {tx.reason ? ` · ${tx.reason}` : ''}
                     </p>
                   </div>
-                  <span
-                    className={cn(
-                      'text-sm font-bold whitespace-nowrap',
-                      tx.amount >= 0 ? 'text-emerald-500' : 'text-slate-400'
-                    )}
-                  >
+                  <span className={cn('text-sm font-semibold', tx.amount >= 0 ? 'text-accent' : 'text-muted-foreground')}>
                     {tx.amount >= 0 ? '+' : ''}
                     {tx.amount}
                   </span>
@@ -299,33 +334,45 @@ export function CreditsPage() {
               ))}
             </div>
           )}
-        </section>
+        </div>
 
         {/* Purchase history */}
-        <section className="space-y-4">
-          <h2 className="text-xl font-bold">{t('purchaseHistory')}</h2>
-          {purchases.length === 0 ? (
-            <div className="p-6 bg-surface-2 border border-white/10 rounded-2xl text-sm text-slate-500">
-              {t('noPurchasesYet')}
+        <div className="pb-32">
+          <div className="flex items-center gap-2 mb-6 px-1">
+            <h2 className="text-sm font-semibold text-foreground">{t('purchaseHistory')}</h2>
+          </div>
+          {loading ? (
+            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center justify-between p-4">
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-48" />
+                    <Skeleton className="h-3 w-32" />
+                  </div>
+                  <Skeleton className="h-5 w-20 rounded-sm" />
+                </div>
+              ))}
+            </div>
+          ) : purchases.length === 0 ? (
+            <div className="text-center p-12 bg-surface border border-border rounded-sm">
+              <p className="text-muted-foreground text-sm font-semibold">{t('noPurchasesYet')}</p>
             </div>
           ) : (
-            <div className="bg-surface-2 border border-white/10 rounded-2xl divide-y divide-white/5">
+            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
               {purchases.map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-4 p-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">
+                <div key={p.id} className="flex items-center justify-between p-4">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
                       {p.credits_amount} {t('creditsUnit')} · {formatPrice(p.amount_cents, p.currency)}
                     </p>
-                    <p className="text-xs text-slate-500">{new Date(p.created_at).toLocaleString()}</p>
+                    <p className="text-xs text-muted-foreground font-bold opacity-90 mt-1">{new Date(p.created_at).toLocaleString()}</p>
                   </div>
                   <span
                     className={cn(
-                      'text-xs font-bold px-2 py-1 rounded-full whitespace-nowrap flex items-center gap-1',
+                      'text-xs font-bold px-2 py-1 rounded-sm flex items-center gap-1 whitespace-nowrap border',
                       p.status === 'completed'
-                        ? 'bg-emerald-500/10 text-emerald-500'
-                        : p.status === 'pending'
-                        ? 'bg-amber-500/10 text-amber-500'
-                        : 'bg-white/5 text-slate-400'
+                        ? 'bg-accent/10 text-accent border-accent/20'
+                        : 'bg-surface-2 text-muted-foreground border-border'
                     )}
                   >
                     {p.status === 'completed' ? <Check size={12} /> : <Clock size={12} />}
@@ -335,7 +382,7 @@ export function CreditsPage() {
               ))}
             </div>
           )}
-        </section>
+        </div>
       </div>
     </div>
   );

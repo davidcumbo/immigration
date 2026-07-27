@@ -508,7 +508,7 @@ export function Dashboard() {
                 <Zap size={20} />
               </div>
               <div className="font-sans text-3xl font-semibold mb-1 text-left">{services?.length || 0}</div>
-              <div className="text-xs text-muted-foreground font-semibold text-left">{t('services') || 'Serviços'}</div>
+              <div className="text-xs text-muted-foreground font-semibold text-left">{t('services') || t('servicesLabel')}</div>
             </div>
             <div 
               onClick={() => setProfessionalSubTab('bookings')}
@@ -903,7 +903,7 @@ export function Dashboard() {
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mb-6 font-semibold opacity-85">{t('uploadDocsDesc')}</p>
               <button 
-                onClick={() => addToast('Verificação indisponível temporariamente', 'info')}
+                onClick={() => addToast(t('toastErrVerificationUnavailable'), 'info')}
                 className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95"
               >
                 {t('uploadDocs')}

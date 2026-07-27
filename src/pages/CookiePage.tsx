@@ -13,7 +13,7 @@ import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
 export function CookiePage() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<string>('o-que-sao');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -145,7 +145,7 @@ export function CookiePage() {
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Cookie size={13} />
-              <span>{isPt ? 'Política de Cookies' : isFr ? 'Politique des Cookies' : 'Cookie Policy'}</span>
+              <span>{isPt ? t('cookiePolicy') : isFr ? 'Politique des Cookies' : 'Cookie Policy'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Uso de Cookies' : isFr ? 'Utilisation des Cookies' : 'Cookie Use'}

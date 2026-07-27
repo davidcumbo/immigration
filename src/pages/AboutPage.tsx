@@ -158,7 +158,7 @@ export function AboutPage() {
           <div className="relative z-10 max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-xs font-semibold">
               <Globe size={13} /> 
-              <span>{isPt ? 'Sobre a IMMIGRATION7' : isFr ? 'À Propos d\'IMMIGRATION7' : 'About IMMIGRATION7'}</span>
+              <span>{isPt ? t('aboutImmigration7') : isFr ? 'À Propos d\'IMMIGRATION7' : 'About IMMIGRATION7'}</span>
             </div>
             
             <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-foreground leading-tight">
@@ -181,7 +181,7 @@ export function AboutPage() {
               </div>
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
                 <Lock size={14} className="text-accent" />
-                <span>{isPt ? 'Segurança & Privacidade' : 'Security & Privacy'}</span>
+                <span>{isPt ? t('securityPrivacy') : 'Security & Privacy'}</span>
               </div>
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground bg-surface-2 px-3.5 py-2 rounded-sm border border-border">
                 <Sparkles size={14} className="text-accent" />
@@ -216,7 +216,7 @@ export function AboutPage() {
             <div className="md:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
                 <Heart size={14} />
-                <span>{isPt ? 'Visão do Fundador' : isFr ? 'Vision du Fondateur' : 'Founder Vision'}</span>
+                <span>{isPt ? t('founderVision') : isFr ? 'Vision du Fondateur' : 'Founder Vision'}</span>
               </div>
 
               <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
@@ -368,7 +368,7 @@ export function AboutPage() {
               {isPt ? 'Política de Privacidade' : 'Privacy Policy'}
             </Link>
             <Link to="/cookies" className="hover:text-accent transition-colors">
-              {isPt ? 'Política de Cookies' : 'Cookie Policy'}
+              {isPt ? t('cookiePolicy') : 'Cookie Policy'}
             </Link>
             <Link to="/accessibility" className="hover:text-accent transition-colors">
               {isPt ? 'Acessibilidade' : 'Accessibility'}

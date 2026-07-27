@@ -368,7 +368,7 @@ export function MessagesPage() {
           const isAdmin = profile.email === 'edximmigration7@gmail.com';
           
           // Improved Name/Avatar Logic
-          let displayName = profile.full_name || 'Usuário';
+          let displayName = profile.full_name || t('userSingular');
           let displayAvatar = profile.avatar_url;
           
           let amISpecialistForThisConv = false;
@@ -566,7 +566,7 @@ export function MessagesPage() {
   };
 
   const deleteConversation = async (convId: string) => {
-    if (!user || !confirm('Deseja apagar toda a conversa? Esta ação não pode ser desfeita.')) return;
+    if (!user || !confirm(t('confirmDeleteWholeConversation'))) return;
 
     try {
       const lastMsg = conversations.find(c => c.id === convId);
@@ -586,7 +586,7 @@ export function MessagesPage() {
       }
     } catch (err) {
       console.error('Error deleting conversation:', err);
-      addToast('Erro ao apagar conversa.', 'error');
+      addToast(t('toastErrDeleteConversation'), 'error');
     }
   };
 
@@ -989,7 +989,7 @@ export function MessagesPage() {
                                 <span className="text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
                               </div>
                               <h5 className="font-semibold text-foreground text-xs flex items-center justify-between gap-2">
-                                <span className="truncate">{booking.service?.title || 'Serviço Personalizado'}</span>
+                                <span className="truncate">{booking.service?.title || t('customServiceLabel')}</span>
                                 {booking.service?.price && (
                                   <span className="text-accent font-semibold text-xs ml-1 shrink-0">
                                     {booking.service.price} {booking.service.currency}

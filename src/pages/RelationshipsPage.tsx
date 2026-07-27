@@ -511,8 +511,8 @@ export function RelationshipsPage() {
                   className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
                   <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
-                  <option value="dating">{language === 'pt' ? 'Apenas Romance / Namoro' : 'Romance / Dating Only'}</option>
-                  <option value="friendship">{language === 'pt' ? 'Apenas Amizades' : 'Friendship Only'}</option>
+                  <option value="dating">{language === 'pt' ? t('romanceOnly') : 'Romance / Dating Only'}</option>
+                  <option value="friendship">{language === 'pt' ? t('friendshipsOnly') : 'Friendship Only'}</option>
                 </select>
 
                 {/* Country of Origin filter */}
@@ -521,7 +521,7 @@ export function RelationshipsPage() {
                   onChange={(e) => setFilterOrigin(e.target.value)}
                   className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
-                  <option value="all">{language === 'pt' ? 'Qualquer País de Origem' : 'Any Origin Country'}</option>
+                  <option value="all">{language === 'pt' ? t('anyOriginCountry') : 'Any Origin Country'}</option>
                   {originCountries.map(country => (
                     <option key={country} value={country}>{country}</option>
                   ))}
@@ -533,7 +533,7 @@ export function RelationshipsPage() {
                   onChange={(e) => setFilterGender(e.target.value)}
                   className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                 >
-                  <option value="all">{language === 'pt' ? 'Qualquer Gênero' : 'Any Gender'}</option>
+                  <option value="all">{language === 'pt' ? t('anyGender') : 'Any Gender'}</option>
                   <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
                   <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
                 </select>
@@ -974,7 +974,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Name field */}
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Nome de Exibição' : 'Display Name'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('displayName') : 'Display Name'}</label>
                     <input 
                       type="text" 
                       value={myProfile.name}
@@ -985,7 +985,7 @@ export function RelationshipsPage() {
 
                   {/* Age field */}
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Sua Idade' : 'Your Age'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourAge') : 'Your Age'}</label>
                     <input 
                       type="number" 
                       value={myProfile.age}
@@ -998,7 +998,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Gender field */}
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Gênero' : 'Gender'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('gender') : 'Gender'}</label>
                     <select 
                       value={myProfile.gender}
                       onChange={(e) => saveMyProfile({ ...myProfile, gender: e.target.value })}
@@ -1018,8 +1018,8 @@ export function RelationshipsPage() {
                       className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                     >
                       <option value="both">{language === 'pt' ? 'Dating & Amigos' : 'Dating & Friends'}</option>
-                      <option value="dating">{language === 'pt' ? 'Apenas Dating / Namoro' : 'Romance / Dating Only'}</option>
-                      <option value="friendship">{language === 'pt' ? 'Apenas Novas Amizades' : 'Friendship Only'}</option>
+                      <option value="dating">{language === 'pt' ? t('datingOnly') : 'Romance / Dating Only'}</option>
+                      <option value="friendship">{language === 'pt' ? t('newFriendshipsOnly') : 'Friendship Only'}</option>
                     </select>
                   </div>
                 </div>
@@ -1027,7 +1027,7 @@ export function RelationshipsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Origin field */}
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'País de Origem' : 'Country of Origin'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('originCountryLabel') : 'Country of Origin'}</label>
                     <input 
                       type="text" 
                       value={myProfile.origin}
@@ -1039,7 +1039,7 @@ export function RelationshipsPage() {
 
                   {/* Destination field */}
                   <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Localização Atual' : 'Current Location'}</label>
+                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('currentLocationLabel') : 'Current Location'}</label>
                     <input 
                       type="text" 
                       value={myProfile.current_location}
@@ -1052,7 +1052,7 @@ export function RelationshipsPage() {
 
                 {/* Bio text field */}
                 <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'Sua Biografia / Apresentação' : 'Your Bio / Presentation'}</label>
+                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourBio') : 'Your Bio / Presentation'}</label>
                   <textarea 
                     rows={4}
                     value={myProfile.bio}
@@ -1166,7 +1166,7 @@ export function RelationshipsPage() {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-gray-600 space-y-2">
                         <User size={48} />
-                        <span className="text-xs">{language === 'pt' ? 'Nenhuma foto carregada' : 'No photo uploaded'}</span>
+                        <span className="text-xs">{language === 'pt' ? t('noPhotoUploaded') : 'No photo uploaded'}</span>
                       </div>
                     )}
                     

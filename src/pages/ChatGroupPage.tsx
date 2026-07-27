@@ -194,7 +194,7 @@ export function ChatGroupPage() {
       setIsMember(true);
     } catch (err) {
       console.error('Error joining group:', err);
-      addToast('Erro ao entrar no grupo.', 'error');
+      addToast(t('toastErrJoinGroup'), 'error');
     } finally {
       setIsJoining(false);
     }
@@ -208,11 +208,11 @@ export function ChatGroupPage() {
     }
 
     if (!userId || !id) {
-      addToast('Não foi possível identificar o usuário ou o grupo.', 'error');
+      addToast(t('toastErrNoUserOrGroup'), 'error');
       return;
     }
 
-    if (!confirm('Deseja realmente sair deste grupo?')) return;
+    if (!confirm(t('confirmLeaveThisGroup'))) return;
 
     try {
       const { error } = await supabase
@@ -224,10 +224,10 @@ export function ChatGroupPage() {
       if (error) throw error;
       setIsMember(false);
       setShowMenu(false);
-      addToast('Você saiu do grupo com sucesso.', 'success');
+      addToast(t('toastLeftGroup'), 'success');
     } catch (err) {
       console.error('Error leaving group:', err);
-      addToast('Erro ao sair do grupo.', 'error');
+      addToast(t('toastErrLeaveGroup'), 'error');
     }
   };
 
@@ -412,7 +412,7 @@ export function ChatGroupPage() {
         const profileMap = new Map(profilesData?.map(p => [p.id, p]) || []);
         const formatted = rawMembers.map(m => ({
           ...m,
-          profile: profileMap.get(m.user_id) || { full_name: 'Usuário' }
+          profile: profileMap.get(m.user_id) || { full_name: t('userSingular') }
         }));
         setGroupMembersList(formatted);
       } else {
@@ -420,7 +420,7 @@ export function ChatGroupPage() {
       }
     } catch (err) {
       console.error('Error fetching members list:', err);
-      addToast('Erro ao carregar lista de membros.', 'error');
+      addToast(t('toastErrLoadMembers'), 'error');
     } finally {
       setLoadingMembers(false);
     }
@@ -428,7 +428,7 @@ export function ChatGroupPage() {
 
   const handleRemoveMember = async (memberUserId: string, memberName: string) => {
     if (!id) return;
-    if (!confirm(`Deseja realmente remover ${memberName} do chat?`)) return;
+    if (!confirm(`${t('confirmRemoveMemberPrefix')} ${memberName} ${t('confirmRemoveMemberSuffix')}`)) return;
     try {
       const { error } = await supabase
         .from('group_members')
@@ -437,18 +437,18 @@ export function ChatGroupPage() {
         .eq('user_id', memberUserId);
 
       if (error) throw error;
-      addToast(`${memberName} foi removido do chat com sucesso.`, 'success');
+      addToast(`${memberName} ${t('memberRemovedSuffix')}`, 'success');
       setGroupMembersList(prev => prev.filter(m => m.user_id !== memberUserId));
     } catch (err) {
       console.error('Error removing member:', err);
-      addToast('Erro ao remover membro.', 'error');
+      addToast(t('toastErrRemoveMember'), 'error');
     }
   };
 
   const handleDeleteChat = async () => {
     const allowedWords = ['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'];
     if (!allowedWords.includes(deleteConfirmInput.trim().toUpperCase())) {
-      addToast('Por favor digite ELIMINATE (ou ELIMINAR / DELETE) para confirmar.', 'warning');
+      addToast(t('toastTypeEliminateToConfirm'), 'warning');
       return;
     }
 
@@ -463,12 +463,12 @@ export function ChatGroupPage() {
       const { error } = await supabase.from('community_groups').delete().eq('id', id);
       if (error) throw error;
 
-      addToast('Chat eliminado com sucesso.', 'success');
+      addToast(t('toastChatDeleted'), 'success');
       setShowDeleteChatModal(false);
       navigate('/groups');
     } catch (err: any) {
       console.error('Error deleting chat:', err);
-      addToast('Erro ao eliminar chat: ' + (err.message || 'Erro desconhecido'), 'error');
+      addToast(t('errDeleteChatPrefix') + (err.message || 'Erro desconhecido'), 'error');
     } finally {
       setIsDeletingChat(false);
     }
@@ -656,7 +656,7 @@ export function ChatGroupPage() {
   useEffect(() => {
     if (!activeTopic) return;
     if (activeTopic.id === 'general') {
-      setActiveTopicCreatorName('Administração');
+      setActiveTopicCreatorName(t('administrationLabel'));
       return;
     }
     if (activeTopic.creator_name) {
@@ -827,7 +827,7 @@ export function ChatGroupPage() {
     }
 
     if (!userId) {
-      addToast('Sessão expirada. Por favor, faça login novamente.', 'warning');
+      addToast(t('toastSessionExpired'), 'warning');
       return;
     }
 
@@ -887,7 +887,7 @@ export function ChatGroupPage() {
     if (!topicToDelete || topicToDelete.id === 'general') return;
     const allowedWords = ['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'];
     if (!allowedWords.includes(deleteTopicConfirmInput.trim().toUpperCase())) {
-      addToast('Por favor digite ELIMINATE (ou ELIMINAR / DELETE) para confirmar.', 'warning');
+      addToast(t('toastTypeEliminateToConfirm'), 'warning');
       return;
     }
 
@@ -923,7 +923,7 @@ export function ChatGroupPage() {
       await fetchTopics();
     } catch (err: any) {
       console.error('Error deleting topic:', err);
-      addToast('Erro ao eliminar tema: ' + (err.message || 'Erro desconhecido'), 'error');
+      addToast(t('errDeleteTopicPrefix') + (err.message || 'Erro desconhecido'), 'error');
     } finally {
       setIsDeletingTopic(false);
     }
@@ -940,7 +940,7 @@ export function ChatGroupPage() {
     }
 
     if (!userId) {
-      addToast('Sessão expirada. Por favor, faça login novamente.', 'warning');
+      addToast(t('toastSessionExpired'), 'warning');
       return;
     }
 
@@ -1047,7 +1047,7 @@ export function ChatGroupPage() {
       }, 1000);
     } catch (err) {
       console.error('Error starting recording:', err);
-      addToast('Erro ao acessar microfone.', 'error');
+      addToast(t('toastErrMicrophone'), 'error');
     }
   };
 
@@ -1126,14 +1126,14 @@ export function ChatGroupPage() {
       setReplyingTo(null);
     } catch (err: any) {
       console.error('Error sending audio:', err);
-      addToast(`Erro ao enviar áudio: ${err.message}`, 'error');
+      addToast(`${t('errSendAudioPrefix')} ${err.message}`, 'error');
     } finally {
       setIsUploading(false);
     }
   };
 
   const handleReportMessage = async (message: Message) => {
-    if (!confirm('Deseja denunciar esta mensagem ao administrador?')) return;
+    if (!confirm(t('confirmReportMessage'))) return;
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -1150,10 +1150,10 @@ export function ChatGroupPage() {
         });
 
       if (error) throw error;
-      addToast('Mensagem denunciada com sucesso.', 'success');
+      addToast(t('toastMessageReported'), 'success');
     } catch (err) {
       console.error('Error reporting message:', err);
-      addToast('Erro ao denunciar mensagem. Certifique-se de que a tabela de denúncias existe.', 'error');
+      addToast(t('toastErrReportMessage'), 'error');
     }
   };
   const handleReaction = (messageId: string, emoji: string) => {
@@ -1425,7 +1425,7 @@ export function ChatGroupPage() {
                                   {topic.description || 'Discussão aberta sobre este tema na comunidade.'}
                                 </p>
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground pl-5 pt-0.5">
-                                  <span>{t('createdBy')} <strong className="text-foreground font-semibold">{topic.creator_name || (topic.id === 'general' ? 'Administração' : 'Membro')}</strong></span>
+                                  <span>{t('createdBy')} <strong className="text-foreground font-semibold">{topic.creator_name || (topic.id === 'general' ? t('administrationLabel') : 'Membro')}</strong></span>
                                   <span>•</span>
                                   <span>{topic.created_at ? new Date(topic.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</span>
                                 </div>
@@ -1628,7 +1628,7 @@ export function ChatGroupPage() {
                                   <div className="px-3.5 py-2.5 border-b border-white/10 bg-white/[0.03]">
                                     <div className="flex items-center gap-1.5 text-sm font-semibold text-accent mb-2 truncate">
                                       <Info size={13} className="shrink-0" />
-                                      <span>Informações do Tema #{activeTopic.name}</span>
+                                      <span>{t('topicInfoHash')}{activeTopic.name}</span>
                                     </div>
 
                                     <div className="space-y-1.5 text-xs">
@@ -1868,7 +1868,7 @@ export function ChatGroupPage() {
                                       {parentMsg ? parentMsg.senderName : 'Mensagem'}
                                     </p>
                                     <p className="truncate opacity-80">
-                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? '🎤 Áudio' : '📷 Imagem')) : 'Conteúdo indisponível'}
+                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : '📷 Imagem')) : 'Conteúdo indisponível'}
                                     </p>
                                   </div>
                                 );
@@ -2037,7 +2037,7 @@ export function ChatGroupPage() {
                         <Reply size={14} className="text-accent shrink-0" />
                         <div className="min-w-0">
                           <span className="font-bold text-accent">Respondendo a u/{replyingTo.senderName}:</span>
-                          <p className="text-slate-300 truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? '🎤 Áudio' : '📷 Imagem')}</p>
+                          <p className="text-slate-300 truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : '📷 Imagem')}</p>
                         </div>
                       </div>
                       <button 
@@ -2492,7 +2492,7 @@ export function ChatGroupPage() {
                           to={`/profile/${selectedVideo.author_id}`}
                           className="text-sm font-semibold text-foreground hover:text-blue-500 transition-all"
                         >
-                          {selectedVideo.author?.full_name || 'Usuário'}
+                          {selectedVideo.author?.full_name || t('userSingular')}
                         </Link>
                       )}
                       <p className="text-sm font-semibold text-slate-500 mt-0.5">

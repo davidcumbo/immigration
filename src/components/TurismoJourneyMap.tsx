@@ -189,7 +189,7 @@ export function TurismoJourneyMap({
   const handleAddNewSubStepInModal = async () => {
     if (!selectedStep) return;
     if (!newSubTitle.trim()) {
-      alert('A sub-etapa precisa de um título.');
+      alert(t('alertSubStepNeedsTitle'));
       return;
     }
 
@@ -244,14 +244,14 @@ export function TurismoJourneyMap({
       });
     } catch (err) {
       console.error('Error adding new sub-step:', err);
-      alert('Erro ao salvar sub-etapa no banco de dados.');
+      alert(t('errSaveSubStepDb'));
     }
   };
 
   // Delete a sub-step from within the step detail modal
   const handleDeleteSubStepInModal = async (subStepId: string) => {
     if (!selectedStep) return;
-    if (!confirm('Deseja realmente excluir esta sub-etapa?')) return;
+    if (!confirm(t('confirmDeleteSubStep'))) return;
 
     const isDbSubStep = !subStepId.startsWith('sub-');
 
@@ -1788,7 +1788,7 @@ export function TurismoJourneyMap({
                               }}
                               className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md"
                             >
-                              <span>Avançar para Etapa {stepIndex + 2}</span>
+                              <span>{t('advanceToStep')} {stepIndex + 2}</span>
                               <ChevronRight size={12} />
                             </button>
                           ) : (
@@ -1970,7 +1970,7 @@ export function TurismoJourneyMap({
                     className="flex-1 py-2 bg-surface hover:bg-surface-2 border border-surface-2 text-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
                   >
                     <ChevronLeft size={10} />
-                    <span>{selectedSubStepDetail.currentSubIdx === 0 ? 'Voltar à Etapa' : 'Recuar'}</span>
+                    <span>{selectedSubStepDetail.currentSubIdx === 0 ? t('backToStep') : 'Recuar'}</span>
                   </button>
 
                   {/* Avançar Button */}

@@ -108,9 +108,9 @@ export function AccessibilityPage() {
               <span>{isPt ? 'Atalhos Principais' : 'Key Commands'}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-muted-foreground font-medium">
-              <div><strong className="text-foreground">{t('keyTab')}</strong> {isPt ? 'Avançar entre elementos' : 'Move to next interactive element'}</div>
+              <div><strong className="text-foreground">{t('keyTab')}</strong> {isPt ? t('moveBetweenElements') : 'Move to next interactive element'}</div>
               <div><strong className="text-foreground">{t('keyShiftTab')}</strong> {isPt ? 'Recuar elemento' : 'Move to previous element'}</div>
-              <div><strong className="text-foreground">{t('enterSpaceKeys')}</strong> {isPt ? 'Ativar botões e links' : 'Activate buttons and links'}</div>
+              <div><strong className="text-foreground">{t('enterSpaceKeys')}</strong> {isPt ? t('activateButtonsLinks') : 'Activate buttons and links'}</div>
               <div><strong className="text-foreground">{t('keyEsc')}</strong> {isPt ? 'Fechar modais e menus' : 'Close modals and dropdowns'}</div>
             </div>
           </div>
@@ -130,9 +130,9 @@ export function AccessibilityPage() {
                 : 'We build with clean semantic HTML and ARIA landmarks to ensure a smooth experience with screen readers like NVDA, JAWS, and VoiceOver.'}
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-xs text-foreground font-medium">
-            <li>{isPt ? 'Textos alternativos em imagens e logótipos informativos.' : 'Descriptive alt text for key visual assets.'}</li>
-            <li>{isPt ? 'Rótulos claros em formulários e seletores de opções.' : 'Explicit labels for input forms and select dropdowns.'}</li>
-            <li>{isPt ? 'Anúncios de estado em tempo real para ações da comunidade.' : 'Live region status updates for real-time actions.'}</li>
+            <li>{isPt ? t('altTextOnImages') : 'Descriptive alt text for key visual assets.'}</li>
+            <li>{isPt ? t('clearFormLabels') : 'Explicit labels for input forms and select dropdowns.'}</li>
+            <li>{isPt ? t('realtimeStatusAds') : 'Live region status updates for real-time actions.'}</li>
           </ul>
         </div>
       )
@@ -190,7 +190,7 @@ export function AccessibilityPage() {
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Accessibility size={13} />
-              <span>{isPt ? 'Inclusão Digital' : isFr ? 'Inclusion Numérique' : 'Digital Inclusion'}</span>
+              <span>{isPt ? t('digitalInclusion') : isFr ? 'Inclusion Numérique' : 'Digital Inclusion'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Acessibilidade Universal' : isFr ? 'Accessibilité Universelle' : 'Universal Accessibility'}
@@ -290,7 +290,7 @@ export function AccessibilityPage() {
               {isPt ? 'Política de Privacidade' : 'Privacy Policy'}
             </Link>
             <Link to="/cookies" className="hover:text-accent transition-colors">
-              {isPt ? 'Política de Cookies' : 'Cookie Policy'}
+              {isPt ? t('cookiePolicy') : 'Cookie Policy'}
             </Link>
           </div>
         </section>

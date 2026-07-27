@@ -914,7 +914,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                                   onContactUser(req.userId, req.userName);
                                 } else {
                                   console.log(`Contatando usuário ${req.userId}`);
-                                  addToast(`Iniciando contato com ${req.userName}...`, 'info');
+                                  addToast(`${t('startingContactWith')} ${req.userName}...`, 'info');
                                 }
                               }}
                               className="mt-2 flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500 text-sm font-semibold hover:bg-blue-500 hover:text-foreground transition-all w-full md:w-auto justify-center active:scale-95"

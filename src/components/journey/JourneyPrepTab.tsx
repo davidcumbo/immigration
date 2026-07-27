@@ -536,7 +536,7 @@ REGRAS CRUCIAIS:
                         setInterviewContent(null);
                       }
                       setMessages([]);
-                      addToast('Simulação reiniciada com sucesso! Pode iniciar uma nova.', 'info');
+                      addToast(t('toastSimulationRestartedLong'), 'info');
                     }}
                     className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-accent-foreground hover:bg-accent rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                     title={t('restartSimulation')}
@@ -677,7 +677,7 @@ REGRAS CRUCIAIS:
                           content: getInitialMessage(chatRole, chatMode)
                         }
                       ]);
-                      addToast('Simulação reiniciada!', 'info');
+                      addToast(t('toastSimulationRestarted'), 'info');
                     }}
                     className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
                     title={t('restartSimulationShort')}

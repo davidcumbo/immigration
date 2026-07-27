@@ -289,7 +289,7 @@ export function Feed() {
         .range(pageParam * 5, (pageParam + 1) * 5 - 1);
 
       const formattedJourneys = (journeysData || []).map((j: any) => {
-        const authorName = j.profiles?.full_name || t('anonymous') || 'Usuário';
+        const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
         return {
           id: j.id,

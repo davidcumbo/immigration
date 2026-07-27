@@ -586,27 +586,27 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-card-blue border border-white/10 rounded-md w-full max-w-md overflow-hidden"
+              className="bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden"
             >
-              <div className="p-4 border-b border-white/10 flex items-center justify-between">
-                <h3 className="font-bold">{t('postPublicity')}</h3>
-                <button onClick={() => setIsPosting(false)} className="p-2 hover:bg-foreground/5 rounded-md transition-colors">
+              <div className="p-4 border-b border-border flex items-center justify-between">
+                <h3 className="text-base font-semibold text-foreground">{t('postPublicity')}</h3>
+                <button onClick={() => setIsPosting(false)} className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground">
                   <X size={20} />
                 </button>
               </div>
-              
+
               <div className="p-8 flex flex-col items-center gap-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
                 {newPublicityMedia ? (
                   <div className="w-full space-y-6">
-                    <div className="w-full aspect-[9/16] rounded-md overflow-hidden border border-white/10 relative">
+                    <div className="w-full aspect-[9/16] rounded-sm overflow-hidden border border-border relative">
                       {newPublicityFile?.type.startsWith('video') ? (
                         <video src={newPublicityMedia} className="w-full h-full object-cover" autoPlay muted loop playsInline />
                       ) : (
                         <img src={newPublicityMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                       )}
-                      <button 
+                      <button
                         onClick={() => setNewPublicityMedia(null)}
-                        className="absolute top-2 right-2 p-1 bg-black/50 rounded-md text-white hover:bg-black/70 transition-colors"
+                        className="absolute top-2 right-2 p-1 bg-black/50 rounded-sm text-white hover:bg-black/70 transition-colors"
                       >
                         <X size={16} />
                       </button>
@@ -614,9 +614,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('targetScreen')}</label>
-                        <select 
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('targetScreen')}</label>
+                        <select
+                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground appearance-none"
                           value={newPublicityScreen}
                           onChange={(e) => setNewPublicityScreen(e.target.value)}
                         >
@@ -628,21 +628,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('shortDescription')}</label>
-                        <textarea 
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('shortDescription')}</label>
+                        <textarea
                           placeholder={t('descriptionPlaceholder')}
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm min-h-[80px] resize-none"
+                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground min-h-[80px] resize-none"
                           value={newPublicityDescription}
                           onChange={(e) => setNewPublicityDescription(e.target.value)}
                         />
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-sm font-bold text-muted-foreground ml-1">{t('contact')}</label>
-                        <input 
-                          type="text" 
+                        <label className="text-sm font-semibold text-muted-foreground ml-1">{t('contact')}</label>
+                        <input
+                          type="text"
                           placeholder={t('contactPlaceholder')}
-                          className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
+                          className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
                           value={newPublicityContact}
                           onChange={(e) => setNewPublicityContact(e.target.value)}
                         />
@@ -650,21 +650,21 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-sm font-bold text-muted-foreground ml-1">{t('link')}</label>
-                          <input 
-                            type="text" 
+                          <label className="text-sm font-semibold text-muted-foreground ml-1">{t('link')}</label>
+                          <input
+                            type="text"
                             placeholder="https://..."
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
                             value={newPublicityLink}
                             onChange={(e) => setNewPublicityLink(e.target.value)}
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-sm font-bold text-muted-foreground ml-1">{t('publicId')}</label>
-                          <input 
-                            type="text" 
+                          <label className="text-sm font-semibold text-muted-foreground ml-1">{t('publicId')}</label>
+                          <input
+                            type="text"
                             placeholder="EDX-USR-..."
-                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-md focus:outline-none focus:border-accent transition-colors text-sm"
+                            className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm focus:outline-none focus:border-accent/50 transition-colors text-sm font-semibold text-foreground"
                             value={newPublicityPublicId}
                             onChange={(e) => setNewPublicityPublicId(e.target.value)}
                           />
@@ -674,24 +674,24 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                   </div>
                 ) : (
                   <>
-                    <div className="w-24 h-24 rounded-md bg-accent/10 flex items-center justify-center text-accent">
+                    <div className="w-24 h-24 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                       <Camera size={48} />
                     </div>
-                    
+
                     <div className="text-center">
-                      <p className="text-lg font-bold mb-2">{t('publicityUpload')}</p>
-                      <p className="text-sm text-muted-foreground">{t('choosePhotoOrVideo')}</p>
+                      <p className="text-base font-semibold text-foreground mb-2">{t('publicityUpload')}</p>
+                      <p className="text-sm font-semibold text-muted-foreground">{t('choosePhotoOrVideo')}</p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4 w-full">
-                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-foreground/10 transition-colors cursor-pointer">
+                      <label className="flex flex-col items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm hover:border-accent/30 transition-all cursor-pointer">
                         <Camera className="text-accent" />
-                        <span className="text-xs font-bold">{t('photo')}</span>
+                        <span className="text-xs font-bold text-foreground">{t('photo')}</span>
                         <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
                       </label>
-                      <label className="flex flex-col items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-md hover:bg-foreground/10 transition-colors cursor-pointer">
+                      <label className="flex flex-col items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm hover:border-accent/30 transition-all cursor-pointer">
                         <Video className="text-accent" />
-                        <span className="text-xs font-bold">{t('video')}</span>
+                        <span className="text-xs font-bold text-foreground">{t('video')}</span>
                         <input type="file" accept="video/*" className="hidden" onChange={handleFileSelect} />
                       </label>
                     </div>
@@ -699,24 +699,24 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 )}
               </div>
 
-              <div className="p-4 bg-white/5 flex justify-end gap-3">
-                <button 
+              <div className="p-4 bg-surface-2 border-t border-border flex justify-end gap-3">
+                <button
                   onClick={() => {
                     setIsPosting(false);
                     setNewPublicityMedia(null);
                   }}
-                  className="px-4 py-2 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+                  className="px-4 py-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
                   disabled={isUploading}
                 >
                   {t('cancel')}
                 </button>
-                <button 
+                <button
                   onClick={handlePost}
                   disabled={!newPublicityMedia || isUploading}
-                  className="px-6 py-2 bg-accent text-accent-foreground font-bold rounded-md text-sm hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="flex items-center justify-center gap-2 px-6 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUploading ? (
-                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-md animate-spin" />
+                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                   ) : null}
                   {t('post')}
                 </button>

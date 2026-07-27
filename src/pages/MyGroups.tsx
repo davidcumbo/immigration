@@ -163,7 +163,7 @@ export default function MyGroups() {
               </h1>
               <p className="text-muted-foreground text-sm font-semibold mt-2 flex items-center gap-3">
                 <span>{groups?.length || 0} {t('groupsJoined')}</span>
-                <span className="text-accent font-bold">• {pinnedIds.length}/4 FIXADOS</span>
+                <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
               </p>
             </div>
           </div>

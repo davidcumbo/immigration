@@ -532,7 +532,7 @@ export function QuizzesPage() {
               <div className="text-7xl font-semibold mb-4 text-foreground">
                 {score}%
               </div>
-              <p className="text-lg font-medium text-slate-300 mb-6">{correctCount} de {activeQuiz.questions.length} questões corretas</p>
+              <p className="text-lg font-medium text-slate-300 mb-6">{correctCount} / {activeQuiz.questions.length} {t('correctQuestions')}</p>
               <div className="flex items-center justify-center gap-2 text-foreground font-bold text-xs">
                 <Brain size={16} /> {t('keepPracticing')}
               </div>
@@ -580,7 +580,7 @@ export function QuizzesPage() {
                       <h3 className="font-bold leading-relaxed">{idx + 1}. {q.text}</h3>
                       <div className="space-y-1 text-sm">
                         <p className={cn(isCorrect ? "text-foreground" : "text-slate-400")}>
-                          {t('yourAnswerLabel')} <span className="font-medium">{userAnswer || 'Não respondida'}</span>
+                          {t('yourAnswerLabel')} <span className="font-medium">{userAnswer || t('unanswered')}</span>
                         </p>
                         {!isCorrect && (
                           <p className="text-foreground">

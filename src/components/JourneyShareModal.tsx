@@ -439,14 +439,14 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           a.click();
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
-          addToast('Cartão de partilha exportado!', 'success');
+          addToast(t('toastShareCardExported'), 'success');
         }
         setIsGenerating(false);
       }, 'image/png');
 
     } catch (err) {
       console.error('Error rendering sharing card:', err);
-      addToast('Erro ao exportar cartão.', 'error');
+      addToast(t('toastErrExportCard'), 'error');
       setIsGenerating(false);
     }
   };

@@ -91,7 +91,7 @@ export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
 
   const handleEligibilityCheck = () => {
     if (!eligibilityCountry) {
-      addToast('Por favor, introduza o país de nascimento.', 'warning');
+      addToast(t('toastEnterCountryOfBirth'), 'warning');
       return;
     }
     setEligibilityLoading(true);
@@ -121,28 +121,28 @@ export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
             'Mantenha seu perfil completo para explorar outras vias como Express Entry ou Vistos de Trabalho.'
           ]
         });
-        addToast('Análise de elegibilidade concluída com ressalvas!', 'warning');
+        addToast(t('toastEligibilityWithCaveats'), 'warning');
       } else if (!hasEducation && Number(eligibilityExperience || 0) < 2) {
         setEligibilityResult({
           status: 'warning',
-          message: 'Você atende ao critério de país, mas precisa de Ensino Médio completo ou pelo menos 2 anos de experiência de trabalho qualificado nos últimos 5 anos.',
+          message: t('dvNeedsEducationOrExp'),
           tips: [
             'Qualificação Profissional: A experiência deve ser em uma profissão que exija pelo menos dois anos de treinamento/experiência (Zona de Ocupação 4 ou 5 do O*NET).',
             'Se você concluir o Ensino Médio antes de enviar ou realizar a entrevista, passará no critério acadêmico.'
           ]
         });
-        addToast('Atenção aos requisitos de qualificação!', 'info');
+        addToast(t('toastMindQualificationReqs'), 'info');
       } else {
         setEligibilityResult({
           status: 'eligible',
-          message: 'Excelente! Você possui elegibilidade inicial confirmada para participar do Diversity Visa Program (DV Lottery).',
+          message: t('dvEligibleConfirmed'),
           tips: [
             'Seu país de nascimento é elegível.',
             'Seu nível de escolaridade ou experiência atende aos padrões do Departamento de Estado Americano.',
             'A inscrição oficial ocorre geralmente entre Outubro e Novembro. Comece os preparativos e a conferência de fotos hoje!'
           ]
         });
-        addToast('Elegibilidade confirmada com sucesso!', 'success');
+        addToast(t('toastEligibilityConfirmed'), 'success');
       }
     }, 1800);
   };
@@ -184,7 +184,7 @@ export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
     if (!file) return;
 
     setPhotoUploading(true);
-    addToast('Analisando foto real com Panfilo.ai Vision...', 'info');
+    addToast(t('toastAnalysingPhoto'), 'info');
 
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -264,7 +264,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               background: isBgOk ? 'Fundo claro e uniforme detectado (Aprovado)' : 'Fundo inadequado (Não uniforme ou não branco)',
               focus: isFocusOk ? 'Foco nítido nos olhos e traços faciais (Aprovado)' : 'Foco desfocado ou rosto não reconhecido',
               neutralExpression: isExprOk ? 'Expressão neutra com olhos abertos (Aprovado)' : 'Expressão não neutra ou olhos fechados',
-              glasses: isAccOk ? 'Sem acessórios obstrutivos (Aprovado)' : 'Óculos, chapéu ou acessório detectado',
+              glasses: isAccOk ? t('noObstructiveAccessories') : 'Óculos, chapéu ou acessório detectado',
               overallStatus: isApproved ? 'approved' : 'rejected',
               reason: analysis.rejection_reason || (!isHuman ? 'Nenhum rosto humano identificado na imagem.' : null)
             }
@@ -287,7 +287,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
           }
         } catch (err) {
           console.error(err);
-          addToast('Erro ao validar foto por IA. Usando validação básica.', 'warning');
+          addToast(t('toastErrPhotoAiFallback'), 'warning');
           const isDimOk = width === 600 && height === 600;
           const isSizeOk = sizeKB <= 240;
           const isApproved = isDimOk && isSizeOk;
@@ -314,7 +314,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
       
       imgElement.onerror = () => {
         setPhotoUploading(false);
-        addToast('Erro ao carregar a imagem selecionada.', 'error');
+        addToast(t('toastErrLoadSelectedImage'), 'error');
       };
     };
     reader.readAsDataURL(file);
@@ -536,12 +536,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
 
                   <div className="space-y-3.5">
                     {[
-                      { key: 'step_country_eligibility', title: '1. Confirmar País Elegível' },
-                      { key: 'step_valid_passport', title: '2. Verificar Passaporte Válido' },
-                      { key: 'step_official_photo', title: '3. Foto Padrão EUA (600x600px)' },
-                      { key: 'step_family_docs', title: '4. Reunir Informação da Família' },
+                      { key: 'step_country_eligibility', title: t('dvStep1Country') },
+                      { key: 'step_valid_passport', title: t('dvStep2Passport') },
+                      { key: 'step_official_photo', title: t('dvStep3Photo') },
+                      { key: 'step_family_docs', title: t('dvStep4Family') },
                       { key: 'step_education_proof', title: '5. Comprovativos de Escolaridade' },
-                      { key: 'step_ds5501_draft', title: '6. Rascunho das Respostas DS-5501' }
+                      { key: 'step_ds5501_draft', title: t('dvStep6Draft') }
                     ].map((item) => (
                       <div 
                         key={item.key}
@@ -760,12 +760,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                       <Sparkles size={11} className={wizardData.photoAnalysis.overallStatus === 'approved' ? "text-green-400" : "text-accent"} /> 
                                       {wizardData.photoAnalysis.overallStatus === 'approved' ? 'Aprovado por Panfilo.ai Vision' : 'Rejeitado por Panfilo.ai Vision'}
                                     </p>
-                                    <p>• Dimensão: {wizardData.photoAnalysis.dimensions}</p>
+                                    <p>{t('dimensionBullet')} {wizardData.photoAnalysis.dimensions}</p>
                                     <p>• Peso: {wizardData.photoAnalysis.size}</p>
                                     <p>• Fundo: {wizardData.photoAnalysis.background}</p>
                                     <p>• Olhos & Face: {wizardData.photoAnalysis.focus}</p>
-                                    <p>• Expressão: {wizardData.photoAnalysis.neutralExpression}</p>
-                                    <p>• Acessórios: {wizardData.photoAnalysis.glasses || 'Sem acessórios obstrutivos (Aprovado)'}</p>
+                                    <p>{t('expressionBullet')} {wizardData.photoAnalysis.neutralExpression}</p>
+                                    <p>{t('accessoriesBullet')} {wizardData.photoAnalysis.glasses || t('noObstructiveAccessories')}</p>
                                     {wizardData.photoAnalysis.reason && (
                                       <p className="mt-1.5 text-xs text-accent font-bold border-t border-accent/10 pt-1.5">
                                         Motivo: {wizardData.photoAnalysis.reason}
@@ -942,7 +942,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                               </div>
                               <button
                                 onClick={() => {
-                                  addToast('Pré-candidatura gravada no seu perfil estratégico!', 'success');
+                                  addToast(t('toastPreApplicationSaved'), 'success');
                                   setWizardStep(1);
                                 }}
                                 className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
@@ -1096,7 +1096,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
-                { title: '💻 Nómada Digital', country: 'Europa / Portugal', desc: 'Vistos específicos para profissionais remotos com rendimentos mínimos fixados por lei.' },
+                { title: t('catDigitalNomad'), country: 'Europa / Portugal', desc: 'Vistos específicos para profissionais remotos com rendimentos mínimos fixados por lei.' },
                 { title: '🎓 Visto de Estudos', country: 'Vários Destinos', desc: 'Acesso por meio de matricula em instituições de ensino superior elegíveis com direito a trabalho de meio-período.' },
                 { title: '💼 Visto de Trabalho D3', country: 'Portugal / UE', desc: 'Para profissionais altamente qualificados com contrato de trabalho oficial já assinado.' }
               ].map((prog, idx) => (

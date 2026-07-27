@@ -13,7 +13,7 @@ import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
 export function TermsPage() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<string>('aceitacao');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -57,7 +57,7 @@ export function TermsPage() {
           </p>
           <ul className="list-disc pl-5 space-y-2 text-foreground">
             <li>
-              <strong className="text-foreground">{isPt ? 'Veracidade das Informações:' : isFr ? 'Exactitude :' : 'Information Accuracy:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? t('infoAccuracy') : isFr ? 'Exactitude :' : 'Information Accuracy:'}</strong>{' '}
               {isPt 
                 ? 'Fornecer dados verdadeiros, exatos e atualizados no momento do registo.'
                 : isFr
@@ -65,7 +65,7 @@ export function TermsPage() {
                   : 'Provide accurate, complete, and current information during registration.'}
             </li>
             <li>
-              <strong className="text-foreground">{isPt ? 'Segurança da Conta:' : isFr ? 'Sécurité du compte :' : 'Account Security:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? t('accountSecurityColon') : isFr ? 'Sécurité du compte :' : 'Account Security:'}</strong>{' '}
               {isPt
                 ? 'Manter a confidencialidade das credenciais de acesso sob a sua inteira responsabilidade.'
                 : isFr
@@ -182,7 +182,7 @@ export function TermsPage() {
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Scale size={13} />
-              <span>{isPt ? 'Condições de Utilização' : isFr ? 'Conditions d\'Utilisation' : 'Terms & Conditions'}</span>
+              <span>{isPt ? t('termsOfUse') : isFr ? 'Conditions d\'Utilisation' : 'Terms & Conditions'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Termos de Serviço' : isFr ? 'Conditions d\'Utilisation' : 'Terms of Service'}

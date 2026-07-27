@@ -13,7 +13,7 @@ import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
 export function PrivacyPage() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<string>('compromisso');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -61,11 +61,11 @@ export function PrivacyPage() {
               {isPt ? 'Nome completo, e-mail, telefone, foto de perfil e credenciais salvas em segurança.' : 'Full name, email address, phone number, profile photo, and secure tokens.'}
             </li>
             <li>
-              <strong className="text-foreground">{isPt ? 'Perfil de Migração:' : isFr ? 'Profil de migration :' : 'Migration Profile:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? t('migrationProfile') : isFr ? 'Profil de migration :' : 'Migration Profile:'}</strong>{' '}
               {isPt ? 'País de origem, país de destino, profissão e preferências de aconselhamento.' : 'Country of origin, target destination, occupation, and guidance interests.'}
             </li>
             <li>
-              <strong className="text-foreground">{isPt ? 'Interações da Comunidade:' : isFr ? 'Interactions :' : 'Community Content:'}</strong>{' '}
+              <strong className="text-foreground">{isPt ? t('communityInteractions') : isFr ? 'Interactions :' : 'Community Content:'}</strong>{' '}
               {isPt ? 'Publicações em grupos, mensagens diretas e comentários no feed.' : 'Posts in community groups, direct messages, and feed comments.'}
             </li>
           </ul>
@@ -170,7 +170,7 @@ export function PrivacyPage() {
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Shield size={13} />
-              <span>{isPt ? 'Proteção de Dados' : isFr ? 'Protection des Données' : 'Data Protection'}</span>
+              <span>{isPt ? t('dataProtection') : isFr ? 'Protection des Données' : 'Data Protection'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
               {isPt ? 'Política de Privacidade' : isFr ? 'Politique de Confidentialité' : 'Privacy Policy'}

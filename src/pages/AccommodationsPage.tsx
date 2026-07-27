@@ -794,7 +794,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             </h3>
             <div className="grid grid-cols-1 gap-6">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobTitle') /* Reuse job title or add new */ || 'Título do Anúncio'}</label>
+                <label className="block text-xs font-semibold text-slate-500 mb-1.5">{t('jobTitle') /* Reuse job title or add new */ || t('adTitleLabel')}</label>
                 <input 
                   required
                   type="text"
