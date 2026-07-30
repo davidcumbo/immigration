@@ -1,11 +1,21 @@
 {
-  // Cloudflare Worker for Immigration (serves the SPA + backend API).
+  // Backend Worker for Immigration (API, R2 media, AI rate limiting).
   // Deploy: npm run cf:deploy   |   Local: npm run cf:dev
+  //
+  // The frontend lives on Cloudflare Pages (wrangler.jsonc -> immi7.pages.dev) and
+  // reaches this Worker through a Service Binding, not over the public internet:
+  //
+  //   React (Pages)  ->  fetch("/api/...")  ->  Worker  ->  Supabase
   "name": "immigration",
   "main": "worker/index.ts",
   "compatibility_date": "2025-06-05",
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+
+  // No public *.workers.dev URL. Service Bindings don't need one, so keeping the
+  // Worker unroutable removes it as a direct attack surface — the API is only
+  // reachable via the Pages project.
+  "workers_dev": false,
 
   // Static SPA build output (Vite -> dist). SPA fallback for client-side routing.
   "assets": {
