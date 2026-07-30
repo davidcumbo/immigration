@@ -13,8 +13,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:web": "vite build",
-    "cf:dev": "wrangler dev",
-    "cf:deploy": "vite build && wrangler deploy"
+    "cf:dev": "wrangler dev --config wrangler.worker.jsonc",
+    "cf:deploy": "vite build && wrangler deploy --config wrangler.worker.jsonc",
+    "pages:deploy": "vite build && wrangler pages deploy",
+    "pages:dev": "wrangler pages dev"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

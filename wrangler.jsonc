@@ -1,43 +1,27 @@
 {
-  // Cloudflare Worker for Immigration (serves the SPA + backend API).
-  // Deploy: npm run cf:deploy   |   Local: npm run cf:dev
-  "name": "immigration",
-  "main": "worker/index.ts",
+  // Cloudflare Pages project: serves the React SPA and proxies the API to the Worker.
+  //
+  //   React (Pages)  ->  fetch("/api/...")  ->  Worker  ->  Supabase
+  //
+  // Deploy: npm run pages:deploy
+  //
+  // This file must keep the default wrangler config name: `wrangler pages deploy`
+  // rejects --config, while `wrangler deploy` (Workers) accepts it. That's why the
+  // Worker config lives at wrangler.worker.jsonc and is passed explicitly.
+  //
+  // The backend Worker keeps its own config in wrangler.worker.jsonc (R2, KV, secrets).
+  // This project holds no secrets — it only forwards to the Worker over a Service
+  // Binding, so credentials stay in one place.
+  //
+  // NOTE: the project name is the subdomain — <name>.pages.dev. "immi" was already
+  // taken by an unrelated site, so this uses "immi7" to match the IMMIGRATION7 brand.
+  "name": "immi7",
+  "pages_build_output_dir": "dist",
   "compatibility_date": "2025-06-05",
   "compatibility_flags": ["nodejs_compat"],
-  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
 
-  // Static SPA build output (Vite -> dist). SPA fallback for client-side routing.
-  "assets": {
-    "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    // Run the Worker before serving assets so it can attach security headers to the
-    // HTML/JS/CSS responses (and route /api, /media, /private).
-    "run_worker_first": true
-  },
-
-  // R2 bucket for all user media (replaces Supabase Storage).
-  "r2_buckets": [
-    { "binding": "MEDIA", "bucket_name": "immigration-media" }
-  ],
-
-  // KV namespace backing per-user AI rate limiting.
-  "kv_namespaces": [
-    { "binding": "RATE_LIMIT", "id": "5a03fe2e957b48b6bc9e8a06c97e361a" }
-  ],
-
-  // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
-  // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
-  // dashboard (AI > AI Gateway) to get caching/rate-limiting/spend-limit controls for the
-  // GLM-4.7-Flash chat endpoint, then put its id here — leave empty to call Workers AI directly.
-  "vars": {
-    "SUPABASE_URL": "https://aqntoiismiwfjnknjhyk.supabase.co",
-    "CLOUDFLARE_ACCOUNT_ID": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
-    // The gateway has "Authenticated Gateway" enabled, so requests also need a
-    // CF_AI_GATEWAY_TOKEN secret sent as the `cf-aig-authorization` header (see callWorkersAI).
-    "AI_GATEWAY_ID": "immigration-chatbot"
-  },
-
-  "observability": { "enabled": true }
+  // Internal binding to the backend Worker deployed from wrangler.jsonc.
+  "services": [
+    { "binding": "API", "service": "immigration" }
+  ]
 }
