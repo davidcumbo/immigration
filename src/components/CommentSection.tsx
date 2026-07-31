@@ -2,17 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { Send, Reply, Trash2, User } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { enUS, fr, ptBR } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
-
-const locales: Record<string, any> = {
-  en: enUS,
-  fr: fr,
-  pt: ptBR
-};
+import { cn, formatRelativeTime } from '../lib/utils';
 
 interface Comment {
   id: string;
@@ -36,6 +29,7 @@ interface CommentSectionProps {
 export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
+  const [replyText, setReplyText] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { t, language } = useLanguage();
@@ -84,8 +78,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
     }
   };
 
-  const handleSubmit = async (parentId: string | null = null) => {
-    if (!session || !newComment.trim()) return;
+  const handleSubmit = async (parentId: string | null, content: string) => {
+    if (!session || !content.trim()) return;
 
     try {
       const { error } = await supabase
@@ -94,13 +88,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
           post_id: postId,
           author_id: session.user.id,
           parent_id: parentId,
-          content: newComment,
+          content,
         });
 
       if (error) throw error;
 
-      setNewComment('');
-      setReplyingTo(null);
+      if (parentId) {
+        setReplyText('');
+        setReplyingTo(null);
+      } else {
+        setNewComment('');
+      }
       fetchComments();
     } catch (err) {
       console.error('Error posting comment:', err);
@@ -124,32 +122,32 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
   };
 
   const CommentItem: React.FC<{ comment: Comment; depth?: number }> = ({ comment, depth = 0 }) => (
-    <div className={`mb-4 ${depth > 0 ? 'ml-8 border-l border-white/10 pl-4' : ''}`}>
+    <div className={cn("mb-4", depth > 0 && "ml-8 border-l border-border pl-4")}>
       <div className="flex gap-3">
-        <div className="w-8 h-8 rounded-full overflow-hidden bg-secondary shrink-0">
+        <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
           <Avatar src={comment.author.avatar_url} className="w-full h-full" />
         </div>
         <div className="flex-1">
-          <div className="bg-card-blue p-3 rounded-2xl rounded-tl-none">
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-bold text-xs">{comment.author.full_name}</span>
-              <span className="text-sm text-muted-foreground">
-                {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true, locale: locales[language] || ptBR })}
+          <div className="bg-surface-2 border border-border rounded-sm p-3">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-sm font-semibold text-foreground">{comment.author.full_name}</span>
+              <span className="text-xs font-bold text-muted-foreground shrink-0">
+                {formatRelativeTime(comment.created_at, language)}
               </span>
             </div>
-            <p className="text-sm text-slate-200">{comment.content}</p>
+            <p className="text-sm font-semibold text-foreground">{comment.content}</p>
           </div>
-          <div className="flex items-center gap-4 mt-1 ml-2">
-            <button 
-              onClick={() => setReplyingTo(comment.id)}
-              className="text-sm font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
+          <div className="flex items-center gap-4 mt-1.5 ml-1">
+            <button
+              onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
+              className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
             >
               <Reply size={12} /> {t('reply') || 'Responder'}
             </button>
             {session?.user.id === comment.author_id && (
-              <button 
+              <button
                 onClick={() => handleDelete(comment.id)}
-                className="text-sm font-bold text-muted-foreground hover:text-accent flex items-center gap-1"
+                className="text-xs font-bold text-muted-foreground hover:text-accent flex items-center gap-1 transition-colors"
               >
                 <Trash2 size={12} /> {t('delete') || 'Excluir'}
               </button>
@@ -158,23 +156,25 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
 
           {replyingTo === comment.id && (
             <div className="mt-3 flex gap-2">
-              <input 
+              <input
                 type="text"
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
                 placeholder={t('writeReply')}
-                className="flex-1 bg-secondary border border-white/10 rounded-full px-4 py-1.5 text-xs focus:outline-none focus:border-accent"
+                className="flex-1 bg-surface border border-border rounded-sm px-4 py-1.5 text-xs focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
+                onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
                 autoFocus
               />
-              <button 
-                onClick={() => handleSubmit(comment.id)}
-                className="p-2 bg-accent text-accent-foreground rounded-full hover:bg-emerald-700 transition-colors"
+              <button
+                onClick={() => handleSubmit(comment.id, replyText)}
+                disabled={!replyText.trim()}
+                className="p-2 bg-accent text-accent-foreground border border-accent rounded-sm hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               >
                 <Send size={14} />
               </button>
-              <button 
-                onClick={() => setReplyingTo(null)}
-                className="text-sm text-muted-foreground hover:text-foreground"
+              <button
+                onClick={() => { setReplyingTo(null); setReplyText(''); }}
+                className="text-xs font-bold text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 {t('cancel') || 'Cancelar'}
               </button>
@@ -194,24 +194,24 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
   );
 
   return (
-    <div className="px-4 py-4 border-t border-white/5 bg-black/20">
+    <div className="px-4 py-4 border-t border-border">
       <div className="mb-6 flex gap-3">
-        <div className="w-8 h-8 rounded-full overflow-hidden bg-secondary shrink-0 text-foreground">
+        <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
           <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
         </div>
         <div className="flex-1 flex gap-2">
-          <input 
+          <input
             type="text"
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
             placeholder={t('writeComment')}
-            className="flex-1 bg-secondary border border-white/10 rounded-full px-4 py-2 text-sm focus:outline-none focus:border-accent"
-            onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null)}
+            className="flex-1 bg-surface border border-border rounded-sm px-4 py-2 text-sm focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
+            onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
           />
-          <button 
-            onClick={() => handleSubmit(null)}
+          <button
+            onClick={() => handleSubmit(null, newComment)}
             disabled={!newComment.trim()}
-            className="p-2 bg-accent text-accent-foreground rounded-full hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-2 bg-accent text-accent-foreground border border-accent rounded-sm hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
             <Send size={18} />
           </button>
@@ -229,7 +229,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
               <CommentItem key={comment.id} comment={comment} />
             ))
           ) : (
-            <p className="text-center text-xs text-muted-foreground py-4">
+            <p className="text-center text-sm font-semibold text-muted-foreground py-6">
               {t('noComments')}
             </p>
           )}

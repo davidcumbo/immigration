@@ -544,29 +544,76 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-6 overflow-y-auto scrollbar-hide">
-                <div 
-                  className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
-                  dangerouslySetInnerHTML={{ __html: processedContent }}
-                />
-                
-                {post.content && (
-                  <div className="mt-8 pt-6 border-t border-border">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2 text-muted-foreground text-sm font-semibold">
-                        <Globe size={14} className="text-accent" />
-                        <span>{t('showingTranslation')}</span>
+              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
+                <div className="p-6">
+                  <div
+                    className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
+                    dangerouslySetInnerHTML={{ __html: processedContent }}
+                  />
+
+                  {post.content && (
+                    <div className="mt-8 pt-6 border-t border-border">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2 text-muted-foreground text-sm font-semibold">
+                          <Globe size={14} className="text-accent" />
+                          <span>{t('showingTranslation')}</span>
+                        </div>
+                        <button
+                          onClick={handleTranslate}
+                          className="px-6 py-2 rounded-sm transition-all flex items-center gap-2 text-sm font-semibold bg-surface-2 text-foreground hover:bg-border border border-border"
+                        >
+                          <Globe size={16} />
+                          {t('translate')}
+                        </button>
                       </div>
-                      <button
-                        onClick={handleTranslate}
-                        className="px-6 py-2 rounded-sm transition-all flex items-center gap-2 text-sm font-semibold bg-surface-2 text-foreground hover:bg-border border border-border"
-                      >
-                        <Globe size={16} />
-                        {t('translate')}
-                      </button>
                     </div>
+                  )}
+                </div>
+
+                {/* Actions (same buttons as the feed card) */}
+                <div className="px-4 py-1 flex items-center gap-1 border-t border-border">
+                  <div className="flex items-center bg-surface-2 rounded-sm mr-2">
+                    <button
+                      onClick={handleStamp}
+                      className={cn(
+                        "p-2 hover:bg-border transition-colors rounded-sm",
+                        isStamped ? "text-accent" : "text-muted-foreground"
+                      )}
+                    >
+                      <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
+                    </button>
+                    <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
+                    <button className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground">
+                      <AlertCircle size={18} className="rotate-180" />
+                    </button>
                   </div>
-                )}
+
+                  <div className="flex items-center gap-2 p-2 text-muted-foreground">
+                    <MessageCircle size={18} />
+                    <span className="text-sm font-bold">{post.comments} {t('comments') || 'Comments'}</span>
+                  </div>
+
+                  <button
+                    onClick={() => setShowShareMenu(true)}
+                    className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                  >
+                    <Share2 size={18} />
+                    <span className="text-sm font-bold hidden md:inline">{t('share') || 'Share'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleToggleSave}
+                    className={cn(
+                      "p-2 hover:bg-surface-2 rounded-sm transition-colors ml-auto",
+                      isSaved ? "text-accent" : "text-muted-foreground"
+                    )}
+                  >
+                    <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
+                  </button>
+                </div>
+
+                {/* Comments: always visible in the full post view, with the input to write one */}
+                <CommentSection postId={post.id} session={session} />
               </div>
             </motion.div>
           </div>
