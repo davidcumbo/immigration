@@ -219,17 +219,21 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
 
       </div>
 
-      {/* Share Menu Portal */}
-      <AnimatePresence>
-        {showShareMenu && createPortal(
-          <ShareMenu 
-            url={`${window.location.origin}/turismo?journey=${journey.id}`}
-            title={journey.title}
-            onClose={() => setShowShareMenu(false)}
-          />,
-          document.body
-        )}
-      </AnimatePresence>
+      {/* Share Menu Portal — AnimatePresence must wrap the motion child from
+          inside the portal; wrapping the createPortal() call itself makes
+          AnimatePresence unable to see the portaled content, so it never renders. */}
+      {createPortal(
+        <AnimatePresence>
+          {showShareMenu && (
+            <ShareMenu
+              url={`${window.location.origin}/turismo?journey=${journey.id}`}
+              title={journey.title}
+              onClose={() => setShowShareMenu(false)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </motion.div>
   );
 }

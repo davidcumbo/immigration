@@ -620,17 +620,21 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
         )}
       </AnimatePresence>
 
-      {/* Share Menu Portal */}
-      <AnimatePresence>
-        {showShareMenu && createPortal(
-          <ShareMenu 
-            url={`${window.location.origin}/post/${post.id}`}
-            title={post.title || post.content.substring(0, 50) + '...'}
-            onClose={() => setShowShareMenu(false)}
-          />,
-          document.body
-        )}
-      </AnimatePresence>
+      {/* Share Menu Portal — AnimatePresence must wrap the motion child from
+          inside the portal; wrapping the createPortal() call itself makes
+          AnimatePresence unable to see the portaled content, so it never renders. */}
+      {createPortal(
+        <AnimatePresence>
+          {showShareMenu && (
+            <ShareMenu
+              url={`${window.location.origin}/post/${post.id}`}
+              title={post.title || post.content.substring(0, 50) + '...'}
+              onClose={() => setShowShareMenu(false)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
       </div>
     </motion.div>
   );

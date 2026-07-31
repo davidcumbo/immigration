@@ -2420,16 +2420,21 @@ export function ChatGroupPage() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {showShareMenuTopic && createPortal(
-          <ShareMenu 
-            url={showShareMenuTopic.url}
-            title={showShareMenuTopic.title}
-            onClose={() => setShowShareMenuTopic(null)}
-          />,
-          document.body
-        )}
-      </AnimatePresence>
+      {/* AnimatePresence must wrap the motion child from inside the portal;
+          wrapping the createPortal() call itself makes AnimatePresence unable
+          to see the portaled content, so it never renders. */}
+      {createPortal(
+        <AnimatePresence>
+          {showShareMenuTopic && (
+            <ShareMenu
+              url={showShareMenuTopic.url}
+              title={showShareMenuTopic.title}
+              onClose={() => setShowShareMenuTopic(null)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Video Detail Modal */}
       <AnimatePresence>
