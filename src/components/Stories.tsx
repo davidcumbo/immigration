@@ -317,15 +317,15 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     <div className={cn("mb-6 relative group/carousel", isFullPage && "mb-0")}>
       {!isFullPage && (
         <>
-          <button 
+          <button
             onClick={() => scroll('left')}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 p-1.5 bg-black/40 backdrop-blur-md border border-white/10 rounded-md text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity hidden md:flex items-center justify-center hover:bg-black/60"
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
           >
             <ChevronLeft size={16} />
           </button>
-          <button 
+          <button
             onClick={() => scroll('right')}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-10 p-1.5 bg-black/40 backdrop-blur-md border border-white/10 rounded-md text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity hidden md:flex items-center justify-center hover:bg-black/60"
+            className="absolute right-0 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
           >
             <ChevronRight size={16} />
           </button>
@@ -396,7 +396,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
               {isAdmin && isFullPage && (
                 <button 
                   onClick={(e) => handleDelete(item.id, e)}
-                  className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-md opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                  className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <Trash2 size={12} />
                 </button>
@@ -421,7 +421,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] bg-black flex items-center justify-center p-0 md:p-4"
           >
-            <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-3xl border border-white/5">
+            <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-sm border border-white/5">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
@@ -494,7 +494,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       {/* Info & Footer */}
                       <div className="absolute bottom-0 left-0 right-0 p-6 pointer-events-auto bg-gradient-to-t from-black/90 to-transparent">
                          <div className="flex items-center gap-3 mb-4">
-                           <div className="bg-accent text-accent-foreground text-sm font-semibold px-2 py-1 rounded-md">
+                           <div className="bg-accent text-accent-foreground text-sm font-semibold px-2 py-1 rounded-sm">
                              {item.targetScreen || t('publicity')}
                            </div>
                            <span className="text-foreground/60 text-sm font-bold">{item.timestamp}</span>
@@ -512,7 +512,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                 href={item.link} 
                                 target="_blank" 
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:bg-emerald-700 transition-all p-4 rounded-xl"
+                                className="flex items-center justify-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:opacity-90 transition-all p-4 rounded-sm"
                               >
                                 {t('seeMore')}
                               </a>
@@ -525,13 +525,13 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                     setSelectedPublicity(null);
                                     navigate(`/profile/${item.publicId}`);
                                   }}
-                                  className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-xl border border-white/5"
+                                  className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-white bg-zinc-800/80 backdrop-blur-md p-3 rounded-sm border border-white/5"
                                 >
                                   <User size={14} className="text-accent" /> {item.publicId}
                                 </button>
                               )}
                               {item.contact && (
-                                <div className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-accent bg-accent/20 text-accent p-3 rounded-xl border border-accent/20">
+                                <div className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-accent bg-accent/20 text-accent p-3 rounded-sm border border-accent/20">
                                   <MessageSquare size={14} /> {t('contact')}
                                 </div>
                               )}
