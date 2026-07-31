@@ -751,7 +751,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="w-1.5 h-6 bg-accent rounded-full" />
                 {t('jobDescription')}
               </h3>
-              <div className="text-slate-300 leading-relaxed whitespace-pre-wrap text-lg font-serif tracking-wide bg-surface-2/50 p-6 rounded-xl border border-border">
+              <div className="text-slate-300 leading-relaxed whitespace-pre-wrap text-lg font-sans tracking-wide bg-surface-2/50 p-6 rounded-xl border border-border">
                 {result.data?.description}
               </div>
             </div>

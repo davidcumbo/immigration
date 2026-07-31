@@ -218,7 +218,7 @@ export function SettingsPage() {
       <div className="max-w-6xl mx-auto px-4 py-16">
         <header className="mb-12 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <h1 className="text-2xl font-serif font-semibold text-foreground">{t('accountSettings')}</h1>
+          <h1 className="text-2xl font-sans font-semibold text-foreground">{t('accountSettings')}</h1>
           <p className="text-muted-foreground text-sm mt-2 block">{t('manageAccountSettings')}</p>
         </header>
 
@@ -259,7 +259,7 @@ export function SettingsPage() {
             <div className="bg-surface rounded-lg border border-border overflow-hidden shadow-sm">
               {activeSection === 'profile' && (
                 <div className="p-8">
-                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
                     <User size={20} className="text-accent" />
                     {t('profileInfo')}
                   </h2>
@@ -355,7 +355,7 @@ export function SettingsPage() {
 
               {activeSection === 'account' && (
                 <div className="p-8">
-                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
                     <Shield size={20} className="text-accent" />
                     {t('accountSecurity')}
                   </h2>
@@ -409,7 +409,7 @@ export function SettingsPage() {
 
               {activeSection === 'preferences' && (
                 <div className="p-8">
-                  <h2 className="text-lg font-serif font-semibold mb-6 flex items-center gap-2 text-foreground">
+                  <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
                     <Target size={20} className="text-accent" />
                     {t('preferences')}
                   </h2>

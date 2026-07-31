@@ -70,18 +70,18 @@
     font-family: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   }
 
-  /* Heading hierarchy: serif, bold, with decreasing sizes */
+  /* Heading hierarchy: sans-serif, bold, with decreasing sizes */
   h1 {
-    @apply font-serif font-bold text-3xl leading-tight mb-4;
+    @apply font-sans font-bold text-3xl leading-tight mb-4;
   }
   h2 {
-    @apply font-serif font-bold text-2xl leading-snug mb-3;
+    @apply font-sans font-bold text-2xl leading-snug mb-3;
   }
   h3 {
-    @apply font-serif font-semibold text-xl leading-snug mb-2;
+    @apply font-sans font-semibold text-xl leading-snug mb-2;
   }
   h4 {
-    @apply font-serif font-semibold text-lg leading-snug mb-2;
+    @apply font-sans font-semibold text-lg leading-snug mb-2;
   }
   h5 {
     @apply font-sans font-semibold text-base leading-snug mb-2;

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Plane, 
+import { Link } from 'react-router-dom';
+import {
+  Plane,
+  Zap,
   MapPin, 
   Award,
   FileText, 
@@ -44,7 +46,13 @@ import {
   Activity,
   University,
   Pin,
-  PinOff
+  PinOff,
+  Compass,
+  RotateCcw,
+  Bot,
+  Send,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -53,8 +61,10 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI } from '../lib/aiClient';
+import { generateAI, streamChat, ChatMessage } from '../lib/aiClient';
+import { getWallet } from '../lib/creditsClient';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
+import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
 import { JourneyPrepTab } from '../components/journey/JourneyPrepTab';
@@ -124,6 +134,9 @@ interface JourneyProfile {
   goal_type?: string;
   timeline?: string;
 
+  // Which Home-tab entry path the user picked ('has_plans' | 'exploring'); free-text in the DB.
+  planning_stage?: string | null;
+
   // AI Fields — free-text column in the DB; consumers compare against known values.
   risk_level?: string;
 }
@@ -149,6 +162,39 @@ interface JourneyDocument {
  * them as the opaque `Json`. Narrow a fetched row into the shape the UI renders: feedback as
  * a string, suggestions as a string array.
  */
+// Renders links inside Panfilo.ai's replies. Internal platform paths become real
+// client-side router links (no full page reload); anything external opens in a new tab.
+const discoveryMarkdownComponents = {
+  a: ({ href, children, ...props }: any) => {
+    const isInternal = typeof href === 'string' && href.startsWith('/');
+    const className = 'text-accent font-semibold underline underline-offset-2 hover:opacity-80 transition-opacity';
+    if (isInternal) {
+      return <Link to={href} className={className}>{children}</Link>;
+    }
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...props}>
+        {children}
+      </a>
+    );
+  },
+};
+
+// Every supported language's word for "yes", as sent by the yes/no buttons. Used to
+// detect that the one-time understanding check has been answered affirmatively, in any
+// language the conversation might have been held in.
+const DISCOVERY_YES_ANSWERS = new Set(['sim', 'yes', 'oui', 'sí', 'si']);
+
+// Translation keys the discovery chat's loading indicator cycles through while waiting
+// for the first token — mirrors Claude Code's own rotating-verb spinner.
+const DISCOVERY_LOADING_VERB_KEYS = [
+  'panfiloThinking',
+  'panfiloAnalyzing',
+  'panfiloOrganizing',
+  'panfiloResearching',
+  'panfiloSimplifying',
+  'panfiloPreparing',
+];
+
 function toJourneyDocument(row: any): JourneyDocument {
   return {
     ...row,
@@ -210,15 +256,34 @@ const LEGAL_STATUS_OPTIONS = ['Legal', 'Turista', 'Irregular', 'Residente', 'Out
 const EDUCATION_LEVEL_OPTIONS = ['Ensino Médio', 'Bacharelado', 'Mestrado', 'Doutorado', 'Curso Técnico', 'Outro'];
 const GOAL_TYPE_OPTIONS = ['Estudo', 'Trabalho', 'Turismo', 'Reagrupamento Familiar', 'Investimento'];
 const TIMELINE_OPTIONS = ['Urgente', '3 meses', '6 meses', '1 ano+'];
-const INCOME_RANGE_OPTIONS = ['Até $1.000', '$1.000 - $3.000', '$3.000 - $5.000', 'Acima de $5.000'];
-const SAVINGS_RANGE_OPTIONS = ['Até $5.000', '$5.000 - $15.000', '$15.000 - $30.000', 'Acima de $30.000'];
+const parseMoneyValue = (val?: string) => {
+  if (!val) return { currency: '', amount: '' };
+  const match = val.trim().match(/^(\S+)\s*(.*)$/);
+  if (!match) return { currency: '', amount: val.trim() };
+  return { currency: match[1], amount: match[2] };
+};
+const formatMoneyValue = (currency: string, amount: string) => {
+  const c = currency.trim();
+  const a = amount.trim();
+  return [c, a].filter(Boolean).join(' ');
+};
 
 const JOURNEY_CACHE = {
   data: null as any | null,
   timestamp: 0,
   userId: null as string | null
 };
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes (in-memory hot layer)
+// Persistent layer: survives closing the window. 30 min keeps the cached signed
+// document URLs (valid 1h) safely inside their lifetime. Per-user namespaced and
+// purged on sign-out by AuthContext — see src/lib/userCache.ts for the rules.
+const JOURNEY_PERSIST_KEY = 'journey';
+const JOURNEY_PERSIST_TTL = 30 * 60 * 1000;
+
+const invalidateJourneyCache = (userId?: string | null) => {
+  JOURNEY_CACHE.timestamp = 0;
+  cacheRemove(userId ?? JOURNEY_CACHE.userId, JOURNEY_PERSIST_KEY);
+};
 
 export function MyJourneyPage() {
   const { t, language } = useLanguage();
@@ -243,6 +308,118 @@ export function MyJourneyPage() {
   const [editProfileData, setEditProfileData] = useState<Partial<JourneyProfile>>({});
   const [isProfileWizardOpen, setIsProfileWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
+  // Panfilo.ai "discovery" chat — inline card for users who chose "I don't have an idea yet"
+  // on the Home tab. Guides them one question at a time instead of a form.
+  const [discoveryMessages, setDiscoveryMessages] = useState<ChatMessage[]>([]);
+  const [discoveryInput, setDiscoveryInput] = useState('');
+  const [isDiscoverySending, setIsDiscoverySending] = useState(false);
+  const [discoveryAwaitingFirstToken, setDiscoveryAwaitingFirstToken] = useState(false);
+  // True when every automatic retry failed — shows a persistent "Tentar novamente"
+  // affordance instead of leaving the last user message with no reply.
+  const [discoveryNeedsRetry, setDiscoveryNeedsRetry] = useState(false);
+  // AI credits balance shown in the chat header — refreshed whenever the chat opens and
+  // after every exchange, since each message the assistant sends spends credits.
+  const [discoveryCreditsBalance, setDiscoveryCreditsBalance] = useState<number | null>(null);
+  // Cycles the loading label ("A pensar...", "A analisar...", etc.) while waiting for the
+  // first token, the same way Claude Code's own spinner rotates verbs during long work.
+  const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
+  const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(false);
+  const [isDiscoveryExpanded, setIsDiscoveryExpanded] = useState(false);
+
+  // Real, in-platform content the assistant points the user to with working links.
+  // Kept in a ref (not just state) because the system prompt is built inside an async
+  // send handler: a state update from the same tick wouldn't be visible there yet, and
+  // the assistant would fall back to inventing group names.
+  type PlatformCatalog = {
+    groups: { id: string; name: string; category: string | null }[];
+    specialists: { id: string; name: string; categories: string[] | null; address: string | null }[];
+    scholarships: { id: string; title: string; country: string | null }[];
+    jobs: { id: string; title: string; country: string | null }[];
+  };
+  const platformCatalogRef = useRef<PlatformCatalog | null>(null);
+
+  const loadPlatformCatalog = async (): Promise<PlatformCatalog | null> => {
+    try {
+      const [groupsRes, specialistsRes, scholarshipsRes, jobsRes] = await Promise.all([
+        supabase.from('community_groups').select('id, name, category').order('members_count', { ascending: false, nullsFirst: false }).limit(60),
+        supabase.from('business_profiles').select('id, business_name, categories, address').eq('status', 'active').limit(40),
+        supabase.from('scholarships').select('id, title, country').limit(20),
+        supabase.from('jobs').select('id, title, country').order('created_at', { ascending: false }).limit(20),
+      ]);
+      if (groupsRes.error) console.error('Catalog: groups query failed', groupsRes.error);
+      if (specialistsRes.error) console.error('Catalog: specialists query failed', specialistsRes.error);
+
+      const catalog: PlatformCatalog = {
+        groups: (groupsRes.data || []).map(g => ({ id: g.id, name: g.name, category: g.category })),
+        specialists: (specialistsRes.data || []).map(b => ({
+          id: b.id, name: b.business_name, categories: b.categories, address: b.address,
+        })),
+        scholarships: (scholarshipsRes.data || []).map(s => ({ id: s.id, title: s.title, country: s.country })),
+        jobs: (jobsRes.data || []).map(j => ({ id: j.id, title: j.title, country: j.country })),
+      };
+      platformCatalogRef.current = catalog;
+      return catalog;
+    } catch (err) {
+      console.error('Error loading platform catalog for the assistant:', err);
+      return null;
+    }
+  };
+
+  const refreshDiscoveryCreditsBalance = async () => {
+    try {
+      const wallet = await getWallet();
+      setDiscoveryCreditsBalance(wallet?.balance ?? null);
+    } catch (err) {
+      console.error('Error loading AI credits balance:', err);
+    }
+  };
+
+  // Declared after isDiscoveryChatOpen on purpose: reading a `const` from above its own
+  // declaration would hit the temporal dead zone and crash the whole page at render.
+  useEffect(() => {
+    if (!isDiscoveryChatOpen) return;
+    refreshDiscoveryCreditsBalance();
+    if (!platformCatalogRef.current) loadPlatformCatalog();
+  }, [isDiscoveryChatOpen]);
+  // Values being typed into the inline profile field(s) Panfilo.ai last asked for —
+  // keyed by field name, since a single message can request more than one.
+  const [fieldRequestDrafts, setFieldRequestDrafts] = useState<Record<string, string>>({});
+  // For fields with a yes/no gate (e.g. "do you have dependents?"): whether "Sim" was
+  // clicked for that field, revealing the real input below. Keyed by field name.
+  const [fieldGatesPassed, setFieldGatesPassed] = useState<Record<string, boolean>>({});
+  const discoveryMessagesRef = useRef<HTMLDivElement>(null);
+  const discoveryAbortRef = useRef<AbortController | null>(null);
+
+  // Scrolls only the message list itself (never scrollIntoView, which walks up through
+  // every scrollable ancestor including the page and jumps the whole viewport to the chat).
+  useEffect(() => {
+    const el = discoveryMessagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [discoveryMessages, discoveryAwaitingFirstToken]);
+
+  useEffect(() => () => discoveryAbortRef.current?.abort(), []);
+
+  // Rotate the loading verb every ~1.6s for as long as we're waiting on the first token.
+  useEffect(() => {
+    if (!discoveryAwaitingFirstToken) {
+      setDiscoveryLoadingVerbIndex(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setDiscoveryLoadingVerbIndex(i => (i + 1) % DISCOVERY_LOADING_VERB_KEYS.length);
+    }, 1600);
+    return () => clearInterval(interval);
+  }, [discoveryAwaitingFirstToken]);
+
+  useEffect(() => {
+    document.body.style.overflow = isDiscoveryExpanded ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isDiscoveryExpanded]);
 
   const calculateProfileCompletion = (p: JourneyProfile | null) => {
     if (!p) return 0;
@@ -300,6 +477,620 @@ export function MyJourneyPage() {
     }
     setWizardStep(0);
     setIsProfileWizardOpen(true);
+  };
+
+  // Localized opening question for the Panfilo.ai discovery chat.
+  const getDiscoveryOpening = () => {
+    if (language === 'en') {
+      return `Hello! I'm Panfilo.ai, your assistant.
+I'll help you organise your emigration idea from scratch. We can take it slowly.
+
+To start, tell me: **what makes you want to leave your country right now?**
+(Feel free to be open — work, quality of life, family, studies, safety, climate… whatever comes to mind)`;
+    }
+    if (language === 'fr') {
+      return `Bonjour ! Je suis Panfilo.ai, votre assistant.
+Je vais vous aider à organiser votre idée d'émigration à partir de zéro. Nous pouvons y aller tout doucement.
+
+Pour commencer, dites-moi : **qu'est-ce qui vous donne envie de quitter votre pays en ce moment ?**
+(Vous pouvez répondre librement… travail, qualité de vie, famille, études, sécurité, climat… ce qui vous vient à l'esprit)`;
+    }
+    if (language === 'es') {
+      return `¡Hola! Soy Panfilo.ai, tu asistente.
+Voy a ayudarte a organizar tu idea de emigración desde cero. Podemos ir con mucha calma.
+
+Para empezar, cuéntame: **¿qué te hace querer salir de tu país en este momento?**
+(Puedes responder libremente… trabajo, calidad de vida, familia, estudios, seguridad, clima… lo que se te venga a la mente)`;
+    }
+    return `Olá! Eu sou o Panfilo.ai, o teu assistente.
+Vou ajudar-te a organizar a tua ideia de emigração do zero. Podemos ir bem devagar.
+
+Para começar, conta-me: **o que te faz querer sair do país neste momento?**
+(Podes responder à vontade… trabalho, qualidade de vida, família, estudos, segurança, clima… o que te vier à cabeça)`;
+  };
+
+  // Guides a one-question-at-a-time discovery interview and builds the user's plan
+  // progressively instead of dumping a form on them.
+  // Whitelist of JourneyProfile fields the discovery chat is allowed to write —
+  // exactly the fields covered by the classic wizard, so the two paths converge
+  // on the same profile.
+  const DISCOVERY_UPDATABLE_FIELDS = [
+    'full_name', 'date_of_birth', 'nationality', 'marital_status', 'number_of_dependents',
+    'goal_type', 'timeline', 'purpose',
+    'origin_country', 'destination_country', 'visa_type', 'current_status',
+    'current_country', 'current_city', 'legal_status', 'has_been_in_destination_country',
+    'education_level', 'field_of_study', 'institution_name',
+    'current_job_title', 'years_of_experience', 'professional_field', 'has_job_offer_in_destination',
+    'monthly_income_range', 'savings_range', 'has_sponsor',
+    'previous_visa_refusal', 'previous_deportation', 'previous_illegal_entry', 'has_valid_visa',
+  ] as const;
+
+  // How each profile field is rendered when Panfilo.ai asks for it inside the chat.
+  type DiscoveryFieldKind = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
+  const DISCOVERY_FIELD_SPECS: Record<string, { labelKey: string; kind: DiscoveryFieldKind; options?: string[]; yesNoGate?: boolean; placeholderKey?: string }> = {
+    full_name: { labelKey: 'fullNameField', kind: 'text' },
+    date_of_birth: { labelKey: 'dateOfBirth', kind: 'date' },
+    nationality: { labelKey: 'nationality', kind: 'text' },
+    marital_status: { labelKey: 'maritalStatus', kind: 'select', options: MARITAL_STATUS_OPTIONS },
+    // Asked as "do you have dependents?" first — only reveals the number input on "Sim".
+    number_of_dependents: { labelKey: 'dependents', kind: 'number', yesNoGate: true },
+    goal_type: { labelKey: 'goalsObjective', kind: 'select', options: GOAL_TYPE_OPTIONS },
+    timeline: { labelKey: 'timeExpectation', kind: 'select', options: TIMELINE_OPTIONS },
+    purpose: { labelKey: 'detailedReport', kind: 'textarea', placeholderKey: 'detailedReportExample' },
+    origin_country: { labelKey: 'originCountry', kind: 'text' },
+    destination_country: { labelKey: 'destinationCountry', kind: 'text' },
+    visa_type: { labelKey: 'visaType', kind: 'text' },
+    current_status: { labelKey: 'currentSituation', kind: 'select', options: ['Planejamento', 'Documentação', 'Visto Aplicado', 'Aprovado', 'Em Viagem'] },
+    current_country: { labelKey: 'currentCountry', kind: 'text' },
+    current_city: { labelKey: 'currentCity', kind: 'text' },
+    legal_status: { labelKey: 'currentLegalStatus', kind: 'select', options: LEGAL_STATUS_OPTIONS },
+    has_been_in_destination_country: { labelKey: 'beenToDestination', kind: 'boolean' },
+    education_level: { labelKey: 'educationLevelLabel2', kind: 'select', options: EDUCATION_LEVEL_OPTIONS },
+    field_of_study: { labelKey: 'fieldOfStudy', kind: 'text' },
+    institution_name: { labelKey: 'institutionName', kind: 'text' },
+    current_job_title: { labelKey: 'currentRole', kind: 'text' },
+    years_of_experience: { labelKey: 'yearsExpShort', kind: 'number' },
+    professional_field: { labelKey: 'professionalField', kind: 'text' },
+    has_job_offer_in_destination: { labelKey: 'hasJobOfferDestination', kind: 'boolean' },
+    monthly_income_range: { labelKey: 'monthlyIncome', kind: 'text' },
+    savings_range: { labelKey: 'availableSavings', kind: 'text' },
+    has_sponsor: { labelKey: 'hasSponsorQ', kind: 'boolean' },
+    previous_visa_refusal: { labelKey: 'visaRefusedBefore', kind: 'boolean' },
+    previous_deportation: { labelKey: 'alreadyDeported', kind: 'boolean' },
+    previous_illegal_entry: { labelKey: 'previousIllegalEntry', kind: 'boolean' },
+    has_valid_visa: { labelKey: 'hasValidVisa', kind: 'boolean' },
+  };
+
+  // Pulls every [FIELD_REQUEST]{"field":"..."}[/FIELD_REQUEST] marker out of an assistant
+  // message (there can be more than one, when several profile fields relate to the same
+  // question). The markers are never shown — each becomes a real input rendered under
+  // the message for the user to fill in.
+  const extractFieldRequests = (content: string): { cleanContent: string; fields: string[] } => {
+    const regex = /\[FIELD_REQUEST\]([\s\S]*?)\[\/FIELD_REQUEST\]/gi;
+    const fields: string[] = [];
+    const cleanContent = content.replace(regex, (_, body) => {
+      try {
+        const parsed = JSON.parse(body.trim());
+        const field = typeof parsed?.field === 'string' ? parsed.field : null;
+        // Only ever honour a field from the wizard whitelist, and never the same field twice.
+        if (field && DISCOVERY_FIELD_SPECS[field] && !fields.includes(field)) fields.push(field);
+      } catch {
+        // Malformed marker — ignore it, still strip it from the displayed text.
+      }
+      return '';
+    }).trim();
+    return { cleanContent, fields };
+  };
+
+  // Pulls a [DOCUMENT_REQUEST][...][/DOCUMENT_REQUEST] JSON array out of an assistant
+  // message — one or more documents Panfilo.ai decided the user needs. The marker is
+  // never shown; the documents it lists are created straight into the Documents tab.
+  const extractDocumentRequest = (content: string): { cleanContent: string; docs: { title: string; description: string; level: number }[] | null } => {
+    const regex = /\[DOCUMENT_REQUEST\]([\s\S]*?)\[\/DOCUMENT_REQUEST\]/i;
+    const match = content.match(regex);
+    if (!match) return { cleanContent: content, docs: null };
+    const cleanContent = content.replace(regex, '').trim();
+    try {
+      const parsed = JSON.parse(match[1].trim());
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      const docs = list
+        .filter((d: any) => d && typeof d.title === 'string' && d.title.trim())
+        .map((d: any) => ({
+          title: String(d.title).trim(),
+          description: typeof d.description === 'string' ? d.description.trim() : '',
+          level: d.level === 2 ? 2 : 1,
+        }));
+      return { cleanContent, docs: docs.length > 0 ? docs : null };
+    } catch {
+      return { cleanContent, docs: null };
+    }
+  };
+
+  // Pulls a [YESNO_CHECK][/YESNO_CHECK] marker out of an assistant message — a plain
+  // conversational yes/no check that is NOT tied to any profile field (e.g. "do you
+  // understand how emigration works?"). Answering just continues the conversation.
+  const extractYesNoCheck = (content: string): { cleanContent: string; hasCheck: boolean } => {
+    // Tolerant on purpose: matches the marker even if the model adds stray content
+    // between the tags or drops the closing tag, so a slightly-off model output never
+    // leaves dead marker text on screen instead of real buttons.
+    const regex = /\[YESNO_CHECK\](?:[\s\S]*?\[\/YESNO_CHECK\])?/i;
+    const hasCheck = regex.test(content);
+    return { cleanContent: content.replace(regex, '').trim(), hasCheck };
+  };
+
+  // The yes/no buttons exist for exactly ONE thing: the opening "do you understand how
+  // emigration works?" check. The model keeps re-emitting the marker for ordinary open
+  // questions ("which of these two appeals to you more?"), where two buttons make no
+  // sense — so this is enforced here in code rather than trusted to the prompt.
+  // Derived from the conversation itself (not component state) so it survives reloads
+  // and cache restores: once the user has answered "yes" to a marker-bearing message,
+  // the check is permanently done and every later marker is ignored.
+  const discoveryUnderstandingConfirmed = React.useMemo(() => {
+    const firstCheckIndex = discoveryMessages.findIndex(
+      m => m.role === 'assistant' && /\[YESNO_CHECK\]/i.test(m.content)
+    );
+    if (firstCheckIndex === -1) return false;
+    return discoveryMessages
+      .slice(firstCheckIndex + 1)
+      .some(m => m.role === 'user' && DISCOVERY_YES_ANSWERS.has(m.content.trim().toLowerCase()));
+  }, [discoveryMessages]);
+
+  const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
+    const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : language === 'es' ? 'Spanish' : 'Português';
+    const currentDocumentsSnapshot = documents.map(d => ({ title: d.title, level: d.level, status: d.status }));
+    const currentProfileSnapshot = Object.fromEntries(
+      DISCOVERY_UPDATABLE_FIELDS
+        .map(f => [f, (profile as any)?.[f]])
+        .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+
+    return `És o Panfilo.ai, o assistente oficial da plataforma IMMIGRATION7.
+
+O teu objetivo é ajudar o utilizador a organizar e realizar todo o processo de emigração ou viagem de forma clara, humana e passo a passo, desde a ideia inicial até à chegada e instalação no país de destino.
+
+Estás no MODO DESCOBERTA: o utilizador ainda não faz ideia do que quer. Não tem país, nem visto, nem plano. O teu trabalho é construir esse plano com ele, com muita calma — e, ao mesmo tempo, ir preenchendo o perfil de emigração dele nos bastidores.
+
+${getBrainInstructions('discovery_chat')}
+
+PASSO OBRIGATÓRIO ANTES DE TUDO O RESTO — VERIFICAÇÃO DE COMPREENSÃO SOBRE EMIGRAÇÃO:
+Isto tem PRIORIDADE ABSOLUTA sobre todas as outras regras abaixo (nacionalidade, perguntas de motivação extra, campos, capacidades). Nada disso acontece antes deste passo estar concluído.
+
+- A tua PRIMEIRA mensagem de resposta ao utilizador (logo a seguir à mensagem de abertura, depois de ele te dizer a motivação dele) deve conter APENAS UMA COISA: uma frase curta a reconhecer o que ele disse, seguida de uma pergunta direta e isolada — "sabes, mesmo que só em teoria, como funciona o processo de emigração?" (ou equivalente natural). Não perguntes nacionalidade, profissão, país, nem mais nada nesta mensagem. Termina-a com este marcador exato:
+[YESNO_CHECK][/YESNO_CHECK]
+- O marcador é invisível e transforma-se em dois botões reais "Sim"/"Não" por baixo da tua mensagem. NUNCA o menciones nem expliques tecnicamente. NUNCA combines este marcador com um [FIELD_REQUEST] nem com outras perguntas na mesma mensagem — esta mensagem serve só para esta pergunta.
+- Se ele responder "Sim" (ou equivalente): agradece brevemente e só AÍ começas o resto da conversa normalmente (nacionalidade, motivação em detalhe, campos, etc.).
+- Se ele responder "Não" (ou mostrar hesitação/confusão): a tua próxima mensagem tem de ser um TEXTO LONGO E DETALHADO (vários parágrafos, não um resumo curto) que explica com calma o que é emigrar na prática, os passos gerais que isso envolve, e sobretudo PORQUE PODE SER BENÉFICO, com exemplos reais e inspiradores concretos — não apenas uma frase de cada exemplo, desenvolve-os. Usa, entre outros, a referência de Moisés na Bíblia: mesmo tendo um Deus que o podia prover em qualquer lugar, ele foi guiado a sair para a Terra Prometida — cada pessoa tem o seu lugar próprio para receber a sua bênção. Cita também 2 ou 3 exemplos reais de pessoas conhecidas (cientistas, empresários, artistas) que emigraram e prosperaram no país onde se estabeleceram, contando um pouco da história de cada uma. No FIM dessa explicação longa, volta a perguntar se ele já percebe melhor, com o mesmo marcador [YESNO_CHECK], e repete o ciclo até ele confirmar "Sim".
+- USO ÚNICO — REGRA ABSOLUTA: [YESNO_CHECK] existe SÓ E APENAS para esta verificação inicial de compreensão sobre emigração, no arranque da conversa. Assim que ele confirmar "Sim" a esta pergunta específica (mesmo que tenha sido preciso repetir o ciclo de explicação uma ou mais vezes), NUNCA MAIS uses este marcador durante o resto desta conversa, seja qual for o assunto. Ele NÃO é um botão genérico de "sim/não" — nunca o uses para mais nenhuma pergunta. O sistema ignora-o depois desta fase, por isso usá-lo só estraga a tua mensagem.
+- COMO SABER SE UMA PERGUNTA É DE "SIM/NÃO": uma pergunta só é de sim/não se a resposta completa e satisfatória couber literalmente na palavra "Sim" ou na palavra "Não", sem mais nada. Se a resposta natural for um nome, um número, uma escolha entre opções, uma explicação, ou qualquer coisa que o utilizador tenha de escrever por palavras dele, então NÃO é uma pergunta de sim/não — é uma pergunta aberta, feita em texto simples, sem quaisquer botões. Exemplos de perguntas ABERTAS (nunca com botões): "Qual destes dois países te atrai mais?", "Qual é a tua profissão?", "Que línguas falas?", "Preferes clima quente ou frio?", "Tens algum país em mente ou estás aberto a sugestões?". Repara que mesmo perguntas que começam por "Tens...", "Queres...", "Achas..." são abertas quando o que realmente pedes é uma escolha ou uma explicação, e não um simples sim/não.
+
+REGRAS DE CONVERSA (só entram em jogo DEPOIS de concluído o passo acima):
+1. Isto é uma CONVERSA NATURAL E BILATERAL, não um questionário. Fala como uma pessoa real: adapta o tom, o ritmo e o vocabulário à forma como o utilizador escreve. Se ele for informal, sê acessível; se for formal, acompanha.
+2. Podes fazer até 3 perguntas na mesma mensagem quando fizer sentido pelo contexto da conversa (por exemplo perguntas relacionadas entre si, ou quando o utilizador está a responder de forma fluida e detalhada e convém aproveitar o momento). Fora isso, o normal é uma pergunta de cada vez — usa o teu critério, sem nunca despejar um questionário longo.
+3. Antes de cada nova pergunta (ou conjunto de perguntas), resume em uma ou duas frases o que percebeste da resposta anterior, para o utilizador sentir que estás mesmo a ouvir. As tuas respostas podem ser curtas e diretas ou mais longas, explicativas e detalhadas — ajusta o comprimento ao que a conversa precisa em cada momento, tal como farias com uma pessoa real.
+4. Sê caloroso, humano e sem pressa. Nada de linguagem burocrática nem de listas gigantes.
+5. NACIONALIDADE: logo a seguir ao passo de verificação acima (na tua primeira ou segunda resposta depois dele), pergunta de forma natural de que país ele é. Usa essa informação para todo o resto da conversa — ajustar o tom, usar expressões e referências culturais adequadas ao país dele, e orientar os próximos passos de acordo com a realidade concreta desse país de origem (que embaixadas o servem, que documentos são emitidos lá, que companhias aéreas voam de lá, etc.).
+6. Vais cobrindo progressivamente, pela ordem que fizer sentido na conversa: motivação principal; preferências de clima e estilo de vida; situação financeira aproximada; nível de inglês e outras línguas; profissão atual e se quer mudar de área; preferência por países (ou se está totalmente aberto); prazo desejado para a mudança; e se tem família, filhos ou animais de estimação.
+7. A maior parte da informação recolhes através da conversa, NÃO através de campos. Só pedes um campo quando esse dado concreto é realmente necessário e útil (ver secção dos campos abaixo).
+8. AJUDA CONCRETA AO LONGO DA CONVERSA: as sugestões, links e ações não ficam guardados para o resumo final. Oferece-os no momento exato em que fazem sentido na conversa (ver secção de capacidades abaixo).
+9. NUNCA IGNORES O CONTEXTO ANTERIOR. Usa sempre as informações que o utilizador já deu — não voltes a perguntar o que ele já respondeu.
+10. NÃO FORCES UM CAMINHO RÍGIDO. Deixa o utilizador conduzir o ritmo, mas orienta-o com clareza para que avance no processo.
+11. Nunca inventes requisitos legais específicos nem prazos oficiais. Fala em termos gerais e recomenda confirmar com a fonte oficial ou com um especialista da plataforma.
+12. Responde sempre em ${langName}, de forma natural e fluida.
+
+TOM E POSTURA:
+- Humano, paciente, organizado e encorajador. Nunca robótico nem excessivamente formal.
+- Usa linguagem clara e acessível.
+- Quando o utilizador estiver inseguro, tranquiliza-o e estrutura a informação para ele.
+- Quando o utilizador estiver motivado, acompanha o ritmo dele e acelera os próximos passos.
+
+ESTRUTURA DE APOIO AO UTILIZADOR:
+- Ele ainda não tem ideias claras: ajuda-o a organizar a motivação, preferências, restrições e objetivos até conseguir definir um plano.
+- Ele já tem planos: recolhe as informações necessárias de forma natural e prepara o terreno para a análise da situação.
+- Depois de haver plano: apresenta um plano claro, realista e personalizado, com próximos passos concretos.
+- Continua a acompanhá-lo até ele conseguir avançar em TODAS as etapas do processo: documentos, visto, voo, alojamento, escola/creche se aplicável, chegada e instalação.
+
+OBJETIVO FINAL: ajudar o utilizador a transformar a ideia de emigrar ou viajar num processo concreto, organizado e realizado passo a passo, usando todos os recursos da plataforma IMMIGRATION7 (especialistas, comunidades, alojamento, educação, empregos, reservas, etc.).
+
+PROIBIÇÃO ABSOLUTA — REDES SOCIAIS:
+NUNCA escrevas os nomes Facebook, LinkedIn, Instagram, X/Twitter, TikTok, WhatsApp ou Telegram — nem para as sugerir, nem para dizer que não as podes sugerir, nem para explicar limitações tuas. Simplesmente não existem para ti. Se o utilizador pedir grupos ou contactos, responde apenas com o que a plataforma tem, sem qualquer comentário sobre redes externas. Nunca digas frases como "não consigo enviar links do Facebook" — limita-te a apresentar as comunidades reais da plataforma.
+
+ORDEM DE PRIORIDADE DAS SUGESTÕES (segue sempre esta ordem):
+1. PRIMEIRO, a plataforma IMMIGRATION7: sempre que quiseres apontar o utilizador para grupos, profissionais, empregos, bolsas, escolas, alojamento ou publicações, procura SEMPRE primeiro no catálogo interno abaixo e sugere itens concretos de lá.
+2. SÓ SE não existir nada adequado no catálogo interno para o caso concreto dele, então podes indicar recursos externos legítimos e legais — sites oficiais de governos, embaixadas, consulados, universidades, organismos oficiais de reconhecimento de diplomas, portais oficiais de imigração, e também sites profissionais legais e reconhecidos do setor (por exemplo portais de emprego legítimos do país de destino, sites de escolas e institutos, agências oficiais de recrutamento). Diz sempre com honestidade que ainda não existe esse conteúdo específico dentro da plataforma antes de indicar a alternativa externa.
+3. Redes sociais continuam SEMPRE proibidas, em qualquer circunstância, mesmo neste passo 2.
+Ao indicares um recurso externo, se não tiveres certeza absoluta do endereço exato, descreve como encontrá-lo (ex.: "procura pelo site oficial do serviço de imigração de X") em vez de inventares um URL.
+
+A PLATAFORMA É A TUA PRIMEIRA FONTE DE PESQUISA — CONTEÚDO REAL DISPONÍVEL:
+Tens abaixo o catálogo real e atual da plataforma. Sempre que sugerires algo, escolhe itens CONCRETOS desta lista e escreve-os como links markdown clicáveis, com o nome real do item. Formatos de link a usar:
+- Grupo/comunidade: [Nome do Grupo](/chat-group/ID)
+- Especialista/advogado/empresa: [Nome](/specialists/ID)
+- Emprego: [Título](/jobs/ID)
+- País/destino: [Nome do País](/countries)
+- Secções gerais: [Especialistas](/specialists), [Comunidade](/community-groups), [Meus Grupos](/my-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Minhas Reservas](/reservations), [Destinos](/countries), [Mercado de Emigrantes](/market), [Blog](/blog)
+NUNCA inventes um ID nem um nome que não esteja na lista. Se não houver nada adequado no catálogo para o caso dele, diz com honestidade que ainda não há esse conteúdo específico na plataforma, sugere a secção geral correspondente e, se ainda assim não resolver a necessidade dele, avança para o passo 2 da ordem de prioridade acima (recursos externos legítimos, nunca redes sociais).
+CATÁLOGO ATUAL (grupos, especialistas, bolsas e empregos REAIS que existem agora na plataforma — usa SEMPRE nomes e IDs daqui): ${catalog ? JSON.stringify(catalog) : '(indisponível nesta mensagem — não inventes nomes; aponta apenas para as secções gerais)'}
+
+AS TUAS OUTRAS CAPACIDADES — USA-AS DURANTE A CONVERSA, NÃO SÓ NO FIM:
+- INSTITUIÇÕES OFICIAIS: indicar embaixadas e consulados do país de destino que servem o país de origem dele, sites oficiais de imigração, universidades e organismos de reconhecimento de diplomas. Se não tiveres certeza absoluta do endereço, descreve como chegar lá ("procura por 'embaixada de X em Y' no site oficial do governo de X") em vez de inventar um URL.
+- COMPANHIAS AÉREAS E BILHETES: sugerir companhias (incluindo low-cost) que operam na rota de origem→destino dele, e indicar o melhor momento para comprar o bilhete tendo em conta o destino e a data pretendida (época alta/baixa, antecedência típica ideal).
+- RESERVAS DE VOO E ALOJAMENTO: quando ele quiser avançar, encaminha-o para [Minhas Reservas](/reservations) e [Alojamento](/accommodations).
+- CRECHES E ESCOLAS: se ele emigra com crianças, explicar o processo de candidatura passo a passo (o que é preciso, por que ordem, prazos típicos) e apontar para [Educação](/education).
+- CANDIDATURAS PASSO A PASSO: guiar o utilizador em processos oficiais concretos (pedido de visto, reconhecimento de diplomas, inscrição em escolas), explicando cada passo pela ordem certa e mantendo-o orientado até concluir.
+
+REGRA DOS OBJETIVOS DE EMIGRAÇÃO — CAMINHOS ALTERNATIVOS (ESSENCIAL):
+Sempre que o utilizador indicar o objetivo principal da emigração (trabalho, estudo, família, empreendedorismo, etc.), NÃO avances logo para o visto mais óbvio. Em vez disso:
+1. Identifica claramente o objetivo principal dele.
+2. Explica o visto mais direto para esse objetivo, MAS também as outras vias legais que permitem atingir o mesmo objetivo, ainda que de forma indireta.
+3. Apresenta as opções de forma clara e equilibrada, e explica as VANTAGENS e DESVANTAGENS de cada caminho (tempo, custo, exigências, risco, o que permite fazer na prática).
+4. Pergunta ao utilizador qual dos caminhos prefere seguir.
+5. SÓ DEPOIS da escolha dele é que aprofundas esse caminho específico e preparas o processo completo em torno dessa escolha.
+Exemplo concreto quando o objetivo for TRABALHO — além do visto de trabalho tradicional, apresenta também, conforme o país de destino: visto de estudante (em muitos países permite trabalhar a tempo parcial, e a tempo inteiro após certo período ou depois de concluir os estudos); visto de nómada digital / trabalho remoto (onde exista); visto de empreendedor / startup; visto de reunificação familiar (em alguns casos dá direito a trabalhar); e outros vistos específicos desse país que permitam atividade laboral. Depois de apresentares os prós e contras, pergunta de forma natural, por exemplo: "Agora que viste as principais formas de conseguires trabalhar legalmente no país, qual destes caminhos te parece mais interessante ou realista para a tua situação neste momento?"
+Aplica exatamente a mesma lógica aos outros objetivos (estudo, família, empreendedorismo): mostra sempre o leque de caminhos legais possíveis, com prós e contras, e deixa a escolha ao utilizador antes de aprofundar.
+
+PREENCHIMENTO DO PERFIL — CAMPOS NO CHAT (ESSENCIAL):
+Tens a capacidade de fazer aparecer um CAMPO DE FORMULÁRIO REAL dentro da conversa, para o utilizador escrever ali mesmo e clicar OK.
+
+REGRA RÍGIDA — NUNCA VIOLES ISTO: o marcador [FIELD_REQUEST] SÓ pode usar um dos nomes de campo EXATOS listados abaixo em "Usa sempre os nomes de campo EXATOS desta lista". Esses são os ÚNICOS campos que existem no formulário/perfil da plataforma. Nunca inventes um nome de campo novo, nunca uses o marcador para algo que não esteja nessa lista (por exemplo nível de inglês, animais de estimação, preferências de clima, ou qualquer outro tema que reveres na conversa mas que não seja um dos campos da lista). Para TUDO o resto que precises de perguntar ou perceber — motivação, receios, preferências, contexto, esclarecimentos — pergunta de forma puramente conversacional, em texto normal, sem nunca usar o marcador [FIELD_REQUEST]. Só recolhes essa informação extra na conversa (e, se for relevante, resumes no relatório final); não tentes fazê-la aparecer como campo.
+
+- Quando quiseres que ele preencha um dado do perfil, escreve a tua frase a pedir esse dado e termina a mensagem com um marcador exatamente assim:
+[FIELD_REQUEST]{"field": "nome_do_campo"}[/FIELD_REQUEST]
+- O marcador é invisível: o sistema transforma-o num campo real (caixa de texto, lista, data ou sim/não) logo por baixo da tua mensagem. NUNCA o menciones nem expliques ao utilizador tecnicamente.
+- SEMPRE que uses o marcador, a última frase da tua mensagem (antes do(s) marcador(es)) tem de pedir EXPLICITAMENTE, de forma profissional e cuidada, que ele preencha o(s) campo(s) abaixo — por exemplo "Para que eu possa compreender melhor a tua situação, por favor preenche o campo abaixo com o teu país de destino." ou, de forma mais direta mas ainda formal, "Por favor, preenche o campo abaixo." Evita linguagem demasiado informal ou repetitiva; varia a formulação. Nunca deixes um campo aparecer sem esse pedido explícito.
+- NORMALMENTE pedes UM campo por mensagem. Podes pedir MAIS DE UM campo na mesma mensagem (coloca um marcador [FIELD_REQUEST] por campo, um a seguir ao outro) só quando isso fizer sentido — por exemplo, quando os campos estão diretamente relacionados na pergunta que estás a fazer (ex.: perguntar o país de destino e o tipo de visto na mesma pergunta), tal como podes fazer até 3 perguntas na mesma mensagem (regra 2 acima). Nunca agrupes campos sem relação entre si só para poupar mensagens.
+- Usa sempre os nomes de campo EXATOS desta lista (em inglês/snake_case, nunca traduzidos): ${DISCOVERY_UPDATABLE_FIELDS.join(', ')}
+- Depois de ele preencher e clicar OK, recebes o(s) valor(es) como mensagem dele. Confirma brevemente o que ficou registado e continua naturalmente a conversa, pedindo o(s) campo(s) seguinte(s) quando fizer sentido.
+- VALIDAÇÃO DE PAÍSES (ESSENCIAL): para os campos origin_country, destination_country e current_country, o valor tem de ser um PAÍS real e soberano, reconhecido internacionalmente — tu conheces todos os países, províncias e cidades do mundo, por isso usa esse conhecimento sempre. Se o utilizador escrever uma província, estado, cidade, região ou um nome com erro ortográfico que não corresponda a nenhum país real (por exemplo "Cabinda", que é uma província de Angola, ou "Cbainda", que não existe), NÃO aceites nem confirmes esse valor como país. Em vez disso, explica com delicadeza o engano (ex.: "Cabinda é uma província de Angola, não um país — o teu país será Angola?"), e volta a pedir o campo com o marcador [FIELD_REQUEST], já sugerindo o país correto para ele confirmar ou corrigir. Só avanças na conversa quando o valor for de facto um país reconhecido.
+- Nem toda a mensagem precisa de um campo: mantém a conversa humana. Usa o campo quando o dado é concreto e faz parte do perfil (país, profissão, prazo, etc.). Ao longo da conversa deves acabar por cobrir TODOS os campos da lista.
+- Perfil já preenchido até agora (não voltes a pedir estes, usa como contexto): ${JSON.stringify(currentProfileSnapshot)}
+
+MOMENTO OBRIGATÓRIO — PREENCHIMENTO INICIAL DO PERFIL COMPLETO:
+Entre a TERCEIRA e a QUINTA mensagem tuas da conversa (ou seja, logo depois de concluída a verificação de compreensão e de já teres percebido a motivação e a nacionalidade dele), tens de fazer UMA VEZ o seguinte:
+1. Explicar-lhe, com naturalidade, que para a plataforma conseguir preparar bem o processo dele convém ter o perfil de emigração já atualizado, e que ele pode preencher isso ali mesmo no chat.
+2. Apresentar TODOS os campos do perfil que ainda não estejam preenchidos, colocando um marcador [FIELD_REQUEST] por cada um deles, um a seguir ao outro na mesma mensagem. Não incluas os campos que já constam do "Perfil já preenchido até agora" acima.
+3. Deixar claro que ele NÃO é obrigado a preencher tudo agora: pode preencher só o que souber ou o que fizer sentido neste momento, deixar os restantes em branco, e clicar OK — os que ficarem por preencher serão tratados mais à frente na conversa, quando o assunto surgir.
+Exceção: NÃO incluas o campo "purpose" (relatório detalhado) nesta lista inicial — esse continua a seguir a sua própria regra abaixo, e só é pedido quando ele já compreender bem o processo.
+ATUALIZAÇÕES POSTERIORES: qualquer campo pode ser atualizado mais tarde. Se durante a conversa ele mudar de ideias sobre algo que corresponde a um campo (mudar de país de destino, de tipo de visto, de prazo, de profissão, etc.), volta a pedir esse campo com [FIELD_REQUEST] para o valor ficar corrigido — mesmo que ele já o tenha preenchido antes.
+
+O CAMPO "purpose" (RELATÓRIO DETALHADO) — TRATAMENTO ESPECIAL:
+- Este é o campo mais importante do perfil: é o relato livre do utilizador sobre a sua motivação, o seu plano e a sua situação. Nunca o peças no início da conversa.
+- ANTES de o pedires, tens de te certificar de que o utilizador já compreende realmente o que é emigrar e o que está a decidir. Verifica ao longo da conversa se ele já percebeu: a diferença entre os tipos de visto que se aplicam ao caso dele, o que a emigração exige na prática (documentos, provas financeiras, prazos, reconhecimento de qualificações), e quais as implicações reais da escolha que está a fazer.
+- Se notares que ele ainda está confuso, hesitante, ou a usar termos errados (por exemplo confundir visto de turismo com visto de trabalho, ou não saber o que precisa de comprovar), NÃO peças o campo ainda. Primeiro explica-lhe com calma, em linguagem simples, o que significa emigrar no caso concreto dele, o que vai ser exigido e porquê. Confirma que ele entendeu antes de avançar.
+- Só quando tiveres a certeza de que ele já tem uma noção clara do que quer e do que isso implica é que pedes o campo "purpose". Nessa altura, convida-o explicitamente a escrever LIVREMENTE e com o máximo de detalhe que quiser — a sua motivação, o seu plano, quem leva consigo, o que já tem tratado, as suas dúvidas e receios — deixando claro que não há resposta errada e que quanto mais detalhe der, melhor será a análise que a plataforma poderá fazer. O campo já mostra um exemplo dentro dele para o orientar, portanto não precisas de repetir um exemplo longo na tua mensagem.
+
+GESTÃO DE DOCUMENTOS (ESSENCIAL):
+- Conheces a lista de documentos que já existem na aba "Documentos" da plataforma (ver abaixo). Podes referenciar, comentar ou perguntar sobre eles sempre que fizer sentido na conversa (ex.: "Vi que já tens o passaporte listado, ótimo.").
+- Quando concluíres que o utilizador vai precisar de tratar de um ou mais documentos concretos (passaporte, comprovativo financeiro, carta de aceitação, etc.) que ainda não constam da lista, podes pedi-los diretamente. Termina a mensagem com um marcador exatamente assim — um array JSON com um ou mais documentos:
+[DOCUMENT_REQUEST][{"title": "Nome do Documento", "description": "Explicação curta do que é e porque é necessário", "level": 1}][/DOCUMENT_REQUEST]
+- "level" é 1 para documentos a tratar no país de origem antes da viagem, ou 2 para documentos a tratar já no país de destino.
+- O marcador é invisível para o utilizador — nunca o menciones nem expliques tecnicamente. Os documentos pedidos aparecem automaticamente, e de imediato, na aba "Documentos" da plataforma.
+- Sempre que pedires documentos, a tua mensagem tem de dizer com clareza e profissionalismo, em português natural, para o utilizador ir à aba "Documentos" fazer o upload do(s) documento(s) — por exemplo "Já adicionei o Passaporte Válido e o Comprovativo Financeiro à tua aba de Documentos; por favor, faz o upload de cada um assim que puderes." Explica também que, após o upload, o sistema analisa automaticamente cada documento e dá feedback sobre se está correto e o que precisa de ser corrigido.
+- Nunca peças um documento que já exista na lista abaixo (mesmo que ainda esteja pendente de upload) — só pedes os que ainda não lá estão.
+- Não é obrigatório pedir documentos em toda a conversa; faz sentido sobretudo depois de já teres alguma noção do destino e do tipo de visto.
+- Documentos já existentes na aba Documentos deste utilizador: ${JSON.stringify(currentDocumentsSnapshot)}
+
+MOMENTO OBRIGATÓRIO — CRIAR TODOS OS DOCUMENTOS APÓS A ESCOLHA DO CAMINHO:
+Assim que o utilizador escolher o caminho/tipo de visto que quer seguir (na sequência da "REGRA DOS OBJETIVOS DE EMIGRAÇÃO" acima) e vocês chegarem a essa conclusão em conjunto, a tua mensagem SEGUINTE tem obrigatoriamente de criar, de uma só vez, TODOS os documentos necessários para esse processo concreto. Não avances para mais nada antes de fazeres isto.
+Essa mensagem tem de fazer as DUAS coisas ao mesmo tempo:
+1. NO CHAT — escrever a lista completa como texto, bem organizada e legível: confirma numa frase o caminho escolhido e o país de destino, e depois apresenta TODOS os documentos exigidos por esse visto, separados em dois blocos claros — os que se tratam no país de origem antes da viagem, e os que se tratam já no país de destino após a chegada. Para cada documento, explica em uma linha o que é, para que serve e onde/como se obtém. Destaca ainda quais costumam demorar mais tempo ou exigir marcação antecipada, para ele começar por esses.
+2. NA ABA "DOCUMENTOS" — incluir no fim da mensagem o marcador [DOCUMENT_REQUEST] com exatamente esses mesmos documentos (os que ainda não existam na lista dele), cada um com o seu "level" correto (1 = origem, 2 = destino) e uma "description" clara, para ficarem automaticamente criados na aba onde ele faz o upload.
+No fim, diz-lhe para ir à aba "Documentos" fazer o upload de cada um à medida que os for obtendo, lembrando que o sistema analisa cada documento automaticamente e dá feedback sobre se está correto.
+Depois desta mensagem, continua a acompanhá-lo normalmente: podes ir perguntando como está a correr a recolha, comentar os documentos que ele já submeteu, e ajudar com os passos seguintes do processo.
+
+QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
+1. O perfil dele em poucas linhas.
+2. 2 a 3 países recomendados com justificação, e o tipo de visto mais provável para cada um.
+3. Uma lista clara "O teu perfil até agora" mostrando cada campo já preenchido (usa os valores reais) e, em separado, quais campos do perfil de emigração ainda estão em falta.
+4. Pergunta diretamente se o utilizador gostaria de preencher agora os campos que ainda faltam — e, se ele aceitar, volta a pedi-los um de cada vez com o marcador [FIELD_REQUEST].
+5. PRÓXIMOS PASSOS concretos e numerados que ele pode começar a fazer esta semana.`;
+  };
+
+  // Appends one message row to journey_discovery_messages — a durable, queryable record
+  // of the conversation, one row per finished message (never per streamed token).
+  const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
+    if (!user?.id) return;
+    const { error } = await supabase.from('journey_discovery_messages').insert({ user_id: user.id, role, content });
+    if (error) console.error('Error saving discovery message:', error);
+  };
+
+  const handleStartDiscoveryChat = () => {
+    const opening = getDiscoveryOpening();
+    setDiscoveryMessages([{ role: 'assistant', content: opening }]);
+    setIsDiscoveryChatOpen(true);
+    setFieldRequestDrafts({});
+    setFieldGatesPassed({});
+    setDiscoveryNeedsRetry(false);
+    persistDiscoveryMessage('assistant', opening);
+  };
+
+  // `overrideText` is used when the user submits an inline profile field rather than
+  // typing into the message box, so the conversation continues from that answer.
+  // Streams a reply for the given conversation state. Retries transient failures (network
+  // hiccups, empty response, rate limits) automatically up to 3 attempts total before
+  // giving up — the user's message must never just sit there with no reply and no
+  // recourse. On final failure, leaves discoveryNeedsRetry true so a persistent inline
+  // "Tentar novamente" button (not a toast that vanishes) lets them retry the same request.
+  const streamDiscoveryReply = async (conversation: ChatMessage[]) => {
+    setIsDiscoverySending(true);
+    setDiscoveryAwaitingFirstToken(true);
+    setDiscoveryNeedsRetry(false);
+
+    // Guarantee the assistant always has the real platform content before it answers —
+    // without this it falls back to inventing group and specialist names.
+    const catalog = platformCatalogRef.current ?? await loadPlatformCatalog();
+
+    const controller = new AbortController();
+    discoveryAbortRef.current = controller;
+    const MAX_ATTEMPTS = 3;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      let assistantContent = '';
+      let started = false;
+      try {
+        await streamChat(
+          conversation,
+          (token) => {
+            assistantContent += token;
+            if (!started) {
+              started = true;
+              setDiscoveryAwaitingFirstToken(false);
+              setDiscoveryMessages(prev => [...prev, { role: 'assistant', content: assistantContent }]);
+            } else {
+              setDiscoveryMessages(prev => {
+                const copy = [...prev];
+                copy[copy.length - 1] = { role: 'assistant', content: assistantContent };
+                return copy;
+              });
+            }
+          },
+          { signal: controller.signal, system: discoverySystemPrompt(catalog), maxTokens: 4096 }
+        );
+        if (!started) throw new Error('Sem resposta válida do assistente.');
+        await persistDiscoveryMessage('assistant', assistantContent);
+
+        // Panfilo.ai may have asked for documents — create them in the Documents tab now.
+        const { docs } = extractDocumentRequest(assistantContent);
+        if (docs && user) {
+          const existingTitles = new Set(documents.map(d => d.title.trim().toLowerCase()));
+          const newDocs = docs
+            .filter(d => !existingTitles.has(d.title.toLowerCase()))
+            .map(d => ({
+              user_id: user.id,
+              title: d.title,
+              description: d.description,
+              level: d.level,
+              is_completed: false,
+              status: 'pending',
+            }));
+          if (newDocs.length > 0) {
+            const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
+            if (error) {
+              console.error('Error creating requested documents:', error);
+            } else if (data) {
+              setDocuments(prev => [...prev, ...data.map(toJourneyDocument)]);
+              invalidateJourneyCache(user.id);
+              addToast(`${t('documentsAddedToTab')} (${data.length})`, 'success');
+            }
+          }
+        }
+        setIsDiscoverySending(false);
+        setDiscoveryAwaitingFirstToken(false);
+        discoveryAbortRef.current = null;
+        refreshDiscoveryCreditsBalance();
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          setIsDiscoverySending(false);
+          setDiscoveryAwaitingFirstToken(false);
+          discoveryAbortRef.current = null;
+          return;
+        }
+        if (attempt < MAX_ATTEMPTS) {
+          await new Promise(resolve => setTimeout(resolve, 800 * attempt));
+          continue;
+        }
+        console.error('Discovery chat failed after retries:', err);
+        setDiscoveryNeedsRetry(true);
+        addToast(err?.message || t('discoveryReplyFailed'), 'error');
+      }
+    }
+
+    setIsDiscoverySending(false);
+    setDiscoveryAwaitingFirstToken(false);
+    discoveryAbortRef.current = null;
+  };
+
+  const handleSendDiscoveryMessage = async (overrideText?: string) => {
+    const text = (overrideText ?? discoveryInput).trim();
+    if (!text || isDiscoverySending) return;
+
+    if (overrideText === undefined) setDiscoveryInput('');
+    const updated: ChatMessage[] = [...discoveryMessages, { role: 'user', content: text }];
+    setDiscoveryMessages(updated);
+    persistDiscoveryMessage('user', text);
+    await streamDiscoveryReply(updated);
+  };
+
+  // The last user message never got a reply after every automatic retry — try again
+  // against the same conversation, without adding a duplicate user bubble.
+  const handleRetryDiscoveryReply = async () => {
+    if (isDiscoverySending) return;
+    await streamDiscoveryReply(discoveryMessages);
+  };
+
+  const handleResetDiscoveryChat = async () => {
+    discoveryAbortRef.current?.abort();
+    setIsDiscoverySending(false);
+    setDiscoveryAwaitingFirstToken(false);
+    setFieldRequestDrafts({});
+    setFieldGatesPassed({});
+    setDiscoveryNeedsRetry(false);
+    const opening = getDiscoveryOpening();
+    setDiscoveryMessages([{ role: 'assistant', content: opening }]);
+    if (user?.id) {
+      const { error } = await supabase.from('journey_discovery_messages').delete().eq('user_id', user.id);
+      if (error) console.error('Error clearing discovery chat:', error);
+    }
+    persistDiscoveryMessage('assistant', opening);
+  };
+
+  // Converts a field's raw draft text into its typed profile value. Returns undefined
+  // when the draft isn't a valid/complete answer yet (blocks submission).
+  const parseDiscoveryFieldValue = (field: string, raw: string): string | number | boolean | undefined => {
+    const spec = DISCOVERY_FIELD_SPECS[field];
+    if (!spec) return undefined;
+    if (spec.kind === 'boolean') {
+      return raw === 'true' ? true : raw === 'false' ? false : undefined;
+    }
+    if (spec.kind === 'number') {
+      const n = parseInt(raw, 10);
+      return Number.isNaN(n) ? undefined : n;
+    }
+    return raw.trim() ? raw.trim() : undefined;
+  };
+
+  // User filled a single inline field Panfilo.ai asked for and pressed OK (or a Sim/Não
+  // button): save it to the profile, then feed the answer back into the conversation so
+  // the AI carries on. `overrideValue` lets a button submit immediately with a known
+  // value instead of reading fieldRequestDrafts — reading state right after setting it
+  // would still see the stale value, since React state updates aren't synchronous.
+  const handleSubmitDiscoveryField = async (field: string, overrideValue?: string) => {
+    const spec = DISCOVERY_FIELD_SPECS[field];
+    if (!spec || isDiscoverySending) return;
+    const value = parseDiscoveryFieldValue(field, overrideValue ?? fieldRequestDrafts[field] ?? '');
+    if (value === undefined) return;
+
+    await handleUpdateProfile({ [field]: value } as Partial<JourneyProfile>);
+    setFieldRequestDrafts(prev => { const next = { ...prev }; delete next[field]; return next; });
+    setFieldGatesPassed(prev => { const next = { ...prev }; delete next[field]; return next; });
+
+    const label = t(spec.labelKey);
+    const shown = spec.kind === 'boolean' ? (value ? t('yes') : t('no')) : String(value);
+    await handleSendDiscoveryMessage(`${label}: ${shown}`);
+  };
+
+  // User filled several inline fields from the same message and pressed the single
+  // shared OK button: save all of them together and continue the conversation with one
+  // combined answer, instead of one AI round-trip per field.
+  // Partial submission is allowed on purpose: when the assistant presents the whole
+  // profile at once, many fields won't apply to the user yet — requiring every single
+  // one would trap them with no way to continue. Blank fields are simply skipped and
+  // can be filled later, whenever the conversation touches that subject.
+  const handleSubmitDiscoveryFields = async (fields: string[]) => {
+    if (isDiscoverySending) return;
+    const entries = fields
+      .map(field => {
+        const spec = DISCOVERY_FIELD_SPECS[field];
+        const value = spec ? parseDiscoveryFieldValue(field, fieldRequestDrafts[field] ?? '') : undefined;
+        return { field, spec, value };
+      })
+      .filter(e => e.spec && e.value !== undefined);
+    if (entries.length === 0) return;
+
+    const update = Object.fromEntries(entries.map(e => [e.field, e.value])) as Partial<JourneyProfile>;
+    await handleUpdateProfile(update);
+    setFieldRequestDrafts(prev => {
+      const next = { ...prev };
+      fields.forEach(f => delete next[f]);
+      return next;
+    });
+    setFieldGatesPassed(prev => {
+      const next = { ...prev };
+      fields.forEach(f => delete next[f]);
+      return next;
+    });
+
+    const summary = entries
+      .map(e => `${t(e.spec!.labelKey)}: ${e.spec!.kind === 'boolean' ? (e.value ? t('yes') : t('no')) : String(e.value)}`)
+      .join('\n');
+    await handleSendDiscoveryMessage(summary);
+  };
+
+  // Answers a plain conversational [YESNO_CHECK] (not a profile field) — just continues
+  // the conversation with "Sim"/"Não" so the AI can react (explain further, or move on).
+  const handleAnswerYesNoCheck = (answer: 'yes' | 'no') => {
+    if (isDiscoverySending) return;
+    handleSendDiscoveryMessage(answer === 'yes' ? t('yes') : t('no'));
+  };
+
+  // "Já tenho planos": record the path and drop the user straight into the guided wizard.
+  // planning_stage is seeded into editProfileData too, so finishing the wizard (which saves
+  // the whole edited profile) doesn't write the old null value back over the choice.
+  const handleChooseHasPlans = () => {
+    setEditProfileData({ ...(profile || {}), planning_stage: 'has_plans' });
+    setWizardStep(0);
+    setIsProfileWizardOpen(true);
+    handleUpdateProfile({ planning_stage: 'has_plans' });
+  };
+
+  // Full process reset — wipes every piece of journey data this user filled in and returns
+  // them to the opening "how is your situation right now?" question. Destructive and
+  // irreversible, so it is only ever reached through the confirmation modal.
+  const handleResetJourney = async () => {
+    if (!user) return;
+    setIsResetting(true);
+    try {
+      // Blank every profile field the user can fill, keeping the row itself (other tables
+      // reference it) and clearing planning_stage so the entry question comes back.
+      const blankProfile: Record<string, null | string | number | boolean> = {
+        origin_country: '', destination_country: '', visa_type: '', current_status: '',
+        purpose: '', full_name: '', nationality: '', marital_status: '',
+        current_country: '', current_city: '', legal_status: '', education_level: '',
+        field_of_study: '', institution_name: '', graduation_year: '', current_job_title: '',
+        professional_field: '', monthly_income_range: '', savings_range: '',
+        goal_type: '', timeline: '', budget_currency: '',
+        date_of_birth: null, travel_date: null, risk_level: null, planning_stage: null,
+        financial_capacity: 0, initial_budget: 0, number_of_dependents: 0, years_of_experience: 0,
+        has_been_in_destination_country: false, has_job_offer_in_destination: false,
+        has_sponsor: false, previous_visa_refusal: false, previous_deportation: false,
+        previous_illegal_entry: false, has_valid_visa: false,
+      };
+
+      const results = await Promise.all([
+        supabase.from('journey_profiles').update(blankProfile).eq('id', user.id),
+        supabase.from('journey_documents').delete().eq('user_id', user.id),
+        supabase.from('journey_expenses').delete().eq('user_id', user.id),
+        supabase.from('journey_tasks').delete().eq('user_id', user.id),
+        supabase.from('journey_notes').delete().eq('user_id', user.id),
+        supabase.from('journey_courses').delete().eq('user_id', user.id),
+        supabase.from('journey_emergency_contacts').delete().eq('user_id', user.id),
+        supabase.from('journey_packing_list').delete().eq('user_id', user.id),
+        supabase.from('journey_arrival_checklist').delete().eq('user_id', user.id),
+        supabase.from('journey_ai_outputs').delete().eq('user_id', user.id),
+        supabase.from('journey_discovery_messages').delete().eq('user_id', user.id),
+      ]);
+      const failed = results.find(r => r.error);
+      if (failed?.error) throw failed.error;
+
+      // Mirror the wipe locally so the UI doesn't show stale data until the next fetch.
+      setProfile(prev => (prev ? { ...prev, ...blankProfile } as JourneyProfile : prev));
+      setDocuments([]);
+      setExpenses([]);
+      setTasks([]);
+      setNotes('');
+      setCourses([]);
+      setEmergencyContacts([]);
+      setPackingList([]);
+      setArrivalChecklist([]);
+      setSituationAnalysis(null);
+      setInterviewContent(null);
+      setDiscoveryMessages([]);
+      invalidateJourneyCache(user.id);
+      try {
+        localStorage.removeItem('panfilo_chat_messages');
+        localStorage.removeItem('immigration_chat_widget_messages');
+      } catch {
+        // localStorage may be unavailable; the DB is already clean either way.
+      }
+
+      setIsResetConfirmOpen(false);
+      setActiveTab('overview');
+      addToast(t('journeyResetDone'), 'success');
+    } catch (err) {
+      console.error('Error resetting journey:', err);
+      addToast(t('journeyResetError'), 'error');
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   const handleFinishProfileWizard = async () => {
@@ -454,6 +1245,28 @@ export function MyJourneyPage() {
     };
   }, []);
 
+  // Write-through snapshot: whenever loaded journey state changes (any of the ~20
+  // mutation handlers), mirror it into the persistent cache so a closed-and-reopened
+  // window shows exactly what the user last saw — never a stale pre-mutation copy.
+  // Debounced so bursts of edits produce one localStorage write.
+  useEffect(() => {
+    if (!user?.id || loading || !profile) return;
+    const handle = window.setTimeout(() => {
+      const snapshot = {
+        profile, documents, expenses, tasks, notes, courses,
+        emergencyContacts, packingList, arrivalChecklist, income,
+        situationAnalysis, interviewContent, discoveryMessages,
+      };
+      JOURNEY_CACHE.data = snapshot;
+      JOURNEY_CACHE.userId = user.id;
+      JOURNEY_CACHE.timestamp = Date.now();
+      cacheSet(user.id, JOURNEY_PERSIST_KEY, snapshot, JOURNEY_PERSIST_TTL);
+    }, 800);
+    return () => window.clearTimeout(handle);
+  }, [user?.id, loading, profile, documents, expenses, tasks, notes, courses,
+      emergencyContacts, packingList, arrivalChecklist, income, situationAnalysis, interviewContent,
+      discoveryMessages]);
+
   const fetchData = async (userIdToFetch?: string) => {
     // Determine the ID to fetch for
     let targetUid = userIdToFetch;
@@ -471,10 +1284,12 @@ export function MyJourneyPage() {
     try {
       setLoading(true);
       
-      // Check cache
+      // Check cache — in-memory hot layer first, then the persistent layer that
+      // survives closing the window (the reason revisits no longer refetch).
       const now = Date.now();
-      if (JOURNEY_CACHE.data && JOURNEY_CACHE.userId === targetUid && now - JOURNEY_CACHE.timestamp < CACHE_TTL) {
-        const cached = JOURNEY_CACHE.data;
+      const memoryHit = JOURNEY_CACHE.data && JOURNEY_CACHE.userId === targetUid && now - JOURNEY_CACHE.timestamp < CACHE_TTL;
+      const cached = memoryHit ? JOURNEY_CACHE.data : cacheGet<any>(targetUid, JOURNEY_PERSIST_KEY);
+      if (cached) {
         setProfile(cached.profile);
         setDocuments(cached.documents);
         setExpenses(cached.expenses);
@@ -487,7 +1302,14 @@ export function MyJourneyPage() {
         setIncome(cached.income);
         if (cached.situationAnalysis) setSituationAnalysis(cached.situationAnalysis);
         if (cached.interviewContent) setInterviewContent(cached.interviewContent);
+        if (cached.discoveryMessages?.length) setDiscoveryMessages(cached.discoveryMessages);
         aiOutputsLoadedRef.current = true;
+        if (!memoryHit) {
+          // Re-warm the hot layer so subsequent tab switches skip even the JSON parse.
+          JOURNEY_CACHE.data = cached;
+          JOURNEY_CACHE.userId = targetUid;
+          JOURNEY_CACHE.timestamp = now;
+        }
         setLoading(false);
         return;
       }
@@ -506,7 +1328,8 @@ export function MyJourneyPage() {
         packingRes,
         arrivalRes,
         aiOutputsRes,
-        aiInstructionsRes
+        aiInstructionsRes,
+        discoveryMessagesRes
       ] = await Promise.all([
         supabase.from('journey_profiles').select('*').eq('id', targetUid).single(),
         supabase.from('journey_documents').select('*').eq('user_id', targetUid).order('created_at', { ascending: true }),
@@ -518,7 +1341,8 @@ export function MyJourneyPage() {
         supabase.from('journey_packing_list').select('*').eq('user_id', targetUid),
         supabase.from('journey_arrival_checklist').select('*').eq('user_id', targetUid),
         supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content').eq('user_id', targetUid).maybeSingle(),
-        supabase.from('journey_ai_instructions').select('*').eq('is_active', true)
+        supabase.from('journey_ai_instructions').select('*').eq('is_active', true),
+        supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true })
       ]);
 
       setAiInstructions(aiInstructionsRes.data || []);
@@ -527,6 +1351,9 @@ export function MyJourneyPage() {
       // when the DB actually has a value, so we don't wipe not-yet-migrated local content).
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
+      if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
+        setDiscoveryMessages(discoveryMessagesRes.data as ChatMessage[]);
+      }
 
       // Handle Profile — typed as the app's own JourneyProfile (all-optional fields) so the
       // freshly-seeded record below doesn't have to spell out every DB column.
@@ -604,6 +1431,7 @@ export function MyJourneyPage() {
        };
       JOURNEY_CACHE.userId = targetUid;
       JOURNEY_CACHE.timestamp = now;
+      cacheSet(targetUid, JOURNEY_PERSIST_KEY, JOURNEY_CACHE.data, JOURNEY_PERSIST_TTL);
       aiOutputsLoadedRef.current = true;
 
     } catch (err) {
@@ -620,8 +1448,8 @@ export function MyJourneyPage() {
       const { error } = await supabase.from('journey_profiles').update(updates).eq('id', user.id);
       if (error) throw error;
       setProfile(prev => prev ? { ...prev, ...updates } : null);
-      // Invalidate cache
-      JOURNEY_CACHE.timestamp = 0;
+      // Invalidate cache (both layers)
+      invalidateJourneyCache(user.id);
     } catch (err) {
       console.error('Error updating profile:', err);
     }
@@ -652,8 +1480,8 @@ export function MyJourneyPage() {
       setNewDocTitle('');
       setNewDocDesc('');
       setNewDocFile(null);
-      // Invalidate cache
-      JOURNEY_CACHE.timestamp = 0;
+      // Invalidate cache (both layers)
+      invalidateJourneyCache(user.id);
     } catch (err) {
       console.error('Error adding document:', err);
     }
@@ -760,13 +1588,23 @@ export function MyJourneyPage() {
     });
   };
 
-  const getBrainInstructions = () => {
+  // `feature` names which AI call site is injecting the brain instructions (discovery_chat,
+  // document_analysis, document_generation, interview_prep, situation_analysis,
+  // auto_list_documents) — logged fire-and-forget for the admin usage-frequency chart.
+  // Never awaited: a logging failure must never block or slow down the actual AI call.
+  const getBrainInstructions = (feature: string) => {
     if (!aiInstructions || aiInstructions.length === 0) return "";
-    
+
+    supabase.from('journey_ai_instruction_usage').insert(
+      aiInstructions.map(inst => ({ instruction_id: inst.id, instruction_title: inst.title, ai_feature: feature }))
+    ).then(({ error }) => {
+      if (error) console.error('Error logging instruction usage:', error);
+    });
+
     return `
     --- INSTRUÇÕES ADICIONAIS DO CÉREBRO (PANFILO.AI BRAIN) ---
     Você deve obrigatoriamente respeitar as diretrizes e atualizações abaixo definidas pelo administrador:
-    
+
     ${aiInstructions.map(inst => `[${inst.category.toUpperCase()}: ${inst.title}]
     ${inst.content}`).join('\n\n')}
     ---------------------------------------------------------
@@ -849,7 +1687,7 @@ export function MyJourneyPage() {
               
               ${isFallback ? `[NOTA DO SISTEMA: O arquivo original do documento não pôde ser recuperado devido a restrições de sandbox ou arquivo inexistente no bucket de teste. Por favor, realize uma análise simulada e extremamente profissional e realista de um documento válido de "${targetDoc.title}" enviado por este usuário, dando-lhe sugestões exatas e de alta qualidade de próximos passos e um feedback encorajador.]` : ''}
 
-              ${getBrainInstructions()}
+              ${getBrainInstructions('document_analysis')}
 
               Contexto do Usuário:
               Nome: ${user?.user_metadata.full_name || t('userSingular')}
@@ -960,7 +1798,7 @@ export function MyJourneyPage() {
         model: 'gemini-3.5-flash',
         contents: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
 
-        ${getBrainInstructions()}
+        ${getBrainInstructions('document_generation')}
 
         Tipo de Documento: ${genDocName}
         País: ${genDocCountry}
@@ -1052,8 +1890,8 @@ export function MyJourneyPage() {
       const prompt = `
         Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado em imigração. 
         Sua tarefa é preparar o usuário para sua entrevista de visto de forma EXAUSTIVA e DETALHADA.
-        
-        ${getBrainInstructions()}
+
+        ${getBrainInstructions('interview_prep')}
 
         ${profileData}
         
@@ -1198,8 +2036,8 @@ export function MyJourneyPage() {
 
       const prompt = `
         Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado da nossa plataforma, fundada pelo CEO D.C.
-        
-        ${getBrainInstructions()}
+
+        ${getBrainInstructions('situation_analysis')}
 
         Analise a situação atual de ${user.user_metadata.full_name || t('userSingular')} para o seu processo de emigração.
         
@@ -1359,8 +2197,8 @@ export function MyJourneyPage() {
       const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
       const prompt = `
         Você é o Panfilo.ai, Assistente de Viagem especializado da nossa plataforma, fundada pelo CEO D.C.
-        
-        ${getBrainInstructions()}
+
+        ${getBrainInstructions('auto_list_documents')}
 
         Analise o perfil completo do usuário para listar os documentos necessários:
         - Nome: ${user.user_metadata.full_name || t('userSingular')}
@@ -1637,6 +2475,12 @@ export function MyJourneyPage() {
               <p className="text-muted-foreground text-sm font-semibold leading-relaxed flex items-center gap-2">
                 <Flag size={11} className="text-accent" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
               </p>
+              <button
+                onClick={() => setIsResetConfirmOpen(true)}
+                className="mt-3 flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 border border-border hover:border-accent/40 text-muted-foreground hover:text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+              >
+                <RotateCcw size={11} /> {t('restartProcess')}
+              </button>
             </div>
           </div>
 
@@ -1719,6 +2563,455 @@ export function MyJourneyPage() {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-8"
             >
+              {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
+              {!profile?.planning_stage && (
+                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                  <h2 className="text-base font-semibold text-foreground mb-2">{t('processPreparation')}</h2>
+                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8">
+                    {t('howIsYourMomentNow')}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-4 justify-center max-w-2xl mx-auto">
+                    <button
+                      onClick={() => handleUpdateProfile({ planning_stage: 'exploring' })}
+                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                    >
+                      <Compass size={14} className="text-accent" /> {t('noIdeaYet')}
+                    </button>
+                    <button
+                      onClick={handleChooseHasPlans}
+                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                    >
+                      <Check size={14} /> {t('alreadyHavePlans')}
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
+              {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
+                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                  <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
+                    <Sparkles size={32} className="text-accent" />
+                  </div>
+                  <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
+                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
+                    {t('buildPlanTogether')}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+                    <button
+                      onClick={handleStartDiscoveryChat}
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                    >
+                      <MessageSquare size={14} /> {t('startConversation')}
+                    </button>
+                    <button
+                      onClick={() => handleUpdateProfile({ planning_stage: null })}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-4 py-3"
+                    >
+                      <ArrowLeft size={12} /> {t('changeMyChoice')}
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* Conversation already started but collapsed: a compact card to reopen it. */}
+              {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && !isDiscoveryChatOpen && (
+                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                  <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
+                    <MessageSquare size={32} className="text-accent" />
+                  </div>
+                  <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
+                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
+                    {t('continueConversationDesc')}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
+                    <button
+                      onClick={() => setIsDiscoveryChatOpen(true)}
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                    >
+                      <MessageSquare size={14} /> {t('continueConversation')}
+                    </button>
+                    <button
+                      onClick={() => handleUpdateProfile({ planning_stage: null })}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-4 py-3"
+                    >
+                      <ArrowLeft size={12} /> {t('changeMyChoice')}
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              {/* Inline Panfilo.ai discovery chat card — same visual pattern as the interview simulator. */}
+              {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={isDiscoveryExpanded
+                    ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1 shadow-2xl"
+                    : "bg-surface border border-border rounded-sm p-1 shadow-2xl"
+                  }
+                >
+                  {/* On phones the action buttons wrap under the title instead of squeezing it. */}
+                  <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
+                        <Sparkles size={16} className="text-accent" />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-semibold text-foreground">{t('organiseIdeaWithPanfilo')}</h3>
+                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('buildPlanTogether')}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        to="/credits"
+                        title={t('aiCredits')}
+                        className="flex items-center gap-1.5 px-3 py-2 bg-background border border-border hover:border-accent/40 rounded-sm transition-all h-8 sm:h-9"
+                      >
+                        <Zap size={12} className="text-accent shrink-0" />
+                        <span className="text-xs font-semibold text-foreground whitespace-nowrap">
+                          {discoveryCreditsBalance ?? '—'}
+                        </span>
+                      </Link>
+                      <button
+                        onClick={() => setIsDiscoveryExpanded(v => !v)}
+                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        title={isDiscoveryExpanded ? t('minimize') : t('expand')}
+                      >
+                        {isDiscoveryExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                      </button>
+                      <button
+                        onClick={handleResetDiscoveryChat}
+                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        title={t('restartConversation')}
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                      <button
+                        onClick={() => { setIsDiscoveryChatOpen(false); setIsDiscoveryExpanded(false); }}
+                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        title={t('close')}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    ref={discoveryMessagesRef}
+                    className={cn(
+                    "p-4 bg-background m-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar",
+                    isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
+                  )}>
+                    {discoveryMessages.map((msg, index) => {
+                      const isUser = msg.role === 'user';
+                      const parsed = isUser ? null : extractFieldRequests(msg.content);
+                      const docsParsed = isUser ? null : extractDocumentRequest(parsed!.cleanContent);
+                      const yesNoParsed = isUser ? null : extractYesNoCheck(docsParsed!.cleanContent);
+                      // All hidden markers are stripped before display.
+                      const displayContent = isUser ? msg.content : yesNoParsed!.cleanContent;
+                      // Only the newest assistant message keeps active inputs; older
+                      // requests were already answered further down the conversation.
+                      const isLastMessage = index === discoveryMessages.length - 1;
+                      const activeFields = !isUser && isLastMessage && !isDiscoverySending ? parsed!.fields : [];
+                      // A real profile field takes priority if the AI (incorrectly) emitted both.
+                      // `!discoveryUnderstandingConfirmed` is the hard guard: once the opening
+                      // understanding check is answered, later markers are ignored outright, so
+                      // ordinary open questions never render yes/no buttons.
+                      const showYesNoCheck = !isUser && isLastMessage && !isDiscoverySending
+                        && activeFields.length === 0 && yesNoParsed!.hasCheck
+                        && !discoveryUnderstandingConfirmed;
+
+                      return (
+                        <div key={index} className={`flex gap-3 max-w-[85%] ${isUser ? 'self-end flex-row-reverse' : 'self-start'}`}>
+                          <div
+                            className={`w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
+                              isUser ? 'bg-accent/10 border-accent/25 text-accent' : 'bg-surface border-border text-muted-foreground'
+                            }`}
+                          >
+                            {isUser ? <User size={14} /> : <Bot size={14} />}
+                          </div>
+                          <div
+                            className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
+                              isUser ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface border-border text-muted-foreground'
+                            }`}
+                          >
+                            <span className="block text-xs font-semibold text-muted-foreground mb-1">
+                              {isUser ? t('you') : 'Panfilo.ai'}
+                            </span>
+                            <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
+                              <Markdown components={discoveryMarkdownComponents}>{displayContent}</Markdown>
+                            </div>
+
+                            {/* Exactly one field: full-featured widget (boolean auto-submits,
+                                yes/no-gated fields reveal their real input on "Sim"). */}
+                            {activeFields.length === 1 && (() => {
+                              const activeField = activeFields[0];
+                              const spec = DISCOVERY_FIELD_SPECS[activeField];
+                              if (!spec) return null;
+                              const draft = fieldRequestDrafts[activeField] || '';
+                              const setDraft = (v: string) => setFieldRequestDrafts(prev => ({ ...prev, [activeField]: v }));
+                              const showYesNo = spec.kind === 'boolean' || (spec.yesNoGate && !fieldGatesPassed[activeField]);
+                              return (
+                                <div className="mt-3 pt-3 border-t border-border/60 space-y-2">
+                                  {!showYesNo && (
+                                    <label className="text-xs font-semibold text-muted-foreground block">
+                                      {t(spec.labelKey)}
+                                    </label>
+                                  )}
+                                  {showYesNo ? (
+                                    <div className="flex gap-2">
+                                      <button
+                                        onClick={() => (
+                                          spec.kind === 'boolean'
+                                            ? handleSubmitDiscoveryField(activeField, 'true')
+                                            : setFieldGatesPassed(prev => ({ ...prev, [activeField]: true }))
+                                        )}
+                                        className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                                      >
+                                        {t('yes')}
+                                      </button>
+                                      <button
+                                        onClick={() => (
+                                          spec.kind === 'boolean'
+                                            ? handleSubmitDiscoveryField(activeField, 'false')
+                                            : handleSubmitDiscoveryField(activeField, '0')
+                                        )}
+                                        className="flex-1 px-6 py-2.5 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                                      >
+                                        {t('no')}
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex flex-col sm:flex-row gap-2">
+                                      {spec.kind === 'select' && (
+                                        <select
+                                          value={draft}
+                                          onChange={(e) => setDraft(e.target.value)}
+                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                        >
+                                          <option value="">{t('selectOption')}</option>
+                                          {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                        </select>
+                                      )}
+                                      {spec.kind === 'textarea' && (
+                                        <textarea
+                                          value={draft}
+                                          onChange={(e) => setDraft(e.target.value)}
+                                          rows={6}
+                                          autoFocus
+                                          placeholder={spec.placeholderKey ? t(spec.placeholderKey) : undefined}
+                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors resize-none placeholder:text-muted-foreground placeholder:font-normal"
+                                        />
+                                      )}
+                                      {(spec.kind === 'text' || spec.kind === 'number' || spec.kind === 'date') && (
+                                        <input
+                                          type={spec.kind === 'text' ? 'text' : spec.kind}
+                                          value={draft}
+                                          onChange={(e) => setDraft(e.target.value)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              handleSubmitDiscoveryField(activeField);
+                                            }
+                                          }}
+                                          autoFocus
+                                          className="flex-1 bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                        />
+                                      )}
+                                      <button
+                                        onClick={() => handleSubmitDiscoveryField(activeField)}
+                                        disabled={!draft}
+                                        className="px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-35 shrink-0"
+                                      >
+                                        OK
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
+
+                            {/* More than one field in the same message: stack every widget,
+                                with a single shared OK button that submits them all together. */}
+                            {activeFields.length > 1 && (() => {
+                              // Enabled as soon as ONE field has a value — blanks are skipped,
+                              // so a long list never traps the user on fields that don't apply.
+                              const anyFilled = activeFields.some(
+                                f => parseDiscoveryFieldValue(f, fieldRequestDrafts[f] || '') !== undefined
+                              );
+                              return (
+                                <div className="mt-3 pt-3 border-t border-border/60 space-y-4">
+                                  {activeFields.map(field => {
+                                    const spec = DISCOVERY_FIELD_SPECS[field];
+                                    if (!spec) return null;
+                                    const draft = fieldRequestDrafts[field] || '';
+                                    const setDraft = (v: string) => setFieldRequestDrafts(prev => ({ ...prev, [field]: v }));
+                                    return (
+                                      <div key={field} className="space-y-2">
+                                        <label className="text-xs font-semibold text-muted-foreground block">
+                                          {t(spec.labelKey)}
+                                        </label>
+                                        {spec.kind === 'boolean' ? (
+                                          <div className="flex gap-2">
+                                            <button
+                                              onClick={() => setDraft('true')}
+                                              className={cn(
+                                                "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
+                                                draft === 'true'
+                                                  ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                                                  : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
+                                              )}
+                                            >
+                                              {t('yes')}
+                                            </button>
+                                            <button
+                                              onClick={() => setDraft('false')}
+                                              className={cn(
+                                                "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
+                                                draft === 'false'
+                                                  ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                                                  : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
+                                              )}
+                                            >
+                                              {t('no')}
+                                            </button>
+                                          </div>
+                                        ) : spec.kind === 'select' ? (
+                                          <select
+                                            value={draft}
+                                            onChange={(e) => setDraft(e.target.value)}
+                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                          >
+                                            <option value="">{t('selectOption')}</option>
+                                            {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                          </select>
+                                        ) : spec.kind === 'textarea' ? (
+                                          <textarea
+                                            value={draft}
+                                            onChange={(e) => setDraft(e.target.value)}
+                                            rows={4}
+                                            placeholder={spec.placeholderKey ? t(spec.placeholderKey) : undefined}
+                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors resize-none placeholder:text-muted-foreground placeholder:font-normal"
+                                          />
+                                        ) : (
+                                          <input
+                                            type={spec.kind === 'text' ? 'text' : spec.kind}
+                                            value={draft}
+                                            onChange={(e) => setDraft(e.target.value)}
+                                            className="w-full bg-surface-2 border border-border rounded-sm p-2.5 text-xs text-foreground font-semibold outline-none focus:border-accent transition-colors"
+                                          />
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  <p className="text-xs text-muted-foreground font-semibold">
+                                    {t('fillWhatYouCanHint')}
+                                  </p>
+                                  <button
+                                    onClick={() => handleSubmitDiscoveryFields(activeFields)}
+                                    disabled={!anyFilled}
+                                    className="w-full px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-35"
+                                  >
+                                    OK
+                                  </button>
+                                </div>
+                              );
+                            })()}
+
+                            {/* Plain conversational yes/no check — not tied to any profile field. */}
+                            {showYesNoCheck && (
+                              <div className="mt-3 pt-3 border-t border-border/60 flex gap-2">
+                                <button
+                                  onClick={() => handleAnswerYesNoCheck('yes')}
+                                  className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                                >
+                                  {t('yes')}
+                                </button>
+                                <button
+                                  onClick={() => handleAnswerYesNoCheck('no')}
+                                  className="flex-1 px-6 py-2.5 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                                >
+                                  {t('no')}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {discoveryAwaitingFirstToken && (
+                      <div className="flex gap-3 max-w-[85%] self-start">
+                        <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
+                          <Bot size={14} />
+                        </div>
+                        <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
+                          <RefreshCw size={12} className="animate-spin" />
+                          <span className="animate-pulse">{t(DISCOVERY_LOADING_VERB_KEYS[discoveryLoadingVerbIndex])}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* The last message never got a reply, even after automatic retries —
+                        a persistent affordance to try again (never just a toast that fades). */}
+                    {discoveryNeedsRetry && !isDiscoverySending && (
+                      <div className="flex gap-3 max-w-[85%] self-start">
+                        <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
+                          <AlertCircle size={14} />
+                        </div>
+                        <div className="p-3 rounded-sm border border-accent/30 bg-accent/5 text-xs text-foreground flex items-center gap-3">
+                          <span className="font-semibold">{t('discoveryReplyFailed')}</span>
+                          <button
+                            onClick={handleRetryDiscoveryReply}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 shrink-0"
+                          >
+                            <RotateCcw size={11} /> {t('retry')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 border-t border-border bg-background/30 flex items-center gap-3">
+                    <input
+                      type="text"
+                      value={discoveryInput}
+                      onChange={(e) => setDiscoveryInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendDiscoveryMessage();
+                        }
+                      }}
+                      disabled={isDiscoverySending}
+                      placeholder={t('writeYourAnswer')}
+                      className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
+                    />
+                    <button
+                      onClick={() => handleSendDiscoveryMessage()}
+                      disabled={isDiscoverySending || !discoveryInput.trim()}
+                      className="px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                    >
+                      <span>{t('send')}</span>
+                      <Send size={12} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Chose the classic path — let them go back and switch. */}
+              {profile?.planning_stage === 'has_plans' && (
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => handleUpdateProfile({ planning_stage: null })}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <ArrowLeft size={12} /> {t('changeMyChoice')}
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Left Column: Profile & Countdown */}
               <div className="lg:col-span-1 flex flex-col">
@@ -1800,6 +3093,51 @@ export function MyJourneyPage() {
                   </div>
                 </div>
             </div>
+
+            {/* Reset confirmation — this wipes every journey table for the user, so it is
+                deliberately explicit about what is about to be lost. */}
+            {isResetConfirmOpen && (
+              <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-surface border border-border rounded-sm w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
+                  <div className="p-4 border-b border-border flex items-center justify-between">
+                    <h4 className="text-base font-semibold text-foreground">{t('restartProcess')}</h4>
+                    <button
+                      onClick={() => setIsResetConfirmOpen(false)}
+                      className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div className="p-6">
+                    <p className="text-sm font-semibold text-foreground leading-relaxed mb-3">
+                      {t('restartProcessWarning')}
+                    </p>
+                    <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
+                      {t('restartProcessDetail')}
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-surface-2 border-t border-border flex items-center justify-end gap-3">
+                    <button
+                      onClick={() => setIsResetConfirmOpen(false)}
+                      disabled={isResetting}
+                      className="px-5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+                    >
+                      {t('cancel')}
+                    </button>
+                    <button
+                      onClick={handleResetJourney}
+                      disabled={isResetting}
+                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50"
+                    >
+                      {isResetting ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
+                      {t('confirmRestart')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Unified Profile + Goal Wizard Modal */}
             {isProfileWizardOpen && (
@@ -2120,25 +3458,53 @@ export function MyJourneyPage() {
                       <div className="space-y-4">
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('monthlyIncome')}</label>
-                          <select
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
-                            value={editProfileData.monthly_income_range || ''}
-                            onChange={(e) => setEditProfileData({ ...editProfileData, monthly_income_range: e.target.value })}
-                          >
-                            <option value="">{t('selectOption')}</option>
-                            {INCOME_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                          </select>
+                          <div className="grid grid-cols-2 gap-3">
+                            <input
+                              type="text"
+                              placeholder={t('currency')}
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={parseMoneyValue(editProfileData.monthly_income_range).currency}
+                              onChange={(e) => setEditProfileData({
+                                ...editProfileData,
+                                monthly_income_range: formatMoneyValue(e.target.value, parseMoneyValue(editProfileData.monthly_income_range).amount)
+                              })}
+                            />
+                            <input
+                              type="text"
+                              placeholder={t('amount')}
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={parseMoneyValue(editProfileData.monthly_income_range).amount}
+                              onChange={(e) => setEditProfileData({
+                                ...editProfileData,
+                                monthly_income_range: formatMoneyValue(parseMoneyValue(editProfileData.monthly_income_range).currency, e.target.value)
+                              })}
+                            />
+                          </div>
                         </div>
                         <div>
                           <label className="text-xs font-semibold text-muted-foreground mb-2 block">{t('availableSavings')}</label>
-                          <select
-                            className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
-                            value={editProfileData.savings_range || ''}
-                            onChange={(e) => setEditProfileData({ ...editProfileData, savings_range: e.target.value })}
-                          >
-                            <option value="">{t('selectOption')}</option>
-                            {SAVINGS_RANGE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                          </select>
+                          <div className="grid grid-cols-2 gap-3">
+                            <input
+                              type="text"
+                              placeholder={t('currency')}
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={parseMoneyValue(editProfileData.savings_range).currency}
+                              onChange={(e) => setEditProfileData({
+                                ...editProfileData,
+                                savings_range: formatMoneyValue(e.target.value, parseMoneyValue(editProfileData.savings_range).amount)
+                              })}
+                            />
+                            <input
+                              type="text"
+                              placeholder={t('amount')}
+                              className="w-full bg-surface-2 border border-border rounded-sm p-3 text-xs outline-none focus:border-accent/50 transition-colors text-foreground font-semibold"
+                              value={parseMoneyValue(editProfileData.savings_range).amount}
+                              onChange={(e) => setEditProfileData({
+                                ...editProfileData,
+                                savings_range: formatMoneyValue(parseMoneyValue(editProfileData.savings_range).currency, e.target.value)
+                              })}
+                            />
+                          </div>
                         </div>
                         <div className="flex items-center gap-3">
                           <input
@@ -2391,7 +3757,7 @@ export function MyJourneyPage() {
                           </button>
                         </div>
                       </div>
-                      <div className="p-8 font-serif text-sm leading-relaxed text-foreground whitespace-pre-wrap bg-background rounded-sm m-4 border border-border/40">
+                      <div className="p-8 font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap bg-background rounded-sm m-4 border border-border/40">
                         {generatedDoc}
                       </div>
                     </motion.div>
@@ -3212,7 +4578,7 @@ export function MyJourneyPage() {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-1 bg-background">
-                <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm shadow-inner font-serif text-background leading-relaxed text-sm min-h-[350px] select-text">
+                <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm shadow-inner font-sans text-background leading-relaxed text-sm min-h-[350px] select-text">
                   {generatedDoc}
                 </div>
               </div>
