@@ -228,6 +228,64 @@ function PublicProfileRedirect() {
 // Placeholder pages (we will implement these next)
 const HomePage = () => <Feed />;
 
+// Route path → translation key for the browser tab title. Checked longest-prefix-first
+// so nested routes (e.g. "/specialists/:id") aren't shadowed by a shorter parent entry.
+const PAGE_TITLE_ROUTES: [string, string][] = [
+  ['/auth', 'signInTitle'],
+  ['/reset-password', 'resetPassword'],
+  ['/my-journey', 'myJourney'],
+  ['/dashboard', 'dashboard'],
+  ['/admin', 'admin'],
+  ['/credits', 'aiCredits'],
+  ['/specialist-settings', 'specialistSettings'],
+  ['/settings', 'settings'],
+  ['/messages', 'messages'],
+  ['/notifications', 'notifications'],
+  ['/community-groups', 'communityGroups'],
+  ['/my-groups', 'myGroups'],
+  ['/community', 'community'],
+  ['/countries', 'destinations'],
+  ['/specialists', 'specialists'],
+  ['/register-business', 'registerBusinessTitle'],
+  ['/turismo', 'turismo'],
+  ['/chat-group', 'messages'],
+  ['/emigration-quizzes', 'quizzes'],
+  ['/quizzes', 'quizzes'],
+  ['/process', 'process'],
+  ['/services', 'services'],
+  ['/reservations', 'myReservations'],
+  ['/accommodations', 'accommodations'],
+  ['/education', 'education'],
+  ['/blog', 'blog'],
+  ['/jobs', 'jobs'],
+  ['/market', 'marketCentral'],
+  ['/relationships', 'relationships'],
+  ['/search', 'search'],
+  ['/statistics', 'scholarships'],
+  ['/profile', 'profile'],
+  ['/terms', 'termsOfServiceLink'],
+  ['/privacy', 'privacyPolicyLink'],
+  ['/cookies', 'cookieUseLink'],
+  ['/about', 'aboutTitle'],
+  ['/accessibility', 'accessibilityTitle'],
+];
+
+// Keeps the browser tab title in sync with the current route (was hard-coded to
+// "Immigration" everywhere before). Falls back to the bare brand name on "/" and
+// on routes with no dedicated entry (e.g. the demo page).
+function usePageTitle() {
+  const location = useLocation();
+  const { t } = useLanguage();
+
+  useEffect(() => {
+    const match = PAGE_TITLE_ROUTES
+      .filter(([prefix]) => location.pathname.startsWith(prefix))
+      .sort((a, b) => b[0].length - a[0].length)[0];
+
+    document.title = match ? `${t(match[1])} · IMMIGRATION7` : 'IMMIGRATION7';
+  }, [location.pathname, t]);
+}
+
 function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
@@ -288,6 +346,7 @@ function AppContent() {
   const { session, profile, loading, refreshProfile } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  usePageTitle();
 
   if (loading) {
     return (

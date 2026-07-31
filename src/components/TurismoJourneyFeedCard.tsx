@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, AlertCircle, Calendar, MapPin, Compass, ArrowRight } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../lib/utils';
+import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -32,7 +32,7 @@ interface TurismoJourneyFeedCardProps {
 
 export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJourneyFeedCardProps) {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [steps, setSteps] = useState<any[]>([]);
   const [isStamped, setIsStamped] = useState(false);
   const [stampsCount, setStampsCount] = useState(0);
@@ -87,22 +87,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
     }
   };
 
-  const formatTime = (timestamp: string) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (diffInSeconds < 60) return t('justNow') || 'Agora mesmo';
-    
-    const diffInMinutes = Math.floor(diffInSeconds / 60);
-    if (diffInMinutes < 60) return `${diffInMinutes}m atrás`;
-    
-    const diffInHours = Math.floor(diffInMinutes / 60);
-    if (diffInHours < 24) return `${diffInHours}h atrás`;
-    
-    const diffInDays = Math.floor(diffInHours / 24);
-    return `${diffInDays}d atrás`;
-  };
+  const formatTime = (timestamp: string) => formatRelativeTime(timestamp, language);
 
   const handleCardClick = () => {
     navigate(`/turismo?journey=${journey.id}`);

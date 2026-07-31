@@ -23,3 +23,79 @@ export function extractYouTubeUrl(text: string): string | null {
   const match = text.match(youtubeRegex);
   return match ? match[0] : null;
 }
+
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es';
+
+// Facebook-style relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
+// "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
+// used to be copy-pasted (and buggy) in PostCard and TurismoJourneyFeedCard.
+const relativeTimeUnits: Record<RelativeTimeLanguage, {
+  justNow: string;
+  minute: (n: number) => string;
+  hour: (n: number) => string;
+  day: (n: number) => string;
+  week: (n: number) => string;
+  month: (n: number) => string;
+  year: (n: number) => string;
+}> = {
+  pt: {
+    justNow: 'agora mesmo',
+    minute: (n) => `há ${n}min`,
+    hour: (n) => `há ${n}h`,
+    day: (n) => `há ${n} ${n === 1 ? 'dia' : 'dias'}`,
+    week: (n) => `há ${n} sem`,
+    month: (n) => `há ${n} ${n === 1 ? 'mês' : 'meses'}`,
+    year: (n) => `há ${n} ${n === 1 ? 'ano' : 'anos'}`,
+  },
+  en: {
+    justNow: 'just now',
+    minute: (n) => `${n}m ago`,
+    hour: (n) => `${n}h ago`,
+    day: (n) => `${n}d ago`,
+    week: (n) => `${n}w ago`,
+    month: (n) => `${n}mo ago`,
+    year: (n) => `${n}y ago`,
+  },
+  fr: {
+    justNow: "à l'instant",
+    minute: (n) => `il y a ${n}min`,
+    hour: (n) => `il y a ${n}h`,
+    day: (n) => `il y a ${n}j`,
+    week: (n) => `il y a ${n}sem`,
+    month: (n) => `il y a ${n} mois`,
+    year: (n) => `il y a ${n} ${n === 1 ? 'an' : 'ans'}`,
+  },
+  es: {
+    justNow: 'ahora mismo',
+    minute: (n) => `hace ${n}min`,
+    hour: (n) => `hace ${n}h`,
+    day: (n) => `hace ${n}d`,
+    week: (n) => `hace ${n}sem`,
+    month: (n) => `hace ${n} ${n === 1 ? 'mes' : 'meses'}`,
+    year: (n) => `hace ${n} ${n === 1 ? 'año' : 'años'}`,
+  },
+};
+
+export function formatRelativeTime(timestamp: string | Date, language: RelativeTimeLanguage = 'pt'): string {
+  const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+  const now = new Date();
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+  const unit = relativeTimeUnits[language] ?? relativeTimeUnits.pt;
+
+  if (diffInSeconds < 60) return unit.justNow;
+
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) return unit.minute(diffInMinutes);
+
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  if (diffInHours < 24) return unit.hour(diffInHours);
+
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 7) return unit.day(diffInDays);
+
+  if (diffInDays < 30) return unit.week(Math.floor(diffInDays / 7));
+
+  if (diffInDays < 365) return unit.month(Math.floor(diffInDays / 30));
+
+  return unit.year(Math.floor(diffInDays / 365));
+}

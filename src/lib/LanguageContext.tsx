@@ -519,6 +519,7 @@ const translations = {
   messageBusiness: { en: "Message Business", pt: "Mensagem para o Negócio", fr: "Contacter l'entreprise", es: "Mensaje para el Negocio" },
   rejected: { en: "Rejected", pt: "Rejeitado", fr: "Rejeté", es: "Rechazado" },
   pending: { en: "Pending", pt: "Pendente", fr: "En attente", es: "Pendiente" },
+  registerBusinessTitle: { en: "Register Business", pt: "Registar Negócio", fr: "Inscrire une entreprise", es: "Registrar Negocio" },
   registerBusinessDesc: {
     en: "Register as a specialist and offer your professional services on our platform.",
     pt: "Registe-se como especialista e ofereça os seus serviços profissionais na nossa plataforma.",
@@ -2086,6 +2087,9 @@ const translations = {
   termsOfServiceLink: { en: "Terms of Service", pt: "Termos de Serviço", fr: "Conditions d'utilisation", es: "Términos de Servicio" },
   privacyPolicyLink: { en: "Privacy Policy", pt: "Política de Privacidade", fr: "Politique de confidentialité", es: "Política de Privacidad" },
   cookieUseLink: { en: "Cookie Use", pt: "Uso de cookies", fr: "Utilisation des cookies", es: "Uso de cookies" },
+  aboutTitle: { en: "About", pt: "Sobre", fr: "À propos", es: "Acerca de" },
+  accessibilityTitle: { en: "Accessibility", pt: "Acessibilidade", fr: "Accessibilité", es: "Accesibilidad" },
+  signInTitle: { en: "Sign In", pt: "Entrar", fr: "Connexion", es: "Iniciar Sesión" },
   airplaneLogoAlt: { en: "Airplane logo", pt: "Logótipo do avião", fr: "Logo de l'avion", es: "Logo del avión" },
   recentJobs: { en: "Recent Jobs", pt: "Empregos Recentes", fr: "Emplois récents", es: "Empleos Recientes" },
   noRecentVacancies: { en: "No recent vacancies", pt: "Sem vagas recentes", fr: "Aucune offre récente", es: "Sin vacantes recientes" },

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
+import { cn, getYouTubeEmbedUrl, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtml } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
@@ -279,22 +279,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
     }
   };
 
-  const formatTime = (timestamp: string) => {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-    if (diffInSeconds < 60) return t('justNow');
-    
-    const diffInMinutes = Math.floor(diffInSeconds / 60);
-    if (diffInMinutes < 60) return `${diffInMinutes}${t('minutesAgo')}`;
-    
-    const diffInHours = Math.floor(diffInMinutes / 60);
-    if (diffInHours < 24) return `${diffInHours}${t('hoursAgo')}`;
-    
-    const diffInDays = Math.floor(diffInHours / 24);
-    return `${diffInDays}${t('1dAgo')}`;
-  };
+  const formatTime = (timestamp: string) => formatRelativeTime(timestamp, language);
 
   const [showNoMenuModal, setShowNoMenuModal] = useState(false);
   const [checkingMenu, setCheckingMenu] = useState(false);
@@ -516,6 +501,21 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
           <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
         </button>
       </div>
+
+      {/* Comments (existing CommentSection, wired up to the comments button above) */}
+      <AnimatePresence initial={false}>
+        {showComments && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <CommentSection postId={post.id} session={session} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Description Modal (for long text) */}
       <AnimatePresence>
