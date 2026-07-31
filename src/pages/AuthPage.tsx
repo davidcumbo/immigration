@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera, MapPin, Loader2, Info, Phone } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera, MapPin, Loader2, Info, Phone, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
@@ -16,6 +16,7 @@ export function AuthPage() {
   const [usePhone, setUsePhone] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const { language, setLanguage, t } = useLanguage();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
@@ -448,8 +449,8 @@ export function AuthPage() {
                           {t('password')}
                         </label>
                         {isLogin && (
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             onClick={() => setIsForgotPassword(true)}
                             className="text-sm font-semibold text-accent hover:underline"
                           >
@@ -457,14 +458,28 @@ export function AuthPage() {
                           </button>
                         )}
                       </div>
-                      <input 
-                        type="password" 
-                        required
-                        className="w-full bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
-                        placeholder="••••••••"
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          className="flex-1 bg-transparent text-xs font-semibold text-foreground outline-none placeholder-muted-foreground/50"
+                          placeholder="••••••••"
+                          value={formData.password}
+                          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="p-2 text-muted-foreground hover:text-foreground transition-colors flex items-center justify-center"
+                          title={showPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   )}
 
