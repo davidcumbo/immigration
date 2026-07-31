@@ -64,6 +64,15 @@
   --theme-progress: #8b5cf6;
 }
 
+/* Smooth theme transition: applied only for the brief window while switching
+   (see ThemeContext), so it doesn't fight Framer Motion transitions the rest of the time. */
+:root.theme-transitioning,
+:root.theme-transitioning * {
+  transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
 @layer base {
   body {
     @apply bg-background text-foreground font-sans text-base leading-relaxed;

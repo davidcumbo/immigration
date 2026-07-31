@@ -59,7 +59,6 @@ import { BookingProvider } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
-import { ChatWidget } from './components/ChatWidget';
 import { ComplianceGate } from './components/ComplianceGate';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
@@ -231,10 +230,6 @@ const HomePage = () => <Feed />;
 
 function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  useEffect(() => {
-    document.documentElement.classList.add('dark');
-    document.body.classList.add('dark');
-  }, []);
   const location = useLocation();
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname);
   const hideNavbar = isAuthPage || location.pathname === '/admin';
@@ -396,7 +391,6 @@ function AppContent() {
             </Suspense>
           </Layout>
         <BookingModal />
-        {session && <ChatWidget />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>
