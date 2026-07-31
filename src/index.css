@@ -133,7 +133,14 @@
   input:-webkit-autofill:focus,
   input:-webkit-autofill:active {
     -webkit-box-shadow: 0 0 0 30px transparent inset !important;
-    box-shadow: 0 0 0 30px transparent inset !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Ensure all inputs have no shadow or text effects */
+  input {
+    box-shadow: none !important;
+    text-shadow: none !important;
   }
 
   /* List items */
