@@ -141,7 +141,7 @@ export function NotificationsPage() {
           {notifications.length > 0 && (
             <button 
               onClick={clearAll}
-              className="px-6 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-sm transition-all shadow-md active:scale-95 flex items-center gap-2"
+              className="px-6 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-sm transition-all active:scale-95 flex items-center gap-2"
             >
               <Trash2 size={14} />
               {t('clearAll') || 'Limpar Tudo'}
@@ -152,7 +152,7 @@ export function NotificationsPage() {
         {/* Content Container (Constrained width for readability) */}
         <div className="max-w-3xl mx-auto py-4">
           {notifications.length === 0 ? (
-            <div className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl shadow-black/20">
+            <div className="text-center py-20 bg-surface border border-border rounded-sm">
               <div className="w-20 h-20 bg-surface-2 border border-border rounded-sm flex items-center justify-center mx-auto mb-6 opacity-80">
                 <Bell size={40} className="text-muted-foreground" />
               </div>
@@ -172,7 +172,7 @@ export function NotificationsPage() {
                   exit={{ opacity: 0, x: 20 }}
                   transition={{ delay: index * 0.05 }}
                   className={cn(
-                    "p-6 rounded-sm border transition-all flex gap-4 group shadow-sm",
+                    "p-6 rounded-sm border transition-all flex gap-4 group",
                     notification.is_read 
                       ? "bg-surface border-border" 
                       : "bg-surface border-accent/40 ring-1 ring-accent/10"

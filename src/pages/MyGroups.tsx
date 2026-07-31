@@ -248,7 +248,7 @@ export default function MyGroups() {
                     className={cn(
                       "block p-6 bg-surface border rounded-sm transition-all group relative overflow-hidden",
                       isPinned 
-                        ? "border-accent/60 bg-accent/5 hover:bg-accent/10 shadow-lg shadow-accent/5" 
+                        ? "border-accent/60 bg-accent/5 hover:bg-accent/10" 
                         : "border-border hover:border-accent/30 hover:bg-surface-2"
                     )}
                   >
@@ -260,7 +260,7 @@ export default function MyGroups() {
                     )}
 
                     <div className="flex items-center gap-4 relative z-10 mt-2">
-                      <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shadow-sm shrink-0 group-hover:scale-105 transition-transform duration-500">
+                      <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-2xl shrink-0 group-hover:scale-105 transition-transform duration-500">
                         {group.flag || '🌍'}
                       </div>
                       <div className="flex-1 min-w-0">

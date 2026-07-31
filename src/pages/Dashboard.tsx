@@ -443,7 +443,7 @@ export function Dashboard() {
             onClick={() => setActiveTab('user')}
             className={cn(
               "px-6 py-3 rounded-sm font-semibold text-sm transition-all border",
-              activeTab === 'user' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
+              activeTab === 'user' ? "bg-accent border-accent text-accent-foreground" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {t('clientDashboard')}
@@ -452,7 +452,7 @@ export function Dashboard() {
             onClick={() => setActiveTab('professional')}
             className={cn(
               "px-6 py-3 rounded-sm font-semibold text-sm transition-all border",
-              activeTab === 'professional' ? "bg-accent border-accent text-accent-foreground shadow-sm" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
+              activeTab === 'professional' ? "bg-accent border-accent text-accent-foreground" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {t('professionalPanel')}
@@ -469,7 +469,7 @@ export function Dashboard() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-border pb-8 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
             <div className="flex items-center gap-5">
-              <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 shadow-inner">
+              <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20">
                 <LayoutDashboard size={28} />
               </div>
               <div>
@@ -489,7 +489,7 @@ export function Dashboard() {
               </button>
               <button 
                 onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-                className="px-8 py-4 bg-accent text-accent-foreground hover:opacity-90 rounded-sm font-semibold text-sm transition-all shadow-sm active:scale-95"
+                className="px-8 py-4 bg-accent text-accent-foreground hover:opacity-90 rounded-sm font-semibold text-sm transition-all active:scale-95"
               >
                 {t('viewPublicPage')}
               </button>
@@ -501,7 +501,7 @@ export function Dashboard() {
               onClick={() => setProfessionalSubTab('services')}
               className={cn(
                 "bg-surface border rounded-sm p-6 group transition-all cursor-pointer",
-                professionalSubTab === 'services' ? "border-accent bg-accent/5 shadow-sm" : "border-border hover:border-accent/30"
+                professionalSubTab === 'services' ? "border-accent bg-accent/5" : "border-border hover:border-accent/30"
               )}
             >
               <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-6 group-hover:scale-105 transition-transform text-left">
@@ -514,7 +514,7 @@ export function Dashboard() {
               onClick={() => setProfessionalSubTab('bookings')}
               className={cn(
                 "bg-surface border rounded-sm p-6 group transition-all cursor-pointer",
-                professionalSubTab === 'bookings' ? "border-accent bg-accent/5 shadow-sm" : "border-border hover:border-accent/30"
+                professionalSubTab === 'bookings' ? "border-accent bg-accent/5" : "border-border hover:border-accent/30"
               )}
             >
               <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-6 group-hover:scale-105 transition-transform text-left">
@@ -550,7 +550,7 @@ export function Dashboard() {
               >
                 {t('services')}
                 {professionalSubTab === 'services' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent" />
                 )}
               </button>
               <button 
@@ -562,7 +562,7 @@ export function Dashboard() {
               >
                 {t('appointments')}
                 {professionalSubTab === 'bookings' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent" />
                 )}
               </button>
               <button 
@@ -574,7 +574,7 @@ export function Dashboard() {
               >
                 {t('menu')}
                 {professionalSubTab === 'menu' && (
-                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent shadow-[0_-4px_12px_rgba(0,166,81,0.5)]" />
+                  <motion.div layoutId="subtab" className="absolute bottom-[-1px] left-0 right-0 h-[2px] bg-accent" />
                 )}
               </button>
           </div>
@@ -589,7 +589,7 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+                  <div className="bg-surface border border-border rounded-sm overflow-hidden">
                     <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
@@ -606,7 +606,7 @@ export function Dashboard() {
                         <div className="space-y-3">
                           <p className="text-sm font-semibold text-accent text-left tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
                           {bookings.filter((b: any) => b.status === 'pending').map((booking: any) => (
-                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
                                   <User className="w-full h-full p-2 text-muted-foreground" />
@@ -646,7 +646,7 @@ export function Dashboard() {
                         <div className="space-y-3">
                           <p className="text-sm font-semibold text-accent text-left tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
                           {bookings.filter((b: any) => b.status === 'approved').reverse().slice(0, 10).map((booking: any) => (
-                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group shadow-sm">
+                            <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group">
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
                                   <User className="w-full h-full p-2 text-muted-foreground" />
@@ -703,7 +703,7 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl text-left">
+                  <div className="bg-surface border border-border rounded-sm overflow-hidden text-left">
                     <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 text-left">
@@ -758,11 +758,11 @@ export function Dashboard() {
                   exit={{ opacity: 0, x: 10 }}
                   className="space-y-8"
                 >
-                  <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group shadow-sm bg-surface-2 text-left">
+                  <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group bg-surface-2 text-left">
                     <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
                     <div className="relative z-10 w-full max-w-xl text-left">
                       <div className="flex items-center gap-4 mb-8">
-                        <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform shadow-inner text-left">
+                        <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform text-left">
                           <FileText size={24} />
                         </div>
                         <div>
@@ -775,13 +775,13 @@ export function Dashboard() {
                       </p>
                       <button 
                         onClick={() => setShowMenuEditor(true)}
-                        className="w-full md:w-fit px-12 py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 shadow-sm flex items-center justify-center gap-2"
+                        className="w-full md:w-fit px-12 py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
                       >
                         <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                       </button>
                       {interactiveMenu && (
                         <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10 w-fit px-6 mx-auto md:mx-0">
-                           <div className="w-2 h-2 bg-accent rounded-full animate-pulse shadow-sm" />
+                           <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
                            <span className="text-xs font-semibold text-accent">{t('strategicMenuActive')}</span>
                         </div>
                       )}
@@ -817,7 +817,7 @@ export function Dashboard() {
             {USER_STATS.map((stat) => (
               <div 
                 key={stat.label} 
-                className="bg-surface border border-border rounded-sm p-6 cursor-pointer hover:border-accent/30 transition-all active:scale-95 shadow-sm group"
+                className="bg-surface border border-border rounded-sm p-6 cursor-pointer hover:border-accent/30 transition-all active:scale-95 group"
                 onClick={() => stat.label === t('messages') && setShowChat(true)}
               >
                 <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-4 transition-transform group-hover:scale-105">
@@ -958,7 +958,7 @@ export function Dashboard() {
             <motion.div 
               initial={{ scale: 0.95, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              className="relative w-full max-w-md mx-4 bg-surface border border-border rounded-sm shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-md mx-4 bg-surface border border-border rounded-sm overflow-hidden flex flex-col max-h-[90vh]"
             >
               <div className="flex items-center justify-between p-6 border-b border-border flex-none bg-surface">
                 <div className="flex items-center gap-3">
@@ -1094,7 +1094,7 @@ export function Dashboard() {
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting}
-                  className="flex-[2] py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50 shadow-sm"
+                  className="flex-[2] py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin text-accent-foreground" /> : <PlusCircle size={18} className="text-accent-foreground" />}
                   {t('createService')}
@@ -1109,7 +1109,7 @@ export function Dashboard() {
         {showChat && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowChat(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-lg flex flex-col h-[80vh] overflow-hidden shadow-2xl">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-lg flex flex-col h-[80vh] overflow-hidden">
               {/* Header */}
               <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface/30">
                 <div className="flex items-center gap-4">
@@ -1179,7 +1179,7 @@ export function Dashboard() {
                           sendMessage();
                         }
                       }}
-                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 shadow-inner placeholder:text-slate-500 placeholder:italic"
+                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
                       rows={1}
                       placeholder={t('writeMessage')}
                     />
@@ -1191,7 +1191,7 @@ export function Dashboard() {
                   <button 
                     onClick={() => sendMessage()} 
                     disabled={!newMessage.trim() && !uploadingImage} 
-                    className="p-4 bg-blue-600 hover:bg-blue-700 text-black rounded-2xl shadow-lg transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
+                    className="p-4 bg-blue-600 hover:bg-blue-700 text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
                   >
                     <Send size={24} />
                   </button>

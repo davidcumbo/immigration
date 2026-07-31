@@ -345,7 +345,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
       className="space-y-8 text-foreground font-sans"
     >
       {/* Horizontal Sub-tabs selection */}
-      <div className="flex bg-surface p-1 rounded-sm border border-border max-w-xl mx-auto md:mx-0 shadow-md">
+      <div className="flex bg-surface p-1 rounded-sm border border-border max-w-xl mx-auto md:mx-0">
         <button
           onClick={() => setSubTab('dv_lottery')}
           className={cn(
@@ -386,7 +386,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             className="space-y-8"
           >
             {/* Header section with deep visual integration */}
-            <div className="bg-surface border border-border rounded-sm p-8 shadow-2xl relative overflow-hidden bg-gradient-to-r from-accent/10 via-surface to-transparent">
+            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden bg-gradient-to-r from-accent/10 via-surface to-transparent">
               <div className="absolute top-4 right-4 text-accent/15 pointer-events-none">
                 <Trophy size={160} />
               </div>
@@ -408,7 +408,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       const element = document.getElementById('wizard-section');
                       element?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all shadow-lg shadow-accent/15 transform active:scale-95 inline-flex items-center gap-3 intense-glow"
+                    className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all transform active:scale-95 inline-flex items-center gap-3 intense-glow"
                   >
                     <Sparkles size={14} /> {t('startGuidedAiPrep')}
                   </button>
@@ -420,7 +420,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               {/* Left Column: Eligibility Tool & Checklist */}
               <div className="lg:col-span-1 space-y-8">
                 {/* 1. Quick Eligibility Card */}
-                <section className="bg-surface border border-border rounded-sm p-6 shadow-xl relative overflow-hidden">
+                <section className="bg-surface border border-border rounded-sm p-6 relative overflow-hidden">
                   <div className="flex items-center gap-3.5 mb-6 border-b border-border pb-4">
                     <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                       <Award size={18} />
@@ -524,7 +524,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                 </section>
 
                 {/* 2. Interactive Checklist */}
-                <section className="bg-surface border border-border rounded-sm p-6 shadow-xl">
+                <section className="bg-surface border border-border rounded-sm p-6">
                   <div className="flex items-center gap-3.5 mb-6 border-b border-border pb-4">
                     <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                       <CheckCircle2 size={18} />
@@ -577,7 +577,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               {/* Right Columns: Pre-Candidacy Wizard, Simulated Photo & Panfilo.AI Strategy */}
               <div className="lg:col-span-2 space-y-8">
                 {/* 3. Pre-Candidacy Wizard Section */}
-                <section id="wizard-section" className="bg-surface border border-border rounded-sm p-8 shadow-xl relative">
+                <section id="wizard-section" className="bg-surface border border-border rounded-sm p-8 relative">
                   <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-border gap-4">
                     <div className="flex items-center gap-3.5">
                       <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
@@ -705,7 +705,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                       <button 
                                         onClick={handleResetPhoto}
-                                        className="p-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center shadow-lg"
+                                        className="p-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center"
                                         title={t('removePhoto')}
                                       >
                                         <Trash2 size={14} />
@@ -977,7 +977,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                 </section>
 
                 {/* 4. Panfilo.AI Strategy Strategic Advice */}
-                <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden shadow-xl shadow-black/30 group">
+                <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden group">
                   <div className="absolute top-4 right-4 text-accent/5 pointer-events-none">
                     <Sparkles size={80} />
                   </div>
@@ -991,7 +991,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       </div>
                     </div>
 
-                    <div className="bg-background p-6 rounded-sm border border-border shadow-inner text-xs leading-relaxed text-muted-foreground font-semibold space-y-4">
+                    <div className="bg-background p-6 rounded-sm border border-border text-xs leading-relaxed text-muted-foreground font-semibold space-y-4">
                       <div className="border-l-2 border-accent pl-4 space-y-2">
                         <p className="text-foreground text-sm font-semibold">{t('goldenTipSpouse')}</p>
                         <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
@@ -1029,7 +1029,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             exit={{ opacity: 0, y: -10 }}
             className="space-y-8"
           >
-            <div className="bg-surface border border-border rounded-sm p-8 shadow-2xl relative overflow-hidden bg-gradient-to-r from-red-500/5 via-surface to-transparent">
+            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden bg-gradient-to-r from-red-500/5 via-surface to-transparent">
               <div className="max-w-2xl space-y-4">
                 <div className="inline-flex items-center gap-2.5 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent">
                   <Globe size={12} />
@@ -1043,7 +1043,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="bg-surface border border-border rounded-sm p-6 shadow-xl space-y-4">
+              <div className="bg-surface border border-border rounded-sm p-6 space-y-4">
                 <h3 className="text-xs font-semibold text-foreground">{t('expressEntryBaseRequirements')}</h3>
                 <ul className="space-y-3 text-sm font-semibold text-muted-foreground">
                   <li className="flex items-center gap-2 text-foreground">
@@ -1061,7 +1061,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                 </ul>
               </div>
 
-              <div className="bg-surface border border-border rounded-sm p-6 shadow-xl space-y-4">
+              <div className="bg-surface border border-border rounded-sm p-6 space-y-4">
                 <h3 className="text-xs font-semibold text-foreground">{t('crsCalculatorPreview')}</h3>
                 <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
                   {t('crsCalculatorDesc')}
@@ -1086,7 +1086,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             exit={{ opacity: 0, y: -10 }}
             className="space-y-8"
           >
-            <div className="bg-surface border border-border rounded-sm p-8 shadow-2xl relative overflow-hidden">
+            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden">
               <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('otherImmigrationChannels')}</h2>
               <p className="text-xs text-muted-foreground font-semibold leading-relaxed mt-2">
                 {t('otherRoutesDesc')}

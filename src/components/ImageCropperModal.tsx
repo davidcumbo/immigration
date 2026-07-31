@@ -183,7 +183,7 @@ export function ImageCropperModal({
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
-      <div className="bg-background border border-surface-2 rounded-sm w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col">
+      <div className="bg-background border border-surface-2 rounded-sm w-full max-w-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
         <div className="p-4 border-b border-surface-2 bg-surface flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -205,7 +205,7 @@ export function ImageCropperModal({
           </p>
 
           {/* Outer container to bound the overflow/background image with transparent mask walls */}
-          <div className="w-full max-w-lg aspect-[4/3] bg-[#050506] border border-surface-2 rounded-sm flex items-center justify-center overflow-hidden relative shadow-inner">
+          <div className="w-full max-w-lg aspect-[4/3] bg-[#050506] border border-surface-2 rounded-sm flex items-center justify-center overflow-hidden relative">
             
             {/* Aspect-ratio parent container (not overflow-hidden!) */}
             <div
@@ -319,7 +319,7 @@ export function ImageCropperModal({
               </button>
               <button
                 onClick={handleConfirmCrop}
-                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all shadow-lg shadow-md"
+                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all"
               >
                 <Check size={12} />
                 <span>{t('cropAndApply')}</span>

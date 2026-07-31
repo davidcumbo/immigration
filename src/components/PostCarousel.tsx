@@ -68,13 +68,13 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({ children, className 
       {/* Desktop Navigation Buttons */}
       <button 
         onClick={() => scroll('left')}
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg"
+        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
       >
         <ChevronLeft size={20} />
       </button>
       <button 
         onClick={() => scroll('right')}
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg"
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
       >
         <ChevronRight size={20} />
       </button>

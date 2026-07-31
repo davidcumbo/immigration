@@ -546,7 +546,7 @@ export function ProfilePage() {
           <div className="lg:col-span-8 space-y-6">
             
             {/* Banner Area - Flat Sleek Dark bg */}
-            <div className="h-40 md:h-56 w-full relative overflow-hidden bg-surface-2 border border-border rounded-lg shadow-md">
+            <div className="h-40 md:h-56 w-full relative overflow-hidden bg-surface-2 border border-border rounded-lg">
               
               {ads.length > 0 && (
                 <AnimatePresence mode="wait">
@@ -592,7 +592,7 @@ export function ProfilePage() {
               <div className="relative flex flex-col md:flex-row md:items-end gap-6 pb-6 mt-[-40px]">
                 {/* Avatar */}
                 <div className="relative flex-shrink-0">
-                  <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2 shadow-2xl">
+                  <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
                     <Avatar src={profile.avatar_url} className="w-full h-full object-cover" />
                   </div>
                   {profile.role === 'admin' && (
@@ -734,7 +734,7 @@ export function ProfilePage() {
                     className="space-y-6"
                   >
                     {isOwnProfile && (
-                      <div className="bg-surface border border-border rounded-sm p-10 text-center relative overflow-hidden group shadow-xl shadow-black/20">
+                      <div className="bg-surface border border-border rounded-sm p-10 text-center relative overflow-hidden group">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity text-accent">
                           <Sparkles size={120} className="-rotate-12" />
                         </div>
@@ -950,7 +950,7 @@ export function ProfilePage() {
             {/* Community Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="h-12 bg-accent relative font-[Inter]">
-                <div className="absolute -bottom-4 left-4 w-10 h-10 bg-accent rounded-sm border-2 border-surface flex items-center justify-center font-semibold text-accent-foreground text-xl shadow-xl">
+                <div className="absolute -bottom-4 left-4 w-10 h-10 bg-accent rounded-sm border-2 border-surface flex items-center justify-center font-semibold text-accent-foreground text-xl">
                   †
                 </div>
               </div>
@@ -1010,7 +1010,7 @@ export function ProfilePage() {
             </div>
 
             {/* My Groups Card */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter] shadow-xl shadow-black/20">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
               <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
                 <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Users size={12} className="text-accent" />
@@ -1046,7 +1046,7 @@ export function ProfilePage() {
             </div>
 
             {/* My Hired Services (Bookings) */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter] shadow-xl shadow-black/20">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
               <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
                 <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                   <Briefcase size={12} className="text-accent" />
@@ -1147,7 +1147,7 @@ export function ProfilePage() {
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-surface border border-border rounded-sm w-full max-w-lg p-6 shadow-2xl"
+            className="bg-surface border border-border rounded-sm w-full max-w-lg p-6"
           >
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-6">
@@ -1330,7 +1330,7 @@ export function ProfilePage() {
             initial={{ scale: 0.9, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="relative w-full max-w-md bg-surface border border-border rounded-sm p-8 shadow-2xl text-center z-10"
+            className="relative w-full max-w-md bg-surface border border-border rounded-sm p-8 text-center z-10"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-6">
@@ -1348,7 +1348,7 @@ export function ProfilePage() {
                   setShowRejectedModal(false);
                   navigate('/messages');
                 }}
-                className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-red-700 transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-500/10 active:scale-95"
+                className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-red-700 transition-all flex items-center justify-center gap-2 active:scale-95"
               >
                 <MessageSquare size={16} />
                 {t('contactSupport')}

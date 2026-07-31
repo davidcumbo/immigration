@@ -639,7 +639,7 @@ export function TurismoJourneyMap({
               onClick={() => setActiveTab('map')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'map'
-                  ? 'bg-accent text-accent-foreground shadow-lg'
+                  ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -649,7 +649,7 @@ export function TurismoJourneyMap({
               onClick={() => setActiveTab('list')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'list'
-                  ? 'bg-accent text-accent-foreground shadow-lg'
+                  ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -922,7 +922,7 @@ export function TurismoJourneyMap({
             >
               <div 
                 id="central-vlog-cover-inner"
-                className="bg-background/98 backdrop-blur-xl border border-zinc-800/80 hover:border-accent/80 rounded-md overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.9)] hover:shadow-[0_0_50px_rgba(29, 155, 240,0.3)] transition-all duration-500 flex flex-row relative group ring-1 ring-white/5"
+                className="bg-background/98 backdrop-blur-xl border border-zinc-800/80 hover:border-accent/80 rounded-md overflow-hidden transition-all duration-500 flex flex-row relative group ring-1 ring-white/5"
                 style={{ width: centralNodeWidth }}
               >
                 {/* Vintage map corner brackets with polished colors */}
@@ -978,7 +978,7 @@ export function TurismoJourneyMap({
                   {/* Category / Sub-badge */}
                   <div className="flex items-center justify-between gap-1">
                     <span 
-                      className="font-semibold text-accent bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30 shadow-[0_0_8px_rgba(29, 155, 240,0.2)] shrink-0"
+                      className="font-semibold text-accent bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30 shrink-0"
                       style={{ fontSize: `${Math.max(6, Math.round(7.5 * timelineScale))}px` }}
                     >
                       {t('interactiveJourney')}
@@ -1114,7 +1114,7 @@ export function TurismoJourneyMap({
                         e.stopPropagation();
                         setShowDescriptionModal(true);
                       }}
-                      className="flex-1 py-2 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-center font-semibold transition-all duration-300 cursor-pointer flex items-center justify-center gap-1 shadow-lg"
+                      className="flex-1 py-2 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-center font-semibold transition-all duration-300 cursor-pointer flex items-center justify-center gap-1"
                       style={{ fontSize: `${Math.max(7, Math.round(8 * timelineScale))}px` }}
                     >
                       <span>📖</span>
@@ -1127,10 +1127,10 @@ export function TurismoJourneyMap({
                         e.stopPropagation();
                         setIsJourneyStarted(!isJourneyStarted);
                       }}
-                      className={`flex-1 py-2 border rounded-md text-center font-semibold text-foreground transition-all duration-300 cursor-pointer flex items-center justify-center gap-1 shadow-lg ${
+                      className={`flex-1 py-2 border rounded-md text-center font-semibold text-foreground transition-all duration-300 cursor-pointer flex items-center justify-center gap-1 ${
                         isJourneyStarted 
                           ? 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300' 
-                          : 'bg-accent border-red-600 hover:bg-accent hover:border-accent hover:scale-[1.02] shadow-red-600/20 shadow-md'
+                          : 'bg-accent border-red-600 hover:bg-accent hover:border-accent hover:scale-[1.02]'
                       }`}
                       style={{ fontSize: `${Math.max(7, Math.round(8 * timelineScale))}px` }}
                     >
@@ -1174,7 +1174,7 @@ export function TurismoJourneyMap({
                     onMouseDown={(e) => handleNodeMouseDown(e, step.id)}
                     onTouchStart={(e) => handleNodeTouchStart(e, step.id)}
                     onClick={() => setSelectedStep(step)}
-                    className="bg-[#0c0c0e]/95 backdrop-blur-md border border-[#18181b] hover:border-accent/60 rounded-sm overflow-visible shadow-xl hover:shadow-[0_0_20px_rgba(29, 155, 240,0.12)] transition-all duration-200 hover:-translate-y-0.5 cursor-pointer group flex flex-col relative"
+                    className="bg-[#0c0c0e]/95 backdrop-blur-md border border-[#18181b] hover:border-accent/60 rounded-sm overflow-visible transition-all duration-200 hover:-translate-y-0.5 cursor-pointer group flex flex-col relative"
                     style={{ width: stepWidth }}
                   >
                     {/* Step Image Thumbnail */}
@@ -1242,7 +1242,7 @@ export function TurismoJourneyMap({
 
                   {/* Drag Handle Indicator for Owner (Sleeker design) */}
                   {isOwner && (
-                    <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_8px_rgba(29, 155, 240,0.6)] z-30" />
+                    <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-30" />
                   )}
                 </motion.div>
               );
@@ -1265,7 +1265,7 @@ export function TurismoJourneyMap({
                   style={{ left: 0, top: stepY }}
                 >
                   <div 
-                    className="rounded-full bg-[#0a0a0d] border-2 border-accent flex items-center justify-center font-semibold text-foreground shadow-[0_0_15px_rgba(29, 155, 240,0.45)] relative"
+                    className="rounded-full bg-[#0a0a0d] border-2 border-accent flex items-center justify-center font-semibold text-foreground relative"
                     style={{
                       width: Math.round(36 * timelineScale),
                       height: Math.round(36 * timelineScale),
@@ -1322,15 +1322,15 @@ export function TurismoJourneyMap({
                         });
                       }}
                       className={`bg-[#0c0c0e]/95 backdrop-blur-md border ${
-                        isDone ? 'border-success/30 hover:border-success/60 hover:shadow-[0_0_20px_rgba(16,185,129,0.12)]' : 'border-[#18181b] hover:border-violet-500/60 hover:shadow-[0_0_20px_rgba(139,92,246,0.12)]'
-                      } rounded-sm overflow-visible shadow-xl transition-all duration-200 hover:-translate-y-0.5 cursor-pointer group flex flex-col relative`}
+                        isDone ? 'border-success/30 hover:border-success/60' : 'border-[#18181b] hover:border-violet-500/60'
+                      } rounded-sm overflow-visible transition-all duration-200 hover:-translate-y-0.5 cursor-pointer group flex flex-col relative`}
                       style={{ width: subStepWidth }}
                     >
                       {/* Floating Premium Sub-Step Number Badge */}
                       <div 
                         className={`absolute rounded-sm bg-background border ${
                           isDone ? 'border-success/80 group-hover:bg-success' : 'border-violet-500/80 group-hover:bg-progress'
-                        } flex items-center justify-center font-semibold text-foreground z-20 shadow-md transition-colors`}
+                        } flex items-center justify-center font-semibold text-foreground z-20 transition-colors`}
                         style={{
                           top: -Math.round(11 * timelineScale),
                           left: -Math.round(11 * timelineScale),
@@ -1428,21 +1428,21 @@ export function TurismoJourneyMap({
         <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-30">
           <button
             onClick={zoomIn}
-            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
+            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 map-control-btn"
             title={t('zoomIn')}
           >
             <ZoomIn size={14} />
           </button>
           <button
             onClick={zoomOut}
-            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
+            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-foreground flex items-center justify-center rounded-sm transition-all active:scale-95 map-control-btn"
             title={t('zoomOut')}
           >
             <ZoomOut size={14} />
           </button>
           <button
             onClick={handleRecenter}
-            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-accent flex items-center justify-center rounded-sm transition-all active:scale-95 shadow-lg map-control-btn"
+            className="w-9 h-9 bg-surface border border-border hover:bg-surface-2 hover:border-accent/40 text-accent flex items-center justify-center rounded-sm transition-all active:scale-95 map-control-btn"
             title={t('centreGoal')}
           >
             <Maximize size={14} />
@@ -1460,7 +1460,7 @@ export function TurismoJourneyMap({
               exit={{ scale: 0.95, opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-background border border-accent rounded-sm p-6 max-w-lg w-full relative shadow-[0_0_50px_rgba(29, 155, 240,0.15)] text-left"
+              className="bg-background border border-accent rounded-sm p-6 max-w-lg w-full relative text-left"
             >
               {/* Vintage map frame styling */}
               <div className="absolute top-1 left-1 w-2 h-2 border-t border-l border-accent/50" />
@@ -1492,7 +1492,7 @@ export function TurismoJourneyMap({
               <div className="flex justify-end gap-3 mt-5">
                 <button
                   onClick={() => setShowDescriptionModal(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent"
+                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 border border-transparent"
                 >
                   {t('close')}
                 </button>
@@ -1502,7 +1502,7 @@ export function TurismoJourneyMap({
                       setIsJourneyStarted(true);
                       setShowDescriptionModal(false);
                     }}
-                    className="px-4 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 shadow-md border border-transparent flex items-center gap-1.5"
+                    className="px-4 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all active:scale-95 border border-transparent flex items-center gap-1.5"
                   >
                     <span>{t('startJourneyBtn')}</span>
                     <span>▶</span>
@@ -1533,7 +1533,7 @@ export function TurismoJourneyMap({
                 exit={{ scale: 0.92, y: 24, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 380, damping: 28, mass: 0.9 }}
                 onClick={(e) => e.stopPropagation()}
-                className="bg-background border border-border rounded-sm max-w-2xl w-full h-[85vh] max-h-[680px] min-h-[480px] overflow-hidden text-left shadow-2xl flex flex-col my-8"
+                className="bg-background border border-border rounded-sm max-w-2xl w-full h-[85vh] max-h-[680px] min-h-[480px] overflow-hidden text-left flex flex-col my-8"
               >
                 {/* Header */}
                 <div className="p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
@@ -1606,7 +1606,7 @@ export function TurismoJourneyMap({
                           setShowSubStepPrompt(false);
                           setSelectedStep(null);
                         }}
-                        className="flex-1 py-3 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md text-center"
+                        className="flex-1 py-3 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center"
                       >
                         {t('viewSubSteps')}
                       </button>
@@ -1786,7 +1786,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(initializedSteps[stepIndex + 1]);
                                 }
                               }}
-                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md"
+                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer"
                             >
                               <span>{t('advanceToStep')} {stepIndex + 2}</span>
                               <ChevronRight size={12} />
@@ -1800,7 +1800,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(null);
                                 }
                               }}
-                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer shadow-md"
+                              className="flex items-center gap-1.5 px-5 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer"
                             >
                               <span>{t('finish')}</span>
                               <Check size={12} />
@@ -1835,7 +1835,7 @@ export function TurismoJourneyMap({
                 animate={{ scale: 1, y: 0, opacity: 1 }}
                 exit={{ scale: 0.92, y: 24, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 380, damping: 28, mass: 0.9 }}
-                className="bg-background border border-surface-2 rounded-sm w-full max-w-md h-[75vh] max-h-[550px] min-h-[400px] overflow-hidden relative shadow-2xl text-left flex flex-col"
+                className="bg-background border border-surface-2 rounded-sm w-full max-w-md h-[75vh] max-h-[550px] min-h-[400px] overflow-hidden relative text-left flex flex-col"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header Accent Bar */}
@@ -2002,7 +2002,7 @@ export function TurismoJourneyMap({
                         }
                       }
                     }}
-                    className="flex-1 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1 shadow-md"
+                    className="flex-1 py-2 bg-accent hover:bg-danger text-accent-foreground text-sm font-semibold rounded-sm transition-all cursor-pointer text-center flex items-center justify-center gap-1"
                   >
                     <span>
                       {selectedSubStepDetail.currentSubIdx === selectedSubStepDetail.subStepsList.length - 1 

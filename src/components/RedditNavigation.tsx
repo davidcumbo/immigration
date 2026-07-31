@@ -165,7 +165,7 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
                 width: { type: 'spring', stiffness: 50, damping: 20 },
                 opacity: { duration: 0.2 }
               }}
-              className="h-[3px] bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)]"
+              className="h-[3px] bg-blue-500"
             />
           )}
         </AnimatePresence>

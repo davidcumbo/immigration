@@ -37,7 +37,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       className="grid grid-cols-1 lg:grid-cols-2 gap-8"
     >
       {/* Packing List */}
-      <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6">
         <div className="flex items-center justify-between mb-8">
           <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <Briefcase size={16} className="text-accent" /> {t('packingList')}
@@ -47,7 +47,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
           </h3>
           <button 
             onClick={handleAddPackingItem}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
           >
             <Plus size={14} />
           </button>
@@ -82,7 +82,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       </section>
 
       {/* Arrival Checklist */}
-      <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6">
         <div className="flex items-center justify-between mb-8">
           <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <MapPin size={16} className="text-accent" /> {t('arrivalChecklist')}
@@ -92,7 +92,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
           </h3>
           <button 
             onClick={handleAddArrivalStep}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
           >
             <Plus size={14} />
           </button>
@@ -124,7 +124,7 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
       </section>
 
       {/* Emergency Contacts */}
-      <section className="bg-surface border border-border rounded-sm p-6 lg:col-span-2 shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm p-6 lg:col-span-2">
         <div className="flex items-center justify-between mb-8">
           <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <Shield size={16} className="text-accent" /> {t('emergencyContacts')}
@@ -134,14 +134,14 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
           </h3>
           <button 
             onClick={handleAddEmergencyContact}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all shadow-md transform active:scale-95"
+            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
           >
             <Plus size={14} />
           </button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           {emergencyContacts.map((contact) => (
-            <div key={contact.id} className="bg-background border border-border rounded-sm p-5 shadow-inner hover:border-accent/40 transition-all group">
+            <div key={contact.id} className="bg-background border border-border rounded-sm p-5 hover:border-accent/40 transition-all group">
               <p className="text-xs text-muted-foreground font-semibold mb-2 border-b border-border/60 pb-2 group-hover:text-accent transition-colors">{contact.type}</p>
               <p className="font-semibold text-xs text-foreground">{contact.name}</p>
               <p className="text-accent font-mono text-sm mt-3 font-semibold">{contact.phone}</p>

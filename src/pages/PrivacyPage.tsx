@@ -166,7 +166,7 @@ export function PrivacyPage() {
         </div>
 
         {/* Hero Banner */}
-        <div className="bg-surface border border-border rounded-sm p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div className="bg-surface border border-border rounded-sm p-6 sm:p-8 relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-xs font-semibold">
               <Shield size={13} />
@@ -232,7 +232,7 @@ export function PrivacyPage() {
                 id={sec.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-surface border border-border rounded-sm p-5 shadow-sm space-y-3 hover:border-white/20 transition-all"
+                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-white/20 transition-all"
               >
                 <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />

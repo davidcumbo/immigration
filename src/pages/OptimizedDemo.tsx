@@ -102,7 +102,7 @@ export function OptimizedUsersPage() {
           >
             <RefreshCw size={18} />
           </button>
-          <button className="px-6 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent transition-colors flex items-center gap-2 text-xs shadow-lg">
+          <button className="px-6 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent transition-colors flex items-center gap-2 text-xs">
             <UserPlus size={16} /> {t('newUser')}
           </button>
         </div>

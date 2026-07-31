@@ -144,7 +144,7 @@ export function AboutPage() {
         </div>
 
         {/* Hero Section Banner */}
-        <section className="relative rounded-sm overflow-hidden border border-border bg-surface p-6 sm:p-12 shadow-xl">
+        <section className="relative rounded-sm overflow-hidden border border-border bg-surface p-6 sm:p-12">
           <div 
             className="absolute inset-0 z-0 opacity-15 grayscale pointer-events-none"
             style={{ 
@@ -192,11 +192,11 @@ export function AboutPage() {
         </section>
 
         {/* Founder Section */}
-        <section className="bg-surface border border-border rounded-sm p-6 sm:p-10 shadow-lg">
+        <section className="bg-surface border border-border rounded-sm p-6 sm:p-10">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
             
             <div className="md:col-span-5 relative">
-              <div className="aspect-[4/5] rounded-sm overflow-hidden border border-border shadow-xl relative bg-background">
+              <div className="aspect-[4/5] rounded-sm overflow-hidden border border-border relative bg-background">
                 <img 
                   src="/regenerated_image_1777540600373.png" 
                   alt="David Cumbo (D.C)"

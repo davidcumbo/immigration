@@ -270,7 +270,7 @@ export function SpecialistSettingsPage() {
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-3.5 rounded-sm text-sm font-semibold transition-all border",
                       activeSection === item.id 
-                        ? "bg-accent border-accent text-accent-foreground shadow-sm" 
+                        ? "bg-accent border-accent text-accent-foreground" 
                         : "bg-transparent border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                     )}
                   >

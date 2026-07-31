@@ -447,9 +447,9 @@ REGRAS CRUCIAIS:
       className="max-w-4xl mx-auto space-y-10"
     >
       {!interviewContent && (
-        <section className="relative overflow-hidden bg-surface border border-border rounded-sm p-12 text-center group shadow-xl shadow-black/30">
+        <section className="relative overflow-hidden bg-surface border border-border rounded-sm p-12 text-center group">
           <div className="relative z-10">
-            <div className="w-20 h-20 rounded-sm bg-background border border-border flex items-center justify-center mx-auto mb-8 shadow-lg group-hover:scale-105 transition-transform duration-500">
+            <div className="w-20 h-20 rounded-sm bg-background border border-border flex items-center justify-center mx-auto mb-8 group-hover:scale-105 transition-transform duration-500">
               <Mic size={32} className="text-accent" />
             </div>
             <h2 className="text-xl font-semibold mb-4 text-foreground">
@@ -466,7 +466,7 @@ REGRAS CRUCIAIS:
               whileTap={{ scale: 0.99 }}
               onClick={prepareInterview}
               disabled={isPreparingInterview}
-              className="relative px-12 py-4 bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden shadow-lg shadow-md border border-accent/20 intense-glow"
+              className="relative px-12 py-4 bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden border border-accent/20 intense-glow"
             >
               <span className="relative z-10 flex items-center justify-center gap-4">
                 {isPreparingInterview ? (
@@ -492,7 +492,7 @@ REGRAS CRUCIAIS:
           <motion.div 
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-surface border border-border rounded-sm p-1 shadow-2xl"
+            className="bg-surface border border-border rounded-sm p-1"
           >
             <div 
               onClick={() => setIsGuideExpanded(!isGuideExpanded)}
@@ -547,7 +547,7 @@ REGRAS CRUCIAIS:
                       navigator.clipboard.writeText(interviewContent);
                       addToast('Guia copiado!', 'success');
                     }}
-                    className="px-4 py-2.5 bg-background text-muted-foreground hover:text-foreground rounded-sm transition-all border border-border shadow-md hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-sm font-semibold"
+                    className="px-4 py-2.5 bg-background text-muted-foreground hover:text-foreground rounded-sm transition-all border border-border hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-sm font-semibold"
                     title={t('copyGuide')}
                   >
                     <Copy size={14} />
@@ -563,8 +563,8 @@ REGRAS CRUCIAIS:
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1 shadow-2xl"
-              : "bg-surface border border-border rounded-sm p-1 shadow-2xl mt-10"
+              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1"
+              : "bg-surface border border-border rounded-sm p-1 mt-10"
             }
           >
             {/* Header com os seletores de Personagem e Modo */}

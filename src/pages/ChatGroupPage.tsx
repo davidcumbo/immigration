@@ -1208,7 +1208,7 @@ export function ChatGroupPage() {
         <div className="max-w-5xl mx-auto px-4 pt-4">
           {/* Banner Area */}
           <div 
-            className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden shadow-md"
+            className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#0079d3') }}
           >
             {ads.length > 0 ? (
@@ -1236,7 +1236,7 @@ export function ChatGroupPage() {
                          {ads[currentAdIndex].code_ref && (
                           <button
                             onClick={() => navigate(`/profile-redirect/${ads[currentAdIndex].code_ref}`)}
-                            className="bg-milk text-slate-900 px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-milk/90 transition-all flex items-center gap-1 shadow-lg"
+                            className="bg-milk text-slate-900 px-3 py-1 md:px-6 md:py-2 rounded-lg font-semibold text-xs md:text-sm hover:bg-milk/90 transition-all flex items-center gap-1"
                           >
                             ID: {ads[currentAdIndex].code_ref}
                           </button>
@@ -1282,7 +1282,7 @@ export function ChatGroupPage() {
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
               <div 
-                className="w-20 h-20 md:w-32 md:h-32 rounded-full border-[4px] border-white dark:border-surface flex items-center justify-center text-black text-3xl md:text-5xl font-semibold shadow-xl overflow-hidden bg-blue-600 shrink-0"
+                className="w-20 h-20 md:w-32 md:h-32 rounded-full border-[4px] border-white dark:border-surface flex items-center justify-center text-black text-3xl md:text-5xl font-semibold overflow-hidden bg-blue-600 shrink-0"
                 style={{ backgroundColor: groupColor || '#0079d3' }}
               >
                 {groupName?.charAt(0)}
@@ -1316,7 +1316,7 @@ export function ChatGroupPage() {
                       "px-8 py-2 md:py-2.5 rounded-full font-semibold text-sm md:text-xs transition-all active:scale-95 border",
                       isMember === true 
                         ? "bg-white border-slate-200 text-slate-400 dark:bg-white/5 dark:border-white/10 dark:text-foreground/40 cursor-default" 
-                        : "text-foreground hover:opacity-90 shadow-lg"
+                        : "text-foreground hover:opacity-90"
                     )}
                     style={isMember !== true ? { backgroundColor: groupColor || '#0079d3', borderColor: groupColor || '#0079d3' } : {}}
                   >
@@ -1386,7 +1386,7 @@ export function ChatGroupPage() {
                               setCurrentTopicId(topic.id);
                             }}
                             className={cn(
-                              "bg-surface border border-border rounded-sm p-5 hover:bg-surface-2 hover:border-accent/40 transition-all cursor-pointer group relative overflow-hidden shadow-sm",
+                              "bg-surface border border-border rounded-sm p-5 hover:bg-surface-2 hover:border-accent/40 transition-all cursor-pointer group relative overflow-hidden",
                               isActive && "border-accent bg-surface-2"
                             )}
                           >
@@ -1439,7 +1439,7 @@ export function ChatGroupPage() {
                 </>
               ) : (
                 /* Community Content / Videos View */
-                <div className="bg-surface border border-white/10 rounded-xl p-4 shadow-sm min-h-[400px]">
+                <div className="bg-surface border border-white/10 rounded-xl p-4 min-h-[400px]">
                   <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
                     <div className="flex items-center gap-2.5">
                       <div className="w-7 h-7 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
@@ -1480,7 +1480,7 @@ export function ChatGroupPage() {
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-80 group-hover:opacity-100"
                               />
                               <div className="absolute inset-0 bg-black/30 group-hover:bg-foreground/10 transition-colors flex items-center justify-center">
-                                <div className="w-10 h-10 rounded-full bg-accent text-accent-foreground flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                                <div className="w-10 h-10 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover:scale-110 transition-transform">
                                   <Play size={18} fill="currentColor" className="ml-0.5" />
                                 </div>
                               </div>
@@ -1517,7 +1517,7 @@ export function ChatGroupPage() {
                 <div 
                   onClick={(e) => e.stopPropagation()}
                   className={cn(
-                    "bg-surface border border-white/10 overflow-hidden flex flex-col shadow-2xl relative transition-all duration-300 w-full",
+                    "bg-surface border border-white/10 overflow-hidden flex flex-col relative transition-all duration-300 w-full",
                     isFullChat 
                       ? "max-w-5xl h-[calc(100vh-48px)] rounded-t-xl border-b-0" 
                       : "rounded-xl h-[70vh]"
@@ -1525,7 +1525,7 @@ export function ChatGroupPage() {
                 >
                 {/* Chat Header */}
                 <header 
-                  className="h-14 border-b border-white/10 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10 shadow-lg"
+                  className="h-14 border-b border-white/10 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10"
                   style={{ backgroundColor: currentTopicColor || '#0079d3' }}
                 >
                   <button 
@@ -1623,7 +1623,7 @@ export function ChatGroupPage() {
                                   initial={{ opacity: 0, scale: 0.95, y: -5 }}
                                   animate={{ opacity: 1, scale: 1, y: 0 }}
                                   exit={{ opacity: 0, scale: 0.95, y: -5 }}
-                                  className="absolute right-0 top-11 z-50 w-72 md:w-80 bg-surface border border-white/10 rounded-xl shadow-2xl py-2 text-white overflow-hidden backdrop-blur-md"
+                                  className="absolute right-0 top-11 z-50 w-72 md:w-80 bg-surface border border-white/10 rounded-xl py-2 text-white overflow-hidden backdrop-blur-md"
                                 >
                                   <div className="px-3.5 py-2.5 border-b border-white/10 bg-white/[0.03]">
                                     <div className="flex items-center gap-1.5 text-sm font-semibold text-accent mb-2 truncate">
@@ -1850,7 +1850,7 @@ export function ChatGroupPage() {
                             <div 
                               onClick={() => setActiveMessageMenuId(isMenuOpen ? null : msg.id)}
                               className={cn(
-                                "p-3 rounded-2xl text-sm relative shadow-sm break-words border cursor-pointer transition-all max-w-full",
+                                "p-3 rounded-2xl text-sm relative break-words border cursor-pointer transition-all max-w-full",
                                 msg.isMe 
                                   ? "bg-accent text-accent-foreground border-accent/20 rounded-tr-none font-medium hover:brightness-105" 
                                   : "bg-surface text-foreground border-white/5 rounded-tl-none hover:border-white/20"
@@ -1942,7 +1942,7 @@ export function ChatGroupPage() {
                               <div 
                                 onClick={(e) => e.stopPropagation()}
                                 className={cn(
-                                  "absolute z-50 bottom-full mb-1 bg-surface border border-white/15 rounded-xl shadow-2xl p-2 w-52 flex flex-col gap-1 text-xs text-foreground animate-in fade-in zoom-in-95 duration-150",
+                                  "absolute z-50 bottom-full mb-1 bg-surface border border-white/15 rounded-xl p-2 w-52 flex flex-col gap-1 text-xs text-foreground animate-in fade-in zoom-in-95 duration-150",
                                   msg.isMe ? "right-0" : "left-0"
                                 )}
                               >
@@ -2027,7 +2027,7 @@ export function ChatGroupPage() {
 
                 {/* Input Area (Integrated) */}
                 <div 
-                  className="p-3 border-t border-white/10 shadow-[0_-4px_10px_rgba(0,0,0,0.3)]"
+                  className="p-3 border-t border-white/10"
                   style={{ backgroundColor: currentTopicColor || '#0079d3' }}
                 >
                   {/* Replying-To preview banner */}
@@ -2205,7 +2205,7 @@ export function ChatGroupPage() {
           {/* Right Column: Community Sidebar */}
           <aside className="lg:col-span-4 space-y-4 sticky top-4">
             {/* About Community Card */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-sm">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="h-8" style={{ backgroundColor: groupColor || '#0079d3' }} />
               <div className="p-3">
                 <div className="flex items-center gap-3 mb-3">
@@ -2244,7 +2244,7 @@ export function ChatGroupPage() {
                 <div className="space-y-2">
                   <button
                     onClick={() => setShowTopicSelector(true)}
-                    className="w-full py-2 text-foreground rounded-sm font-semibold text-xs transition-all shadow-sm active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
+                    className="w-full py-2 text-foreground rounded-sm font-semibold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
                     style={{ backgroundColor: groupColor || '#0079d3' }}
                   >
                     {t('startDiscussion')}
@@ -2263,7 +2263,7 @@ export function ChatGroupPage() {
         {/* Join Overlay (Moved bottom center for a cleaner look when not member) */}
         {isMember === false && (
           <div 
-            className="fixed bottom-0 left-0 right-0 z-50 py-3 px-6 shadow-2xl flex items-center justify-between animate-in slide-in-from-bottom duration-500"
+            className="fixed bottom-0 left-0 right-0 z-50 py-3 px-6 flex items-center justify-between animate-in slide-in-from-bottom duration-500"
             style={{ backgroundColor: groupColor || '#0079d3' }}
           >
             <div className="flex items-center gap-4">
@@ -2284,7 +2284,7 @@ export function ChatGroupPage() {
               </button>
               <button 
                 onClick={handleJoinGroup}
-                className="px-8 py-2 bg-milk text-slate-900 rounded-full font-semibold text-sm hover:bg-milk/90 transition-all shadow-xl active:scale-95 border border-white/5"
+                className="px-8 py-2 bg-milk text-slate-900 rounded-full font-semibold text-sm hover:bg-milk/90 transition-all active:scale-95 border border-white/5"
               >
                 {t('joinCommunity')}
               </button>
@@ -2442,12 +2442,12 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-4xl bg-surface rounded-2xl overflow-hidden shadow-2xl relative"
+              className="w-full max-w-4xl bg-surface rounded-2xl overflow-hidden relative"
               onClick={(e) => e.stopPropagation()}
             >
               <button 
                 onClick={() => setSelectedVideo(null)}
-                className="absolute top-4 right-4 z-50 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all shadow-lg"
+                className="absolute top-4 right-4 z-50 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
               >
                 <X size={24} />
               </button>
@@ -2464,7 +2464,7 @@ export function ChatGroupPage() {
               <div className="p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/5 flex-shrink-0 border border-white/10 shadow-inner">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/5 flex-shrink-0 border border-white/10">
                       {selectedVideo.business?.logo_url || selectedVideo.author?.avatar_url ? (
                         <img 
                           src={selectedVideo.business?.logo_url || selectedVideo.author?.avatar_url} 
@@ -2528,7 +2528,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-lg bg-surface border border-white/10 rounded-2xl p-6 flex flex-col max-h-[85vh] shadow-2xl relative"
+              className="w-full max-w-lg bg-surface border border-white/10 rounded-2xl p-6 flex flex-col max-h-[85vh] relative"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
@@ -2594,7 +2594,7 @@ export function ChatGroupPage() {
               <div className="pt-4 border-t border-white/10 mt-6 flex justify-end">
                 <button 
                   onClick={() => setShowRulesModal(false)}
-                  className="px-6 py-2.5 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold text-xs rounded-xl transition-all active:scale-95 shadow-md"
+                  className="px-6 py-2.5 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold text-xs rounded-xl transition-all active:scale-95"
                 >
                   {t('understood')}
                 </button>
@@ -2628,7 +2628,7 @@ export function ChatGroupPage() {
               <img
                 src={modalImage}
                 alt={t('fullSizeImage')}
-                className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl border border-white/10"
+                className="max-w-full max-h-[85vh] object-contain rounded-xl border border-white/10"
               />
             </motion.div>
           </div>
@@ -2646,7 +2646,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-red-500/30 w-full max-w-md rounded-2xl p-6 shadow-2xl relative text-foreground"
+              className="bg-surface border border-red-500/30 w-full max-w-md rounded-2xl p-6 relative text-foreground"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -2696,7 +2696,7 @@ export function ChatGroupPage() {
                   type="button"
                   disabled={!['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'].includes(deleteConfirmInput.trim().toUpperCase()) || isDeletingChat}
                   onClick={handleDeleteChat}
-                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all shadow-lg shadow-red-600/20 active:scale-95"
+                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
                 >
                   {isDeletingChat ? (
                     <>
@@ -2730,7 +2730,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-red-500/30 w-full max-w-md rounded-2xl p-6 shadow-2xl relative text-foreground"
+              className="bg-surface border border-red-500/30 w-full max-w-md rounded-2xl p-6 relative text-foreground"
               onClick={(e) => e.stopPropagation()}
             >
               <button
@@ -2786,7 +2786,7 @@ export function ChatGroupPage() {
                   type="button"
                   disabled={!['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'].includes(deleteTopicConfirmInput.trim().toUpperCase()) || isDeletingTopic}
                   onClick={handleConfirmDeleteTopic}
-                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all shadow-lg shadow-red-600/20 active:scale-95"
+                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
                 >
                   {isDeletingTopic ? (
                     <>
@@ -2817,7 +2817,7 @@ export function ChatGroupPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-surface border border-white/10 w-full max-w-lg rounded-2xl p-6 shadow-2xl relative text-foreground flex flex-col max-h-[80vh]"
+              className="bg-surface border border-white/10 w-full max-w-lg rounded-2xl p-6 relative text-foreground flex flex-col max-h-[80vh]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">

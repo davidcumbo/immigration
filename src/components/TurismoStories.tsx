@@ -391,7 +391,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
           {posts.map((post: any) => (
             <div 
               key={post.id} 
-              className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-surface border border-border hover:border-accent/30 rounded-sm transition-all shadow-md"
+              className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-surface border border-border hover:border-accent/30 rounded-sm transition-all"
               onClick={() => handlePostSelect(post)}
             >
               <img 
@@ -430,7 +430,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-0 md:p-4"
           >
-            <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-background md:rounded-sm shadow-2xl border border-border">
+            <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-background md:rounded-sm border border-border">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
@@ -495,7 +495,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                           }}
                           className="absolute inset-0 m-auto flex items-center justify-center pointer-events-none z-30"
                         >
-                          <span className="text-6xl filter drop-shadow-[0_0_15px_rgba(239,68,68,0.8)]">❤️</span>
+                          <span className="text-6xl filter-[0_0_15px_rgba(239,68,68,0.8)]">❤️</span>
                         </motion.div>
                       ))}
                     </AnimatePresence>
@@ -527,7 +527,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                             }, 1500);
                             reactionMutation.mutate(post.id);
                           }}
-                          className="w-11 h-11 bg-surface/95 border border-border/80 hover:bg-surface-2 rounded-sm flex items-center justify-center transition-all active:scale-95 group shadow-lg"
+                          className="w-11 h-11 bg-surface/95 border border-border/80 hover:bg-surface-2 rounded-sm flex items-center justify-center transition-all active:scale-95 group"
                         >
                           <span className="text-lg group-hover:scale-110 transition-transform">❤️</span>
                         </button>
@@ -535,7 +535,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                         {currentUserId === post.user_id && (
                           <button 
                             onClick={(e) => handleDelete(post.id, e)}
-                            className="w-11 h-11 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm flex items-center justify-center transition-all active:scale-95 shadow-lg"
+                            className="w-11 h-11 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm flex items-center justify-center transition-all active:scale-95"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -544,7 +544,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
                       {/* Header Info (Per Slide) */}
                       <div className="absolute top-6 left-6 pointer-events-auto">
-                        <div className="flex items-center gap-3 bg-surface/95 border border-border px-4 py-2 rounded-sm shadow-xl">
+                        <div className="flex items-center gap-3 bg-surface/95 border border-border px-4 py-2 rounded-sm">
                           <div className="w-8 h-8 rounded-sm overflow-hidden border border-border">
                             <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
                           </div>
@@ -615,7 +615,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-surface border border-border w-full max-w-md rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
+              className="bg-surface border border-border w-full max-w-md rounded-sm overflow-hidden flex flex-col text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <button 
@@ -641,7 +641,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-foreground">
                 {newMedia ? (
                   <div className="space-y-4">
-                    <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative shadow-2xl border border-border">
+                    <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border">
                       <img src={newMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                       <button 
                         onClick={() => setNewMedia(null)}
@@ -670,7 +670,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                       <h4 className="text-sm font-semibold text-foreground mb-2">{t('shareYourMoment')}</h4>
                       <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
                     </div>
-                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold shadow-lg shadow-md active:scale-95">
+                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
                       <Plus size={12} />
                       <span>{t('selectPhoto')}</span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
@@ -696,7 +696,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-surface border border-border rounded-sm p-6 max-w-xs w-full text-left shadow-2xl"
+              className="bg-surface border border-border rounded-sm p-6 max-w-xs w-full text-left"
             >
               <div className={cn(
                 "w-12 h-12 rounded-sm mb-4 flex items-center justify-center border",

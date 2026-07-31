@@ -205,7 +205,7 @@ export function AccommodationsPage() {
           {session && (
             <button 
               onClick={() => setShowCreateModal(true)}
-              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg"
+              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
               <Plus size={18} />
               {t('postRoom')}
@@ -214,7 +214,7 @@ export function AccommodationsPage() {
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md mb-12">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
@@ -278,7 +278,7 @@ export function AccommodationsPage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all duration-300 flex flex-col shadow-sm"
+                className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all duration-300 flex flex-col"
               >
                 {/* Image Container */}
                 <div className="relative h-64 overflow-hidden">
@@ -357,7 +357,7 @@ export function AccommodationsPage() {
 
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-sm bg-surface border border-border overflow-hidden shadow-inner">
+                      <div className="w-8 h-8 rounded-sm bg-surface border border-border overflow-hidden">
                         <Avatar src={acc.profiles?.avatar_url} className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
@@ -461,7 +461,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-5xl bg-surface border border-border rounded-sm overflow-hidden max-h-[90vh] flex flex-col md:flex-row shadow-2xl"
+        className="relative w-full max-w-5xl bg-surface border border-border rounded-sm overflow-hidden max-h-[90vh] flex flex-col md:flex-row"
       >
         <button 
           onClick={onClose}
@@ -768,7 +768,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         initial={{ opacity: 0, scale: 0.98, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.98, y: 10 }}
-        className="relative w-full max-w-3xl bg-surface-2 border border-white/10 rounded-md overflow-hidden max-h-[90vh] flex flex-col shadow-2xl"
+        className="relative w-full max-w-3xl bg-surface-2 border border-white/10 rounded-md overflow-hidden max-h-[90vh] flex flex-col"
       >
         <div className="p-5 border-b border-white/10 flex items-center justify-between bg-surface-2">
           <div className="flex items-center gap-3">
@@ -1017,7 +1017,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   )}
                 >
                   <div className={cn(
-                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all shadow-sm",
+                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all",
                     formData.expenses_included ? "right-0.5" : "left-0.5"
                   )} />
                 </button>
@@ -1037,7 +1037,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   )}
                 >
                   <div className={cn(
-                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all shadow-sm",
+                    "absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all",
                     formData.rental_contract ? "right-0.5" : "left-0.5"
                   )} />
                 </button>

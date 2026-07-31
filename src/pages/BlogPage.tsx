@@ -347,7 +347,7 @@ function NewsTicker() {
   }, []);
 
   return (
-    <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs shadow-xl">
+    <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs">
       <span className="flex items-center gap-1.5 font-semibold text-xs bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
         <Rss size={12} className="animate-pulse text-foreground" /> {t('breakingNews24h')}
       </span>
@@ -565,12 +565,12 @@ export function BlogPage() {
         </div>
 
         {/* Article Body */}
-        <div id="blog-reader-body" className="prose dark:prose-invert max-w-none text-slate-300 border border-border bg-surface rounded-sm p-6 md:p-10 shadow-xl shadow-black/40">
+        <div id="blog-reader-body" className="prose dark:prose-invert max-w-none text-slate-300 border border-border bg-surface rounded-sm p-6 md:p-10">
           {renderFormattedContent(activeReadingPost.content)}
         </div>
 
         {/* Call To Action Box */}
-        <div id="blog-reader-cta" className="mt-10 bg-surface border border-border rounded-sm p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
+        <div id="blog-reader-cta" className="mt-10 bg-surface border border-border rounded-sm p-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1.5 text-center md:text-left">
             <h4 className="text-sm font-semibold text-foreground flex items-center justify-center md:justify-start gap-2">
               <Sparkles size={16} className="text-accent" />
@@ -610,14 +610,14 @@ export function BlogPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl shadow-sm mb-12">
+      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">
         <div className="relative group">
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
           <input 
             id="blog-search-input"
             type="text"
             placeholder={t('searchGuidesVisasCountries')}
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-sm font-semibold"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -669,7 +669,7 @@ export function BlogPage() {
                 className={cn(
                   "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
                   selectedCategory === cat 
-                    ? "bg-accent text-accent-foreground border-accent shadow-lg shadow-accent/20" 
+                    ? "bg-accent text-accent-foreground border-accent" 
                     : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
                 )}
               >
@@ -680,7 +680,7 @@ export function BlogPage() {
 
           {/* Featured / Empty Banner */}
           {filteredPosts.length === 0 ? (
-            <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl">
+            <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
               <h3 className="text-lg font-bold text-foreground">{t('noArticleFound')}</h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noArticlesMatchFilters')}</p>
@@ -689,7 +689,7 @@ export function BlogPage() {
             <div className="space-y-10">
               {/* Main Featured Post Card */}
               {featuredPost && selectedCategory === 'Todos' && !searchQuery && (
-                <div id="blog-featured-card" className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col lg:flex-row group shadow-2xl transition-all hover:border-muted-foreground">
+                <div id="blog-featured-card" className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-muted-foreground">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img 
                       src={featuredPost.cover_image} 
@@ -737,7 +737,7 @@ export function BlogPage() {
                 {(selectedCategory === 'Todos' && !searchQuery ? remainingPosts : filteredPosts).map((post) => (
                   <div 
                     key={post.id}
-                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-muted-foreground transition-all group shadow-xl"
+                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-muted-foreground transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
@@ -794,7 +794,7 @@ export function BlogPage() {
                 className={cn(
                   "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
                   newsCategory === cat 
-                    ? "bg-accent text-accent-foreground border-red-600 shadow-lg shadow-red-600/20" 
+                    ? "bg-accent text-accent-foreground border-red-600" 
                     : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
                 )}
               >
@@ -808,7 +808,7 @@ export function BlogPage() {
 
           {/* News Grid / Content list */}
           {filteredNews.length === 0 ? (
-            <div id="news-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm shadow-xl">
+            <div id="news-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
               <FileText size={48} className="mx-auto text-muted-foreground mb-4" />
               <h3 className="text-lg font-bold text-foreground">{t('noNewsFound')}</h3>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">{t('noNewsMatchSearch')}</p>
@@ -817,14 +817,14 @@ export function BlogPage() {
             <div className="space-y-10">
               {/* Highlight News Card */}
               {featuredNews && newsCategory === 'Todos' && !searchQuery && (
-                <div id="news-featured-card" className="bg-surface border-2 border-accent/20 rounded-sm overflow-hidden flex flex-col lg:flex-row group shadow-2xl transition-all hover:border-accent/40">
+                <div id="news-featured-card" className="bg-surface border-2 border-accent/20 rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-accent/40">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img 
                       src={featuredNews.cover_image} 
                       alt={featuredNews.title} 
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                     />
-                    <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20 shadow-md">
+                    <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
                       {t('featuredBreaking')}
                     </span>
@@ -876,7 +876,7 @@ export function BlogPage() {
                 {(newsCategory === 'Todos' && !searchQuery ? remainingNews : filteredNews).map((post) => (
                   <div 
                     key={post.id}
-                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-accent/20 transition-all group shadow-xl"
+                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-accent/20 transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
@@ -886,7 +886,7 @@ export function BlogPage() {
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                         />
                         <span className={cn(
-                          "absolute top-3 left-3 px-2 py-0.5 text-xs font-semibold rounded-sm border shadow-md",
+                          "absolute top-3 left-3 px-2 py-0.5 text-xs font-semibold rounded-sm border",
                           post.urgency === 'alta' 
                             ? "bg-accent text-accent-foreground border-red-600"
                             : post.urgency === 'media'

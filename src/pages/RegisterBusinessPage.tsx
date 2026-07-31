@@ -262,7 +262,7 @@ export function RegisterBusinessPage() {
                   step > 1 
                     ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 1 
-                      ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
+                      ? 'bg-black border-accent text-white' 
                       : 'bg-black border-border text-muted-foreground'
                 }`}
               >
@@ -283,7 +283,7 @@ export function RegisterBusinessPage() {
                   step > 2 
                     ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 2 
-                      ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
+                      ? 'bg-black border-accent text-white' 
                       : 'bg-black border-border text-muted-foreground'
                 }`}
               >
@@ -304,7 +304,7 @@ export function RegisterBusinessPage() {
                   step > 3 
                     ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
                     : step === 3 
-                      ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
+                      ? 'bg-black border-accent text-white' 
                       : 'bg-black border-border text-muted-foreground'
                 }`}
               >
@@ -319,7 +319,7 @@ export function RegisterBusinessPage() {
             <div className="relative z-10 flex flex-col items-center">
               <div className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
                 step === 4 
-                  ? 'bg-black border-accent text-white shadow-[0_0_15px_rgba(217,58,0,0.3)]' 
+                  ? 'bg-black border-accent text-white' 
                   : 'bg-black border-border text-muted-foreground'
               }`}>
                 4
@@ -332,7 +332,7 @@ export function RegisterBusinessPage() {
         </div>
 
         {/* Card Form */}
-        <div className="bg-surface border border-border rounded-sm overflow-hidden shadow-2xl">
+        <div className="bg-surface border border-border rounded-sm overflow-hidden">
           <div className="p-8">
             <AnimatePresence mode="wait">
               {step === 1 && (
@@ -354,7 +354,7 @@ export function RegisterBusinessPage() {
                         type="text" 
                         value={formData.business_name}
                         onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
-                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600"
                         placeholder={t('consultancyNamePlaceholder')}
                       />
                     </div>
@@ -439,7 +439,7 @@ export function RegisterBusinessPage() {
                       <textarea 
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all min-h-[140px] font-medium placeholder-slate-600 shadow-inner"
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all min-h-[140px] font-medium placeholder-slate-600"
                         placeholder={t('aboutBusinessPlaceholder')}
                       />
                     </div>
@@ -448,7 +448,7 @@ export function RegisterBusinessPage() {
                   <button 
                     onClick={nextStep}
                     disabled={!formData.business_name || formData.categories.length === 0 || !formData.bio}
-                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
+                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -504,7 +504,7 @@ export function RegisterBusinessPage() {
                         type="text" 
                         value={formData.address}
                         onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600"
                         placeholder={t('streetAddressPlaceholder')}
                       />
                     </div>
@@ -516,7 +516,7 @@ export function RegisterBusinessPage() {
                           type="email" 
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600"
                           placeholder={t('businessEmailPlaceholder')}
                         />
                       </div>
@@ -526,7 +526,7 @@ export function RegisterBusinessPage() {
                           type="tel" 
                           value={formData.phone}
                           onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600 shadow-inner"
+                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600"
                           placeholder="+351 912 345 678"
                         />
                       </div>
@@ -543,7 +543,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={!formData.continent_id || !formData.country_id}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] shadow-lg shadow-accent/10 text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -568,7 +568,7 @@ export function RegisterBusinessPage() {
                       <div className="space-y-4">
                         <label className="text-sm font-bold text-muted-foreground block">{t('logo')}</label>
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
-                          <div className="w-28 h-28 rounded-full bg-background border-2 border-border overflow-hidden flex items-center justify-center shadow-inner">
+                          <div className="w-28 h-28 rounded-full bg-background border-2 border-border overflow-hidden flex items-center justify-center">
                             {formData.logo_url ? (
                               <img src={formData.logo_url} alt={t('logoAlt')} className="w-full h-full object-cover" />
                             ) : (
@@ -585,7 +585,7 @@ export function RegisterBusinessPage() {
                       <div className="space-y-4">
                         <label className="text-sm font-bold text-muted-foreground block">{t('coverImage')}</label>
                         <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
-                          <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center shadow-inner">
+                          <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                             {formData.cover_url ? (
                               <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
                             ) : (
@@ -618,7 +618,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -744,7 +744,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/15 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
                     >
                       {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                       {t('completeRegistration')}

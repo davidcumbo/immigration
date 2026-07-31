@@ -354,7 +354,7 @@ export function TurismoJourneyEditor({
           <button
             onClick={handleSubmitJourney}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5 shadow-lg shadow-md"
+            className="px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5"
           >
             {isSaving ? (
               <Loader2 size={12} className="animate-spin text-foreground" />
@@ -368,7 +368,7 @@ export function TurismoJourneyEditor({
 
       <div className="space-y-6">
         {/* SECTION 1: Detalhes da Experiência */}
-        <div className="bg-background border border-surface rounded-sm p-5 space-y-4 shadow-xl">
+        <div className="bg-background border border-surface rounded-sm p-5 space-y-4">
           <h3 className="text-xs font-semibold text-accent pb-2 border-b border-surface">
             {t('step1ExperienceDetails')}
           </h3>
@@ -470,7 +470,7 @@ export function TurismoJourneyEditor({
                     onClick={() => setStatus('draft')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
                       status === 'draft'
-                        ? 'bg-surface border-accent/30 text-foreground shadow-md'
+                        ? 'bg-surface border-accent/30 text-foreground'
                         : 'bg-transparent border-surface-2 text-muted-foreground'
                     }`}
                   >
@@ -481,7 +481,7 @@ export function TurismoJourneyEditor({
                     onClick={() => setStatus('published')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
                       status === 'published'
-                        ? 'bg-accent border-accent/20 text-accent-foreground shadow-md'
+                        ? 'bg-accent border-accent/20 text-accent-foreground'
                         : 'bg-transparent border-surface-2 text-muted-foreground'
                     }`}
                   >
@@ -498,7 +498,7 @@ export function TurismoJourneyEditor({
           {/* Stages builder */}
           <div className="space-y-6">
             {/* Steps List Card */}
-            <div className="bg-background border border-surface rounded-sm p-5 space-y-4 shadow-xl">
+            <div className="bg-background border border-surface rounded-sm p-5 space-y-4">
               <div className="flex justify-between items-center pb-2 border-b border-surface">
                 <div>
                   <h3 className="text-xs font-semibold text-accent">
@@ -773,7 +773,7 @@ export function TurismoJourneyEditor({
       {/* STEP DETAILS MODAL */}
       {isStepModalOpen && (
         <div className="fixed inset-0 z-[110] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-background border border-border w-full max-w-lg rounded-sm shadow-2xl overflow-hidden flex flex-col text-left">
+          <div className="bg-background border border-border w-full max-w-lg rounded-sm overflow-hidden flex flex-col text-left">
             <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
               <h4 className="text-sm font-semibold text-foreground">
                 {editingStep ? 'Editar Detalhes da Etapa' : 'Nova Etapa da Jornada'}
@@ -961,7 +961,7 @@ export function TurismoJourneyEditor({
                           <div
                             key={uidx}
                             onClick={() => setStepMedia(url)}
-                            className="aspect-square bg-surface-2 rounded-sm overflow-hidden border border-surface-2 hover:border-accent transition-all cursor-pointer shadow-md"
+                            className="aspect-square bg-surface-2 rounded-sm overflow-hidden border border-surface-2 hover:border-accent transition-all cursor-pointer"
                           >
                             <img src={url} alt="" className="w-full h-full object-cover" />
                           </div>

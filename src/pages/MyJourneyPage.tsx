@@ -2464,7 +2464,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 py-8 border-b border-border">
           <div className="flex items-center gap-6">
             <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <div className="w-12 h-12 rounded-sm bg-accent flex items-center justify-center text-lg font-semibold text-accent-foreground shadow-inner">
+              <div className="w-12 h-12 rounded-sm bg-accent flex items-center justify-center text-lg font-semibold text-accent-foreground">
                 {user?.user_metadata.full_name?.[0] || 'U'}
               </div>
             </div>
@@ -2488,7 +2488,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
             <button 
               onClick={handleAnalyzeSituation}
               disabled={isAnalyzingSituation}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 shadow-lg shadow-md active:scale-95 whitespace-nowrap"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 active:scale-95 whitespace-nowrap"
             >
               {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
               {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
@@ -2565,7 +2565,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
             >
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
-                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                <section className="bg-surface border border-border rounded-sm p-8 text-center">
                   <h2 className="text-base font-semibold text-foreground mb-2">{t('processPreparation')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8">
                     {t('howIsYourMomentNow')}
@@ -2579,7 +2579,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     </button>
                     <button
                       onClick={handleChooseHasPlans}
-                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       <Check size={14} /> {t('alreadyHavePlans')}
                     </button>
@@ -2589,7 +2589,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
               {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
-                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                <section className="bg-surface border border-border rounded-sm p-8 text-center">
                   <PanfiloAvatar className="w-16 h-16 border border-accent/20 mx-auto mb-6" />
                   <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
@@ -2598,7 +2598,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={handleStartDiscoveryChat}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       <MessageSquare size={14} /> {t('startConversation')}
                     </button>
@@ -2614,7 +2614,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
               {/* Conversation already started but collapsed: a compact card to reopen it. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && !isDiscoveryChatOpen && (
-                <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
+                <section className="bg-surface border border-border rounded-sm p-8 text-center">
                   <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
                     <MessageSquare size={32} className="text-accent" />
                   </div>
@@ -2625,7 +2625,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={() => setIsDiscoveryChatOpen(true)}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       <MessageSquare size={14} /> {t('continueConversation')}
                     </button>
@@ -2645,8 +2645,8 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
-                    ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1 shadow-2xl"
-                    : "bg-surface border border-border rounded-sm p-1 shadow-2xl"
+                    ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1"
+                    : "bg-surface border border-border rounded-sm p-1"
                   }
                 >
                   {/* On phones the action buttons wrap under the title instead of squeezing it. */}
@@ -2763,7 +2763,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                                             ? handleSubmitDiscoveryField(activeField, 'true')
                                             : setFieldGatesPassed(prev => ({ ...prev, [activeField]: true }))
                                         )}
-                                        className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                                        className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                                       >
                                         {t('yes')}
                                       </button>
@@ -2818,7 +2818,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                                       <button
                                         onClick={() => handleSubmitDiscoveryField(activeField)}
                                         disabled={!draft}
-                                        className="px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-35 shrink-0"
+                                        className="px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35 shrink-0"
                                       >
                                         OK
                                       </button>
@@ -2855,7 +2855,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                                               className={cn(
                                                 "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
                                                 draft === 'true'
-                                                  ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                                                  ? "bg-accent text-accent-foreground border-accent"
                                                   : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
                                               )}
                                             >
@@ -2866,7 +2866,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                                               className={cn(
                                                 "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
                                                 draft === 'false'
-                                                  ? "bg-accent text-accent-foreground border-accent shadow-sm"
+                                                  ? "bg-accent text-accent-foreground border-accent"
                                                   : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
                                               )}
                                             >
@@ -2907,7 +2907,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                                   <button
                                     onClick={() => handleSubmitDiscoveryFields(activeFields)}
                                     disabled={!anyFilled}
-                                    className="w-full px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-35"
+                                    className="w-full px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35"
                                   >
                                     OK
                                   </button>
@@ -2920,7 +2920,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                               <div className="mt-3 pt-3 border-t border-border/60 flex gap-2">
                                 <button
                                   onClick={() => handleAnswerYesNoCheck('yes')}
-                                  className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                                  className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                                 >
                                   {t('yes')}
                                 </button>
@@ -2958,7 +2958,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                           <span className="font-semibold">{t('discoveryReplyFailed')}</span>
                           <button
                             onClick={handleRetryDiscoveryReply}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 shrink-0"
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 shrink-0"
                           >
                             <RotateCcw size={11} /> {t('retry')}
                           </button>
@@ -3010,7 +3010,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               {/* Left Column: Profile & Countdown */}
               <div className="lg:col-span-1 flex flex-col">
                 {/* Profile Card - Elegant Dark Style */}
-                <section className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/30 h-full flex-1">
+                <section className="bg-surface border border-border rounded-sm p-6 h-full flex-1">
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
                       <User size={13} className="text-accent" /> {t('profile')}
@@ -3027,7 +3027,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   </div>
 
                   {/* Profile Completion Bar */}
-                  <div className="space-y-3 bg-background p-4 rounded-sm border border-border shadow-inner">
+                  <div className="space-y-3 bg-background p-4 rounded-sm border border-border">
                     <div className="flex justify-between items-end">
                       <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
                       <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
@@ -3058,7 +3058,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                       <motion.div 
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4 shadow-sm"
+                        className="bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4"
                       >
                         <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
                           <AlertCircle className="text-accent" size={20} />
@@ -3073,7 +3073,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                       <motion.div 
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="bg-orange-500/5 border border-orange-500/10 rounded-sm p-5 flex items-start gap-4 shadow-sm"
+                        className="bg-orange-500/5 border border-orange-500/10 rounded-sm p-5 flex items-start gap-4"
                       >
                         <div className="w-10 h-10 rounded-sm bg-orange-500/10 flex items-center justify-center shrink-0 border border-orange-500/20">
                           <DollarSign className="text-orange-500" size={20} />
@@ -3092,7 +3092,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 deliberately explicit about what is about to be lost. */}
             {isResetConfirmOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-surface border border-border rounded-sm w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
+                <div className="bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden flex flex-col">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <h4 className="text-base font-semibold text-foreground">{t('restartProcess')}</h4>
                     <button
@@ -3123,7 +3123,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     <button
                       onClick={handleResetJourney}
                       disabled={isResetting}
-                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50"
+                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
                     >
                       {isResetting ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
                       {t('confirmRestart')}
@@ -3136,7 +3136,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
             {/* Unified Profile + Goal Wizard Modal */}
             {isProfileWizardOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-surface border border-border rounded-sm w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+                <div className="bg-surface border border-border rounded-sm w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
                   <div className="p-4 border-b border-border flex items-center justify-between">
                     <div>
                       <h4 className="text-base font-semibold text-foreground">{t('profile')}</h4>
@@ -3548,14 +3548,14 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     {wizardStep < PROFILE_WIZARD_STEPS.length - 1 ? (
                       <button
                         onClick={() => setWizardStep((s) => Math.min(PROFILE_WIZARD_STEPS.length - 1, s + 1))}
-                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                       >
                         {t('next')}
                       </button>
                     ) : (
                       <button
                         onClick={handleFinishProfileWizard}
-                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                       >
                         {t('finish')}
                       </button>
@@ -3566,11 +3566,11 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
             )}
 
             {/* Full Width AI Analysis Card - Facebook Dark Mode Polish */}
-            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden shadow-xl shadow-black/30 group">
+            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden group">
               <div className="absolute top-4 right-4 z-20">
                 <button 
                   onClick={handleCopyAnalysis}
-                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-xs font-semibold transition-all text-foreground shadow-md intense-glow"
+                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-xs font-semibold transition-all text-foreground intense-glow"
                 >
                   {copied ? <Check size={12} className="text-accent" /> : <Copy size={12} />}
                   {copied ? 'Copiado' : 'Copiar Análise'}
@@ -3587,7 +3587,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 </div>
 
                 <div className="prose dark:prose-invert max-w-none">
-                  <div className="text-xs leading-relaxed text-muted-foreground font-medium whitespace-pre-wrap markdown-body bg-background p-8 rounded-sm border border-border shadow-inner mb-8">
+                  <div className="text-xs leading-relaxed text-muted-foreground font-medium whitespace-pre-wrap markdown-body bg-background p-8 rounded-sm border border-border mb-8">
                     <Markdown>
                       {situationAnalysis}
                     </Markdown>
@@ -3647,7 +3647,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               </div>
 
               {isDocGeneratorActive ? (
-                <section className="bg-surface border border-border rounded-sm p-8 space-y-8 shadow-xl shadow-black/30">
+                <section className="bg-surface border border-border rounded-sm p-8 space-y-8">
                   <div className="flex items-center gap-4 mb-2">
                     <div className="w-12 h-12 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20">
                       <FilePlus className="text-accent" size={22} />
@@ -3708,7 +3708,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     <button 
                       onClick={handleGenerateDocument}
                       disabled={isGenerating || !genDocName}
-                      className="px-10 py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 shadow-lg shadow-md transform active:scale-95"
+                      className="px-10 py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 transform active:scale-95"
                     >
                       {isGenerating ? (
                         <>
@@ -3758,7 +3758,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               ) : (
                 <>
                   {documents.length === 0 && (
-                <div className="bg-surface border border-border rounded-sm p-8 text-center shadow-xl shadow-black/20">
+                <div className="bg-surface border border-border rounded-sm p-8 text-center">
                   <Sparkles className="mx-auto text-accent mb-4" size={24} />
                   <h3 className="text-xs font-semibold text-foreground mb-2">{t('letPanfiloListDocs')}</h3>
                   <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
@@ -3862,7 +3862,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l1.map((doc) => (
-                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all duration-300 gap-6 shadow-xl shadow-black/20">
+                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all duration-300 gap-6">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
@@ -4020,7 +4020,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
-                    className="mt-12 p-8 bg-surface border border-border rounded-sm text-center relative overflow-hidden group shadow-xl shadow-black/30"
+                    className="mt-12 p-8 bg-surface border border-border rounded-sm text-center relative overflow-hidden group"
                   >
                     <div className="relative z-10">
                       <div className="w-16 h-16 bg-background border border-border rounded-sm flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
@@ -4093,7 +4093,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
                   <div className="grid grid-cols-1 gap-4">
                     {docMetrics.l2.map((doc) => (
-                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all gap-6 shadow-xl shadow-black/20">
+                      <div key={doc.id} className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col p-6 group hover:border-accent/40 transition-all gap-6">
                         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
@@ -4348,7 +4348,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
@@ -4374,7 +4374,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
                 >
                   {t('understood') || 'Entendido'}
                 </button>
@@ -4390,7 +4390,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="text-xs font-semibold text-foreground">{t('addDocument')}</h3>
@@ -4453,7 +4453,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>
@@ -4469,7 +4469,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-4xl max-h-[85vh] bg-surface border border-border rounded-sm overflow-hidden flex flex-col shadow-2xl text-left"
+              className="relative w-full max-w-4xl max-h-[85vh] bg-surface border border-border rounded-sm overflow-hidden flex flex-col text-left"
             >
               <div className="flex items-center justify-between p-5 border-b border-border bg-surface shrink-0">
                 <div>
@@ -4489,7 +4489,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   </a>
                   <button 
                     onClick={() => setViewingDocument(null)}
-                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-accent hover:bg-surface-2 rounded-sm transition-all flex items-center justify-center shadow-md"
+                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:text-accent hover:bg-surface-2 rounded-sm transition-all flex items-center justify-center"
                   >
                     <X size={13} />
                   </button>
@@ -4500,7 +4500,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 {viewingDocument.image_url?.toLowerCase().endsWith('.pdf') ? (
                   <iframe 
                     src={viewingDocument.image_url} 
-                    className="w-full h-[55vh] rounded-sm border border-border shadow-2xl"
+                    className="w-full h-[55vh] rounded-sm border border-border"
                     title={viewingDocument.title}
                   />
                 ) : (
@@ -4508,7 +4508,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                     <img 
                       src={viewingDocument.image_url!} 
                       alt={viewingDocument.title} 
-                      className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border shadow-2xl transition-transform duration-500 group-hover:scale-[1.01]"
+                      className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border transition-transform duration-500 group-hover:scale-[1.01]"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
@@ -4516,11 +4516,11 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                         const parent = target.parentElement;
                         if (parent) {
                           const errorMsg = document.createElement('div');
-                          errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm shadow-xl';
+                          errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm';
                           errorMsg.innerHTML = `
                             <p class="text-accent font-semibold text-sm mb-2">{t('sessionExpiredNetworkError')}</p>
                             <p class="text-xs text-muted-foreground mb-4 font-semibold leading-relaxed">{t('couldNotLoadFile')}</p>
-                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold shadow-inner">{t('tryOpenNewTab')}</a>
+                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold">{t('tryOpenNewTab')}</a>
                           `;
                           parent.appendChild(errorMsg);
                         }
@@ -4533,7 +4533,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               {viewingDocument.ai_feedback && (
                 <div className="p-6 bg-surface border-t border-border">
                   <div className="flex items-start gap-4">
-                    <PanfiloAvatar className="w-9 h-9 border border-accent/20 shadow-md shrink-0" />
+                    <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                     <div>
                       <h4 className="text-sm font-semibold text-accent mb-1.5">{t('panfiloAnalysis')}</h4>
                       <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">
@@ -4554,7 +4554,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="text-xs font-semibold flex items-center gap-2.5 text-foreground">
@@ -4568,20 +4568,20 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-1 bg-background">
-                <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm shadow-inner font-sans text-background leading-relaxed text-sm min-h-[350px] select-text">
+                <div className="m-6 p-8 bg-[#fafafa] border border-border rounded-sm font-sans text-background leading-relaxed text-sm min-h-[350px] select-text">
                   {generatedDoc}
                 </div>
               </div>
               <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
                 <button 
                   onClick={handleCopyToClipboard}
-                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-sm transition-colors shadow-md"
+                  className="px-6 py-2.5 bg-surface border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground rounded-sm font-semibold text-sm transition-colors"
                 >
                   {t('copyTextBtn')}
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all"
                 >
                   {t('downloadAsPdf')}
                 </button>
@@ -4597,7 +4597,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden shadow-2xl text-left"
+              className="relative bg-surface border border-border rounded-sm w-full max-w-md overflow-hidden text-left"
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <h3 className="text-xs font-semibold text-foreground">
@@ -4669,7 +4669,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35 shadow-lg shadow-md"
+                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>

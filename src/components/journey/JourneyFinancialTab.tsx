@@ -42,7 +42,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
     >
       {/* Financial Summary - Clean Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/20 group hover:border-accent/40 transition-all">
+        <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/40 transition-all">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-9 h-9 rounded-sm bg-accent/10 flex items-center justify-center text-accent border border-accent/20 group-hover:bg-accent group-hover:text-foreground transition-all">
                <Wallet size={16} />
@@ -56,7 +56,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
             })}
           </p>
         </div>
-        <div className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/20 group hover:border-accent/40 transition-all">
+        <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/40 transition-all">
            <div className="flex items-center gap-3 mb-4">
             <div className="w-9 h-9 rounded-sm bg-accent/10 flex items-center justify-center text-accent border border-accent/20 group-hover:bg-accent group-hover:text-foreground transition-all">
                <ArrowDownRight size={16} />
@@ -65,7 +65,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
           </div>
           <p className="text-2xl font-semibold tracking-tight text-muted-foreground">{totalSpent.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
         </div>
-        <div className="bg-surface border border-border rounded-sm p-6 shadow-xl shadow-black/20 group hover:border-accent/40 transition-all">
+        <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/40 transition-all">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-9 h-9 rounded-sm bg-accent/10 flex items-center justify-center text-accent border border-accent/20 group-hover:bg-accent group-hover:text-foreground transition-all">
                <DollarSign size={16} />
@@ -80,7 +80,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
       </div>
 
       {/* Transactions List - Elegant Dark Style */}
-      <section className="bg-surface border border-border rounded-sm overflow-hidden shadow-xl shadow-black/30">
+      <section className="bg-surface border border-border rounded-sm overflow-hidden">
         <div className="p-6 border-b border-border flex items-center justify-between bg-background/30">
           <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
             <Activity size={16} className="text-accent" /> {t('financialTransactions')}
@@ -91,13 +91,13 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
           <div className="flex gap-3">
             <button 
               onClick={handleAddIncome}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all shadow-lg shadow-md transform active:scale-95"
+              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
             >
               <Plus size={12} /> {t('addIncome')}
             </button>
             <button 
               onClick={handleAddExpense}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all shadow-lg shadow-md transform active:scale-95"
+              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
             >
               <Plus size={12} /> {t('addExpense')}
             </button>
@@ -107,7 +107,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6 bg-background/40">
           {/* Income Items */}
           {income.map((inc) => (
-            <div key={inc.id} className="bg-surface border border-border rounded-sm p-5 hover:border-accent/40 transition-all flex flex-col justify-between shadow-xl relative overflow-hidden group">
+            <div key={inc.id} className="bg-surface border border-border rounded-sm p-5 hover:border-accent/40 transition-all flex flex-col justify-between relative overflow-hidden group">
               <div className="absolute top-0 left-0 w-1 h-full bg-accent opacity-50 group-hover:opacity-100 transition-opacity" />
               <div>
                 <div className="flex justify-between items-start mb-3">
@@ -138,7 +138,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
 
           {/* Expense Items */}
           {expenses.map((exp) => (
-            <div key={exp.id} className="bg-surface border border-border rounded-sm p-5 hover:border-accent/40 transition-all flex flex-col justify-between shadow-xl relative overflow-hidden group">
+            <div key={exp.id} className="bg-surface border border-border rounded-sm p-5 hover:border-accent/40 transition-all flex flex-col justify-between relative overflow-hidden group">
               <div className="absolute top-0 left-0 w-1 h-full bg-accent opacity-50 group-hover:opacity-100 transition-opacity" />
               <div>
                 <div className="flex justify-between items-start mb-3">
@@ -159,7 +159,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
             </div>
           ))}
           {(expenses.length === 0 && income.length === 0) && (
-            <div className="col-span-full py-16 text-center bg-background/40 border border-border rounded-sm shadow-xl shadow-black/10">
+            <div className="col-span-full py-16 text-center bg-background/40 border border-border rounded-sm">
                <Activity className="mx-auto text-muted-foreground mb-4" size={24} />
                <p className="text-xs text-muted-foreground font-semibold">{t('noFinancialRecordFound')}</p>
             </div>

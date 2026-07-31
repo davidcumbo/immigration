@@ -225,7 +225,7 @@ export function SettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}
           <aside className="lg:col-span-3">
-            <nav className="space-y-1 bg-surface-2 p-2 rounded-lg border border-border shadow-sm">
+            <nav className="space-y-1 bg-surface-2 p-2 rounded-lg border border-border">
                   {menuItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -241,7 +241,7 @@ export function SettingsPage() {
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-3.5 rounded-md text-sm font-medium transition-all",
                       activeSection === item.id
-                        ? "bg-accent text-accent-foreground shadow-sm"
+                        ? "bg-accent text-accent-foreground"
                         : "text-muted-foreground hover:bg-surface hover:text-foreground"
                     )}
                   >
@@ -256,7 +256,7 @@ export function SettingsPage() {
 
           {/* Settings Content */}
           <main className="lg:col-span-9">
-            <div className="bg-surface rounded-lg border border-border overflow-hidden shadow-sm">
+            <div className="bg-surface rounded-lg border border-border overflow-hidden">
               {activeSection === 'profile' && (
                 <div className="p-8">
                   <h2 className="text-lg font-sans font-semibold mb-6 flex items-center gap-2 text-foreground">
@@ -361,7 +361,7 @@ export function SettingsPage() {
                   </h2>
 
                   <div className="space-y-6">
-                    <div className="p-6 bg-surface-2 rounded-lg border border-border space-y-4 shadow-sm">
+                    <div className="p-6 bg-surface-2 rounded-lg border border-border space-y-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <h4 className="font-medium text-sm text-foreground">{t('emailAddress')}</h4>
@@ -373,7 +373,7 @@ export function SettingsPage() {
                       </div>
                     </div>
 
-                    <div className="p-6 bg-surface-2 rounded-lg border border-border shadow-sm">
+                    <div className="p-6 bg-surface-2 rounded-lg border border-border">
                       <h4 className="font-medium text-sm text-foreground mb-4">{t('connectedAccounts')}</h4>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -436,7 +436,7 @@ export function SettingsPage() {
                             className={cn(
                               "flex items-center gap-3 p-4 rounded-md border transition-all",
                               currentLanguage === lang.id
-                                ? "bg-accent/10 border-accent text-accent shadow-sm"
+                                ? "bg-accent/10 border-accent text-accent"
                                 : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
                             )}
                           >
@@ -464,7 +464,7 @@ export function SettingsPage() {
                             className={cn(
                               "flex items-center gap-3 p-4 rounded-md border transition-all",
                               theme === mode.id
-                                ? "bg-accent/10 border-accent text-accent shadow-sm"
+                                ? "bg-accent/10 border-accent text-accent"
                                 : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
                             )}
                           >

@@ -95,7 +95,7 @@ export function ComplianceGate() {
       aria-modal="true"
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-lg bg-background border border-border rounded-sm shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-background border border-border rounded-sm overflow-hidden max-h-[92vh] overflow-y-auto">
         <div className="p-6 border-b border-border flex items-start gap-3">
           <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20 shrink-0">
             <ShieldAlert size={18} />

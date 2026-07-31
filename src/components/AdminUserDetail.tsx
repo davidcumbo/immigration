@@ -206,7 +206,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
 
   if (!profile) {
     return (
-      <div className="bg-background border border-border rounded-sm shadow-sm p-12 text-center">
+      <div className="bg-background border border-border rounded-sm p-12 text-center">
         <AlertCircle size={32} className="text-muted-foreground mx-auto mb-4" />
         <p className="text-sm font-semibold text-foreground">{t('userNotFound')}</p>
         <button
@@ -290,7 +290,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
   return (
     <div className="space-y-8">
       {/* Detail header with the same actions available in the list */}
-      <div className="bg-background border border-border rounded-sm shadow-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+      <div className="bg-background border border-border rounded-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
         <button
           onClick={onBack}
           className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors"
@@ -381,7 +381,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Identity card */}
-        <div className="bg-background border border-border rounded-sm shadow-sm overflow-hidden h-fit">
+        <div className="bg-background border border-border rounded-sm overflow-hidden h-fit">
           <div className="p-8 border-b border-border flex flex-col items-center text-center">
             <Avatar
               src={profile.avatar_url}
@@ -423,7 +423,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           {/* Stat tiles */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {stats.map((stat) => (
-              <div key={stat.label} className="bg-background border border-border rounded-sm p-6 shadow-sm">
+              <div key={stat.label} className="bg-background border border-border rounded-sm p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
                     <stat.icon size={16} />
@@ -436,7 +436,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Verification demands + location evidence */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('verificationAndLocation')}</h3>
               <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('verificationHint')}</p>
@@ -546,7 +546,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Immigration journey profile */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border flex items-center gap-3">
               <Plane size={16} className="text-accent" />
               <h3 className="text-sm font-semibold text-foreground">{t('journeyProfileTitle')}</h3>
@@ -573,7 +573,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Community groups the user belongs to */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('groupsMembership')}</h3>
               <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">
@@ -618,7 +618,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Business pages owned by the user */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('businessPagesTitle')}</h3>
             </div>
@@ -645,7 +645,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Balances: real-money AI credits and in-app market coins are separate ledgers */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('walletsTitle')}</h3>
             </div>
@@ -690,7 +690,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Latest content published by the user */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('recentPostsTitle')}</h3>
             </div>
@@ -722,7 +722,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
 
           {/* Moderation history */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('reportsReceived')}</h3>
             </div>

@@ -171,7 +171,7 @@ export function AuthPage() {
       {/* Top Header / Language Switcher */}
       <div className="p-6 flex items-center justify-between z-30 max-w-7xl w-full mx-auto">
         <Link to="/" className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5 shadow-md">
+          <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5">
             <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
           </div>
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
@@ -183,7 +183,7 @@ export function AuthPage() {
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-4 py-2 bg-surface hover:bg-surface-2 rounded-sm border border-border transition-colors text-xs font-semibold text-foreground shadow-lg"
+            className="flex items-center gap-2 px-4 py-2 bg-surface hover:bg-surface-2 rounded-sm border border-border transition-colors text-xs font-semibold text-foreground"
           >
             <Globe size={15} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
@@ -195,7 +195,7 @@ export function AuthPage() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-44 bg-surface border border-border rounded-sm shadow-2xl overflow-hidden z-50 p-1"
+                className="absolute right-0 mt-2 w-44 bg-surface border border-border rounded-sm overflow-hidden z-50 p-1"
               >
                 {languages.map((lang) => (
                   <button
@@ -293,7 +293,7 @@ export function AuthPage() {
                     <button
                       type="button"
                       onClick={handleGoogleLogin}
-                      className="w-full py-3.5 px-4 bg-white hover:bg-slate-100 text-black font-semibold rounded-sm border border-border transition-all flex items-center justify-center gap-3 text-xs shadow-md active:scale-[0.99]"
+                      className="w-full py-3.5 px-4 bg-white hover:bg-slate-100 text-black font-semibold rounded-sm border border-border transition-all flex items-center justify-center gap-3 text-xs active:scale-[0.99]"
                     >
                       <svg className="w-5 h-5" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -341,7 +341,7 @@ export function AuthPage() {
                               <User size={26} className="text-muted-foreground" />
                             )}
                           </div>
-                          <label className="absolute bottom-0 right-0 p-1.5 bg-accent rounded-sm cursor-pointer hover:bg-accent-hover transition-colors shadow-lg">
+                          <label className="absolute bottom-0 right-0 p-1.5 bg-accent rounded-sm cursor-pointer hover:bg-accent-hover transition-colors">
                             <Camera size={12} className="text-black" />
                             <input 
                               type="file" 
@@ -473,7 +473,7 @@ export function AuthPage() {
                     <button 
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3.5 px-2 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs shadow-lg active:scale-[0.98]"
+                      className="w-full py-3.5 px-2 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs active:scale-[0.98]"
                     >
                       {loading ? (
                         <Loader2 className="w-5 h-5 animate-spin text-black" />
@@ -540,7 +540,7 @@ export function AuthPage() {
           <div className="absolute w-96 h-96 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
 
           {/* Giant Airplane Logo Badge */}
-          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 shadow-[0_0_60px_rgba(29,155,240,0.3)] border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
+          <div className="relative z-10 w-80 h-80 sm:w-[340px] sm:h-[340px] rounded-full bg-white p-6 border-4 border-white/20 flex items-center justify-center transition-transform hover:scale-105 duration-300">
             <img 
               src={logoImg} 
               alt={t('airplaneLogoAlt')} 

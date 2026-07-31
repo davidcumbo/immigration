@@ -129,7 +129,9 @@ const SECURITY_HEADERS: Record<string, string> = {
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...SECURITY_HEADERS, ...extra },
+    // no-store: API responses are per-user (auth'd) — they must never land in the
+    // browser/CDN cache where another session on the same machine could read them.
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...SECURITY_HEADERS, ...extra },
   });
 }
 
@@ -896,6 +898,13 @@ export default {
     const assetRes = await env.ASSETS.fetch(request);
     const res = new Response(assetRes.body, assetRes);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    // Vite content-hashes everything under /assets/, so those files never change in
+    // place — let browsers keep them for a year instead of revalidating each load.
+    // Everything else (index.html, manifest) keeps must-revalidate so deploys —
+    // including security fixes — reach users on the next navigation.
+    if (assetRes.ok && pathname.startsWith("/assets/")) {
+      res.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    }
     return res;
   },
 };

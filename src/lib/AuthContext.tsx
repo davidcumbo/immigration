@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { purgeAllUserData } from './userCache';
+import { queryClient } from './queryClient';
 
 interface AuthContextType {
   session: Session | null;
@@ -18,6 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const lastUserIdRef = useRef<string | null>(null);
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -52,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (isMounted) {
+        lastUserIdRef.current = session?.user?.id || null;
         setSession(session);
         setUser(session?.user || null);
         if (session?.user) {
@@ -64,8 +68,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (isMounted) {
+        // Wipe cached personal data when the session ends or a different account
+        // takes over, so nothing from the previous user leaks into this one's UI.
+        const nextUserId = session?.user?.id || null;
+        if (event === 'SIGNED_OUT' || (nextUserId && lastUserIdRef.current && nextUserId !== lastUserIdRef.current)) {
+          purgeAllUserData();
+          queryClient.clear();
+        }
+        lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
         setSession(session);
         setUser(session?.user || null);
         if (session?.user) {
@@ -84,6 +96,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    purgeAllUserData();
+    queryClient.clear();
     await supabase.auth.signOut();
   };
 

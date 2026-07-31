@@ -90,7 +90,7 @@ export function ScholarshipsPage() {
         </div>
 
         {/* Filter */}
-        <div className="bg-surface-2 p-4 rounded-sm border border-border shadow-sm mb-12">
+        <div className="bg-surface-2 p-4 rounded-sm border border-border mb-12">
           <h3 className="text-xs font-semibold text-muted-foreground tracking-[0.2em] mb-4 ml-4">{t('studyLevel')}</h3>
           <div className="flex flex-wrap gap-2">
             {LEVELS.map(level => (
@@ -100,7 +100,7 @@ export function ScholarshipsPage() {
                 className={cn(
                   "px-6 py-3 rounded-sm text-sm font-semibold transition-all border",
                   selectedLevel === level.id 
-                    ? "bg-accent border-accent text-accent-foreground shadow-md scale-105" 
+                    ? "bg-accent border-accent text-accent-foreground scale-105" 
                     : "bg-surface border-border text-muted-foreground hover:bg-foreground/5 hover:border-muted-foreground/30"
                 )}
               >
@@ -121,7 +121,7 @@ export function ScholarshipsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
             {filteredScholarships.length === 0 ? (
-              <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border shadow-sm">
+              <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 border border-border opacity-40">
                   <GraduationCap size={64} />
                 </div>
@@ -136,10 +136,10 @@ export function ScholarshipsPage() {
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
-                  className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 shadow-sm transition-all hover:bg-surface-2 duration-300 p-8 flex flex-col"
+                  className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all hover:bg-surface-2 duration-300 p-8 flex flex-col"
                 >
                   <div className="flex items-center justify-between mb-8">
-                    <div className="w-14 h-14 rounded-sm bg-surface border border-border flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform duration-500">
+                    <div className="w-14 h-14 rounded-sm bg-surface border border-border flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
                       <GraduationCap className="text-accent" size={28} />
                     </div>
                     <span className={cn(
@@ -191,7 +191,7 @@ export function ScholarshipsPage() {
                          href={scholarship.link}
                          target="_blank"
                          rel="noopener noreferrer"
-                         className="flex items-center gap-2 text-xs font-semibold text-slate-900 bg-milk hover:opacity-90 px-4 py-2 rounded-sm transition-all shadow-sm active:scale-95"
+                         className="flex items-center gap-2 text-xs font-semibold text-slate-900 bg-milk hover:opacity-90 px-4 py-2 rounded-sm transition-all active:scale-95"
                        >
                          {t('applyNow')} <ExternalLink size={14} />
                        </a>
@@ -218,14 +218,14 @@ export function ScholarshipsPage() {
               initial={{ opacity: 0, scale: 0.9, y: 40 }} 
               animate={{ opacity: 1, scale: 1, y: 0 }} 
               exit={{ opacity: 0, scale: 0.9, y: 40 }} 
-              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden shadow-2xl"
+              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden"
             >
               <div className="absolute top-0 left-0 right-0 h-1 bg-accent" />
               
               <div className="p-12">
                  <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center shadow-sm">
+                      <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center">
                         <GraduationCap className="text-accent" size={32} />
                       </div>
                       <div>
@@ -255,7 +255,7 @@ export function ScholarshipsPage() {
                     <div className="pt-8 border-t border-border flex gap-4">
                       <button 
                         onClick={() => setSelectedScholarship(null)}
-                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-accent font-semibold text-sm py-6 rounded-sm transition-all active:scale-95 shadow-sm"
+                        className="flex-1 bg-surface-2 hover:bg-accent/20 hover:text-accent border border-border text-accent font-semibold text-sm py-6 rounded-sm transition-all active:scale-95"
                       >
                         {t('close')}
                       </button>
@@ -263,7 +263,7 @@ export function ScholarshipsPage() {
                         href={selectedScholarship.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-[2] bg-milk hover:opacity-90 text-slate-900 font-semibold text-sm py-6 rounded-sm transition-all shadow-md flex items-center justify-center gap-3 active:scale-95"
+                        className="flex-[2] bg-milk hover:opacity-90 text-slate-900 font-semibold text-sm py-6 rounded-sm transition-all flex items-center justify-center gap-3 active:scale-95"
                       >
                         {t('applyOnOfficialSite') || 'CANDIDATAR NO SITE OFICIAL'}
                         <ExternalLink size={20} />

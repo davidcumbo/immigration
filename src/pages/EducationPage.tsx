@@ -121,7 +121,7 @@ export function EducationPage() {
         </div>
 
         {/* Search and Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md mb-6">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-6">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
@@ -214,7 +214,7 @@ export function EducationPage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all duration-300 flex flex-col shadow-sm"
+                className="group bg-surface rounded-sm overflow-hidden border border-border hover:border-accent/30 transition-all duration-300 flex flex-col"
               >
                 <div className="p-6 flex-1 flex flex-col">
                   <div className="flex items-center justify-between mb-4">
@@ -304,7 +304,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-5xl bg-surface border border-border rounded-sm overflow-hidden max-h-[90vh] flex flex-col shadow-2xl"
+        className="relative w-full max-w-5xl bg-surface border border-border rounded-sm overflow-hidden max-h-[90vh] flex flex-col"
       >
         <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
           <div className="flex items-center gap-4">
@@ -404,7 +404,7 @@ function InstitutionDetailModal({ institution, onClose }: { institution: Institu
             </div>
 
             <div className="space-y-8">
-              <div className="p-6 bg-surface-2 rounded-sm border border-border space-y-6 shadow-sm">
+              <div className="p-6 bg-surface-2 rounded-sm border border-border space-y-6">
                 <div>
                   <h5 className="text-xs font-semibold text-accent mb-3">{t('contactInfo')}</h5>
                   <div className="space-y-3">

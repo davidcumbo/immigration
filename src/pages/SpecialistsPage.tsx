@@ -108,7 +108,7 @@ export function SpecialistsPage() {
         </div>
 
         {/* Filter Dashboard */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md mb-12">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
@@ -169,7 +169,7 @@ export function SpecialistsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
             {filteredSpecialists.length === 0 ? (
-              <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border shadow-inner">
+              <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
                   <User size={64} />
                 </div>
@@ -202,17 +202,17 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
-      className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all shadow-sm duration-500 p-8 flex flex-col h-full"
+      className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all duration-500 p-8 flex flex-col h-full"
     >
       <div className="flex items-start justify-between mb-8">
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              <div className="w-20 h-20 rounded-sm overflow-hidden border border-border bg-surface flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform duration-500">
+              <div className="w-20 h-20 rounded-sm overflow-hidden border border-border bg-surface flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
                 <Avatar src={specialist.avatar} className="w-full h-full" />
               </div>
               {specialist.isVerified && (
-                <div className="absolute -bottom-2 -right-2 bg-accent rounded-sm p-1.5 border-4 border-surface shadow-sm">
+                <div className="absolute -bottom-2 -right-2 bg-accent rounded-sm p-1.5 border-4 border-surface">
                   <CheckCircle2 size={12} className="text-foreground" />
                 </div>
               )}
@@ -249,7 +249,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         <div className="mt-auto flex flex-col gap-2 w-full pt-6 border-t border-border">
           <button 
             onClick={() => openBooking(specialist.id)}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
           >
             {t('bookConsultation')}
           </button>

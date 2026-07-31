@@ -29,7 +29,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl overflow-hidden shadow-2xl"
+        className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl overflow-hidden"
       >
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2 text-amber-500">

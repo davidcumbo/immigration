@@ -70,7 +70,7 @@ export function CommunityPage() {
           </div>
         </div>
         {isAdmin && (
-          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3 shadow-lg">
+          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
@@ -94,7 +94,7 @@ export function CommunityPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
-              className="bg-surface border border-border rounded-sm p-8 shadow-sm"
+              className="bg-surface border border-border rounded-sm p-8"
             >
               <div className={`text-2xl font-semibold mb-2 ${stat.color}`}>{stat.value}</div>
               <div className="text-muted-foreground text-sm font-semibold">{stat.label}</div>
@@ -124,13 +124,13 @@ export function CommunityPage() {
           ))
         ) : (
           filteredCountries.map((country) => (
-            <div key={country.id} className="bg-surface border border-border rounded-sm overflow-hidden shadow-sm">
+            <div key={country.id} className="bg-surface border border-border rounded-sm overflow-hidden">
               <button 
                 onClick={() => setExpandedCountry(expandedCountry === country.id ? null : country.id)}
                 className="w-full p-6 flex items-center justify-between hover:bg-surface-2 transition-colors"
               >
                 <div className="flex items-center gap-6">
-                  <div className="w-16 h-16 bg-surface rounded-sm flex items-center justify-center text-3xl border border-border shadow-sm">
+                  <div className="w-16 h-16 bg-surface rounded-sm flex items-center justify-center text-3xl border border-border">
                     {country.flag}
                   </div>
                   <div className="text-left font-semibold">
@@ -159,14 +159,14 @@ export function CommunityPage() {
                   >
                     <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
                       {country.subGroups.map((group) => (
-                        <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+                        <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
                           <h4 className="font-semibold text-sm mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{group.name}</h4>
                           <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-8">
                             <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
                           </div>
                           <button 
                             onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-md active:scale-95"
+                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
                           >
                             <UserPlus size={16} /> {t('enterGroup')}
                           </button>

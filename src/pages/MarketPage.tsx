@@ -775,7 +775,7 @@ export function MarketPage() {
         </div>
 
         {/* Wallet Balance Tracker Card */}
-        <div className="bg-surface border border-accent/30 shadow-lg p-6 rounded-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface to-[#1e1d15]">
+        <div className="bg-surface border border-accent/30 p-6 rounded-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface to-[#1e1d15]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wallet className="text-accent" size={20} />
@@ -857,7 +857,7 @@ export function MarketPage() {
             <div className="space-y-6">
               
               {/* Filters header and search */}
-              <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md">
+              <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
                   <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
                     <Filter size={13} className="text-accent" />
@@ -920,7 +920,7 @@ export function MarketPage() {
                   {filteredItems.map(item => (
                     <div 
                       key={item.id}
-                      className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between group hover:border-accent/40 transition-all shadow-md hover:shadow-accent/5"
+                      className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between group hover:border-accent/40 transition-all"
                     >
                       {/* Product image block */}
                       <div 
@@ -1564,7 +1564,7 @@ export function MarketPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-surface border border-border rounded-sm shadow-2xl overflow-hidden text-left flex flex-col"
+              className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col"
             >
               {/* Checkout Header */}
               <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
@@ -1710,7 +1710,7 @@ export function MarketPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-xl bg-surface border border-border rounded-sm shadow-2xl overflow-hidden text-left flex flex-col max-h-[90vh]"
+              className="relative w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col max-h-[90vh]"
             >
               {/* Detail Header */}
               <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e] shrink-0">
@@ -1733,12 +1733,12 @@ export function MarketPage() {
                   <img src={selectedItemDetail.image} alt={selectedItemDetail.name} className="w-full h-full object-cover" />
                   <div className="absolute top-3 left-3 flex gap-1.5">
                     <span className={cn(
-                      "px-2.5 py-1 text-xs font-semibold rounded-sm text-foreground shadow-lg",
+                      "px-2.5 py-1 text-xs font-semibold rounded-sm text-foreground",
                       selectedItemDetail.isDigital ? "bg-blue-600/95" : "bg-accent/95"
                     )}>
                       {selectedItemDetail.isDigital ? 'Produto Digital' : 'Produto Físico'}
                     </span>
-                    <span className="px-2.5 py-1 text-xs font-semibold rounded-sm bg-black/90 text-accent shadow-lg border border-accent/20">
+                    <span className="px-2.5 py-1 text-xs font-semibold rounded-sm bg-black/90 text-accent border border-accent/20">
                       ★ {selectedItemDetail.rating}
                     </span>
                   </div>
@@ -1861,7 +1861,7 @@ export function MarketPage() {
                       setSelectedItemDetail(null);
                       handleOpenCheckout(selectedItemDetail);
                     }}
-                    className="px-6 py-2.5 bg-accent text-accent-foreground hover:bg-accent-hover font-semibold text-xs rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md"
+                    className="px-6 py-2.5 bg-accent text-accent-foreground hover:bg-accent-hover font-semibold text-xs rounded-sm transition-all flex items-center gap-1.5"
                   >
                     <span>
                       Adquirir por {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (

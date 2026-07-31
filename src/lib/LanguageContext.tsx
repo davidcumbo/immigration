@@ -2437,6 +2437,43 @@ const translations = {
 
   // --- Rating label ---
   ratingLabel: { en: "Rating:", pt: "Classificação:", fr: "Note :", es: "Calificación:" },
+
+  // --- Panfilo discovery flow, journey reset, admin instruction usage ---
+  alreadyHavePlans: {en:"I already have plans",pt:"Já tenho planos",fr:"J'ai déjà des plans",es:"Ya tengo planes"},
+  buildPlanTogether: {en:"Let's build your plan together, step by step and without rushing.",pt:"Vamos construir o seu plano juntos, passo a passo e com calma.",fr:"Construisons votre plan ensemble, étape par étape et sans précipitation.",es:"Vamos a construir tu plan juntos, paso a paso y con calma."},
+  changeMyChoice: {en:"Change my choice",pt:"Mudar a minha escolha",fr:"Changer mon choix",es:"Cambiar mi elección"},
+  confirmRestart: {en:"Yes, erase everything",pt:"Sim, apagar tudo",fr:"Oui, tout effacer",es:"Sí, borrar todo"},
+  continueConversation: {en:"Continue conversation",pt:"Continuar conversa",fr:"Continuer la conversation",es:"Continuar conversación"},
+  continueConversationDesc: {en:"You already started building your plan with Panfilo.ai. Pick up where you left off.",pt:"Já começaste a construir o teu plano com o Panfilo.ai. Continua de onde ficaste.",fr:"Vous avez déjà commencé à construire votre plan avec Panfilo.ai. Reprenez là où vous en étiez.",es:"Ya empezaste a construir tu plan con Panfilo.ai. Continúa donde lo dejaste."},
+  discoveryReplyFailed: {en:"Couldn't get a reply. Please try again.",pt:"Não foi possível obter resposta. Tenta novamente.",fr:"Impossible d'obtenir une réponse. Réessayez.",es:"No se pudo obtener respuesta. Inténtalo de nuevo."},
+  documentsAddedToTab: {en:"Documents added to your Documents tab",pt:"Documentos adicionados à tua aba de Documentos",fr:"Documents ajoutés à votre onglet Documents",es:"Documentos añadidos a tu pestaña de Documentos"},
+  fillWhatYouCanHint: {en:"Fill in what you can — leave the rest blank and we'll come back to it later.",pt:"Preenche o que souberes — deixa o resto em branco, voltamos a isso mais à frente.",fr:"Remplissez ce que vous pouvez — laissez le reste vide, nous y reviendrons plus tard.",es:"Rellena lo que puedas — deja el resto en blanco y lo retomamos más adelante."},
+  howIsYourMomentNow: {en:"How is your situation right now?",pt:"Como está o seu momento agora?",fr:"Où en êtes-vous en ce moment ?",es:"¿Cómo está tu momento ahora?"},
+  instructionUsageByFeature: {en:"Usage by AI Feature",pt:"Uso por Funcionalidade de IA",fr:"Utilisation par fonctionnalité IA",es:"Uso por función de IA"},
+  instructionUsageByFeatureDesc: {en:"Which assistant features are injecting the brain instructions",pt:"Quais funcionalidades do assistente estão a injetar as instruções do cérebro",fr:"Quelles fonctionnalités de l'assistant injectent les instructions du cerveau",es:"Qué funciones del asistente están inyectando las instrucciones del cerebro"},
+  instructionUsageFrequency: {en:"Instruction Usage Frequency",pt:"Frequência de Uso das Instruções",fr:"Fréquence d'utilisation des instructions",es:"Frecuencia de uso de las instrucciones"},
+  instructionUsageFrequencyDesc: {en:"How many times each instruction was injected into an AI prompt (top 10)",pt:"Quantas vezes cada instrução foi injetada num prompt de IA (top 10)",fr:"Combien de fois chaque instruction a été injectée dans un prompt IA (top 10)",es:"Cuántas veces se inyectó cada instrucción en un prompt de IA (top 10)"},
+  journeyResetDone: {en:"Process restarted. You can begin again.",pt:"Processo reiniciado. Pode começar de novo.",fr:"Processus réinitialisé. Vous pouvez recommencer.",es:"Proceso reiniciado. Puedes empezar de nuevo."},
+  journeyResetError: {en:"Could not restart the process. Try again.",pt:"Não foi possível reiniciar o processo. Tente novamente.",fr:"Impossible de réinitialiser le processus. Réessayez.",es:"No se pudo reiniciar el proceso. Inténtalo de nuevo."},
+  minimize: {en:"Minimize",pt:"Minimizar",fr:"Réduire",es:"Minimizar"},
+  noIdeaYet: {en:"I still have no idea what I want",pt:"Ainda não tenho nenhuma ideia do que quero",fr:"Je n'ai encore aucune idée de ce que je veux",es:"Todavía no tengo ninguna idea de lo que quiero"},
+  noUsageDataYet: {en:"No usage data yet",pt:"Ainda sem dados de uso",fr:"Pas encore de données d'utilisation",es:"Aún sin datos de uso"},
+  organiseIdeaWithPanfilo: {en:"Organise your idea with Panfilo.ai",pt:"Organizar a minha ideia com o Panfilo.ai",fr:"Organiser mon idée avec Panfilo.ai",es:"Organizar mi idea con Panfilo.ai"},
+  panfiloAnalyzing: {en:"Analyzing...",pt:"A analisar...",fr:"Analyse en cours...",es:"Analizando..."},
+  panfiloOrganizing: {en:"Organizing...",pt:"A organizar...",fr:"Organisation...",es:"Organizando..."},
+  panfiloPreparing: {en:"Preparing your answer...",pt:"A preparar a resposta...",fr:"Préparation de la réponse...",es:"Preparando la respuesta..."},
+  panfiloResearching: {en:"Researching...",pt:"A pesquisar...",fr:"Recherche en cours...",es:"Investigando..."},
+  panfiloSimplifying: {en:"Simplifying...",pt:"A simplificar...",fr:"Simplification...",es:"Simplificando..."},
+  panfiloThinking: {en:"Thinking...",pt:"A pensar...",fr:"Réflexion...",es:"Pensando..."},
+  processPreparation: {en:"Process Preparation",pt:"Preparação do Processo",fr:"Préparation du processus",es:"Preparación del proceso"},
+  restartConversation: {en:"Restart conversation",pt:"Reiniciar conversa",fr:"Redémarrer la conversation",es:"Reiniciar conversación"},
+  restartProcess: {en:"Restart",pt:"Reiniciar",fr:"Recommencer",es:"Reiniciar"},
+  restartProcessDetail: {en:"Profile, documents, expenses, tasks, notes, checklists and AI analyses are all permanently deleted, and the opening question comes back. This cannot be undone.",pt:"Perfil, documentos, despesas, tarefas, notas, checklists e análises da IA são apagados definitivamente, e a pergunta inicial volta a aparecer. Esta ação não pode ser anulada.",fr:"Profil, documents, dépenses, tâches, notes, check-lists et analyses IA sont définitivement supprimés, et la question initiale réapparaît. Cette action est irréversible.",es:"Perfil, documentos, gastos, tareas, notas, listas y análisis de IA se eliminan permanentemente, y la pregunta inicial vuelve a aparecer. Esta acción no se puede deshacer."},
+  restartProcessWarning: {en:"This erases every piece of data you have filled in for this process.",pt:"Esta ação apaga todos os dados que preencheu neste processo.",fr:"Cette action efface toutes les données que vous avez saisies pour ce processus.",es:"Esta acción borra todos los datos que has rellenado en este proceso."},
+  retry: {en:"Retry",pt:"Tentar novamente",fr:"Réessayer",es:"Reintentar"},
+  startConversation: {en:"Start conversation",pt:"Começar conversa",fr:"Démarrer la conversation",es:"Empezar conversación"},
+  writeYourAnswer: {en:"Write your answer…",pt:"Escreve a tua resposta…",fr:"Écrivez votre réponse…",es:"Escribe tu respuesta…"},
+  you: {en:"You",pt:"Tu",fr:"Vous",es:"Tú"},
 };
 
 interface LanguageContextType {

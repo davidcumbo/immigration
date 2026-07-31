@@ -68,7 +68,7 @@ function HelpTooltip({ content }: { content: string }) {
                 initial={{ scale: 0.9, opacity: 0, y: 20 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                className="relative w-full max-w-sm bg-surface border border-border p-8 rounded-sm shadow-2xl"
+                className="relative w-full max-w-sm bg-surface border border-border p-8 rounded-sm"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center gap-3 mb-6">
@@ -89,7 +89,7 @@ function HelpTooltip({ content }: { content: string }) {
                     e.stopPropagation();
                     setShow(false);
                   }}
-                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg"
+                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all"
                 >
                   {t('done')}
                 </button>
@@ -336,10 +336,10 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
       <motion.div 
         initial={{ scale: 0.95, opacity: 0, y: 30 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="relative bg-surface border border-border rounded-sm w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl"
+        className="relative bg-surface border border-border rounded-sm w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="p-8 border-b border-border flex items-center justify-between bg-surface shadow-sm">
+        <div className="p-8 border-b border-border flex items-center justify-between bg-surface">
           <div className="flex items-center gap-4">
             <div className="p-3 rounded-sm bg-accent/10 text-accent border border-accent/20">
               <Zap size={24} className="fill-current" />
@@ -394,7 +394,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                            onClick={() => setData(prev => ({ ...prev, color }))}
                            className={cn(
                              "w-12 h-12 rounded-sm border-2 transition-all transform hover:scale-110 active:scale-95",
-                             data.color === color ? "border-white scale-110 shadow-lg" : "border-transparent opacity-60 hover:opacity-100"
+                             data.color === color ? "border-white scale-110" : "border-transparent opacity-60 hover:opacity-100"
                            )}
                            style={{ backgroundColor: color }}
                          />
@@ -810,7 +810,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
           {activeTab === 'additional' && (
             <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
+                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6">
                      <h3 className="text-sm font-semibold text-accent">{t('processTimeline')}</h3>
                      <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-muted-foreground">{t('showTimelineHelp')}</span>
@@ -821,11 +821,11 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             data.immigrationFeatures.showTimeline ? "bg-accent" : "bg-black/20"
                           )}
                         >
-                          <motion.div animate={{ x: data.immigrationFeatures.showTimeline ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm shadow-md" />
+                          <motion.div animate={{ x: data.immigrationFeatures.showTimeline ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />
                         </button>
                      </div>
                   </div>
-                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6 shadow-sm">
+                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6">
                      <h3 className="text-sm font-semibold text-accent">{t('documentaryHelp')}</h3>
                      <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-muted-foreground">{t('showDocumentHelp')}</span>
@@ -836,13 +836,13 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             data.immigrationFeatures.requiredDocumentsHelper ? "bg-accent" : "bg-black/20"
                           )}
                         >
-                          <motion.div animate={{ x: data.immigrationFeatures.requiredDocumentsHelper ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm shadow-md" />
+                          <motion.div animate={{ x: data.immigrationFeatures.requiredDocumentsHelper ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />
                         </button>
                      </div>
                   </div>
                </div>
 
-                <div className="space-y-8 bg-surface-2 border border-border rounded-sm p-10 shadow-sm relative overflow-hidden">
+                <div className="space-y-8 bg-surface-2 border border-border rounded-sm p-10 relative overflow-hidden">
                    <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
                     {t('generalChecklist')}
                     <HelpTooltip content={examples.checklist_geral} />
@@ -866,14 +866,14 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             input.value = '';
                           }
                         }}
-                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold shadow-lg active:scale-95 transition-all text-sm"
+                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold active:scale-95 transition-all text-sm"
                      >
                       <Plus size={20} />
                      </button>
                    </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                      {data.checklist.map((item, i) => (
-                       <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all shadow-sm">
+                       <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all">
                           <div className="flex items-center gap-4">
                              <CheckCircle size={18} className="text-accent" />
                              <span className="font-semibold text-sm text-foreground">{item}</span>
@@ -898,7 +898,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                      {data.immigrationFeatures.embassyLinks.map((link, i) => (
-                       <div key={i} className="p-8 bg-surface-2 border border-border rounded-sm space-y-4 shadow-sm">
+                       <div key={i} className="p-8 bg-surface-2 border border-border rounded-sm space-y-4">
                           <input 
                             value={link.label}
                             onChange={e => {
@@ -939,7 +939,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
           <button 
             onClick={() => onSave(data)}
             disabled={isSaving}
-            className="flex-[2] py-5 bg-milk text-slate-900 text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95"
+            className="flex-[2] py-5 bg-milk text-slate-900 text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95"
           >
             {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
             {t('publishServiceMenu')}

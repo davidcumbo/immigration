@@ -130,7 +130,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </button>
 
         {showTableConfig && (
-          <div className="absolute top-full right-0 mt-2 p-3 bg-surface-2 border border-white/10 rounded-lg shadow-xl z-50 w-48">
+          <div className="absolute top-full right-0 mt-2 p-3 bg-surface-2 border border-white/10 rounded-lg z-50 w-48">
             <div className="space-y-3">
               <div>
                 <label className="text-sm font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
@@ -222,7 +222,7 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-accent text-accent-foreground p-1.5 rounded-full shadow-lg hover:bg-red-700 transition-colors"
+          className="bg-accent text-accent-foreground p-1.5 rounded-full hover:bg-red-700 transition-colors"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />

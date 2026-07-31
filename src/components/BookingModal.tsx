@@ -184,7 +184,7 @@ export const BookingModal: React.FC = () => {
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden shadow-2xl"
+        className="relative w-full max-w-lg bg-surface border border-border rounded-sm overflow-hidden"
       >
         {loading ? (
           <div className="p-20 flex flex-col items-center justify-center gap-4">
@@ -330,7 +330,7 @@ export const BookingModal: React.FC = () => {
               <button 
                 onClick={handleConfirmBooking}
                 disabled={isSubmitting || !selectedService || !bookingMonth || !bookingDay || !bookingTime}
-                className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-sm shadow-lg"
+                className="px-8 py-2.5 bg-milk text-slate-900 font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
               >
                 {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                 {t('confirmBooking')}

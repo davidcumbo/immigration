@@ -332,7 +332,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 shadow-none flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-w-0 flex flex-col">
       <AnimatePresence>
@@ -349,7 +349,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border shadow-2xl overflow-hidden"
+              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
             >
               <div className="text-center">
                 <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
@@ -533,7 +533,7 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-2xl bg-surface rounded-sm border border-border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+              className="relative w-full max-w-2xl bg-surface rounded-sm border border-border overflow-hidden max-h-[90vh] flex flex-col"
             >
               <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
                 <h3 className="text-sm font-semibold text-foreground truncate pr-8">{post.title || t('postDescription')}</h3>

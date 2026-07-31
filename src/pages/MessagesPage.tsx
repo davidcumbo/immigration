@@ -704,7 +704,7 @@ export function MessagesPage() {
                 className={cn(
                   "w-full px-4 py-3.5 flex items-center gap-3.5 rounded-sm border transition-all text-left relative group",
                   selectedConv?.id === conv.id 
-                    ? "bg-surface-2 border-accent/20 shadow-md" 
+                    ? "bg-surface-2 border-accent/20" 
                     : "bg-transparent border-transparent hover:bg-surface-2/40 hover:border-border"
                 )}
               >
@@ -736,7 +736,7 @@ export function MessagesPage() {
                       {conv.lastMessage || 'Nenhuma mensagem'}
                     </p>
                     {conv.unreadCount ? (
-                      <div className="w-2.5 h-2.5 bg-accent rounded-full shrink-0 shadow-[0_0_6px_#1d9bf0]" />
+                      <div className="w-2.5 h-2.5 bg-accent rounded-full shrink-0" />
                     ) : null}
                   </div>
                 </div>
@@ -907,7 +907,7 @@ export function MessagesPage() {
 
                                   {/* Hover Actions */}
                                   <div className={cn(
-                                    "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 bg-surface p-1.5 rounded-sm shadow-2xl border border-border z-20",
+                                    "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 bg-surface p-1.5 rounded-sm border border-border z-20",
                                     isMe ? "-left-20" : "-right-20"
                                   )}>
                                     <button 
@@ -949,7 +949,7 @@ export function MessagesPage() {
                       initial={{ width: 0, opacity: 0 }}
                       animate={{ width: 320, opacity: 1 }}
                       exit={{ width: 0, opacity: 0 }}
-                      className="absolute right-0 top-0 bottom-0 bg-surface border-l border-border overflow-hidden z-30 flex flex-col shadow-2xl"
+                      className="absolute right-0 top-0 bottom-0 bg-surface border-l border-border overflow-hidden z-30 flex flex-col"
                     >
                       <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
                         <div className="flex items-center gap-2">

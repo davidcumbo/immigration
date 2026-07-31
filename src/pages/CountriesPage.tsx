@@ -300,7 +300,7 @@ export function CountriesPage() {
                className={cn(
                  "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
                  sortByPopularity 
-                  ? "bg-accent border-accent text-accent-foreground shadow-sm" 
+                  ? "bg-accent border-accent text-accent-foreground" 
                   : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
                )}
              >
@@ -311,7 +311,7 @@ export function CountriesPage() {
         </div>
 
         {/* Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md mb-12">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
@@ -366,7 +366,7 @@ export function CountriesPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm"
+            className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group"
           >
             <div className={`text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform ${stat.color === 'text-blue-500' ? 'text-accent' : stat.color}`}>{stat.value}</div>
             <div className="text-muted-foreground text-sm font-semibold">{t(stat.label)}</div>
@@ -391,14 +391,14 @@ export function CountriesPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
-            className="group bg-surface rounded-sm border border-border overflow-hidden hover:border-accent/30 transition-all duration-300 flex flex-col shadow-sm"
+            className="group bg-surface rounded-sm border border-border overflow-hidden hover:border-accent/30 transition-all duration-300 flex flex-col"
           >
             <div 
               className="p-6 cursor-pointer flex flex-col gap-6 flex-grow"
               onClick={() => setExpandedCountry(country.id)}
             >
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center text-2xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0 font-semibold text-foreground">
+                <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center text-2xl group-hover:scale-105 transition-transform duration-500 shrink-0 font-semibold text-foreground">
                   {country.code}
                 </div>
                 
@@ -451,7 +451,7 @@ export function CountriesPage() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="bg-surface border border-border w-full max-w-4xl max-h-[85vh] rounded-sm overflow-hidden flex flex-col text-left relative z-[1000] shadow-2xl"
+                className="bg-surface border border-border w-full max-w-4xl max-h-[85vh] rounded-sm overflow-hidden flex flex-col text-left relative z-[1000]"
               >
                 <button 
                   onClick={() => setExpandedCountry(null)}
@@ -461,7 +461,7 @@ export function CountriesPage() {
                 </button>
 
                 <div className="p-6 border-b border-border flex items-center gap-6 bg-surface shrink-0">
-                  <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-2xl font-semibold text-foreground shadow-md select-none">
+                  <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-2xl font-semibold text-foreground select-none">
                     {country.code}
                   </div>
                   <div>

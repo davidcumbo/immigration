@@ -71,7 +71,7 @@ export function ServicesPage() {
         </div>
 
         {/* Search */}
-        <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl shadow-sm mb-12">
+        <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">
           <div className="relative group">
             <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
             <input 
@@ -108,11 +108,11 @@ export function ServicesPage() {
                 initial={{ opacity: 0, x: -30 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.05 }}
-                className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col lg:flex-row gap-8 shadow-sm"
+                className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col lg:flex-row gap-8"
               >
                    {/* Business Side */}
                    <div className="lg:w-1/4 flex flex-col items-center text-center lg:items-start lg:text-left border-b lg:border-b-0 lg:border-r border-border pb-8 lg:pb-0 lg:pr-8">
-                      <div className="w-20 h-20 rounded-sm bg-surface border border-border overflow-hidden mb-4 group-hover:scale-105 transition-transform duration-500 shadow-sm">
+                      <div className="w-20 h-20 rounded-sm bg-surface border border-border overflow-hidden mb-4 group-hover:scale-105 transition-transform duration-500">
                          {service.business_profiles?.logo_url ? (
                            <img src={service.business_profiles.logo_url} alt="" className="w-full h-full object-cover" />
                          ) : (
@@ -153,7 +153,7 @@ export function ServicesPage() {
                             {service.title}
                           </h3>
                         </div>
-                        <div className="bg-surface-2 border border-border px-8 py-4 rounded-sm text-center min-w-[140px] shadow-inner">
+                        <div className="bg-surface-2 border border-border px-8 py-4 rounded-sm text-center min-w-[140px]">
                            <p className="text-sm font-semibold text-muted-foreground mb-1 opacity-90">{t('price') || 'PREÇO'}</p>
                            <p className="text-xl font-semibold text-foreground">
                              {service.currency === 'Euro' ? '€' : service.currency === 'Kwanza' ? 'Kz' : '$'}
@@ -178,7 +178,7 @@ export function ServicesPage() {
                    <div className="lg:w-1/4 flex flex-col gap-4 justify-center">
                       <button 
                         onClick={() => openBooking(service.business_id, service.id)}
-                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-milk text-slate-900 rounded-sm transition-all hover:opacity-90 active:scale-95 text-sm font-semibold tracking-[0.2em] shadow-sm"
+                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-milk text-slate-900 rounded-sm transition-all hover:opacity-90 active:scale-95 text-sm font-semibold tracking-[0.2em]"
                       >
                          <Calendar size={18} className="shrink-0" />
                          <span className="hidden md:inline">{t('bookNow') || 'RESERVAR'}</span>
@@ -186,7 +186,7 @@ export function ServicesPage() {
                       </button>
                       <Link 
                         to={`/specialists/${service.business_id}?tab=menu`}
-                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-sm shadow-sm"
+                        className="flex items-center justify-center gap-2 px-8 py-4 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-sm"
                       >
                         <User size={14} className="text-accent" /> {t('viewServiceMenu')}
                       </Link>

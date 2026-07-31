@@ -467,7 +467,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-4xl bg-background border border-zinc-800/80 rounded-lg overflow-hidden shadow-2xl flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
+        className="relative w-full max-w-4xl bg-background border border-zinc-800/80 rounded-lg overflow-hidden flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
       >
         {/* LEFT SIDE: Preview Area */}
         <div className="flex-1 bg-[#050506] p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-800/80 overflow-y-auto max-h-[45vh] md:max-h-none select-none">
@@ -477,7 +477,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
           {/* Device Mockup with Custom Aspect Ratio Frame */}
           <div 
-            className={`relative bg-background border border-zinc-800 rounded-md overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col justify-between transition-all duration-300 max-w-full ${
+            className={`relative bg-background border border-zinc-800 rounded-md overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
               activeRatio === '9:16' ? 'aspect-[9/16] h-[340px] md:h-[480px]' :
               activeRatio === '4:5' ? 'aspect-[4/5] h-[340px] md:h-[420px]' :
               'aspect-square h-[300px] md:h-[380px]'
@@ -550,7 +550,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 </div>
 
                 {previewQrLoaded && qrCodeUrl ? (
-                  <div className="bg-white p-0.5 rounded-sm shrink-0 shadow-lg">
+                  <div className="bg-white p-0.5 rounded-sm shrink-0">
                     <img src={qrCodeUrl} alt={t('qrPreviewAlt')} className="w-10 h-10" />
                   </div>
                 ) : (
@@ -602,7 +602,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   onClick={() => setActiveRatio(ratio)}
                   className={`py-2 text-xs font-semibold rounded-md border text-center transition-all cursor-pointer ${
                     activeRatio === ratio
-                      ? 'bg-accent border-red-600 text-accent-foreground shadow-md shadow-red-600/10'
+                      ? 'bg-accent border-red-600 text-accent-foreground'
                       : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-foreground hover:border-zinc-700'
                   }`}
                 >
@@ -621,7 +621,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <button
               onClick={handleDownloadCard}
               disabled={isGenerating}
-              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-red-600/10"
+              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isGenerating ? (
                 <>
@@ -667,7 +667,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           {/* QR Code section */}
           <div className="pt-4 border-t border-zinc-800/80 mt-4 flex items-center gap-3">
             {previewQrLoaded && qrCodeUrl ? (
-              <div className="bg-white p-1 rounded-sm shadow-md shrink-0">
+              <div className="bg-white p-1 rounded-sm shrink-0">
                 <img src={qrCodeUrl} alt="QR" className="w-16 h-16" />
               </div>
             ) : (

@@ -234,7 +234,7 @@ export function JobsPage() {
           
           <button 
             onClick={() => session ? setShowPostModal(true) : (window.location.href = '/auth')}
-            className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all shadow-lg flex items-center gap-3"
+            className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
           >
             <PlusCircle size={18} />
             {t('postJob')}
@@ -242,7 +242,7 @@ export function JobsPage() {
         </div>
 
         {/* Search */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-md mb-12">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
@@ -294,7 +294,7 @@ export function JobsPage() {
             ))}
           </div>
         ) : filteredJobs.length === 0 ? (
-          <div className="py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border shadow-sm">
+          <div className="py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
             <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 opacity-40 border border-border">
               <Briefcase size={64} />
             </div>
@@ -312,12 +312,12 @@ export function JobsPage() {
                   setShowDetailModal(true);
                 }}
                 className={cn(
-                  "p-8 rounded-sm border transition-all cursor-pointer group relative overflow-hidden shadow-sm flex flex-col",
+                  "p-8 rounded-sm border transition-all cursor-pointer group relative overflow-hidden flex flex-col",
                   "bg-surface border-border hover:border-accent/50 hover:bg-surface-2"
                 )}
               >
                 <div className="flex gap-6 mb-6">
-                  <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500 shadow-sm">
+                  <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500">
                     <Building2 size={32} className="text-accent" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -355,7 +355,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="bg-surface w-full max-w-4xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col shadow-2xl relative z-[1000]"
+              className="bg-surface w-full max-w-4xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col relative z-[1000]"
             >
               <div className="p-6 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <div className="flex items-center gap-4">
@@ -378,7 +378,7 @@ export function JobsPage() {
                 <div className="p-8 md:p-12">
                   <div className="flex flex-col md:flex-row justify-between items-start gap-8 mb-12">
                     <div className="flex gap-8">
-                      <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center shadow-sm shrink-0">
+                      <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center shrink-0">
                         <Building2 size={48} className="text-accent" />
                       </div>
                       <div>
@@ -398,14 +398,14 @@ export function JobsPage() {
                   </div>
 
                   <div className="flex gap-3 mb-10">
-                    <button className="bg-accent hover:opacity-90 text-accent-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group shadow-sm active:scale-95 border border-accent/20">
+                    <button className="bg-accent hover:opacity-90 text-accent-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group active:scale-95 border border-accent/20">
                       {t('applyNow') || 'CANDIDATAR AGORA'}
                       <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform" />
                     </button>
                     <button 
                       onClick={() => handleToggleSaveJob(selectedJob.id)}
                       className={cn(
-                        "px-4 py-4 border rounded-sm transition-all shadow-sm active:scale-95",
+                        "px-4 py-4 border rounded-sm transition-all active:scale-95",
                         savedJobIds.has(selectedJob.id) 
                           ? "bg-accent/10 border-accent text-accent" 
                           : "bg-surface border-border hover:bg-surface-2 text-foreground"
@@ -421,14 +421,14 @@ export function JobsPage() {
                          <div className="w-1.5 h-6 bg-accent rounded-sm" />
                          <h3 className="text-sm font-semibold text-accent">{t('jobDescription')}</h3>
                       </div>
-                      <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold bg-surface-2 p-8 rounded-sm border border-border opacity-90 shadow-sm">
+                      <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm font-semibold bg-surface-2 p-8 rounded-sm border border-border opacity-90">
                         {selectedJob.description}
                       </div>
                     </div>
 
                     <div className="pt-10 border-t border-border flex items-center justify-between bg-surface-2/40 -mx-12 px-12 py-8 mt-12">
                       <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-sm overflow-hidden border border-border p-0.5 shadow-sm bg-surface">
+                        <div className="w-14 h-14 rounded-sm overflow-hidden border border-border p-0.5 bg-surface">
                           <Avatar 
                             src={selectedJob.author?.avatar_url} 
                             className="w-full h-full rounded-sm"
@@ -467,7 +467,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-md overflow-hidden shadow-2xl"
+              className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-md overflow-hidden"
             >
               <div className="p-8">
                 <div className="flex items-center justify-between mb-8">
@@ -533,7 +533,7 @@ export function JobsPage() {
                   <button 
                     type="submit"
                     disabled={isPosting}
-                    className="w-full bg-blue-600 text-black font-semibold text-sm py-4 rounded-md hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg active:scale-95"
+                    className="w-full bg-blue-600 text-black font-semibold text-sm py-4 rounded-md hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95"
                   >
                     {isPosting ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle2 size={20} />}
                     {isPosting ? t('publishing') : t('publish')}

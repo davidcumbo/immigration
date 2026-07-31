@@ -598,7 +598,7 @@ export function TurismoJourneyList({
                   </button>
                   <button
                     onClick={() => setActiveTab('list')}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 bg-accent text-accent-foreground shadow-lg cursor-pointer"
+                    className="px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 bg-accent text-accent-foreground cursor-pointer"
                   >
                     <span>☰</span> {t('listTab')}
                   </button>
@@ -652,12 +652,12 @@ export function TurismoJourneyList({
                   {activeSteps.map((step, idx) => (
                     <div key={step.id} className="relative group text-left">
                       {/* Timeline Dot Marker */}
-                      <div className="absolute -left-6 md:-left-10 top-0.5 w-6 h-6 rounded-full bg-background border-2 border-accent flex items-center justify-center text-xs font-semibold text-foreground shadow-md z-10">
+                      <div className="absolute -left-6 md:-left-10 top-0.5 w-6 h-6 rounded-full bg-background border-2 border-accent flex items-center justify-center text-xs font-semibold text-foreground z-10">
                         {idx + 1}
                       </div>
 
                       {/* Card Content */}
-                      <div className="bg-background border border-surface hover:border-zinc-800 rounded-sm overflow-hidden p-5 space-y-4 shadow-xl transition-all">
+                      <div className="bg-background border border-surface hover:border-zinc-800 rounded-sm overflow-hidden p-5 space-y-4 transition-all">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-surface pb-3">
                           <div>
                             <span className="text-xs font-semibold text-accent">
@@ -939,7 +939,7 @@ export function TurismoJourneyList({
             {currentUserId && (
               <button
                 onClick={handleCreateNew}
-                className="px-4 py-2.5 bg-accent hover:bg-opacity-95 text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold transition-all active:scale-95 flex items-center gap-1.5 shadow-lg shadow-md"
+                className="px-4 py-2.5 bg-accent hover:bg-opacity-95 text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold transition-all active:scale-95 flex items-center gap-1.5"
               >
                 <Plus size={12} />
                 <span>{t('createExperienceBtn')}</span>
@@ -982,7 +982,7 @@ export function TurismoJourneyList({
                   <div
                     key={journey.id}
                     onClick={() => handleOpenJourney(journey)}
-                    className="group bg-background border border-surface hover:border-accent/40 rounded-sm overflow-hidden shadow-lg transition-all cursor-pointer flex flex-col h-[340px]"
+                    className="group bg-background border border-surface hover:border-accent/40 rounded-sm overflow-hidden transition-all cursor-pointer flex flex-col h-[340px]"
                   >
                     {/* Journey Image Thumbnail */}
                     {journey.media_url ? (
@@ -997,7 +997,7 @@ export function TurismoJourneyList({
                         
                         {/* Draft Badge */}
                         {isDraft && (
-                          <span className="absolute top-3 left-3 px-2 py-0.5 bg-amber-500/25 border border-amber-500/30 text-amber-500 text-xs font-semibold rounded-sm shadow-md">
+                          <span className="absolute top-3 left-3 px-2 py-0.5 bg-amber-500/25 border border-amber-500/30 text-amber-500 text-xs font-semibold rounded-sm">
                             {t('draft')}
                           </span>
                         )}
@@ -1103,7 +1103,7 @@ export function TurismoJourneyList({
           onClick={() => setSelectedSubStepDetail(null)}
         >
           <div 
-            className="bg-background border border-surface-2 rounded-sm w-full max-w-md overflow-hidden relative shadow-2xl animate-in fade-in zoom-in-95 duration-150 text-left"
+            className="bg-background border border-surface-2 rounded-sm w-full max-w-md overflow-hidden relative animate-in fade-in zoom-in-95 duration-150 text-left"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Accent Bar */}

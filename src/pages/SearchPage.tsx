@@ -457,7 +457,7 @@ export function SearchPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Search Header */}
-      <div className="bg-background border-b border-border sticky top-12 z-40 shadow-sm">
+      <div className="bg-background border-b border-border sticky top-12 z-40">
         <div className="max-w-5xl mx-auto px-4 py-8">
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 group">
@@ -471,7 +471,7 @@ export function SearchPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
                 placeholder={t('searchPlaceholder')} 
-                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-sm font-semibold text-foreground placeholder-muted-foreground outline-none transition-all shadow-inner"
+                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-sm font-semibold text-foreground placeholder-muted-foreground outline-none transition-all"
               />
               {query && (
                 <button 
@@ -484,7 +484,7 @@ export function SearchPage() {
             </div>
             <button 
               onClick={() => handleSearch(query)}
-              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-sm hover:opacity-90 transition-all shadow-md active:scale-95"
+              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-sm hover:opacity-90 transition-all active:scale-95"
             >
               {t('search')}
             </button>
@@ -499,7 +499,7 @@ export function SearchPage() {
                 className={cn(
                   "px-5 py-2.5 rounded-sm text-xs font-semibold whitespace-nowrap transition-all border",
                   activeCategory === cat.id 
-                    ? "bg-accent border-accent text-accent-foreground shadow-sm" 
+                    ? "bg-accent border-accent text-accent-foreground" 
                     : "bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95"
                 )}
               >
@@ -509,7 +509,7 @@ export function SearchPage() {
           </div>
 
           {/* Sort & Time Filters */}
-          <div className="bg-surface border border-border rounded-sm p-4 flex flex-col sm:flex-row gap-4 items-center justify-between shadow-md mt-4">
+          <div className="bg-surface border border-border rounded-sm p-4 flex flex-col sm:flex-row gap-4 items-center justify-between mt-4">
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
                 <Filter size={13} className="text-accent" />
@@ -590,11 +590,11 @@ export function SearchPage() {
                       setSelectedResult(result);
                     }
                   }}
-                  className="block p-4 bg-surface-2 border border-white/5 rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer shadow-sm"
+                  className="block p-4 bg-surface-2 border border-white/5 rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-border rounded-lg flex items-center justify-center overflow-hidden border border-white/10 shadow-inner">
+                      <div className="w-12 h-12 bg-border rounded-lg flex items-center justify-center overflow-hidden border border-white/10">
                         {result.image ? (
                           <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
@@ -625,7 +625,7 @@ export function SearchPage() {
           </div>
         ) : query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-foreground mb-2">
@@ -637,7 +637,7 @@ export function SearchPage() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10 shadow-sm">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-foreground mb-2">
@@ -667,7 +667,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="flex items-center gap-2 mr-2">
                   <button 
                     onClick={() => openBooking(result.data?.business_id, result.id)}
-                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/5"
+                    className="px-2.5 md:px-4 py-2 bg-milk text-slate-900 border border-white/10 rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2"
                   >
                     <Calendar size={14} className="shrink-0" />
                     <span className="hidden md:inline">{t('bookNow')}</span>
@@ -759,7 +759,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             <div className="flex gap-4">
               <Link
                 to={result.link}
-                className="flex-1 bg-accent text-accent-foreground font-semibold py-4 rounded-xl hover:bg-emerald-400 transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
+                className="flex-1 bg-accent text-accent-foreground font-semibold py-4 rounded-xl hover:bg-emerald-400 transition-all flex items-center justify-center gap-2"
               >
                 {t('apply') || 'Candidatar-se'}
                 <ArrowRight size={20} />
@@ -887,7 +887,7 @@ function FullResultView({ result }: { result: SearchResult }) {
               </div>
               <Link 
                 to={result.link}
-                className="w-full py-4 bg-accent text-accent-foreground font-semibold rounded-xl hover:bg-accent transition-all flex items-center justify-center gap-2 shadow-lg shadow-md"
+                className="w-full py-4 bg-accent text-accent-foreground font-semibold rounded-xl hover:bg-accent transition-all flex items-center justify-center gap-2"
               >
                 {t('applyNowBtn')} <ArrowRight size={20} />
               </Link>

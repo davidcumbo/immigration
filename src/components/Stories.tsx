@@ -350,7 +350,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             <button 
               onClick={() => setIsPosting(true)}
               className={cn(
-                "rounded-sm bg-surface border border-border flex flex-col items-center justify-center relative group transition-all hover:bg-surface-2 shrink-0 shadow-sm",
+                "rounded-sm bg-surface border border-border flex flex-col items-center justify-center relative group transition-all hover:bg-surface-2 shrink-0",
                 !isFullPage ? "w-[65px] h-[65px]" : "w-full h-full gap-3"
               )}
             >
@@ -372,7 +372,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             <div 
               key={item.id} 
               className={cn(
-                "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-surface border border-border transition-all hover:border-muted-foreground shrink-0 shadow-sm",
+                "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-surface border border-border transition-all hover:border-muted-foreground shrink-0",
                 !isFullPage ? "w-[85px] h-[85px]" : "aspect-square w-full"
               )}
               onClick={() => setSelectedPublicity(item)}
@@ -388,7 +388,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
               {/* Label/Description at the bottom */}
               <div className="absolute bottom-2 left-2 right-2 z-10">
-                <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2 drop-shadow-md">
+                <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2">
                    {item.targetScreen || t('publicity')}
                 </p>
               </div>
@@ -421,7 +421,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[100] bg-black flex items-center justify-center p-0 md:p-4"
           >
-            <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-3xl border border-white/5 shadow-2xl">
+            <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-3xl border border-white/5">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
@@ -713,7 +713,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 <button
                   onClick={handlePost}
                   disabled={!newPublicityMedia || isUploading}
-                  className="flex items-center justify-center gap-2 px-6 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center gap-2 px-6 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUploading ? (
                     <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />

@@ -113,7 +113,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 shadow-none flex group hover:border-muted-foreground transition-colors relative", className)}
+      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 flex group hover:border-muted-foreground transition-colors relative", className)}
     >
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col cursor-pointer" onClick={handleCardClick}>
@@ -152,7 +152,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
           </div>
 
           {/* Journey Badge */}
-          <span className="px-2.5 py-1 bg-accent/10 border border-accent/25 text-accent text-xs font-semibold rounded-sm shadow-md">
+          <span className="px-2.5 py-1 bg-accent/10 border border-accent/25 text-accent text-xs font-semibold rounded-sm">
             {t('interactiveJourney')}
           </span>
         </div>
@@ -175,7 +175,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             />
             {journey.objective && (
               <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent flex items-end p-4">
-                <div className="bg-background/80 backdrop-blur-md border border-accent/40 p-2.5 rounded-sm max-w-[90%] md:max-w-[70%] shadow-[0_4px_20px_rgba(0,0,0,0.8)] text-left">
+                <div className="bg-background/80 backdrop-blur-md border border-accent/40 p-2.5 rounded-sm max-w-[90%] md:max-w-[70%] text-left">
                   <span className="text-xs font-semibold text-accent block mb-0.5">
                     {t('mainGoal')}
                   </span>
@@ -193,7 +193,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               <div className="absolute inset-0 opacity-[0.03] flex items-center justify-center pointer-events-none">
                 <Compass className="w-32 h-32 text-foreground" />
               </div>
-              <div className="bg-background/80 border border-accent/40 p-3 rounded-sm w-full max-w-xl text-center shadow-lg relative z-10">
+              <div className="bg-background/80 border border-accent/40 p-3 rounded-sm w-full max-w-xl text-center relative z-10">
                 <span className="text-xs font-semibold text-accent block mb-1">
                   {t('mainGoal')}
                 </span>
@@ -225,7 +225,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
               e.stopPropagation();
               handleCardClick();
             }}
-            className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-sm font-semibold rounded-sm transition-all flex items-center gap-1.5 shadow-md shadow-md active:scale-95"
+            className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-sm font-semibold rounded-sm transition-all flex items-center gap-1.5 active:scale-95"
           >
             <span>{t('interact')}</span>
             <ArrowRight size={12} className="text-foreground group-hover:translate-x-0.5 transition-transform" />

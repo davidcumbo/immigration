@@ -116,10 +116,10 @@ export function CommunityGroupsPage() {
                   }
                   navigate(`/chat-group/${group.id}`, { state: { name: group.name } });
                 }}
-                className="group bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all cursor-pointer shadow-sm duration-500 flex flex-col h-full overflow-hidden"
+                className="group bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all cursor-pointer duration-500 flex flex-col h-full overflow-hidden"
               >
                 <div className="flex items-center gap-6 mb-6">
-                  <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-3xl shadow-sm group-hover:scale-105 transition-transform duration-500 shrink-0">
+                  <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-3xl group-hover:scale-105 transition-transform duration-500 shrink-0">
                     {group.icon || <Users size={24} className="text-accent" />}
                   </div>
                   <div>
@@ -158,7 +158,7 @@ export function CommunityGroupsPage() {
         )}
 
         <div className="mt-16 p-10 bg-surface-2 border border-border rounded-sm flex flex-col md:flex-row items-center gap-10">
-          <div className="w-24 h-24 bg-surface border border-border rounded-sm flex items-center justify-center text-accent shrink-0 shadow-sm">
+          <div className="w-24 h-24 bg-surface border border-border rounded-sm flex items-center justify-center text-accent shrink-0">
             <ShieldCheck size={48} />
           </div>
           <div className="flex-1 text-center md:text-left">

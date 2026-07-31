@@ -43,7 +43,7 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: () => void }> = ({ toast, on
       animate={{ opacity: 1, x: 0, scale: 1 }}
       exit={{ opacity: 0, x: 20, scale: 0.9, transition: { duration: 0.2 } }}
       className={cn(
-        "pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-2xl min-w-[300px] max-w-md",
+        "pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md min-w-[300px] max-w-md",
         bgColors[toast.type]
       )}
     >

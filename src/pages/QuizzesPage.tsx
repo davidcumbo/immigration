@@ -638,7 +638,7 @@ export function QuizzesPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl shadow-sm mb-12">
+      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">
         <div className="relative group">
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
           <input 
@@ -646,13 +646,13 @@ export function QuizzesPage() {
             placeholder={t('searchQuizzesPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium shadow-inner text-sm font-semibold"
+            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-sm font-semibold"
           />
         </div>
       </div>
 
       {/* Main filters inside a nice card */}
-      <div className="bg-surface border border-border rounded-sm p-8 mb-10 shadow-xl shadow-black/20">
+      <div className="bg-surface border border-border rounded-sm p-8 mb-10">
         {/* Categories */}
         <div className="relative z-10">
           <div className="flex items-center justify-between mb-6">

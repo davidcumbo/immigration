@@ -66,7 +66,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
 
   return (
     <div 
-      className={cn("border border-white/10 rounded-xl overflow-hidden mb-4 p-4 relative group/carousel shadow-xl bg-white/5 backdrop-blur-md", className)}
+      className={cn("border border-white/10 rounded-xl overflow-hidden mb-4 p-4 relative group/carousel bg-white/5 backdrop-blur-md", className)}
     >
       <div className="flex items-center justify-between mb-4 relative z-10">
         <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
@@ -84,14 +84,14 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       {/* Navigation Arrows */}
       <button 
         onClick={() => scroll('left')}
-        className="absolute left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg sticky"
+        className="absolute left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 sticky"
         style={{ position: 'absolute' }}
       >
         <ChevronLeft size={20} />
       </button>
       <button 
         onClick={() => scroll('right')}
-        className="absolute right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 shadow-lg sticky"
+        className="absolute right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2 sticky"
         style={{ position: 'absolute' }}
       >
         <ChevronRight size={20} />
@@ -122,13 +122,13 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
             {/* Avatar and Info Overlay (FB Style) */}
             <div className="absolute inset-0 p-3 flex flex-col justify-between">
               <div className="flex justify-start">
-                <div className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden bg-border shadow-md">
+                <div className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden bg-border">
                   <Avatar src={post.avatar_url} className="w-full h-full" />
                 </div>
               </div>
 
               <div>
-                 <p className="text-sm font-bold text-foreground line-clamp-2 leading-tight drop-shadow-md">
+                 <p className="text-sm font-bold text-foreground line-clamp-2 leading-tight">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
                  <div className="flex items-center gap-1 mt-1 text-sm text-foreground/90 font-bold">

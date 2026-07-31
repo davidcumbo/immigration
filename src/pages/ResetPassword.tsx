@@ -85,7 +85,7 @@ export function ResetPassword() {
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-foreground shadow-lg"
+            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-foreground"
           >
             <Globe size={14} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
@@ -97,7 +97,7 @@ export function ResetPassword() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-40 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50"
+                className="absolute right-0 mt-2 w-40 bg-surface border border-white/10 rounded-xl overflow-hidden z-50"
               >
                 {languages.map((lang) => (
                   <button
@@ -187,7 +187,7 @@ export function ResetPassword() {
 
             <button 
               disabled={loading}
-              className="w-full py-4 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-4 shadow-lg active:scale-[0.98] text-xs"
+              className="w-full py-4 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed mt-4 active:scale-[0.98] text-xs"
             >
               {loading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />

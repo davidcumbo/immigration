@@ -1233,6 +1233,38 @@ export type Database = {
           },
         ]
       }
+      journey_ai_instruction_usage: {
+        Row: {
+          ai_feature: string
+          created_at: string
+          id: string
+          instruction_id: string | null
+          instruction_title: string
+        }
+        Insert: {
+          ai_feature: string
+          created_at?: string
+          id?: string
+          instruction_id?: string | null
+          instruction_title: string
+        }
+        Update: {
+          ai_feature?: string
+          created_at?: string
+          id?: string
+          instruction_id?: string | null
+          instruction_title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journey_ai_instruction_usage_instruction_id_fkey"
+            columns: ["instruction_id"]
+            isOneToOne: false
+            referencedRelation: "journey_ai_instructions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       journey_ai_instructions: {
         Row: {
           category: string
@@ -1271,6 +1303,9 @@ export type Database = {
       }
       journey_ai_outputs: {
         Row: {
+          discovery_chat_messages: Json
+          discovery_completed_at: string | null
+          discovery_plan: string | null
           interview_chat_messages: Json
           interview_chat_mode: string
           interview_chat_role: string
@@ -1280,6 +1315,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          discovery_chat_messages?: Json
+          discovery_completed_at?: string | null
+          discovery_plan?: string | null
           interview_chat_messages?: Json
           interview_chat_mode?: string
           interview_chat_role?: string
@@ -1289,6 +1327,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          discovery_chat_messages?: Json
+          discovery_completed_at?: string | null
+          discovery_plan?: string | null
           interview_chat_messages?: Json
           interview_chat_mode?: string
           interview_chat_role?: string
@@ -1401,6 +1442,30 @@ export type Database = {
           status?: string | null
           title?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      journey_discovery_messages: {
+        Row: {
+          id: number
+          user_id: string
+          role: string
+          content: string
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          user_id: string
+          role: string
+          content: string
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          user_id?: string
+          role?: string
+          content?: string
+          created_at?: string
         }
         Relationships: []
       }
@@ -1538,6 +1603,7 @@ export type Database = {
           nationality: string | null
           number_of_dependents: number | null
           origin_country: string | null
+          planning_stage: string | null
           previous_deportation: boolean | null
           previous_illegal_entry: boolean | null
           previous_visa_refusal: boolean | null
@@ -1579,6 +1645,7 @@ export type Database = {
           nationality?: string | null
           number_of_dependents?: number | null
           origin_country?: string | null
+          planning_stage?: string | null
           previous_deportation?: boolean | null
           previous_illegal_entry?: boolean | null
           previous_visa_refusal?: boolean | null
@@ -1620,6 +1687,7 @@ export type Database = {
           nationality?: string | null
           number_of_dependents?: number | null
           origin_country?: string | null
+          planning_stage?: string | null
           previous_deportation?: boolean | null
           previous_illegal_entry?: boolean | null
           previous_visa_refusal?: boolean | null
@@ -2257,6 +2325,7 @@ export type Database = {
           preferred_language: string | null
           role: string | null
           status: string
+          theme: string
           username: string | null
         }
         Insert: {
@@ -2272,6 +2341,7 @@ export type Database = {
           preferred_language?: string | null
           role?: string | null
           status?: string
+          theme?: string
           username?: string | null
         }
         Update: {
@@ -2287,6 +2357,7 @@ export type Database = {
           preferred_language?: string | null
           role?: string | null
           status?: string
+          theme?: string
           username?: string | null
         }
         Relationships: []

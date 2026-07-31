@@ -190,15 +190,15 @@ export function CreditsPage() {
             </>
           ) : (
             <>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
                 <div className="text-3xl font-semibold mb-1 text-accent group-hover:scale-105 transition-transform">{balance}</div>
                 <div className="text-muted-foreground text-sm font-semibold">{t('currentBalanceLabel')}</div>
               </div>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
                 <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_purchased ?? 0}</div>
                 <div className="text-muted-foreground text-sm font-semibold">{t('totalPurchased')}</div>
               </div>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group shadow-sm">
+              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
                 <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_used ?? 0}</div>
                 <div className="text-muted-foreground text-sm font-semibold">{t('totalUsed')}</div>
               </div>
@@ -232,7 +232,7 @@ export function CreditsPage() {
               {packages.map((pkg) => (
                 <div
                   key={pkg.id}
-                  className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all shadow-sm p-8 flex flex-col"
+                  className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
                 >
                   <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm w-fit mb-4">
                     <Zap size={10} className="fill-accent text-accent" />
@@ -246,7 +246,7 @@ export function CreditsPage() {
                   <button
                     onClick={() => handleBuy(pkg.id)}
                     disabled={buyingId !== null}
-                    className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50"
+                    className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
                   >
                     {buyingId === pkg.id ? (
                       <Loader2 className="animate-spin" size={14} />

@@ -186,7 +186,7 @@ export function AdminBusinessDetail({
 
   if (!business) {
     return (
-      <div className="bg-background border border-border rounded-sm shadow-sm p-12 text-center">
+      <div className="bg-background border border-border rounded-sm p-12 text-center">
         <AlertCircle size={32} className="text-muted-foreground mx-auto mb-4" />
         <p className="text-sm font-semibold text-foreground">{t('businessNotFound')}</p>
         <button
@@ -227,7 +227,7 @@ export function AdminBusinessDetail({
   return (
     <div className="space-y-8">
       {/* Header with the same actions as the list */}
-      <div className="bg-background border border-border rounded-sm shadow-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+      <div className="bg-background border border-border rounded-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
         <button
           onClick={onBack}
           className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors"
@@ -277,7 +277,7 @@ export function AdminBusinessDetail({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Identity */}
-        <div className="bg-background border border-border rounded-sm shadow-sm overflow-hidden h-fit">
+        <div className="bg-background border border-border rounded-sm overflow-hidden h-fit">
           <div className="p-8 border-b border-border flex flex-col items-center text-center">
             <Avatar
               src={business.logo_url}
@@ -358,7 +358,7 @@ export function AdminBusinessDetail({
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {stats.map((stat) => (
-              <div key={stat.label} className="bg-background border border-border rounded-sm p-6 shadow-sm">
+              <div key={stat.label} className="bg-background border border-border rounded-sm p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
                     <stat.icon size={16} />
@@ -373,7 +373,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Services */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('servicesOffered')}</h3>
             </div>
@@ -410,7 +410,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Reviews */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border flex items-center justify-between gap-4">
               <h3 className="text-sm font-semibold text-foreground">{t('reviewsLabel')}</h3>
               {averageRating && (
@@ -447,7 +447,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Bookings */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('bookings')}</h3>
             </div>
@@ -490,7 +490,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Service requests */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border flex items-center justify-between gap-4">
               <h3 className="text-sm font-semibold text-foreground">{t('serviceRequests')}</h3>
               {requests.length > 0 && (
@@ -522,7 +522,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Posts */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border flex items-center justify-between gap-4">
               <h3 className="text-sm font-semibold text-foreground">{t('recentPostsTitle')}</h3>
               <span className="text-xs font-semibold text-muted-foreground">
@@ -565,7 +565,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Followers */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border flex items-center justify-between gap-4">
               <h3 className="text-sm font-semibold text-foreground">{t('followers')}</h3>
               <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-accent/10 text-accent border-accent/20">
@@ -601,7 +601,7 @@ export function AdminBusinessDetail({
           </div>
 
           {/* Audience: everyone who has actually transacted with this business */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden shadow-sm">
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
             <div className="p-6 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{t('customers')}</h3>
               <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('customersHint')}</p>

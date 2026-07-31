@@ -447,7 +447,7 @@ export function Feed() {
         <div className="lg:col-span-4 space-y-6 hidden lg:block">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-sm p-5">
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Rss size={16} className="text-accent animate-pulse" />
@@ -500,7 +500,7 @@ export function Feed() {
           </div>
 
           {/* 2. OPORTUNIDADES DE TRABALHO (Jobs Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-sm p-5">
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Briefcase size={16} className="text-accent" />
@@ -548,7 +548,7 @@ export function Feed() {
           </div>
 
           {/* 3. ALOJAMIENTOS EM DESTAQUE (Accommodations Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-sm p-5">
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Home size={16} className="text-accent" />
@@ -601,7 +601,7 @@ export function Feed() {
           </div>
 
           {/* 4. ARTIGOS DO BLOG (Blog Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-sm p-5">
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Globe size={16} className="text-accent" />
@@ -649,7 +649,7 @@ export function Feed() {
           </div>
 
           {/* 5. ESPECIALISTAS RECOMENDADOS (Specialists Section) */}
-          <div className="bg-surface border border-border/50 rounded-sm p-5 shadow-sm">
+          <div className="bg-surface border border-border/50 rounded-sm p-5">
             <div className="flex items-center justify-between gap-2 mb-4 border-b border-border/50 pb-3">
               <div className="flex items-center gap-2">
                 <Star className="text-accent fill-accent" size={16} />

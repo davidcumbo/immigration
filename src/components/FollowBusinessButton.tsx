@@ -108,7 +108,7 @@ export function FollowBusinessButton({
           "px-5 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold text-sm md:text-xs tracking-[0.1em] border transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60",
           following
             ? "bg-surface-2 text-foreground border-border hover:bg-border"
-            : "bg-accent text-accent-foreground border-accent hover:opacity-90 shadow-lg"
+            : "bg-accent text-accent-foreground border-accent hover:opacity-90"
         )}
       >
         {busy

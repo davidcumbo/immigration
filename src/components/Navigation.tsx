@@ -309,7 +309,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 
   return (
     <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
-      <nav className="pointer-events-auto h-10 w-full max-w-sm bg-[#1c1d1e]/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.4)] flex items-center justify-around px-2">
+      <nav className="pointer-events-auto h-10 w-full max-w-sm bg-[#1c1d1e]/80 backdrop-blur-xl border border-white/10 rounded-2xl flex items-center justify-around px-2">
         {navItems.map((item) => {
           const isActive = item.path ? location.pathname === item.path : false;
           const isHeart = item.path === '/relationships';
@@ -635,7 +635,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         "max-md:left-0 max-md:top-0 max-md:bottom-0 max-md:border-r max-md:border-border max-md:w-72 max-md:bg-surface",
         isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
         // Desktop-only styles
-        "md:translate-x-0 md:top-[48px] md:left-4 md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none md:shadow-none"
+        "md:translate-x-0 md:top-[48px] md:left-4 md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
       )}>
         <div className="flex items-center justify-between p-4 md:hidden">
           <Link to="/" className="flex items-center gap-2">
@@ -821,7 +821,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               exit={{ opacity: 0, x: -30 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className={cn(
-                "fixed z-[80] bg-surface border border-border rounded-sm shadow-2xl p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
+                "fixed z-[80] bg-surface border border-border rounded-sm p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
                 // Mobile positions
                 "max-md:inset-x-4 max-md:bottom-20 max-md:top-16",
                 // Desktop positions right next to the left sidebar
@@ -1085,7 +1085,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-sm font-semibold transition-all text-left group shadow-lg shadow-md"
+                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-sm font-semibold transition-all text-left group"
                     >
                       <LogOut size={15} className="text-black group-hover:translate-x-0.5 transition-transform shrink-0" />
                       <span>{t('logOut') || 'Sair'}</span>
@@ -1131,7 +1131,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm shadow-2xl overflow-hidden max-h-[80vh] flex flex-col text-left"
+              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden max-h-[80vh] flex flex-col text-left"
             >
               <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
                 <div className="flex items-center gap-3">
@@ -1290,7 +1290,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col shadow-2xl relative z-[1000] text-left"
+              className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col relative z-[1000] text-left"
             >
               <div className="p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
                 <div className="flex items-center gap-4">
@@ -1312,7 +1312,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 space-y-8 bg-background text-foreground">
                 {/* Header Info */}
                 <div className="flex items-center gap-6">
-                  <div className="w-20 h-20 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0 shadow-lg">
+                  <div className="w-20 h-20 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0">
                     <Avatar src={selectedBookingForDetail.business?.logo_url} className="w-full h-full rounded-sm" />
                   </div>
                   <div>
@@ -1372,7 +1372,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <Link 
                       to={`/messages?type=user&id=${selectedBookingForDetail.business?.owner_id}`}
                       onClick={() => setSelectedBookingForDetail(null)}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all shadow-lg shadow-md"
+                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
                     >
                       <MessageCircle size={16} />
                       {t('messageBusiness')}
@@ -1440,7 +1440,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-md bg-surface border border-border rounded-sm shadow-2xl overflow-hidden flex flex-col text-left"
+              className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden flex flex-col text-left"
             >
               <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
                 <div className="flex items-center gap-3">
@@ -1518,7 +1518,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <button 
                   onClick={handleSendSupport}
                   disabled={sendingSupport || !supportMessage || !supportEmail || !supportFullName}
-                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 shadow-lg shadow-md mt-6"
+                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 mt-6"
                 >
                   {sendingSupport ? <Loader2 className="w-4 h-4 animate-spin text-foreground" /> : <Send size={12} />}
                   {t('sendSupport')}
