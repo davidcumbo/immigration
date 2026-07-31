@@ -127,6 +127,15 @@
     @apply text-base;
   }
 
+  /* Remove autofill shadow/glow from inputs */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px transparent inset !important;
+    box-shadow: 0 0 0 30px transparent inset !important;
+  }
+
   /* List items */
   li {
     @apply text-base leading-relaxed;
