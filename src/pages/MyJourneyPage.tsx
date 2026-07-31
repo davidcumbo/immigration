@@ -49,7 +49,6 @@ import {
   PinOff,
   Compass,
   RotateCcw,
-  Bot,
   Send,
   Maximize2,
   Minimize2
@@ -72,6 +71,7 @@ import { JourneyFinancialTab } from '../components/journey/JourneyFinancialTab';
 import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
+import { PanfiloAvatar } from '../components/PanfiloAvatar';
 
 const getAiInstance = () => {
   return {
@@ -2590,9 +2590,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
                 <section className="bg-surface border border-border rounded-sm p-8 shadow-xl shadow-black/30 text-center">
-                  <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
-                    <Sparkles size={32} className="text-accent" />
-                  </div>
+                  <PanfiloAvatar className="w-16 h-16 border border-accent/20 mx-auto mb-6" />
                   <h2 className="text-base font-semibold text-foreground mb-2">{t('organiseIdeaWithPanfilo')}</h2>
                   <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
                     {t('buildPlanTogether')}
@@ -2654,9 +2652,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   {/* On phones the action buttons wrap under the title instead of squeezing it. */}
                   <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="flex items-center gap-4">
-                      <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
-                        <Sparkles size={16} className="text-accent" />
-                      </div>
+                      <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                       <div>
                         <h3 className="text-xs font-semibold text-foreground">{t('organiseIdeaWithPanfilo')}</h3>
                         <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('buildPlanTogether')}</p>
@@ -2724,13 +2720,13 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
                       return (
                         <div key={index} className={`flex gap-3 max-w-[85%] ${isUser ? 'self-end flex-row-reverse' : 'self-start'}`}>
-                          <div
-                            className={`w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
-                              isUser ? 'bg-accent/10 border-accent/25 text-accent' : 'bg-surface border-border text-muted-foreground'
-                            }`}
-                          >
-                            {isUser ? <User size={14} /> : <Bot size={14} />}
-                          </div>
+                          {isUser ? (
+                            <div className="w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 bg-accent/10 border-accent/25 text-accent">
+                              <User size={14} />
+                            </div>
+                          ) : (
+                            <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                          )}
                           <div
                             className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
                               isUser ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface border-border text-muted-foreground'
@@ -2943,9 +2939,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 
                     {discoveryAwaitingFirstToken && (
                       <div className="flex gap-3 max-w-[85%] self-start">
-                        <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
-                          <Bot size={14} />
-                        </div>
+                        <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
                         <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                           <RefreshCw size={12} className="animate-spin" />
                           <span className="animate-pulse">{t(DISCOVERY_LOADING_VERB_KEYS[discoveryLoadingVerbIndex])}</span>
@@ -3585,9 +3579,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               
               <div className="relative z-10">
                 <div className="flex items-center gap-4 mb-8">
-                  <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                    <Sparkles size={22} className="text-accent" />
-                  </div>
+                  <PanfiloAvatar className="w-12 h-12 border border-accent/20" />
                   <div>
                     <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
                     <p className="text-xs text-muted-foreground font-semibold mt-1">{t('deepJourneyAnalysis')}</p>
@@ -4541,9 +4533,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
               {viewingDocument.ai_feedback && (
                 <div className="p-6 bg-surface border-t border-border">
                   <div className="flex items-start gap-4">
-                    <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0 border border-accent/20 shadow-md">
-                      <Sparkles size={14} />
-                    </div>
+                    <PanfiloAvatar className="w-9 h-9 border border-accent/20 shadow-md shrink-0" />
                     <div>
                       <h4 className="text-sm font-semibold text-accent mb-1.5">{t('panfiloAnalysis')}</h4>
                       <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">

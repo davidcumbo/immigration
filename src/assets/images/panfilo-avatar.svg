@@ -1,0 +1,43 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="panfiloBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2A41"/>
+      <stop offset="100%" stop-color="#0E1826"/>
+    </linearGradient>
+    <linearGradient id="panfiloTie" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C9A24B"/>
+      <stop offset="100%" stop-color="#9C7C2E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <circle cx="128" cy="128" r="128" fill="url(#panfiloBg)"/>
+
+  <!-- Shoulders / suit -->
+  <path d="M40 232c0-46 39-78 88-78s88 32 88 78z" fill="#16233A"/>
+  <path d="M40 232c0-46 39-78 88-78s88 32 88 78z" fill="none" stroke="#2C3E5C" stroke-width="2" opacity="0.6"/>
+
+  <!-- Shirt collar -->
+  <path d="M104 162l24 20 24-20 8 10-32 30-32-30z" fill="#EDEDED"/>
+
+  <!-- Tie -->
+  <path d="M120 172l8 10 8-10-4 52-4 8-4-8z" fill="url(#panfiloTie)"/>
+
+  <!-- Neck -->
+  <rect x="112" y="140" width="32" height="30" rx="10" fill="#8A5A3C"/>
+
+  <!-- Head -->
+  <circle cx="128" cy="104" r="46" fill="#9C6B47"/>
+
+  <!-- Hair -->
+  <path d="M84 96c-2-30 20-50 44-50s46 20 44 50c-6-10-16-16-28-14-4-10-14-16-16-16s-12 6-16 16c-12-2-22 4-28 14z" fill="#D9D9D9"/>
+
+  <!-- Subtle face guide lines (kept minimal/abstract for a placeholder) -->
+  <circle cx="112" cy="106" r="3.5" fill="#3A2418" opacity="0.55"/>
+  <circle cx="144" cy="106" r="3.5" fill="#3A2418" opacity="0.55"/>
+  <path d="M118 128q10 8 20 0" stroke="#3A2418" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- AI spark badge -->
+  <circle cx="196" cy="196" r="30" fill="#0E1826" stroke="#C9A24B" stroke-width="3"/>
+  <path d="M196 180l4.5 11.5L212 196l-11.5 4.5L196 212l-4.5-11.5L180 196l11.5-4.5z" fill="#4C8DC4"/>
+</svg>

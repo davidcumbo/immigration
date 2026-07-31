@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { generateAI } from '../../lib/aiClient';
+import { PanfiloAvatar } from '../PanfiloAvatar';
 
 interface JourneyProgramsTabProps {
   user: any;
@@ -983,9 +984,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   
                   <div className="relative z-10 space-y-6">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                        <Sparkles size={22} className="text-accent" />
-                      </div>
+                      <PanfiloAvatar className="w-12 h-12 border border-accent/20" />
                       <div>
                         <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
                         <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('coupleEducationAnalysis')}</p>

@@ -8,10 +8,9 @@ import {
   Copy, 
   Send, 
   RotateCcw, 
-  MessageSquare, 
-  User, 
-  Bot, 
-  Shield, 
+  MessageSquare,
+  User,
+  Shield,
   Building,
   ChevronDown,
   ChevronUp,
@@ -22,6 +21,7 @@ import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat } from '../../lib/aiClient';
 import { supabase } from '../../lib/supabase';
+import { PanfiloAvatar } from '../PanfiloAvatar';
 
 // Helper function to parse model response and extract correctness feedback if present
 const parseMessageContent = (content: string) => {
@@ -499,9 +499,7 @@ REGRAS CRUCIAIS:
               className="p-8 border-b border-border flex items-center justify-between bg-background/30 rounded-t-sm cursor-pointer hover:bg-background/60 transition-colors select-none group"
             >
               <div className="flex items-center gap-5">
-                <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-                  <Sparkles size={18} className="text-accent" />
-                </div>
+                <PanfiloAvatar className="w-10 h-10 border border-accent/20 group-hover:scale-105 transition-transform duration-300" />
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Guide</h3>
@@ -706,15 +704,13 @@ REGRAS CRUCIAIS:
                     }`}
                   >
                     {/* Avatar do emissor */}
-                    <div
-                      className={`w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 ${
-                        isUser
-                          ? 'bg-accent/10 border-accent/25 text-accent'
-                          : 'bg-surface border-border text-muted-foreground'
-                      }`}
-                    >
-                      {isUser ? <User size={14} /> : <Bot size={14} />}
-                    </div>
+                    {isUser ? (
+                      <div className="w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 bg-accent/10 border-accent/25 text-accent">
+                        <User size={14} />
+                      </div>
+                    ) : (
+                      <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                    )}
 
                     {/* Corpo do balão */}
                     <div
@@ -749,9 +745,7 @@ REGRAS CRUCIAIS:
 
               {awaitingFirstToken && (
                 <div className="flex gap-3 max-w-[85%] self-start animate-pulse">
-                  <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
-                    <Bot size={14} />
-                  </div>
+                  <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
                   <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>{t('panfiloIsResponding')}</span>
