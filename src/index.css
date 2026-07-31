@@ -127,20 +127,22 @@
     @apply text-base;
   }
 
-  /* Remove autofill shadow/glow from inputs */
+  /* Chrome paints its own background on autofilled fields (a light blue in light
+     mode, a slate blue in dark mode) and it cannot be overridden with
+     background-color. The only way to hide it is to cover it with an opaque
+     inset box-shadow, and to force the text colour with -webkit-text-fill-color.
+     The long background-color transition keeps it from flashing on autofill. */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
-  input:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 30px transparent inset !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-  }
-
-  /* Ensure all inputs have no shadow or text effects */
-  input {
-    box-shadow: none !important;
-    text-shadow: none !important;
+  input:-webkit-autofill:active,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--color-background) inset !important;
+    box-shadow: 0 0 0 1000px var(--color-background) inset !important;
+    -webkit-text-fill-color: var(--color-foreground) !important;
+    caret-color: var(--color-foreground);
+    transition: background-color 9999s ease-in-out 0s !important;
   }
 
   /* List items */
