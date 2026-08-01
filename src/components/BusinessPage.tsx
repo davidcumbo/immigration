@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
-import { uploadToR2 } from '../lib/storage';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
@@ -15,6 +14,10 @@ import { ShareMenu } from './ShareMenu';
 import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
+import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
+import { CoverPicker } from './CoverPicker';
+import { PostCoverEditor } from './PostCoverEditor';
+import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { Editor } from '@tiptap/react';
 import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
@@ -285,6 +288,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
   const [newVideoUrl, setNewVideoUrl] = useState('');
   const [postType, setPostType] = useState<'image' | 'video'>('image');
+  const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
+  const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
+  const [newPostTextAlign, setNewPostTextAlign] = useState<TextAlign>(DEFAULT_TEXT_ALIGN);
+  const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
@@ -306,7 +314,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       setNewVideoUrl(youtubeUrl);
     }
   }, [newPostContent, postType]);
-  const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [posts, setPosts] = useState<any[]>([]);
@@ -736,27 +743,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsUploading(true);
-      const { url: publicUrl } = await uploadToR2('posts', file);
-      setNewPostImage(publicUrl);
-    } catch (error) {
-      console.error('Error uploading image:', error);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const fetchPosts = async () => {
     try {
       setLoadingPosts(true);
       const { data, error } = await supabase
         .from('posts')
-        .select('*')
+        .select(`*, ${POST_SLIDES_SELECT}`)
         .eq('business_id', profile.id)
         .order('created_at', { ascending: false });
       
@@ -1174,8 +1166,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
+  const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
+
   const handleCreatePost = async () => {
-    if (postType === 'image' && !newPostContent.trim()) return;
+    // A deck with slides is publishable even if the cover description is empty.
+    if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
     if (postType === 'video' && !newVideoUrl.trim()) return;
     try {
       setIsSubmitting(true);
@@ -1211,27 +1206,46 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           await supabase.from('post_community_groups').insert(groupLinks);
         }
 
-        addToast(t('postCreated'), 'success');
+        addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         setNewVideoUrl('');
         setSelectedGroupIds([]);
       } else {
-        const { error } = await supabase
+        const { data: postData, error } = await supabase
           .from('posts')
           .insert({
             author_id: user.id,
             title: newPostTitle,
             content: newPostContent,
             image_url: newPostImage,
+            text_align: newPostTextAlign,
+            vertical_align: newPostVerticalAlign,
             business_id: profile.id
-          });
+          })
+          .select('id')
+          .single();
 
         if (error) throw error;
-        addToast(t('postCreated'), 'success');
+
+        // Slides go through the RPC — the table is read-only to clients.
+        const payload = toSlidePayload(newPostSlides);
+        if (postData?.id && payload.length > 0) {
+          const { error: slidesError } = await supabase.rpc('save_post_slides', {
+            p_post_id: postData.id,
+            p_slides: payload,
+          });
+          if (slidesError) throw slidesError;
+        }
+
+        addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
       }
 
       setNewPostContent('');
       setNewPostTitle('');
       setNewPostImage(null);
+      setNewPostSlides([]);
+      setActiveSlideKey(COVER_KEY);
+      setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
+      setNewPostVerticalAlign(DEFAULT_VERTICAL_ALIGN);
       setShowCreatePost(false);
       fetchPosts();
     } catch (err) {
@@ -1684,9 +1698,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </div>
       ) : (
         <>
-        <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-4">
+        <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
-            
+
             {/* Left Column (Banner, Profile Info, Tabs, and Dynamic Content Area) */}
             <div className="lg:col-span-8 space-y-6">
               
@@ -1851,162 +1865,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   >
                 {activeTab === 'posts' && (
                   <div className="flex flex-col gap-6">
-                {isOwner && showCreatePost && (
-                  <div id="create-post-section" className="bg-surface rounded-sm p-4 border border-border">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-border">
-                        <Avatar src={profile.avatar} className="w-full h-full" />
-                      </div>
-                      <div className="flex-1 bg-surface-2 rounded-sm px-4 py-2.5 text-muted-foreground cursor-pointer hover:bg-border transition-colors font-medium text-sm">
-                        {t('postContentPlaceholder') || 'No que estás a pensar?'}
-                      </div>
-                    </div>
-                    
-                    <div className="border-t border-border pt-4">
-                      <input 
-                        type="text"
-                        placeholder={t('postTitlePlaceholder')}
-                        className="w-full bg-transparent border-none focus:ring-0 text-lg font-bold py-2 outline-none mb-2 text-foreground placeholder:text-slate-500"
-                        value={newPostTitle}
-                        onChange={(e) => setNewPostTitle(e.target.value)}
-                      />
-
-                      {postType === 'video' ? (
-                        <div className="space-y-4">
-                          <div className="bg-surface rounded-sm border border-border p-4">
-                            <div className="flex items-center justify-between mb-4">
-                              <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
-                              <div className="flex items-center gap-2 bg-surface-2 rounded-sm px-3 py-1 border border-border">
-                                <Search size={14} className="text-muted-foreground" />
-                                <input
-                                  type="text"
-                                  placeholder={t('filterGroupsPlaceholder')}
-                                  value={groupSearchQuery}
-                                  onChange={(e) => setGroupSearchQuery(e.target.value)}
-                                  className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2 max-h-[180px] overflow-y-auto p-1 scrollbar-hide">
-                              {allCommunityGroups
-                                .filter(group => {
-                                  const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
-                                  if (searchTerms.length === 0) return true;
-                                  const groupName = group.name.toLowerCase();
-                                  return searchTerms.every(term => groupName.includes(term));
-                                })
-                                .map(group => (
-                                <button
-                                  key={group.id}
-                                  onClick={() => {
-                                    if (selectedGroupIds.includes(group.id)) {
-                                      setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
-                                    } else {
-                                      setSelectedGroupIds(prev => [...prev, group.id]);
-                                    }
-                                  }}
-                                  className={cn(
-                                    "px-3 py-1.5 rounded-sm text-sm font-semibold transition-all border flex items-center gap-2",
-                                    selectedGroupIds.includes(group.id) 
-                                      ? "bg-accent/20 text-accent border-accent/50" 
-                                      : "bg-surface-2 text-muted-foreground border-border hover:bg-border"
-                                  )}
-                                >
-                                  {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                                  {group.name}
-                                </button>
-                              ))}
-                            </div>
-                            
-                            <div className="mt-4 flex items-center justify-between text-xs font-semibold text-muted-foreground bg-surface-2 p-2 rounded-sm">
-                              <span>Selecionados: {selectedGroupIds.length}</span>
-                              {selectedGroupIds.length > 0 && (
-                                <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="bg-surface rounded-sm border border-border p-4">
-                            <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
-                            <RichTextEditor 
-                              content={newPostContent}
-                              onChange={setNewPostContent}
-                              placeholder={t('postContentPlaceholder')}
-                              onEditorReady={setEditor}
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <RichTextEditor 
-                            content={newPostContent}
-                            onChange={setNewPostContent}
-                            placeholder={t('postContentPlaceholder')}
-                            onEditorReady={setEditor}
-                          />
-                          {newPostImage && (
-                            <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
-                              <img src={newPostImage} alt={t('postPreviewAlt')} className="w-full max-h-[400px] object-cover opacity-80" />
-                              <button onClick={() => setNewPostImage(null)} className="absolute top-3 right-3 p-1.5 bg-background/60 rounded-sm text-foreground hover:bg-surface transition-all border border-border"><X size={18} /></button>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between mt-4">
-                      <div className="flex items-center gap-4">
-                        <button 
-                          onClick={() => setPostType('image')}
-                          className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-sm transition-all",
-                            postType === 'image' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <ImageIcon size={18} />
-                          {t('photo')}
-                        </button>
-                        <button 
-                          onClick={() => setPostType('video')}
-                          className={cn(
-                            "flex items-center gap-2 px-3 py-2 rounded-sm font-semibold text-sm transition-all",
-                            postType === 'video' ? "bg-surface-2 text-foreground" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <Video size={18} />
-                          {t('video')}
-                        </button>
-                      </div>
-
-                      <div className="flex-1 max-w-md flex items-center justify-end gap-2">
-                        {postType === 'image' ? (
-                          <label className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2 rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors">
-                            <PlusCircle size={16} />
-                            {t('uploadPhoto') || 'Upload'}
-                            <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} disabled={isUploading} />
-                          </label>
-                        ) : (
-                          <input 
-                            type="text"
-                            placeholder={t('youtubeLinkPlaceholder')}
-                            value={newVideoUrl}
-                            onChange={(e) => setNewVideoUrl(e.target.value)}
-                            className="flex-1 bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm font-semibold text-foreground focus:outline-none focus:border-white/20"
-                          />
-                        )}
-                        
-                        <button 
-                          onClick={handleCreatePost}
-                          disabled={isSubmitting || (postType === 'image' && !newPostContent.trim()) || (postType === 'video' && !newVideoUrl.trim())}
-                          className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-50 active:scale-95 text-sm"
-                        >
-                          {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : t('publishPost')}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                {/* The only other way into this composer is a one-time onboarding
+                    prompt (setShowCreatePost after the "Manage Posts" CTA on first
+                    setup) — without this, an owner returning later has no way to
+                    open it again. */}
+                {isOwner && !showCreatePost && (
+                  <button
+                    onClick={() => setShowCreatePost(true)}
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground transition-all active:scale-[0.99]"
+                  >
+                    <PlusCircle size={16} className="text-accent" />
+                    {t('createPost') || 'Criar Publicação'}
+                  </button>
                 )}
-
                 {loadingPosts ? (
                   <div className="space-y-6">
                     <PostSkeleton />
@@ -2035,6 +1906,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       title: post.title,
                       image: post.image_url,
                       youtube_url: post.youtube_url,
+                      slides: mapSlideRows(post.slides),
+                      status: post.status,
+                      moderation_note: post.moderation_note,
                       likes: post.likes_count || 0,
                       comments: post.comments_count || 0,
                       shares: post.shares_count || 0,
@@ -2733,6 +2607,220 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Create Post Modal — mirrors ProfilePage's composer exactly: cover
+          templates only (no photo upload), written on directly. */}
+      {isOwner && showCreatePost && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-surface border-0 sm:border border-border sm:rounded-sm w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh] overflow-hidden"
+          >
+            {/* Sticky header: title row, then the single formatting toolbar. On a
+                phone they stack so neither gets squeezed. */}
+            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <h3 className="text-base font-semibold text-foreground truncate">
+                  {t('createPost') || 'Criar Publicação'}
+                </h3>
+                <button
+                  onClick={() => setShowCreatePost(false)}
+                  aria-label={t('close') || 'Fechar'}
+                  className="w-9 h-9 shrink-0 flex items-center justify-center hover:bg-surface-2 rounded-sm transition-colors"
+                >
+                  <X size={20} className="text-muted-foreground" />
+                </button>
+              </div>
+              <RichTextToolbar editor={editor} />
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-6">
+              <div className="flex gap-3 sm:gap-4">
+                <div className="hidden sm:flex w-12 h-12 rounded-full bg-surface-2 border border-border items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
+                  <Avatar src={profile.avatar} className="w-full h-full" />
+                </div>
+                <div className="flex-1 min-w-0 space-y-3">
+                  {/* Photo posts get their title on the cover itself (see
+                      PostCoverEditor); only video posts still need a plain field. */}
+                  {postType === 'video' && (
+                    <input
+                      type="text"
+                      placeholder={t('postTitlePlaceholder')}
+                      className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
+                      value={newPostTitle}
+                      onChange={(e) => setNewPostTitle(e.target.value)}
+                    />
+                  )}
+
+                  {postType === 'video' ? (
+                    <div className="space-y-4">
+                      <div className="bg-surface-2 rounded-sm border border-border p-4">
+                        <div className="flex items-center justify-between mb-4">
+                          <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
+                          <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
+                            <Search size={14} className="text-muted-foreground" />
+                            <input
+                              type="text"
+                              placeholder={t('filterGroupsPlaceholder')}
+                              value={groupSearchQuery}
+                              onChange={(e) => setGroupSearchQuery(e.target.value)}
+                              className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
+                          {allCommunityGroups
+                            .filter(group => {
+                              const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
+                              if (searchTerms.length === 0) return true;
+                              const groupName = group.name.toLowerCase();
+                              return searchTerms.every(term => groupName.includes(term));
+                            })
+                            .map(group => (
+                            <button
+                              key={group.id}
+                              onClick={() => {
+                                if (selectedGroupIds.includes(group.id)) {
+                                  setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
+                                } else {
+                                  setSelectedGroupIds(prev => [...prev, group.id]);
+                                }
+                              }}
+                              className={cn(
+                                "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
+                                selectedGroupIds.includes(group.id)
+                                  ? "bg-accent text-accent-foreground border-accent"
+                                  : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
+                              )}
+                            >
+                              {selectedGroupIds.includes(group.id) && <Check size={12} />}
+                              {group.name}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
+                          <span>Selecionados: {selectedGroupIds.length}</span>
+                          {selectedGroupIds.length > 0 && (
+                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="bg-surface-2 rounded-sm border border-border p-4">
+                        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
+                        <RichTextEditor
+                          content={newPostContent}
+                          onChange={setNewPostContent}
+                          placeholder={t('whatsOnYourMind')}
+                          onEditorReady={setEditor}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    /* Cover + slides. The right-hand pane is the same editor as
+                       before; only the slide sidebar is new. */
+                    <PostSlidesEditor
+                      slides={newPostSlides}
+                      onSlidesChange={setNewPostSlides}
+                      activeKey={activeSlideKey}
+                      onActiveKeyChange={setActiveSlideKey}
+                      onEditorReady={setEditor}
+                    >
+                      {/* The cover is written on directly — title and description
+                          are typed over the artwork, not in fields above it. */}
+                      <PostCoverEditor
+                        image={newPostImage}
+                        title={newPostTitle}
+                        onTitleChange={setNewPostTitle}
+                        content={newPostContent}
+                        onContentChange={setNewPostContent}
+                        textAlign={newPostTextAlign}
+                        onTextAlignChange={setNewPostTextAlign}
+                        verticalAlign={newPostVerticalAlign}
+                        onVerticalAlignChange={setNewPostVerticalAlign}
+                        onEditorReady={setEditor}
+                        onPickCover={() => setShowCoverPicker(true)}
+                      />
+                    </PostSlidesEditor>
+                  )}
+
+                  {/* One footer bar: post type on the left, its one contextual
+                      control in the middle, publish on the right. */}
+                  <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+                      <button
+                        onClick={() => setPostType('image')}
+                        className={cn(
+                          "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                          postType === 'image' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <ImageIcon size={16} />
+                        {t('photo')}
+                      </button>
+                      <button
+                        onClick={() => setPostType('video')}
+                        className={cn(
+                          "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                          postType === 'video' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <Video size={16} />
+                        {t('video')}
+                      </button>
+                    </div>
+
+                    {postType === 'image' ? (
+                      /* The cover is the only place an image is allowed, so the
+                         upload control is hidden while a slide is selected. */
+                      activeSlideKey === COVER_KEY ? (
+                        <button
+                          onClick={() => setShowCoverPicker(true)}
+                          className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors border border-border"
+                        >
+                          <ImageIcon size={16} className="text-accent" />
+                          {t('chooseCover')}
+                        </button>
+                      ) : (
+                        <span className="text-xs font-bold text-muted-foreground">
+                          {t('slidesNoImagesHint') || 'Imagens só na capa.'}
+                        </span>
+                      )
+                    ) : (
+                      <input
+                        type="text"
+                        placeholder={t('youtubeLinkPlaceholder')}
+                        value={newVideoUrl}
+                        onChange={(e) => setNewVideoUrl(e.target.value)}
+                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all"
+                      />
+                    )}
+
+                    <button
+                      onClick={handleCreatePost}
+                      disabled={isSubmitting || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newVideoUrl.trim())}
+                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
+                    >
+                      {isSubmitting ? t('posting') : t('publishPost')}
+                      <Send size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          <CoverPicker
+            open={showCoverPicker}
+            value={newPostImage}
+            onSelect={setNewPostImage}
+            onClose={() => setShowCoverPicker(false)}
+          />
+        </div>
+      )}
 
       {/* Contact Modal */}
       <AnimatePresence>
