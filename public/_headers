@@ -1,0 +1,37 @@
+# Cloudflare Pages response headers.
+
+# Everything under here is served directly by Pages' static hosting (the homepage,
+# the SPA shell, /assets/*.js/css) — it never passes through worker/index.ts, which
+# only runs for /api, /media and /private (see functions/*/[[path]].ts). So the same
+# baseline security headers that Worker sets for those routes need to be repeated
+# here for every other response. Keep the two in sync if either changes.
+#
+# CSP is the main defense against XSS actually executing: the app renders rich text /
+# AI-generated markdown via dangerouslySetInnerHTML in a few places (post slides,
+# covers), so even a sanitizer bug can't get an injected <script> tag to run without
+# 'unsafe-inline'/'unsafe-eval' in script-src, which this deliberately never grants.
+# style-src needs 'unsafe-inline' because the app (and Framer Motion) sets inline
+# `style` attributes everywhere. img/media allow Supabase (avatars/legacy storage)
+# and Unsplash (seeded demo content) plus blob:/data: for local previews (cropper,
+# QR codes, getUserMedia recordings) before upload.
+#
+# immi7.pages.dev is allowlisted because uploads bake their public URL in at
+# upload time (absolute https://immi7.pages.dev/media/... links stored in the DB),
+# so on any other domain 'self' stops covering historical avatars, logos, and
+# publicity/story media. picsum.photos seeds placeholder avatars.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(self), payment=(self)
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos; font-src 'self' data:; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+
+# Cover templates are a fixed, shared library: a given filename always holds the
+# same artwork (changing a cover means adding a new id, not editing one in
+# place). Without this they inherit Pages' default max-age=0, which forces a
+# revalidation round-trip per cover per page view — the exact cost this feature
+# exists to remove.
+/covers/*
+  Cache-Control: public, max-age=31536000, immutable

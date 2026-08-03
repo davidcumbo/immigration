@@ -119,11 +119,46 @@ const ALLOWED_UPLOAD_TYPES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 
+// CSP is the main defense against XSS actually executing: the app renders rich text /
+// AI-generated markdown via dangerouslySetInnerHTML in a few places (post slides, covers),
+// so even a sanitizer bug can't get a <script> tag to run without 'unsafe-inline'/'unsafe-eval'
+// in script-src, which this deliberately never grants. style-src needs 'unsafe-inline' because
+// the app (and Framer Motion) sets inline `style` attributes everywhere — that's a much smaller
+// attack surface than script execution. img/media allow Supabase (avatars/legacy storage) and
+// Unsplash (seeded demo content) plus blob:/data: for local previews (cropper, QR codes,
+// getUserMedia recordings) before upload.
+//
+// `'self'` resolves to whatever domain the page is served from — but every
+// upload made before a custom domain existed has its public URL permanently
+// baked in as an absolute `https://immi7.pages.dev/media/...` link (handleUpload
+// builds it from the request's origin at upload time, not a stable one). Viewed
+// from any other domain (immitrip.com, a preview deploy, etc.), 'self' no longer
+// covers those, so the old domain is allowlisted explicitly here rather than
+// re-uploading years of historical avatars/logos/publicity media. picsum.photos
+// is an external placeholder-avatar seed source used the same way as Unsplash.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos",
+  "font-src 'self' data:",
+  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+  "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+  "Permissions-Policy": "geolocation=(), camera=(self), microphone=(self), payment=(self)",
+  "Cross-Origin-Opener-Policy": "same-origin",
 };
 
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
