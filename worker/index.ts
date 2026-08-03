@@ -136,12 +136,18 @@ const ALLOWED_UPLOAD_TYPES = [
 // covers those, so the old domain is allowlisted explicitly here rather than
 // re-uploading years of historical avatars/logos/publicity media. picsum.photos
 // is an external placeholder-avatar seed source used the same way as Unsplash.
+//
+// fonts.googleapis.com/fonts.gstatic.com are required because src/index.css opens
+// with an `@import url(https://fonts.googleapis.com/...)` that Vite leaves intact
+// in the bundled CSS, so the browser fetches it at runtime. Without these the
+// whole platform silently falls back to system fonts (the stylesheet is refused
+// by style-src, and the woff2 files it points at by font-src).
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   "object-src 'none'",

@@ -19,6 +19,11 @@
 # upload time (absolute https://immi7.pages.dev/media/... links stored in the DB),
 # so on any other domain 'self' stops covering historical avatars, logos, and
 # publicity/story media. picsum.photos seeds placeholder avatars.
+#
+# fonts.googleapis.com/fonts.gstatic.com are required: src/index.css opens with an
+# `@import url(https://fonts.googleapis.com/...)` that Vite keeps in the bundled
+# CSS, so the browser fetches it at runtime. Without them the whole platform
+# silently falls back to system fonts.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -26,7 +31,7 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   Permissions-Policy: geolocation=(), camera=(self), microphone=(self), payment=(self)
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos; font-src 'self' data:; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Cover templates are a fixed, shared library: a given filename always holds the
 # same artwork (changing a cover means adding a new id, not editing one in
