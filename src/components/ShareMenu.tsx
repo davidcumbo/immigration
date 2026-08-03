@@ -81,7 +81,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-sm bg-surface border border-white/10 rounded-3xl p-6 overflow-hidden"
+        className="relative w-full max-w-sm bg-surface border border-border rounded-3xl p-6 overflow-hidden"
       >
         <div className="flex items-center justify-between mb-6">
           <div className="flex flex-col">
@@ -115,7 +115,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
                 }
               }}
             >
-              <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30">
+              <div className="w-14 h-14 rounded-2xl bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-blue-500/30">
                 {link.icon}
               </div>
               <span className="text-sm font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{link.name}</span>
@@ -129,7 +129,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             }}
             className="flex flex-col items-center gap-2 group"
           >
-            <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30">
+            <div className="w-14 h-14 rounded-2xl bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-blue-500/30">
               <Copy size={20} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
             </div>
             <span className="text-sm font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{t('copyLink') || 'Copiar'}</span>
@@ -142,7 +142,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
             }}
             className="flex flex-col items-center gap-2 group"
           >
-            <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-white/10 group-hover:border-blue-500/30">
+            <div className="w-14 h-14 rounded-2xl bg-surface-2 flex items-center justify-center group-hover:scale-110 transition-all duration-300 border border-border group-hover:border-blue-500/30">
               <Share2 size={20} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
             </div>
             <span className="text-sm font-semibold text-slate-500 group-hover:text-slate-900 dark:group-hover:text-foreground transition-colors">{t('more') || 'Mais'}</span>

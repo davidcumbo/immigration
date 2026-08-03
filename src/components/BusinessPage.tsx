@@ -1390,14 +1390,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="max-w-md w-full bg-surface border border-white/10 rounded-2xl p-8 backdrop-blur-sm text-center"
+          className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 backdrop-blur-sm text-center"
         >
           <AlertTriangle className="text-accent mx-auto mb-6" size={40} />
           <h1 className="text-2xl font-bold text-foreground mb-2">{t('pageUnavailable') || 'Página Indisponível'}</h1>
           <p className="text-slate-400 mb-8">{t('businessDeactivatedByAdmin') || 'Esta página foi desativada pela administração.'}</p>
           <button 
             onClick={() => navigate('/specialists')}
-            className="w-full py-3 bg-white/10 text-foreground font-bold rounded-xl hover:bg-foreground/20 transition-all active:scale-95 border border-white/10"
+            className="w-full py-3 bg-surface-2 text-foreground font-bold rounded-xl hover:bg-foreground/20 transition-all active:scale-95 border border-border"
           >
             {t('backToSpecialists') || 'Voltar para Especialistas'}
           </button>
@@ -1525,7 +1525,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-white/5 text-muted-foreground border border-border px-4 py-3 rounded-sm text-xs font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
+                              className="bg-surface-2 text-muted-foreground border border-border px-4 py-3 rounded-sm text-xs font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
                             >
                               <X size={14} /> {t('reject')}
                             </button>
@@ -1755,7 +1755,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           <p className="text-sm md:text-xs font-bold text-slate-500">
                             s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
                           </p>
-                          <span className="text-sm md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-white/5 rounded-md">
+                          <span className="text-sm md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-surface-2 rounded-md">
                             {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
                           </span>
                         </div>
@@ -2701,7 +2701,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                           ))}
                         </div>
 
-                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
+                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
                           <span>Selecionados: {selectedGroupIds.length}</span>
                           {selectedGroupIds.length > 0 && (
                             <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>

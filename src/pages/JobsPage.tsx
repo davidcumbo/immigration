@@ -286,7 +286,7 @@ export function JobsPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -467,7 +467,7 @@ export function JobsPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-md overflow-hidden"
+              className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-md overflow-hidden"
             >
               <div className="p-8">
                 <div className="flex items-center justify-between mb-8">
@@ -488,7 +488,7 @@ export function JobsPage() {
                         required
                         type="text" 
                         placeholder={t('jobTitlePlaceholder')}
-                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
+                        className="w-full bg-surface border border-border rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                         value={newJob.title}
                         onChange={(e) => setNewJob({...newJob, title: e.target.value})}
                       />
@@ -499,7 +499,7 @@ export function JobsPage() {
                         required
                         type="text" 
                         placeholder={t('jobLocationPlaceholder')}
-                        className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
+                        className="w-full bg-surface border border-border rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                         value={newJob.location}
                         onChange={(e) => setNewJob({...newJob, location: e.target.value})}
                       />
@@ -512,7 +512,7 @@ export function JobsPage() {
                       required
                       type="text" 
                       placeholder={t('countryPlaceholder')}
-                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
+                      className="w-full bg-surface border border-border rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors text-sm font-bold"
                       value={newJob.country}
                       onChange={(e) => setNewJob({...newJob, country: e.target.value})}
                     />
@@ -524,7 +524,7 @@ export function JobsPage() {
                       required
                       rows={6}
                       placeholder={t('jobDescPlaceholder')}
-                      className="w-full bg-surface border border-white/10 rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors resize-none text-sm font-medium"
+                      className="w-full bg-surface border border-border rounded-md px-4 py-3 focus:border-blue-500 outline-none transition-colors resize-none text-sm font-medium"
                       value={newJob.description}
                       onChange={(e) => setNewJob({...newJob, description: e.target.value})}
                     />

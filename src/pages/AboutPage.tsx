@@ -71,7 +71,7 @@ export function AboutPage() {
   const milestones = [
     { 
       year: '2024', 
-      title: isPt ? 'Fundação da IMMIGRATION7' : isFr ? 'Fondation d\'IMMIGRATION7' : 'IMMIGRATION7 Founded',
+      title: isPt ? 'Fundação da IMMI-way' : isFr ? 'Fondation d\'IMMI-way' : 'IMMI-way Founded',
       event: isPt 
         ? 'Lançamento da visão por David Cumbo (D.C) para humanizar a mobilidade internacional e conectar migrantes.'
         : isFr 
@@ -137,9 +137,9 @@ export function AboutPage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="IMMI-way" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMI-way</span>
           </Link>
         </div>
 
@@ -158,7 +158,7 @@ export function AboutPage() {
           <div className="relative z-10 max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-xs font-semibold">
               <Globe size={13} /> 
-              <span>{isPt ? t('aboutImmigration7') : isFr ? 'À Propos d\'IMMIGRATION7' : 'About IMMIGRATION7'}</span>
+              <span>{isPt ? t('aboutImmiWay') : isFr ? 'À Propos d\'IMMI-way' : 'About IMMI-way'}</span>
             </div>
             
             <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-foreground leading-tight">
@@ -168,10 +168,10 @@ export function AboutPage() {
 
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-bold">
               {isPt 
-                ? 'A IMMIGRATION7 é o ecossistema tecnológico definitivo concebido para simplificar, orientar e unir pessoas durante todo o seu processo de transição internacional, desde os primeiros passos legais até à plena integração no novo destino.'
+                ? 'A IMMI-way é o ecossistema tecnológico definitivo concebido para simplificar, orientar e unir pessoas durante todo o seu processo de transição internacional, desde os primeiros passos legais até à plena integração no novo destino.'
                 : isFr 
-                  ? 'IMMIGRATION7 est l\'écosystème technologique ultime conçu pour simplifier, guider et rassembler les personnes lors de leur transition internationale.'
-                  : 'IMMIGRATION7 is the ultimate technological ecosystem built to simplify, guide, and connect individuals throughout their international relocation.'}
+                  ? 'IMMI-way est l\'écosystème technologique ultime conçu pour simplifier, guider et rassembler les personnes lors de leur transition internationale.'
+                  : 'IMMI-way is the ultimate technological ecosystem built to simplify, guide, and connect individuals throughout their international relocation.'}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -227,10 +227,10 @@ export function AboutPage() {
 
               <blockquote className="text-xs sm:text-sm text-foreground bg-surface-2 p-4 rounded-sm border-l-2 border-accent font-medium leading-relaxed">
                 "{isPt 
-                  ? 'A IMMIGRATION7 nasceu do propósito de garantir que nenhum imigrante enfrente os desafios da expatriação sem apoio, clareza e dignidade. Criamos uma bússola segura para conectar pessoas a novas oportunidades.'
+                  ? 'A IMMI-way nasceu do propósito de garantir que nenhum imigrante enfrente os desafios da expatriação sem apoio, clareza e dignidade. Criamos uma bússola segura para conectar pessoas a novas oportunidades.'
                   : isFr 
-                    ? 'IMMIGRATION7 est née avec pour objectif de veiller à ce qu\'aucun immigrant ne soit confronté seul aux défis de l\'expatriation. Nous avons créé une boussole sûre pour guider chacun.'
-                    : 'IMMIGRATION7 was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
+                    ? 'IMMI-way est née avec pour objectif de veiller à ce qu\'aucun immigrant ne soit confronté seul aux défis de l\'expatriation. Nous avons créé une boussole sûre pour guider chacun.'
+                    : 'IMMI-way was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
               </blockquote>
 
               <p className="text-sm text-muted-foreground font-bold leading-relaxed">
@@ -245,7 +245,7 @@ export function AboutPage() {
 
         {/* Mission, Vision, Solution */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-accent/40 transition-all">
             <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Target size={20} />
             </div>
@@ -259,7 +259,7 @@ export function AboutPage() {
             </p>
           </div>
 
-          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-accent/40 transition-all">
             <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Eye size={20} />
             </div>
@@ -273,7 +273,7 @@ export function AboutPage() {
             </p>
           </div>
 
-          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-white/20 transition-all">
+          <div className="bg-surface border border-border rounded-sm p-6 space-y-3 hover:border-accent/40 transition-all">
             <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <Compass size={20} />
             </div>
@@ -292,7 +292,7 @@ export function AboutPage() {
         <section className="space-y-5">
           <div className="text-center space-y-1">
             <span className="text-sm font-semibold text-accent">
-              {isPt ? 'Ecossistema IMMIGRATION7' : 'IMMIGRATION7 Platform Ecosystem'}
+              {isPt ? 'Ecossistema IMMI-way' : 'IMMI-way Platform Ecosystem'}
             </span>
             <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
               {isPt ? 'Serviços & Recursos Globais' : 'Global Services & Resources'}
@@ -301,7 +301,7 @@ export function AboutPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {pillars.map((item, idx) => (
-              <div key={idx} className="bg-surface border border-border rounded-sm p-5 space-y-2 hover:border-white/20 transition-all">
+              <div key={idx} className="bg-surface border border-border rounded-sm p-5 space-y-2 hover:border-accent/40 transition-all">
                 <item.icon size={22} className="text-accent" />
                 <h4 className="text-xs font-semibold text-foreground">{item.title}</h4>
                 <p className="text-sm text-muted-foreground leading-relaxed font-medium">{item.desc}</p>
@@ -357,7 +357,7 @@ export function AboutPage() {
         {/* Footer Navigation & Legal Links */}
         <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <div>
-            © {new Date().getFullYear()} IMMIGRATION7, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
+            © {new Date().getFullYear()} IMMI-way, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-foreground">

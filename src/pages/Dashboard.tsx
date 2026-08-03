@@ -1109,9 +1109,9 @@ export function Dashboard() {
         {showChat && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowChat(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-lg flex flex-col h-[80vh] overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-lg flex flex-col h-[80vh] overflow-hidden">
               {/* Header */}
-              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface/30">
+              <div className="p-6 border-b border-border flex items-center justify-between bg-surface/30">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
                     <Shield size={24} className="text-foreground" />
@@ -1142,7 +1142,7 @@ export function Dashboard() {
                       <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                         <div className={cn(
                           "max-w-[80%] p-4 rounded-lg space-y-2 relative",
-                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-white/5 rounded-tl-none px-5"
+                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
                         )}>
                           {!isMe && (
                             <p className="text-xs font-semibold text-blue-500">
@@ -1150,7 +1150,7 @@ export function Dashboard() {
                             </p>
                           )}
                           {msg.image_url && (
-                             <div className="rounded-lg overflow-hidden border border-white/5 mb-2 bg-black/20">
+                             <div className="rounded-lg overflow-hidden border border-border mb-2 bg-foreground/5">
                               <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
                             </div>
                           )}
@@ -1167,7 +1167,7 @@ export function Dashboard() {
               </div>
 
               {/* Input Area */}
-              <div className="p-6 border-t border-white/10 bg-surface/30">
+              <div className="p-6 border-t border-border bg-surface/30">
                 <div className="flex items-end gap-3">
                   <div className="flex-1 relative">
                     <textarea 
@@ -1179,7 +1179,7 @@ export function Dashboard() {
                           sendMessage();
                         }
                       }}
-                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
+                      className="w-full px-5 py-4 bg-border border border-border rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
                       rows={1}
                       placeholder={t('writeMessage')}
                     />

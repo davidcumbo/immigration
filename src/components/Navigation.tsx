@@ -146,10 +146,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {/* Left: Logo */}
       <div className="flex items-center gap-2">
         <Link to="/" className="flex items-center gap-3 pr-2">
-          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-white/10">
+          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-border">
             <span className="font-bold text-surface text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-foreground text-base">IMMIGRATION7</span>
+          <span className="hidden lg:block font-bold text-foreground text-base">IMMI-way</span>
         </Link>
       </div>
       
@@ -164,7 +164,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder') || 'Pesquisar no IMMIGRATION7...'}
+              placeholder={t('searchPlaceholder') || 'Pesquisar no IMMI-way...'}
               className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder-muted-foreground outline-none transition-all"
             />
           </div>
@@ -309,7 +309,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 
   return (
     <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
-      <nav className="pointer-events-auto h-10 w-full max-w-sm bg-[#1c1d1e]/80 backdrop-blur-xl border border-white/10 rounded-2xl flex items-center justify-around px-2">
+      <nav className="pointer-events-auto h-10 w-full max-w-sm bg-surface/80 backdrop-blur-xl border border-border rounded-2xl flex items-center justify-around px-2">
         {navItems.map((item) => {
           const isActive = item.path ? location.pathname === item.path : false;
           const isHeart = item.path === '/relationships';
@@ -639,7 +639,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       )}>
         <div className="flex items-center justify-between p-4 md:hidden">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center overflow-hidden border border-white/10 p-1">
+            <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center overflow-hidden border border-border p-1">
               <span className="font-bold text-surface">U</span>
             </div>
             <span className="font-bold text-lg tracking-tight text-foreground">r/UnitedAfrica</span>
@@ -821,11 +821,13 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               exit={{ opacity: 0, x: -30 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className={cn(
-                "fixed z-[80] bg-surface border border-border rounded-sm p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
-                // Mobile positions
-                "max-md:inset-x-4 max-md:bottom-20 max-md:top-16",
-                // Desktop positions right next to the left sidebar
-                "md:top-[64px] md:left-[244px] lg:left-[276px] md:w-[340px] md:h-[calc(100vh-96px)]"
+                "fixed z-[80] bg-surface p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
+                // Mobile: a true full-screen page, not a floating panel — no
+                // margins, no border/rounding, matching how a native app's
+                // "Menu" screen takes over the whole viewport.
+                "max-md:inset-0 max-md:border-0 max-md:rounded-none",
+                // Desktop positions right next to the left sidebar, unchanged
+                "md:border md:border-border md:rounded-sm md:top-[64px] md:left-[244px] lg:left-[276px] md:w-[340px] md:h-[calc(100vh-96px)]"
               )}
             >
               {/* Flyout Header */}
@@ -838,7 +840,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     {t('accessAllSections') || 'Aceda a todas as secções sem scroll'}
                   </p>
                 </div>
-                <button 
+                <button
                   onClick={() => setIsMoreOpen(false)}
                   className="p-2.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors shrink-0"
                 >
@@ -846,14 +848,36 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </button>
               </div>
 
+              {/* Mobile-only profile card, up top like a native app's full-screen
+                  Menu — the same badge reappears at the bottom for desktop. */}
+              {session && profile && (
+                <div className="md:hidden flex items-center gap-3 p-3 bg-background border border-border rounded-sm">
+                  <div className="w-11 h-11 rounded-sm overflow-hidden border border-border shrink-0">
+                    <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                  </div>
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="text-sm font-semibold text-foreground truncate leading-tight">
+                      {profile?.display_name || authProfile?.username || profile?.username || 'User'}
+                    </p>
+                    <p className="text-xs font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
+                      @{authProfile?.username || profile?.username || 'user'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Vertical Layout */}
               <div className="flex flex-col gap-5">
-                
+
                 {/* Column 1: Conexões & Mensagens */}
                 <div className="space-y-3">
                   <div className="text-sm font-semibold text-accent pl-1 mb-2">
                     {t('connectionsAndMessages') || 'Conexões & Mensagens'}
                   </div>
+                  {/* 2-column tile grid on mobile (icon over label, like a native
+                      app's full-screen Menu); the original single-column row
+                      list is unchanged on desktop. */}
+                  <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
                   {([
                     { icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' },
                     { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
@@ -865,7 +889,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     const innerContent = (
                       <>
                         <div className="relative flex items-center shrink-0">
-                          <Icon size={18} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0", item.color)} />
+                          <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
                           {item.count && (
                             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
                           )}
@@ -881,6 +905,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       </>
                     );
 
+                    const itemClass = "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group";
+
                     if (item.onClick) {
                       return (
                         <button
@@ -889,7 +915,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                             item.onClick();
                             if (onClose) onClose();
                           }}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm border border-border/20 bg-surface hover:bg-surface-2 hover:border-border transition-all text-left group"
+                          className={cn(itemClass, "w-full border-border/20 bg-surface hover:bg-surface-2 hover:border-border text-left")}
                         >
                           {innerContent}
                         </button>
@@ -905,9 +931,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           if (onClose) onClose();
                         }}
                         className={cn(
-                          "flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-all group",
-                          isActive 
-                            ? "bg-accent/10 border-accent/30 text-accent" 
+                          itemClass,
+                          isActive
+                            ? "bg-accent/10 border-accent/30 text-accent"
                             : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
                         )}
                       >
@@ -915,6 +941,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       </Link>
                     );
                   })}
+                  </div>
                 </div>
 
                 {/* Column 2: Atalhos Gerais */}
@@ -922,6 +949,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   <div className="text-sm font-semibold text-accent pl-1 mb-2">
                     {t('generalShortcuts') || 'Atalhos Gerais'}
                   </div>
+                  <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
                   {([
                     { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-amber-400 group-hover:text-amber-300' },
                     { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-emerald-400 group-hover:text-emerald-300' },
@@ -939,21 +967,23 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           if (onClose) onClose();
                         }}
                         className={cn(
-                          "flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-all group",
-                          isActive 
-                            ? "bg-accent/10 border-accent/30 text-accent" 
+                          "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group",
+                          isActive
+                            ? "bg-accent/10 border-accent/30 text-accent"
                             : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
                         )}
                       >
-                        <Icon size={18} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0", item.color)} />
+                        <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
                         <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
                           {item.label}
                         </span>
                       </Link>
                     );
                   })}
+                  </div>
 
-                  {/* Education Accordion */}
+                  {/* Education Accordion — spans both mobile grid columns, its
+                      expanding content doesn't fit a single tile. */}
                   <div className="border border-border rounded-sm overflow-hidden bg-surface-2/10">
                     <button
                       onClick={() => setEduSectionExpanded(!eduSectionExpanded)}
@@ -1093,9 +1123,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   )}
                 </div>
 
-                {/* Logged in User Profile Badge */}
+                {/* Logged in User Profile Badge — desktop only, mobile shows it up top */}
                 {session && profile && (
-                  <div className="flex items-center gap-3 p-3 bg-background border border-border rounded-sm mt-1">
+                  <div className="hidden md:flex items-center gap-3 p-3 bg-background border border-border rounded-sm mt-1">
                     <div className="w-8 h-8 rounded-sm overflow-hidden border border-border shrink-0">
                       <Avatar src={profile?.avatar_url} className="w-full h-full" />
                     </div>

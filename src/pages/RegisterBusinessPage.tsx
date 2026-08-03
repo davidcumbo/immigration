@@ -416,7 +416,7 @@ export function RegisterBusinessPage() {
                                     className={`px-3 py-2.5 rounded-sm text-left transition-all border ${
                                       isSelected 
                                         ? 'bg-accent/10 border-accent/30 text-accent font-bold' 
-                                        : 'bg-black border-border text-slate-400 hover:border-white/20'
+                                        : 'bg-surface-2 border-border text-slate-400 hover:border-accent/40'
                                     }`}
                                   >
                                     <div className="flex items-center justify-between gap-2 overflow-hidden">

@@ -6,14 +6,17 @@ import { cn, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { uploadToR2 } from '../lib/storage';
 import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Editor } from '@tiptap/react';
 import { PostCard } from '../components/PostCard';
 import { RichTextEditor, RichTextToolbar } from '../components/RichTextEditor';
+import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';
+import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { CoverPicker } from '../components/CoverPicker';
+import { PostCoverEditor } from '../components/PostCoverEditor';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 
 export function ProfilePage() {
@@ -22,15 +25,22 @@ export function ProfilePage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
   const [session, setSession] = useState<any>(null);
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
+  const [newPostTextAlign, setNewPostTextAlign] = useState<TextAlign>(DEFAULT_TEXT_ALIGN);
+  const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [newPostVideoUrl, setNewPostVideoUrl] = useState('');
   const [postType, setPostType] = useState<'image' | 'video'>('image');
+  const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
+  const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
@@ -40,7 +50,6 @@ export function ProfilePage() {
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [ads, setAds] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
 
@@ -71,6 +80,59 @@ export function ProfilePage() {
 
   const sessionUser = session?.user;
   const effectiveId = profileId || sessionUser?.id;
+
+  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`): load the post
+  // straight into the same composer used to create one, instead of a second form.
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (!editId || !sessionUser) return;
+
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('posts')
+        .select(`id, title, content, image_url, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}`)
+        .eq('id', editId)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error || !data) {
+        console.error('Error loading post for editing:', error);
+        addToast(t('errorLoadingPost') || 'Não foi possível carregar a publicação.', 'error');
+        setSearchParams({}, { replace: true });
+        return;
+      }
+      if (data.author_id !== sessionUser.id) {
+        addToast(t('notYourPost') || 'Só pode editar as suas próprias publicações.', 'error');
+        setSearchParams({}, { replace: true });
+        return;
+      }
+      // Video posts are create/delete only — the composer has no video-edit path
+      // (youtube_url is set once at creation and PostCard doesn't offer "Editar"
+      // for them either), so bounce out rather than open a broken edit state.
+      if (data.youtube_url) {
+        addToast(t('videoPostsNotEditable') || 'Publicações de vídeo não podem ser editadas.', 'error');
+        setSearchParams({}, { replace: true });
+        return;
+      }
+
+      setEditingPostId(data.id);
+      setNewPostTitle(data.title || '');
+      setNewPostContent(data.content || '');
+      setNewPostImage(data.image_url || null);
+      setNewPostTextAlign((data as any).text_align === 'left' || (data as any).text_align === 'right' ? (data as any).text_align : DEFAULT_TEXT_ALIGN);
+      setNewPostVerticalAlign((data as any).vertical_align === 'top' || (data as any).vertical_align === 'bottom' ? (data as any).vertical_align : DEFAULT_VERTICAL_ALIGN);
+      setPostType('image');
+      setNewPostSlides(slidesToDrafts(mapSlideRows(data.slides as any)));
+      setActiveSlideKey(COVER_KEY);
+      setShowCreatePost(true);
+    })();
+
+    return () => { cancelled = true; };
+    // Only re-run when the `edit` param itself changes, not on every session poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams.get('edit'), sessionUser?.id]);
   const isOwnProfile = !profileId || profileId === sessionUser?.id;
 
   const { data: profile, isLoading: loadingProfile } = useQuery({
@@ -243,7 +305,8 @@ export function ProfilePage() {
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
           stamps:stamps(author_id),
-          comments:comments(id)
+          comments:comments(id),
+          ${POST_SLIDES_SELECT}
         `)
         .eq('author_id', effectiveId)
         .is('business_id', null)
@@ -272,6 +335,11 @@ export function ProfilePage() {
           title: post.title,
           image: post.image_url,
           youtube_url: post.youtube_url,
+          slides: mapSlideRows(post.slides),
+          // RLS only returns a non-approved post to its own author (or an admin),
+          // so surfacing the state here is safe and tells them where it stands.
+          status: post.status,
+          moderation_note: post.moderation_note,
           likes: post.stamps?.length || 0,
           comments: post.comments?.length || 0,
           timestamp: post.created_at,
@@ -380,28 +448,86 @@ export function ProfilePage() {
     enabled: !!effectiveId,
   });
 
+  // Shared by both the success path and the modal's own close button, so
+  // reopening "create" after an edit never carries over stale post state.
+  const resetComposer = () => {
+    setNewPostContent('');
+    setNewPostTitle('');
+    setNewPostImage(null);
+    setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
+    setNewPostVerticalAlign(DEFAULT_VERTICAL_ALIGN);
+    setNewPostVideoUrl('');
+    setNewPostSlides([]);
+    setActiveSlideKey(COVER_KEY);
+    setPostType('image');
+    setShowCreatePost(false);
+    setEditingPostId(null);
+    if (searchParams.get('edit')) setSearchParams({}, { replace: true });
+  };
+
   const createPostMutation = useMutation({
-    mutationFn: async ({ title, content, image }: { title: string; content: string; image: string | null }) => {
+    mutationFn: async ({ title, content, image, slides }: { title: string; content: string; image: string | null; slides: SlideDraft[] }) => {
       if (!sessionUser) return;
-      const { error } = await supabase
-        .from('posts')
-        .insert({
-          author_id: sessionUser.id,
-          title: title,
-          content: content,
-          image_url: image
+      let postId = editingPostId;
+
+      if (editingPostId) {
+        const { error } = await supabase
+          .from('posts')
+          .update({ title, content, image_url: image, text_align: newPostTextAlign, vertical_align: newPostVerticalAlign })
+          .eq('id', editingPostId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('posts')
+          .insert({
+            author_id: sessionUser.id,
+            title: title,
+            content: content,
+            image_url: image,
+            text_align: newPostTextAlign,
+            vertical_align: newPostVerticalAlign
+          })
+          .select('id')
+          .single();
+        if (error) throw error;
+        postId = data?.id ?? null;
+      }
+
+      // Slides are written through the RPC (the table itself is read-only to
+      // clients). A failure here must not silently lose the author's deck.
+      // Editing always calls it, even with zero slides — that's what clears
+      // slides the author deleted; a brand-new post with none has nothing to
+      // clear, so it's skipped there to save the round trip.
+      const payload = toSlidePayload(slides);
+      if (postId && (editingPostId || payload.length > 0)) {
+        const { error: slidesError } = await supabase.rpc('save_post_slides', {
+          p_post_id: postId,
+          p_slides: payload,
         });
-      if (error) throw error;
+        if (slidesError) throw slidesError;
+      }
     },
     onSuccess: () => {
-      setNewPostContent('');
-      setNewPostTitle('');
-      setNewPostImage(null);
-      setShowCreatePost(false);
+      // Posts enter the moderation queue rather than the feed — say so, otherwise
+      // the author thinks publishing failed when the post doesn't appear. An
+      // edit isn't re-queued (only title/content/image_url change, status is
+      // left alone), so it gets its own, non-approval-flavoured toast.
+      addToast(
+        editingPostId
+          ? (t('postUpdated') || 'Publicação atualizada.')
+          : (t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.'),
+        'success'
+      );
+      resetComposer();
       queryClient.invalidateQueries({ queryKey: ['posts'] });
+      queryClient.invalidateQueries({ queryKey: ['feed'] });
       if (sessionUser) {
         queryClient.invalidateQueries({ queryKey: ['user-posts', sessionUser.id] });
       }
+    },
+    onError: (err) => {
+      console.error('Error creating post:', err);
+      addToast(t('errorPosting'), 'error');
     },
   });
 
@@ -418,16 +544,20 @@ export function ProfilePage() {
     },
   });
 
+  const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
+
   const handleCreatePost = async () => {
-    if (postType === 'image' && !newPostContent.trim()) return;
+    // A deck with slides is publishable even if the cover description is empty.
+    if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
     if (postType === 'video' && !newPostVideoUrl.trim()) return;
     
     if (postType === 'video') {
+      // Video posts are create/delete only — no edit path (see handleEditPost).
       if (!newPostVideoUrl.trim()) {
         addToast(t('enterVideoUrl'), 'error');
         return;
       }
-      
+
       try {
         const { data: postData, error: postError } = await supabase
           .from('posts')
@@ -440,7 +570,7 @@ export function ProfilePage() {
           })
           .select()
           .single();
-        
+
         if (postError) throw postError;
 
         if (selectedGroupIds.length > 0) {
@@ -450,38 +580,20 @@ export function ProfilePage() {
           }));
           await supabase.from('post_community_groups').insert(groupLinks);
         }
-        
-        addToast(t('postCreated'), 'success');
-        setNewPostContent('');
-        setNewPostTitle('');
-        setNewPostVideoUrl('');
+
+        addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         setSelectedGroupIds([]);
-        setShowCreatePost(false);
+        resetComposer();
         queryClient.invalidateQueries({ queryKey: ['user-posts', effectiveId] });
       } catch (err) {
         console.error('Error submitting video post:', err);
         addToast(t('errorPosting'), 'error');
       }
     } else {
-      createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage });
+      createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, slides: newPostSlides });
     }
   };
 
-  const handlePostImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsUploading(true);
-      const { url: publicUrl } = await uploadToR2('posts', file);
-      setNewPostImage(publicUrl);
-    } catch (error) {
-      console.error('Error uploading post image:', error);
-      addToast(t('errorUploadingImage'), 'error');
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   const handleSaveGeminiKey = () => {
     localStorage.setItem('GEMINI_API_KEY', geminiKey);
@@ -538,7 +650,7 @@ export function ProfilePage() {
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className="min-h-screen bg-background text-foreground overflow-y-auto overflow-x-hidden"
     >
-      <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-4">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
         {/* Main Content (Split Layout starting from top) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
           
@@ -567,8 +679,8 @@ export function ProfilePage() {
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
-                        <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
-                        <p className="max-w-2xl text-foreground/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
+                        <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
+                        <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
                       </div>
                     )}
                     <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
@@ -610,9 +722,6 @@ export function ProfilePage() {
                         {profile.full_name || 'DAVID CUMBO'}
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="bg-accent text-accent-foreground text-sm font-bold px-2 py-0.5 rounded">
-                          {t('citizenTier2')}
-                        </span>
                         <span className="text-muted-foreground text-sm font-medium">
                           u/{profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
                         </span>
@@ -858,7 +967,7 @@ export function ProfilePage() {
                               </div>
                               
                               <div className="flex flex-col items-end gap-3 text-right">
-                                <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground bg-black/40 px-3 py-1.5 rounded-sm border border-border">
+                                <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
                                   <span className="text-foreground">{booking.booking_date}</span>
                                   <span className="opacity-30">|</span>
                                   <span className="text-foreground">{booking.booking_time}</span>
@@ -979,9 +1088,9 @@ export function ProfilePage() {
 
             {/* Marketplace Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-sm font-semibold text-accent">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
-                <Link to="/market" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
+              <div className="p-3 flex items-center justify-between bg-accent">
+                <h3 className="text-sm font-semibold text-accent-foreground">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
+                <Link to="/market" className="text-sm font-semibold text-accent-foreground/80 hover:text-accent-foreground transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
               </div>
               <div className="p-2 space-y-2">
                 {[
@@ -999,11 +1108,11 @@ export function ProfilePage() {
                   </div>
                 ))}
               </div>
-              <div className="p-3 bg-[#151516] flex gap-2 border-t border-border">
-                <button className="flex-1 py-1.5 px-2 border border-accent text-accent text-xs font-semibold rounded-sm hover:bg-accent/10 transition-colors">
+              <div className="p-3 bg-accent flex gap-2">
+                <button className="flex-1 py-1.5 px-2 border border-accent-foreground/40 text-accent-foreground text-xs font-semibold rounded-sm hover:bg-accent-foreground/10 transition-colors">
                    {t('digitalGuides')}
                 </button>
-                <button className="flex-1 py-1.5 px-2 border border-border text-muted-foreground text-xs font-semibold rounded-sm hover:bg-foreground/5 transition-colors">
+                <button className="flex-1 py-1.5 px-2 border border-accent-foreground/20 text-accent-foreground/70 text-xs font-semibold rounded-sm hover:bg-accent-foreground/10 transition-colors">
                    {t('consultancies')}
                 </button>
               </div>
@@ -1011,12 +1120,12 @@ export function ProfilePage() {
 
             {/* My Groups Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
-                  <Users size={12} className="text-accent" />
+              <div className="p-3 flex items-center justify-between bg-accent">
+                <h3 className="text-sm font-semibold text-accent-foreground flex items-center gap-2">
+                  <Users size={12} className="text-accent-foreground" />
                   {t('myGroups')}
                 </h3>
-                <Link to="/my-groups" className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors">
+                <Link to="/my-groups" className="text-xs font-semibold text-accent-foreground/80 hover:text-accent-foreground transition-colors">
                   {t('viewAllPlural')}
                 </Link>
               </div>
@@ -1047,9 +1156,9 @@ export function ProfilePage() {
 
             {/* My Hired Services (Bookings) */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
-                <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
-                  <Briefcase size={12} className="text-accent" />
+              <div className="p-3 flex items-center justify-between bg-accent">
+                <h3 className="text-sm font-semibold text-accent-foreground flex items-center gap-2">
+                  <Briefcase size={12} className="text-accent-foreground" />
                   {t('services')}
                 </h3>
               </div>
@@ -1143,35 +1252,47 @@ export function ProfilePage() {
 
       {/* Create Post Modal */}
       {showCreatePost && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <motion.div 
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-surface border border-border rounded-sm w-full max-w-lg p-6"
+            className="bg-surface border-0 sm:border border-border sm:rounded-sm w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh] overflow-hidden"
           >
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-6">
-                <h3 className="text-lg font-bold text-foreground">{t('createPost')}</h3>
-                <RichTextToolbar editor={editor} />
+            {/* Sticky header: title row, then the single formatting toolbar. On a
+                phone they stack so neither gets squeezed. */}
+            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <h3 className="text-base font-semibold text-foreground truncate">
+                  {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
+                </h3>
+                <button
+                  onClick={resetComposer}
+                  aria-label={t('close') || 'Fechar'}
+                  className="w-9 h-9 shrink-0 flex items-center justify-center hover:bg-surface-2 rounded-sm transition-colors"
+                >
+                  <X size={20} className="text-muted-foreground" />
+                </button>
               </div>
-              <button onClick={() => setShowCreatePost(false)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors">
-                <X size={20} className="text-muted-foreground" />
-              </button>
+              <RichTextToolbar editor={editor} />
             </div>
 
-            <div className="bg-background rounded-sm p-4 mb-6">
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-full bg-surface-2 border border-border flex items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-6">
+              <div className="flex gap-3 sm:gap-4">
+                <div className="hidden sm:flex w-12 h-12 rounded-full bg-surface-2 border border-border items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
                   <Avatar src={profile.avatar_url} className="w-full h-full" />
                 </div>
-                <div className="flex-1 space-y-3">
-                  <input 
-                    type="text"
-                    placeholder={t('postTitlePlaceholder')}
-                    className="w-full bg-transparent border-b border-white/10 focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none placeholder:text-muted-foreground/50"
-                    value={newPostTitle}
-                    onChange={(e) => setNewPostTitle(e.target.value)}
-                  />
+                <div className="flex-1 min-w-0 space-y-3">
+                  {/* Photo posts get their title on the cover itself (see
+                      PostCoverEditor); only video posts still need a plain field. */}
+                  {postType === 'video' && (
+                    <input
+                      type="text"
+                      placeholder={t('postTitlePlaceholder')}
+                      className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
+                      value={newPostTitle}
+                      onChange={(e) => setNewPostTitle(e.target.value)}
+                    />
+                  )}
 
                   {postType === 'video' ? (
                     <div className="space-y-4">
@@ -1221,7 +1342,7 @@ export function ProfilePage() {
                           ))}
                         </div>
                         
-                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-black/20 p-2 rounded-sm">
+                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
                           <span>Selecionados: {selectedGroupIds.length}</span>
                           {selectedGroupIds.length > 0 && (
                             <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
@@ -1240,73 +1361,102 @@ export function ProfilePage() {
                       </div>
                     </div>
                   ) : (
-                    <>
-                      <RichTextEditor 
+                    /* Cover + slides. The right-hand pane is the same editor as
+                       before; only the slide sidebar is new. */
+                    <PostSlidesEditor
+                      slides={newPostSlides}
+                      onSlidesChange={setNewPostSlides}
+                      activeKey={activeSlideKey}
+                      onActiveKeyChange={setActiveSlideKey}
+                      onEditorReady={setEditor}
+                    >
+                      {/* The cover is written on directly — title and description
+                          are typed over the artwork, not in fields above it. */}
+                      <PostCoverEditor
+                        image={newPostImage}
+                        title={newPostTitle}
+                        onTitleChange={setNewPostTitle}
                         content={newPostContent}
-                        onChange={setNewPostContent}
-                        placeholder={t('whatsOnYourMind')}
+                        onContentChange={setNewPostContent}
+                        textAlign={newPostTextAlign}
+                        onTextAlignChange={setNewPostTextAlign}
+                        verticalAlign={newPostVerticalAlign}
+                        onVerticalAlignChange={setNewPostVerticalAlign}
                         onEditorReady={setEditor}
+                        onPickCover={() => setShowCoverPicker(true)}
                       />
-                      {newPostImage && (
-                        <div className="mt-4 relative rounded-sm overflow-hidden border border-border">
-                          <img src={newPostImage} alt={t('postPreviewAlt')} className="w-full h-48 object-cover" />
-                          <button 
-                            onClick={() => setNewPostImage(null)}
-                            className="absolute top-2 right-2 p-1 bg-black/50 rounded-full hover:bg-black/70 transition-colors"
-                          >
-                            <X size={16} />
-                          </button>
-                        </div>
-                      )}
-                    </>
+                    </PostSlidesEditor>
                   )}
                   
-                  <div className="mt-4 pt-4 border-t border-border flex items-center gap-4">
-                    <button 
-                      onClick={() => setPostType('image')}
-                      className={cn(
-                        "p-2 rounded-sm flex items-center gap-2 transition-all",
-                        postType === 'image' ? "bg-accent/10 text-accent" : "hover:bg-surface-2 text-muted-foreground"
-                      )}
-                    >
-                      <ImageIcon size={22} />
-                      <span className="text-sm font-semibold">{t('photo')}</span>
-                    </button>
-                    <button 
-                      onClick={() => setPostType('video')}
-                      className={cn(
-                        "p-2 rounded-sm flex items-center gap-2 transition-all",
-                        postType === 'video' ? "bg-accent/10 text-accent" : "hover:bg-surface-2 text-muted-foreground"
-                      )}
-                    >
-                      <Video size={22} />
-                      <span className="text-sm font-semibold">{t('video')}</span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-4 mt-4">
-                    {postType === 'image' ? (
-                      <label className="flex-1 max-w-[120px] flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-accent font-bold text-sm transition-colors border border-border">
+                  {/* One footer bar: post type on the left, its one contextual
+                      control in the middle, publish on the right. */}
+                  <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center gap-3">
+                    {/* Editing is image/slide-post only (see handleEditPost / the
+                        loader effect), so switching to Video mid-edit isn't offered. */}
+                    {editingPostId ? (
+                      <div className="px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-2 text-sm font-semibold">
                         <ImageIcon size={16} />
-                        {t('photo') || 'Upload'}
-                        <input type="file" className="hidden" accept="image/*" onChange={handlePostImageUpload} disabled={isUploading} />
-                      </label>
+                        {t('photo')}
+                      </div>
                     ) : (
-                      <input 
+                      <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+                        <button
+                          onClick={() => setPostType('image')}
+                          className={cn(
+                            "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                            postType === 'image' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <ImageIcon size={16} />
+                          {t('photo')}
+                        </button>
+                        <button
+                          onClick={() => setPostType('video')}
+                          className={cn(
+                            "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                            postType === 'video' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <Video size={16} />
+                          {t('video')}
+                        </button>
+                      </div>
+                    )}
+
+                    {postType === 'image' ? (
+                      /* The cover is the only place an image is allowed, so the
+                         upload control is hidden while a slide is selected. */
+                      activeSlideKey === COVER_KEY ? (
+                        <button
+                          onClick={() => setShowCoverPicker(true)}
+                          className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors border border-border"
+                        >
+                          <ImageIcon size={16} className="text-accent" />
+                          {t('chooseCover')}
+                        </button>
+                      ) : (
+                        <span className="text-xs font-bold text-muted-foreground">
+                          {t('slidesNoImagesHint') || 'Imagens só na capa.'}
+                        </span>
+                      )
+                    ) : (
+                      <input
                         type="text"
                         placeholder={t('youtubeLinkPlaceholder')}
                         value={newPostVideoUrl}
                         onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                        className="flex-1 bg-surface border border-border rounded-sm px-4 py-2 text-sm focus:border-accent outline-none transition-all"
+                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all"
                       />
                     )}
-                    
-                    <button 
+
+                    <button
                       onClick={handleCreatePost}
-                      disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim()) || (postType === 'video' && !newPostVideoUrl.trim())}
-                      className="px-8 py-2 bg-white text-black font-semibold rounded-sm hover:bg-gray-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm"
+                      disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newPostVideoUrl.trim())}
+                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
                     >
-                      {createPostMutation.isPending ? t('posting') : t('postNow')}
+                      {createPostMutation.isPending
+                        ? t('posting')
+                        : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
                       <Send size={16} />
                     </button>
                   </div>
@@ -1314,6 +1464,13 @@ export function ProfilePage() {
               </div>
             </div>
           </motion.div>
+
+          <CoverPicker
+            open={showCoverPicker}
+            value={newPostImage}
+            onSelect={setNewPostImage}
+            onClose={() => setShowCoverPicker(false)}
+          />
         </div>
       )}
       {/* Rejected Modal */}

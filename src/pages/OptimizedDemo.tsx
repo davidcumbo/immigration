@@ -23,7 +23,7 @@ const UserItem = React.memo(({ user, onUpdate }: { user: any, onUpdate: (id: str
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-4 bg-surface border border-white/5 rounded-xl hover:border-accent/30 transition-all flex items-center justify-between"
+      className="p-4 bg-surface border border-border rounded-xl hover:border-accent/30 transition-all flex items-center justify-between"
     >
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-surface-2 flex items-center justify-center font-bold text-accent">

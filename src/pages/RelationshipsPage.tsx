@@ -419,7 +419,7 @@ export function RelationshipsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground pb-32">
       {/* Dynamic Header */}
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
           <div className="flex items-center gap-6">
             <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
@@ -483,7 +483,7 @@ export function RelationshipsPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4">
         {/* Main Tab Rendering */}
         <AnimatePresence mode="wait">
           {activeTab === 'discover' && (
@@ -641,7 +641,7 @@ export function RelationshipsPage() {
                             </span>
                           ))}
                           {cand.interests.length > 4 && (
-                            <span className="text-xs bg-[#222] text-gray-500 px-1.5 py-0.5 rounded font-bold">
+                            <span className="text-xs bg-surface-2 text-gray-500 px-1.5 py-0.5 rounded font-bold">
                               +{cand.interests.length - 4}
                             </span>
                           )}
@@ -667,7 +667,7 @@ export function RelationshipsPage() {
                               className={cn(
                                 "w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border",
                                 hasLiked
-                                  ? "bg-gray-800 text-gray-500 cursor-not-allowed border-transparent"
+                                  ? "bg-surface-2 text-muted-foreground cursor-not-allowed border-transparent"
                                   : "bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
                               )}
                             >
@@ -710,7 +710,7 @@ export function RelationshipsPage() {
             className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-surface border border-border rounded-sm overflow-hidden min-h-[600px]"
           >
             {/* Left Column: Matches list */}
-            <div className="lg:col-span-4 border-r border-border flex flex-col bg-[#111111]">
+            <div className="lg:col-span-4 border-r border-border flex flex-col bg-background">
               <div className="p-4 border-b border-border bg-surface flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Heart size={14} className="text-accent fill-accent" />
@@ -796,7 +796,7 @@ export function RelationshipsPage() {
             </div>
 
             {/* Right Column: Active Conversation area */}
-            <div className="lg:col-span-8 flex flex-col bg-[#111111]">
+            <div className="lg:col-span-8 flex flex-col bg-background">
               {activeChatCandidate ? (
                 <div className="flex flex-col h-full min-h-[500px]">
                   {/* Chat header info */}
@@ -858,7 +858,7 @@ export function RelationshipsPage() {
                   </div>
 
                   {/* Message stream container */}
-                  <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-[#090909] min-h-[350px]">
+                  <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-background min-h-[350px]">
                     {(chatMessages[activeChatCandidate.id] || []).map(msg => {
                       const isMe = msg.sender === 'me';
                       return (
@@ -868,7 +868,7 @@ export function RelationshipsPage() {
                             "flex flex-col max-w-[80%] rounded-sm p-3 text-xs leading-relaxed",
                             isMe 
                               ? "bg-accent text-accent-foreground ml-auto" 
-                              : "bg-surface-2 text-gray-200 mr-auto border border-border"
+                              : "bg-surface-2 text-foreground mr-auto border border-border"
                           )}
                         >
                           <p>{msg.text}</p>
@@ -1154,8 +1154,8 @@ export function RelationshipsPage() {
                   {language === 'pt' ? 'Visualização em Tempo Real' : 'Live Card Preview'}
                 </span>
 
-                <div className="bg-[#111111] border border-border rounded-sm overflow-hidden flex flex-col justify-between">
-                  <div className="relative aspect-[4/3] bg-[#222]">
+                <div className="bg-background border border-border rounded-sm overflow-hidden flex flex-col justify-between">
+                  <div className="relative aspect-[4/3] bg-surface-2">
                     {myProfile.avatar ? (
                       <img 
                         src={myProfile.avatar} 
@@ -1272,7 +1272,7 @@ export function RelationshipsPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <h4 className="text-xs font-semibold text-gray-200">
+                    <h4 className="text-xs font-semibold text-foreground">
                       {calculateCompleteness() === 100 
                         ? (language === 'pt' ? 'Perfil 100% Irresistível! ✨' : '100% Irresistible Profile! ✨')
                         : (language === 'pt' ? 'Melhore sua visibilidade!' : 'Increase your visibility!')}

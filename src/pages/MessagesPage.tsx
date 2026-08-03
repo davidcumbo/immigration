@@ -65,7 +65,7 @@ const AccommodationPreview = ({ id }: { id: string }) => {
   if (loading || !accommodation) return null;
 
   return (
-    <div className="mt-2 p-3 bg-black/40 rounded-lg border border-white/10 flex gap-3 items-center">
+    <div className="mt-2 p-3 bg-surface-2 rounded-lg border border-border flex gap-3 items-center">
       {accommodation.images?.[0] && (
         <img 
           src={accommodation.images[0]} 
@@ -880,7 +880,7 @@ export function MessagesPage() {
                                     : "bg-surface border-border text-foreground font-medium"
                                 )}>
                                   {msg.image_url && (
-                                    <div className="rounded-sm overflow-hidden mb-2 border border-white/10">
+                                    <div className="rounded-sm overflow-hidden mb-2 border border-border">
                                       <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(msg.image_url, '_blank')} />
                                     </div>
                                   )}

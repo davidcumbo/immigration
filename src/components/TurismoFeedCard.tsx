@@ -66,7 +66,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
 
   return (
     <div 
-      className={cn("border border-white/10 rounded-xl overflow-hidden mb-4 p-4 relative group/carousel bg-white/5 backdrop-blur-md", className)}
+      className={cn("border border-border rounded-xl overflow-hidden mb-4 p-4 relative group/carousel bg-surface backdrop-blur-md", className)}
     >
       <div className="flex items-center justify-between mb-4 relative z-10">
         <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
@@ -105,7 +105,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
         {posts.map((post) => (
           <div 
             key={post.id}
-            className="relative flex-shrink-0 w-[110px] h-[175px] rounded-xl overflow-hidden cursor-pointer group/item snap-start border border-white/10 bg-white/5 backdrop-blur-sm"
+            className="relative flex-shrink-0 w-[110px] h-[175px] rounded-xl overflow-hidden cursor-pointer group/item snap-start border border-border bg-surface backdrop-blur-sm"
             onClick={() => handleView(post)}
           >
             {/* Background Image */}

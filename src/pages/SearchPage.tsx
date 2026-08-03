@@ -590,11 +590,11 @@ export function SearchPage() {
                       setSelectedResult(result);
                     }
                   }}
-                  className="block p-4 bg-surface-2 border border-white/5 rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer"
+                  className="block p-4 bg-surface-2 border border-border rounded-xl hover:border-blue-500/30 transition-all group cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-border rounded-lg flex items-center justify-center overflow-hidden border border-white/10">
+                      <div className="w-12 h-12 bg-border rounded-lg flex items-center justify-center overflow-hidden border border-border">
                         {result.image ? (
                           <img src={result.image} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                         ) : (
@@ -625,7 +625,7 @@ export function SearchPage() {
           </div>
         ) : query ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-border">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-foreground mb-2">
@@ -637,7 +637,7 @@ export function SearchPage() {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-white/10">
+            <div className="w-16 h-16 bg-surface-2 rounded-full flex items-center justify-center mb-4 border border-border">
               <SearchIcon size={32} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-foreground mb-2">
@@ -660,7 +660,7 @@ function FullResultView({ result }: { result: SearchResult }) {
   switch (result.type) {
     case 'service':
       return (
-        <div className="bg-card-blue border border-white/5 rounded-xl overflow-hidden group hover:border-white/30 transition-all p-5">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden group hover:border-accent/40 transition-all p-5">
           <div className="flex flex-col gap-6">
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-3 mb-4">

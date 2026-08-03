@@ -440,7 +440,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               {data.services.map((service, index) => (
                 <div key={service.id} className="bg-surface border border-border rounded-md overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
+                  <div className="w-10 bg-surface-2 flex flex-col items-center py-3 gap-2 border-r border-border">
                     <div className="text-sm font-semibold text-foreground opacity-50">#{index + 1}</div>
                     <Briefcase size={14} className="text-blue-500 opacity-60" />
                   </div>
@@ -596,7 +596,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                            exit={{ height: 0, opacity: 0 }}
                            className="overflow-hidden"
                          >
-                           <div className="mt-4 p-4 bg-black/40 border border-border rounded-xl space-y-4">
+                           <div className="mt-4 p-4 bg-surface-2 border border-border rounded-xl space-y-4">
                               {editingDetail.field === 'includes' && (
                                 <div className="space-y-4">
                                   <div className="flex items-center justify-between">
@@ -605,7 +605,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
+                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder={t('initialConsultPlaceholder')}
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter' && e.target.value) {
@@ -634,7 +634,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
+                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder={t('processStepPlaceholder')}
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter') {
@@ -665,7 +665,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   <input 
                                      value={service.time}
                                      onChange={e => handleServiceChange(service.id, 'time', e.target.value)}
-                                     className="w-full bg-[#151516] border border-border rounded px-4 py-3 text-xs font-bold text-foreground"
+                                     className="w-full bg-surface-2 border border-border rounded px-4 py-3 text-xs font-bold text-foreground"
                                      placeholder={t('deadlineExample')}
                                   />
                                   <p className="text-xs text-muted-foreground">{t('deadlineExpectationDesc')}</p>
@@ -680,7 +680,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                                   </div>
                                   <div className="flex gap-2">
                                      <input 
-                                       className="flex-1 bg-[#151516] border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
+                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
                                        placeholder={t('requirementsPlaceholder')}
                                        onKeyDown={(e: any) => {
                                          if (e.key === 'Enter') {
@@ -730,7 +730,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
               {data.packages.map((pkg, index) => (
                 <div key={pkg.id} className="bg-surface border border-border rounded-sm overflow-hidden flex group transition-all hover:border-muted-foreground">
                   {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-[#151516] flex flex-col items-center py-3 gap-2 border-r border-border">
+                  <div className="w-10 bg-surface-2 flex flex-col items-center py-3 gap-2 border-r border-border">
                     <div className="text-sm font-semibold text-muted-foreground opacity-50">#{index + 1}</div>
                     <Package size={14} className="text-accent opacity-60" />
                   </div>
@@ -818,7 +818,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, showTimeline: !prev.immigrationFeatures.showTimeline } }))}
                           className={cn(
                             "w-12 h-6 rounded-sm transition-all relative border border-border",
-                            data.immigrationFeatures.showTimeline ? "bg-accent" : "bg-black/20"
+                            data.immigrationFeatures.showTimeline ? "bg-accent" : "bg-border"
                           )}
                         >
                           <motion.div animate={{ x: data.immigrationFeatures.showTimeline ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />
@@ -833,7 +833,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                           onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, requiredDocumentsHelper: !prev.immigrationFeatures.requiredDocumentsHelper } }))}
                           className={cn(
                             "w-12 h-6 rounded-sm transition-all relative border border-border",
-                            data.immigrationFeatures.requiredDocumentsHelper ? "bg-accent" : "bg-black/20"
+                            data.immigrationFeatures.requiredDocumentsHelper ? "bg-accent" : "bg-border"
                           )}
                         >
                           <motion.div animate={{ x: data.immigrationFeatures.requiredDocumentsHelper ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />

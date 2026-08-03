@@ -28,17 +28,17 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt 
-              ? 'Ao aceder, navegar ou utilizar a plataforma IMMIGRATION7 (incluindo a nossa aplicação web, serviços móveis e APIs conexas), confirma que leu, compreendeu e concorda em ficar vinculado a estes Termos de Serviço.'
+              ? 'Ao aceder, navegar ou utilizar a plataforma IMMI-way (incluindo a nossa aplicação web, serviços móveis e APIs conexas), confirma que leu, compreendeu e concorda em ficar vinculado a estes Termos de Serviço.'
               : isFr
-                ? 'En accédant, naviguant ou utilisant la plateforme IMMIGRATION7, vous confirmez avoir lu, compris et accepté d\'être lié par ces Conditions d\'utilisation.'
-                : 'By accessing, browsing, or using the IMMIGRATION7 platform, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.'}
+                ? 'En accédant, naviguant ou utilisant la plateforme IMMI-way, vous confirmez avoir lu, compris et accepté d\'être lié par ces Conditions d\'utilisation.'
+                : 'By accessing, browsing, or using the IMMI-way platform, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.'}
           </p>
           <p>
             {isPt 
-              ? 'Se não concordar com qualquer parte destes termos, não deverá utilizar a nossa plataforma. O IMMIGRATION7 reserva-se o direito de atualizar estes termos periodicamente.'
+              ? 'Se não concordar com qualquer parte destes termos, não deverá utilizar a nossa plataforma. O IMMI-way reserva-se o direito de atualizar estes termos periodicamente.'
               : isFr
                 ? 'Si vous n\'acceptez pas ces conditions, vous ne devez pas utiliser notre plateforme. Nous nous réservons le droit de les modifier.'
-                : 'If you do not agree to these terms, you must not use our platform. IMMIGRATION7 reserves the right to update these terms periodically.'}
+                : 'If you do not agree to these terms, you must not use our platform. IMMI-way reserves the right to update these terms periodically.'}
           </p>
         </div>
       )
@@ -50,10 +50,10 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'Para criar uma conta e utilizar as funcionalidades do IMMIGRATION7, deve ter pelo menos 18 anos de idade ou dispor de autorização legal aplicável.'
+              ? 'Para criar uma conta e utilizar as funcionalidades do IMMI-way, deve ter pelo menos 18 anos de idade ou dispor de autorização legal aplicável.'
               : isFr
-                ? 'Pour utiliser IMMIGRATION7, vous devez avoir au moins 18 ans ou disposer d\'une autorisation légale.'
-                : 'To create an account and access IMMIGRATION7 features, you must be at least 18 years old or possess valid legal consent.'}
+                ? 'Pour utiliser IMMI-way, vous devez avoir au moins 18 ans ou disposer d\'une autorisation légale.'
+                : 'To create an account and access IMMI-way features, you must be at least 18 years old or possess valid legal consent.'}
           </p>
           <ul className="list-disc pl-5 space-y-2 text-foreground">
             <li>
@@ -83,10 +83,10 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'O IMMIGRATION7 opera como um diretório global e plataforma comunitária de ligação entre migrantes e especialistas independentes (advogados, consultores, alojamentos e empregadores).'
+              ? 'O IMMI-way opera como um diretório global e plataforma comunitária de ligação entre migrantes e especialistas independentes (advogados, consultores, alojamentos e empregadores).'
               : isFr
-                ? 'IMMIGRATION7 est un répertoire mondial connectant les membres avec des spécialistes indépendants.'
-                : 'IMMIGRATION7 acts as a global directory and community platform connecting migrants with independent specialists.'}
+                ? 'IMMI-way est un répertoire mondial connectant les membres avec des spécialistes indépendants.'
+                : 'IMMI-way acts as a global directory and community platform connecting migrants with independent specialists.'}
           </p>
           <div className="bg-surface-2 p-3.5 rounded-sm border border-border flex items-start gap-3">
             <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
@@ -171,9 +171,9 @@ export function TermsPage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="IMMI-way" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMI-way</span>
           </Link>
         </div>
 
@@ -189,10 +189,10 @@ export function TermsPage() {
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
-                ? 'Direitos e deveres dos utilizadores ao aceder ao ecossistema IMMIGRATION7. Atualizado em 23 de Julho de 2026.'
+                ? 'Direitos e deveres dos utilizadores ao aceder ao ecossistema IMMI-way. Atualizado em 23 de Julho de 2026.'
                 : isFr 
-                  ? 'Droits et devoirs des utilisateurs sur la plateforme IMMIGRATION7. Mis à jour le 23 juillet 2026.'
-                  : 'Rights and responsibilities for members using the IMMIGRATION7 platform. Last updated July 23, 2026.'}
+                  ? 'Droits et devoirs des utilisateurs sur la plateforme IMMI-way. Mis à jour le 23 juillet 2026.'
+                  : 'Rights and responsibilities for members using the IMMI-way platform. Last updated July 23, 2026.'}
             </p>
 
             <div className="pt-2">
@@ -244,7 +244,7 @@ export function TermsPage() {
                 id={sec.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-white/20 transition-all"
+                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-accent/40 transition-all"
               >
                 <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />

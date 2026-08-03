@@ -209,7 +209,7 @@ export function ScholarshipCardSkeleton() {
 
 export function TurismoGridSkeleton() {
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-[1.5px] bg-white/5">
+    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-[1.5px] bg-border">
       {Array.from({ length: 40 }).map((_, i) => (
         <Skeleton key={i} className="aspect-square w-full rounded-none" />
       ))}
@@ -222,7 +222,7 @@ export function AdminDashboardSkeleton() {
     <div className="space-y-8 animate-pulse">
       <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="bg-surface-2 p-6 rounded-2xl border border-white/5 h-32 flex flex-col justify-between">
+          <div key={i} className="bg-surface-2 p-6 rounded-2xl border border-border h-32 flex flex-col justify-between">
             <Skeleton className="w-10 h-10 rounded-xl" />
             <div className="space-y-2">
               <Skeleton className="h-2 w-16" />
@@ -232,11 +232,11 @@ export function AdminDashboardSkeleton() {
         ))}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-surface-2 p-8 rounded-2xl border border-white/5 h-[400px]">
+        <div className="bg-surface-2 p-8 rounded-2xl border border-border h-[400px]">
           <Skeleton className="h-6 w-48 mb-6" />
           <Skeleton className="h-[300px] w-full" />
         </div>
-        <div className="bg-surface-2 p-8 rounded-2xl border border-white/5 h-[400px]">
+        <div className="bg-surface-2 p-8 rounded-2xl border border-border h-[400px]">
           <Skeleton className="h-6 w-48 mb-6" />
           <Skeleton className="h-[300px] w-full" />
         </div>
@@ -260,7 +260,7 @@ export function SettingsSkeleton() {
             ))}
           </div>
           <div className="lg:col-span-8">
-            <div className="bg-surface-2 border border-white/5 rounded-2xl p-8 space-y-8">
+            <div className="bg-surface-2 border border-border rounded-2xl p-8 space-y-8">
               <div className="flex items-center gap-6">
                 <Skeleton className="w-24 h-24 rounded-full" />
                 <div className="space-y-2">
@@ -287,8 +287,8 @@ export function SettingsSkeleton() {
 
 export function ServiceCardSkeleton() {
   return (
-    <div className="bg-surface-2 border border-white/5 rounded-lg p-8 flex flex-col lg:flex-row gap-8 animate-pulse">
-      <div className="lg:w-1/4 flex flex-col items-center lg:items-start border-b lg:border-b-0 lg:border-r border-white/5 pb-8 lg:pb-0 lg:pr-8">
+    <div className="bg-surface-2 border border-border rounded-lg p-8 flex flex-col lg:flex-row gap-8 animate-pulse">
+      <div className="lg:w-1/4 flex flex-col items-center lg:items-start border-b lg:border-b-0 lg:border-r border-border pb-8 lg:pb-0 lg:pr-8">
         <Skeleton className="w-20 h-20 rounded-lg mb-4" />
         <Skeleton className="h-4 w-32 mb-2" />
         <Skeleton className="h-3 w-20" />
@@ -304,7 +304,7 @@ export function ServiceCardSkeleton() {
           </div>
           <Skeleton className="h-20 w-32 rounded-lg" />
         </div>
-        <div className="flex gap-6 pt-6 border-t border-white/5">
+        <div className="flex gap-6 pt-6 border-t border-border">
           <Skeleton className="h-10 w-32 rounded-md" />
           <Skeleton className="h-4 w-40" />
         </div>

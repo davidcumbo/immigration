@@ -85,7 +85,7 @@ export function ResetPassword() {
         <div className="relative">
           <button
             onClick={() => setShowLangMenu(!showLangMenu)}
-            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-[#333335] rounded-full border border-white/10 transition-colors text-xs font-bold text-foreground"
+            className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-full border border-border transition-colors text-xs font-bold text-foreground"
           >
             <Globe size={14} className="text-accent" />
             <span>{languages.find(l => l.code === language)?.label}</span>
@@ -97,7 +97,7 @@ export function ResetPassword() {
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 mt-2 w-40 bg-surface border border-white/10 rounded-xl overflow-hidden z-50"
+                className="absolute right-0 mt-2 w-40 bg-surface border border-border rounded-xl overflow-hidden z-50"
               >
                 {languages.map((lang) => (
                   <button
@@ -108,7 +108,7 @@ export function ResetPassword() {
                     }}
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-3 text-xs font-medium transition-colors hover:bg-foreground/5 text-left",
-                      language === lang.code ? "text-accent bg-white/5" : "text-muted-foreground"
+                      language === lang.code ? "text-accent bg-accent/10" : "text-muted-foreground"
                     )}
                   >
                     <span className="text-base">{lang.flag}</span>
@@ -127,7 +127,7 @@ export function ResetPassword() {
         className="w-full max-w-[400px] bg-surface p-6 md:p-10 relative z-10 rounded-xl"
       >
         <div className="text-center mb-8 flex flex-col items-center">
-          <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center overflow-hidden border border-white/10 mb-6 mx-auto">
+          <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center overflow-hidden border border-border mb-6 mx-auto">
             <img 
               src={logoImg} 
               alt={t('edxLogoAlt')} 

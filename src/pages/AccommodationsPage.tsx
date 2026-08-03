@@ -254,7 +254,7 @@ export function AccommodationsPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 relative z-20">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20">
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -768,9 +768,9 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
         initial={{ opacity: 0, scale: 0.98, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.98, y: 10 }}
-        className="relative w-full max-w-3xl bg-surface-2 border border-white/10 rounded-md overflow-hidden max-h-[90vh] flex flex-col"
+        className="relative w-full max-w-3xl bg-surface-2 border border-border rounded-md overflow-hidden max-h-[90vh] flex flex-col"
       >
-        <div className="p-5 border-b border-white/10 flex items-center justify-between bg-surface-2">
+        <div className="p-5 border-b border-border flex items-center justify-between bg-surface-2">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-md bg-blue-600/20 flex items-center justify-center">
               <Plus className="text-blue-500" size={16} />
@@ -964,7 +964,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {selectedFiles.map((file, index) => (
-                <div key={index} className="relative aspect-square bg-border rounded-md overflow-hidden border border-white/5 group">
+                <div key={index} className="relative aspect-square bg-border rounded-md overflow-hidden border border-border group">
                   <img 
                     src={URL.createObjectURL(file)} 
                     alt={`Preview ${index}`} 
@@ -981,7 +981,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               ))}
               
               {selectedFiles.length < 5 && (
-                <label className="aspect-square bg-border border-2 border-dashed border-white/10 rounded-md flex flex-col items-center justify-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group active:scale-95">
+                <label className="aspect-square bg-border border-2 border-dashed border-border rounded-md flex flex-col items-center justify-center cursor-pointer hover:border-blue-500/50 hover:bg-blue-500/5 transition-all group active:scale-95">
                   <Plus size={20} className="text-slate-500 group-hover:text-blue-500 transition-colors mb-2" />
                   <span className="text-xs font-semibold text-slate-500 group-hover:text-foreground transition-colors">{t('add')}</span>
                   <input 
@@ -1003,7 +1003,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               {t('services')} & {t('rentalContract')}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-white/5">
+              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
                 <div className="flex items-center gap-3">
                   <CheckCircle2 size={16} className={formData.expenses_included ? "text-blue-500" : "text-slate-500"} />
                   <span className="text-sm font-semibold text-foreground">{t('expensesIncluded')}</span>
@@ -1013,7 +1013,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   onClick={() => setFormData({ ...formData, expenses_included: !formData.expenses_included })}
                   className={cn(
                     "w-10 h-5 rounded-full transition-all relative",
-                    formData.expenses_included ? "bg-blue-600" : "bg-white/10"
+                    formData.expenses_included ? "bg-blue-600" : "bg-foreground/10"
                   )}
                 >
                   <div className={cn(
@@ -1023,7 +1023,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-white/5">
+              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
                 <div className="flex items-center gap-3">
                   <FileText size={16} className={formData.rental_contract ? "text-blue-500" : "text-slate-500"} />
                   <span className="text-sm font-semibold text-foreground">{t('rentalContract')}</span>
@@ -1033,7 +1033,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   onClick={() => setFormData({ ...formData, rental_contract: !formData.rental_contract })}
                   className={cn(
                     "w-10 h-5 rounded-full transition-all relative",
-                    formData.rental_contract ? "bg-blue-600" : "bg-white/10"
+                    formData.rental_contract ? "bg-blue-600" : "bg-foreground/10"
                   )}
                 >
                   <div className={cn(
@@ -1045,7 +1045,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             </div>
           </div>
 
-          <div className="pt-6 border-t border-white/10 flex items-center justify-end gap-3">
+          <div className="pt-6 border-t border-border flex items-center justify-end gap-3">
             <button 
               type="button"
               onClick={onClose}

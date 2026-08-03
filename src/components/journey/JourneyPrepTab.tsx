@@ -74,7 +74,7 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
       </button>
       
       {isOpen && (
-        <div className="px-3 pb-3 pt-2 border-t border-accent/10 text-sm text-muted-foreground bg-black/40">
+        <div className="px-3 pb-3 pt-2 border-t border-accent/10 text-sm text-muted-foreground bg-surface-2">
           <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed">
             <Markdown components={markdownComponents}>{correctAnswer}</Markdown>
           </div>

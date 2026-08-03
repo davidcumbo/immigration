@@ -96,9 +96,9 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-2xl w-full bg-white/5 border border-white/10 rounded-md overflow-hidden backdrop-blur-sm"
+        className="max-w-2xl w-full bg-surface border border-border rounded-md overflow-hidden backdrop-blur-sm"
       >
-        <div className="p-8 bg-white/5 border-b border-white/10 flex items-center gap-4">
+        <div className="p-8 bg-surface-2 border-b border-border flex items-center gap-4">
           <div className="p-3 bg-white rounded-md">
             <Shield className="text-black" size={32} />
           </div>
@@ -109,7 +109,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
         </div>
 
         <div className="p-8 space-y-8 text-foreground">
-          <div className="bg-white/5 rounded-md p-6 border border-white/10">
+          <div className="bg-surface-2 rounded-md p-6 border border-border">
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
               <MessageSquare size={20} className="text-foreground" />
               {t('whyDeactivated')}
@@ -126,7 +126,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('explainReactivationReason')}
-                className="w-full h-32 bg-black border border-white/10 rounded-md p-4 text-sm focus:outline-none focus:border-white transition-colors resize-none text-white"
+                className="w-full h-32 bg-surface border border-border rounded-md p-4 text-sm focus:outline-none focus:border-accent transition-colors resize-none text-foreground"
                 required
               />
               <button 
@@ -138,19 +138,19 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
               </button>
             </form>
           ) : (
-            <div className="bg-white/10 border border-white/20 rounded-md p-6 text-center">
+            <div className="bg-accent/10 border border-accent/20 rounded-md p-6 text-center">
               <h3 className="text-foreground font-bold mb-2">{t('requestSentTitle')}</h3>
               <p className="text-muted-foreground text-sm">{t('teamReviewRequestSoon')}</p>
             </div>
           )}
 
           {/* Chat with Admin */}
-          <div className="border-t border-white/10 pt-8">
+          <div className="border-t border-border pt-8">
             <h3 className="text-sm font-bold text-muted-foreground mb-4 flex items-center gap-2">
               <MessageSquare size={16} className="text-foreground" />
               {t('adminConversation')}
             </h3>
-            <div className="h-64 bg-black/30 rounded-md border border-white/10 p-4 overflow-y-auto mb-4 flex flex-col gap-3 custom-scrollbar">
+            <div className="h-64 bg-surface-2 rounded-md border border-border p-4 overflow-y-auto mb-4 flex flex-col gap-3 custom-scrollbar">
               {messages.length === 0 ? (
                 <p className="text-muted-foreground text-xs text-center mt-20">{t('noMessagesYet')}</p>
               ) : messages.map((msg) => (
@@ -160,7 +160,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
                     "max-w-[80%] p-3 rounded-md text-sm",
                     msg.sender_id === profile.id 
                       ? "bg-white text-black self-end rounded-tr-none font-medium" 
-                      : "bg-white/10 text-foreground self-start rounded-tl-none border border-white/10"
+                      : "bg-surface-2 text-foreground self-start rounded-tl-none border border-border"
                   )}
                 >
                   {msg.message}
@@ -173,7 +173,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 placeholder={t('typeYourMessage')}
-                className="flex-1 bg-black border border-white/10 rounded-md px-4 py-3 text-sm focus:outline-none focus:border-white transition-colors text-white"
+                className="flex-1 bg-surface border border-border rounded-md px-4 py-3 text-sm focus:outline-none focus:border-accent transition-colors text-foreground"
               />
               <button className="p-3 bg-white hover:bg-white/90 text-black rounded-md transition-colors">
                 <Send size={20} />
@@ -183,7 +183,7 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
 
           <button 
             onClick={() => supabase.auth.signOut()}
-            className="w-full py-4 border border-white/10 text-muted-foreground hover:bg-foreground/5 rounded-md font-bold transition-colors flex items-center justify-center gap-2"
+            className="w-full py-4 border border-border text-muted-foreground hover:bg-foreground/5 rounded-md font-bold transition-colors flex items-center justify-center gap-2"
           >
             <LogOut size={20} /> {t('signOut')}
           </button>

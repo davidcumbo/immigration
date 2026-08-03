@@ -31,7 +31,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
         className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl overflow-hidden"
       >
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
+        <div className="p-6 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-amber-500">
             <Lock size={20} />
             <h2 className="text-lg font-bold">{t('loginRequired')}</h2>
@@ -60,7 +60,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
             </button>
             <button 
               onClick={onClose}
-              className="w-full py-4 bg-white/5 text-foreground font-bold rounded-xl hover:bg-foreground/10 transition-all"
+              className="w-full py-4 bg-surface text-foreground font-bold rounded-xl hover:bg-foreground/10 transition-all"
             >
               {t('cancel')}
             </button>

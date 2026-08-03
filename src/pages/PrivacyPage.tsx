@@ -28,10 +28,10 @@ export function PrivacyPage() {
         <div className="space-y-3">
           <p>
             {isPt 
-              ? 'No IMMIGRATION7, a privacidade e a segurança dos dados pessoais dos nossos utilizadores são pilares fundamentais. Esta política descreve como recolhemos, utilizamos, protegemos e gerimos as suas informações.'
+              ? 'No IMMI-way, a privacidade e a segurança dos dados pessoais dos nossos utilizadores são pilares fundamentais. Esta política descreve como recolhemos, utilizamos, protegemos e gerimos as suas informações.'
               : isFr
-                ? 'Chez IMMIGRATION7, la confidentialité de vos données est une priorité absolue. Nous appliquons les standards RGPD et réglementations internationales.'
-                : 'At IMMIGRATION7, user privacy and data security are core values. This policy details how we collect, store, process, and protect your personal data.'}
+                ? 'Chez IMMI-way, la confidentialité de vos données est une priorité absolue. Nous appliquons les standards RGPD et réglementations internationales.'
+                : 'At IMMI-way, user privacy and data security are core values. This policy details how we collect, store, process, and protect your personal data.'}
           </p>
           <p>
             {isPt
@@ -94,10 +94,10 @@ export function PrivacyPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'O IMMIGRATION7 NUNCA vende os seus dados pessoais a empresas de publicidade. A partilha ocorre exclusivamente para cumprir agendamentos solicitados pelo utilizador ou cumprir requisições legais.'
+              ? 'O IMMI-way NUNCA vende os seus dados pessoais a empresas de publicidade. A partilha ocorre exclusivamente para cumprir agendamentos solicitados pelo utilizador ou cumprir requisições legais.'
               : isFr
-                ? 'IMMIGRATION7 ne vend JAMAIS vos données personnelles. Le partage est strictement limité aux demandes de services.'
-                : 'IMMIGRATION7 NEVER sells your personal information. Data sharing is limited to user-requested services and lawful compliance.'}
+                ? 'IMMI-way ne vend JAMAIS vos données personnelles. Le partage est strictement limité aux demandes de services.'
+                : 'IMMI-way NEVER sells your personal information. Data sharing is limited to user-requested services and lawful compliance.'}
           </p>
         </div>
       )
@@ -159,9 +159,9 @@ export function PrivacyPage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="IMMI-way" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMI-way</span>
           </Link>
         </div>
 
@@ -177,10 +177,10 @@ export function PrivacyPage() {
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
-                ? 'Transparência total no tratamento das suas informações pessoais no IMMIGRATION7. Atualizado em 23 de Julho de 2026.'
+                ? 'Transparência total no tratamento das suas informações pessoais no IMMI-way. Atualizado em 23 de Julho de 2026.'
                 : isFr 
                   ? 'Protection et transparence dans la gestion de vos données. Mis à jour le 23 juillet 2026.'
-                  : 'Total transparency regarding your personal data at IMMIGRATION7. Last updated July 23, 2026.'}
+                  : 'Total transparency regarding your personal data at IMMI-way. Last updated July 23, 2026.'}
             </p>
 
             <div className="pt-2">
@@ -232,7 +232,7 @@ export function PrivacyPage() {
                 id={sec.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-white/20 transition-all"
+                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-accent/40 transition-all"
               >
                 <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />

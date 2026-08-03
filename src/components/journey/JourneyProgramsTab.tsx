@@ -511,7 +511,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                             <p className="text-sm">{eligibilityResult.message}</p>
                           </div>
                           {eligibilityResult.tips.length > 0 && (
-                            <div className="space-y-1 pl-6 border-l border-white/10 mt-3">
+                            <div className="space-y-1 pl-6 border-l border-border mt-3">
                               {eligibilityResult.tips.map((tip, i) => (
                                 <p key={i} className="text-xs text-muted-foreground lowercase first-letter:uppercase">• {tip}</p>
                               ))}

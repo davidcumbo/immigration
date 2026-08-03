@@ -704,7 +704,7 @@ export function MarketPage() {
   const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 font-[Inter] bg-background text-foreground min-h-screen">
+    <div className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] bg-background text-foreground min-h-screen">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
@@ -739,7 +739,7 @@ export function MarketPage() {
               {t('migrantMarketUpper')}
             </h1>
             <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMIGRATION7</span>. {t('marketEcosystemDescLong')}
+              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMI-way</span>. {t('marketEcosystemDescLong')}
             </p>
           </div>
           
@@ -1009,9 +1009,9 @@ export function MarketPage() {
                               {t('yourItem')}
                             </button>
                           ) : (
-                            <button 
+                            <button
                               onClick={() => handleOpenCheckout(item)}
-                              className="px-4 py-2 bg-white text-accent-foreground text-xs font-semibold rounded-sm hover:bg-accent hover:text-foreground transition-all flex items-center gap-1.5"
+                              className="px-4 py-2 bg-accent text-accent-foreground border border-accent text-xs font-semibold rounded-sm hover:opacity-90 transition-all flex items-center gap-1.5"
                             >
                               <span>{t('acquire')}</span>
                               <ArrowRight size={12} />
@@ -1021,7 +1021,7 @@ export function MarketPage() {
                       </div>
 
                       {/* Footer Seller profile card */}
-                      <div className="px-4 py-2 bg-[#151516] border-t border-border flex items-center justify-between text-sm text-muted-foreground">
+                      <div className="px-4 py-2 bg-surface-2 border-t border-border flex items-center justify-between text-sm text-muted-foreground">
                         <div className="flex items-center gap-1.5 truncate">
                           <span className="shrink-0">{t('byLabel')}</span>
                           <span className="font-bold text-foreground truncate">{item.seller.name}</span>
@@ -1567,7 +1567,7 @@ export function MarketPage() {
               className="relative w-full max-w-md bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col"
             >
               {/* Checkout Header */}
-              <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e]">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
                 <div className="flex items-center gap-2">
                   <CreditCard size={16} className="text-accent" />
                   <h3 className="text-xs font-semibold text-foreground">{t('confirmPayment')}</h3>
@@ -1666,7 +1666,7 @@ export function MarketPage() {
               </div>
 
               {/* Checkout Actions */}
-              <div className="p-4 border-t border-border flex justify-end gap-3 bg-[#1d1d1e]">
+              <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface-2">
                 <button 
                   type="button"
                   onClick={() => setSelectedItemForCheckout(null)}
@@ -1713,7 +1713,7 @@ export function MarketPage() {
               className="relative w-full max-w-xl bg-surface border border-border rounded-sm overflow-hidden text-left flex flex-col max-h-[90vh]"
             >
               {/* Detail Header */}
-              <div className="p-4 border-b border-border flex items-center justify-between bg-[#1d1d1e] shrink-0">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2 shrink-0">
                 <div className="flex items-center gap-2">
                   <ShoppingBag size={16} className="text-accent" />
                   <h3 className="text-xs font-semibold text-foreground">{t('listingDetails')}</h3>
@@ -1761,7 +1761,7 @@ export function MarketPage() {
                   </div>
 
                   {/* Price Banner */}
-                  <div className="p-3 bg-[#0d0d0e] border border-border rounded-sm flex items-center justify-between">
+                  <div className="p-3 bg-surface-2 border border-border rounded-sm flex items-center justify-between">
                     <div>
                       <span className="text-xs font-bold text-muted-foreground block">{t('salePrice')}</span>
                       {selectedItemDetail.currency && selectedItemDetail.currency !== 'E' ? (
@@ -1839,7 +1839,7 @@ export function MarketPage() {
               </div>
 
               {/* Detail Actions */}
-              <div className="p-4 border-t border-border flex justify-between items-center bg-[#1d1d1e] shrink-0">
+              <div className="p-4 border-t border-border flex justify-between items-center bg-surface-2 shrink-0">
                 <button 
                   type="button"
                   onClick={() => setSelectedItemDetail(null)}

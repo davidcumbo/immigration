@@ -28,10 +28,10 @@ export function CookiePage() {
         <div className="space-y-3">
           <p>
             {isPt 
-              ? 'Cookies e tecnologias de armazenamento local são pequenos ficheiros guardados no seu navegador ao utilizar o IMMIGRATION7. Permitem que a plataforma funcione em segurança e guarde o seu estado de login.'
+              ? 'Cookies e tecnologias de armazenamento local são pequenos ficheiros guardados no seu navegador ao utilizar o IMMI-way. Permitem que a plataforma funcione em segurança e guarde o seu estado de login.'
               : isFr
                 ? 'Les cookies sont de petits fichiers texte enregistrés sur votre appareil lors de votre navigation pour maintenir votre connexion sécurisée.'
-                : 'Cookies and local storage are small files saved on your browser when visiting IMMIGRATION7 to enable secure authentication and app functionality.'}
+                : 'Cookies and local storage are small files saved on your browser when visiting IMMI-way to enable secure authentication and app functionality.'}
           </p>
         </div>
       )
@@ -99,10 +99,10 @@ export function CookiePage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'Se tiver dúvidas sobre o uso de cookies no IMMIGRATION7, envie-nos uma mensagem:'
+              ? 'Se tiver dúvidas sobre o uso de cookies no IMMI-way, envie-nos uma mensagem:'
               : isFr
                 ? 'Pour toute question sur les cookies :'
-                : 'For questions regarding cookie usage at IMMIGRATION7, contact us:'}
+                : 'For questions regarding cookie usage at IMMI-way, contact us:'}
           </p>
           <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
             <Mail className="text-accent" size={18} />
@@ -134,9 +134,9 @@ export function CookiePage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIGRATION7" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="IMMI-way" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIGRATION7</span>
+            <span className="text-base font-semibold text-foreground">IMMI-way</span>
           </Link>
         </div>
 
@@ -152,10 +152,10 @@ export function CookiePage() {
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
-                ? 'Como o IMMIGRATION7 utiliza cookies e armazenamento seguro para garantir a sua navegação. Atualizado em 23 de Julho de 2026.'
+                ? 'Como o IMMI-way utiliza cookies e armazenamento seguro para garantir a sua navegação. Atualizado em 23 de Julho de 2026.'
                 : isFr 
-                  ? 'Gestion et utilisation des cookies sur IMMIGRATION7. Mis à jour le 23 juillet 2026.'
-                  : 'How IMMIGRATION7 uses cookies and secure storage to ensure smooth navigation. Last updated July 23, 2026.'}
+                  ? 'Gestion et utilisation des cookies sur IMMI-way. Mis à jour le 23 juillet 2026.'
+                  : 'How IMMI-way uses cookies and secure storage to ensure smooth navigation. Last updated July 23, 2026.'}
             </p>
 
             <div className="pt-2">
@@ -207,7 +207,7 @@ export function CookiePage() {
                 id={sec.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-white/20 transition-all"
+                className="bg-surface border border-border rounded-sm p-5 space-y-3 hover:border-accent/40 transition-all"
               >
                 <h2 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-none bg-accent" />
