@@ -53,11 +53,6 @@ const INTEREST_OPTIONS = [
   'interestOther'
 ];
 
-function arraysEqual(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  return a.every((v, i) => v === b[i]);
-}
-
 function MultiSelectGrid({ options, selected, onToggle, renderLabel }: {
   options: string[];
   selected: string[];
@@ -268,34 +263,6 @@ export function SettingsPage() {
       setOriginCountries([]);
     }
   };
-
-  // Auto-save logic
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (profile && (
-        editForm.full_name !== profile.full_name ||
-        editForm.username !== profile.username ||
-        editForm.continent !== profile.continent ||
-        editForm.country !== profile.country ||
-        editForm.current_city !== (profile.current_city || '') ||
-        editForm.avatar_url !== profile.avatar_url ||
-        editForm.language !== profile.language ||
-        editForm.gender !== (profile.gender || '') ||
-        editForm.birth_date !== (profile.birth_date || '') ||
-        editForm.bio !== (profile.bio || '') ||
-        editForm.origin_continent !== (profile.origin_continent || '') ||
-        editForm.origin_country !== (profile.origin_country || '') ||
-        editForm.origin_city !== (profile.origin_city || '') ||
-        editForm.profession !== (profile.profession || '') ||
-        !arraysEqual(editForm.spoken_languages, profile.spoken_languages || []) ||
-        !arraysEqual(editForm.interests, profile.interests || [])
-      )) {
-        handleSaveProfile();
-      }
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [editForm]);
 
   const handleSaveProfile = async () => {
     try {
@@ -681,12 +648,15 @@ export function SettingsPage() {
                     </div>
 
                     <div className="pt-6 flex justify-end">
-                      {saving && (
-                        <div className="flex items-center gap-2 text-accent text-sm font-medium animate-pulse">
-                          <Loader2 size={14} className="animate-spin" />
-                          {t('saving')}
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={handleSaveProfile}
+                        disabled={saving}
+                        className="flex items-center gap-2 px-6 py-3 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                      >
+                        {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                        {t('saveChanges')}
+                      </button>
                     </div>
                   </div>
                 </div>
