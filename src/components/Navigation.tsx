@@ -620,10 +620,70 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     if (onClose) onClose();
   }, [location.pathname]);
 
+  // Shared item data for the "More" sections. Mobile renders these inline in the
+  // drawer (one single menu); desktop renders them in the side flyout. Keeping
+  // the data in one place is what stops the two surfaces from drifting apart.
+  type MoreItem = { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean };
+
+  const connectionItems: MoreItem[] = [
+    { icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' },
+    { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
+    { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-sky-400 group-hover:text-sky-300' },
+  ];
+
+  const shortcutItems: MoreItem[] = [
+    { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-amber-400 group-hover:text-amber-300' },
+    { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-emerald-400 group-hover:text-emerald-300' },
+    { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' },
+  ];
+
+  const utilityItems: MoreItem[] = [
+    { icon: User, label: t('profile') || 'Perfil', path: '/profile', color: 'text-muted-foreground group-hover:text-foreground' },
+    { icon: Sparkles, label: t('aiCredits'), path: '/credits', color: 'text-muted-foreground group-hover:text-foreground' },
+    { icon: Settings, label: t('accountSettings') || 'Configurações', path: '/settings', color: 'text-muted-foreground group-hover:text-foreground' },
+    { icon: HelpCircle, label: t('support') || 'Suporte', onClick: () => setShowSupportModal(true), color: 'text-muted-foreground group-hover:text-foreground' },
+  ];
+
+  const closeAll = () => {
+    setIsMoreOpen(false);
+    if (onClose) onClose();
+  };
+
+  /** One tile in the mobile menu grid — same shape as the main nav tiles. */
+  const MobileTile = ({ item }: { item: MoreItem }) => {
+    const isActive = item.path ? location.pathname === item.path : false;
+    const Icon = item.icon;
+    const cls = cn(
+      "group relative flex flex-col items-center justify-center text-center gap-2 p-4 min-h-[104px] rounded-sm border bg-surface transition-all",
+      isActive ? "border-accent bg-accent/10" : "border-border hover:bg-surface-2"
+    );
+    const inner = (
+      <>
+        <div className="relative">
+          <Icon size={24} className={cn("shrink-0", item.color)} />
+          {item.count && (
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-accent rounded-full animate-pulse border border-surface" />
+          )}
+        </div>
+        <span className="text-sm font-semibold text-foreground truncate max-w-full">{item.label}</span>
+        {item.isNew && (
+          <span className="text-xs font-semibold px-1.5 py-0.5 bg-accent text-accent-foreground rounded-sm">
+            {language === 'pt' ? 'NOVO' : 'NEW'}
+          </span>
+        )}
+      </>
+    );
+    return item.path ? (
+      <Link to={item.path} onClick={closeAll} className={cls}>{inner}</Link>
+    ) : (
+      <button onClick={() => { item.onClick?.(); closeAll(); }} className={cn(cls, "w-full")}>{inner}</button>
+    );
+  };
+
   return (
     <>
       {isOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] md:hidden"
           onClick={onClose}
         />
@@ -756,12 +816,15 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
                 { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
                 { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true) },
-                { 
-                  icon: MoreHorizontal, 
-                  label: t('more') || 'Mais', 
+                {
+                  icon: MoreHorizontal,
+                  label: t('more') || 'Mais',
                   onClick: () => setIsMoreOpen(!isMoreOpen),
                   count: hasNewMessages || hasNewNotifications,
-                  isActive: isMoreOpen
+                  isActive: isMoreOpen,
+                  // Desktop only: on mobile every "More" section is rendered
+                  // inline below, so a second menu would be redundant.
+                  desktopOnly: true
                 }
               ].map((item) => {
                 const isActive = item.path ? location.pathname === item.path : (item.isActive || false);
@@ -796,6 +859,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                   "group relative transition-all",
                   "max-md:flex max-md:flex-col max-md:items-center max-md:justify-center max-md:text-center max-md:gap-2 max-md:p-4 max-md:min-h-[104px] max-md:rounded-sm max-md:border max-md:bg-surface",
                   "md:flex md:flex-row md:items-center md:gap-4 md:px-4 md:py-2.5 md:rounded-full md:border-0 md:bg-transparent md:text-left",
+                  (item as any).desktopOnly && "max-md:hidden",
                   isActive
                     ? "max-md:border-accent max-md:bg-accent/10 md:bg-surface-2/40"
                     : "max-md:border-border max-md:hover:bg-surface-2 md:hover:bg-surface-2/60"
@@ -829,6 +893,102 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               })}
 
             </div>
+
+            {/* Mobile only: everything that lives in the desktop "More" flyout is
+                rendered inline here instead, so the phone has exactly one menu. */}
+            <div className="md:hidden px-4 pb-8 space-y-6">
+              <div>
+                <div className="text-sm font-semibold text-accent mb-2">
+                  {t('connectionsAndMessages') || 'Conexões & Mensagens'}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {connectionItems.map((item) => <MobileTile key={item.label} item={item} />)}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-sm font-semibold text-accent mb-2">
+                  {t('generalShortcuts') || 'Atalhos Gerais'}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {shortcutItems.map((item) => <MobileTile key={item.label} item={item} />)}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-sm font-semibold text-accent mb-2">
+                  {t('accountSettings') || 'Conta'}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {utilityItems.map((item) => <MobileTile key={item.label} item={item} />)}
+                </div>
+              </div>
+
+              {/* Education categories — a list, not a tile: it expands in place. */}
+              <div className="border border-border rounded-sm overflow-hidden bg-surface">
+                <button
+                  onClick={() => setEduSectionExpanded(!eduSectionExpanded)}
+                  className="w-full flex items-center justify-between p-3 text-foreground hover:bg-surface-2 transition-all text-left"
+                >
+                  <div className="flex items-center gap-3">
+                    <GraduationCap size={18} className="text-accent shrink-0" />
+                    {/* Distinct from the "Education" tile above, which opens the
+                        page itself — this one deep-links into each category. */}
+                    <span className="text-sm font-semibold">
+                      {`${t('education') || 'Educação'} — ${t('categories') || 'Categorias'}`}
+                    </span>
+                  </div>
+                  <motion.div animate={{ rotate: eduSectionExpanded ? 180 : 0 }} className="text-muted-foreground shrink-0">
+                    <TrendingDown size={14} />
+                  </motion.div>
+                </button>
+                <AnimatePresence>
+                  {eduSectionExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="overflow-hidden border-t border-border"
+                    >
+                      <div className="p-2 grid grid-cols-1 gap-1">
+                        {eduCategories.map((cat) => (
+                          <Link
+                            key={cat.id}
+                            to={`/education?category=${cat.id}`}
+                            onClick={closeAll}
+                            className="flex items-center gap-2.5 px-3 py-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-surface-2 transition-all"
+                          >
+                            <cat.icon size={14} className="text-accent/80 shrink-0" />
+                            <span className="truncate">{cat.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {(authProfile?.role === 'admin' || profile?.role === 'admin') && (
+                <Link
+                  to="/admin"
+                  onClick={closeAll}
+                  className="flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all"
+                >
+                  <Shield size={15} className="shrink-0" />
+                  <span>{t('adminPanel') || 'Painel de Administração'}</span>
+                </Link>
+              )}
+
+              {session && (
+                <button
+                  onClick={() => { signOut(); closeAll(); }}
+                  className="w-full flex items-center justify-center gap-2.5 p-3 rounded-sm bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-all"
+                >
+                  <LogOut size={15} className="shrink-0" />
+                  <span>{t('logOut') || 'Sair'}</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
       </aside>
@@ -843,24 +1003,16 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               onClick={() => setIsMoreOpen(false)} 
             />
             
-            {/* Mobile backdrop */}
-            <div 
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[75] md:hidden" 
-              onClick={() => setIsMoreOpen(false)} 
-            />
-            
             <motion.div
               initial={{ opacity: 0, x: -30 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -30 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className={cn(
-                "fixed z-[80] bg-surface p-6 overflow-y-auto custom-scrollbar flex flex-col gap-5 text-left",
-                // Mobile: a true full-screen page, not a floating panel — no
-                // margins, no border/rounding, matching how a native app's
-                // "Menu" screen takes over the whole viewport.
-                "max-md:inset-0 max-md:border-0 max-md:rounded-none",
-                // Desktop positions right next to the left sidebar, unchanged
+                // Desktop only: the phone renders all of these sections inline in
+                // the drawer instead, so there is exactly one menu on mobile.
+                "hidden md:flex",
+                "fixed z-[80] bg-surface p-6 overflow-y-auto custom-scrollbar flex-col gap-5 text-left",
                 "md:border md:border-border md:rounded-sm md:top-[64px] md:left-[244px] lg:left-[276px] md:w-[340px] md:h-[calc(100vh-96px)]"
               )}
             >
@@ -882,24 +1034,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </button>
               </div>
 
-              {/* Mobile-only profile card, up top like a native app's full-screen
-                  Menu — the same badge reappears at the bottom for desktop. */}
-              {session && profile && (
-                <div className="md:hidden flex items-center gap-3 p-3 bg-background border border-border rounded-sm">
-                  <div className="w-11 h-11 rounded-sm overflow-hidden border border-border shrink-0">
-                    <Avatar src={profile?.avatar_url} className="w-full h-full" />
-                  </div>
-                  <div className="min-w-0 flex-1 text-left">
-                    <p className="text-sm font-semibold text-foreground truncate leading-tight">
-                      {profile?.display_name || authProfile?.username || profile?.username || 'User'}
-                    </p>
-                    <p className="text-xs font-medium tracking-wide text-muted-foreground truncate leading-tight mt-1">
-                      @{authProfile?.username || profile?.username || 'user'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
               {/* Vertical Layout */}
               <div className="flex flex-col gap-5">
 
@@ -912,11 +1046,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                       app's full-screen Menu); the original single-column row
                       list is unchanged on desktop. */}
                   <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
-                  {([
-                    { icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' },
-                    { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
-                    { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-sky-400 group-hover:text-sky-300' }
-                  ] as { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean }[]).map((item) => {
+                  {connectionItems.map((item) => {
                     const isActive = item.path ? location.pathname === item.path : false;
                     const Icon = item.icon;
 
@@ -984,11 +1114,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     {t('generalShortcuts') || 'Atalhos Gerais'}
                   </div>
                   <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
-                  {([
-                    { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-amber-400 group-hover:text-amber-300' },
-                    { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-emerald-400 group-hover:text-emerald-300' },
-                    { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' }
-                  ] as { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean }[]).map((item) => {
+                  {shortcutItems.map((item) => {
                     const isActive = item.path ? location.pathname === item.path : false;
                     const Icon = item.icon;
 
