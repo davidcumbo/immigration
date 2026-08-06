@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
+import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostSkeleton } from '../components/ui/Skeleton';
@@ -33,7 +34,8 @@ export function PostPage() {
           author:profiles(name:full_name, avatar:avatar_url, role, username),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
           stamps:stamps(author_id),
-          comments:comments(id)
+          comments:comments(id),
+          ${POST_SLIDES_SELECT}
         `)
         .eq('id', id)
         .single();
@@ -57,7 +59,12 @@ export function PostPage() {
             isBusiness: isBusinessPost
           },
           content: data.content,
+          title: data.title,
           image: data.image_url,
+          youtube_url: data.youtube_url,
+          // PostCard opens on the slide this reader last saw in the feed —
+          // the position is remembered per post for the life of the tab.
+          slides: mapSlideRows(data.slides),
           likes: data.stamps?.length || 0,
           comments: data.comments?.length || 0,
           timestamp: data.created_at,

@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
+import { AdminPostApprovals } from '../components/AdminPostApprovals';
+import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
+import { AdminServiceApprovals } from '../components/AdminServiceApprovals';
+import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
+import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { reportReasonLabel } from '../lib/reportReasons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
@@ -53,7 +59,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-white/10 rounded-xl p-8">
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-border rounded-xl p-8">
         <h3 className="text-2xl font-bold mb-6 text-foreground">{t('createCoverAd')}</h3>
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
@@ -90,7 +96,7 @@ function CreateCoverAdModal({ onClose, onSuccess }: { onClose: () => void; onSuc
             />
           </div>
           <div className="flex gap-4 pt-4">
-            <button type="button" onClick={onClose} className="flex-1 py-3 bg-white/5 hover:bg-foreground/10 rounded-xl font-bold transition-all">{t('cancel')}</button>
+            <button type="button" onClick={onClose} className="flex-1 py-3 bg-foreground/5 hover:bg-foreground/10 rounded-xl font-bold transition-all">{t('cancel')}</button>
             <button type="submit" disabled={loading} className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-black font-bold rounded-xl transition-all flex items-center justify-center gap-2 active:scale-95">
               {loading ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />} {t('create')}
             </button>
@@ -274,7 +280,7 @@ export function AdminPage() {
   const { t, translateValue } = useLanguage();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'verifications' | 'users' | 'businesses' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'accommodations' | 'reports' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -294,7 +300,8 @@ export function AdminPage() {
   const [countries, setCountries] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [publicities, setPublicities] = useState<any[]>([]);
-  const [pendingProfiles, setPendingProfiles] = useState<any[]>([]);
+  const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
+  const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>({});
   const [users, setUsers] = useState<any[]>([]);
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [oldUsers, setOldUsers] = useState<any[]>([]);
@@ -302,7 +309,6 @@ export function AdminPage() {
   const [activationRequests, setActivationRequests] = useState<any[]>([]);
   const [chatUsers, setChatUsers] = useState<any[]>([]);
   const [coverAds, setCoverAds] = useState<any[]>([]);
-  const [accommodations, setAccommodations] = useState<any[]>([]);
   const [scholarships, setScholarships] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [aiInstructions, setAiInstructions] = useState<any[]>([]);
@@ -328,6 +334,18 @@ export function AdminPage() {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count);
   }, [instructionUsage]);
+
+  // How many times each reported user/page has been reported across ALL their
+  // reports (post + message), so the admin can spot repeat offenders at a glance.
+  const { reportCountsByUser, maxReportCount } = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const report of reports) {
+      if (!report.reported_user_id) continue;
+      counts.set(report.reported_user_id, (counts.get(report.reported_user_id) || 0) + 1);
+    }
+    const max = counts.size > 0 ? Math.max(...counts.values()) : 0;
+    return { reportCountsByUser: counts, maxReportCount: max };
+  }, [reports]);
   const [selectedInstruction, setSelectedInstruction] = useState<any>(null);
   const [showInstructionModal, setShowInstructionModal] = useState(false);
   const [aiInstructionForm, setAiInstructionForm] = useState({
@@ -338,7 +356,6 @@ export function AdminPage() {
     metadata: {}
   });
   const [analyticsData, setAnalyticsData] = useState<any>(null);
-  const [selectedAccommodation, setSelectedAccommodation] = useState<any>(null);
   const [showCreatePublicityModal, setShowCreatePublicityModal] = useState(false);
 
   // --- AI credits management ---
@@ -377,7 +394,7 @@ export function AdminPage() {
     content: '',
     cover_image: '',
     category: 'Geral',
-    author_name: 'Equipe IMMIGRATION7',
+    author_name: 'Equipe IMMIH',
     read_time: 5,
     is_published: true
   });
@@ -604,7 +621,6 @@ export function AdminPage() {
   };
 
   const [loading, setLoading] = useState(true);
-  const [selectedProfile, setSelectedProfile] = useState<any>(null);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   // Id of the user whose full profile is open in the users tab (null = show the list).
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
@@ -846,13 +862,6 @@ export function AdminPage() {
         setPublicities(ads || []);
         setContinents(conts || []);
         setGroups(commGroups || []);
-      } else if (activeTab === 'verifications') {
-        const { data, error } = await supabase
-          .from('business_profiles')
-          .select('*, owner:profiles(id, full_name, email)')
-          .eq('status', 'pending');
-        if (error) throw error;
-        setPendingProfiles(data || []);
       } else if (activeTab === 'users') {
         const { data, error } = await supabase
           .from('profiles')
@@ -951,12 +960,30 @@ export function AdminPage() {
           console.error('Error fetching blog posts:', err);
           setBlogPosts([]);
         }
+      } else if (activeTab === 'postapprovals') {
+        // Lightweight counts only — each section badges its own tab with how many
+        // are waiting, so the admin knows where to look before opening one.
+        const [posts, business, services, menus, accommodations] = await Promise.all([
+          supabase.from('posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('business_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('interactive_menus').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+          supabase.from('accommodations').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        ]);
+        setApprovalPendingCounts({
+          posts: posts.count || 0,
+          business: business.count || 0,
+          services: services.count || 0,
+          menus: menus.count || 0,
+          accommodations: accommodations.count || 0,
+        });
       } else if (activeTab === 'reports') {
         const { data, error } = await supabase
           .from('reports')
           .select(`
             *,
             message:messages(text, media_url, type),
+            post:posts(id, title, content),
             reporter:profiles!reports_reporter_id_fkey(full_name, email),
             reported_user:profiles!reports_reported_user_id_fkey(full_name, email, status)
           `)
@@ -1047,32 +1074,6 @@ export function AdminPage() {
       addToast(t('errLoadImagePrefix') + error.message, 'error');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleAction = async (id: string, status: 'active' | 'rejected') => {
-    try {
-      setActionLoading(true);
-      const { error } = await supabase
-        .from('business_profiles')
-        .update({ 
-          status, 
-          admin_message: adminMessage,
-          is_verified: status === 'active'
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-      
-      setPendingProfiles(prev => prev.filter(p => p.id !== id));
-      setSelectedProfile(null);
-      setAdminMessage('');
-      addToast(`Profile ${status} successfully!`, 'success');
-    } catch (err) {
-      console.error('Error updating profile status:', err);
-      addToast('Error updating profile status.', 'error');
-    } finally {
-      setActionLoading(false);
     }
   };
 
@@ -1170,26 +1171,6 @@ export function AdminPage() {
     } catch (err) {
       console.error(`Error performing ${action} on business:`, err);
       addToast(`Error performing ${action}.`, 'error');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleAccommodationAction = async (id: string, action: 'active' | 'rejected') => {
-    try {
-      setActionLoading(true);
-      const { error } = await supabase
-        .from('accommodations')
-        .update({ status: action })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setAccommodations(prev => prev.filter(acc => acc.id !== id));
-      addToast(`Alojamento ${action === 'active' ? 'aprovado' : 'rejeitado'} com sucesso!`, 'success');
-    } catch (err) {
-      console.error('Error handling accommodation action:', err);
-      addToast(t('toastErrAccommodationAction'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1368,7 +1349,7 @@ export function AdminPage() {
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto no-scrollbar bg-surface">
           {[
             { id: 'geral', label: t('tabAnalyticsGeral') || 'Geral', icon: BarChart3 },
-            { id: 'verifications', label: t('tabVerifications') || 'Verificações', icon: ShieldCheck },
+            { id: 'postapprovals', label: t('tabApprovals') || 'Aprovações', icon: CheckCircle2 },
             { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
             { id: 'businesses', label: t('tabBusinesses') || t('catBusiness'), icon: Building2 },
             { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
@@ -1378,7 +1359,6 @@ export function AdminPage() {
             { id: 'scholarships', label: t('tabScholarships') || 'Bolsas', icon: BookOpen },
             { id: 'blog', label: t('tabBlog'), icon: Edit },
             { id: 'messages', label: t('tabMessages') || 'Mensagens', icon: MessageSquare },
-            { id: 'accommodations', label: t('tabAccommodations') || 'Alojamentos', icon: Home },
             { id: 'reports', label: t('tabReports') || 'Denúncias', icon: AlertTriangle },
             { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
             { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
@@ -1428,7 +1408,6 @@ export function AdminPage() {
           <div className="relative z-10">
             <h2 className="text-xl md:text-2xl font-semibold text-foreground">
               {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
-              {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
               {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
               {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
               {activeTab === 'activations' && (t('tabActivations') || 'Ativações')}
@@ -1438,15 +1417,14 @@ export function AdminPage() {
               {activeTab === 'scholarships' && (t('tabScholarships') || 'Bolsas')}
               {activeTab === 'blog' && t('tabBlog')}
               {activeTab === 'messages' && (t('tabMessages') || 'Mensagens')}
-              {activeTab === 'accommodations' && (t('tabAccommodations') || 'Alojamentos')}
               {activeTab === 'reports' && (t('tabReports') || 'Denúncias')}
+              {activeTab === 'postapprovals' && (t('tabApprovals') || 'Aprovações')}
               {activeTab === 'panfiloai' && t('tabPanfiloAI')}
               {activeTab === 'badreviews' && t('tabBadReviews')}
               {activeTab === 'credits' && t('aiCredits')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
               {activeTab === 'geral' && t('adminGeralDesc')}
-              {activeTab === 'verifications' && t('adminVerificationsDesc')}
               {activeTab === 'users' && t('adminUsersDesc')}
               {activeTab === 'businesses' && t('adminBusinessesDesc')}
               {activeTab === 'activations' && t('adminActivationsDesc')}
@@ -1456,8 +1434,8 @@ export function AdminPage() {
               {activeTab === 'scholarships' && t('adminScholarshipsDesc')}
               {activeTab === 'blog' && t('adminBlogDesc')}
               {activeTab === 'messages' && t('adminMessagesDesc')}
-              {activeTab === 'accommodations' && t('adminAccommodationsDesc')}
               {activeTab === 'reports' && t('adminReportsDesc')}
+              {activeTab === 'postapprovals' && (t('adminApprovalsDesc') || 'Reveja e aprove publicações e páginas de negócio antes de ficarem públicas.')}
               {activeTab === 'panfiloai' && t('adminPanfiloDesc')}
               {activeTab === 'badreviews' && t('adminBadReviewsDesc')}
               {activeTab === 'credits' && t('adminCreditsSubtitle')}
@@ -1722,56 +1700,6 @@ export function AdminPage() {
                     </ResponsiveContainer>
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'verifications' && (
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <h3 className="text-sm font-semibold text-foreground">{t('pendingBusinessVerifications')}</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-8 py-4">{t('businessName')}</th>
-                      <th className="px-8 py-4">{t('category')}</th>
-                      <th className="px-8 py-4">{t('owner')}</th>
-                      <th className="px-8 py-4">{t('submitted')}</th>
-                      <th className="px-8 py-4 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {pendingProfiles.length === 0 ? (
-                      <tr><td colSpan={5} className="px-8 py-12 text-center text-muted-foreground bg-surface/30 text-xs">{t('noPendingVerifications')}</td></tr>
-                    ) : (
-                      pendingProfiles.map((req) => (
-                        <tr key={req.id} className="hover:bg-white/[0.01] transition-colors group">
-                          <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{req.business_name}</td>
-                          <td className="px-8 py-6 text-xs text-muted-foreground">
-                            <div className="flex flex-wrap gap-1">
-                              {req.categories?.map((catKey: string) => (
-                                <span key={catKey} className="text-xs font-semibold text-muted-foreground bg-surface-2 border border-border px-2 py-0.5 rounded-sm">
-                                  {t(catKey)}
-                                </span>
-                              )) || translateValue(req.category)}
-                            </div>
-                          </td>
-                          <td className="px-8 py-6 text-xs text-foreground/90">{req.owner?.full_name}</td>
-                          <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(req.created_at).toLocaleDateString()}</td>
-                          <td className="px-8 py-6 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => setSelectedProfile(req)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-95"><Eye size={16} /></button>
-                              <button onClick={() => handleAction(req.id, 'active')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-95"><CheckCircle2 size={16} /></button>
-                              <button onClick={() => setSelectedProfile(req)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-95"><XCircle size={16} /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
               </div>
             </div>
           )}
@@ -2135,7 +2063,7 @@ export function AdminPage() {
 
                             {repliedMsg && (
                               <div className={cn(
-                                "mb-2 p-3 bg-black/25 rounded-sm border-l-4 text-xs",
+                                "mb-2 p-3 bg-foreground/5 rounded-sm border-l-4 text-xs",
                                 isMe ? "border-white/30" : "border-accent"
                               )}>
                                 <p className="font-semibold text-xs mb-1 opacity-70">
@@ -2332,140 +2260,6 @@ export function AdminPage() {
             </div>
           )}
 
-          {activeTab === 'accommodations' && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <div className="bg-background border border-border rounded-sm p-8 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-accent/5 blur-3xl rounded-full -mr-32 -mt-32" />
-                
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 relative z-10">
-                  <div>
-                    <h3 className="text-2xl font-semibold mb-2 text-foreground">{t('pendingAccommodations')}</h3>
-                    <p className="text-muted-foreground text-sm font-semibold opacity-80 max-w-xl">{t('reviewEachListingCarefully')}</p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="px-6 py-3 bg-accent/5 text-accent rounded-sm border border-accent/10 flex flex-col items-center">
-                      <span className="text-2xl font-semibold">{accommodations.length}</span>
-                      <span className="text-xs font-semibold opacity-70 leading-none">{t('pendingPlural')}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {accommodations.length === 0 ? (
-                    <div className="col-span-full py-24 text-center bg-surface rounded-sm border border-dashed border-border">
-                      <div className="flex flex-col items-center gap-6">
-                        <div className="w-16 h-16 rounded-sm bg-background border border-border flex items-center justify-center text-muted-foreground">
-                          <Home size={30} className="opacity-40" />
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-lg font-semibold text-foreground">{t('allUpToDate')}</p>
-                          <p className="text-muted-foreground text-xs font-semibold opacity-70">{t('noAccommodationsAwaitingApproval')}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    accommodations.map((acc) => (
-                      <div key={acc.id} className="bg-surface border border-border rounded-sm overflow-hidden group hover:border-accent/30 transition-all duration-300 flex flex-col h-full">
-                        <div className="h-64 bg-background relative overflow-hidden">
-                          <img src={acc.image_url || undefined} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" referrerPolicy="no-referrer" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
-                          
-                          <div className="absolute top-4 left-4 flex gap-2">
-                            <div className="px-3 py-1.5 bg-accent text-accent-foreground text-xs font-semibold rounded-sm border border-accent/20">
-                              {t(acc.property_type)}
-                            </div>
-                          </div>
-
-                          <div className="absolute top-4 right-4">
-                            <div className="px-3 py-1.5 bg-accent/20 text-accent border border-accent/30 text-xs font-semibold rounded-sm">
-                              {t('pending')}
-                            </div>
-                          </div>
-
-                          <div className="absolute bottom-6 left-6 right-6 space-y-1">
-                            <h4 className="font-semibold text-lg text-foreground truncate group-hover:text-accent transition-colors">{acc.title}</h4>
-                            <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold">
-                              <MapPin size={12} className="text-accent" />
-                              <span className="truncate">{acc.location_city}, {acc.location_country}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="p-6 space-y-6 flex-1 flex flex-col">
-                          <div className="relative">
-                            <Quote size={20} className="absolute -top-3 -left-3 text-accent/15" />
-                            <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed relative z-10 pl-2">
-                              {acc.description}
-                            </p>
-                          </div>
-                          
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="p-4 bg-background rounded-sm border border-border group-hover:border-accent/10 transition-all">
-                              <p className="text-xs text-muted-foreground font-semibold mb-1 opacity-70">{t('price')}</p>
-                              <p className="text-lg font-semibold text-accent leading-none">
-                                {new Intl.NumberFormat('pt-PT', { style: 'currency', currency: acc.currency || 'EUR' }).format(acc.price)}
-                              </p>
-                            </div>
-                            <div className="p-4 bg-background rounded-sm border border-border group-hover:border-accent/10 transition-all">
-                              <p className="text-xs text-muted-foreground font-semibold mb-1 opacity-70">{t('roomsBeds')}</p>
-                              <p className="text-lg font-semibold text-foreground leading-none">
-                                {acc.bedrooms || 0} / {acc.beds || 0}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-4 p-4 bg-accent/5 rounded-sm border border-accent/10 group-hover:bg-accent/10 transition-all">
-                            <div className="w-10 h-10 rounded-sm bg-accent/20 flex items-center justify-center text-accent shrink-0 border border-accent/10">
-                              <User size={20} />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs text-muted-foreground font-semibold opacity-70 mb-0.5">{t('owner')}</p>
-                              <p className="text-xs font-bold truncate text-foreground leading-none mb-1">{acc.owner?.full_name || 'Desconhecido'}</p>
-                              <p className="text-sm text-accent font-semibold truncate">{acc.owner?.email}</p>
-                            </div>
-                          </div>
-
-                          <div className="mt-auto pt-6 border-t border-border space-y-4">
-                            <div className="flex gap-3">
-                              <button 
-                                onClick={() => setSelectedAccommodation(acc)}
-                                className="flex-1 py-3 bg-background border border-border hover:bg-border/40 text-foreground rounded-sm transition-all flex items-center justify-center gap-2 text-xs font-semibold active:scale-95"
-                              >
-                                <Eye size={14} /> {t('detailsLabel')}
-                              </button>
-                              <button 
-                                onClick={() => { setSelectedUser(acc.owner); setAdminMessage(''); }}
-                                className="flex-1 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm transition-all flex items-center justify-center gap-2 text-xs font-semibold active:scale-95"
-                              >
-                                <MessageSquare size={14} /> {t('contactLabel2')}
-                              </button>
-                            </div>
-                            <div className="flex gap-3">
-                              <button 
-                                onClick={() => handleAccommodationAction(acc.id, 'rejected')}
-                                disabled={actionLoading}
-                                className="flex-1 py-4 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm border border-accent/15 text-xs font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
-                              >
-                                <XCircle size={16} /> {t('reject')}
-                              </button>
-                              <button 
-                                onClick={() => handleAccommodationAction(acc.id, 'active')}
-                                disabled={actionLoading}
-                                className="flex-[2] py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
-                              >
-                                <CheckCircle2 size={16} /> {t('approve')}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
           {activeTab === 'scholarships' && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="bg-background border border-border rounded-sm p-8">
@@ -2556,7 +2350,7 @@ export function AdminPage() {
                         content: '',
                         cover_image: '',
                         category: 'Geral',
-                        author_name: 'Equipe IMMIGRATION7',
+                        author_name: 'Equipe IMMIH',
                         read_time: 5,
                         is_published: true
                       });
@@ -2626,7 +2420,7 @@ export function AdminPage() {
                                       content: post.content || '',
                                       cover_image: post.cover_image || '',
                                       category: post.category || 'Geral',
-                                      author_name: post.author_name || 'Equipe IMMIGRATION7',
+                                      author_name: post.author_name || 'Equipe IMMIH',
                                       read_time: post.read_time || 5,
                                       is_published: post.is_published ?? true
                                     });
@@ -2696,7 +2490,7 @@ export function AdminPage() {
                             content: blogForm.content,
                             cover_image: blogForm.cover_image || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=600',
                             category: blogForm.category,
-                            author_name: blogForm.author_name || 'Equipe IMMIGRATION7',
+                            author_name: blogForm.author_name || 'Equipe IMMIH',
                             read_time: Number(blogForm.read_time) || 5,
                             is_published: blogForm.is_published
                           };
@@ -3597,6 +3391,62 @@ export function AdminPage() {
             </div>
           )}
 
+          {activeTab === 'postapprovals' && (
+            <div className="space-y-6">
+              {/* Horizontal tab bar: one approval queue at a time, pending count
+                  badged on each tab so the admin knows where to look first. */}
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
+                {([
+                  { id: 'posts', label: t('tabPostApprovals') || 'Publicações', icon: FileText },
+                  { id: 'business', label: t('tabBusinessApprovals') || 'Negócios', icon: Building2 },
+                  { id: 'services', label: t('tabServiceApprovals') || 'Serviços', icon: Briefcase },
+                  { id: 'menus', label: t('tabMenuApprovals') || 'Menus de serviços', icon: BookOpen },
+                  { id: 'accommodations', label: t('tabAccommodationApprovals') || 'Alojamentos', icon: Home },
+                ] as const).map((sec) => {
+                  const count = approvalPendingCounts[sec.id] || 0;
+                  const isActive = approvalSection === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      onClick={() => setApprovalSection(sec.id)}
+                      className={cn(
+                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <sec.icon size={14} />
+                      {sec.label}
+                      {count > 0 && (
+                        <span className={cn(
+                          "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
+                          isActive ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
+                        )}>
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {approvalSection === 'posts' && (
+                <AdminPostApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, posts: c }))} />
+              )}
+              {approvalSection === 'business' && (
+                <AdminBusinessApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, business: c }))} />
+              )}
+              {approvalSection === 'services' && (
+                <AdminServiceApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, services: c }))} />
+              )}
+              {approvalSection === 'menus' && (
+                <AdminMenuApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, menus: c }))} />
+              )}
+              {approvalSection === 'accommodations' && (
+                <AdminAccommodationApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, accommodations: c }))} />
+              )}
+            </div>
+          )}
+
           {activeTab === 'reports' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden">
               <div className="p-8 border-b border-border flex items-center justify-between bg-gradient-to-r from-accent/5 to-transparent">
@@ -3628,15 +3478,41 @@ export function AdminPage() {
                           <td className="px-8 py-6">
                             <div className="font-bold text-xs text-foreground group-hover:text-accent transition-colors">{report.reported_user?.full_name}</div>
                             <div className="text-xs text-muted-foreground font-semibold">{report.reported_user?.email}</div>
-                            {report.reported_user?.status === 'banned' && (
-                              <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-sm border border-accent/30 font-semibold mt-2 inline-block">
-                                {t('banned')}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                              {(() => {
+                                const count = reportCountsByUser.get(report.reported_user_id) || 0;
+                                const isMostReported = maxReportCount > 1 && count === maxReportCount;
+                                return (
+                                  <span className={cn(
+                                    "text-xs font-semibold px-2 py-0.5 rounded-sm border inline-block",
+                                    isMostReported
+                                      ? "bg-danger/10 text-danger border-danger/30"
+                                      : "bg-surface-2 text-muted-foreground border-border"
+                                  )}>
+                                    {count} {t('reportsCountLabel') || 'denúncias'}{isMostReported ? ` · ${t('mostReportedLabel') || 'Mais denunciado'}` : ''}
+                                  </span>
+                                );
+                              })()}
+                              {report.reported_user?.status === 'banned' && (
+                                <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-sm border border-accent/30 font-semibold inline-block">
+                                  {t('banned')}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-8 py-6 max-w-xs">
+                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20 inline-block mb-1.5">
+                              {report.post_id ? (t('postReportLabel') || 'Publicação') : (t('messageReportLabel') || 'Mensagem')}
+                            </span>
+                            {report.reason && (
+                              <div className="text-xs font-semibold text-foreground mb-1">
+                                {reportReasonLabel(report.reason, t)}
+                              </div>
+                            )}
                             <div className="text-xs line-clamp-2 text-slate-400 font-medium">
-                              {report.message?.type === 'text' ? report.message.text : `[${t('mediaLabel')}: ${report.message?.type}]`}
+                              {report.post
+                                ? (report.post.title || report.post.content || '—')
+                                : (report.message?.type === 'text' ? report.message.text : `[${t('mediaLabel')}: ${report.message?.type}]`)}
                             </div>
                             <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-50">
                               {new Date(report.created_at).toLocaleString()}
@@ -3705,9 +3581,9 @@ export function AdminPage() {
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden flex flex-col max-h-[85vh]"
+              className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-2xl overflow-hidden flex flex-col max-h-[85vh]"
             >
-              <div className="p-8 border-b border-white/10 flex items-center justify-between bg-surface/30 shrink-0">
+              <div className="p-8 border-b border-border flex items-center justify-between bg-surface/30 shrink-0">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-red-500/10 rounded-2xl flex items-center justify-center border border-red-500/20">
                     <ThumbsDown className="text-red-500" size={22} />
@@ -3781,150 +3657,6 @@ export function AdminPage() {
           </div>
         )}
 
-        {selectedAccommodation && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedAccommodation(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-3xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
-              <div className="p-8 border-b border-white/10 flex items-center justify-between bg-surface/30">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-blue-600/20 rounded-2xl flex items-center justify-center border border-blue-500/20">
-                    <Home className="text-blue-500" size={24} />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-semibold tracking-tight text-foreground">{selectedAccommodation.title}</h3>
-                    <p className="text-sm text-slate-500 font-semibold">{t(selectedAccommodation.property_type)}</p>
-                  </div>
-                </div>
-                <button onClick={() => setSelectedAccommodation(null)} className="p-3 hover:bg-foreground/5 rounded-full transition-all active:scale-95 text-slate-500 hover:text-foreground">
-                  <XCircle size={28} />
-                </button>
-              </div>
-
-              <div className="p-8 overflow-y-auto space-y-8 custom-scrollbar bg-surface/10">
-                {/* Images */}
-                <div className="grid grid-cols-2 gap-6">
-                  {selectedAccommodation.images?.map((img: string, i: number) => (
-                    <div key={i} className="aspect-video bg-border rounded-2xl overflow-hidden border border-white/5 group">
-                      <img src={img} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                    </div>
-                  )) || (
-                    <div className="col-span-2 aspect-video bg-border rounded-2xl flex items-center justify-center text-slate-500 text-sm border border-dashed border-white/10">
-                      {t('noImagesAvailable')}
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="space-y-8">
-                    <div>
-                      <label className="text-sm font-semibold text-slate-500 mb-3 block opacity-70">{t('description')}</label>
-                      <p className="text-sm leading-relaxed text-slate-300 font-medium">{selectedAccommodation.description}</p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="p-4 bg-border/50 rounded-2xl border border-white/5">
-                        <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('price')}</label>
-                        <p className="text-xl font-semibold text-blue-500">
-                          {new Intl.NumberFormat('pt-PT', { style: 'currency', currency: selectedAccommodation.currency || 'EUR' }).format(selectedAccommodation.price)}
-                        </p>
-                      </div>
-                      <div className="p-4 bg-border/50 rounded-2xl border border-white/5">
-                        <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('securityDeposit')}</label>
-                        <p className="text-xl font-semibold text-accent">
-                          {selectedAccommodation.security_deposit ? new Intl.NumberFormat('pt-PT', { style: 'currency', currency: selectedAccommodation.currency || 'EUR' }).format(selectedAccommodation.security_deposit) : 'N/A'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-4">
-                      <div className={cn("flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border", selectedAccommodation.expenses_included ? "bg-blue-600/10 border-blue-500/20 text-blue-500" : "bg-border border-white/10 text-slate-500")}>
-                        <CheckCircle2 size={14} /> {t('expensesIncluded')}
-                      </div>
-                      <div className={cn("flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border", selectedAccommodation.rental_contract ? "bg-blue-600/10 border-blue-500/20 text-blue-500" : "bg-border border-white/10 text-slate-500")}>
-                        <FileText size={14} /> {t('rentalContract')}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-8">
-                    <div>
-                      <label className="text-sm font-semibold text-slate-500 mb-3 block opacity-70">{t('location')}</label>
-                      <div className="flex items-center gap-3 text-sm text-foreground font-bold bg-border/30 p-4 rounded-2xl border border-white/5">
-                        <MapPin size={20} className="text-blue-500" />
-                        <span>{selectedAccommodation.location_city}, {selectedAccommodation.location_country}</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="flex items-center gap-4 p-4 bg-border/30 rounded-2xl border border-white/5">
-                        <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center text-blue-500">
-                          <Bed size={20} />
-                        </div>
-                        <div>
-                          <p className="text-sm text-slate-500 font-semibold tracking-tighter opacity-70">{t('rooms')}</p>
-                          <p className="font-semibold text-foreground">{selectedAccommodation.rooms}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4 p-4 bg-border/30 rounded-2xl border border-white/5">
-                        <div className="w-10 h-10 bg-blue-600/10 rounded-xl flex items-center justify-center text-blue-500">
-                          <Bath size={20} />
-                        </div>
-                        <div>
-                          <p className="text-sm text-slate-500 font-semibold tracking-tighter opacity-70">{t('bathrooms')}</p>
-                          <p className="font-semibold text-foreground">{selectedAccommodation.bathrooms}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-6 bg-blue-600/5 border border-blue-500/20 rounded-2xl space-y-6">
-                      <label className="text-sm font-semibold text-blue-500 block">{t('owner')}</label>
-                      <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-full bg-border border-2 border-white/10 overflow-hidden">
-                          <Avatar src={selectedAccommodation.owner?.avatar_url} className="w-full h-full" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground truncate">{selectedAccommodation.owner?.full_name}</p>
-                          <p className="text-sm font-medium text-slate-500 tracking-tight truncate">{selectedAccommodation.owner?.email}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-3 pt-2">
-                        <button 
-                          onClick={() => { setSelectedUser(selectedAccommodation.owner); setSelectedAccommodation(null); setAdminMessage(''); }}
-                          className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-black rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 active:scale-95"
-                        >
-                          <MessageSquare size={16} /> {t('sendMessage')}
-                        </button>
-                        <Link 
-                          to={`/profile/${selectedAccommodation.owner?.id}`}
-                          className="flex-1 py-3 bg-border hover:bg-[#4a4b4c] text-foreground rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 active:scale-95 border border-white/5"
-                        >
-                          <User size={16} /> {t('viewProfile')}
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-8 bg-surface/40 flex items-center gap-6 border-t border-white/10">
-                <button 
-                  disabled={actionLoading} 
-                  onClick={() => handleAccommodationAction(selectedAccommodation.id, 'rejected')} 
-                  className="flex-1 py-5 bg-border hover:bg-accent/10 text-slate-400 hover:text-accent font-semibold rounded-2xl transition-all flex items-center justify-center gap-3 border border-white/10 active:scale-95 text-sm"
-                >
-                  <XCircle size={20} /> {t('reject')}
-                </button>
-                <button 
-                  disabled={actionLoading} 
-                  onClick={() => handleAccommodationAction(selectedAccommodation.id, 'active')} 
-                  className="flex-[2] py-5 bg-blue-600 text-black font-semibold rounded-2xl hover:bg-blue-700 transition-all flex items-center justify-center gap-3 active:scale-95 text-sm"
-                >
-                  <CheckCircle2 size={24} /> {t('approve')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -3954,7 +3686,7 @@ export function AdminPage() {
         {showDeactivateModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowDeactivateModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-white/10 rounded-2xl p-8">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-md bg-surface-2 border border-border rounded-2xl p-8">
               <h3 className="text-2xl font-semibold tracking-tight text-foreground mb-6 leading-tight">{t('deactivate')} {deactivationType}</h3>
               <div className="space-y-8">
                 <div className="space-y-3">
@@ -3962,7 +3694,7 @@ export function AdminPage() {
                   <select 
                     value={deactivationMonths} 
                     onChange={(e) => setDeactivationMonths(parseInt(e.target.value))}
-                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all appearance-none cursor-pointer"
+                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all appearance-none cursor-pointer"
                   >
                     {[1, 2, 3, 4].map(m => <option key={m} value={m} className="bg-surface-2">{m} {t('month')}{m > 1 ? 's' : ''}</option>)}
                   </select>
@@ -3981,12 +3713,12 @@ export function AdminPage() {
                   <textarea 
                     value={adminMessage} 
                     onChange={(e) => setAdminMessage(e.target.value)}
-                    className="w-full px-5 py-4 bg-border border border-white/10 rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all resize-none h-32 placeholder:text-slate-500 placeholder:italic"
+                    className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-red-500/50 transition-all resize-none h-32 placeholder:text-slate-500 placeholder:italic"
                     placeholder={t('writeReason')}
                   />
                 </div>
                 <div className="flex gap-4 pt-4">
-                  <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-[#4a4b4c] text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-white/5">{t('cancel')}</button>
+                  <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">{t('cancel')}</button>
                   <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95">
                     {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <XCircle size={18} />} {t('deactivate')}
                   </button>
@@ -4002,9 +3734,9 @@ export function AdminPage() {
         {selectedUser && activeTab !== 'messages' && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedUser(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl flex flex-col h-[80vh] overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-surface-2 border border-border rounded-2xl flex flex-col h-[80vh] overflow-hidden">
               {/* Header */}
-              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface/30">
+              <div className="p-6 border-b border-border flex items-center justify-between bg-surface/30">
                 <div className="flex items-center gap-4">
                   <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-semibold text-black">
                     {selectedUser?.full_name?.charAt(0) || '?'}
@@ -4033,13 +3765,13 @@ export function AdminPage() {
                       <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                         <div className={cn(
                           "max-w-[80%] p-4 rounded-2xl space-y-2 relative",
-                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-white/5 rounded-tl-none px-5"
+                          isMe ? "bg-blue-600 text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
                         )}>
                             <p className={cn("text-xs font-semibold", isMe ? "text-foreground/70" : "text-blue-500")}>
                               {isMe ? t('teamLabel') : selectedUser.full_name}
                             </p>
                           {msg.image_url && (
-                             <div className="rounded-xl overflow-hidden border border-white/5 mb-2 bg-black/20">
+                             <div className="rounded-xl overflow-hidden border border-border mb-2 bg-foreground/5">
                               <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
                             </div>
                           )}
@@ -4055,7 +3787,7 @@ export function AdminPage() {
               </div>
 
               {/* Input Area */}
-              <div className="p-6 border-t border-white/10 bg-surface/30">
+              <div className="p-6 border-t border-border bg-surface/30">
                 <div className="flex items-end gap-3">
                   <div className="flex-1 relative">
                     <textarea 
@@ -4067,7 +3799,7 @@ export function AdminPage() {
                           sendMessage(selectedUser.id);
                         }
                       }}
-                      className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
+                      className="w-full px-5 py-4 bg-border border border-border rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
                       rows={1}
                       placeholder={t('writeMessage')}
                     />
@@ -4092,89 +3824,6 @@ export function AdminPage() {
 
       {/* Detail Modal (for verifications) */}
       <AnimatePresence>
-        {selectedProfile && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedProfile(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-surface-2 border border-white/10 rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
-              <div className="p-8 border-b border-white/10 flex items-center justify-between bg-surface/30">
-                <h3 className="text-2xl font-semibold tracking-tight text-foreground">{selectedProfile.business_name}</h3>
-                <button onClick={() => setSelectedProfile(null)} className="p-3 hover:bg-foreground/5 rounded-full transition-all active:scale-95 text-slate-500 hover:text-foreground">
-                  <XCircle size={28} />
-                </button>
-              </div>
-              <div className="p-8 max-h-[60vh] overflow-y-auto space-y-8 custom-scrollbar bg-surface/10 flex-1">
-                <div className="grid grid-cols-2 gap-8">
-                  <div className="p-4 bg-border/30 rounded-2xl border border-white/5">
-                    <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('category')}</label>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {selectedProfile.categories?.map((catKey: string) => (
-                        <span key={catKey} className="text-xs font-semibold text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
-                          {t(catKey)}
-                        </span>
-                      )) || (
-                        <p className="font-semibold text-blue-500">{translateValue(selectedProfile.category)}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="p-4 bg-border/30 rounded-2xl border border-white/5">
-                    <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('owner')}</label>
-                    <p className="font-semibold text-foreground">{selectedProfile.owner?.full_name}</p>
-                  </div>
-                  <div className="col-span-2 p-4 bg-border/30 rounded-2xl border border-white/5">
-                    <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('address')}</label>
-                    <p className="text-sm text-slate-300 font-medium">{selectedProfile.address}</p>
-                  </div>
-                  <div className="col-span-2 p-4 bg-border/30 rounded-2xl border border-white/5">
-                    <label className="text-sm font-semibold text-slate-500 mb-2 block opacity-70">{t('bio')}</label>
-                    <p className="text-sm text-slate-300 font-medium leading-relaxed">{selectedProfile.bio}</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500 block opacity-70">{t('logo')}</label>
-                    <div className="h-40 bg-border rounded-2xl overflow-hidden border border-white/5 group">
-                      <img src={selectedProfile.logo_url || undefined} alt={t('logoAlt')} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <label className="text-sm font-semibold text-slate-500 block opacity-70">{t('cover')}</label>
-                    <div className="h-40 bg-border rounded-2xl overflow-hidden border border-white/5 group">
-                      <img src={selectedProfile.cover_url || undefined} alt={t('coverAlt')} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-4 pt-8 border-t border-white/10">
-                  <div className="flex items-center justify-between">
-                    <label className="text-sm font-semibold text-slate-500 block opacity-70">{t('adminMessage')}</label>
-                    <button 
-                      onClick={() => sendMessage(selectedProfile.owner_id)}
-                      disabled={!adminMessage.trim() || actionLoading}
-                      className="text-sm font-semibold text-blue-500 hover:text-blue-400 transition-colors flex items-center gap-2"
-                    >
-                      <Send size={16} /> {t('sendAsDirectMessage')}
-                    </button>
-                  </div>
-                  <textarea value={adminMessage} onChange={(e) => setAdminMessage(e.target.value)} placeholder={t('writeMessage')} className="w-full px-5 py-4 bg-border border border-white/10 rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none h-24 placeholder:text-slate-500 placeholder:italic" />
-                </div>
-              </div>
-              <div className="p-8 bg-surface/30 border-t border-white/5 flex gap-4">
-                <button 
-                   onClick={() => handleDeactivate('business', selectedProfile.id, selectedProfile.owner_id)}
-                   className="flex-1 py-4 bg-border hover:bg-accent/10 text-slate-400 hover:text-accent rounded-2xl font-semibold text-sm transition-all border border-white/10 active:scale-95"
-                >
-                  <XCircle size={18} className="inline mr-2" /> {t('deactivate')}
-                </button>
-                <button 
-                  onClick={() => handleAction(selectedProfile.id, 'active')}
-                  disabled={actionLoading}
-                  className="flex-[2] py-4 bg-blue-600 hover:bg-blue-700 text-black rounded-2xl font-semibold text-sm transition-all active:scale-95"
-                >
-                  <CheckCircle2 size={18} className="inline mr-2" /> {t('approve')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
       </AnimatePresence>
       <AnimatePresence>
         {showCreatePublicityModal && (

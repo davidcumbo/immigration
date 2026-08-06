@@ -100,7 +100,10 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
       <div 
         ref={scrollRef}
         className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide snap-x overscroll-x-contain"
-        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y pinch-zoom' }}
+        // Both axes: this is a horizontal snap carousel, so `pan-y` alone left it
+        // un-swipeable by touch (arrows only) while still allowing page scroll.
+        // Naming both lets the browser lock to whichever axis the gesture starts along.
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
       >
         {posts.map((post) => (
           <div 

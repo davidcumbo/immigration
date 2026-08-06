@@ -72,7 +72,7 @@ export function CommunityGroupsPage() {
   };
 
   return (
-    <div className="p-6 md:p-12 bg-background min-h-screen text-foreground">
+    <div className="px-1 py-6 sm:p-6 md:p-12 bg-background min-h-screen text-foreground">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />

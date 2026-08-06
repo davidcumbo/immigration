@@ -25,11 +25,9 @@ const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ defaul
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
-const QuizzesPage = lazy(() => import('./pages/QuizzesPage').then(m => ({ default: m.QuizzesPage })));
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
-const EmigrationQuizzesPage = lazy(() => import('./pages/EmigrationQuizzesPage').then(m => ({ default: m.EmigrationQuizzesPage })));
 const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
 const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));
@@ -249,8 +247,6 @@ const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/register-business', 'registerBusinessTitle'],
   ['/turismo', 'turismo'],
   ['/chat-group', 'messages'],
-  ['/emigration-quizzes', 'quizzes'],
-  ['/quizzes', 'quizzes'],
   ['/process', 'process'],
   ['/services', 'services'],
   ['/reservations', 'myReservations'],
@@ -270,9 +266,31 @@ const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/accessibility', 'accessibilityTitle'],
 ];
 
-// Keeps the browser tab title in sync with the current route (was hard-coded to
-// "Immigration" everywhere before). Falls back to the bare brand name on "/" and
-// on routes with no dedicated entry (e.g. the demo page).
+// Route path → translation key for the SEO <meta name="description">. Only the
+// public, indexable pages worth a distinct snippet get an entry — everything else
+// keeps the site-wide description already in index.html (DEFAULT_META_DESCRIPTION
+// below, kept in sync with it by hand since it's static markup Google reads before
+// any JS runs).
+const PAGE_META_DESCRIPTIONS: [string, string][] = [
+  ['/specialists', 'metaDescSpecialists'],
+  ['/services', 'metaDescServices'],
+  ['/accommodations', 'metaDescAccommodations'],
+  ['/jobs', 'metaDescJobs'],
+  ['/education', 'metaDescEducation'],
+  ['/blog', 'metaDescBlog'],
+  ['/countries', 'metaDescCountries'],
+  ['/process', 'metaDescProcess'],
+  ['/about', 'metaDescAbout'],
+  ['/market', 'metaDescMarket'],
+  ['/turismo', 'metaDescTurismo'],
+];
+
+const DEFAULT_META_DESCRIPTION = 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o IMMIH acompanha todo o processo.';
+
+// Keeps the browser tab title (and, for the pages that matter for search, the meta
+// description) in sync with the current route — was hard-coded to "Immigration"
+// everywhere before. Falls back to the bare brand name / site-wide description on
+// "/" and on routes with no dedicated entry (e.g. the demo page).
 function usePageTitle() {
   const location = useLocation();
   const { t } = useLanguage();
@@ -282,7 +300,14 @@ function usePageTitle() {
       .filter(([prefix]) => location.pathname.startsWith(prefix))
       .sort((a, b) => b[0].length - a[0].length)[0];
 
-    document.title = match ? `${t(match[1])} · IMMIGRATION7` : 'IMMIGRATION7';
+    document.title = match ? `${t(match[1])} · IMMIH` : 'IMMIH';
+
+    const descMatch = PAGE_META_DESCRIPTIONS
+      .filter(([prefix]) => location.pathname.startsWith(prefix))
+      .sort((a, b) => b[0].length - a[0].length)[0];
+
+    document.querySelector('meta[name="description"]')
+      ?.setAttribute('content', descMatch ? t(descMatch[1]) : DEFAULT_META_DESCRIPTION);
   }, [location.pathname, t]);
 }
 
@@ -407,9 +432,7 @@ function AppContent() {
               <Route path="/messages" element={session ? <MessagesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/specialists/:id" element={<BusinessPageWrapper />} />
               <Route path="/services" element={<ServicesPage />} />
-              <Route path="/quizzes" element={<QuizzesPage />} />
               <Route path="/process" element={<EmigrationProcessPage />} />
-              <Route path="/emigration-quizzes" element={<EmigrationQuizzesPage />} />
               <Route path="/my-journey" element={session ? <MyJourneyPage /> : <Navigate to="/auth" replace />} />
               <Route path="/reservations" element={session ? <MyReservationsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/notifications" element={session ? <NotificationsPage /> : <Navigate to="/auth" replace />} />

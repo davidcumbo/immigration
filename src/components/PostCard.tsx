@@ -1,19 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
+import { REPORT_REASONS } from '../lib/reportReasons';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtml } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
+import { useToast } from '../lib/ToastContext';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
-import { formatDistanceToNow } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { PostCarousel } from './PostCarousel';
+import { PostSlideView } from './PostSlideView';
+import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePosition, setSlidePosition, isBlankHtml } from '../lib/postSlides';
+import { PostCoverView } from './PostCoverView';
+import { isPickedCover } from '../lib/postCovers';
 
 export interface PostProps {
   id: string;
@@ -31,6 +36,16 @@ export interface PostProps {
   title?: string;
   image?: string;
   youtube_url?: string;
+  /** Cover text placement. DB default is 'center'/'center' for every post. */
+  text_align?: TextAlign;
+  vertical_align?: VerticalAlign;
+  /** Carousel slides. Absent on posts written before slides existed — one is
+   *  derived from `content` at render time so nothing is lost. */
+  slides?: PostSlide[];
+  /** Moderation state. Only the author and admins ever receive a non-approved post. */
+  status?: 'pending' | 'approved' | 'rejected';
+  /** Admin's message attached to the moderation decision. */
+  moderation_note?: string | null;
   likes: number;
   comments: number;
   shares?: number;
@@ -40,12 +55,28 @@ export interface PostProps {
   isTurismo?: boolean;
 }
 
-export const PostCard: React.FC<{ post: PostProps; session: Session | null; className?: string }> = ({ post, session, className }) => {
+export const PostCard: React.FC<{
+  post: PostProps;
+  session: Session | null;
+  className?: string;
+  /** Lets the parent list drop the row immediately after a successful delete. */
+  onDeleted?: (postId: string) => void;
+}> = ({ post, session, className, onDeleted }) => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
+  const { addToast } = useToast();
   const [showComments, setShowComments] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
+  const [isReporting, setIsReporting] = useState(false);
+  const [showReportConfirm, setShowReportConfirm] = useState(false);
+  const [reportReason, setReportReason] = useState<string | null>(null);
+  const [customReportReason, setCustomReportReason] = useState('');
+  const isOwnPost = !!session && session.user.id === post.author.id;
+  const [showAuthorMenu, setShowAuthorMenu] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
   const [isStamped, setIsStamped] = useState(post.isStamped || false);
   const [stampsCount, setStampsCount] = useState(post.likes || 0);
   const [isSaved, setIsSaved] = useState(false);
@@ -59,6 +90,31 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
 
   const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
   const embedUrl = getYouTubeEmbedUrl(youtubeUrl || '');
+
+  // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
+  const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url]);
+  const hasSlides = !embedUrl && slides.length > 0;
+  // Panel 0 is the cover, panels 1..N are the slides.
+  const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+
+  const handleSlideChange = (index: number) => {
+    setSlideIndex(index);
+    setSlidePosition(post.id, index);
+  };
+
+  // A swipe ends in a click event on some browsers — only treat a near-stationary
+  // pointer as a tap, so dragging through a deck never opens the post by accident.
+  const tapToOpen = {
+    onPointerDown: (e: React.PointerEvent) => {
+      pointerStart.current = { x: e.clientX, y: e.clientY };
+    },
+    onClick: (e: React.MouseEvent) => {
+      const start = pointerStart.current;
+      if (start && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8)) return;
+      setShowDescriptionModal(true);
+    },
+  };
 
   const handleTranslate = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -88,6 +144,81 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
       return `<strong class="public-id-link text-accent hover:underline cursor-pointer font-semibold tracking-tight" data-public-id="${match}">${match}</strong>`;
     });
   }, [displayContent]);
+
+  /**
+   * The cover: the post's own image and description. It is the first panel of the
+   * carousel and the only place an image is allowed — slides carry text only.
+   *
+   * `fillHeight` is only set for the feed card's fixed-height carousel (see
+   * below): the cover then fills the box (`object-cover`, split with any text)
+   * instead of its normal free-standing sizing (`object-contain`, capped at
+   * 600px) used everywhere else — the plain non-carousel post and the full
+   * post modal, both unaffected by the fixed height.
+   */
+  const renderCover = (clamped: boolean, interactive = true, fillHeight = false) => {
+    const hasText = !isBlankHtml(post.content);
+
+    // Picked templates are designed to be written on, so the copy sits over the
+    // image. Uploaded images keep the original stacked layout — they were framed
+    // by their author as standalone photos, and overlaying text on an arbitrary
+    // upload would cover whatever the photo was actually about.
+    if (isPickedCover(post.image)) {
+      return (
+        <div
+          className={cn(fillHeight && "h-full", interactive && "cursor-pointer")}
+          {...(interactive ? tapToOpen : {})}
+        >
+          <PostCoverView
+            image={post.image!}
+            title={post.title}
+            contentHtml={hasText ? processedContent : undefined}
+            textAlign={post.text_align}
+            verticalAlign={post.vertical_align}
+            fillHeight={fillHeight}
+            clamped={clamped}
+            reserveIndicatorSpace={hasSlides}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={cn(
+          "w-full bg-background flex flex-col",
+          fillHeight && "h-full overflow-hidden",
+          interactive && "cursor-pointer"
+        )}
+        {...(interactive ? tapToOpen : {})}
+      >
+        {post.image && (
+          <img
+            src={post.image}
+            alt={t('postAlt')}
+            className={cn(
+              "w-full",
+              fillHeight
+                ? `${hasText ? 'h-1/2 shrink-0' : 'h-full'} object-cover`
+                : 'max-h-[600px] object-contain'
+            )}
+            referrerPolicy="no-referrer"
+          />
+        )}
+        {hasText && (
+          <div className={cn("px-3", post.image ? "py-3" : "py-1", fillHeight && "flex-1 min-h-0 overflow-hidden")}>
+            <div
+              className={cn(
+                "text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none",
+                clamped && "line-clamp-6"
+              )}
+              dangerouslySetInnerHTML={{ __html: processedContent }}
+            />
+          </div>
+        )}
+        {hasSlides && <div className="h-8 shrink-0" aria-hidden />}
+      </div>
+    );
+  };
 
   React.useEffect(() => {
     const handleIdClick = async (e: MouseEvent) => {
@@ -214,6 +345,69 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
     action();
   };
 
+  const handleReportPost = () => {
+    if (!session) {
+      navigate('/auth');
+      return;
+    }
+    setReportReason(null);
+    setCustomReportReason('');
+    setShowReportConfirm(true);
+  };
+
+  const canSubmitReport = reportReason && (reportReason !== 'other' || customReportReason.trim().length > 0);
+
+  const confirmReportPost = async () => {
+    if (!session || !canSubmitReport) return;
+    setIsReporting(true);
+    try {
+      const finalReason = reportReason === 'other' ? customReportReason.trim() : reportReason;
+      const { error } = await supabase
+        .from('reports')
+        .insert({
+          post_id: post.id,
+          reporter_id: session.user.id,
+          reported_user_id: post.author.id,
+          reason: finalReason,
+          status: 'pending',
+        });
+      if (error) throw error;
+      addToast(t('toastPostReported') || 'Publicação denunciada.', 'success');
+    } catch (err) {
+      console.error('Error reporting post:', err);
+      addToast(t('toastErrReportPost') || 'Erro ao denunciar a publicação.', 'error');
+    } finally {
+      setIsReporting(false);
+      setShowReportConfirm(false);
+    }
+  };
+
+  const handleEditPost = () => {
+    setShowAuthorMenu(false);
+    navigate(`/profile?edit=${post.id}`);
+  };
+
+  const confirmDeletePost = async () => {
+    if (!session || !isOwnPost) return;
+    setIsDeleting(true);
+    try {
+      // RLS (posts_delete_own) already restricts this to the author; slides,
+      // comments, stamps, saves and the community-group link all cascade from
+      // the FK (reports.post_id sets NULL instead, keeping the report on record).
+      const { error } = await supabase.from('posts').delete().eq('id', post.id);
+      if (error) throw error;
+      setIsDeleted(true);
+      onDeleted?.(post.id);
+      addToast(t('toastPostDeleted') || 'Publicação eliminada.', 'success');
+    } catch (err) {
+      console.error('Error deleting post:', err);
+      addToast(t('toastErrDeletePost') || 'Erro ao eliminar a publicação.', 'error');
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  };
+
   const handleStamp = async () => {
     if (!session) {
       navigate('/auth');
@@ -312,8 +506,10 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
     }
   };
 
+  if (isDeleted) return null;
+
   return (
-    <motion.div 
+    <motion.div
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -345,13 +541,90 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                   {t('noMenuContactInfo')}
                 </p>
                 <div className="flex flex-col gap-3">
-                  <button 
+                  <button
                     onClick={() => setShowNoMenuModal(false)}
                     className="w-full py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border"
                   >
                     {t('close')}
                   </button>
                 </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Report confirmation — platform-styled modal, not the browser's native confirm() */}
+      <AnimatePresence>
+        {showReportConfirm && (
+          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isReporting && setShowReportConfirm(false)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-sm bg-surface rounded-sm border border-border overflow-hidden max-h-[85vh] flex flex-col"
+            >
+              <div className="p-6 pb-4 text-center shrink-0">
+                <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
+                  <AlertCircle className="text-accent" size={32} />
+                </div>
+                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('report') || 'Denunciar'}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed font-semibold">
+                  {t('selectReportReason') || 'Selecione um motivo'}
+                </p>
+              </div>
+
+              <div className="px-6 overflow-y-auto scrollbar-hide flex-1 min-h-0 space-y-2">
+                {REPORT_REASONS.map((r) => (
+                  <button
+                    key={r.code}
+                    onClick={() => setReportReason(r.code)}
+                    disabled={isReporting}
+                    className={cn(
+                      "w-full text-left px-4 py-2.5 rounded-sm border text-sm font-semibold transition-all disabled:opacity-50",
+                      reportReason === r.code
+                        ? "bg-accent/10 border-accent text-accent"
+                        : "bg-surface-2 border-border text-foreground hover:border-accent/30"
+                    )}
+                  >
+                    {t(r.translationKey)}
+                  </button>
+                ))}
+
+                {reportReason === 'other' && (
+                  <textarea
+                    value={customReportReason}
+                    onChange={(e) => setCustomReportReason(e.target.value)}
+                    placeholder={t('reportReasonOtherPlaceholder') || 'Descreva o motivo...'}
+                    rows={3}
+                    className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold resize-none"
+                    autoFocus
+                  />
+                )}
+              </div>
+
+              <div className="p-6 pt-4 flex gap-3 shrink-0 border-t border-border mt-4">
+                <button
+                  onClick={() => setShowReportConfirm(false)}
+                  disabled={isReporting}
+                  className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border disabled:opacity-50"
+                >
+                  {t('cancel') || 'Cancelar'}
+                </button>
+                <button
+                  onClick={confirmReportPost}
+                  disabled={isReporting || !canSubmitReport}
+                  className="flex-1 py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm border border-accent hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
+                </button>
               </div>
             </motion.div>
           </div>
@@ -393,25 +666,145 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               <span className="text-sm text-muted-foreground">
                 {formatTime(post.timestamp)}
               </span>
+              {hasSlides && (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+                  <BookOpen size={10} className="text-accent" />
+                  <span className="text-xs font-bold text-accent">
+                    {slides.length} {slides.length === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
         
-        {post.author.isBusiness && (
-          <button 
-             onClick={(e) => {
-               e.stopPropagation();
-               handleAction(() => openBooking(post.author.id!));
-             }}
-             className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
-          >
-            <Calendar size={14} className="shrink-0 text-surface" />
-            <span className="hidden md:inline">{t('bookNow')}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {post.author.isBusiness && (
+            <button
+               onClick={(e) => {
+                 e.stopPropagation();
+                 handleAction(() => openBooking(post.author.id!));
+               }}
+               className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
+            >
+              <Calendar size={14} className="shrink-0 text-surface" />
+              <span className="hidden md:inline">{t('bookNow')}</span>
+            </button>
+          )}
+
+          {isOwnPost && (
+            <div className="relative">
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowAuthorMenu((v) => !v); }}
+                className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
+                title={t('more') || 'Mais'}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+              <AnimatePresence>
+                {showAuthorMenu && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className="absolute right-0 mt-2 w-40 bg-surface border border-border rounded-sm overflow-hidden z-20 p-1"
+                  >
+                    {/* Video posts are create/delete only — youtube_url is fixed at
+                        creation and the composer has no path to change it. */}
+                    {!embedUrl && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleEditPost(); }}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-foreground hover:bg-surface-2 transition-colors"
+                      >
+                        <Edit3 size={14} className="text-muted-foreground" />
+                        {t('edit') || 'Editar'}
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-danger hover:bg-surface-2 transition-colors"
+                    >
+                      <Trash2 size={14} />
+                      {t('delete') || 'Eliminar'}
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
       </div>
 
-      {post.title && (
+      {/* Delete confirmation — platform-styled, same pattern as the report modal. */}
+      <AnimatePresence>
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isDeleting && setShowDeleteConfirm(false)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
+            >
+              <div className="text-center">
+                <div className="w-16 h-16 bg-danger/10 rounded-sm border border-danger/20 flex items-center justify-center mx-auto mb-4">
+                  <Trash2 className="text-danger" size={28} />
+                </div>
+                <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('deletePost') || 'Apagar publicação'}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
+                  {t('confirmDeletePost') || 'Apagar esta publicação definitivamente? Os comentários e reações vão com ela.'}
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setShowDeleteConfirm(false)}
+                    disabled={isDeleting}
+                    className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm hover:bg-border transition-colors border border-border disabled:opacity-50"
+                  >
+                    {t('cancel') || 'Cancelar'}
+                  </button>
+                  <button
+                    onClick={confirmDeletePost}
+                    disabled={isDeleting}
+                    className="flex-1 py-3 bg-danger text-white font-semibold text-sm rounded-sm border border-danger hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isDeleting ? <Loader2 size={16} className="animate-spin" /> : t('delete') || 'Eliminar'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Moderation state. RLS only ever hands a non-approved post to its own
+          author (or an admin), so this banner is never seen by the public. */}
+      {post.status && post.status !== 'approved' && (
+        <div className="mx-3 mb-2 px-3 py-2 bg-surface-2 border border-border rounded-sm">
+          <div className="flex items-center gap-2">
+            <Clock size={14} className="text-accent shrink-0" />
+            <span className="text-xs font-bold text-foreground">
+              {post.status === 'pending'
+                ? (t('postPendingApproval') || 'Aguarda aprovação da equipa — visível só para si.')
+                : (t('postRejected') || 'Publicação rejeitada — visível só para si.')}
+            </span>
+          </div>
+          {post.moderation_note && (
+            <p className="mt-1.5 text-xs font-semibold text-muted-foreground leading-relaxed">
+              {post.moderation_note}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* A picked cover already sets the title over the artwork, so showing it
+          here as well would print it twice. */}
+      {post.title && !isPickedCover(post.image) && (
         <div className="px-3 pb-2">
           <h3 className="text-lg font-bold text-foreground leading-snug tracking-tight">
             {post.title}
@@ -430,28 +823,31 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
               allowFullScreen
             />
           </div>
-        ) : post.image ? (
-          <div 
-            className="w-full bg-background flex items-center justify-center cursor-pointer"
-            onClick={() => setShowDescriptionModal(true)}
+        ) : hasSlides ? (
+          /* Cover first, then the slides — swipe horizontally without leaving the feed.
+             Vertical scrolling still moves the feed; only the horizontal gesture
+             changes slide, as on Instagram. One fixed height for every post's
+             carousel (staticHeight) so swiping between panels never resizes the
+             card — panels clip their overflow instead of growing it. */
+          <PostCarousel
+            activeIndex={slideIndex}
+            onIndexChange={handleSlideChange}
+            showIndicator
+            showProgress
+            enableKeyboard
+            staticHeight
+            className="h-[460px]"
+            ariaLabel={post.title || t('postDescription')}
           >
-            <img 
-              src={post.image} 
-              alt={t('postAlt')} 
-              className="max-h-[600px] w-full object-contain"
-              referrerPolicy="no-referrer"
-            />
-          </div>
+            {renderCover(true, true, true)}
+            {slides.map((slide, index) => (
+              <div key={slide.id} className="h-full" {...tapToOpen}>
+                <PostSlideView slide={slide} index={index + 1} total={slides.length} clamp />
+              </div>
+            ))}
+          </PostCarousel>
         ) : (
-          <div 
-            className="px-3 py-1 cursor-pointer"
-            onClick={() => setShowDescriptionModal(true)}
-          >
-            <div 
-              className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none line-clamp-6"
-              dangerouslySetInnerHTML={{ __html: processedContent }}
-            />
-          </div>
+          renderCover(true)
         )}
       </div>
 
@@ -468,8 +864,11 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
              <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
           </button>
           <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
-          <button 
-            className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground"
+          <button
+            onClick={handleReportPost}
+            disabled={isReporting}
+            title={t('report') || 'Denunciar'}
+            className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground disabled:opacity-50"
           >
              <AlertCircle size={18} className="rotate-180" />
           </button>
@@ -545,11 +944,36 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                 </button>
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
+                {/* Opens on the slide the reader was on in the feed, and keeps that
+                    position in sync when they keep swiping here. */}
+                {hasSlides && (
+                  <PostCarousel
+                    activeIndex={slideIndex}
+                    onIndexChange={handleSlideChange}
+                    showIndicator
+                    showProgress
+                    enableKeyboard
+                    ariaLabel={post.title || t('postDescription')}
+                  >
+                    {renderCover(false, false)}
+                    {slides.map((slide, index) => (
+                      <PostSlideView
+                        key={slide.id}
+                        slide={slide}
+                        index={index + 1}
+                        total={slides.length}
+                      />
+                    ))}
+                  </PostCarousel>
+                )}
+
                 <div className="p-6">
-                  <div
-                    className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
-                    dangerouslySetInnerHTML={{ __html: processedContent }}
-                  />
+                  {!hasSlides && (
+                    <div
+                      className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
+                      dangerouslySetInnerHTML={{ __html: processedContent }}
+                    />
+                  )}
 
                   {post.content && (
                     <div className="mt-8 pt-6 border-t border-border">
@@ -583,7 +1007,12 @@ export const PostCard: React.FC<{ post: PostProps; session: Session | null; clas
                       <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
                     </button>
                     <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
-                    <button className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground">
+                    <button
+                      onClick={handleReportPost}
+                      disabled={isReporting}
+                      title={t('report') || 'Denunciar'}
+                      className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground disabled:opacity-50"
+                    >
                       <AlertCircle size={18} className="rotate-180" />
                     </button>
                   </div>

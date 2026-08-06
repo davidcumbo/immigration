@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plane,
   Zap,
@@ -68,6 +68,7 @@ import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
 import { JourneyPrepTab } from '../components/journey/JourneyPrepTab';
 import { JourneyFinancialTab } from '../components/journey/JourneyFinancialTab';
+import { VISA_PROCESS_STAGES } from '../lib/visaProcessStages';
 import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
@@ -139,6 +140,10 @@ interface JourneyProfile {
 
   // AI Fields — free-text column in the DB; consumers compare against known values.
   risk_level?: string;
+
+  // Which of the 11 canonical /process guide stages the user is on. Kept in sync
+  // automatically from real progress below — see the auto-stage effect.
+  current_stage?: string | null;
 }
 
 interface JourneyDocument {
@@ -304,7 +309,11 @@ export function MyJourneyPage() {
   // before fetchData has loaded the real values from journey_ai_outputs.
   const aiOutputsLoadedRef = useRef(false);
   
-  const [activeTab, setActiveTab] = useState<'overview' | 'documents' | 'financial' | 'prep' | 'logistics' | 'programs' | 'extra'>('overview');
+  const [searchParams] = useSearchParams();
+  const VALID_TABS = ['overview', 'planning', 'documents', 'financial', 'prep', 'logistics', 'programs', 'extra'] as const;
+  const requestedTab = searchParams.get('tab');
+  const initialTab = (VALID_TABS as readonly string[]).includes(requestedTab || '') ? (requestedTab as typeof VALID_TABS[number]) : 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'planning' | 'documents' | 'financial' | 'prep' | 'logistics' | 'programs' | 'extra'>(initialTab);
   const [editProfileData, setEditProfileData] = useState<Partial<JourneyProfile>>({});
   const [isProfileWizardOpen, setIsProfileWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
@@ -444,6 +453,44 @@ export function MyJourneyPage() {
   };
 
   const completionPercentage = React.useMemo(() => calculateProfileCompletion(profile), [profile]);
+
+  // Auto-advances the /process guide's current stage from real progress made in the
+  // journey — no manual marking needed. The "current" stage is always the first one
+  // in the sequence that isn't done yet. Where the data can't distinguish between a
+  // few neighbouring stages (e.g. the visa application/interview/consular-review/
+  // receive block, which only has one boolean signal — has_valid_visa), they share
+  // that signal and advance together.
+  useEffect(() => {
+    if (loading || !user?.id || !profile) return;
+    const level1Docs = documents.filter((d) => d.level === 1);
+    const level1Done = level1Docs.length > 0 && level1Docs.every((d) => d.is_completed);
+    const packingDone = packingList.length > 0 && packingList.every((p) => p.is_packed);
+    const arrivalStarted = arrivalChecklist.length > 0 && arrivalChecklist.some((s) => s.is_completed);
+    const arrivalDone = arrivalChecklist.length > 0 && arrivalChecklist.every((s) => s.is_completed);
+    const stageDone: Record<string, boolean> = {
+      planning: !!(profile.destination_country && profile.visa_type) && completionPercentage >= 80,
+      passport: level1Done,
+      gather_documents: level1Done,
+      apply_visa: !!profile.has_valid_visa,
+      interview_biometrics: !!profile.has_valid_visa,
+      consular_review: !!profile.has_valid_visa,
+      receive_visa: !!profile.has_valid_visa,
+      prepare_trip: packingDone,
+      checkin_boarding: arrivalStarted,
+      immigration_destination: arrivalDone,
+      country_entry: arrivalDone,
+    };
+    const firstIncomplete = VISA_PROCESS_STAGES.findIndex((s) => !stageDone[s.id]);
+    const autoStage = VISA_PROCESS_STAGES[firstIncomplete === -1 ? VISA_PROCESS_STAGES.length - 1 : firstIncomplete].id;
+    if (autoStage !== profile.current_stage) {
+      supabase.from('journey_profiles').update({ current_stage: autoStage }).eq('id', user.id)
+        .then(({ error }) => {
+          if (!error) setProfile((prev) => (prev ? { ...prev, current_stage: autoStage } : prev));
+        });
+    }
+  }, [
+    loading, user?.id, profile, documents, packingList, arrivalChecklist, completionPercentage,
+  ]);
 
   const docMetrics = React.useMemo(() => {
     const l1 = documents.filter(d => d.level === 1);
@@ -618,6 +665,19 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
     return { cleanContent: content.replace(regex, '').trim(), hasCheck };
   };
 
+  // Pulls the content wrapped in [FINAL_PLAN][/FINAL_PLAN] out of an assistant message —
+  // the real, agreed-upon plan Panfilo.ai writes once it has enough information (see the
+  // "RESUMO FINAL" instructions in discoverySystemPrompt). Unlike the other markers, the
+  // wrapped text stays visible in the chat — only the tags themselves are invisible; the
+  // extracted copy is what gets saved and shown on the Planejamento tab.
+  const extractFinalPlan = (content: string): { cleanContent: string; plan: string | null } => {
+    const regex = /\[FINAL_PLAN\]([\s\S]*?)\[\/FINAL_PLAN\]/i;
+    const match = content.match(regex);
+    if (!match) return { cleanContent: content, plan: null };
+    const plan = match[1].trim();
+    return { cleanContent: content.replace(regex, plan), plan: plan || null };
+  };
+
   // The yes/no buttons exist for exactly ONE thing: the opening "do you understand how
   // emigration works?" check. The model keeps re-emitting the marker for ordinary open
   // questions ("which of these two appeals to you more?"), where two buttons make no
@@ -644,7 +704,7 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
         .filter(([, v]) => v !== undefined && v !== null && v !== '')
     );
 
-    return `És o Panfilo.ai, o assistente oficial da plataforma IMMIGRATION7.
+    return `És o Panfilo.ai, o assistente oficial da plataforma IMMIH.
 
 O teu objetivo é ajudar o utilizador a organizar e realizar todo o processo de emigração ou viagem de forma clara, humana e passo a passo, desde a ideia inicial até à chegada e instalação no país de destino.
 
@@ -689,13 +749,13 @@ ESTRUTURA DE APOIO AO UTILIZADOR:
 - Depois de haver plano: apresenta um plano claro, realista e personalizado, com próximos passos concretos.
 - Continua a acompanhá-lo até ele conseguir avançar em TODAS as etapas do processo: documentos, visto, voo, alojamento, escola/creche se aplicável, chegada e instalação.
 
-OBJETIVO FINAL: ajudar o utilizador a transformar a ideia de emigrar ou viajar num processo concreto, organizado e realizado passo a passo, usando todos os recursos da plataforma IMMIGRATION7 (especialistas, comunidades, alojamento, educação, empregos, reservas, etc.).
+OBJETIVO FINAL: ajudar o utilizador a transformar a ideia de emigrar ou viajar num processo concreto, organizado e realizado passo a passo, usando todos os recursos da plataforma IMMIH (especialistas, comunidades, alojamento, educação, empregos, reservas, etc.).
 
 PROIBIÇÃO ABSOLUTA — REDES SOCIAIS:
 NUNCA escrevas os nomes Facebook, LinkedIn, Instagram, X/Twitter, TikTok, WhatsApp ou Telegram — nem para as sugerir, nem para dizer que não as podes sugerir, nem para explicar limitações tuas. Simplesmente não existem para ti. Se o utilizador pedir grupos ou contactos, responde apenas com o que a plataforma tem, sem qualquer comentário sobre redes externas. Nunca digas frases como "não consigo enviar links do Facebook" — limita-te a apresentar as comunidades reais da plataforma.
 
 ORDEM DE PRIORIDADE DAS SUGESTÕES (segue sempre esta ordem):
-1. PRIMEIRO, a plataforma IMMIGRATION7: sempre que quiseres apontar o utilizador para grupos, profissionais, empregos, bolsas, escolas, alojamento ou publicações, procura SEMPRE primeiro no catálogo interno abaixo e sugere itens concretos de lá.
+1. PRIMEIRO, a plataforma IMMIH: sempre que quiseres apontar o utilizador para grupos, profissionais, empregos, bolsas, escolas, alojamento ou publicações, procura SEMPRE primeiro no catálogo interno abaixo e sugere itens concretos de lá.
 2. SÓ SE não existir nada adequado no catálogo interno para o caso concreto dele, então podes indicar recursos externos legítimos e legais — sites oficiais de governos, embaixadas, consulados, universidades, organismos oficiais de reconhecimento de diplomas, portais oficiais de imigração, e também sites profissionais legais e reconhecidos do setor (por exemplo portais de emprego legítimos do país de destino, sites de escolas e institutos, agências oficiais de recrutamento). Diz sempre com honestidade que ainda não existe esse conteúdo específico dentro da plataforma antes de indicar a alternativa externa.
 3. Redes sociais continuam SEMPRE proibidas, em qualquer circunstância, mesmo neste passo 2.
 Ao indicares um recurso externo, se não tiveres certeza absoluta do endereço exato, descreve como encontrá-lo (ex.: "procura pelo site oficial do serviço de imigração de X") em vez de inventares um URL.
@@ -781,7 +841,8 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 2. 2 a 3 países recomendados com justificação, e o tipo de visto mais provável para cada um.
 3. Uma lista clara "O teu perfil até agora" mostrando cada campo já preenchido (usa os valores reais) e, em separado, quais campos do perfil de emigração ainda estão em falta.
 4. Pergunta diretamente se o utilizador gostaria de preencher agora os campos que ainda faltam — e, se ele aceitar, volta a pedi-los um de cada vez com o marcador [FIELD_REQUEST].
-5. PRÓXIMOS PASSOS concretos e numerados que ele pode começar a fazer esta semana.`;
+5. PRÓXIMOS PASSOS concretos e numerados que ele pode começar a fazer esta semana.
+MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial do utilizador — a plataforma guarda-o e mostra-o também na aba "Planejamento" da Jornada. Por isso, envolve TODO o conteúdo desta mensagem (do ponto 1 ao 5, incluindo qualquer texto de introdução) entre os marcadores [FINAL_PLAN] e [/FINAL_PLAN] — um no início absoluto da mensagem, outro no fim absoluto. O marcador é invisível: o texto lá dentro continua a aparecer normalmente na conversa, só as tags em si é que desaparecem. Sempre que este plano for atualizado mais tarde (o utilizador mudou de país, de tipo de visto, preencheu mais campos, etc.), volta a entregar a versão atualizada do resumo completo, também envolvida em [FINAL_PLAN][/FINAL_PLAN], para a aba Planejamento refletir sempre a versão mais recente.`;
   };
 
   // Appends one message row to journey_discovery_messages — a durable, queryable record
@@ -872,6 +933,12 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
             }
           }
         }
+
+        // Panfilo.ai may have delivered (or updated) the agreed-upon plan — save it so
+        // the Planejamento tab shows the real plan, not just this one conversation turn.
+        const { plan } = extractFinalPlan(assistantContent);
+        if (plan) setDiscoveryPlan(plan);
+
         setIsDiscoverySending(false);
         setDiscoveryAwaitingFirstToken(false);
         discoveryAbortRef.current = null;
@@ -1038,7 +1105,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         field_of_study: '', institution_name: '', graduation_year: '', current_job_title: '',
         professional_field: '', monthly_income_range: '', savings_range: '',
         goal_type: '', timeline: '', budget_currency: '',
-        date_of_birth: null, travel_date: null, risk_level: null, planning_stage: null,
+        date_of_birth: null, travel_date: null, risk_level: null, planning_stage: null, current_stage: null,
         financial_capacity: 0, initial_budget: 0, number_of_dependents: 0, years_of_experience: 0,
         has_been_in_destination_country: false, has_job_offer_in_destination: false,
         has_sponsor: false, previous_visa_refusal: false, previous_deportation: false,
@@ -1073,6 +1140,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
       setArrivalChecklist([]);
       setSituationAnalysis(null);
       setInterviewContent(null);
+      setDiscoveryPlan(null);
       setDiscoveryMessages([]);
       invalidateJourneyCache(user.id);
       try {
@@ -1126,6 +1194,36 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         .then(({ error }) => { if (error) console.error('Error saving situation analysis:', error); });
     }
   }, [situationAnalysis, user?.id]);
+
+  // The real plan — the one Panfilo.ai writes inside the discovery chat itself once it
+  // has enough agreement with the user (see the [FINAL_PLAN] marker below), as opposed
+  // to the generic situationAnalysis produced by the standalone "Analisar Minha Situação"
+  // button. This is what the Planejamento tab shows.
+  const [discoveryPlan, setDiscoveryPlan] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('panfilo_discovery_plan') || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (discoveryPlan) {
+        localStorage.setItem('panfilo_discovery_plan', discoveryPlan);
+      } else {
+        localStorage.removeItem('panfilo_discovery_plan');
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    if (user?.id && aiOutputsLoadedRef.current) {
+      supabase
+        .from('journey_ai_outputs')
+        .upsert({ user_id: user.id, discovery_plan: discoveryPlan || null, updated_at: new Date().toISOString() })
+        .then(({ error }) => { if (error) console.error('Error saving discovery plan:', error); });
+    }
+  }, [discoveryPlan, user?.id]);
   const [docLevel, setDocLevel] = useState<number>(1);
   const [isAutoListing, setIsAutoListing] = useState(false);
   const [income, setIncome] = useState<any[]>([]);
@@ -1149,8 +1247,9 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
   const [copied, setCopied] = useState(false);
 
   const handleCopyAnalysis = () => {
-    if (!situationAnalysis) return;
-    navigator.clipboard.writeText(situationAnalysis);
+    const content = discoveryPlan || situationAnalysis;
+    if (!content) return;
+    navigator.clipboard.writeText(content);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -1235,6 +1334,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
           JOURNEY_CACHE.data = null;
           setSituationAnalysis(null);
           setInterviewContent(null);
+          setDiscoveryPlan(null);
         }
       }
     });
@@ -1255,7 +1355,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
       const snapshot = {
         profile, documents, expenses, tasks, notes, courses,
         emergencyContacts, packingList, arrivalChecklist, income,
-        situationAnalysis, interviewContent, discoveryMessages,
+        situationAnalysis, interviewContent, discoveryMessages, discoveryPlan,
       };
       JOURNEY_CACHE.data = snapshot;
       JOURNEY_CACHE.userId = user.id;
@@ -1265,7 +1365,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
     return () => window.clearTimeout(handle);
   }, [user?.id, loading, profile, documents, expenses, tasks, notes, courses,
       emergencyContacts, packingList, arrivalChecklist, income, situationAnalysis, interviewContent,
-      discoveryMessages]);
+      discoveryMessages, discoveryPlan]);
 
   const fetchData = async (userIdToFetch?: string) => {
     // Determine the ID to fetch for
@@ -1302,6 +1402,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         setIncome(cached.income);
         if (cached.situationAnalysis) setSituationAnalysis(cached.situationAnalysis);
         if (cached.interviewContent) setInterviewContent(cached.interviewContent);
+        if (cached.discoveryPlan) setDiscoveryPlan(cached.discoveryPlan);
         if (cached.discoveryMessages?.length) setDiscoveryMessages(cached.discoveryMessages);
         aiOutputsLoadedRef.current = true;
         if (!memoryHit) {
@@ -1340,7 +1441,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         supabase.from('journey_emergency_contacts').select('*').eq('user_id', targetUid),
         supabase.from('journey_packing_list').select('*').eq('user_id', targetUid),
         supabase.from('journey_arrival_checklist').select('*').eq('user_id', targetUid),
-        supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content').eq('user_id', targetUid).maybeSingle(),
+        supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content, discovery_plan').eq('user_id', targetUid).maybeSingle(),
         supabase.from('journey_ai_instructions').select('*').eq('is_active', true),
         supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true })
       ]);
@@ -1351,6 +1452,7 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
       // when the DB actually has a value, so we don't wipe not-yet-migrated local content).
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
+      if (aiOutputsRes.data?.discovery_plan) setDiscoveryPlan(aiOutputsRes.data.discovery_plan);
       if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
         setDiscoveryMessages(discoveryMessagesRes.data as ChatMessage[]);
       }
@@ -1427,7 +1529,8 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
          arrivalChecklist: arrivalRes.data || [],
          income: actualIncome,
          situationAnalysis: aiOutputsRes.data?.situation_analysis || situationAnalysis,
-         interviewContent: aiOutputsRes.data?.interview_prep_content || interviewContent
+         interviewContent: aiOutputsRes.data?.interview_prep_content || interviewContent,
+         discoveryPlan: aiOutputsRes.data?.discovery_plan || discoveryPlan
        };
       JOURNEY_CACHE.userId = targetUid;
       JOURNEY_CACHE.timestamp = now;
@@ -2531,10 +2634,11 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
         <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-surface p-1 rounded-sm border border-border">
           {[
             { id: 'overview', label: t('home'), icon: Globe },
+            { id: 'planning', label: t('stagePlanning'), icon: Compass },
             { id: 'documents', label: t('documents'), icon: FileText },
-            { id: 'financial', label: t('financialControl'), icon: DollarSign },
-            { id: 'logistics', label: t('logistics'), icon: Briefcase },
             { id: 'prep', label: t('interviewPrep'), icon: Mic },
+            { id: 'logistics', label: t('logistics'), icon: Briefcase },
+            { id: 'financial', label: t('financialControl'), icon: DollarSign },
             { id: 'programs', label: t('programs') || 'Programas', icon: Award },
             { id: 'extra', label: t('more'), icon: Plus },
           ].map((tab) => (
@@ -2704,8 +2808,10 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                       const parsed = isUser ? null : extractFieldRequests(msg.content);
                       const docsParsed = isUser ? null : extractDocumentRequest(parsed!.cleanContent);
                       const yesNoParsed = isUser ? null : extractYesNoCheck(docsParsed!.cleanContent);
-                      // All hidden markers are stripped before display.
-                      const displayContent = isUser ? msg.content : yesNoParsed!.cleanContent;
+                      const planParsed = isUser ? null : extractFinalPlan(yesNoParsed!.cleanContent);
+                      // All hidden markers are stripped before display (FINAL_PLAN keeps its
+                      // wrapped text, only the tags themselves disappear).
+                      const displayContent = isUser ? msg.content : planParsed!.cleanContent;
                       // Only the newest assistant message keeps active inputs; older
                       // requests were already answered further down the conversation.
                       const isLastMessage = index === discoveryMessages.length - 1;
@@ -3564,11 +3670,20 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 </div>
               </div>
             )}
+              </motion.div>
+            )}
 
+          {activeTab === 'planning' && (
+            <motion.div
+              key="planning"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="space-y-6"
+            >
             {/* Full Width AI Analysis Card - Facebook Dark Mode Polish */}
             <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden group">
               <div className="absolute top-4 right-4 z-20">
-                <button 
+                <button
                   onClick={handleCopyAnalysis}
                   className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-xs font-semibold transition-all text-foreground intense-glow"
                 >
@@ -3576,24 +3691,26 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                   {copied ? 'Copiado' : 'Copiar Análise'}
                 </button>
               </div>
-              
+
               <div className="relative z-10">
                 <div className="flex items-center gap-4 mb-8">
                   <PanfiloAvatar className="w-12 h-12 border border-accent/20" />
                   <div>
                     <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                    <p className="text-xs text-muted-foreground font-semibold mt-1">{t('deepJourneyAnalysis')}</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-1">
+                      {discoveryPlan ? t('yourAgreedPlan') : t('deepJourneyAnalysis')}
+                    </p>
                   </div>
                 </div>
 
                 <div className="prose dark:prose-invert max-w-none">
                   <div className="text-xs leading-relaxed text-muted-foreground font-medium whitespace-pre-wrap markdown-body bg-background p-8 rounded-sm border border-border mb-8">
                     <Markdown>
-                      {situationAnalysis}
+                      {discoveryPlan || situationAnalysis}
                     </Markdown>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center gap-4 border-t border-border pt-6">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-accent" />
@@ -3604,8 +3721,8 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
                 </div>
               </div>
             </div>
-              </motion.div>
-            )}
+            </motion.div>
+          )}
 
           {activeTab === 'documents' && (
             <motion.div 

@@ -739,7 +739,7 @@ export function MarketPage() {
               {t('migrantMarketUpper')}
             </h1>
             <p className="text-xs text-muted-foreground max-w-xl leading-relaxed">
-              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMI-way</span>. {t('marketEcosystemDescLong')}
+              {t('marketEcosystemDescShort')} <span className="text-accent font-bold">IMMIH</span>. {t('marketEcosystemDescLong')}
             </p>
           </div>
           

@@ -9,21 +9,19 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useBooking } from '../lib/BookingContext';
 import { PostCard, PostProps } from './PostCard';
-import { PostCarousel } from './PostCarousel';
 import { Stories } from './Stories';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
+import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { Editor } from '@tiptap/react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
 import { DEFAULT_BLOG_POSTS, DEFAULT_NEWS_POSTS } from '../pages/BlogPage';
-
-import { getFeedFromCache, saveFeedToCache } from '../lib/feedCache';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -96,7 +94,7 @@ export function Feed() {
             description: 'Auxílio em processos de solicitação de visto e residência para cidadãos estrangeiros.',
             created_at: new Date().toISOString(),
             author: {
-              full_name: 'Immigration7 Team'
+              full_name: 'IMMIH Team'
             }
           },
           {
@@ -201,7 +199,10 @@ export function Feed() {
     isLoading,
     isRefetching,
   } = useInfiniteQuery({
-    queryKey: ['feed'],
+    // Bump this suffix whenever the shape of a feed item changes. The feed is
+    // persisted to localStorage and served without refetching on mount, so a
+    // shape change must not reuse entries written by the previous shape.
+    queryKey: ['feed', 'v2-flat-posts'],
     queryFn: async ({ pageParam = 0 }) => {
       // Fetch posts
       const PAGE_SIZE_POSTS = 20;
@@ -212,7 +213,8 @@ export function Feed() {
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           stamps:stamps(author_id),
-          comments:comments(id)
+          comments:comments(id),
+          ${POST_SLIDES_SELECT}
         `)
         .order('created_at', { ascending: false })
         .range(pageParam * PAGE_SIZE_POSTS, (pageParam + 1) * PAGE_SIZE_POSTS - 1);
@@ -242,30 +244,13 @@ export function Feed() {
           title: post.title,
           image: post.image_url,
           youtube_url: post.youtube_url,
+          slides: mapSlideRows(post.slides),
           likes: post.stamps?.length || 0,
           comments: post.comments?.length || 0,
           timestamp: post.created_at,
           isStamped: isStamped,
         };
       });
-
-      // Grouping
-      const authorGroupsMap = new Map<string, any>();
-      const authorOrder: string[] = [];
-      formattedPosts.forEach((post: any) => {
-        const authorId = post.author.id;
-        if (!authorGroupsMap.has(authorId)) {
-          authorOrder.push(authorId);
-          authorGroupsMap.set(authorId, {
-            id: `group-${post.id}`,
-            type: 'post_group',
-            authorId: authorId,
-            posts: []
-          });
-        }
-        authorGroupsMap.get(authorId).posts.push(post);
-      });
-      const groupedPosts = authorOrder.map(id => authorGroupsMap.get(id));
 
       // Fetch turismo (Simplified for demonstration, ideally this would also be optimized)
       const { data: turismoData } = await supabase.rpc('get_paginated_turismo_posts', { 
@@ -309,12 +294,10 @@ export function Feed() {
         };
       });
 
-      // Merge and sort post groups and journeys chronologically by timestamp
+      // Merge and sort posts and journeys chronologically by timestamp — each post
+      // stands on its own in the feed, independent of who else posted alongside it.
       const mergedItems = [
-        ...groupedPosts.map((g: any) => ({
-          ...g,
-          timestamp: g.posts[0]?.timestamp || new Date(0).toISOString()
-        })),
+        ...formattedPosts,
         ...formattedJourneys
       ];
 
@@ -404,27 +387,27 @@ export function Feed() {
             >
               <div className="relative z-10 flex flex-col gap-[10px]">
                 {feedItems.map(item => {
-                  if (item.type === 'post_group') {
-                    return item.posts.length > 1 ? (
-                      <PostCarousel key={item.id} className="mb-0">
-                        {item.posts.map((post: any) => (
-                          <PostCard key={post.id} post={post} session={session} className="mb-0" />
-                        ))}
-                      </PostCarousel>
-                    ) : (
-                      <PostCard key={item.posts[0].id} post={item.posts[0]} session={session} className="mb-0" />
+                  // Match each type explicitly. A catch-all `else` here is what made a
+                  // stale cached item render as the wrong card entirely — an unknown
+                  // shape must render nothing, never fall through to another card.
+                  if (item.type === 'post') {
+                    return (
+                      <PostCard key={item.id} post={item} session={session} className="mb-0" />
                     );
-                  } else if (item.type === 'turismo_journey') {
+                  }
+                  if (item.type === 'turismo_journey') {
                     return (
                       <TurismoJourneyFeedCard key={item.id} journey={item} session={session} className="mb-0" />
                     );
-                  } else {
+                  }
+                  if (item.type === 'turismo_group' && item.posts?.length > 0) {
                     return (
                       <div key={item.id} className="mb-0">
                         <TurismoFeedCard posts={item.posts} session={session} className="mb-0" />
                       </div>
                     );
                   }
+                  return null;
                 })}
               </div>
             </div>

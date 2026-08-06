@@ -4,6 +4,7 @@ import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera,
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage, Language } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -135,6 +136,7 @@ export function AuthPage() {
           email: formData.email,
           password: formData.password,
           options: {
+            emailRedirectTo: `${window.location.origin}/`,
             data: {
               full_name: formData.name,
               phone: formData.phone,
@@ -147,14 +149,19 @@ export function AuthPage() {
         if (error) throw error;
 
         if (data.user) {
-          // If a session exists (email confirmation disabled), persist the chosen avatar to R2.
           if (data.session && avatarFile) {
+            // Email confirmation is off and we already have a session: upload now.
             try {
               const { url } = await uploadToR2('avatars', avatarFile);
               await supabase.from('profiles').update({ avatar_url: url }).eq('id', data.user.id);
             } catch (avatarErr) {
               console.warn('Could not upload avatar at signup:', avatarErr);
             }
+          } else if (avatarFile) {
+            // Email confirmation is on: there is no session yet to authorize the
+            // upload. Park the picture and AuthContext claims it once the user
+            // confirms and logs in (see src/lib/pendingAvatar.ts).
+            await savePendingAvatar(avatarFile, formData.email);
           }
           setSignUpSuccess(true);
           addToast(t('checkEmailConfirmation'), 'info');
@@ -176,7 +183,7 @@ export function AuthPage() {
             <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
           </div>
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
-            IMMIGRATION7
+            IMMIH
           </span>
         </Link>
 
@@ -578,9 +585,9 @@ export function AuthPage() {
             onClick={(e) => {
               e.preventDefault();
               addToast(
-                language === 'pt' ? 'Aplicação IMMIGRATION7 disponível em breve na App Store e Google Play!' : 
-                language === 'fr' ? 'Application IMMIGRATION7 bientôt disponible sur App Store et Google Play !' : 
-                'IMMIGRATION7 mobile app coming soon on App Store & Google Play!',
+                language === 'pt' ? 'Aplicação IMMIH disponível em breve na App Store e Google Play!' : 
+                language === 'fr' ? 'Application IMMIH bientôt disponible sur App Store et Google Play !' : 
+                'IMMIH mobile app coming soon on App Store & Google Play!',
                 'info'
               );
             }} 
@@ -622,7 +629,7 @@ export function AuthPage() {
           </Link>
         </div>
         <div className="text-sm text-muted-foreground w-full sm:w-auto">
-          © {new Date().getFullYear()} IMMIGRATION7, Inc.
+          © {new Date().getFullYear()} IMMIH, Inc.
         </div>
       </footer>
     </div>

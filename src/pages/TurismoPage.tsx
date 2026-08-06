@@ -17,7 +17,7 @@ export function TurismoPage() {
   return (
     <div className="min-h-screen bg-background pb-32">
       {/* Header - Styled like CommunityPage */}
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
           <div className="flex items-center gap-6">
             {hasActiveJourney ? (
@@ -87,7 +87,7 @@ export function TurismoPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 md:px-8">
         <div className="pt-6 pb-12">
           {activeTab === 'stories' ? (
             <TurismoStories 

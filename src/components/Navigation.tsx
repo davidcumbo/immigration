@@ -149,7 +149,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-border">
             <span className="font-bold text-surface text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-foreground text-base">IMMI-way</span>
+          <span className="hidden lg:block font-bold text-foreground text-base">IMMIH</span>
         </Link>
       </div>
       
@@ -164,7 +164,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder') || 'Pesquisar no IMMI-way...'}
+              placeholder={t('searchPlaceholder') || 'Pesquisar no IMMIH...'}
               className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder-muted-foreground outline-none transition-all"
             />
           </div>

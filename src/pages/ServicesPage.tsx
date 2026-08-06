@@ -85,7 +85,7 @@ export function ServicesPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">
         {loading ? (
           <div className="flex flex-col gap-8">
             {Array.from({ length: 3 }).map((_, i) => (

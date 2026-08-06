@@ -3,6 +3,8 @@ import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
+import { claimPendingAvatar } from './pendingAvatar';
+import { uploadToR2 } from './storage';
 
 interface AuthContextType {
   session: Session | null;
@@ -29,16 +31,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .select('*')
         .eq('id', userId)
         .single();
-      
+
       if (error) {
         console.warn('Profile fetch error:', error.message);
         setProfile(null);
+        return null;
       } else {
         setProfile(data);
+        return data;
       }
     } catch (err) {
       console.error('Error in fetchProfile:', err);
       setProfile(null);
+      return null;
+    }
+  };
+
+  // Claims an avatar parked at signup (see pendingAvatar.ts) the first time this
+  // browser sees an authenticated session for the account it belongs to. This is
+  // how the picture chosen on the registration form survives email confirmation:
+  // signUp() returns no session while confirmation is pending, so AuthPage can't
+  // upload it there and stashes it instead. Guarded on `avatarUrl` so it never
+  // clobbers an avatar set some other way, and is a no-op for accounts that never
+  // used the picker — claimPendingAvatar returns null instantly for those.
+  const claimAvatarIfPending = async (userId: string, email: string | undefined, avatarUrl: string | null | undefined) => {
+    if (avatarUrl) return;
+    const blob = claimPendingAvatar(email);
+    if (!blob) return;
+    try {
+      const { url } = await uploadToR2('avatars', blob, { filename: 'avatar.jpg' });
+      const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', userId);
+      if (error) throw error;
+      setProfile((prev: any) => (prev ? { ...prev, avatar_url: url } : prev));
+    } catch (err) {
+      console.warn('Could not apply the pending signup avatar:', err);
     }
   };
 
@@ -59,9 +85,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(session);
         setUser(session?.user || null);
         if (session?.user) {
-          fetchProfile(session.user.id).finally(() => {
-            if (isMounted) setLoading(false);
-          });
+          const { id, email } = session.user;
+          fetchProfile(id)
+            .then((profileData) => {
+              if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
+            })
+            .finally(() => {
+              if (isMounted) setLoading(false);
+            });
         } else {
           setLoading(false);
         }
@@ -81,7 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(session);
         setUser(session?.user || null);
         if (session?.user) {
-          fetchProfile(session.user.id);
+          const { id, email } = session.user;
+          fetchProfile(id).then((profileData) => {
+            if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
+          });
         } else {
           setProfile(null);
         }

@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /messages
+Disallow: /notifications
+Disallow: /settings
+Disallow: /specialist-settings
+Disallow: /credits
+Disallow: /my-groups
+Disallow: /reservations
+Disallow: /reset-password
+Disallow: /chat-group
+Disallow: /my-journey
+Disallow: /search
+Disallow: /optimized-demo
+Disallow: /profile-redirect
+
+Sitemap: https://immitrip.com/sitemap.xml

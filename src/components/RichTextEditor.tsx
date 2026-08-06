@@ -30,6 +30,15 @@ interface RichTextEditorProps {
   onChange: (content: string) => void;
   placeholder?: string;
   onEditorReady?: (editor: Editor) => void;
+  /** Suppress the built-in toolbar when the parent already shows one in its header. */
+  hideToolbar?: boolean;
+  /**
+   * Paints the writing surface — used by the slide editor so the author types
+   * directly on the slide's own colour instead of a generic editor box.
+   */
+  surfaceStyle?: React.CSSProperties;
+  /** Extra classes for the ProseMirror content area (typography, min-height). */
+  editorClassName?: string;
 }
 
 export function RichTextToolbar({ editor }: { editor: Editor | null }) {
@@ -46,12 +55,12 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1 p-1 bg-surface border-b border-white/10 rounded-t-lg">
+    <div className="flex items-center gap-0.5 p-1 bg-surface-2 border border-border rounded-sm overflow-x-auto scrollbar-hide">
       <button
         onClick={() => editor.chain().focus().toggleBold().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('bold') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('bold') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bold')}
       >
@@ -60,21 +69,21 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
       <button
         onClick={() => editor.chain().focus().toggleItalic().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('italic') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('italic') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('italic')}
       >
         <Italic size={16} />
       </button>
       
-      <div className="w-px h-4 bg-white/10 mx-0.5" />
+      <div className="w-px h-4 bg-border mx-0.5" />
       
       <button
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('bulletList') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('bulletList') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('bulletList')}
       >
@@ -83,21 +92,21 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
       <button
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('orderedList') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('orderedList') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('orderedList')}
       >
         <ListOrdered size={16} />
       </button>
       
-      <div className="w-px h-4 bg-white/10 mx-0.5" />
+      <div className="w-px h-4 bg-border mx-0.5" />
       
       <button
         onClick={() => editor.chain().focus().toggleSubscript().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('subscript') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('subscript') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('subscript')}
       >
@@ -107,22 +116,22 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
       <button
         onClick={() => editor.chain().focus().toggleSuperscript().run()}
         className={cn(
-          "p-1.5 rounded transition-colors",
-          editor.isActive('superscript') ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+          editor.isActive('superscript') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
         )}
         title={t('superscript')}
       >
         <SuperscriptIcon size={16} />
       </button>
       
-      <div className="w-px h-4 bg-white/10 mx-0.5" />
+      <div className="w-px h-4 bg-border mx-0.5" />
       
       <div className="relative">
         <button
           onClick={() => setShowTableConfig(!showTableConfig)}
           className={cn(
-            "p-1.5 rounded transition-colors",
-            showTableConfig ? "bg-blue-900 text-foreground" : "text-muted-foreground hover:bg-foreground/5"
+            "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
+            showTableConfig ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
           )}
           title={t('insertTable')}
         >
@@ -130,14 +139,14 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </button>
 
         {showTableConfig && (
-          <div className="absolute top-full right-0 mt-2 p-3 bg-surface-2 border border-white/10 rounded-lg z-50 w-48">
+          <div className="absolute top-full right-0 mt-2 p-3 bg-surface border border-border rounded-sm z-50 w-48">
             <div className="space-y-3">
               <div>
                 <label className="text-sm font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
                 <input 
                    type="range" min="2" max="4" value={tableCols} 
                   onChange={(e) => setTableCols(parseInt(e.target.value))}
-                  className="w-full accent-blue-600"
+                  className="w-full accent-[var(--theme-accent)]"
                 />
                 <div className="text-center text-xs text-foreground">{tableCols}</div>
               </div>
@@ -146,13 +155,13 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
                 <input 
                   type="range" min="2" max="20" value={tableRows} 
                   onChange={(e) => setTableRows(parseInt(e.target.value))}
-                  className="w-full accent-blue-600"
+                  className="w-full accent-[var(--theme-accent)]"
                 />
                 <div className="text-center text-xs text-foreground">{tableRows}</div>
               </div>
               <button 
                 onClick={insertTable}
-                className="w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-black text-xs font-bold rounded transition-colors flex items-center justify-center gap-1"
+                className="w-full py-1.5 bg-accent hover:opacity-90 text-accent-foreground text-xs font-bold rounded-sm transition-colors flex items-center justify-center gap-1"
               >
                 <Plus size={14} /> {t('insert')}
               </button>
@@ -163,7 +172,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
 
       <button
         onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-        className="p-1.5 rounded hover:bg-foreground/5 text-muted-foreground transition-colors"
+        className="w-8 h-8 flex items-center justify-center shrink-0 rounded-sm hover:bg-foreground/5 text-muted-foreground transition-colors"
         title={t('clearFormatting')}
       >
         <X size={16} />
@@ -172,7 +181,26 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function RichTextEditor({ content, onChange, placeholder, onEditorReady }: RichTextEditorProps) {
+/** React style object → a `style` attribute string, preserving `--custom-props`. */
+function cssText(style: React.CSSProperties): string {
+  return Object.entries(style)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => {
+      const prop = k.startsWith('--') ? k : k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+      return `${prop}:${v}`;
+    })
+    .join(';');
+}
+
+export function RichTextEditor({
+  content,
+  onChange,
+  placeholder,
+  onEditorReady,
+  hideToolbar = false,
+  surfaceStyle,
+  editorClassName,
+}: RichTextEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -198,10 +226,22 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
     },
     editorProps: {
       attributes: {
-        class: 'prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[150px] px-4 py-3',
+        class: cn(
+          'prose prose-sm max-w-none focus:outline-none min-h-[150px] px-4 py-3',
+          // A custom surface supplies its own prose colours; otherwise follow the theme.
+          surfaceStyle ? '' : 'dark:prose-invert',
+          editorClassName
+        ),
+        // The --tw-prose-* overrides have to sit on this node, not on a wrapper:
+        // Tailwind Typography redeclares those variables on whatever element
+        // carries `.prose`, and a value declared on the element always beats an
+        // inherited one. Setting them on the surrounding div left body text at
+        // Typography's default grey on dark slides. Tiptap owns this node, so the
+        // only way in is editorProps.attributes.
+        ...(surfaceStyle ? { style: cssText(surfaceStyle) } : {}),
       },
     },
-  });
+  }, [surfaceStyle && cssText(surfaceStyle)]);
 
   const { t } = useLanguage();
 
@@ -216,26 +256,32 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
   }
 
   return (
-    <div className="relative border border-white/10 rounded-lg overflow-hidden bg-[#121212]">
-      <RichTextToolbar editor={editor} />
-      
+    <div
+      className="relative border border-border rounded-sm overflow-hidden bg-surface"
+      style={surfaceStyle}
+    >
+      {!hideToolbar && <RichTextToolbar editor={editor} />}
+
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-accent text-accent-foreground p-1.5 rounded-full hover:bg-red-700 transition-colors"
+          className="bg-accent text-accent-foreground p-1.5 rounded-sm hover:opacity-90 transition-opacity"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />
         </button>
       </BubbleMenu>
+
+      <EditorContent editor={editor} />
       
-      <EditorContent editor={editor} className="bg-[#121212] rounded-b-lg border border-white/10" />
-      
+      {/* Table/placeholder chrome is drawn from currentColor, so it stays visible
+          on a dark theme surface and on a light slide colour alike. */}
       <style>{`
         .ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);
           float: left;
-          color: #666;
+          color: currentColor;
+          opacity: 0.5;
           pointer-events: none;
           height: 0;
         }
@@ -246,12 +292,12 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
           margin: 1rem 0;
           overflow: hidden;
           position: relative;
-          border: 1px solid rgba(255, 255, 255, 0.4);
+          border: 1px solid currentColor;
         }
         .ProseMirror table td,
         .ProseMirror table th {
           min-width: 1em;
-          border: 1px solid rgba(255, 255, 255, 0.4);
+          border: 1px solid currentColor;
           padding: 8px;
           vertical-align: top;
           box-sizing: border-box;
@@ -260,14 +306,14 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
         .ProseMirror table th {
           font-weight: bold;
           text-align: left;
-          background-color: rgba(255, 255, 255, 0.1);
+          background-color: color-mix(in srgb, currentColor 12%, transparent);
         }
         .ProseMirror .selectedCell:after {
           z-index: 2;
           position: absolute;
           content: "";
           left: 0; right: 0; top: 0; bottom: 0;
-          background: rgba(200, 200, 255, 0.2);
+          background: color-mix(in srgb, currentColor 18%, transparent);
           pointer-events: none;
         }
         .ProseMirror .column-resize-handle {
@@ -276,7 +322,8 @@ export function RichTextEditor({ content, onChange, placeholder, onEditorReady }
           top: 0;
           bottom: -2px;
           width: 4px;
-          background-color: #adf;
+          background-color: currentColor;
+          opacity: 0.6;
           pointer-events: none;
         }
       `}</style>

@@ -45,6 +45,7 @@ export type Database = {
       }
       accommodations: {
         Row: {
+          admin_message: string | null
           amenities: string[] | null
           bathrooms: number | null
           contact_email: string | null
@@ -57,6 +58,8 @@ export type Database = {
           images: string[] | null
           location_city: string
           location_country: string
+          moderated_at: string | null
+          moderated_by: string | null
           owner_id: string | null
           price: number
           property_type: string
@@ -67,6 +70,7 @@ export type Database = {
           title: string
         }
         Insert: {
+          admin_message?: string | null
           amenities?: string[] | null
           bathrooms?: number | null
           contact_email?: string | null
@@ -79,6 +83,8 @@ export type Database = {
           images?: string[] | null
           location_city: string
           location_country: string
+          moderated_at?: string | null
+          moderated_by?: string | null
           owner_id?: string | null
           price: number
           property_type: string
@@ -89,6 +95,7 @@ export type Database = {
           title: string
         }
         Update: {
+          admin_message?: string | null
           amenities?: string[] | null
           bathrooms?: number | null
           contact_email?: string | null
@@ -101,6 +108,8 @@ export type Database = {
           images?: string[] | null
           location_city?: string
           location_country?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
           owner_id?: string | null
           price?: number
           property_type?: string
@@ -589,6 +598,42 @@ export type Database = {
           },
         ]
       }
+      business_followers: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_followers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_followers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_profiles: {
         Row: {
           address: string | null
@@ -786,83 +831,6 @@ export type Database = {
         }
         Relationships: []
       }
-      continents: {
-        Row: {
-          id: string
-          name: string
-        }
-        Insert: {
-          id: string
-          name: string
-        }
-        Update: {
-          id?: string
-          name?: string
-        }
-        Relationships: []
-      }
-      countries: {
-        Row: {
-          continent_id: string | null
-          id: string
-          name: string
-        }
-        Insert: {
-          continent_id?: string | null
-          id: string
-          name: string
-        }
-        Update: {
-          continent_id?: string | null
-          id?: string
-          name?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fk_continent"
-            columns: ["continent_id"]
-            isOneToOne: false
-            referencedRelation: "continents"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      business_followers: {
-        Row: {
-          business_id: string
-          created_at: string
-          id: string
-          user_id: string
-        }
-        Insert: {
-          business_id: string
-          created_at?: string
-          id?: string
-          user_id: string
-        }
-        Update: {
-          business_id?: string
-          created_at?: string
-          id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "business_followers_business_id_fkey"
-            columns: ["business_id"]
-            isOneToOne: false
-            referencedRelation: "business_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "business_followers_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       compliance_demands: {
         Row: {
           accuracy_meters: number | null
@@ -917,6 +885,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "compliance_demands_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "compliance_demands_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
@@ -925,59 +900,43 @@ export type Database = {
           },
         ]
       }
-      user_locations: {
+      continents: {
         Row: {
-          accuracy_meters: number | null
-          captured_at: string
-          client_country: string | null
-          client_ip: string | null
-          demand_id: string | null
           id: string
-          latitude: number
-          longitude: number
-          source: string
-          user_agent: string | null
-          user_id: string
+          name: string
         }
         Insert: {
-          accuracy_meters?: number | null
-          captured_at?: string
-          client_country?: string | null
-          client_ip?: string | null
-          demand_id?: string | null
-          id?: string
-          latitude: number
-          longitude: number
-          source?: string
-          user_agent?: string | null
-          user_id: string
+          id: string
+          name: string
         }
         Update: {
-          accuracy_meters?: number | null
-          captured_at?: string
-          client_country?: string | null
-          client_ip?: string | null
-          demand_id?: string | null
           id?: string
-          latitude?: number
-          longitude?: number
-          source?: string
-          user_agent?: string | null
-          user_id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      countries: {
+        Row: {
+          continent_id: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          continent_id?: string | null
+          id: string
+          name: string
+        }
+        Update: {
+          continent_id?: string | null
+          id?: string
+          name?: string
         }
         Relationships: [
           {
-            foreignKeyName: "user_locations_demand_id_fkey"
-            columns: ["demand_id"]
+            foreignKeyName: "fk_continent"
+            columns: ["continent_id"]
             isOneToOne: false
-            referencedRelation: "compliance_demands"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_locations_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "continents"
             referencedColumns: ["id"]
           },
         ]
@@ -1159,30 +1118,42 @@ export type Database = {
       }
       interactive_menus: {
         Row: {
+          admin_message: string | null
           business_id: string
           checklist: string[] | null
           color: string | null
           description: string | null
           id: string
           immigration_features: Json | null
+          moderated_at: string | null
+          moderated_by: string | null
+          status: string
           updated_at: string | null
         }
         Insert: {
+          admin_message?: string | null
           business_id: string
           checklist?: string[] | null
           color?: string | null
           description?: string | null
           id?: string
           immigration_features?: Json | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          status?: string
           updated_at?: string | null
         }
         Update: {
+          admin_message?: string | null
           business_id?: string
           checklist?: string[] | null
           color?: string | null
           description?: string | null
           id?: string
           immigration_features?: Json | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          status?: string
           updated_at?: string | null
         }
         Relationships: [
@@ -1397,6 +1368,38 @@ export type Database = {
         }
         Relationships: []
       }
+      journey_discovery_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: number
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: never
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: never
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journey_discovery_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       journey_documents: {
         Row: {
           ai_feedback: Json | null
@@ -1442,30 +1445,6 @@ export type Database = {
           status?: string | null
           title?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      journey_discovery_messages: {
-        Row: {
-          id: number
-          user_id: string
-          role: string
-          content: string
-          created_at: string
-        }
-        Insert: {
-          id?: number
-          user_id: string
-          role: string
-          content: string
-          created_at?: string
-        }
-        Update: {
-          id?: number
-          user_id?: string
-          role?: string
-          content?: string
-          created_at?: string
         }
         Relationships: []
       }
@@ -1581,6 +1560,7 @@ export type Database = {
           current_city: string | null
           current_country: string | null
           current_job_title: string | null
+          current_stage: string | null
           current_status: string | null
           date_of_birth: string | null
           destination_country: string | null
@@ -1623,6 +1603,7 @@ export type Database = {
           current_city?: string | null
           current_country?: string | null
           current_job_title?: string | null
+          current_stage?: string | null
           current_status?: string | null
           date_of_birth?: string | null
           destination_country?: string | null
@@ -1665,6 +1646,7 @@ export type Database = {
           current_city?: string | null
           current_country?: string | null
           current_job_title?: string | null
+          current_stage?: string | null
           current_status?: string | null
           date_of_birth?: string | null
           destination_country?: string | null
@@ -2185,6 +2167,69 @@ export type Database = {
           },
         ]
       }
+      platform_security_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          succeeded: boolean
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          succeeded: boolean
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          succeeded?: boolean
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      platform_security_codes: {
+        Row: {
+          code_hash: string
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          code_hash: string
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          code_hash?: string
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_settings: {
+        Row: {
+          bool_value: boolean
+          key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          bool_value?: boolean
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          bool_value?: boolean
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       post_community_groups: {
         Row: {
           created_at: string | null
@@ -2260,6 +2305,50 @@ export type Database = {
           },
         ]
       }
+      post_slides: {
+        Row: {
+          background_color: string
+          content: string | null
+          created_at: string
+          id: string
+          position: number
+          post_id: string
+          text_align: string
+          title: string | null
+          vertical_align: string
+        }
+        Insert: {
+          background_color?: string
+          content?: string | null
+          created_at?: string
+          id?: string
+          position: number
+          post_id: string
+          text_align?: string
+          title?: string | null
+          vertical_align?: string
+        }
+        Update: {
+          background_color?: string
+          content?: string | null
+          created_at?: string
+          id?: string
+          position?: number
+          post_id?: string
+          text_align?: string
+          title?: string | null
+          vertical_align?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_slides_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts: {
         Row: {
           author_id: string | null
@@ -2269,7 +2358,13 @@ export type Database = {
           id: string
           image_url: string | null
           is_turismo: boolean | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_note: string | null
+          status: string
+          text_align: string
           title: string | null
+          vertical_align: string
           youtube_url: string | null
         }
         Insert: {
@@ -2280,7 +2375,13 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          status?: string
+          text_align?: string
           title?: string | null
+          vertical_align?: string
           youtube_url?: string | null
         }
         Update: {
@@ -2291,7 +2392,13 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_note?: string | null
+          status?: string
+          text_align?: string
           title?: string | null
+          vertical_align?: string
           youtube_url?: string | null
         }
         Relationships: [
@@ -2412,6 +2519,7 @@ export type Database = {
           created_at: string
           id: string
           message_id: string | null
+          post_id: string | null
           reason: string | null
           reported_user_id: string | null
           reporter_id: string | null
@@ -2421,6 +2529,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          post_id?: string | null
           reason?: string | null
           reported_user_id?: string | null
           reporter_id?: string | null
@@ -2430,6 +2539,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          post_id?: string | null
           reason?: string | null
           reported_user_id?: string | null
           reporter_id?: string | null
@@ -2441,6 +2551,13 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
             referencedColumns: ["id"]
           },
           {
@@ -2614,6 +2731,7 @@ export type Database = {
       }
       services: {
         Row: {
+          admin_message: string | null
           amount: number | null
           available_days: string[] | null
           available_hours: string[] | null
@@ -2623,11 +2741,15 @@ export type Database = {
           description: string | null
           duration: string | null
           id: string
+          moderated_at: string | null
+          moderated_by: string | null
           name: string | null
           price: number | null
+          status: string
           title: string | null
         }
         Insert: {
+          admin_message?: string | null
           amount?: number | null
           available_days?: string[] | null
           available_hours?: string[] | null
@@ -2637,11 +2759,15 @@ export type Database = {
           description?: string | null
           duration?: string | null
           id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
           name?: string | null
           price?: number | null
+          status?: string
           title?: string | null
         }
         Update: {
+          admin_message?: string | null
           amount?: number | null
           available_days?: string[] | null
           available_hours?: string[] | null
@@ -2651,8 +2777,11 @@ export type Database = {
           description?: string | null
           duration?: string | null
           id?: string
+          moderated_at?: string | null
+          moderated_by?: string | null
           name?: string | null
           price?: number | null
+          status?: string
           title?: string | null
         }
         Relationships: [
@@ -2918,6 +3047,63 @@ export type Database = {
           },
         ]
       }
+      user_locations: {
+        Row: {
+          accuracy_meters: number | null
+          captured_at: string
+          client_country: string | null
+          client_ip: string | null
+          demand_id: string | null
+          id: string
+          latitude: number
+          longitude: number
+          source: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          accuracy_meters?: number | null
+          captured_at?: string
+          client_country?: string | null
+          client_ip?: string | null
+          demand_id?: string | null
+          id?: string
+          latitude: number
+          longitude: number
+          source?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          accuracy_meters?: number | null
+          captured_at?: string
+          client_country?: string | null
+          client_ip?: string | null
+          demand_id?: string | null
+          id?: string
+          latitude?: number
+          longitude?: number
+          source?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_locations_demand_id_fkey"
+            columns: ["demand_id"]
+            isOneToOne: false
+            referencedRelation: "compliance_demands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_locations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           role: string
@@ -3018,27 +3204,24 @@ export type Database = {
           status: string
         }[]
       }
-      admin_cancel_compliance: {
-        Args: { p_demand_id: string }
-        Returns: Json
-      }
+      admin_cancel_compliance: { Args: { p_demand_id: string }; Returns: Json }
       admin_grant_credits: {
         Args: { p_amount: number; p_reason: string; p_user_id: string }
         Returns: Json
       }
+      admin_has_security_code: { Args: { p_key: string }; Returns: boolean }
       admin_request_compliance: {
         Args: { p_reason?: string; p_type: string; p_user_id: string }
         Returns: Json
       }
-      fulfill_gps_demand: {
-        Args: { p_accuracy?: number; p_latitude: number; p_longitude: number }
+      admin_set_post_moderation: {
+        Args: { p_code: string; p_enabled: boolean }
         Returns: Json
       }
-      fulfill_photo_demand: {
-        Args: { p_avatar_url: string; p_evidence_path: string }
+      admin_set_security_code: {
+        Args: { p_current_code?: string; p_key: string; p_new_code: string }
         Returns: Json
       }
-      has_pending_compliance: { Args: never; Returns: boolean }
       apply_credit_chargeback: {
         Args: {
           p_disputed_amount: number
@@ -3069,6 +3252,14 @@ export type Database = {
         Args: { p_stripe_session_id: string }
         Returns: Json
       }
+      fulfill_gps_demand: {
+        Args: { p_accuracy?: number; p_latitude: number; p_longitude: number }
+        Returns: Json
+      }
+      fulfill_photo_demand: {
+        Args: { p_avatar_url: string; p_evidence_path: string }
+        Returns: Json
+      }
       generate_business_public_id: { Args: never; Returns: string }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
@@ -3086,12 +3277,33 @@ export type Database = {
         }[]
       }
       get_user_stats: { Args: { p_user_id: string }; Returns: Json }
+      has_pending_compliance: { Args: never; Returns: boolean }
       increment_turismo_reactions: {
         Args: { post_id: string }
         Returns: undefined
       }
       increment_turismo_views: { Args: { post_id: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
+      moderate_accommodation: {
+        Args: { p_accommodation_id: string; p_note?: string; p_status: string }
+        Returns: Json
+      }
+      moderate_business: {
+        Args: { p_business_id: string; p_note?: string; p_status: string }
+        Returns: Json
+      }
+      moderate_menu: {
+        Args: { p_menu_id: string; p_note?: string; p_status: string }
+        Returns: Json
+      }
+      moderate_post: {
+        Args: { p_note?: string; p_post_id: string; p_status: string }
+        Returns: Json
+      }
+      moderate_service: {
+        Args: { p_note?: string; p_service_id: string; p_status: string }
+        Returns: Json
+      }
       process_market_purchase: {
         Args: {
           contact_phone_param?: string
@@ -3103,6 +3315,11 @@ export type Database = {
       refund_ai_credits: {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
+      }
+      request_client_meta: { Args: never; Returns: Json }
+      save_post_slides: {
+        Args: { p_post_id: string; p_slides: Json }
+        Returns: number
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

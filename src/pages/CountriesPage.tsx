@@ -277,7 +277,7 @@ export function CountriesPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
           <div className="flex items-center gap-6">
@@ -359,7 +359,7 @@ export function CountriesPage() {
       </div>
 
       {/* Stats Grid */}
-      <div className="max-w-7xl mx-auto px-4 relative z-20 grid grid-cols-2 md:grid-cols-4 gap-4 mb-20">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20 grid grid-cols-2 md:grid-cols-4 gap-4 mb-20">
         {STATS.map((stat, index) => (
           <motion.div
             key={stat.label}
@@ -374,7 +374,7 @@ export function CountriesPage() {
         ))}
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 pb-32 space-y-10">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-32 space-y-10">
         <div className="flex items-center justify-between mb-2 px-4">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
