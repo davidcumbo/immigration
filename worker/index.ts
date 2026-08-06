@@ -142,14 +142,18 @@ const ALLOWED_UPLOAD_TYPES = [
 // in the bundled CSS, so the browser fetches it at runtime. Without these the
 // whole platform silently falls back to system fonts (the stylesheet is refused
 // by style-src, and the woff2 files it points at by font-src).
+// challenges.cloudflare.com is the Turnstile CAPTCHA widget on the signup/login/
+// reset-password forms (AuthPage.tsx, ResetPassword.tsx): script-src loads its
+// JS, frame-src is the widget's own iframe, connect-src is its challenge calls.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

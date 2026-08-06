@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera, MapPin, Loader2, Info, Phone, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -8,6 +8,7 @@ import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage, Language } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { TurnstileWidget, TurnstileWidgetHandle } from '../components/TurnstileWidget';
 
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
@@ -22,6 +23,8 @@ export function AuthPage() {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const { addToast } = useToast();
+  const [captchaToken, setCaptchaToken] = useState('');
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
 
   const languages: { code: Language; label: string; flag: string }[] = [
     { code: 'en', label: 'English', flag: '🇺🇸' },
@@ -120,6 +123,7 @@ export function AuthPage() {
       if (isForgotPassword) {
         const { error } = await supabase.auth.resetPasswordForEmail(formData.email, {
           redirectTo: `${window.location.origin}/reset-password`,
+          captchaToken: captchaToken || undefined,
         });
         if (error) throw error;
         setResetEmailSent(true);
@@ -129,6 +133,7 @@ export function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({
           email: loginIdentifier,
           password: formData.password,
+          options: { captchaToken: captchaToken || undefined },
         });
         if (error) throw error;
       } else {
@@ -137,6 +142,7 @@ export function AuthPage() {
           password: formData.password,
           options: {
             emailRedirectTo: `${window.location.origin}/`,
+            captchaToken: captchaToken || undefined,
             data: {
               full_name: formData.name,
               phone: formData.phone,
@@ -171,6 +177,7 @@ export function AuthPage() {
       setError(err.message || t('authError'));
     } finally {
       setLoading(false);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -490,11 +497,13 @@ export function AuthPage() {
                     </div>
                   )}
 
+                  <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />
+
                   {/* Buttons in Parallel */}
                   <div className="grid grid-cols-2 gap-3 mt-4">
-                    <button 
+                    <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || (!!import.meta.env.VITE_TURNSTILE_SITE_KEY && !captchaToken)}
                       className="w-full py-3.5 px-2 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs active:scale-[0.98]"
                     >
                       {loading ? (
