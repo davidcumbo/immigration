@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, Plane, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -17,6 +17,7 @@ import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { CoverPicker } from '../components/CoverPicker';
 import { PostCoverEditor } from '../components/PostCoverEditor';
+import { PostCarousel } from '../components/PostCarousel';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 
 export function ProfilePage() {
@@ -52,6 +53,7 @@ export function ProfilePage() {
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const [ads, setAds] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
+  const [isAdPaused, setIsAdPaused] = useState(false);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -179,14 +181,16 @@ export function ProfilePage() {
     }
   }, [profile]);
 
+  // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
+  // control has focus) so it can't slide out from under someone mid-interaction.
   useEffect(() => {
-    if (ads.length > 1) {
+    if (ads.length > 1 && !isAdPaused) {
       const timer = setInterval(() => {
         setCurrentAdIndex((prev) => (prev + 1) % ads.length);
-      }, 10000);
+      }, 6000);
       return () => clearInterval(timer);
     }
-  }, [ads]);
+  }, [ads, isAdPaused]);
 
   const { data: businessProfile } = useQuery({
     queryKey: ['business-profile', effectiveId],
@@ -657,44 +661,63 @@ export function ProfilePage() {
           {/* Left Column (Banner, Profile Info, Navigation Tabs, and Dynamic Content) */}
           <div className="lg:col-span-8 space-y-6">
             
-            {/* Banner Area - Flat Sleek Dark bg */}
-            <div className="h-40 md:h-56 w-full relative overflow-hidden bg-surface-2 border border-border rounded-lg">
-              
+            {/* Cover publicity slideshow. Driven by the platform's own
+                PostCarousel rather than a bespoke fader, so it inherits swipe,
+                dot indicators, arrows and keyboard nav — and stays consistent
+                with the carousels in the feed. The timer above just moves the
+                controlled index; the carousel animates the transition. */}
+            <div
+              className="h-40 md:h-56 w-full relative overflow-hidden bg-surface-2 border border-border rounded-sm"
+              onMouseEnter={() => setIsAdPaused(true)}
+              onMouseLeave={() => setIsAdPaused(false)}
+              onFocusCapture={() => setIsAdPaused(true)}
+              onBlurCapture={() => setIsAdPaused(false)}
+            >
               {ads.length > 0 && (
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentAdIndex}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 1 }}
-                    className="w-full h-full relative"
-                  >
-                    {ads[currentAdIndex].type === 'image' ? (
-                      <img 
-                        src={ads[currentAdIndex].image_url} 
-                        alt={t('adAlt')} 
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
-                        <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ads[currentAdIndex].title}</h2>
-                        <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ads[currentAdIndex].content}</p>
-                      </div>
-                    )}
-                    <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/40 px-2 py-0.5 rounded-full border border-white/5 z-10">
-                      {t('sponsored')}
+                <PostCarousel
+                  activeIndex={currentAdIndex}
+                  onIndexChange={setCurrentAdIndex}
+                  showIndicator={ads.length > 1}
+                  showProgress={ads.length > 1}
+                  enableKeyboard={ads.length > 1}
+                  staticHeight
+                  className="h-full"
+                  ariaLabel={t('sponsored')}
+                >
+                  {ads.map((ad: any) => (
+                    <div key={ad.id} className="w-full h-full relative">
+                      {ad.type === 'image' ? (
+                        <img
+                          src={ad.image_url}
+                          alt={t('adAlt')}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
+                          <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
+                          <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
+                        </div>
+                      )}
                     </div>
-                  </motion.div>
-                </AnimatePresence>
+                  ))}
+                </PostCarousel>
               )}
 
-              <button 
+              {ads.length > 0 && (
+                <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/70 px-2 py-0.5 rounded-sm border border-white/10 z-30 pointer-events-none">
+                  {t('sponsored')}
+                </div>
+              )}
+
+              {/* Same back control as the rest of the platform (see BusinessPage) —
+                  this had been showing a plane icon with no label. */}
+              <button
                 onClick={() => navigate(-1)}
-                className="absolute top-4 left-4 p-2 bg-black/40 backdrop-blur-md rounded-full text-white hover:bg-black/60 transition-all z-20"
+                className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 flex items-center gap-2 text-sm font-semibold cursor-pointer"
               >
-                <Plane size={18} />
+                <ArrowLeft size={14} />
+                <span>{t('back')}</span>
               </button>
             </div>
 
