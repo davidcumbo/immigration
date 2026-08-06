@@ -631,22 +631,48 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
       <aside className={cn(
         "fixed z-[70] p-0 overflow-y-auto custom-scrollbar transition-all duration-300",
-        // Mobile-only styles
-        "max-md:left-0 max-md:top-0 max-md:bottom-0 max-md:border-r max-md:border-border max-md:w-72 max-md:bg-surface",
+        // Mobile: a full-screen Menu page (native-app style), not a narrow
+        // slide-in drawer — it takes the whole viewport and sits on the page
+        // background so the tiles below read as cards.
+        "max-md:inset-0 max-md:w-full max-md:bg-background",
         isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
         // Desktop-only styles
         "md:translate-x-0 md:top-[48px] md:left-4 md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
       )}>
-        <div className="flex items-center justify-between p-4 md:hidden">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-accent flex items-center justify-center overflow-hidden border border-border p-1">
-              <span className="font-bold text-surface">U</span>
-            </div>
-            <span className="font-bold text-lg tracking-tight text-foreground">r/UnitedAfrica</span>
-          </Link>
-          <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground transition-colors">
-            <X size={20} />
-          </button>
+        <div className="md:hidden">
+          <div className="flex items-center justify-between px-4 pt-4 pb-3">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              {t('menu') || 'Menu'}
+            </h2>
+            <button
+              onClick={onClose}
+              aria-label={t('close') || 'Fechar'}
+              className="w-9 h-9 flex items-center justify-center rounded-sm bg-surface border border-border text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Own profile, up top — the first thing a Menu screen should offer. */}
+          {session && (
+            <Link
+              to="/profile"
+              onClick={onClose}
+              className="mx-4 mb-3 flex items-center gap-3 p-3 bg-surface border border-border rounded-sm hover:bg-surface-2 transition-colors"
+            >
+              <div className="w-11 h-11 rounded-full overflow-hidden border border-border shrink-0">
+                <Avatar src={profile?.avatar_url} className="w-full h-full" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground truncate leading-tight">
+                  {profile?.display_name || authProfile?.username || profile?.username || 'User'}
+                </p>
+                <p className="text-xs font-semibold text-muted-foreground truncate leading-tight mt-0.5">
+                  {t('viewProfile') || 'Ver Perfil'}
+                </p>
+              </div>
+            </Link>
+          )}
         </div>
 
         {location.pathname === '/admin' ? (
@@ -715,7 +741,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
           </div>
         ) : (
           <div className="flex flex-col h-full justify-between py-2 md:py-4">
-            <div className="space-y-1.5 px-2">
+            {/* Mobile: 2-column tile grid (icon over label), like a native app's
+                Menu screen. Desktop keeps the original single-column nav rail —
+                md: resets every grid/tile class back to the row layout. */}
+            <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
@@ -741,24 +770,35 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 const content = (
                   <>
                     <div className="relative">
-                      <Icon 
-                        size={24} 
+                      <Icon
+                        size={24}
                         className={cn(
                           "transition-transform group-hover:scale-105 duration-200 shrink-0",
                           isActive ? "text-accent" : "text-foreground group-hover:text-foreground"
-                        )} 
+                        )}
                       />
                       {item.count && (
                         <span className="absolute -top-1 -right-1 w-2 h-2 bg-accent rounded-full border border-surface" />
                       )}
                     </div>
                     <span className={cn(
-                      "text-lg tracking-wide truncate font-medium",
+                      "tracking-wide truncate max-md:text-sm max-md:font-semibold md:text-lg md:font-medium",
                       isActive ? "font-bold text-accent" : "text-foreground group-hover:text-foreground"
                     )}>
                       {item.label}
                     </span>
                   </>
+                );
+
+                // Tile on mobile (stacked, bordered card); the original pill row
+                // on desktop. Every mobile-shape class is undone at md:.
+                const itemClass = cn(
+                  "group relative transition-all",
+                  "max-md:flex max-md:flex-col max-md:items-center max-md:justify-center max-md:text-center max-md:gap-2 max-md:p-4 max-md:min-h-[104px] max-md:rounded-sm max-md:border max-md:bg-surface",
+                  "md:flex md:flex-row md:items-center md:gap-4 md:px-4 md:py-2.5 md:rounded-full md:border-0 md:bg-transparent md:text-left",
+                  isActive
+                    ? "max-md:border-accent max-md:bg-accent/10 md:bg-surface-2/40"
+                    : "max-md:border-border max-md:hover:bg-surface-2 md:hover:bg-surface-2/60"
                 );
 
                 if (item.onClick) {
@@ -769,10 +809,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         item.onClick();
                         if (item.label !== 'Mais' && onClose) onClose();
                       }}
-                      className={cn(
-                        "w-full flex items-center gap-4 px-4 py-2.5 rounded-full transition-all text-left group relative",
-                        isActive ? "bg-surface-2/40" : "hover:bg-surface-2/60"
-                      )}
+                      className={cn(itemClass, "w-full")}
                     >
                       {content}
                     </button>
@@ -784,10 +821,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     key={item.label}
                     to={item.path!}
                     onClick={onClose}
-                    className={cn(
-                      "flex items-center gap-4 px-4 py-2.5 rounded-full transition-all group relative",
-                      isActive ? "bg-surface-2/40" : "hover:bg-surface-2/60"
-                    )}
+                    className={itemClass}
                   >
                     {content}
                   </Link>
