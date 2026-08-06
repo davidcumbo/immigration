@@ -99,6 +99,10 @@ export function NotificationsPage() {
         return <AlertCircle className="text-accent" size={20} />;
       case 'appointment_reminder':
         return <Clock className="text-accent" size={20} />;
+      case 'booking_request':
+        return <Clock className="text-accent" size={20} />;
+      case 'journey_documents_reminder':
+        return <AlertCircle className="text-accent" size={20} />;
       default:
         return <Bell className="text-accent" size={20} />;
     }
@@ -171,10 +175,14 @@ export function NotificationsPage() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
                   transition={{ delay: index * 0.05 }}
+                  onClick={() => {
+                    if (notification.link_path) navigate(notification.link_path);
+                  }}
                   className={cn(
                     "p-6 rounded-sm border transition-all flex gap-4 group",
-                    notification.is_read 
-                      ? "bg-surface border-border" 
+                    notification.link_path && "cursor-pointer hover:border-accent/50",
+                    notification.is_read
+                      ? "bg-surface border-border"
                       : "bg-surface border-accent/40 ring-1 ring-accent/10"
                   )}
                 >
@@ -195,8 +203,11 @@ export function NotificationsPage() {
                       {new Date(notification.created_at).toLocaleString()}
                     </p>
                   </div>
-                  <button 
-                    onClick={() => deleteNotification(notification.id)}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteNotification(notification.id);
+                    }}
                     className="p-2 text-muted-foreground hover:text-accent opacity-0 group-hover:opacity-100 transition-all"
                   >
                     <Trash2 size={18} />

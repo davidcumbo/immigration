@@ -69,6 +69,10 @@ export function Dashboard() {
     if (params.get('tab') === 'professional') {
       setActiveTab('professional');
     }
+    const sub = params.get('sub');
+    if (sub === 'services' || sub === 'bookings' || sub === 'menu') {
+      setProfessionalSubTab(sub);
+    }
   }, []);
 
   useEffect(() => {
