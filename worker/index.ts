@@ -145,15 +145,24 @@ const ALLOWED_UPLOAD_TYPES = [
 // challenges.cloudflare.com is the Turnstile CAPTCHA widget on the signup/login/
 // reset-password forms (AuthPage.tsx, ResetPassword.tsx): script-src loads its
 // JS, frame-src is the widget's own iframe, connect-src is its challenge calls.
+//
+// frame-src has to spell out 'self' and the media hosts: naming any source at all
+// stops it falling back to default-src, so Turnstile alone silently blocked every
+// other iframe the app renders — YouTube video posts (PostCard, BusinessPage,
+// ChatGroupPage embed www.youtube.com/embed/<id>) and the PDF document viewer in
+// MyJourneyPage, whose src is a stored document URL on 'self', the legacy
+// immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
+// video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to
+// i.ytimg.com, and a redirect is re-checked against the policy, so both are named).
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
-  "frame-src https://challenges.cloudflare.com",
+  "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
