@@ -1728,28 +1728,29 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
               {/* Profile Info & Tabs Container */}
               <div className="bg-transparent mt-4">
-                {/* Profile Identity — centred on every breakpoint. Sizes step up
-                    from the mobile base (w-20) rather than down from desktop. */}
-                <div className="relative flex flex-col items-center text-center gap-3 pb-5 px-4 mt-[-40px] md:mt-[-52px]">
+                {/* Profile Identity — same arrangement as the user profile:
+                    avatar and name stack on a phone, then sit side by side and
+                    bottom-aligned from md: up. */}
+                <div className="relative flex flex-col md:flex-row md:items-end gap-4 md:gap-6 pb-5 px-4 mt-[-40px]">
                   {/* Avatar */}
-                  <div className="relative w-20 h-20 md:w-28 md:h-28 shrink-0">
-                    <div className="w-full h-full rounded-full border-4 border-surface overflow-hidden bg-surface-2">
-                      <Avatar src={profile.avatar} className="w-full h-full" />
+                  <div className="relative flex-shrink-0">
+                    <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
+                      <Avatar src={profile.avatar} className="w-full h-full object-cover" />
                     </div>
                     {profile.isVerified && (
-                      <div className="absolute bottom-0.5 right-0.5 md:bottom-1 md:right-1 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
+                      <div className="absolute bottom-0 right-0 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
                         <CheckCircle size={12} className="text-accent-foreground" />
                       </div>
                     )}
                   </div>
 
                   {/* Name and Basic Info */}
-                  <div className="min-w-0 w-full">
+                  <div className="flex-1 min-w-0 md:pb-2">
                     <h1 className="text-base font-semibold text-foreground break-words">
                       {profile.name}
                     </h1>
                     {/* Wraps instead of overflowing on a narrow phone. */}
-                    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 mt-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                       <p className="text-xs font-bold text-muted-foreground">
                         s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
                       </p>
