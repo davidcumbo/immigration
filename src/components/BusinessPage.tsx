@@ -1705,16 +1705,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <div className="lg:col-span-8 space-y-6">
               
               {/* Banner Area */}
-              <div className="h-40 md:h-48 w-full transition-colors duration-500 relative bg-background overflow-hidden rounded-lg border border-border/30">
+              <div className="h-40 md:h-56 w-full transition-colors duration-500 relative bg-surface-2 overflow-hidden rounded-sm border border-border">
                 {profile.cover ? (
-                  <img 
-                    src={profile.cover} 
-                    alt={t('coverAlt')} 
-                    className="w-full h-full object-cover opacity-60" 
-                    referrerPolicy="no-referrer" 
+                  <img
+                    src={profile.cover}
+                    alt={t('coverAlt')}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-full h-full bg-accent opacity-20" />
+                  <div className="w-full h-full bg-accent/10" />
                 )}
 
                 <button 
@@ -1728,49 +1728,46 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
               {/* Profile Info & Tabs Container */}
               <div className="bg-transparent mt-4">
-                {/* Profile Identity Section */}
-                <div className="relative flex flex-col md:flex-row md:items-end gap-6 pb-6 mt-[-40px]">
+                {/* Profile Identity — centred on every breakpoint. Sizes step up
+                    from the mobile base (w-20) rather than down from desktop. */}
+                <div className="relative flex flex-col items-center text-center gap-3 pb-5 px-4 mt-[-40px] md:mt-[-52px]">
                   {/* Avatar */}
-                  <div className="flex-shrink-0 pl-4 md:pl-6">
-                    <div className="relative w-20 h-20 md:w-32 md:h-32">
-                      <div className="w-full h-full rounded-full border-4 border-surface overflow-hidden bg-surface-2">
-                        <Avatar src={profile.avatar} className="w-full h-full" />
-                      </div>
-                      {profile.isVerified && (
-                        <div className="absolute bottom-1 right-1 md:bottom-2 md:right-2 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
-                          <CheckCircle size={12} className="text-foreground" />
-                        </div>
-                      )}
+                  <div className="relative w-20 h-20 md:w-28 md:h-28 shrink-0">
+                    <div className="w-full h-full rounded-full border-4 border-surface overflow-hidden bg-surface-2">
+                      <Avatar src={profile.avatar} className="w-full h-full" />
                     </div>
+                    {profile.isVerified && (
+                      <div className="absolute bottom-0.5 right-0.5 md:bottom-1 md:right-1 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
+                        <CheckCircle size={12} className="text-accent-foreground" />
+                      </div>
+                    )}
                   </div>
 
                   {/* Name and Basic Info */}
-                  <div className="flex-1 pb-2">
-                    <div className="flex flex-col gap-2">
-                      <div>
-                        <h1 className="text-base font-semibold text-foreground flex items-center gap-2">
-                          {profile.name}
-                        </h1>
-                        <div className="flex items-center gap-2 mt-1">
-                          <p className="text-sm md:text-xs font-bold text-slate-500">
-                            s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
-                          </p>
-                          <span className="text-sm md:text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-surface-2 rounded-md">
-                            {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
-                          </span>
-                        </div>
-                      </div>
+                  <div className="min-w-0 w-full">
+                    <h1 className="text-base font-semibold text-foreground break-words">
+                      {profile.name}
+                    </h1>
+                    {/* Wraps instead of overflowing on a narrow phone. */}
+                    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 mt-1">
+                      <p className="text-xs font-bold text-muted-foreground">
+                        s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
+                      </p>
+                      <span className="text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-surface-2 border border-border rounded-sm">
+                        {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Actions Section (Placed "mais abaixo" - below the Profile Identity Section) */}
-                <div className="flex flex-wrap items-center gap-3 pb-6 pl-4 md:pl-6">
+                {/* Actions — centred and wrapping, so they stay balanced from a
+                    360px phone up to desktop instead of hugging the left edge. */}
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pb-6 px-4">
                   {!isOwner ? (
                     <>
-                      <button 
+                      <button
                         onClick={() => handleBookClick()}
-                        className="px-5 md:px-8 py-2 md:py-2.5 bg-milk text-slate-900 rounded-sm font-semibold text-sm md:text-xs tracking-[0.2em] transition-all active:scale-95 hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="px-5 md:px-8 py-2.5 bg-milk text-slate-900 rounded-sm font-semibold text-xs tracking-[0.2em] transition-all active:scale-95 hover:opacity-90 border border-white/10 flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span>{t('bookNow')}</span>
@@ -1778,37 +1775,39 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <FollowBusinessButton businessId={profile.id} />
                       <button
                         onClick={() => setShowContactModal(true)}
+                        aria-label={t('message')}
                         className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border cursor-pointer"
                       >
                         <MessageSquare size={18} />
                       </button>
                     </>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button 
+                    <>
+                      <button
                         onClick={() => setShowProfessionalPanel(true)}
-                        className="px-8 py-2 md:py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:opacity-90 flex items-center gap-2 cursor-pointer"
+                        className="px-5 md:px-8 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs transition-all active:scale-95 hover:opacity-90 flex items-center gap-2 cursor-pointer"
                       >
                         <LayoutDashboard size={16} />
                         {t('professionalPanelLower')}
                       </button>
                       <button
                         onClick={handleEdit}
-                        className="px-8 py-2 md:py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-sm md:text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
+                        className="px-5 md:px-8 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
                       <FollowBusinessButton businessId={profile.id} isOwner />
-                    </div>
+                    </>
                   )}
-                  <button 
+                  <button
                     onClick={() => setActiveSharePostId(activeSharePostId === 'profile' ? null : 'profile')}
+                    aria-label={t('share')}
                     className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border relative cursor-pointer"
                   >
                     <Share2 size={18} />
                     <AnimatePresence>
                       {activeSharePostId === 'profile' && (
-                        <ShareMenu 
+                        <ShareMenu
                           url={window.location.href}
                           title={profile.name}
                           onClose={() => setActiveSharePostId(null)}
@@ -1820,13 +1819,15 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 {/* Navigation Tabs */}
                 <div className="border-t border-border">
-                  <div className="flex items-center gap-4 overflow-x-auto scrollbar-hide">
+                  {/* Scrolls from the left on a phone (centring would clip the
+                      first tab when they overflow); centred once they fit. */}
+                  <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide md:justify-center">
                     {(['posts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setActiveTab(tab as any)}
                         className={cn(
-                          "px-4 py-4 text-sm font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                          "px-3 sm:px-4 py-3.5 text-xs sm:text-sm font-semibold tracking-[0.1em] sm:tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2 shrink-0",
                           activeTab === tab 
                             ? "text-foreground bg-surface-2 rounded-t-sm" 
                             : "text-muted-foreground hover:text-foreground"
@@ -1837,7 +1838,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         {tab === 'menu' && <FileText size={14} />}
                         {tab === 'reviews' && <Star size={14} />}
                         {tab === 'appointments' && <Calendar size={14} />}
-                        {t(tab)}
+                        {/* 'reviews' has no key of its own — it fell through to the
+                            raw string, which is why this tab read lowercase. */}
+                        {tab === 'reviews' ? t('reviewsLabel') : t(tab)}
                         {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
                           <span className="w-1.5 h-1.5 bg-accent rounded-sm" />
                         )}
@@ -1864,7 +1867,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                   >
                 {activeTab === 'posts' && (
-                  <div className="flex flex-col gap-6">
+                  /* max-w-2xl matches the home feed's post column exactly, so a
+                     card is the same width in both places. */
+                  <div className="flex flex-col gap-6 max-w-2xl w-full mx-auto">
                 {/* The only other way into this composer is a one-time onboarding
                     prompt (setShowCreatePost after the "Manage Posts" CTA on first
                     setup) — without this, an owner returning later has no way to
@@ -1918,11 +1923,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     };
 
                     return (
-                      <PostCard 
+                      /* Same props and same className as the home feed passes, so
+                         a post is identical in both places (it was capped at
+                         max-w-xl here, rendering narrower than on the feed). */
+                      <PostCard
                         key={post.id}
                         post={postProps}
                         session={session}
-                        className="w-full max-w-xl mx-auto"
+                        className="mb-0"
                       />
                     );
                   })
