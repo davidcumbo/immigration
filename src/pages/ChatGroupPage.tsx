@@ -58,6 +58,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGeo';
 import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 
@@ -379,7 +380,11 @@ export function ChatGroupPage() {
       
       if (error) throw error;
       if (data) {
-        setGroupName(data.name || "Comunidade");
+        const destination = matchDestinationCountry(data.name || '');
+        const displayName = destination
+          ? `${data.flag || destination.flag} ${getNationalityLabel(data.country_code)}`.trim()
+          : (data.name || "Comunidade");
+        setGroupName(displayName);
         setGroupColor(data.color || '#0079d3');
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');

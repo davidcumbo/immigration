@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import { matchDestinationCountry, OTHER_DESTINATION_KEY } from '../../lib/communityGeo';
 
 export function useCommunityData() {
   return useQuery({
@@ -14,27 +15,28 @@ export function useCommunityData() {
 
       const grouped: { [key: string]: CountryGroup } = {};
       groupsRes.data.forEach((group: any) => {
-        const code = group.country_code;
-        if (!grouped[code]) {
-          grouped[code] = {
-            id: code,
-            name: code.toUpperCase(), // Placeholder, logic in component
-            flag: group.flag || '🌍',
+        const destination = matchDestinationCountry(group.name);
+        const key = destination?.key || OTHER_DESTINATION_KEY;
+        if (!grouped[key]) {
+          grouped[key] = {
+            id: key,
+            name: key, // Placeholder, translated label resolved in component
+            flag: destination?.flag || '🌍',
             members: '0',
             groups: 0,
             trending: Math.floor(Math.random() * 10).toString(),
             subGroups: []
           };
         }
-        grouped[code].subGroups.push({
+        grouped[key].subGroups.push({
           id: group.id,
           name: group.name,
           country_code: group.country_code,
           flag: group.flag,
           member_count: group.member_count
         });
-        grouped[code].groups += 1;
-        grouped[code].members = (parseInt(grouped[code].members.replace(/\D/g, '') || '0') + group.member_count).toLocaleString();
+        grouped[key].groups += 1;
+        grouped[key].members = (parseInt(grouped[key].members.replace(/\D/g, '') || '0') + group.member_count).toLocaleString();
       });
 
       return {

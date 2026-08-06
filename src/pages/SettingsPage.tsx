@@ -21,7 +21,9 @@ import {
   Target,
   Star,
   Sun,
-  Moon
+  Moon,
+  Briefcase,
+  Heart
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from '../components/Avatar';
@@ -36,6 +38,57 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 
+const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
+
+const INTEREST_OPTIONS = [
+  'interestEmployment',
+  'interestStudy',
+  'interestTourism',
+  'interestInvestment',
+  'interestEntrepreneurship',
+  'interestImmigration',
+  'interestFamily',
+  'interestBusiness',
+  'interestTechnology',
+  'interestOther'
+];
+
+function arraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((v, i) => v === b[i]);
+}
+
+function MultiSelectGrid({ options, selected, onToggle, renderLabel }: {
+  options: string[];
+  selected: string[];
+  onToggle: (value: string) => void;
+  renderLabel: (value: string) => string;
+}) {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {options.map((value) => {
+        const isSelected = selected.includes(value);
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onToggle(value)}
+            className={cn(
+              "flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-sm font-medium transition-all",
+              isSelected
+                ? "bg-accent/10 border-accent text-accent"
+                : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
+            )}
+          >
+            <span className="truncate">{renderLabel(value)}</span>
+            {isSelected && <Check size={14} className="shrink-0" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -49,30 +102,56 @@ export function SettingsPage() {
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
+  const [originContinents, setOriginContinents] = useState<any[]>([]);
+  const [originCountries, setOriginCountries] = useState<any[]>([]);
+  const [loadingOriginLocations, setLoadingOriginLocations] = useState(false);
   const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
 
   const [editForm, setEditForm] = useState({
     full_name: '',
+    username: '',
     continent: '',
     country: '',
+    current_city: '',
     avatar_url: '',
-    language: 'en'
+    language: 'en',
+    gender: '',
+    birth_date: '',
+    bio: '',
+    origin_continent: '',
+    origin_country: '',
+    origin_city: '',
+    profession: '',
+    spoken_languages: [] as string[],
+    interests: [] as string[]
   });
 
   useEffect(() => {
     if (profile) {
       setEditForm({
         full_name: profile.full_name || '',
+        username: profile.username || '',
         continent: profile.continent || '',
         country: profile.country || '',
+        current_city: profile.current_city || '',
         avatar_url: profile.avatar_url || '',
-        language: profile.language || currentLanguage
+        language: profile.language || currentLanguage,
+        gender: profile.gender || '',
+        birth_date: profile.birth_date || '',
+        bio: profile.bio || '',
+        origin_continent: profile.origin_continent || '',
+        origin_country: profile.origin_country || '',
+        origin_city: profile.origin_city || '',
+        profession: profile.profession || '',
+        spoken_languages: profile.spoken_languages || [],
+        interests: profile.interests || []
       });
     }
   }, [profile, currentLanguage]);
 
   useEffect(() => {
     fetchContinents();
+    fetchOriginContinents();
     checkBusinessProfile();
   }, []);
 
@@ -142,15 +221,74 @@ export function SettingsPage() {
     }
   };
 
+  const fetchOriginContinents = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('continents')
+        .select('*')
+        .order('name');
+      if (error) throw error;
+      setOriginContinents(data || []);
+
+      if (profile?.origin_continent) {
+        const continent = data?.find(c => c.name === profile.origin_continent);
+        if (continent) {
+          fetchOriginCountries(continent.id);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching origin continents:', err);
+    }
+  };
+
+  const fetchOriginCountries = async (continentId: string) => {
+    try {
+      setLoadingOriginLocations(true);
+      const { data, error } = await supabase
+        .from('countries')
+        .select('*')
+        .eq('continent_id', continentId)
+        .order('name');
+      if (error) throw error;
+      setOriginCountries(data || []);
+    } catch (err) {
+      console.error('Error fetching origin countries:', err);
+    } finally {
+      setLoadingOriginLocations(false);
+    }
+  };
+
+  const handleOriginContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const continentName = e.target.value;
+    const continent = originContinents.find(c => c.name === continentName);
+    setEditForm({ ...editForm, origin_continent: continentName, origin_country: '' });
+    if (continent) {
+      fetchOriginCountries(continent.id);
+    } else {
+      setOriginCountries([]);
+    }
+  };
+
   // Auto-save logic
   useEffect(() => {
     const timer = setTimeout(() => {
       if (profile && (
-        editForm.full_name !== profile.full_name || 
-        editForm.continent !== profile.continent || 
+        editForm.full_name !== profile.full_name ||
+        editForm.username !== profile.username ||
+        editForm.continent !== profile.continent ||
         editForm.country !== profile.country ||
+        editForm.current_city !== (profile.current_city || '') ||
         editForm.avatar_url !== profile.avatar_url ||
-        editForm.language !== profile.language
+        editForm.language !== profile.language ||
+        editForm.gender !== (profile.gender || '') ||
+        editForm.birth_date !== (profile.birth_date || '') ||
+        editForm.bio !== (profile.bio || '') ||
+        editForm.origin_continent !== (profile.origin_continent || '') ||
+        editForm.origin_country !== (profile.origin_country || '') ||
+        editForm.origin_city !== (profile.origin_city || '') ||
+        editForm.profession !== (profile.profession || '') ||
+        !arraysEqual(editForm.spoken_languages, profile.spoken_languages || []) ||
+        !arraysEqual(editForm.interests, profile.interests || [])
       )) {
         handleSaveProfile();
       }
@@ -178,9 +316,13 @@ export function SettingsPage() {
       await refreshProfile();
       queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
       addToast(t('profileSavedSuccessfully'), 'success');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving profile:', err);
-      addToast(t('errorSavingProfile'), 'error');
+      if (err?.code === '23505' && err?.message?.includes('username')) {
+        addToast(t('usernameTaken'), 'error');
+      } else {
+        addToast(t('errorSavingProfile'), 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -200,6 +342,24 @@ export function SettingsPage() {
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const toggleLanguage = (lang: string) => {
+    setEditForm(prev => ({
+      ...prev,
+      spoken_languages: prev.spoken_languages.includes(lang)
+        ? prev.spoken_languages.filter(l => l !== lang)
+        : [...prev.spoken_languages, lang]
+    }));
+  };
+
+  const toggleInterest = (key: string) => {
+    setEditForm(prev => ({
+      ...prev,
+      interests: prev.interests.includes(key)
+        ? prev.interests.filter(i => i !== key)
+        : [...prev.interests, key]
+    }));
   };
 
   const menuItems = [
@@ -298,47 +458,219 @@ export function SettingsPage() {
                       </div>
                     </div>
 
-                    {/* Form Fields */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="md:col-span-2">
-                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('fullName')}</label>
-                        <input
-                          type="text"
-                          value={editForm.full_name}
-                          onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
-                          placeholder={t('fullName')}
-                        />
-                      </div>
+                    {/* Informações Pessoais */}
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground mb-4">{t('personalInfo')}</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="md:col-span-2">
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('fullName')} *</label>
+                          <input
+                            type="text"
+                            value={editForm.full_name}
+                            onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            placeholder={t('fullName')}
+                          />
+                        </div>
 
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
-                        <select
-                          value={editForm.continent}
-                          onChange={handleContinentChange}
-                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
-                        >
-                          <option value="">{t('selectContinent')}</option>
-                          {continents.map(c => (
-                            <option key={c.id} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
-                      </div>
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('username')}</label>
+                          <input
+                            type="text"
+                            value={editForm.username}
+                            onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            placeholder={t('username')}
+                          />
+                        </div>
 
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('country')}</label>
-                        <select
-                          value={editForm.country}
-                          disabled={!editForm.continent || loadingLocations}
-                          onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
-                          className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
-                        >
-                          <option value="">{t('selectCountry')}</option>
-                          {countries.map(c => (
-                            <option key={c.id} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('birthDate')}</label>
+                          <input
+                            type="date"
+                            value={editForm.birth_date}
+                            onChange={(e) => setEditForm({ ...editForm, birth_date: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('gender')} *</label>
+                          <div className="grid grid-cols-2 gap-4">
+                            {[
+                              { id: 'masculino', label: t('male') },
+                              { id: 'feminino', label: t('female') }
+                            ].map((option) => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() => setEditForm({ ...editForm, gender: option.id })}
+                                className={cn(
+                                  "flex items-center gap-3 p-4 rounded-md border transition-all",
+                                  editForm.gender === option.id
+                                    ? "bg-accent/10 border-accent text-accent"
+                                    : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
+                                )}
+                              >
+                                <span className="font-medium text-sm">{option.label}</span>
+                                {editForm.gender === option.id && <Check size={16} className="ml-auto" />}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('bio')}</label>
+                          <textarea
+                            rows={3}
+                            value={editForm.bio}
+                            onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all resize-none"
+                            placeholder={t('bio')}
+                          />
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Local de Origem */}
+                    <div className="pt-8 border-t border-border">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <MapPin size={16} className="text-muted-foreground" />
+                        {t('placeOfOrigin')}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
+                          <select
+                            value={editForm.origin_continent}
+                            onChange={handleOriginContinentChange}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
+                          >
+                            <option value="">{t('selectContinent')}</option>
+                            {originContinents.map(c => (
+                              <option key={c.id} value={c.name}>{c.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('originCountry')} *</label>
+                          <select
+                            value={editForm.origin_country}
+                            disabled={!editForm.origin_continent || loadingOriginLocations}
+                            onChange={(e) => setEditForm({ ...editForm, origin_country: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
+                          >
+                            <option value="">{t('selectCountry')}</option>
+                            {originCountries.map(c => (
+                              <option key={c.id} value={c.name}>{c.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('originCity')}</label>
+                          <input
+                            type="text"
+                            value={editForm.origin_city}
+                            onChange={(e) => setEditForm({ ...editForm, origin_city: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            placeholder={t('originCity')}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Localização Atual */}
+                    <div className="pt-8 border-t border-border">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <Globe size={16} className="text-muted-foreground" />
+                        {t('currentLocationLabel')}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
+                          <select
+                            value={editForm.continent}
+                            onChange={handleContinentChange}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
+                          >
+                            <option value="">{t('selectContinent')}</option>
+                            {continents.map(c => (
+                              <option key={c.id} value={c.name}>{c.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('country')} *</label>
+                          <select
+                            value={editForm.country}
+                            disabled={!editForm.continent || loadingLocations}
+                            onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
+                          >
+                            <option value="">{t('selectCountry')}</option>
+                            {countries.map(c => (
+                              <option key={c.id} value={c.name}>{c.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('currentCity')} *</label>
+                          <input
+                            type="text"
+                            value={editForm.current_city}
+                            onChange={(e) => setEditForm({ ...editForm, current_city: e.target.value })}
+                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            placeholder={t('currentCity')}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Idiomas */}
+                    <div className="pt-8 border-t border-border">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <Languages size={16} className="text-muted-foreground" />
+                        {t('spokenLanguages')}
+                      </h3>
+                      <MultiSelectGrid
+                        options={LANGUAGE_OPTIONS}
+                        selected={editForm.spoken_languages}
+                        onToggle={toggleLanguage}
+                        renderLabel={(v) => v}
+                      />
+                    </div>
+
+                    {/* Profissão */}
+                    <div className="pt-8 border-t border-border">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <Briefcase size={16} className="text-muted-foreground" />
+                        {t('profession')}
+                      </h3>
+                      <input
+                        type="text"
+                        value={editForm.profession}
+                        onChange={(e) => setEditForm({ ...editForm, profession: e.target.value })}
+                        className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                        placeholder={t('profession')}
+                      />
+                    </div>
+
+                    {/* Área de Interesse */}
+                    <div className="pt-8 border-t border-border">
+                      <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                        <Heart size={16} className="text-muted-foreground" />
+                        {t('areaOfInterest')}
+                      </h3>
+                      <MultiSelectGrid
+                        options={INTEREST_OPTIONS}
+                        selected={editForm.interests}
+                        onToggle={toggleInterest}
+                        renderLabel={(v) => t(v)}
+                      />
                     </div>
 
                     <div className="pt-6 flex justify-end">

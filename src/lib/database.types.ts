@@ -1400,6 +1400,29 @@ export type Database = {
           },
         ]
       }
+      journey_document_reminders: {
+        Row: {
+          last_reminded_at: string
+          user_id: string
+        }
+        Insert: {
+          last_reminded_at?: string
+          user_id: string
+        }
+        Update: {
+          last_reminded_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journey_document_reminders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       journey_documents: {
         Row: {
           ai_feedback: Json | null
@@ -2121,8 +2144,12 @@ export type Database = {
           content: string | null
           created_at: string
           dedupe_key: string
+          email_params: Json | null
+          email_sent_at: string | null
+          email_status: string
           id: string
           is_read: boolean
+          link_path: string | null
           scheduled_for: string | null
           status: string
           title: string | null
@@ -2135,8 +2162,12 @@ export type Database = {
           content?: string | null
           created_at?: string
           dedupe_key: string
+          email_params?: Json | null
+          email_sent_at?: string | null
+          email_status?: string
           id?: string
           is_read?: boolean
+          link_path?: string | null
           scheduled_for?: string | null
           status?: string
           title?: string | null
@@ -2149,8 +2180,12 @@ export type Database = {
           content?: string | null
           created_at?: string
           dedupe_key?: string
+          email_params?: Json | null
+          email_sent_at?: string | null
+          email_status?: string
           id?: string
           is_read?: boolean
+          link_path?: string | null
           scheduled_for?: string | null
           status?: string
           title?: string | null
@@ -2421,48 +2456,78 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
+          birth_date: string | null
           continent: string | null
           country: string | null
           created_at: string | null
+          current_city: string | null
           email: string | null
           full_name: string | null
+          gender: string | null
           id: string
+          interests: string[]
           is_banned: boolean | null
           language: string | null
+          origin_city: string | null
+          origin_continent: string | null
+          origin_country: string | null
           preferred_language: string | null
+          profession: string | null
           role: string | null
+          spoken_languages: string[]
           status: string
           theme: string
           username: string | null
         }
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
+          birth_date?: string | null
           continent?: string | null
           country?: string | null
           created_at?: string | null
+          current_city?: string | null
           email?: string | null
           full_name?: string | null
+          gender?: string | null
           id?: string
+          interests?: string[]
           is_banned?: boolean | null
           language?: string | null
+          origin_city?: string | null
+          origin_continent?: string | null
+          origin_country?: string | null
           preferred_language?: string | null
+          profession?: string | null
           role?: string | null
+          spoken_languages?: string[]
           status?: string
           theme?: string
           username?: string | null
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
+          birth_date?: string | null
           continent?: string | null
           country?: string | null
           created_at?: string | null
+          current_city?: string | null
           email?: string | null
           full_name?: string | null
+          gender?: string | null
           id?: string
+          interests?: string[]
           is_banned?: boolean | null
           language?: string | null
+          origin_city?: string | null
+          origin_continent?: string | null
+          origin_country?: string | null
           preferred_language?: string | null
+          profession?: string | null
           role?: string | null
+          spoken_languages?: string[]
           status?: string
           theme?: string
           username?: string | null
@@ -3240,6 +3305,7 @@ export type Database = {
         Returns: Json
       }
       create_booking_reminders: { Args: never; Returns: undefined }
+      create_journey_document_reminders: { Args: never; Returns: undefined }
       create_pending_credit_purchase: {
         Args: { p_package_id: string; p_stripe_session_id: string }
         Returns: Json
@@ -3248,6 +3314,11 @@ export type Database = {
       deduct_ai_credits: { Args: { p_feature: string }; Returns: Json }
       delete_expired_topics: { Args: never; Returns: undefined }
       delete_expired_turism_post: { Args: never; Returns: number }
+      dispatch_notification_email: {
+        Args: { p_notification_id: string }
+        Returns: undefined
+      }
+      dispatch_pending_notification_emails: { Args: never; Returns: undefined }
       expire_credit_purchase: {
         Args: { p_stripe_session_id: string }
         Returns: Json
@@ -3315,6 +3386,14 @@ export type Database = {
       refund_ai_credits: {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
+      }
+      render_notification_email: {
+        Args: { p_kind: string; p_lang: string; p_params: Json }
+        Returns: {
+          body: string
+          cta_text: string
+          subject: string
+        }[]
       }
       request_client_meta: { Args: never; Returns: Json }
       save_post_slides: {

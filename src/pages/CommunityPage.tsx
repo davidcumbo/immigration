@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
+import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from '../lib/communityGeo';
 
 export function CommunityPage() {
   const { t } = useLanguage();
@@ -32,29 +33,42 @@ export function CommunityPage() {
     checkAdmin();
   }, []);
 
-  const getCountryName = (code: string) => {
-    const names: { [key: string]: string } = {
-      ao: t('angola'),
-      mz: t('mozambique'),
-      cv: t('capeVerde'),
-      // ... same mapping as before
-    };
-    return names[code] || code.toUpperCase();
+  const getSubGroupLabel = (countryId: string, group: { name: string; country_code: string; flag: string }) => {
+    if (countryId === OTHER_DESTINATION_KEY) return group.name;
+    return `${group.flag} ${getNationalityLabel(group.country_code)}`;
   };
 
   const countriesWithNames = useMemo(() => {
     if (!data?.countries) return [];
     return data.countries.map(c => ({
       ...c,
-      name: getCountryName(c.id)
+      name: c.id === OTHER_DESTINATION_KEY ? t('otherCommunities') : getDestinationLabel(c.id)
     }));
   }, [data, t]);
 
+  const countryHasSubgroupMatch = (country: { id: string; name: string; subGroups: any[] }) => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query || country.name.toLowerCase().includes(query)) return false;
+    return country.subGroups.some((g: any) => {
+      const label = getSubGroupLabel(country.id, g);
+      return label.toLowerCase().includes(query) || g.name.toLowerCase().includes(query);
+    });
+  };
+
   const filteredCountries = useMemo(() => {
-    return countriesWithNames.filter(c => 
-      c.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return countriesWithNames;
+    return countriesWithNames.filter(c => {
+      if (c.name.toLowerCase().includes(query)) return true;
+      return c.subGroups.some((g: any) => {
+        const label = getSubGroupLabel(c.id, g);
+        return label.toLowerCase().includes(query) || g.name.toLowerCase().includes(query);
+      });
+    });
   }, [countriesWithNames, searchQuery]);
+
+  const isCountryExpanded = (country: { id: string; name: string; subGroups: any[] }) =>
+    expandedCountry === country.id || (expandedCountry === null && countryHasSubgroupMatch(country));
 
   return (
     <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
@@ -86,7 +100,7 @@ export function CommunityPage() {
           [
             { label: t('activeGroups'), value: data?.countries.reduce((acc, c) => acc + c.groups, 0).toString(), color: 'text-accent' },
             { label: t('totalMembers'), value: data?.totalUsers.toLocaleString(), color: 'text-accent' },
-            { label: t('nationalities'), value: data?.countries.length.toString(), color: 'text-accent' },
+            { label: t('countries'), value: data?.countries.length.toString(), color: 'text-accent' },
             { label: t('dailyInteractions'), value: '1.2k+', color: 'text-accent' }
           ].map((stat, index) => (
             <motion.div
@@ -145,33 +159,36 @@ export function CommunityPage() {
                   <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent rounded-sm text-xs font-semibold border border-accent/20">
                     <TrendingUp size={12} /> {country.trending} {t('trending')}
                   </div>
-                  {expandedCountry === country.id ? <X size={20} className="text-muted-foreground" /> : <ChevronDown size={24} className="text-muted-foreground" />}
+                  {isCountryExpanded(country) ? <X size={20} className="text-muted-foreground" /> : <ChevronDown size={24} className="text-muted-foreground" />}
                 </div>
               </button>
 
               <AnimatePresence>
-                {expandedCountry === country.id && (
-                  <motion.div 
+                {isCountryExpanded(country) && (
+                  <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     className="border-t border-border bg-surface"
                   >
                     <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {country.subGroups.map((group) => (
-                        <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
-                          <h4 className="font-semibold text-sm mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{group.name}</h4>
-                          <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-8">
-                            <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
+                      {country.subGroups.map((group: any) => {
+                        const subGroupLabel = getSubGroupLabel(country.id, group);
+                        return (
+                          <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
+                            <h4 className="font-semibold text-sm mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
+                            <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-8">
+                              <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
+                            </div>
+                            <button
+                              onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: subGroupLabel } })}
+                              className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
+                            >
+                              <UserPlus size={16} /> {t('enterGroup')}
+                            </button>
                           </div>
-                          <button 
-                            onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                            className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
-                          >
-                            <UserPlus size={16} /> {t('enterGroup')}
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </motion.div>
                 )}
