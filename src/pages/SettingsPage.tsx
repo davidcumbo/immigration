@@ -302,9 +302,16 @@ export function SettingsPage() {
       setSaving(true);
       if (!user) return;
 
+      const payload = {
+        ...editForm,
+        // "date" and unique-constrained columns reject '' — unset means null, not empty string.
+        birth_date: editForm.birth_date || null,
+        username: editForm.username || null
+      };
+
       const { error } = await supabase
         .from('profiles')
-        .update(editForm)
+        .update(payload)
         .eq('id', user.id);
 
       if (error) throw error;
