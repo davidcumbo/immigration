@@ -960,10 +960,15 @@ export default {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
     // Vite content-hashes everything under /assets/, so those files never change in
     // place — let browsers keep them for a year instead of revalidating each load.
-    // Everything else (index.html, manifest) keeps must-revalidate so deploys —
-    // including security fixes — reach users on the next navigation.
+    // Everything else (index.html, manifest) gets no-cache so deploys —
+    // including security fixes and bug fixes — reach users on the next navigation.
     if (assetRes.ok && pathname.startsWith("/assets/")) {
       res.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (assetRes.ok) {
+      // HTML, manifest, etc: validate before serving any cached copy
+      res.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      res.headers.set("Expires", new Date(0).toUTCString()); // Force immediate expiry
+      res.headers.set("Pragma", "no-cache");
     }
     return res;
   },
