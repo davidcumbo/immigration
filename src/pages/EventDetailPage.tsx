@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -64,6 +65,28 @@ export function EventDetailPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const ticketFileName = () => (event?.title || 'evento').normalize('NFD').replace(/\p{Mn}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
+
+  const handleDownloadImage = () => {
+    if (!qrDataUrl) return;
+    const a = document.createElement('a');
+    a.href = qrDataUrl;
+    a.download = `bilhete-${ticketFileName()}.png`;
+    a.click();
+  };
+
+  const handleDownloadPdf = () => {
+    if (!qrDataUrl || !event) return;
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text(event.title, 15, 20);
+    doc.setFontSize(11);
+    doc.text(`${event.city}${event.countries?.name ? `, ${event.countries.name}` : ''}`, 15, 30);
+    doc.text(`${new Date(event.event_date).toLocaleDateString()} · ${event.start_time?.slice(0, 5) || ''}`, 15, 38);
+    doc.addImage(qrDataUrl, 'PNG', 15, 48, 80, 80);
+    doc.save(`bilhete-${ticketFileName()}.pdf`);
   };
 
   const handleCancel = async () => {
@@ -140,6 +163,20 @@ export function EventDetailPage() {
                 <div>
                   <img src={qrDataUrl} alt="QR Code" className="mx-auto rounded-sm border border-border" />
                   <p className="text-xs text-muted-foreground mt-3">{t('oneTimeUseQr')}</p>
+                  <div className="flex items-center justify-center gap-3 mt-4">
+                    <button
+                      onClick={handleDownloadImage}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/30 transition-all"
+                    >
+                      <Download size={14} /> {t('downloadImage')}
+                    </button>
+                    <button
+                      onClick={handleDownloadPdf}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/30 transition-all"
+                    >
+                      <FileDown size={14} /> {t('downloadPdf')}
+                    </button>
+                  </div>
                 </div>
               )}
               <button

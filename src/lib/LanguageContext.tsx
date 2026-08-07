@@ -1994,6 +1994,7 @@ const translations = {
   catOthers: { en: "Others", pt: "Outros", fr: "Autres", es: "Otros" },
   countryListPlaceholder: { en: "e.g. Portugal, Angola, Brazil...", pt: "Ex: Portugal, Angola, Brasil...", fr: "ex : Portugal, Angola, Brésil...", es: "ej: Portugal, Angola, Brasil..." },
   downloadPdf: { en: "Download PDF", pt: "Baixar PDF", fr: "Télécharger le PDF", es: "Descargar PDF" },
+  downloadImage: { en: "Download Image", pt: "Baixar Imagem", fr: "Télécharger l'image", es: "Descargar Imagen" },
   editReupload: { en: "Edit / Re-upload", pt: "Editar / Re-upload", fr: "Modifier / re-téléverser", es: "Editar / Volver a subir" },
   reanalyse: { en: "Re-analyse", pt: "Re-analisar", fr: "Ré-analyser", es: "Volver a analizar" },
   docTypePlaceholder: { en: "e.g. Passport, Visa...", pt: "Ex: Passaporte, Visto...", fr: "ex : passeport, visa...", es: "ej: Pasaporte, Visado..." },

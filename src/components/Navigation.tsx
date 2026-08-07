@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -367,6 +367,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [userBookings, setUserBookings] = useState<any[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
+  const [eventRegistrations, setEventRegistrations] = useState<any[]>([]);
   const [showReservationsModal, setShowReservationsModal] = useState(false);
   const [pinnedTopics, setPinnedTopics] = useState<any[]>([]);
   const [pinnedSearch, setPinnedSearch] = useState('');
@@ -418,6 +419,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         }
       });
       fetchUserBookings(session.user.id);
+      fetchEventRegistrations(session.user.id);
       fetchPinnedTopics();
       sub = subscribeToBookings(session.user.id);
     } else {
@@ -522,6 +524,22 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       console.error('Error fetching user bookings:', err);
     } finally {
       setLoadingBookings(false);
+    }
+  };
+
+  const fetchEventRegistrations = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('event_participants')
+        .select('id, status, event_id, events(id, title, city, event_date, start_time, category)')
+        .eq('user_id', userId)
+        .neq('status', 'cancelou')
+        .order('registered_at', { ascending: false });
+
+      if (error) throw error;
+      setEventRegistrations(data || []);
+    } catch (err) {
+      console.error('Error fetching event registrations:', err);
     }
   };
 
@@ -1348,7 +1366,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <Loader2 className="animate-spin text-accent mb-4" size={28} />
                     <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('loadingBookings')}</p>
                   </div>
-                ) : userBookings.length === 0 ? (
+                ) : userBookings.length === 0 && eventRegistrations.length === 0 ? (
                   <div className="text-center py-16">
                     <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
                       <Calendar size={28} className="text-accent" />
@@ -1357,7 +1375,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
                       {t('noBookingsExploreSpecialists')}
                     </p>
-                    <Link 
+                    <Link
                       to="/specialists"
                       onClick={() => setShowReservationsModal(false)}
                       className="inline-block mt-8 px-6 py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
@@ -1366,6 +1384,46 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     </Link>
                   </div>
                 ) : (
+                  <div className="space-y-8">
+                    {eventRegistrations.length > 0 && (
+                      <div>
+                        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
+                          <QrCode size={16} className="text-accent" /> {t('events')}
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {eventRegistrations.map((reg) => (
+                            <Link
+                              key={reg.id}
+                              to={`/eventos/${reg.event_id}`}
+                              onClick={() => setShowReservationsModal(false)}
+                              className="p-5 bg-surface border border-border rounded-sm space-y-3 hover:border-accent/30 transition-all group block"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">{reg.events?.title}</h4>
+                                <span className="text-xs px-2.5 py-1 rounded-sm font-semibold border shrink-0 bg-accent/10 text-accent border-accent/20">
+                                  {reg.status === 'presente' ? t('statusPresente') : reg.status === 'nao_compareceu' ? t('statusNaoCompareceu') : t('statusInscrito')}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-4 text-sm font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
+                                <div className="flex items-center gap-2">
+                                  <Calendar size={13} className="text-accent" />
+                                  <span>{reg.events?.event_date ? new Date(reg.events.event_date).toLocaleDateString() : ''}</span>
+                                </div>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <MapPin size={13} className="text-accent shrink-0" />
+                                  <span className="truncate">{reg.events?.city}</span>
+                                </div>
+                              </div>
+                              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
+                                <QrCode size={14} /> {t('yourQrCode')}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {userBookings.length > 0 && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {userBookings.map((booking) => (
                       <div 
@@ -1454,6 +1512,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         </div>
                       </div>
                     ))}
+                  </div>
+                    )}
                   </div>
                 )}
               </div>

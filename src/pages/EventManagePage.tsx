@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ScanLine, CheckCircle2, XCircle, Loader2, ShieldAlert, Users } from 'lucide-react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, ScanLine, CheckCircle2, Loader2, ShieldAlert, Users } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -19,6 +19,7 @@ export function EventManagePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [showScanner, setShowScanner] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'inscrito' | 'presente' | 'cancelou' | 'nao_compareceu'>('all');
 
   const fetchData = async () => {
     if (!id) return;
@@ -26,11 +27,14 @@ export function EventManagePage() {
     const { data: eventData } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
     setEvent(eventData);
 
-    const { data: participantsData } = await supabase
+    // event_participants has two FKs to profiles (user_id, checkin_by) — the
+    // embed must name which one, or PostgREST rejects it as ambiguous.
+    const { data: participantsData, error: participantsError } = await supabase
       .from('event_participants')
-      .select('*, profiles(full_name, email)')
+      .select('*, profiles!event_participants_user_id_fkey(full_name, email)')
       .eq('event_id', id)
       .order('registered_at', { ascending: true });
+    if (participantsError) console.error('Error fetching participants:', participantsError);
     setParticipants(participantsData || []);
     setIsLoading(false);
   };
@@ -48,25 +52,11 @@ export function EventManagePage() {
       setProcessingId(registrationId);
       const { error } = await supabase.rpc('checkin_participant', { p_registration_id: registrationId, p_code: code || null });
       if (error) throw error;
-      addToast(t('statusPresente'), 'success');
+      const participantName = participants.find((p) => p.id === registrationId)?.profiles?.full_name;
+      addToast(participantName ? `${participantName} — ${t('statusPresente')}` : t('statusPresente'), 'success');
       await fetchData();
     } catch (err: any) {
       console.error('Error checking in participant:', err);
-      addToast(err?.message || t('errorSavingProfile'), 'error');
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  const handleNoShow = async (registrationId: string) => {
-    try {
-      setProcessingId(registrationId);
-      const { error } = await supabase.rpc('mark_no_show', { p_registration_id: registrationId });
-      if (error) throw error;
-      addToast(t('markNoShow'), 'success');
-      await fetchData();
-    } catch (err: any) {
-      console.error('Error marking no-show:', err);
       addToast(err?.message || t('errorSavingProfile'), 'error');
     } finally {
       setProcessingId(null);
@@ -101,9 +91,12 @@ export function EventManagePage() {
     );
   }
 
+  const registeredCount = participants.filter((p) => p.status === 'inscrito').length;
   const presentCount = participants.filter((p) => p.status === 'presente').length;
   const cancelledCount = participants.filter((p) => p.status === 'cancelou').length;
   const noShowCount = participants.filter((p) => p.status === 'nao_compareceu').length;
+
+  const filteredParticipants = statusFilter === 'all' ? participants : participants.filter((p) => p.status === statusFilter);
 
   const statusLabel = (status: string) => {
     if (status === 'inscrito') return t('statusInscrito');
@@ -118,7 +111,11 @@ export function EventManagePage() {
         <ArrowLeft size={16} /> {event.title}
       </button>
 
-      <div className="grid grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="bg-surface border border-border rounded-sm p-6 text-center">
+          <div className="text-2xl font-semibold text-foreground">{registeredCount}</div>
+          <div className="text-xs text-muted-foreground font-semibold mt-1">{t('statusInscrito')}</div>
+        </div>
         <div className="bg-surface border border-border rounded-sm p-6 text-center">
           <div className="text-2xl font-semibold text-accent">{presentCount}</div>
           <div className="text-xs text-muted-foreground font-semibold mt-1">{t('statusPresente')}</div>
@@ -141,37 +138,53 @@ export function EventManagePage() {
       </button>
 
       <div className="bg-surface border border-border rounded-sm overflow-hidden">
-        <div className="p-6 border-b border-border flex items-center gap-2">
-          <Users size={16} className="text-accent" />
-          <h3 className="text-sm font-semibold text-foreground">{t('participantsList')}</h3>
+        <div className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Users size={16} className="text-accent" />
+            <h3 className="text-sm font-semibold text-foreground">{t('participantsList')}</h3>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {([
+              { id: 'all', label: t('all') || 'Todos' },
+              { id: 'inscrito', label: t('statusInscrito') },
+              { id: 'presente', label: t('statusPresente') },
+              { id: 'cancelou', label: t('statusCancelou') },
+              { id: 'nao_compareceu', label: t('statusNaoCompareceu') },
+            ] as const).map((filter) => (
+              <button
+                key={filter.id}
+                onClick={() => setStatusFilter(filter.id)}
+                className={`px-3 py-1.5 rounded-sm text-xs font-semibold transition-all border ${
+                  statusFilter === filter.id
+                    ? 'bg-accent/10 border-accent text-accent'
+                    : 'bg-surface-2 border-border text-muted-foreground hover:border-accent/40'
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="divide-y divide-border">
-          {participants.length === 0 ? (
+          {filteredParticipants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground text-center">{t('noResultsForFilter')}</p>
           ) : (
-            participants.map((p) => (
+            filteredParticipants.map((p) => (
               <div key={p.id} className="p-4 flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-semibold text-foreground">{p.profiles?.full_name || p.profiles?.email}</p>
+                  <Link to={`/profile/${p.user_id}`} className="text-sm font-semibold text-foreground hover:text-accent transition-colors">
+                    {p.profiles?.full_name || p.profiles?.email}
+                  </Link>
                   <p className="text-xs text-muted-foreground mt-0.5">{statusLabel(p.status)}</p>
                 </div>
                 {p.status === 'inscrito' && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleCheckin(p.id)}
-                      disabled={processingId === p.id}
-                      className="px-3 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5"
-                    >
-                      <CheckCircle2 size={14} /> {t('checkIn')}
-                    </button>
-                    <button
-                      onClick={() => handleNoShow(p.id)}
-                      disabled={processingId === p.id}
-                      className="px-3 py-2 bg-surface-2 hover:bg-danger/10 text-muted-foreground hover:text-danger border border-border rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5"
-                    >
-                      <XCircle size={14} /> {t('markNoShow')}
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => handleCheckin(p.id)}
+                    disabled={processingId === p.id}
+                    className="px-3 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0"
+                  >
+                    <CheckCircle2 size={14} /> {t('checkIn')}
+                  </button>
                 )}
               </div>
             ))
