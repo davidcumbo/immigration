@@ -143,7 +143,7 @@ export function ProfilePage() {
       if (!effectiveId) return null;
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('*, leadership_country:countries!leadership_country_id(name)')
         .eq('id', effectiveId)
         .single();
       if (error) throw error;
@@ -748,6 +748,16 @@ export function ProfilePage() {
                         <span className="text-muted-foreground text-sm font-medium">
                           u/{profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
                         </span>
+                        {profile.platform_role === 'leader' && (
+                          <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
+                            👑 {t('officialNationalLeaderBadge')} — {profile.leadership_country?.name}
+                          </span>
+                        )}
+                        {profile.platform_role === 'coordinator' && (
+                          <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
+                            📍 {t('officialCoordinatorBadge')} — {profile.leadership_city}, {profile.leadership_country?.name}
+                          </span>
+                        )}
                       </div>
                     </div>
 

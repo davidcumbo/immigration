@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
@@ -9,6 +9,7 @@ import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
 import { AdminServiceApprovals } from '../components/AdminServiceApprovals';
 import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
 import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
+import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -280,7 +281,7 @@ export function AdminPage() {
   const { t, translateValue } = useLanguage();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -1352,6 +1353,7 @@ export function AdminPage() {
             { id: 'postapprovals', label: t('tabApprovals') || 'Aprovações', icon: CheckCircle2 },
             { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
             { id: 'businesses', label: t('tabBusinesses') || t('catBusiness'), icon: Building2 },
+            { id: 'leadership', label: t('tabLeadership'), icon: Crown },
             { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
             { id: 'deactivated', label: t('tabDeactivated') || 'Desativados', icon: Ban },
             { id: 'publicity', label: t('tabPublicity') || 'Histórias', icon: FileText },
@@ -1410,6 +1412,7 @@ export function AdminPage() {
               {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
               {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
               {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
+              {activeTab === 'leadership' && t('tabLeadership')}
               {activeTab === 'activations' && (t('tabActivations') || 'Ativações')}
               {activeTab === 'deactivated' && (t('tabDeactivated') || 'Desativados')}
               {activeTab === 'publicity' && (t('tabPublicity') || 'Histórias')}
@@ -1427,6 +1430,7 @@ export function AdminPage() {
               {activeTab === 'geral' && t('adminGeralDesc')}
               {activeTab === 'users' && t('adminUsersDesc')}
               {activeTab === 'businesses' && t('adminBusinessesDesc')}
+              {activeTab === 'leadership' && t('adminLeadershipDesc')}
               {activeTab === 'activations' && t('adminActivationsDesc')}
               {activeTab === 'deactivated' && t('adminDeactivatedDesc')}
               {activeTab === 'publicity' && t('adminPublicityDesc')}
@@ -1851,6 +1855,8 @@ export function AdminPage() {
               </div>
             </div>
           )}
+
+          {activeTab === 'leadership' && <AdminLeadershipTab />}
 
           {activeTab === 'activations' && (
             <div className="bg-background border border-border rounded-sm overflow-hidden">

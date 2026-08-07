@@ -3,7 +3,7 @@ import {
   ArrowLeft, Mail, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
   Sparkles, Coins, FileText, AlertTriangle, MessageSquare, CheckCircle2, XCircle,
   AlertCircle, Plus, ShieldCheck, User as UserIcon, Camera, Crosshair, Plane,
-  ExternalLink, Loader2, Clock
+  ExternalLink, Loader2, Clock, Crown
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { supabase } from '../lib/supabase';
@@ -59,7 +59,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           { data: locationRows },
           { data: journeyRow },
         ] = await Promise.all([
-          supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+          supabase.from('profiles').select('*, leadership_country:countries!leadership_country_id(name)').eq('id', userId).maybeSingle(),
           supabase
             .from('group_members')
             .select('id, role, joined_at, group:community_groups(id, name, flag, country_code, category, member_count, members_count)')
@@ -543,6 +543,30 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Platform role (Leadership module) */}
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
+            <div className="p-6 border-b border-border flex items-center gap-3">
+              <Crown size={16} className="text-accent" />
+              <h3 className="text-sm font-semibold text-foreground">{t('platformRoleSectionTitle')}</h3>
+            </div>
+            <div className="p-6">
+              {profile.platform_role === 'leader' ? (
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">{t('platformRoleLeader')}</p>
+                  <p className="text-xs text-muted-foreground">{t('country')}: {profile.leadership_country?.name || '—'}</p>
+                </div>
+              ) : profile.platform_role === 'coordinator' ? (
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">{t('platformRoleCoordinator')}</p>
+                  <p className="text-xs text-muted-foreground">{t('country')}: {profile.leadership_country?.name || '—'}</p>
+                  <p className="text-xs text-muted-foreground">{t('city')}: {profile.leadership_city || '—'}</p>
+                </div>
+              ) : (
+                <p className="text-sm font-semibold text-foreground">{t('platformRoleUser')}</p>
+              )}
+            </div>
           </div>
 
           {/* Immigration journey profile */}

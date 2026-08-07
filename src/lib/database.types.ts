@@ -2455,6 +2455,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          appointed_at: string | null
+          appointed_by: string | null
           avatar_url: string | null
           bio: string | null
           birth_date: string | null
@@ -2469,9 +2471,12 @@ export type Database = {
           interests: string[]
           is_banned: boolean | null
           language: string | null
+          leadership_city: string | null
+          leadership_country_id: string | null
           origin_city: string | null
           origin_continent: string | null
           origin_country: string | null
+          platform_role: string
           preferred_language: string | null
           profession: string | null
           role: string | null
@@ -2481,6 +2486,8 @@ export type Database = {
           username: string | null
         }
         Insert: {
+          appointed_at?: string | null
+          appointed_by?: string | null
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
@@ -2495,9 +2502,12 @@ export type Database = {
           interests?: string[]
           is_banned?: boolean | null
           language?: string | null
+          leadership_city?: string | null
+          leadership_country_id?: string | null
           origin_city?: string | null
           origin_continent?: string | null
           origin_country?: string | null
+          platform_role?: string
           preferred_language?: string | null
           profession?: string | null
           role?: string | null
@@ -2507,6 +2517,8 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          appointed_at?: string | null
+          appointed_by?: string | null
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
@@ -2521,9 +2533,12 @@ export type Database = {
           interests?: string[]
           is_banned?: boolean | null
           language?: string | null
+          leadership_city?: string | null
+          leadership_country_id?: string | null
           origin_city?: string | null
           origin_continent?: string | null
           origin_country?: string | null
+          platform_role?: string
           preferred_language?: string | null
           profession?: string | null
           role?: string | null
@@ -2532,7 +2547,22 @@ export type Database = {
           theme?: string
           username?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_appointed_by_fkey"
+            columns: ["appointed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_leadership_country_id_fkey"
+            columns: ["leadership_country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       publicity_screens: {
         Row: {
@@ -3253,6 +3283,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_coordinator: {
+        Args: { p_city: string; p_country_id: string; p_user_id: string }
+        Returns: Json
+      }
       admin_business_review_stats: {
         Args: { p_bad_rating?: number; p_max_avg?: number }
         Returns: {
@@ -3293,6 +3327,10 @@ export type Database = {
           p_reason?: string
           p_user_id: string
         }
+        Returns: Json
+      }
+      appoint_national_leader: {
+        Args: { p_country_id: string; p_user_id: string }
         Returns: Json
       }
       claim_free_coins: { Args: never; Returns: Json }
@@ -3387,6 +3425,8 @@ export type Database = {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
       }
+      remove_coordinator: { Args: { p_user_id: string }; Returns: Json }
+      remove_national_leader: { Args: { p_country_id: string }; Returns: Json }
       render_notification_email: {
         Args: { p_kind: string; p_lang: string; p_params: Json }
         Returns: {
@@ -3395,6 +3435,10 @@ export type Database = {
           subject: string
         }[]
       }
+      replace_national_leader: {
+        Args: { p_country_id: string; p_new_user_id: string }
+        Returns: Json
+      }
       request_client_meta: { Args: never; Returns: Json }
       save_post_slides: {
         Args: { p_post_id: string; p_slides: Json }
@@ -3402,6 +3446,10 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      update_coordinator_city: {
+        Args: { p_new_city: string; p_user_id: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
