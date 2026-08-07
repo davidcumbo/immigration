@@ -235,6 +235,18 @@ export function PinCameraView() {
         </>
       )}
 
+      {active && !hasHeading && (
+        // Be explicit about WHY notes aren't floating in the scene. Without a
+        // magnetometer/gyroscope there is no way to know where the camera is
+        // pointing, so world-anchoring is impossible — not broken. Saying so
+        // stops the docked strip below from reading as a failed AR overlay.
+        <div className="absolute top-16 left-4 right-4 flex justify-center pointer-events-none">
+          <p className="immih-glass px-3 py-2 rounded-sm text-xs font-bold text-white/80 text-center max-w-sm">
+            {t('pinsNoSensorsNotice')}
+          </p>
+        </div>
+      )}
+
       {active && !hasHeading && pins.length > 0 && (
         // No compass to float bubbles at a bearing, but the notes are still
         // right here — a docked strip keeps them reachable instead of hidden.
