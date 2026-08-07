@@ -79,6 +79,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // We only call this once to avoid locking issues
     let isMounted = true;
 
+    // `loading` gates the whole app behind a skeleton, so every path out of the
+    // bootstrap must clear it. supabase-js puts no timeout on its fetches: during
+    // a Supabase outage getSession/fetchProfile can stay pending forever, which
+    // left the site showing an infinite skeleton instead of degrading. The timer
+    // is the only guard against that case — a hang never rejects, so .catch()
+    // alone is not enough. Rendering with a null profile is already supported.
+    const failsafe = setTimeout(() => {
+      if (isMounted) setLoading(false);
+    }, 8000);
+
+    const finishLoading = () => {
+      if (!isMounted) return;
+      clearTimeout(failsafe);
+      setLoading(false);
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (isMounted) {
         lastUserIdRef.current = session?.user?.id || null;
@@ -90,13 +106,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             .then((profileData) => {
               if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
             })
-            .finally(() => {
-              if (isMounted) setLoading(false);
-            });
+            .finally(finishLoading);
         } else {
-          setLoading(false);
+          finishLoading();
         }
       }
+    }).catch((err) => {
+      console.error('Auth bootstrap failed:', err);
+      finishLoading();
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -119,12 +136,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setProfile(null);
         }
-        setLoading(false);
+        finishLoading();
       }
     });
 
     return () => {
       isMounted = false;
+      clearTimeout(failsafe);
       subscription.unsubscribe();
     };
   }, []);
