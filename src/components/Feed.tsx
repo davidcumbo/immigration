@@ -16,6 +16,7 @@ import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { FEED_QUERY_KEY, FEED_FRESHNESS } from '../lib/feedQuery';
 import { Editor } from '@tiptap/react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -199,11 +200,8 @@ export function Feed() {
     isLoading,
     isRefetching,
   } = useInfiniteQuery({
-    // Bump this suffix whenever the shape of a feed item changes. The feed is
-    // persisted to localStorage and served without refetching on mount, so a
-    // shape change must not reuse entries written by the previous shape.
-    queryKey: ['feed', 'v2-flat-posts'],
-    queryFn: async ({ pageParam = 0 }) => {
+    queryKey: FEED_QUERY_KEY,
+    queryFn: async ({ pageParam = 0 }: { pageParam?: number }) => {
       // Fetch posts
       const PAGE_SIZE_POSTS = 20;
       const { data: postsData, error: postsError } = await supabase
@@ -333,6 +331,8 @@ export function Feed() {
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextPage,
+    // Without these the persisted snapshot is never revalidated — see feedQuery.ts.
+    ...FEED_FRESHNESS,
   });
 
   // Flattened items for rendering
