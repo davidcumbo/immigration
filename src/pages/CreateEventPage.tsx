@@ -1,0 +1,367 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
+import { useLanguage } from '../lib/LanguageContext';
+import { useToast } from '../lib/ToastContext';
+import { EVENT_CATEGORIES } from '../lib/eventCategories';
+
+export function CreateEventPage() {
+  const { t } = useLanguage();
+  const { profile } = useAuth();
+  const { addToast } = useToast();
+  const navigate = useNavigate();
+
+  const canCreate = profile?.role === 'admin' || ['leader', 'coordinator'].includes(profile?.platform_role);
+
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [continents, setContinents] = useState<any[]>([]);
+  const [countries, setCountries] = useState<any[]>([]);
+  const [noLimit, setNoLimit] = useState(true);
+
+  const [formData, setFormData] = useState({
+    title: '',
+    category: '',
+    description: '',
+    continent_id: '',
+    country_id: '',
+    city: '',
+    venue_name: '',
+    address: '',
+    event_date: '',
+    start_time: '',
+    end_time: '',
+    max_participants: ''
+  });
+
+  useEffect(() => {
+    const init = async () => {
+      const { data: continentData } = await supabase.from('continents').select('*').order('name');
+      setContinents(continentData || []);
+
+      if (profile?.leadership_country_id) {
+        const { data: countryRow } = await supabase
+          .from('countries')
+          .select('id, continent_id')
+          .eq('id', profile.leadership_country_id)
+          .maybeSingle();
+        if (countryRow) {
+          const { data: countryData } = await supabase
+            .from('countries').select('*').eq('continent_id', countryRow.continent_id).order('name');
+          setCountries(countryData || []);
+          setFormData((prev) => ({ ...prev, continent_id: countryRow.continent_id, country_id: countryRow.id }));
+        }
+      }
+    };
+    init();
+  }, [profile?.leadership_country_id]);
+
+  const fetchCountries = async (continentId: string) => {
+    const { data } = await supabase.from('countries').select('*').eq('continent_id', continentId).order('name');
+    setCountries(data || []);
+  };
+
+  const handleContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const continentId = e.target.value;
+    setFormData({ ...formData, continent_id: continentId, country_id: '' });
+    if (continentId) fetchCountries(continentId); else setCountries([]);
+  };
+
+  const nextStep = () => setStep(step + 1);
+  const prevStep = () => setStep(step - 1);
+
+  const handleSubmit = async () => {
+    if (!formData.title || !formData.category || !formData.country_id || !formData.city || !formData.event_date || !formData.start_time) {
+      addToast(t('fillAllRequiredFields'), 'error');
+      return;
+    }
+    try {
+      setLoading(true);
+      if (!profile?.id) throw new Error('Not authenticated');
+
+      const { data, error } = await supabase.from('events').insert({
+        organizer_id: profile.id,
+        title: formData.title,
+        category: formData.category,
+        description: formData.description || null,
+        country_id: formData.country_id,
+        city: formData.city,
+        venue_name: formData.venue_name || null,
+        address: formData.address || null,
+        event_date: formData.event_date,
+        start_time: formData.start_time,
+        end_time: formData.end_time || null,
+        max_participants: noLimit ? null : (formData.max_participants ? parseInt(formData.max_participants, 10) : null)
+      }).select('id').single();
+
+      if (error) throw error;
+
+      addToast(t('createEvent'), 'success');
+      navigate(`/eventos/${data.id}`);
+    } catch (err) {
+      console.error('Error creating event:', err);
+      addToast(t('errorSavingProfile'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!canCreate) {
+    return (
+      <div className="max-w-lg mx-auto p-8 pt-24 text-center">
+        <ShieldAlert size={40} className="text-muted-foreground mx-auto mb-4" />
+        <p className="text-sm text-muted-foreground">{t('createEventGate')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pt-16 pb-24 px-4">
+      <div className="max-w-2xl mx-auto">
+        <div className="text-center mb-10">
+          <div className="inline-flex p-3 rounded-2xl bg-accent/10 border border-accent/20 text-accent mb-4">
+            <Calendar size={32} />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-2">{t('createEvent')}</h1>
+        </div>
+
+        <div className="mb-10 max-w-md mx-auto">
+          <div className="flex items-center justify-between relative">
+            <div className="absolute left-0 right-0 top-5 h-[2px] bg-surface-2 z-0" />
+            <div className="absolute left-0 top-5 h-[2px] bg-accent z-0 transition-all duration-500" style={{ width: `${((step - 1) / 3) * 100}%` }} />
+            {[
+              { id: 1, label: t('eventGeneralInfo') },
+              { id: 2, label: t('eventLocationStep') },
+              { id: 3, label: t('eventDateStep') },
+              { id: 4, label: t('eventParticipantsStep') }
+            ].map((s) => (
+              <div key={s.id} className="relative z-10 flex flex-col items-center">
+                <button
+                  type="button"
+                  onClick={() => step > s.id && setStep(s.id)}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
+                    step > s.id ? 'bg-accent border-accent text-accent-foreground cursor-pointer'
+                      : step === s.id ? 'bg-black border-accent text-white' : 'bg-black border-border text-muted-foreground'
+                  }`}
+                >
+                  {step > s.id ? <CheckCircle2 size={16} /> : s.id}
+                </button>
+                <span className={`text-xs font-semibold mt-2 transition-all text-center ${step >= s.id ? 'text-foreground' : 'text-slate-500'}`}>{s.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-surface border border-border rounded-sm overflow-hidden">
+          <div className="p-8">
+            <AnimatePresence mode="wait">
+              {step === 1 && (
+                <motion.div key="step1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventTitle')} *</label>
+                    <input
+                      type="text" value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('category')} *</label>
+                    <select
+                      value={formData.category}
+                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none"
+                    >
+                      <option value="">{t('category')}</option>
+                      {EVENT_CATEGORIES.map((key) => (
+                        <option key={key} value={key}>{t(`eventCategory_${key}`)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventDescription')}</label>
+                    <textarea
+                      rows={4} value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all resize-none"
+                    />
+                  </div>
+                  <button
+                    onClick={nextStep}
+                    disabled={!formData.title || !formData.category}
+                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                  >
+                    {t('next')} <ArrowRight size={16} />
+                  </button>
+                </motion.div>
+              )}
+
+              {step === 2 && (
+                <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('continent')}</label>
+                      <select
+                        value={formData.continent_id}
+                        onChange={handleContinentChange}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none"
+                      >
+                        <option value="">{t('selectContinent')}</option>
+                        {continents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('country')} *</label>
+                      <select
+                        value={formData.country_id}
+                        disabled={!formData.continent_id}
+                        onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none disabled:opacity-50"
+                      >
+                        <option value="">{t('selectCountry')}</option>
+                        {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('city')} *</label>
+                    <input
+                      type="text" value={formData.city}
+                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventVenue')}</label>
+                    <input
+                      type="text" value={formData.venue_name}
+                      onChange={(e) => setFormData({ ...formData, venue_name: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventAddress')}</label>
+                    <input
+                      type="text" value={formData.address}
+                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    />
+                  </div>
+                  <div className="flex gap-4">
+                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                      <ArrowLeft size={16} /> {t('back')}
+                    </button>
+                    <button
+                      onClick={nextStep}
+                      disabled={!formData.country_id || !formData.city}
+                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                    >
+                      {t('next')} <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 3 && (
+                <motion.div key="step3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventDate')} *</label>
+                    <input
+                      type="date" value={formData.event_date}
+                      onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventStartTime')} *</label>
+                      <input
+                        type="time" value={formData.start_time}
+                        onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventEndTime')}</label>
+                      <input
+                        type="time" value={formData.end_time}
+                        onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-4">
+                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                      <ArrowLeft size={16} /> {t('back')}
+                    </button>
+                    <button
+                      onClick={nextStep}
+                      disabled={!formData.event_date || !formData.start_time}
+                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                    >
+                      {t('next')} <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 4 && (
+                <motion.div key="step4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-3 block">{t('maxParticipants')}</label>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <button
+                        type="button"
+                        onClick={() => setNoLimit(true)}
+                        className={`p-4 rounded-sm border text-sm font-semibold transition-all ${noLimit ? 'bg-accent/10 border-accent text-accent' : 'bg-background border-border text-muted-foreground'}`}
+                      >
+                        {t('noParticipantLimit')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNoLimit(false)}
+                        className={`p-4 rounded-sm border text-sm font-semibold transition-all ${!noLimit ? 'bg-accent/10 border-accent text-accent' : 'bg-background border-border text-muted-foreground'}`}
+                      >
+                        {t('maxParticipants')}
+                      </button>
+                    </div>
+                    {!noLimit && (
+                      <input
+                        type="number" min={1} value={formData.max_participants}
+                        onChange={(e) => setFormData({ ...formData, max_participants: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                      />
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-surface-2 border border-border rounded-sm space-y-2 text-sm">
+                    <p className="font-semibold text-foreground">{formData.title}</p>
+                    <p className="text-muted-foreground flex items-center gap-2"><MapPin size={13} /> {formData.city}</p>
+                    <p className="text-muted-foreground flex items-center gap-2"><Calendar size={13} /> {formData.event_date} · {formData.start_time}</p>
+                    <p className="text-muted-foreground flex items-center gap-2"><Users size={13} /> {noLimit ? t('noParticipantLimit') : (formData.max_participants || '—')}</p>
+                  </div>
+
+                  <div className="flex gap-4">
+                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                      <ArrowLeft size={16} /> {t('back')}
+                    </button>
+                    <button
+                      onClick={handleSubmit}
+                      disabled={loading}
+                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                    >
+                      {loading ? t('saving') : t('createEvent')}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

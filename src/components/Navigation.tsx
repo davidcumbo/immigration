@@ -808,6 +808,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               {[
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
+                { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
                 { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries' },
                 { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog' },

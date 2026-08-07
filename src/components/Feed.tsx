@@ -12,6 +12,7 @@ import { PostCard, PostProps } from './PostCard';
 import { Stories } from './Stories';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
+import { EventFeedCard } from './EventFeedCard';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
@@ -292,11 +293,34 @@ export function Feed() {
         };
       });
 
-      // Merge and sort posts and journeys chronologically by timestamp — each post
-      // stands on its own in the feed, independent of who else posted alongside it.
+      // Fetch newly created community events
+      const { data: eventsData } = await supabase
+        .from('events')
+        .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
+        .order('created_at', { ascending: false })
+        .range(pageParam * 5, (pageParam + 1) * 5 - 1);
+
+      const formattedEvents = (eventsData || []).map((e: any) => ({
+        id: e.id,
+        type: 'event',
+        title: e.title,
+        description: e.description,
+        category: e.category,
+        city: e.city,
+        country_name: e.countries?.name,
+        event_date: e.event_date,
+        start_time: e.start_time,
+        participant_count: e.participant_count,
+        max_participants: e.max_participants,
+        timestamp: e.created_at,
+      }));
+
+      // Merge and sort posts, journeys and events chronologically by timestamp —
+      // each item stands on its own in the feed, independent of who else posted alongside it.
       const mergedItems = [
         ...formattedPosts,
-        ...formattedJourneys
+        ...formattedJourneys,
+        ...formattedEvents
       ];
 
       // Sort DESC by timestamp to ensure newer items appear at the top
@@ -405,6 +429,11 @@ export function Feed() {
                       <div key={item.id} className="mb-0">
                         <TurismoFeedCard posts={item.posts} session={session} className="mb-0" />
                       </div>
+                    );
+                  }
+                  if (item.type === 'event') {
+                    return (
+                      <EventFeedCard key={item.id} event={item} session={session} className="mb-0" />
                     );
                   }
                   return null;

@@ -26,7 +26,7 @@
  * persisted to localStorage, so a shape change must not reuse entries written
  * by the previous shape.
  */
-export const FEED_QUERY_KEY = ['feed', 'v2-flat-posts'] as const;
+export const FEED_QUERY_KEY = ['feed', 'v3-with-events'] as const;
 
 export const FEED_FRESHNESS = {
   staleTime: 60_000,

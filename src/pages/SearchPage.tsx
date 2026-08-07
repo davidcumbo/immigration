@@ -11,7 +11,7 @@ import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
 
 interface SearchResult {
   id: string;
-  type: 'post' | 'community' | 'profile' | 'business' | 'service' | 'accommodation' | 'scholarship' | 'job' | 'country';
+  type: 'post' | 'community' | 'profile' | 'business' | 'service' | 'accommodation' | 'scholarship' | 'job' | 'country' | 'event';
   title: string;
   subtitle?: string;
   image?: string;
@@ -271,6 +271,8 @@ export function SearchPage() {
         buildFilter(supabase.from('jobs').select('*'), ['title', 'description', 'company']).limit(15),
         // Search Countries
         buildFilter(supabase.from('countries').select('*'), ['name']).limit(15),
+        // Search Events
+        buildFilter(supabase.from('events').select('*'), ['title', 'description', 'city']).limit(15),
       ];
 
       const responses = await Promise.all(searchTasks);
@@ -403,6 +405,20 @@ export function SearchPage() {
             subtitle: t('destination'),
             image: item.flag_url,
             link: `/countries`,
+            data: item
+          });
+        });
+      }
+
+      // Process Events
+      if (responses[9].data) {
+        responses[9].data.forEach(item => {
+          allResults.push({
+            id: item.id,
+            type: 'event',
+            title: item.title,
+            subtitle: `${t('events')} • ${item.city}`,
+            link: `/eventos/${item.id}`,
             data: item
           });
         });
@@ -1114,6 +1130,7 @@ function ResultIcon({ type }: { type: string }) {
     case 'scholarship': return <GraduationCap size={20} className="text-accent" />;
     case 'job': return <Briefcase size={20} className="text-accent" />;
     case 'country': return <Globe size={20} className="text-blue-400" />;
+    case 'event': return <Calendar size={20} className="text-accent" />;
     default: return <SearchIcon size={20} className="text-slate-400" />;
   }
 }

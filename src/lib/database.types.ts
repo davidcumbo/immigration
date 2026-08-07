@@ -1029,6 +1029,243 @@ export type Database = {
           },
         ]
       }
+      event_participants: {
+        Row: {
+          checkin_at: string | null
+          checkin_by: string | null
+          event_id: string
+          id: string
+          qr_code: string
+          registered_at: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          checkin_at?: string | null
+          checkin_by?: string | null
+          event_id: string
+          id?: string
+          qr_code?: string
+          registered_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          checkin_at?: string | null
+          checkin_by?: string | null
+          event_id?: string
+          id?: string
+          qr_code?: string
+          registered_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_participants_checkin_by_fkey"
+            columns: ["checkin_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_participants_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_participants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          address: string | null
+          category: string
+          city: string
+          country_id: string
+          created_at: string
+          description: string | null
+          end_time: string | null
+          event_date: string
+          id: string
+          max_participants: number | null
+          organizer_id: string
+          participant_count: number
+          start_time: string
+          title: string
+          venue_name: string | null
+        }
+        Insert: {
+          address?: string | null
+          category: string
+          city: string
+          country_id: string
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date: string
+          id?: string
+          max_participants?: number | null
+          organizer_id: string
+          participant_count?: number
+          start_time: string
+          title: string
+          venue_name?: string | null
+        }
+        Update: {
+          address?: string | null
+          category?: string
+          city?: string
+          country_id?: string
+          created_at?: string
+          description?: string | null
+          end_time?: string | null
+          event_date?: string
+          id?: string
+          max_participants?: number | null
+          organizer_id?: string
+          participant_count?: number
+          start_time?: string
+          title?: string
+          venue_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_organizer_id_fkey"
+            columns: ["organizer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      geo_pin_reactions: {
+        Row: {
+          created_at: string
+          id: string
+          pin_id: string
+          reaction: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          pin_id: string
+          reaction: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          pin_id?: string
+          reaction?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "geo_pin_reactions_pin_id_fkey"
+            columns: ["pin_id"]
+            isOneToOne: false
+            referencedRelation: "geo_pins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "geo_pin_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      geo_pins: {
+        Row: {
+          accuracy: number | null
+          altitude: number | null
+          anchor_id: string | null
+          category: string
+          created_at: string
+          expires_at: string | null
+          geom: unknown
+          heading: number | null
+          id: string
+          latitude: number
+          longitude: number
+          message: string | null
+          pitch: number | null
+          roll: number | null
+          title: string
+          tracking_mode: string
+          updated_at: string
+          user_id: string
+          visibility: string
+        }
+        Insert: {
+          accuracy?: number | null
+          altitude?: number | null
+          anchor_id?: string | null
+          category: string
+          created_at?: string
+          expires_at?: string | null
+          geom?: unknown
+          heading?: number | null
+          id?: string
+          latitude: number
+          longitude: number
+          message?: string | null
+          pitch?: number | null
+          roll?: number | null
+          title: string
+          tracking_mode: string
+          updated_at?: string
+          user_id: string
+          visibility?: string
+        }
+        Update: {
+          accuracy?: number | null
+          altitude?: number | null
+          anchor_id?: string | null
+          category?: string
+          created_at?: string
+          expires_at?: string | null
+          geom?: unknown
+          heading?: number | null
+          id?: string
+          latitude?: number
+          longitude?: number
+          message?: string | null
+          pitch?: number | null
+          roll?: number | null
+          title?: string
+          tracking_mode?: string
+          updated_at?: string
+          user_id?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "geo_pins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           group_id: string
@@ -2460,6 +2697,7 @@ export type Database = {
           avatar_url: string | null
           bio: string | null
           birth_date: string | null
+          community_visas: number
           continent: string | null
           country: string | null
           created_at: string | null
@@ -2491,6 +2729,7 @@ export type Database = {
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
+          community_visas?: number
           continent?: string | null
           country?: string | null
           created_at?: string | null
@@ -2522,6 +2761,7 @@ export type Database = {
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
+          community_visas?: number
           continent?: string | null
           country?: string | null
           created_at?: string | null
@@ -2614,6 +2854,7 @@ export type Database = {
           created_at: string
           id: string
           message_id: string | null
+          pin_id: string | null
           post_id: string | null
           reason: string | null
           reported_user_id: string | null
@@ -2624,6 +2865,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          pin_id?: string | null
           post_id?: string | null
           reason?: string | null
           reported_user_id?: string | null
@@ -2634,6 +2876,7 @@ export type Database = {
           created_at?: string
           id?: string
           message_id?: string | null
+          pin_id?: string | null
           post_id?: string | null
           reason?: string | null
           reported_user_id?: string | null
@@ -2646,6 +2889,13 @@ export type Database = {
             columns: ["message_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_pin_id_fkey"
+            columns: ["pin_id"]
+            isOneToOne: false
+            referencedRelation: "geo_pins"
             referencedColumns: ["id"]
           },
           {
@@ -3333,6 +3583,14 @@ export type Database = {
         Args: { p_country_id: string; p_user_id: string }
         Returns: Json
       }
+      cancel_my_registration: {
+        Args: { p_registration_id: string }
+        Returns: Json
+      }
+      checkin_participant: {
+        Args: { p_code?: string; p_registration_id: string }
+        Returns: Json
+      }
       claim_free_coins: { Args: never; Returns: Json }
       complete_credit_purchase: {
         Args: {
@@ -3370,6 +3628,37 @@ export type Database = {
         Returns: Json
       }
       generate_business_public_id: { Args: never; Returns: string }
+      get_nearby_geo_pins: {
+        Args: {
+          p_latitude: number
+          p_longitude: number
+          p_radius_meters?: number
+        }
+        Returns: {
+          accuracy: number
+          altitude: number
+          anchor_id: string
+          category: string
+          created_at: string
+          dislike_count: number
+          distance_meters: number
+          expires_at: string
+          heading: number
+          id: string
+          latitude: number
+          like_count: number
+          longitude: number
+          message: string
+          pitch: number
+          roll: number
+          title: string
+          tracking_mode: string
+          updated_at: string
+          user_id: string
+          user_reaction: string
+          visibility: string
+        }[]
+      }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
         Returns: {
@@ -3393,6 +3682,7 @@ export type Database = {
       }
       increment_turismo_views: { Args: { post_id: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
+      mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
       moderate_accommodation: {
         Args: { p_accommodation_id: string; p_note?: string; p_status: string }
         Returns: Json
@@ -3425,6 +3715,7 @@ export type Database = {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
       }
+      register_for_event: { Args: { p_event_id: string }; Returns: Json }
       remove_coordinator: { Args: { p_user_id: string }; Returns: Json }
       remove_national_leader: { Args: { p_country_id: string }; Returns: Json }
       render_notification_email: {

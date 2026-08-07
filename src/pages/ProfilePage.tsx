@@ -153,6 +153,24 @@ export function ProfilePage() {
     staleTime: 1000 * 60 * 5,
   });
 
+  const { data: communityStats } = useQuery({
+    queryKey: ['profile-community-stats', effectiveId],
+    queryFn: async () => {
+      const [{ count }, { data: lastAttended }] = await Promise.all([
+        supabase.from('event_participants').select('*', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
+        supabase.from('event_participants').select('checkin_at, events(title, city)').eq('user_id', effectiveId).eq('status', 'presente').order('checkin_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      return {
+        eventsAttended: count || 0,
+        lastEventTitle: (lastAttended as any)?.events?.title || null,
+        lastEventCity: (lastAttended as any)?.events?.city || null,
+        lastParticipationAt: (lastAttended as any)?.checkin_at || null,
+      };
+    },
+    enabled: !!effectiveId,
+    staleTime: 1000 * 60 * 5,
+  });
+
   useEffect(() => {
     if (profile) {
       const fetchAds = async () => {
@@ -789,6 +807,37 @@ export function ProfilePage() {
                   </div>
                 </div>
               </div>
+
+              {/* Comunidade Presencial */}
+              {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
+                <div className="bg-surface border border-border rounded-sm p-6 mb-6">
+                  <h3 className="text-sm font-semibold text-foreground mb-4">{t('inPersonCommunity')}</h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                    <div>
+                      <div className="text-lg font-semibold text-accent">🛂 {profile.community_visas || 0}</div>
+                      <div className="text-xs text-muted-foreground font-semibold mt-1">{t('communityVisas')}</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-semibold text-accent">{communityStats?.eventsAttended || 0}</div>
+                      <div className="text-xs text-muted-foreground font-semibold mt-1">{t('eventsAttended')}</div>
+                    </div>
+                    {communityStats?.lastEventTitle && (
+                      <div>
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {communityStats.lastEventTitle}{communityStats.lastEventCity ? ` — ${communityStats.lastEventCity}` : ''}
+                        </div>
+                        <div className="text-xs text-muted-foreground font-semibold mt-1">{t('lastEvent')} · {t('lastCity')}</div>
+                      </div>
+                    )}
+                    {communityStats?.lastParticipationAt && (
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">{new Date(communityStats.lastParticipationAt).toLocaleDateString()}</div>
+                        <div className="text-xs text-muted-foreground font-semibold mt-1">{t('lastParticipation')}</div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Navigation Tabs */}
               <div className="border-t border-border">
