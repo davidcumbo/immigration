@@ -6,8 +6,12 @@
  * scanning reticle) stays inside the AR module and cannot leak into the rest
  * of the platform, which keeps its flat, shadowless design system.
  *
- * It deliberately stays within the brand rules in AGENTS.md: the only hue used
- * for glow is the platform accent blue — no gold, no red, no rainbow gradients.
+ * One deliberate exception to AGENTS.md's "no yellow/gold" rule: the pin
+ * marker palette (types/geoPin.ts PIN_MARKER_COLORS) uses gold for a
+ * "featured" pin, per an explicit later instruction for this module
+ * specifically. Scoped to Pins only — nothing else in the platform gets a
+ * gold accent, and this file's classes never leave this module (imported
+ * only by src/components/spatial/*). No red anywhere.
  */
 
 :root {
@@ -22,49 +26,11 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-/* --- Map markers ------------------------------------------------------- */
-
-.immih-pin-marker {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 9999px;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.18), 0 0 12px rgba(29, 155, 240, 0.45);
-  cursor: pointer;
-  transition: transform 140ms ease, box-shadow 140ms ease;
-}
-
-.immih-pin-marker:hover,
-.immih-pin-marker:focus-visible {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 4px rgba(29, 155, 240, 0.28), 0 0 18px rgba(29, 155, 240, 0.65);
-}
-
-/* The user's own position: a solid dot inside a slowly breathing halo. */
-.immih-pin-me {
-  width: 1rem;
-  height: 1rem;
-  border-radius: 9999px;
-  background: var(--immih-accent);
-  border: 2px solid #fff;
-  position: relative;
-}
-
-.immih-pin-me::after {
-  content: '';
-  position: absolute;
-  inset: -0.6rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(29, 155, 240, 0.55);
-  animation: immih-pulse 2.4s ease-out infinite;
-}
-
-@keyframes immih-pulse {
-  0%   { transform: scale(0.7); opacity: 0.9; }
-  100% { transform: scale(1.5); opacity: 0; }
-}
-
 /* --- AR camera overlay -------------------------------------------------- */
+/* Note: the 3D map's pin markers and user-location dot are NOT DOM elements —
+   they're native MapLibre GL circle layers (see MapEngine.tsx / pinGlLayer.ts),
+   which is what gives them GPU-accelerated glow/pulse/hover/click animation
+   without per-marker DOM nodes. Nothing here styles them. */
 
 /* Aiming reticle: corner brackets rather than a full box, so it frames the
    scene instead of covering it. */

@@ -86,3 +86,41 @@ export function pinVisibilityLabel(visibility: PinVisibility, t: (key: string) =
   const found = PIN_VISIBILITIES.find((v) => v.code === visibility);
   return found ? t(found.translationKey) : visibility;
 }
+
+// --- 3D map marker colour ------------------------------------------------
+//
+// The 3D map (PinMapView/MapEngine) uses a 5-colour marker scheme keyed on
+// what KIND of note a pin is, not its topic — a different axis than
+// PIN_CATEGORIES above. There is no such column, and this file's job is not
+// to add one (the DB/API are frozen for this pass), so the token is derived
+// from fields that already exist:
+//   - like_count above a threshold reads as "featured" (gold) — a proxy for
+//     community-vetted content, computed client-side, nothing stored.
+//   - category 'event' reads as an event note (orange) — a direct match.
+//   - visibility 'community' reads as a community note (green).
+//   - everything else is a normal note (blue).
+// 'story' (purple) has no data source yet — Stories don't write geo_pins —
+// so the token exists for forward compatibility (the brief calls it out as
+// "future") but nothing currently resolves to it.
+export type PinMarkerTone = 'blue' | 'green' | 'orange' | 'purple' | 'gold';
+
+export const PIN_MARKER_COLORS: Record<PinMarkerTone, string> = {
+  blue: '#1d9bf0',   // Normal note — platform accent
+  green: '#22c55e',  // Community
+  orange: '#f59e0b', // Event
+  purple: '#a855f7', // Story (future)
+  gold: '#eab308',   // Featured
+};
+
+const FEATURED_LIKE_THRESHOLD = 10;
+
+export function pinMarkerTone(pin: Pick<NearbyGeoPin, 'category' | 'visibility' | 'like_count'>): PinMarkerTone {
+  if (pin.like_count >= FEATURED_LIKE_THRESHOLD) return 'gold';
+  if (pin.category === 'event') return 'orange';
+  if (pin.visibility === 'community') return 'green';
+  return 'blue';
+}
+
+export function pinMarkerColor(pin: Pick<NearbyGeoPin, 'category' | 'visibility' | 'like_count'>): string {
+  return PIN_MARKER_COLORS[pinMarkerTone(pin)];
+}

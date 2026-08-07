@@ -68,20 +68,17 @@ export function PinCameraView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status]);
 
-  // RADAR is the mode for devices that can't orient an overlay at all. There is
-  // no camera experience to show, so hand over to the radar/list screen rather
-  // than presenting a viewfinder whose pins could never be anchored.
+  // The camera opens on every mode, including RADAR — tapping the camera
+  // button must always show the camera, never bounce the user to another
+  // screen. RADAR only means there is no compass to anchor the overlay to
+  // true north; the live feed and tap-to-place still work (see hasHeading
+  // below), just without pins floating at a bearing-accurate position.
+  //
+  // WebXR is the one exception: the browser itself composites the passthrough
+  // camera and the overlay div becomes its 'dom-overlay' root, so no <video>
+  // is rendered for that mode.
   useEffect(() => {
-    if (session.status === 'active' && session.mode === 'RADAR') navigate('/pins/radar', { replace: true });
-  }, [session.status, session.mode, navigate]);
-
-  // GPS mode: live camera feed behind the DOM overlay. WebXR mode needs no
-  // <video> — the browser composites the AR camera passthrough itself and
-  // the overlay div becomes its 'dom-overlay' root (passed at session start).
-  useEffect(() => {
-    // Every non-WebXR mode paints its own camera feed; WebXR composites the
-    // passthrough itself and needs no <video>.
-    if (session.status !== 'active' || session.mode === 'WEBXR' || session.mode === 'RADAR') return;
+    if (session.status !== 'active' || session.mode === 'WEBXR') return;
     let cancelled = false;
     (async () => {
       try {
@@ -109,24 +106,28 @@ export function PinCameraView() {
   // Positions pin cards every animation frame from the latest pose — kept
   // imperative (direct style writes, no React state) so this stays cheap
   // enough to hold 60fps; only the pin *set* goes through React (on refetch).
+  //
+  // Without a heading (RADAR: no compass, no usable motion sensors either)
+  // there is no bearing to place a bubble at, so it is hidden rather than
+  // drawn at a fake position — the bottom strip (hasHeading below) is how
+  // pins stay reachable on those devices.
   useEffect(() => {
     if (session.status !== 'active') return;
     let raf = 0;
     const tick = () => {
       const currentPose = poseRef.current;
-      if (currentPose) {
-        for (const pin of pinsRef.current) {
-          const el = pinElRefs.current.get(pin.id);
-          if (!el) continue;
-          const projection = projectToScreen(currentPose, pin, PROJECTION_OPTS);
-          if (projection.visible) {
-            el.style.display = 'block';
-            el.style.left = `${projection.x * 100}%`;
-            el.style.top = `${projection.y * 100}%`;
-            el.style.transform = `translate(-50%, -50%) scale(${projection.scale})`;
-          } else {
-            el.style.display = 'none';
-          }
+      const canOrient = currentPose?.heading != null;
+      for (const pin of pinsRef.current) {
+        const el = pinElRefs.current.get(pin.id);
+        if (!el) continue;
+        const projection = canOrient ? projectToScreen(currentPose!, pin, PROJECTION_OPTS) : null;
+        if (projection?.visible) {
+          el.style.display = 'block';
+          el.style.left = `${projection.x * 100}%`;
+          el.style.top = `${projection.y * 100}%`;
+          el.style.transform = `translate(-50%, -50%) scale(${projection.scale})`;
+        } else {
+          el.style.display = 'none';
         }
       }
       raf = requestAnimationFrame(tick);
@@ -134,6 +135,10 @@ export function PinCameraView() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [session.status, poseRef]);
+
+  // True once the pose stream has actually delivered a heading. Cheap to poll
+  // per pose tick since `pose` is already throttled by the engine.
+  const hasHeading = pose?.heading != null;
 
   // Small radar in the corner: every nearby pin as a dot by bearing/distance,
   // so the user knows to turn around instead of assuming there is nothing here.
@@ -158,10 +163,19 @@ export function PinCameraView() {
     navigate('/pins');
   };
 
-  /** Anchors a new pin on the ray through the tapped point. */
+  /**
+   * Anchors a new pin on the ray through the tapped point. Without a heading
+   * there is no ray to compute — screenToWorld would silently assume 0°/north,
+   * which is worse than not projecting at all — so the pin is dropped at the
+   * observer's own GPS position instead, same as creating one from PinsPage.
+   */
   const placeAt = (screenX: number, screenY: number) => {
     const observer = poseRef.current;
     if (session.status !== 'active' || !observer) return;
+    if (observer.heading == null) {
+      setPlacement(observer);
+      return;
+    }
     const target = screenToWorld(observer, screenX, screenY, PLACEMENT_DISTANCE_METERS, PROJECTION_OPTS);
     setPlacement({
       ...observer,
@@ -180,7 +194,7 @@ export function PinCameraView() {
 
   return (
     <div className="fixed inset-0 z-[60] bg-black text-white select-none">
-      {active && session.mode !== 'WEBXR' && session.mode !== 'RADAR' && (
+      {active && session.mode !== 'WEBXR' && (
         <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 w-full h-full object-cover" />
       )}
 
@@ -204,10 +218,11 @@ export function PinCameraView() {
         ))}
       </div>
 
-      {active && (
+      {active && hasHeading && (
         <>
           {/* Aiming reticle — the pin lands where this sits when you use the
-              Criar Pin button, or wherever you tap directly. */}
+              Criar Pin button, or wherever you tap directly. Only meaningful
+              with a real heading, so it's not shown otherwise. */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
             <div className="immih-reticle">
               <span className="immih-reticle-dot" />
@@ -217,6 +232,25 @@ export function PinCameraView() {
           <div className="absolute bottom-28 left-0 right-0 text-center pointer-events-none px-6">
             <p className="text-xs font-bold text-white/70 drop-shadow">{t('pinsTapToPlaceHint')}</p>
           </div>
+        </>
+      )}
+
+      {active && !hasHeading && pins.length > 0 && (
+        // No compass to float bubbles at a bearing, but the notes are still
+        // right here — a docked strip keeps them reachable instead of hidden.
+        <div className="absolute bottom-28 left-0 right-0 px-4">
+          <div className="flex gap-2 overflow-x-auto pb-1 max-w-md mx-auto">
+            {pins.map((pin) => (
+              <div key={pin.id} className="shrink-0">
+                <PinBubble pin={pin} onOpen={() => setSelected(pin)} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {active && (
+        <>
 
           {/* Radar */}
           <div className="immih-radar absolute bottom-28 right-4 w-20 h-20 rounded-full">

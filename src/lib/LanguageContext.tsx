@@ -2824,6 +2824,7 @@ const translations = {
   pinsList: { en: "List", pt: "Lista", fr: "Liste", es: "Lista" },
   pinsMap: { en: "Map", pt: "Mapa", fr: "Carte", es: "Mapa" },
   pinsMapDesc: { en: "See nearby pins on the map.", pt: "Veja os pins próximos no mapa.", fr: "Voir les pins à proximité sur la carte.", es: "Ve los pines cercanos en el mapa." },
+  pinsRecenter: { en: "Recenter on my location", pt: "Centrar na minha localização", fr: "Recentrer sur ma position", es: "Centrar en mi ubicación" },
   pinsPublish: { en: "Publish", pt: "Publicar", fr: "Publier", es: "Publicar" },
   pinTitleOptionalPlaceholder: { en: "Title (optional)", pt: "Título (opcional)", fr: "Titre (facultatif)", es: "Título (opcional)" },
   pinsTapToPlaceHint: { en: "Tap anywhere to leave a note at that spot", pt: "Toque em qualquer ponto para deixar uma nota nesse local", fr: "Touchez un point pour y laisser une note", es: "Toca cualquier punto para dejar una nota en ese lugar" },
