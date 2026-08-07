@@ -51,6 +51,12 @@ const BlogPage = lazy(() => import('./pages/BlogPage').then(m => ({ default: m.B
 const OptimizedUsersPage = lazy(() => import('./pages/OptimizedDemo').then(m => ({ default: m.OptimizedUsersPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
+const PinsPage = lazy(() => import('./pages/PinsPage').then(m => ({ default: m.PinsPage })));
+const PinCameraView = lazy(() => import('./components/spatial/PinCameraView').then(m => ({ default: m.PinCameraView })));
+const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then(m => ({ default: m.PinRadarView })));
+// Lazy on purpose: maplibre-gl is a large dependency and must not land in the
+// main bundle for the majority of users who never open the map.
+const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { supabase } from './lib/supabase';
 import { Skeleton, ProfileSkeleton, PostSkeleton } from './components/ui/Skeleton';
 import { Session } from '@supabase/supabase-js';
@@ -236,6 +242,7 @@ const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/auth', 'signInTitle'],
   ['/reset-password', 'resetPassword'],
   ['/my-journey', 'myJourney'],
+  ['/pins', 'immihPins'],
   ['/dashboard', 'dashboard'],
   ['/admin', 'admin'],
   ['/credits', 'aiCredits'],
@@ -449,6 +456,10 @@ function AppContent() {
               <Route path="/jobs/:id" element={<JobsPage />} />
               <Route path="/market" element={<MarketPage />} />
               <Route path="/relationships" element={<RelationshipsPage />} />
+              <Route path="/pins" element={session ? <PinsPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/pins/camera" element={session ? <PinCameraView /> : <Navigate to="/auth" replace />} />
+              <Route path="/pins/radar" element={session ? <PinRadarView /> : <Navigate to="/auth" replace />} />
+              <Route path="/pins/map" element={session ? <PinMapView /> : <Navigate to="/auth" replace />} />
               
               {/* Protected Routes */}
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />

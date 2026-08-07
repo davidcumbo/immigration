@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -302,7 +302,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
-    { icon: Heart, label: t('relationships') || 'Namoro', path: '/relationships' },
+    { icon: Camera, label: t('immihPins') || 'IMMIH Pins', path: '/pins/camera' },
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];
@@ -834,6 +834,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
                 { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
                 { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
+                { icon: Pin, label: t('immihPins') || '📍 IMMIH Pins', path: '/pins' },
                 { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true) },
                 {
                   icon: MoreHorizontal,

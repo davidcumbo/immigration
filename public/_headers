@@ -31,6 +31,12 @@
 # widget silently fails to render — which, with captcha enforcement enabled
 # server-side, locks every user out of signup and login.
 #
+# MapLibre GL (the IMMIH Pins map) needs two things: worker-src blob:, because it
+# spins its tile-decoding Web Workers up from blob URLs, and the OSM tile host in
+# both img-src and connect-src. It is deliberately configured with an INLINE
+# style object (see PinMapView.tsx), so no style/sprite/font endpoint has to be
+# allowed — map imagery is the only thing fetched off-origin.
+#
 # frame-src has to spell out 'self' and the media hosts: naming any source at all
 # stops it falling back to default-src, so Turnstile alone silently blocked every
 # other iframe the app renders — YouTube video posts (PostCard, BusinessPage,
@@ -44,9 +50,9 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Permissions-Policy: geolocation=(), camera=(self), microphone=(self), payment=(self)
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(self)
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 # Cover templates are a fixed, shared library: a given filename always holds the
 # same artwork (changing a cover means adding a new id, not editing one in

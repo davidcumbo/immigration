@@ -1,0 +1,153 @@
+/*
+ * IMMIH Pins — module-scoped styling.
+ *
+ * Every rule here is namespaced `immih-*` and imported only by the Pins
+ * components, so this "futuristic" treatment (glass panels, accent glow,
+ * scanning reticle) stays inside the AR module and cannot leak into the rest
+ * of the platform, which keeps its flat, shadowless design system.
+ *
+ * It deliberately stays within the brand rules in AGENTS.md: the only hue used
+ * for glow is the platform accent blue — no gold, no red, no rainbow gradients.
+ */
+
+:root {
+  --immih-accent: #1d9bf0;
+}
+
+/* Frosted panel used for the camera HUD chrome. */
+.immih-glass {
+  background: rgba(10, 12, 16, 0.55);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* --- Map markers ------------------------------------------------------- */
+
+.immih-pin-marker {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.18), 0 0 12px rgba(29, 155, 240, 0.45);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.immih-pin-marker:hover,
+.immih-pin-marker:focus-visible {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 4px rgba(29, 155, 240, 0.28), 0 0 18px rgba(29, 155, 240, 0.65);
+}
+
+/* The user's own position: a solid dot inside a slowly breathing halo. */
+.immih-pin-me {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background: var(--immih-accent);
+  border: 2px solid #fff;
+  position: relative;
+}
+
+.immih-pin-me::after {
+  content: '';
+  position: absolute;
+  inset: -0.6rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(29, 155, 240, 0.55);
+  animation: immih-pulse 2.4s ease-out infinite;
+}
+
+@keyframes immih-pulse {
+  0%   { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* --- AR camera overlay -------------------------------------------------- */
+
+/* Aiming reticle: corner brackets rather than a full box, so it frames the
+   scene instead of covering it. */
+.immih-reticle {
+  width: 4.5rem;
+  height: 4.5rem;
+  position: relative;
+}
+
+.immih-reticle::before,
+.immih-reticle::after {
+  content: '';
+  position: absolute;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-color: rgba(255, 255, 255, 0.85);
+  border-style: solid;
+}
+
+.immih-reticle::before {
+  top: 0; left: 0;
+  border-width: 2px 0 0 2px;
+  box-shadow: 4.5rem 0 0 -0.05rem rgba(255, 255, 255, 0.001);
+}
+
+.immih-reticle::after {
+  bottom: 0; right: 0;
+  border-width: 0 2px 2px 0;
+}
+
+.immih-reticle-dot {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 0.4rem; height: 0.4rem;
+  margin: -0.2rem 0 0 -0.2rem;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(29, 155, 240, 0.9);
+}
+
+/* World-anchored note card. Solid enough to stay readable over any camera
+   image, with a thin accent edge so it reads as an overlay, not a sticker. */
+.immih-bubble {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  backdrop-filter: saturate(120%);
+  -webkit-backdrop-filter: saturate(120%);
+}
+
+/* Distance chip above each note. */
+.immih-chip {
+  background: rgba(10, 12, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 12px rgba(29, 155, 240, 0.25);
+}
+
+/* Radar sweep in the camera HUD corner. */
+.immih-radar {
+  background: radial-gradient(circle, rgba(29, 155, 240, 0.16) 0%, rgba(10, 12, 16, 0.72) 70%);
+  border: 1px solid rgba(29, 155, 240, 0.35);
+  overflow: hidden;
+}
+
+.immih-radar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, rgba(29, 155, 240, 0.45) 0deg, transparent 60deg);
+  animation: immih-sweep 3.5s linear infinite;
+}
+
+@keyframes immih-sweep {
+  to { transform: rotate(360deg); }
+}
+
+.immih-radar-dot {
+  box-shadow: 0 0 8px rgba(29, 155, 240, 0.9);
+}
+
+/* Respect users who ask the OS to reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+  .immih-pin-me::after,
+  .immih-radar::after {
+    animation: none;
+  }
+}

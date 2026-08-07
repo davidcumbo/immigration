@@ -3638,6 +3638,9 @@ export type Database = {
           accuracy: number
           altitude: number
           anchor_id: string
+          author_avatar_url: string
+          author_name: string
+          author_username: string
           category: string
           created_at: string
           dislike_count: number

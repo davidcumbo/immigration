@@ -154,14 +154,20 @@ const ALLOWED_UPLOAD_TYPES = [
 // immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
 // video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to
 // i.ytimg.com, and a redirect is re-checked against the policy, so both are named).
+// MapLibre GL (the IMMIH Pins map) needs worker-src blob: — it starts its
+// tile-decoding Web Workers from blob URLs. api.maptiler.com serves the vector
+// basemap: connect-src covers the style JSON, the .pbf tiles and the glyph
+// ranges, img-src covers the sprite sheet. The OSM raster host stays allowed
+// only as the no-key development fallback (see PinMapView.tsx).
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
   "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev",
   "object-src 'none'",
   "base-uri 'self'",
@@ -176,7 +182,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-  "Permissions-Policy": "geolocation=(), camera=(self), microphone=(self), payment=(self)",
+  "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 

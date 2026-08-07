@@ -985,6 +985,7 @@ export function AdminPage() {
             *,
             message:messages(text, media_url, type),
             post:posts(id, title, content),
+            pin:geo_pins(id, title, category),
             reporter:profiles!reports_reporter_id_fkey(full_name, email),
             reported_user:profiles!reports_reported_user_id_fkey(full_name, email, status)
           `)
@@ -3508,7 +3509,11 @@ export function AdminPage() {
                           </td>
                           <td className="px-8 py-6 max-w-xs">
                             <span className="text-xs font-semibold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20 inline-block mb-1.5">
-                              {report.post_id ? (t('postReportLabel') || 'Publicação') : (t('messageReportLabel') || 'Mensagem')}
+                              {report.pin_id
+                                ? (t('pinReportLabel') || 'Pin')
+                                : report.post_id
+                                ? (t('postReportLabel') || 'Publicação')
+                                : (t('messageReportLabel') || 'Mensagem')}
                             </span>
                             {report.reason && (
                               <div className="text-xs font-semibold text-foreground mb-1">
@@ -3516,7 +3521,9 @@ export function AdminPage() {
                               </div>
                             )}
                             <div className="text-xs line-clamp-2 text-slate-400 font-medium">
-                              {report.post
+                              {report.pin
+                                ? report.pin.title
+                                : report.post
                                 ? (report.post.title || report.post.content || '—')
                                 : (report.message?.type === 'text' ? report.message.text : `[${t('mediaLabel')}: ${report.message?.type}]`)}
                             </div>
