@@ -113,7 +113,24 @@ export function PinCameraView() {
   // pins stay reachable on those devices.
   useEffect(() => {
     if (session.status !== 'active') return;
+
+    // Overlay size is read once per resize, not per frame: calling
+    // getBoundingClientRect() inside the loop would force a synchronous layout
+    // on every tick, which is the classic layout-thrash that makes an overlay
+    // stutter exactly when it needs to be smoothest.
+    const overlay = overlayRef.current;
+    let width = overlay?.clientWidth ?? window.innerWidth;
+    let height = overlay?.clientHeight ?? window.innerHeight;
+    const resizeObserver = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (box) { width = box.width; height = box.height; }
+    });
+    if (overlay) resizeObserver.observe(overlay);
+
+    // Last written value per element, so an unchanged frame writes nothing.
+    const lastWritten = new Map<string, string>();
     let raf = 0;
+
     const tick = () => {
       const currentPose = poseRef.current;
       const canOrient = currentPose?.heading != null;
@@ -121,19 +138,40 @@ export function PinCameraView() {
         const el = pinElRefs.current.get(pin.id);
         if (!el) continue;
         const projection = canOrient ? projectToScreen(currentPose!, pin, PROJECTION_OPTS) : null;
+
         if (projection?.visible) {
-          el.style.display = 'block';
-          el.style.left = `${projection.x * 100}%`;
-          el.style.top = `${projection.y * 100}%`;
-          el.style.transform = `translate(-50%, -50%) scale(${projection.scale})`;
-        } else {
-          el.style.display = 'none';
+          // Position via transform ONLY. Writing `left`/`top` (as this used to)
+          // makes the browser re-run layout for every pin every frame, and
+          // rounds to whole CSS pixels — so a pin snapped between pixels
+          // instead of moving smoothly, reading as jitter on top of whatever
+          // sensor noise was already there. A transform is composited: it is
+          // sub-pixel accurate and skips layout and paint entirely.
+          const x = projection.x * width;
+          const y = projection.y * height;
+          const transform =
+            `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) ` +
+            `translate(-50%, -50%) scale(${projection.scale.toFixed(3)})`;
+
+          if (lastWritten.get(pin.id) !== transform) {
+            el.style.transform = transform;
+            lastWritten.set(pin.id, transform);
+          }
+          if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
+        } else if (el.style.visibility !== 'hidden') {
+          // visibility rather than display: toggling `display` adds/removes the
+          // element from layout, forcing a reflow each time a pin crosses the
+          // edge of the field of view.
+          el.style.visibility = 'hidden';
         }
       }
       raf = requestAnimationFrame(tick);
     };
+
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      resizeObserver.disconnect();
+    };
   }, [session.status, poseRef]);
 
   // True once the pose stream has actually delivered a heading. Cheap to poll
@@ -210,8 +248,8 @@ export function PinCameraView() {
               if (el) pinElRefs.current.set(pin.id, el);
               else pinElRefs.current.delete(pin.id);
             }}
-            className="absolute pointer-events-auto"
-            style={{ display: 'none' }}
+            className="absolute left-0 top-0 pointer-events-auto immih-pin-anchor"
+            style={{ visibility: 'hidden' }}
           >
             <PinBubble pin={pin} onOpen={() => setSelected(pin)} />
           </div>

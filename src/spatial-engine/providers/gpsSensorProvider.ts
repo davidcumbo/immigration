@@ -1,5 +1,12 @@
 import type { Pose, PoseListener, SpatialCapabilities, SpatialProvider, SpatialStartOptions } from '../types';
 import { EMPTY_POSE } from '../types';
+import { distanceMeters } from '../geoMath';
+import {
+  AngleFilter,
+  PositionStabilizer,
+  HEADING_FILTER_OPTIONS,
+  TILT_FILTER_OPTIONS,
+} from '../poseFilter';
 
 // Initial fix: a recent cached position is accepted so the UI comes up fast.
 // This is safe here (unlike ComplianceGate's GpsDemand, where a replayed fix
@@ -42,6 +49,14 @@ export class GpsSensorProvider implements SpatialProvider {
   private hasAbsoluteHeading = false;
   private listeners = new Set<PoseListener>();
   private pose: Pose = { ...EMPTY_POSE };
+
+  // Sensor smoothing. Without these, raw magnetometer/GPS noise is projected
+  // straight to screen position and pins visibly shake in place — see the
+  // header comment in ../poseFilter.ts for why the amplification is so large.
+  private readonly headingFilter = new AngleFilter(HEADING_FILTER_OPTIONS);
+  private readonly pitchFilter = new AngleFilter(TILT_FILTER_OPTIONS);
+  private readonly rollFilter = new AngleFilter(TILT_FILTER_OPTIONS);
+  private readonly positionStabilizer = new PositionStabilizer();
 
   constructor(private readonly orientationSource: OrientationSource = 'absolute') {}
 
@@ -105,12 +120,20 @@ export class GpsSensorProvider implements SpatialProvider {
   }
 
   private applyPosition(position: GeolocationPosition): void {
+    const { latitude, longitude, altitude, accuracy } = position.coords;
+
+    // Deadbanded: while the user is standing still, GPS wander smaller than the
+    // fix's own accuracy is ignored outright, so the observer position — and
+    // therefore every pin's bearing — stays perfectly fixed. See
+    // PositionStabilizer for why smoothing alone isn't enough here.
+    const stable = this.positionStabilizer.update(latitude, longitude, accuracy ?? null, distanceMeters);
+
     this.pose = {
       ...this.pose,
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-      altitude: position.coords.altitude,
-      accuracy: position.coords.accuracy,
+      latitude: stable.latitude,
+      longitude: stable.longitude,
+      altitude,
+      accuracy,
     };
     this.emit();
   }
@@ -125,6 +148,13 @@ export class GpsSensorProvider implements SpatialProvider {
       window.removeEventListener('deviceorientation', this.handleOrientation as EventListener, true);
       this.orientationAttached = false;
     }
+    // Clear smoothing state: a session restarted somewhere else entirely must
+    // not ease in from the last session's heading/position.
+    this.headingFilter.reset();
+    this.pitchFilter.reset();
+    this.rollFilter.reset();
+    this.positionStabilizer.reset();
+    this.hasAbsoluteHeading = false;
   }
 
   onPose(listener: PoseListener): () => void {
@@ -147,11 +177,23 @@ export class GpsSensorProvider implements SpatialProvider {
 
     // Safari exposes a true compass heading directly; elsewhere the absolute
     // alpha counts anticlockwise from north, hence 360 - alpha.
-    const heading = typeof webkitHeading === 'number'
+    const rawHeading = typeof webkitHeading === 'number'
       ? webkitHeading
       : (event.alpha != null ? (360 - event.alpha) % 360 : this.pose.heading);
 
-    this.pose = { ...this.pose, heading, pitch: event.beta, roll: event.gamma };
+    // Smooth before publishing. These events fire ~60x/second carrying raw
+    // magnetometer/accelerometer values that wobble by degrees even when the
+    // phone is flat on a table, and projectToScreen turns every one of those
+    // degrees into ~1.7% of screen width. Filtering here (rather than at the
+    // render loop) means every consumer — the rAF overlay, the radar, and the
+    // pose written into a newly created pin — sees the same steady value.
+    const now = Date.now();
+    this.pose = {
+      ...this.pose,
+      heading: rawHeading == null ? null : this.headingFilter.update(rawHeading, now),
+      pitch: event.beta == null ? null : this.pitchFilter.update(event.beta, now),
+      roll: event.gamma == null ? null : this.rollFilter.update(event.gamma, now),
+    };
     this.emit();
   };
 
