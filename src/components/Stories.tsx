@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
+import { PinCameraStrip } from './spatial/PinCameraStrip';
 
 interface PublicityScreen {
   id: string;
@@ -313,96 +314,83 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     return distA - distB;
   });
 
+  // The feed strip is the live embedded camera (PinCameraStrip), not the
+  // publicity carousel below — that carousel now only renders for the admin
+  // full-page publicity manager (isFullPage).
+  if (!isFullPage) {
+    return <PinCameraStrip />;
+  }
+
   return (
     <div className={cn("mb-6 relative group/carousel", isFullPage && "mb-0")}>
-      {!isFullPage && (
-        <>
-          <button
-            onClick={() => scroll('left')}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            onClick={() => scroll('right')}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-10 p-2.5 bg-border border border-border rounded-full text-foreground opacity-0 group-hover/carousel:opacity-100 transition-all hidden md:flex items-center justify-center hover:bg-surface-2"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </>
-      )}
-
-      <div 
+      <div
         ref={scrollRef}
         className={cn(
           "flex gap-1.5 overflow-x-auto scrollbar-hide overscroll-x-contain py-2 items-center",
-          !isFullPage ? "p-0 mb-4 px-2" : "pb-2 px-2",
-          isFullPage && "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4 overflow-visible pb-0"
+          "pb-2 px-2",
+          "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4 overflow-visible pb-0"
         )}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'auto' }}
       >
         {/* Post Publicity Button - Only for Admin */}
         {isAdmin && (
-          <div className={cn(
-            "flex flex-col items-center gap-1 flex-shrink-0",
-            isFullPage && "aspect-square w-full"
-          )}>
-            <button 
-              onClick={() => setIsPosting(true)}
-              className={cn(
-                "rounded-sm bg-surface border border-border flex flex-col items-center justify-center relative group transition-all hover:bg-surface-2 shrink-0",
-                !isFullPage ? "w-[65px] h-[65px]" : "w-full h-full gap-3"
-              )}
-            >
               <div className={cn(
-                "w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20",
-                !isFullPage ? "w-6 h-6 mb-1" : "mb-2"
+                "flex flex-col items-center gap-1 flex-shrink-0",
+                isFullPage && "aspect-square w-full"
               )}>
-                <Plus size={!isFullPage ? 16 : 20} className="text-accent" />
-              </div>
-              <div className="text-center px-1">
-                <span className="text-xs sm:text-sm font-semibold text-muted-foreground block leading-tight">{t('postPublicity')}</span>
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* Publicity List */}
-        {sortedPublicity.map((item) => (
-            <div 
-              key={item.id} 
-              className={cn(
-                "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-surface border border-border transition-all hover:border-muted-foreground shrink-0",
-                !isFullPage ? "w-[85px] h-[85px]" : "aspect-square w-full"
-              )}
-              onClick={() => setSelectedPublicity(item)}
-            >
-              <div className="absolute inset-0 z-0">
-                {item.type === 'video' ? (
-                  <video src={item.mediaUrl} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                ) : (
-                  <img src={item.mediaUrl} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
-              </div>
-
-              {/* Label/Description at the bottom */}
-              <div className="absolute bottom-2 left-2 right-2 z-10">
-                <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2">
-                   {item.targetScreen || t('publicity')}
-                </p>
-              </div>
-
-              {isAdmin && isFullPage && (
-                <button 
-                  onClick={(e) => handleDelete(item.id, e)}
-                  className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                <button
+                  onClick={() => setIsPosting(true)}
+                  className={cn(
+                    "rounded-sm bg-surface border border-border flex flex-col items-center justify-center relative group transition-all hover:bg-surface-2 shrink-0",
+                    "w-full h-full gap-3"
+                  )}
                 >
-                  <Trash2 size={12} />
+                  <div className="w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20 mb-2">
+                    <Plus size={20} className="text-accent" />
+                  </div>
+                  <div className="text-center px-1">
+                    <span className="text-xs sm:text-sm font-semibold text-muted-foreground block leading-tight">{t('postPublicity')}</span>
+                  </div>
                 </button>
-              )}
-            </div>
-        ))}
+              </div>
+            )}
+
+            {/* Publicity List */}
+            {sortedPublicity.map((item) => (
+                <div
+                  key={item.id}
+                  className={cn(
+                    "flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer group relative overflow-hidden rounded-sm bg-surface border border-border transition-all hover:border-muted-foreground shrink-0",
+                    "aspect-square w-full"
+                  )}
+                  onClick={() => setSelectedPublicity(item)}
+                >
+                  <div className="absolute inset-0 z-0">
+                    {item.type === 'video' ? (
+                      <video src={item.mediaUrl} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    ) : (
+                      <img src={item.mediaUrl} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
+                  </div>
+
+                  {/* Label/Description at the bottom */}
+                  <div className="absolute bottom-2 left-2 right-2 z-10">
+                    <p className="text-xs font-semibold text-foreground leading-tight line-clamp-2">
+                       {item.targetScreen || t('publicity')}
+                    </p>
+                  </div>
+
+                  {isAdmin && isFullPage && (
+                    <button
+                      onClick={(e) => handleDelete(item.id, e)}
+                      className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+            ))}
 
         {/* Infinite Scroll Loader for full page */}
         {isFullPage && hasMore && (

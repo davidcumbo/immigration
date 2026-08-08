@@ -18,12 +18,130 @@
   --immih-accent: #1d9bf0;
 }
 
+/* Full-screen backdrop behind the map/camera. Literal dark, not
+   `bg-background`: these views mount outside Layout, so the theme tokens fall
+   back to the light palette and the chrome here is dark either way. */
+.immih-shell {
+  background: #0a0c10;
+  color: #fff;
+}
+
 /* Frosted panel used for the camera HUD chrome. */
 .immih-glass {
   background: rgba(10, 12, 16, 0.55);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Floating map controls. They sit on satellite imagery, which is busy and
+   swings from bright rooftop to dark canopy under the same button, so they
+   carry their own contrast: always-white icon, a drop shadow to lift them off
+   the photo, and a hairline that brightens on hover. */
+.immih-ctrl {
+  color: #fff;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+  transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1),
+              background-color 160ms ease,
+              border-color 160ms ease,
+              color 160ms ease;
+}
+
+.immih-ctrl:hover {
+  background: rgba(10, 12, 16, 0.72);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.immih-ctrl:active {
+  transform: scale(0.94);
+}
+
+.immih-ctrl:focus-visible {
+  outline: 2px solid var(--immih-accent);
+  outline-offset: 2px;
+}
+
+/* Toggled-on state (e.g. "following my location"). */
+.immih-ctrl-on {
+  color: var(--immih-accent);
+  border-color: rgba(29, 155, 240, 0.55);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(29, 155, 240, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .immih-ctrl { transition: none; }
+  .immih-ctrl:active { transform: none; }
+}
+
+/* The map container's own box. This has to live in CSS rather than ride on
+   Tailwind utilities: MapLibre stamps its own `maplibregl-map` class on the
+   container, and `maplibre-gl.css` declares `.maplibregl-map { position:
+   relative }` from an UNLAYERED stylesheet — which outranks Tailwind's
+   `absolute`, since Tailwind v4 emits utilities inside `@layer utilities` and
+   unlayered rules beat layered ones in the cascade. The container then falls
+   back to static flow, `inset-0` stops applying, and the height collapses to
+   0: a map that exists, loads tiles, and paints nothing.
+
+   `div.immih-map` (0,1,1) outranks `.maplibregl-map` (0,1,0) regardless of
+   which stylesheet the bundler emits first, and the explicit 100% size holds
+   the box up even if some future MapLibre version re-forces `position`. */
+div.immih-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* MapLibre ships its zoom/compass control and attribution as an opaque white
+   box with square corners — next to the glass controls above it reads as a
+   third-party widget dropped on the map. Scoped under .immih-map (set by
+   MapEngine) so no other MapLibre instance inherits this. */
+.immih-map .maplibregl-ctrl-group {
+  background: rgba(10, 12, 16, 0.55);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
+}
+
+.immih-map .maplibregl-ctrl-group button {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+
+.immih-map .maplibregl-ctrl-group button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.immih-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* The control icons are dark SVGs baked into MapLibre's stylesheet as data
+   URIs, so they can only be flipped to white by inverting them. */
+.immih-map .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(1.7);
+}
+
+/* Attribution is required by MapTiler/OSM, so it stays — just not as an opaque
+   white slab. The `.maplibregl-compact` variants are named explicitly because
+   MapLibre re-declares the white background on each of them. */
+.immih-map .maplibregl-ctrl-attrib,
+.immih-map .maplibregl-ctrl-attrib.maplibregl-compact,
+.immih-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: rgba(10, 12, 16, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.immih-map .maplibregl-ctrl-attrib a {
+  color: rgba(255, 255, 255, 0.6);
 }
 
 /* --- AR camera overlay -------------------------------------------------- */
@@ -116,4 +234,30 @@
   .immih-radar::after {
     animation: none;
   }
+}
+
+/* AR pin anchors.
+ *
+ * Position comes entirely from a transform written each animation frame (see
+ * PinCameraView's render loop), never from left/top — animating layout
+ * properties re-runs layout per pin per frame and rounds to whole pixels,
+ * which showed up as pins snapping and shaking instead of holding their
+ * real-world spot.
+ *
+ * will-change promotes each pin to its own compositor layer up front, so the
+ * per-frame transform never triggers paint. backface-visibility is the
+ * long-standing companion hint that keeps the layer on the GPU across
+ * browsers, and it also stops the sub-pixel text blurring that promoted
+ * layers can otherwise pick up. */
+.immih-pin-anchor {
+  will-change: transform;
+  backface-visibility: hidden;
+  /* transform-origin is deliberately left at its default (50% 50%). The
+   * per-frame transform is
+   *   translate3d(x,y,0) translate(-50%,-50%) scale(s)
+   * so the translates put the element's CENTRE on the projected point, and the
+   * scale must then happen about that same centre. Forcing origin to 0 0 would
+   * scale about the top-left corner instead, sliding a pin off its true
+   * position by an amount that grows as it scales — i.e. pins would drift with
+   * distance, which is precisely the class of bug this work exists to remove. */
 }

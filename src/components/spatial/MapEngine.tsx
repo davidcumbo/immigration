@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import {
-  Map as MapLibreMap, NavigationControl, type StyleSpecification,
+  AttributionControl, Map as MapLibreMap, NavigationControl, type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // Named import, not the bare `GeoJSON.*` global namespace: this project's
@@ -31,9 +31,12 @@ const OSM_FALLBACK_STYLE: StyleSpecification = {
   layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
 };
 
-function styleUrl(dark: boolean): string | StyleSpecification {
+// `hybrid` = satellite imagery + vector road/place labels on top. It still
+// carries the `maptiler_planet` vector source, so 3D buildings below keep
+// working; plain `satellite` has imagery only and would drop them.
+function styleUrl(): string | StyleSpecification {
   if (!MAPTILER_KEY) return OSM_FALLBACK_STYLE; // dev fallback — no terrain/3D without a key
-  return `https://api.maptiler.com/maps/streets-v2${dark ? '-dark' : ''}/style.json?key=${MAPTILER_KEY}`;
+  return `https://api.maptiler.com/maps/hybrid/style.json?key=${MAPTILER_KEY}`;
 }
 
 // MapTiler's vector planet source/schema — see maps/streets-v2*/style.json
@@ -67,12 +70,19 @@ export interface MapEngineProps {
   zoom?: number;
   pitch?: number;
   bearing?: number;
-  /** MapTiler light/dark variant. Defaults to true — the platform is dark-only (see Layout's `dark` class). */
-  dark?: boolean;
   userLocation?: UserLocation | null;
+  /**
+   * MapLibre's zoom/compass control. Defaults to on; turn it off for small
+   * embedded maps, where it lands in the same corner as the host's own chrome.
+   * (Attribution is not covered by this — MapTiler/OSM require it on every map.)
+   */
+  controls?: boolean;
   /** Eases the camera to follow `userLocation`, ignoring GPS jitter under ~5m. */
   followUser?: boolean;
   onReady?: (map: MapLibreMap) => void;
+  /** Fired when the map cannot render at all (no WebGL context) — the caller
+   *  is expected to show a message, since the container is otherwise blank. */
+  onFatalError?: (message: string) => void;
 }
 
 export interface MapEngineHandle {
@@ -82,15 +92,15 @@ export interface MapEngineHandle {
 }
 
 /**
- * Reusable 3D map shell — MapLibre GL + MapTiler vector tiles, terrain,
- * hillshade, 3D buildings, sky, and an animated user-location dot. Carries no
+ * Reusable 3D map shell — MapLibre GL + MapTiler satellite imagery, terrain,
+ * 3D buildings, sky, and an animated user-location dot. Carries no
  * pin-specific logic; PinMapView layers geo_pins on top via pinGlLayer.ts.
  * Meant to be the one map engine every future module (Stories, Events,
  * Journeys, Businesses) mounts and adds its own layer to, rather than each
  * standing up its own MapLibre instance.
  */
 export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function MapEngine(
-  { className, center, zoom = 16, pitch = 60, bearing = -20, dark = true, userLocation, followUser, onReady },
+  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, followUser, onReady, onFatalError },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -104,26 +114,45 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     easeTo: ({ durationMs, ...camera }) => mapRef.current?.easeTo({ ...camera, duration: durationMs ?? 600, essential: true }),
   }), []);
 
-  // Map is created once. `dark`/initial camera changes do not tear it down —
-  // callers use the imperative handle to move the camera afterwards.
+  // Map is created once. Initial camera changes do not tear it down — callers
+  // use the imperative handle to move the camera afterwards.
   useEffect(() => {
     if (!containerRef.current) return;
-    const map = new MapLibreMap({
-      container: containerRef.current,
-      style: styleUrl(dark),
-      center,
-      zoom,
-      pitch,
-      bearing,
-      // Crisper edges on the 3D building extrusions.
-      canvasContextAttributes: { antialias: true },
-      maxPitch: 75,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
+
+    let map: MapLibreMap;
+    try {
+      map = new MapLibreMap({
+        container: containerRef.current,
+        style: styleUrl(),
+        center,
+        zoom,
+        pitch,
+        bearing,
+        // Crisper edges on the 3D building extrusions.
+        canvasContextAttributes: { antialias: true },
+        maxPitch: 75,
+        // Placed manually below — MapLibre's default corner for it is
+        // bottom-right, which is exactly where the recenter button sits.
+        attributionControl: false,
+      });
+    } catch (err) {
+      // MapLibre needs a WebGL 2 context. When the browser refuses one — GPU
+      // acceleration off, or too many live WebGL contexts across open tabs,
+      // which Chrome caps — the constructor throws and the container is left
+      // empty. Without this the page renders as a silent blank rectangle.
+      onFatalError?.(err instanceof Error ? err.message : String(err));
+      return;
+    }
+
+    if (controls) map.addControl(new NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
+    map.addControl(new AttributionControl({ compact: true }), 'bottom-left');
+
+    map.on('error', (e) => console.error('[MapEngine]', e.error ?? e));
+    map.on('webglcontextlost', () => onFatalError?.('WebGL context lost'));
 
     map.on('load', () => {
-      setupTerrainAndBuildings(map);
+      // A style/terrain failure must not take the pin layer down with it.
+      try { setupTerrainAndBuildings(map); } catch (err) { console.error('[MapEngine] terrain/buildings', err); }
       onReady?.(map);
     });
 
@@ -199,7 +228,9 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     return () => cancelAnimationFrame(pulseFrameRef.current);
   }, [userLocation != null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={containerRef} className={className} />;
+  // `immih-map` scopes the restyling of MapLibre's own controls in spatial.css
+  // so it can't reach any other MapLibre instance mounted elsewhere.
+  return <div ref={containerRef} className={`immih-map ${className ?? ''}`} />;
 });
 
 function setupTerrainAndBuildings(map: MapLibreMap): void {
@@ -216,18 +247,11 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
     map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: TERRAIN_EXAGGERATION });
   }
 
-  // Insert hillshade/buildings below the first label layer so text and POI
-  // icons stay legible on top of them, instead of buried under a building.
+  // Insert buildings below the first label layer so text and POI icons stay
+  // legible on top of them, instead of buried under a building. (No hillshade
+  // layer: the satellite basemap already carries real terrain shading, and
+  // stacking a synthetic one on top only greys the imagery out.)
   const beforeId = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
-
-  if (map.getSource(TERRAIN_SOURCE_ID) && !map.getLayer('immih-hillshade')) {
-    map.addLayer({
-      id: 'immih-hillshade',
-      type: 'hillshade',
-      source: TERRAIN_SOURCE_ID,
-      paint: { 'hillshade-exaggeration': 0.3 },
-    }, beforeId);
-  }
 
   if (map.getSource(VECTOR_SOURCE_ID) && !map.getLayer('immih-3d-buildings')) {
     map.addLayer({
@@ -239,12 +263,13 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
       paint: {
         // Taller buildings read lighter, shorter ones darker — real massing
         // instead of a flat colour block, so the skyline actually reads at a
-        // glance instead of blending into the basemap.
+        // glance. Neutral greys rather than blue: over satellite imagery a
+        // tinted extrusion reads as a rendering artefact, not as a building.
         'fill-extrusion-color': [
           'interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 6],
-          0, '#3a5570',
-          40, '#5b7f9e',
-          120, '#8fb4d1',
+          0, '#5c6169',
+          40, '#868c95',
+          120, '#c2c8d0',
         ],
         // MapLibre's built-in per-face lighting gradient — turns flat colour
         // fills into shaded, genuinely three-dimensional-looking massing.
@@ -257,15 +282,15 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
   }
 
   // Sky is a Map-level property (map.setSky), not an addLayer type, in this
-  // MapLibre version — a blue-tinted atmosphere to match the platform accent
-  // and the dark basemap, visible once tilted past the horizon.
+  // MapLibre version. Daylight tones, because the basemap is satellite imagery
+  // shot in daylight — a night sky above it would read as a broken composite.
   map.setSky({
-    'sky-color': '#0a1520',
-    'horizon-color': '#1d9bf0',
-    'fog-color': '#0a1520',
-    'horizon-fog-blend': 0.6,
-    'sky-horizon-blend': 0.7,
-    'atmosphere-blend': 0.6,
+    'sky-color': '#3f7dbf',
+    'horizon-color': '#cfe3f5',
+    'fog-color': '#dbe7f2',
+    'horizon-fog-blend': 0.5,
+    'sky-horizon-blend': 0.8,
+    'atmosphere-blend': 0.5,
   });
 }
 

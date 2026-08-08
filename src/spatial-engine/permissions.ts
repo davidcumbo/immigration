@@ -48,3 +48,12 @@ export async function canAutoStartCamera(): Promise<boolean> {
 
   return camera === 'granted' && geolocation === 'granted';
 }
+
+/**
+ * The map-only counterpart. A map needs a position to centre on but no camera
+ * and no motion sensors, so gating it behind `canAutoStartCamera` would leave
+ * the map stuck on its fallback city for anyone who never granted the camera.
+ */
+export async function canAutoStartLocation(): Promise<boolean> {
+  return (await permissionState('geolocation')) === 'granted';
+}

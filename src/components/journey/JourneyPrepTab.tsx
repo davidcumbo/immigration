@@ -563,22 +563,15 @@ REGRAS CRUCIAIS:
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed top-0 bottom-[56px] left-0 right-0 z-[49] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[calc(100vh-56px)] md:h-[calc(100vh-48px)] bg-surface p-1"
+              ? "fixed inset-0 z-[90] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[100dvh] md:h-[calc(100vh-48px)] bg-surface p-1"
               : "bg-surface border border-border rounded-sm p-1 mt-10"
             }
           >
             {/* Header com os seletores de Personagem e Modo */}
-            <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                   <Mic size={16} className="text-accent" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    {t('liveSimulationWithPanfilo')}
-                    <span className="px-1.5 py-0.5 rounded-full bg-accent/10 border border-accent/20 text-xs text-accent font-bold">BETA</span>
-                  </h3>
-                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('trainAnswersRealTime')}</p>
                 </div>
               </div>
 
@@ -687,19 +680,19 @@ REGRAS CRUCIAIS:
             </div>
 
             {/* Balões da Conversa */}
-            <div className={`p-4 bg-background m-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
+            <div className={`p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
               {messages.map((msg, index) => {
                 const isUser = msg.role === 'user';
-                const { cleanContent, correctAnswer } = isUser 
+                const { cleanContent, correctAnswer } = isUser
                   ? { cleanContent: msg.content, correctAnswer: null }
                   : parseMessageContent(msg.content);
 
                 return (
                   <div
                     key={index}
-                    className={`flex gap-3 max-w-[85%] ${
+                    className={`flex gap-3 max-w-[94%] ${
                       isUser ? 'self-end flex-row-reverse' : 'self-start'
                     }`}
                   >
@@ -744,7 +737,7 @@ REGRAS CRUCIAIS:
               })}
 
               {awaitingFirstToken && (
-                <div className="flex gap-3 max-w-[85%] self-start animate-pulse">
+                <div className="flex gap-3 max-w-[94%] self-start animate-pulse">
                   <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
                   <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
@@ -757,7 +750,10 @@ REGRAS CRUCIAIS:
             </div>
 
             {/* Input e envio de mensagens */}
-            <div className="p-4 border-t border-border bg-background/30 flex items-center gap-3">
+            <div
+              className="p-4 border-t border-border bg-background/30 flex items-center gap-3 shrink-0"
+              style={isExpanded ? { paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}
+            >
               <input
                 type="text"
                 value={inputMessage}

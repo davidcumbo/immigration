@@ -32,6 +32,7 @@ export function PinMapView() {
   const layerRef = useRef<PinGlLayerHandle | null>(null);
   const [followUser, setFollowUser] = useState(true);
   const [selected, setSelected] = useState<NearbyGeoPin | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
 
   useEffect(() => {
     session.start();
@@ -56,7 +57,7 @@ export function PinMapView() {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-background text-foreground">
+    <div className="immih-shell fixed inset-0 z-[60]">
       <MapEngine
         ref={engineRef}
         className="absolute inset-0"
@@ -64,9 +65,9 @@ export function PinMapView() {
         zoom={16}
         pitch={60}
         bearing={-20}
-        dark
         userLocation={pose ? { lng: pose.longitude, lat: pose.latitude, accuracy: pose.accuracy } : null}
         followUser={followUser}
+        onFatalError={() => setMapFailed(true)}
         onReady={(map) => {
           layerRef.current = attachPinLayer(map, (pinId) => {
             const pin = pins.find((p) => p.id === pinId);
@@ -80,33 +81,46 @@ export function PinMapView() {
       />
 
       {/* Floating glass header, over the map rather than pushing it down —
-          this is what makes it read as a map product, not a boxed widget. */}
-      <div className="absolute top-0 left-0 right-0 p-4 flex items-center gap-3 pointer-events-none">
+          this is what makes it read as a map product, not a boxed widget.
+          Text is literal white, not `text-foreground`: this route renders
+          outside Layout, so the theme tokens resolve to the light palette while
+          the glass stays dark — that combination was unreadable. */}
+      <div className="absolute top-0 left-0 right-0 p-4 flex items-center gap-2.5 pointer-events-none">
         <button
           onClick={() => navigate('/pins')}
-          className="immih-glass pointer-events-auto p-2.5 rounded-full text-foreground"
+          aria-label={t('back')}
+          className="immih-glass immih-ctrl pointer-events-auto w-11 h-11 flex items-center justify-center rounded-full"
         >
           <ArrowLeft size={18} />
         </button>
         <div className="immih-glass pointer-events-auto px-4 py-2 rounded-full">
-          <p className="text-sm font-semibold text-foreground leading-tight">{t('pinsMap')}</p>
-          <p className="text-xs font-bold text-muted-foreground leading-tight">{t('pinsRadiusLabel')}</p>
+          <p className="text-sm font-semibold text-white leading-tight">{t('pinsMap')}</p>
+          <p className="text-[11px] font-bold text-white/60 leading-tight">{t('pinsRadiusLabel')}</p>
         </div>
       </div>
 
       <button
         onClick={handleRecenter}
         aria-label={t('pinsRecenter')}
-        className={`immih-glass absolute bottom-8 right-4 p-3 rounded-full transition-colors ${followUser ? 'text-accent' : 'text-foreground'}`}
+        aria-pressed={followUser}
+        className={`immih-glass immih-ctrl absolute bottom-8 right-4 w-12 h-12 flex items-center justify-center rounded-full ${followUser ? 'immih-ctrl-on' : ''}`}
       >
         <LocateFixed size={20} />
       </button>
 
-      {(!pose || isLoading) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background/70 pointer-events-none">
+      {mapFailed && (
+        <div className="absolute inset-0 flex items-center justify-center p-6">
+          <p className="immih-glass px-4 py-3 rounded-sm text-sm font-semibold text-white/80 text-center max-w-sm">
+            {t('pinsMapUnavailable')}
+          </p>
+        </div>
+      )}
+
+      {!mapFailed && (!pose || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none">
           <div className="immih-glass flex items-center gap-2 px-4 py-2.5 rounded-full">
-            <Loader2 size={18} className="animate-spin text-accent" />
-            <span className="text-xs font-bold text-muted-foreground">{t('pinsCapturingLocation')}</span>
+            <Loader2 size={18} className="animate-spin" style={{ color: 'var(--immih-accent)' }} />
+            <span className="text-xs font-bold text-white/80">{t('pinsCapturingLocation')}</span>
           </div>
         </div>
       )}
