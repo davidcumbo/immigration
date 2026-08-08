@@ -17,7 +17,13 @@ import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
-import { FEED_QUERY_KEY, FEED_FRESHNESS } from '../lib/feedQuery';
+import {
+  FEED_QUERY_KEY,
+  FEED_FRESHNESS,
+  INITIAL_FEED_PAGE_PARAM,
+  normalizeFeedPageParam,
+  type FeedPageParam,
+} from '../lib/feedQuery';
 import { Editor } from '@tiptap/react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -26,20 +32,6 @@ import { Avatar } from './Avatar';
 import { DEFAULT_BLOG_POSTS, DEFAULT_NEWS_POSTS } from '../pages/BlogPage';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-
-/**
- * `page` drives the three offset-paginated sources (posts/journeys/events);
- * `turismoCursor` drives the keyset-paginated turismo RPC. Carrying both in
- * pageParam (rather than a plain number + a side-channel ref for the cursor)
- * means getNextPageParam derives the next page's params from the CURRENT
- * page's own returned data every time — including when React Query refetches
- * an already-fetched page (FEED_FRESHNESS enables that), which a ref would get
- * out of sync with.
- */
-interface FeedPageParam {
-  page: number;
-  turismoCursor: string | null;
-}
 
 export function Feed() {
   const { session } = useAuth();
@@ -217,7 +209,10 @@ export function Feed() {
   } = useInfiniteQuery({
     queryKey: FEED_QUERY_KEY,
     queryFn: async ({ pageParam }: { pageParam: FeedPageParam }) => {
-      const { page, turismoCursor } = pageParam;
+      // Normalised rather than destructured directly: pageParam can come back
+      // from the persisted localStorage cache in an older shape. See
+      // normalizeFeedPageParam for the incident this guards against.
+      const { page, turismoCursor } = normalizeFeedPageParam(pageParam);
       const PAGE_SIZE_POSTS = 20;
 
       // The 4 sources below are independent of each other, so they run as one
@@ -407,8 +402,8 @@ export function Feed() {
         nextTurismoCursor,
       };
     },
-    initialPageParam: { page: 0, turismoCursor: null } as FeedPageParam,
-    getNextPageParam: (lastPage) =>
+    initialPageParam: INITIAL_FEED_PAGE_PARAM,
+    getNextPageParam: (lastPage): FeedPageParam | undefined =>
       lastPage.nextPage === undefined
         ? undefined
         : { page: lastPage.nextPage, turismoCursor: lastPage.nextTurismoCursor },

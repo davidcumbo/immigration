@@ -22,11 +22,61 @@
  */
 
 /**
- * Bump the suffix whenever the shape of a feed item changes. The feed is
- * persisted to localStorage, so a shape change must not reuse entries written
- * by the previous shape.
+ * Bump the suffix whenever the shape of a feed item OR of the page param
+ * changes. The feed is persisted to localStorage, so a shape change must not
+ * reuse entries written by the previous shape.
+ *
+ * v3 -> v4 was exactly that mistake, and it is worth recording because the
+ * symptom was so disproportionate to the cause: pageParam changed from a bare
+ * number to an object, the key was NOT bumped, and every returning visitor's
+ * restored cache still held numeric pageParams. Destructuring `{ page }` out
+ * of a number yields undefined, `.range(NaN, NaN)` is rejected by PostgREST,
+ * the query throws, and the feed renders completely empty — with no error
+ * shown, because a thrown query just leaves `data` undefined.
  */
-export const FEED_QUERY_KEY = ['feed', 'v3-with-events'] as const;
+export const FEED_QUERY_KEY = ['feed', 'v4-object-pageparam'] as const;
+
+/**
+ * `page` drives the three offset-paginated sources (posts/journeys/events);
+ * `turismoCursor` drives the keyset-paginated turismo RPC.
+ *
+ * Both are carried in the page param itself rather than a plain number plus a
+ * side-channel ref, so getNextPageParam derives the next page's params from
+ * the CURRENT page's own returned data every time — including when React Query
+ * refetches an already-fetched page (FEED_FRESHNESS enables that), which a ref
+ * would get out of sync with.
+ */
+export interface FeedPageParam {
+  page: number;
+  turismoCursor: string | null;
+}
+
+export const INITIAL_FEED_PAGE_PARAM: FeedPageParam = { page: 0, turismoCursor: null };
+
+/**
+ * Coerces whatever the persisted cache hands back into a usable page param.
+ *
+ * Versioning FEED_QUERY_KEY is the real defence (a bumped key is simply never
+ * matched against old entries), and this is the belt to that pair of braces:
+ * the versioning step is a convention a human has to remember, it was missed
+ * once, and the cost of missing it was a silently blank feed for every
+ * returning user. Falling back to page 0 shows the top of the feed, which is
+ * always better than showing nothing.
+ */
+export function normalizeFeedPageParam(raw: unknown): FeedPageParam {
+  // Legacy shape: the bare page number used up to and including v3.
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return { page: raw, turismoCursor: null };
+  }
+  if (raw && typeof raw === 'object') {
+    const { page, turismoCursor } = raw as Partial<FeedPageParam>;
+    return {
+      page: typeof page === 'number' && Number.isFinite(page) ? page : 0,
+      turismoCursor: typeof turismoCursor === 'string' ? turismoCursor : null,
+    };
+  }
+  return { ...INITIAL_FEED_PAGE_PARAM };
+}
 
 export const FEED_FRESHNESS = {
   staleTime: 60_000,

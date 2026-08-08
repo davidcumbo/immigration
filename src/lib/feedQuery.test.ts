@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { QueryClient, InfiniteQueryObserver, hydrate } from '@tanstack/react-query';
-import { FEED_QUERY_KEY, FEED_FRESHNESS } from './feedQuery';
+import {
+  FEED_QUERY_KEY,
+  FEED_FRESHNESS,
+  INITIAL_FEED_PAGE_PARAM,
+  normalizeFeedPageParam,
+} from './feedQuery';
 
 // The global defaults from queryClient.ts, which cannot be imported here because
 // that module reaches for window.localStorage at load time. Kept in sync by the
@@ -115,5 +120,47 @@ describe('feed freshness policy', () => {
     // ProfilePage invalidates ['feed']; a key that stopped starting with it would
     // silently stop refreshing after you publish.
     expect(FEED_QUERY_KEY[0]).toBe('feed');
+  });
+});
+
+describe('normalizeFeedPageParam', () => {
+  // Regression guard for a real incident: pageParam changed from a bare number
+  // to an object without bumping FEED_QUERY_KEY, so returning users' persisted
+  // caches still held numbers. `{ page }` destructured off a number is
+  // undefined -> .range(NaN, NaN) -> PostgREST rejects it -> the query throws
+  // -> the feed renders completely blank, with nothing shown to explain it.
+  it('rescues the legacy bare-number page param instead of yielding NaN', () => {
+    expect(normalizeFeedPageParam(0)).toEqual({ page: 0, turismoCursor: null });
+    expect(normalizeFeedPageParam(3)).toEqual({ page: 3, turismoCursor: null });
+  });
+
+  it('passes a well-formed param through unchanged', () => {
+    const param = { page: 2, turismoCursor: '2026-08-08T00:00:00Z' };
+    expect(normalizeFeedPageParam(param)).toEqual(param);
+  });
+
+  it('falls back to page 0 for anything unusable', () => {
+    for (const bad of [undefined, null, NaN, 'nonsense', {}, { page: 'x' }, { page: NaN }, []]) {
+      expect(normalizeFeedPageParam(bad)).toEqual(INITIAL_FEED_PAGE_PARAM);
+    }
+  });
+
+  it('drops a non-string cursor rather than passing it to the RPC', () => {
+    expect(normalizeFeedPageParam({ page: 1, turismoCursor: 12345 })).toEqual({
+      page: 1,
+      turismoCursor: null,
+    });
+  });
+
+  it('never produces a range that would build a NaN offset', () => {
+    const PAGE_SIZE = 20;
+    for (const raw of [undefined, null, 'x', {}, { page: NaN }, 4]) {
+      const { page } = normalizeFeedPageParam(raw);
+      const from = page * PAGE_SIZE;
+      const to = (page + 1) * PAGE_SIZE - 1;
+      expect(Number.isFinite(from)).toBe(true);
+      expect(Number.isFinite(to)).toBe(true);
+      expect(from).toBeGreaterThanOrEqual(0);
+    }
   });
 });
