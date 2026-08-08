@@ -184,7 +184,29 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": CONTENT_SECURITY_POLICY,
   "Permissions-Policy": "geolocation=(self), camera=(self), microphone=(self), payment=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
+  // Default: only same-site requests may read these responses (blocks cross-origin
+  // Spectre-style reads of API JSON/private objects). serveMedia() below overrides
+  // this to "cross-origin" for /media/* specifically — the CSP's img-src/media-src
+  // comments explain why: historical uploads have their public URL permanently baked
+  // in as an absolute https://immi7.pages.dev/media/... link, a DIFFERENT registrable
+  // domain from immitrip.com, so "same-site" alone would break loading them.
+  "Cross-Origin-Resource-Policy": "same-site",
 };
+
+// Bounds every outbound fetch this Worker makes. Without this, an upstream hang
+// (Supabase, Stripe, Workers AI, Gemini) propagates into a request that never
+// resolves — the caller waits until the platform itself kills the connection,
+// with no error surfaced. Durations are per-call-shape, not one global number:
+// auth/RPC calls hit PostgREST and should be fast; the AI calls are given more
+// room since they're bounded by max_tokens anyway, not by us guessing right.
+const FETCH_TIMEOUT = {
+  AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
+  RPC_MS: 10_000, // callUserRpc/callServiceRoleRpc — PostgREST RPC calls
+  GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
+  CHAT_MS: 45_000, // callWorkersAI() — streaming SSE; generous so a normal slower
+  //                  generation isn't cut off mid-stream, still bounds a true hang
+  STRIPE_MS: 15_000,
+} as const;
 
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
@@ -203,12 +225,19 @@ function getBearerToken(request: Request): string | null {
 
 async function getUserId(token: string | null, env: Env): Promise<string | null> {
   if (!token) return null;
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-    headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
-  });
-  if (!r.ok) return null;
-  const user = (await r.json()) as { id?: string };
-  return user?.id ?? null;
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.AUTH_MS),
+    });
+    if (!r.ok) return null;
+    const user = (await r.json()) as { id?: string };
+    return user?.id ?? null;
+  } catch {
+    // Timeout or network failure — treat exactly like "not authenticated" rather
+    // than letting every route this gates (every authenticated endpoint) hang.
+    return null;
+  }
 }
 
 // --- Per-user rate limit backed by KV (approximate; eventually consistent) ---
@@ -271,6 +300,7 @@ async function callUserRpc(
       apikey: env.SUPABASE_ANON_KEY,
     },
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
   });
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok, status: r.status, data };
@@ -384,6 +414,11 @@ async function callWorkersAI(
       max_tokens: opts.max_tokens ?? 3072,
       temperature: opts.temperature ?? 0.7,
     }),
+    // Bounds only "never got a response at all" — once bytes start streaming,
+    // AbortSignal.timeout still fires at this wall-clock mark regardless of
+    // activity, so this is intentionally generous (see FETCH_TIMEOUT.CHAT_MS)
+    // rather than tuned to a typical response time.
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.CHAT_MS),
   });
 }
 
@@ -506,6 +541,7 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
       ...(useGateway ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` } : {}),
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS),
   });
   if (!r.ok) {
     const errText = await r.text();
@@ -548,7 +584,13 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  const { model, contents, config } = (await request.json()) as any;
+  let requestBody: { model?: string; contents?: any; config?: any };
+  try {
+    requestBody = (await request.json()) as typeof requestBody;
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const { model, contents, config } = requestBody;
   const body = buildRestBody(contents, config);
   const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
 
@@ -583,7 +625,10 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   }
   // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
   await refundCredits(token, deduction.transactionId, "Gemini generation failed", env);
-  return json({ error: lastError?.message || "Failed to generate content." }, 500);
+  // lastError.message carries the raw upstream response text (`Gemini ${status}: ${body}`) —
+  // useful for our own logs, not something to hand an end user. Log the real one, return generic.
+  console.error("Gemini cascade exhausted:", lastError?.message || lastError);
+  return json({ error: "Não foi possível gerar o conteúdo. Tenta novamente em instantes." }, 500);
 }
 
 export function extFromName(name: string): string {
@@ -670,6 +715,7 @@ async function callServiceRoleRpc(
       apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
     },
     body: JSON.stringify(args),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) console.error(`${fn} (service_role) failed:`, r.status, data);
@@ -768,7 +814,10 @@ async function handleCreditsCheckout(request: Request, env: Env, origin: string)
   // packages, so an inactive/nonexistent id simply returns nothing.
   const pkgRes = await fetch(
     `${env.SUPABASE_URL}/rest/v1/ai_credit_packages?id=eq.${encodeURIComponent(packageId)}&is_active=eq.true&select=id,name,stripe_price_id`,
-    { headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY } }
+    {
+      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    }
   );
   const pkgs = (await pkgRes.json().catch(() => [])) as Array<{ id: string; name: string; stripe_price_id: string }>;
   const pkg = Array.isArray(pkgs) ? pkgs[0] : undefined;
@@ -792,6 +841,7 @@ async function handleCreditsCheckout(request: Request, env: Env, origin: string)
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: form.toString(),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.STRIPE_MS),
   });
   const session = (await stripeRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: any };
   if (!stripeRes.ok || !session?.url || !session?.id) {
@@ -899,6 +949,12 @@ async function serveMedia(key: string, env: Env): Promise<Response> {
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  // Override the default same-site CORP: historical uploads have their public URL
+  // permanently baked in as an absolute https://immi7.pages.dev/media/... link (a
+  // different registrable domain from immitrip.com), so same-site would block
+  // loading them cross-domain. This is the one route that genuinely needs it —
+  // /private, API JSON, and the SPA shell all keep the same-site default.
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   return new Response(obj.body, { headers });
 }
 
@@ -949,7 +1005,12 @@ export default {
         return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);
       }
     } catch (error: any) {
-      return json({ error: error?.message || "Server error." }, 500);
+      // error.message can carry raw upstream response bodies, stack-adjacent detail,
+      // or (for a timed-out fetch) an AbortError message — none of that belongs in a
+      // response to the client. Log the real one server-side (Worker logs,
+      // `observability: enabled` in wrangler.worker.jsonc), return a generic message.
+      console.error("Unhandled request error:", pathname, error?.message || error);
+      return json({ error: "Server error." }, 500);
     }
 
     // Fallback: static SPA assets (with SPA not-found handling from wrangler).

@@ -1,19 +1,18 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      retry: 1,
-    },
-  },
-});
+// Note: no QueryClientProvider here. App.tsx wraps its entire tree in
+// <QueryProvider> (src/components/QueryProvider.tsx), which is the actual
+// client used everywhere (persisted to localStorage, 10min staleTime — see
+// src/lib/queryClient.ts). A second, differently-configured QueryClient used
+// to be created and provided here too, but since it wrapped <App/> from the
+// outside, QueryProvider's inner one always shadowed it for every component
+// in the tree — it was created on every load and never actually used by
+// anything. Removed rather than left as dead weight.
 
 // Set the theme attribute before the first paint to avoid a flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
@@ -27,11 +26,9 @@ if (!storedLanguage || !['en', 'pt', 'fr', 'es'].includes(storedLanguage)) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </QueryClientProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
     </ErrorBoundary>
   </StrictMode>,
 );

@@ -318,8 +318,11 @@ async function startServer() {
       await refundCredits(token, deduction.transactionId, "Gemini generation failed");
       throw lastError || new Error("Failed to generate content after retries.");
     } catch (error: any) {
-      console.error("Gemini API proxy error:", error);
-      res.status(500).json({ error: error.message || "Failed to generate content." });
+      // Dev-only mirror of worker/index.ts's handleGenerate — same fix applied there:
+      // error.message can carry raw upstream response text, not something to hand
+      // back to the client even in local dev.
+      console.error("Gemini API proxy error:", error.message || error);
+      res.status(500).json({ error: "Não foi possível gerar o conteúdo. Tenta novamente em instantes." });
     }
   });
 

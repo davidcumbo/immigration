@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { supabase } from '../lib/supabase';
-import { sanitizeHtml } from '../lib/sanitize';
+import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -134,16 +134,13 @@ export const PostCard: React.FC<{
 
   const displayContent = post.content;
 
-  const processedContent = React.useMemo(() => {
-    if (!displayContent) return '';
-    // Sanitize first (content may originate from a direct API write, not just the
-    // editor UI) — only then inject the highlight span, whose template is a fixed
-    // safe string with just the regex-matched alphanumeric ID interpolated.
-    const safe = sanitizeHtml(displayContent);
-    return safe.replace(/(EDXIMMIG-USR-[A-Z0-9]+)/g, (match) => {
-      return `<strong class="public-id-link text-accent hover:underline cursor-pointer font-semibold tracking-tight" data-public-id="${match}">${match}</strong>`;
-    });
-  }, [displayContent]);
+  // Sanitizes, then chips the public IDs — both steps happen on the parsed DOM inside
+  // sanitizeHtmlWithPublicIds(), so the ID transform can never reach into an attribute
+  // value the sanitizer kept (which the previous string-level .replace() could).
+  const processedContent = React.useMemo(
+    () => (displayContent ? sanitizeHtmlWithPublicIds(displayContent) : ''),
+    [displayContent]
+  );
 
   /**
    * The cover: the post's own image and description. It is the first panel of the

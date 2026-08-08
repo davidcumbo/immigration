@@ -129,12 +129,14 @@ export function AuthPage() {
         setResetEmailSent(true);
         addToast(t('resetEmailSent'), 'info');
       } else if (isLogin) {
-        const loginIdentifier = usePhone ? formData.phone : formData.email;
-        const { error } = await supabase.auth.signInWithPassword({
-          email: loginIdentifier,
-          password: formData.password,
-          options: { captchaToken: captchaToken || undefined },
-        });
+        // signInWithPassword takes either {email,password} or {phone,password} —
+        // a phone number sent under `email` fails Supabase Auth's email format
+        // check, so the phone-login toggle never actually worked.
+        const { error } = await supabase.auth.signInWithPassword(
+          usePhone
+            ? { phone: formData.phone, password: formData.password, options: { captchaToken: captchaToken || undefined } }
+            : { email: formData.email, password: formData.password, options: { captchaToken: captchaToken || undefined } }
+        );
         if (error) throw error;
       } else {
         const { data, error } = await supabase.auth.signUp({

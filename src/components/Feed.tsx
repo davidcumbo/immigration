@@ -27,6 +27,20 @@ import { DEFAULT_BLOG_POSTS, DEFAULT_NEWS_POSTS } from '../pages/BlogPage';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
+/**
+ * `page` drives the three offset-paginated sources (posts/journeys/events);
+ * `turismoCursor` drives the keyset-paginated turismo RPC. Carrying both in
+ * pageParam (rather than a plain number + a side-channel ref for the cursor)
+ * means getNextPageParam derives the next page's params from the CURRENT
+ * page's own returned data every time — including when React Query refetches
+ * an already-fetched page (FEED_FRESHNESS enables that), which a ref would get
+ * out of sync with.
+ */
+interface FeedPageParam {
+  page: number;
+  turismoCursor: string | null;
+}
+
 export function Feed() {
   const { session } = useAuth();
   const { t } = useLanguage();
@@ -202,31 +216,96 @@ export function Feed() {
     isRefetching,
   } = useInfiniteQuery({
     queryKey: FEED_QUERY_KEY,
-    queryFn: async ({ pageParam = 0 }: { pageParam?: number }) => {
-      // Fetch posts
+    queryFn: async ({ pageParam }: { pageParam: FeedPageParam }) => {
+      const { page, turismoCursor } = pageParam;
       const PAGE_SIZE_POSTS = 20;
-      const { data: postsData, error: postsError } = await supabase
-        .from('posts')
-        .select(`
-          *,
-          author:profiles(name:full_name, avatar:avatar_url, role),
-          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-          stamps:stamps(author_id),
-          comments:comments(id),
-          ${POST_SLIDES_SELECT}
-        `)
-        .order('created_at', { ascending: false })
-        .range(pageParam * PAGE_SIZE_POSTS, (pageParam + 1) * PAGE_SIZE_POSTS - 1);
 
+      // The 4 sources below are independent of each other, so they run as one
+      // Promise.all round trip instead of 4 sequential awaits (previously the
+      // total latency was the SUM of all 4; now it's the slowest one).
+      //
+      // `posts` no longer embeds `stamps:stamps(author_id)` / `comments:comments(id)`
+      // — those pulled EVERY like and EVERY comment row for all 20 posts on the
+      // page just to read `.length`, so response size grew with a post's total
+      // engagement instead of with page size (a post with 50k likes made the
+      // feed unloadable for everyone). `likes_count`/`comments_count` are now
+      // maintained by triggers (see the 20260808101000 migration) and read
+      // directly; "did I like this?" is answered by one small batched query
+      // below instead of embedding the whole stamps table per post.
+      const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
+        supabase
+          .from('posts')
+          .select(`
+            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+            text_align, vertical_align, likes_count, comments_count,
+            author:profiles(name:full_name, avatar:avatar_url, role),
+            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
+            ${POST_SLIDES_SELECT}
+          `)
+          .order('created_at', { ascending: false })
+          .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1),
+        // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
+        // that made every page after the first refetch the same 10 rows).
+        // turismoCursor is carried in pageParam itself (see getNextPageParam
+        // below) rather than a ref, so it stays correct across refetches —
+        // React Query re-invokes queryFn once per already-fetched page in order
+        // when FEED_FRESHNESS triggers a refetch, and a ref would desync from
+        // which page is actually being re-run; deriving the next cursor from
+        // each page's own returned data does not have that problem.
+        supabase.rpc('get_paginated_turismo_posts', {
+          p_limit: 10,
+          p_cursor: turismoCursor,
+        }),
+        supabase
+          .from('turismo_journeys')
+          .select(`
+            *,
+            profiles:user_id (
+              full_name,
+              avatar_url,
+              role
+            )
+          `)
+          .or('status.eq.published,status.is.null')
+          .order('created_at', { ascending: false })
+          .range(page * 5, (page + 1) * 5 - 1),
+        supabase
+          .from('events')
+          .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
+          .order('created_at', { ascending: false })
+          .range(page * 5, (page + 1) * 5 - 1),
+      ]);
+
+      const { data: postsData, error: postsError } = postsRes;
       if (postsError) throw postsError;
+      const { data: turismoData } = turismoRes;
+      const { data: journeysData } = journeysRes;
+      const { data: eventsData } = eventsRes;
+
+      // Oldest row this page returned — passed as next page's turismoCursor.
+      const nextTurismoCursor =
+        turismoData && turismoData.length > 0 ? turismoData[turismoData.length - 1].created_at : turismoCursor;
+
+      // Batched "did I like this post?" — one query for the whole page instead
+      // of embedding every like row for every post. Bounded by PAGE_SIZE_POSTS
+      // (≤20 rows back), regardless of how many people liked any of them.
+      const postIds = (postsData || []).map((p: any) => p.id);
+      let stampedPostIds = new Set<string>();
+      if (session && postIds.length > 0) {
+        const { data: myStamps } = await supabase
+          .from('stamps')
+          .select('post_id')
+          .eq('author_id', session.user.id)
+          .in('post_id', postIds);
+        stampedPostIds = new Set((myStamps || []).map((s: any) => s.post_id));
+      }
 
       // Extract formatted items (same logic as before)
-      const formattedPosts = postsData.map((post: any) => {
+      const formattedPosts = (postsData || []).map((post: any) => {
         const isBusinessPost = !!post.business_id && !!post.business;
         const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
-        const isStamped = session ? post.stamps?.some((s: any) => s.author_id === session.user.id) : false;
-        
+
         return {
           id: post.id,
           type: 'post',
@@ -243,34 +322,15 @@ export function Feed() {
           title: post.title,
           image: post.image_url,
           youtube_url: post.youtube_url,
+          text_align: post.text_align,
+          vertical_align: post.vertical_align,
           slides: mapSlideRows(post.slides),
-          likes: post.stamps?.length || 0,
-          comments: post.comments?.length || 0,
+          likes: post.likes_count || 0,
+          comments: post.comments_count || 0,
           timestamp: post.created_at,
-          isStamped: isStamped,
+          isStamped: stampedPostIds.has(post.id),
         };
       });
-
-      // Fetch turismo (Simplified for demonstration, ideally this would also be optimized)
-      const { data: turismoData } = await supabase.rpc('get_paginated_turismo_posts', { 
-        p_limit: 10,
-        p_cursor: pageParam === 0 ? null : null // Add real cursor logic if possible
-      });
-
-      // Fetch turismo journeys from database
-      const { data: journeysData } = await supabase
-        .from('turismo_journeys')
-        .select(`
-          *,
-          profiles:user_id (
-            full_name,
-            avatar_url,
-            role
-          )
-        `)
-        .or('status.eq.published,status.is.null')
-        .order('created_at', { ascending: false })
-        .range(pageParam * 5, (pageParam + 1) * 5 - 1);
 
       const formattedJourneys = (journeysData || []).map((j: any) => {
         const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
@@ -292,13 +352,6 @@ export function Feed() {
           timestamp: j.created_at,
         };
       });
-
-      // Fetch newly created community events
-      const { data: eventsData } = await supabase
-        .from('events')
-        .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
-        .order('created_at', { ascending: false })
-        .range(pageParam * 5, (pageParam + 1) * 5 - 1);
 
       const formattedEvents = (eventsData || []).map((e: any) => ({
         id: e.id,
@@ -339,7 +392,7 @@ export function Feed() {
           const chunk = tData.slice(tIdx, tIdx + 3);
           if (chunk.length > 0) {
             interleaved.push({
-              id: `turismo-group-${pageParam}-${tIdx}`,
+              id: `turismo-group-${page}-${tIdx}`,
               type: 'turismo_group',
               posts: chunk
             });
@@ -350,11 +403,15 @@ export function Feed() {
 
       return {
         items: interleaved,
-        nextPage: postsData.length === PAGE_SIZE_POSTS ? pageParam + 1 : undefined,
+        nextPage: (postsData?.length || 0) === PAGE_SIZE_POSTS ? page + 1 : undefined,
+        nextTurismoCursor,
       };
     },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => lastPage.nextPage,
+    initialPageParam: { page: 0, turismoCursor: null } as FeedPageParam,
+    getNextPageParam: (lastPage) =>
+      lastPage.nextPage === undefined
+        ? undefined
+        : { page: lastPage.nextPage, turismoCursor: lastPage.nextTurismoCursor },
     // Without these the persisted snapshot is never revalidated — see feedQuery.ts.
     ...FEED_FRESHNESS,
   });
@@ -394,19 +451,26 @@ export function Feed() {
   }
 
   return (
-    <div 
-      className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen" 
-      data-loading={isLoading}
-    >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Feed and Stories */}
-        <div className="lg:col-span-8 space-y-6 max-w-2xl w-full mx-auto">
-          <div className="relative z-10">
-            {/* Stories Section */}
-            <Stories />
+    <>
+      {/* Full-bleed camera strip: sits flush under the header and spans the
+          platform's full content width — deliberately outside the max-w-7xl/
+          max-w-2xl wrappers below, which is what caps everything else to the
+          centered reading column. */}
+      <Stories />
 
-            <div 
+      <div
+        className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen"
+        data-loading={isLoading}
+      >
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        {/* Left Column: Feed — pulled up with a negative margin so the first
+            post overlaps the camera strip's bottom edge instead of sitting
+            below it with a gap. Only this column shifts; the sidebar keeps
+            its normal position. */}
+        <div className="lg:col-span-8 space-y-6 max-w-2xl w-full mx-auto -mt-12 relative z-10">
+          <div className="relative z-10">
+            <div
               className="flex flex-col gap-[10px] relative overflow-hidden"
             >
               <div className="relative z-10 flex flex-col gap-[10px]">
@@ -712,7 +776,8 @@ export function Feed() {
         </div>
 
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 
