@@ -39,7 +39,7 @@ BEGIN
   v_service := COALESCE(v_service, CASE v_lang WHEN 'pt' THEN 'um serviço' WHEN 'fr' THEN 'un service' WHEN 'es' THEN 'un servicio' ELSE 'a service' END);
   v_business := COALESCE(v_business, CASE v_lang WHEN 'pt' THEN 'o negócio' WHEN 'fr' THEN 'l''entreprise' WHEN 'es' THEN 'el negocio' ELSE 'the business' END);
 
-  cta_text := CASE v_lang WHEN 'pt' THEN 'Ver no IMMI-way' WHEN 'fr' THEN 'Voir sur IMMI-way' WHEN 'es' THEN 'Ver en IMMI-way' ELSE 'View on IMMI-way' END;
+  cta_text := CASE v_lang WHEN 'pt' THEN 'Ver em IMMIH' WHEN 'fr' THEN 'Voir sur IMMIH' WHEN 'es' THEN 'Ver en IMMIH' ELSE 'View on IMMIH' END;
 
   CASE p_kind
     WHEN 'booking_request' THEN
@@ -138,7 +138,7 @@ BEGIN
       'Content-Type', 'application/json'
     ),
     body := jsonb_build_object(
-      'from', 'IMMI-way <noreply@immitrip.com>',
+      'from', 'IMMIH <noreply@immitrip.com>',
       'to', jsonb_build_array(v_row.recipient_email),
       'subject', v_rendered.subject,
       'html',

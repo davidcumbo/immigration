@@ -62,13 +62,13 @@ BEGIN
       'Content-Type', 'application/json'
     ),
     body := jsonb_build_object(
-      'from', 'IMMI-way <noreply@immitrip.com>',
+      'from', 'IMMIH <noreply@immitrip.com>',
       'to', jsonb_build_array(v_row.recipient_email),
       'subject', v_row.title,
       'html',
         '<div style="font-family:sans-serif;font-size:15px;line-height:1.6;color:#1a1a1a">' ||
         '<p>' || v_row.content || '</p>' ||
-        '<p style="margin-top:24px"><a href="https://immitrip.com/notifications" style="color:#0f766e">Ver no IMMI-way</a></p>' ||
+        '<p style="margin-top:24px"><a href="https://immitrip.com/notifications" style="color:#0f766e">Ver em IMMIH</a></p>' ||
         '</div>'
     )
   );

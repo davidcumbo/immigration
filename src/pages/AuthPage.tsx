@@ -156,6 +156,14 @@ export function AuthPage() {
         });
         if (error) throw error;
 
+        // Supabase hides email enumeration: signing up with an address that is
+        // already registered returns 200 with an obfuscated user and NO email
+        // sent. The only marker is an empty `identities` array.
+        if (data.user && data.user.identities?.length === 0) {
+          setError(t('emailAlreadyRegistered'));
+          return;
+        }
+
         if (data.user) {
           if (data.session && avatarFile) {
             // Email confirmation is off and we already have a session: upload now.

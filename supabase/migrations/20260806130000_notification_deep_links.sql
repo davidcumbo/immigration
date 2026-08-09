@@ -541,7 +541,7 @@ BEGIN
       'Content-Type', 'application/json'
     ),
     body := jsonb_build_object(
-      'from', 'IMMI-way <noreply@immitrip.com>',
+      'from', 'IMMIH <noreply@immitrip.com>',
       'to', jsonb_build_array(v_row.recipient_email),
       'subject', v_rendered.subject,
       'html',
