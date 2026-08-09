@@ -26,13 +26,37 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
   const [progress, setProgress] = useState(0);
   const [pendingLocation, setPendingLocation] = useState<any>(null);
   const hiddenRef = useRef<HTMLDivElement>(null);
+  // Mirrors `isFetching` without being a dependency of the completion effect
+  // below — see the comment there for why that distinction is the actual fix.
+  const isFetchingRef = useRef(isFetching);
+  isFetchingRef.current = isFetching;
 
-  // Handle location changes
+  // Handle location changes.
+  //
+  // Only a PATHNAME change goes through the hold-old-page / pre-render-new-page
+  // / swap dance below — that's for genuine page-to-page navigation (feed ->
+  // business profile), where pre-fetching the destination avoids a flash of
+  // empty content.
+  //
+  // A search-param-only change (AdminPage's sidebar tabs, MessagesPage's
+  // `?id=`, TurismoPage's `?post=` deep link, etc.) is the SAME component
+  // reacting to its own props/hooks — it already owns its loading UI (a
+  // skeleton, a spinner), so routing it through this machinery too was pure
+  // liability, not a benefit, and could make it fire indefinitely: the
+  // swap-completion effect below re-runs on every change to `isFetching`, a
+  // GLOBAL react-query counter across the whole app, so on a fetch-heavy page
+  // (the admin dashboard especially) that counter rarely sits still long
+  // enough for the effect to survive to its own completion check. The
+  // symptom was exactly this: click a different admin tab, the URL updates,
+  // but the page painted the transition and then never actually swapped —
+  // stuck showing the previous tab until a full reload.
   useEffect(() => {
-    if (location.pathname !== displayLocation.pathname || location.search !== displayLocation.search) {
+    if (location.pathname !== displayLocation.pathname) {
       setPendingLocation(location);
       setIsTransitioning(true);
       setProgress(10);
+    } else if (location.search !== displayLocation.search) {
+      setDisplayLocation(location);
     }
   }, [location, displayLocation]);
 
@@ -54,12 +78,23 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
     return () => clearInterval(interval);
   }, [isTransitioning]);
 
-  // Transition completion logic
+  // Transition completion logic.
+  //
+  // Deliberately NOT keyed on `isFetching`: that's a GLOBAL react-query
+  // counter across the whole app, so on any page doing background
+  // fetching/polling it can change every few tens of milliseconds — far
+  // faster than this effect's own 50ms startup delay. With `isFetching` in
+  // the dependency array, every change tore this effect down and restarted
+  // it (via the `clearTimeout` cleanup below), which could repeatedly cancel
+  // the startup timer before `checkReady` ever ran even once — the
+  // transition would then never complete, leaving the OLD page visible
+  // indefinitely with the URL already pointing at the new one. `isFetching`
+  // is read fresh from a ref inside `checkReady` instead, so its value is
+  // always current without making it something that can restart this effect.
   useEffect(() => {
     if (isTransitioning && pendingLocation) {
       // We wait for active queries to finish
       // AND for any internal loaders in the hidden pre-renderer to disappear
-      const minTime = 0;
       const maxTime = 400; // Significantly reduced from 2000ms to improve responsiveness
       const startTime = Date.now();
 
@@ -70,8 +105,8 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
         }
 
         const elapsed = Date.now() - startTime;
-        const queriesFinished = isFetching === 0;
-        
+        const queriesFinished = isFetchingRef.current === 0;
+
         // Check for loaders in the hidden pre-renderer
         const hasLoader = hiddenRef.current.querySelector(
           '.animate-spin, .loader, [class*="Loader"], .loading-spinner, [role="status"], [aria-busy="true"], [data-loading="true"]'
@@ -98,7 +133,7 @@ export function RedditNavigationManager({ children }: { children: React.ReactNod
         clearTimeout(rafId);
       };
     }
-  }, [isTransitioning, pendingLocation, isFetching]);
+  }, [isTransitioning, pendingLocation]);
 
   // Global click and hover interceptor
   useEffect(() => {

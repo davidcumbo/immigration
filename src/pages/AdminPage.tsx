@@ -2409,7 +2409,7 @@ export function AdminPage() {
                               <span className={cn(
                                 "text-xs font-semibold px-2 py-0.5 rounded-sm border",
                                 post.is_published 
-                                  ? "bg-green-500/10 text-green-500 border-green-500/20" 
+                                  ? "bg-accent text-accent-foreground border-accent"
                                   : "bg-accent/10 text-accent border-accent/20"
                               )}>
                                 {post.is_published ? 'Publicado' : 'Rascunho'}
@@ -2786,7 +2786,7 @@ export function AdminPage() {
                         </td>
                         <td className="px-6 py-4">
                           {inst.is_active ? (
-                            <span className="flex items-center gap-1.5 text-xs text-green-500 font-bold">
+                            <span className="flex items-center gap-1.5 text-xs text-accent font-bold">
                               <CheckCircle2 size={14} /> {t('activeStatus')}
                             </span>
                           ) : (
@@ -3015,7 +3015,7 @@ export function AdminPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-background border border-border rounded-sm p-6">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-green-500/10 rounded-sm text-green-500 border border-green-500/20">
+                    <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
                       <DollarSign size={18} />
                     </div>
                     <h3 className="font-semibold text-xs text-muted-foreground">{t('adminTotalRevenue')}</h3>
@@ -3119,7 +3119,7 @@ export function AdminPage() {
                             <span className={cn(
                               "px-2 py-0.5 rounded-sm text-xs font-semibold border",
                               pkg.is_active
-                                ? "bg-green-500/10 text-green-500 border-green-500/20"
+                                ? "bg-accent/10 text-accent border-accent/20"
                                 : "bg-surface-2 border-border text-muted-foreground"
                             )}>
                               {pkg.is_active ? t('adminActive') : t('adminInactive')}
