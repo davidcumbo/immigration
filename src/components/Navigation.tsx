@@ -714,8 +714,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // background so the tiles below read as cards.
         "max-md:inset-0 max-md:w-full max-md:bg-background",
         isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
-        // Desktop-only styles
-        "md:translate-x-0 md:top-[48px] md:left-4 md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
+        // Desktop-only styles. `left` lines the rail up with the navbar's search
+        // input rather than the viewport edge: navbar px-4 + the logo block
+        // (avatar 32px, and from lg up the "IMMIH" wordmark) + its gap-4.
+        "md:translate-x-0 md:top-[48px] md:left-[72px] lg:left-[136px] md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
       )}>
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3">
@@ -876,7 +878,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 // Tile on mobile (stacked, bordered card); the original pill row
                 // on desktop. Every mobile-shape class is undone at md:.
                 const itemClass = cn(
-                  "group relative transition-all",
+                  // no-underline: overrides the global `a { hover:underline }`
+                  // base style (index.css) — this Link is a nav pill, not an
+                  // inline text link, so it shouldn't underline on hover.
+                  "group relative transition-all hover:no-underline",
                   "max-md:flex max-md:flex-col max-md:items-center max-md:justify-center max-md:text-center max-md:gap-2 max-md:p-4 max-md:min-h-[104px] max-md:rounded-sm max-md:border max-md:bg-surface",
                   "md:flex md:flex-row md:items-center md:gap-4 md:px-4 md:py-2.5 md:rounded-full md:border-0 md:bg-transparent md:text-left",
                   (item as any).desktopOnly && "max-md:hidden",

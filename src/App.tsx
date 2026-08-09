@@ -343,7 +343,9 @@ function Layout({ children }: { children: React.ReactNode }) {
         )}
         {!isAuthPage && location.pathname !== '/admin' && <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
         <main className={cn(
-          (!isAuthPage && location.pathname !== '/admin') && "md:pl-56 lg:pl-64",
+          // Clears the fixed Sidebar: its own left offset plus its width, so the
+          // content starts flush against the rail instead of under it.
+          (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
           location.pathname !== '/admin' && "pb-20 md:pb-0",
           "flex-grow relative transition-all duration-300",
           !isChatOpenOnMobile && !hideNavbar && "pt-[48px]",

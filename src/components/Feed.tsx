@@ -466,13 +466,19 @@ export function Feed() {
         className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen"
         data-loading={isLoading}
       >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen">
 
         {/* Left Column: Feed — pulled up with a negative margin so the first
             post overlaps the camera strip's bottom edge instead of sitting
             below it with a gap. Only this column shifts; the sidebar keeps
-            its normal position. */}
-        <div className="lg:col-span-8 space-y-6 max-w-2xl w-full mx-auto -mt-12 relative z-10">
+            its normal position.
+            No max-w-2xl/mx-auto here on purpose: that centered the column
+            WITHIN its col-span-8 slot, leaving empty space on both sides —
+            including between the feed and the right sidebar, which is
+            absolutely positioned independently of the grid (see below) and
+            so doesn't move to close that gap on its own. Filling the full
+            grid column keeps the feed flush against it. */}
+        <div className="lg:col-span-8 space-y-6 w-full -mt-12 relative z-10">
           <div className="relative z-10">
             <div
               className="flex flex-col gap-[10px] relative overflow-hidden"
@@ -523,8 +529,12 @@ export function Feed() {
           </div>
         </div>
 
-        {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists */}
-        <div className="lg:col-span-4 space-y-6 hidden lg:block">
+        {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
+            The negative margin lifts it over the full-bleed camera strip above
+            (h-36 = 144px, plus the container's py-4) so it starts just under the
+            header, the same trick the feed column uses with -mt-12. `self-start`
+            keeps it from stretching, which is what `sticky` needs to work. */}
+        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-[56px] -mt-[152px] z-20">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
           <div className="bg-surface border border-border/50 rounded-sm p-5">
