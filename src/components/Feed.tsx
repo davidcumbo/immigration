@@ -363,12 +363,21 @@ export function Feed() {
         timestamp: e.created_at,
       }));
 
-      // Merge and sort posts, journeys and events chronologically by timestamp —
-      // each item stands on its own in the feed, independent of who else posted alongside it.
+      // Events collapse into a single carousel slot instead of one feed row
+      // each — with several upcoming events, stacking them individually would
+      // push everything else down the page. Sorts with the others by its most
+      // recent event, same as turismo_group does with its own timestamp.
+      const eventGroup = formattedEvents.length > 0
+        ? { id: `event-group-${page}`, type: 'event_group', events: formattedEvents, timestamp: formattedEvents[0].timestamp }
+        : null;
+
+      // Merge and sort posts, journeys and the event group chronologically by
+      // timestamp — each item stands on its own in the feed, independent of
+      // who else posted alongside it.
       const mergedItems = [
         ...formattedPosts,
         ...formattedJourneys,
-        ...formattedEvents
+        ...(eventGroup ? [eventGroup] : [])
       ];
 
       // Sort DESC by timestamp to ensure newer items appear at the top
@@ -490,9 +499,9 @@ export function Feed() {
                       </div>
                     );
                   }
-                  if (item.type === 'event') {
+                  if (item.type === 'event_group' && item.events?.length > 0) {
                     return (
-                      <EventFeedCard key={item.id} event={item} session={session} className="mb-0" />
+                      <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0" />
                     );
                   }
                   return null;

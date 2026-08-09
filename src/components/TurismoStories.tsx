@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { captureStoryPosition } from '../lib/turismoStoriesClient';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
@@ -150,12 +151,19 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
       const { url: publicUrl } = await uploadToR2('publicity-screens', file);
 
+      // Tags the story so it can surface as an avatar pin on the IMMIH map.
+      // Resolves to null when location is refused or unavailable — the story is
+      // still published, it just never appears on the map.
+      const position = await captureStoryPosition();
+
       const { error: insertError } = await supabase
         .from('turismo_posts')
         .insert({
           user_id: user.id,
           media_url: publicUrl,
-          description: description
+          description: description,
+          latitude: position?.latitude ?? null,
+          longitude: position?.longitude ?? null
         });
 
       if (insertError) throw insertError;
@@ -194,14 +202,44 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   });
 
   useEffect(() => {
-    if (postIdFromUrl && posts.length > 0 && !hasInitializedFromUrl.current) {
-      const post = posts.find((p: any) => p.id === postIdFromUrl);
-      if (post) {
-        handlePostSelect(post);
-        hasInitializedFromUrl.current = true;
-      }
+    if (!postIdFromUrl || hasInitializedFromUrl.current) return;
+
+    const loaded = posts.find((p: any) => p.id === postIdFromUrl);
+    if (loaded) {
+      handlePostSelect(loaded);
+      hasInitializedFromUrl.current = true;
+      return;
     }
-  }, [postIdFromUrl, posts]);
+
+    // Not in the pages fetched so far. That is the normal case when arriving
+    // from a story pin on the map, which can point at any story in the radius
+    // rather than only the ten most recent — so fetch that one row directly
+    // instead of leaving the link doing nothing. The author's name/avatar live
+    // on `profiles`, which has no FK from turismo_posts to embed through.
+    if (isLoading) return;
+    let cancelled = false;
+
+    (async () => {
+      const { data: post } = await supabase
+        .from('turismo_posts')
+        .select('*')
+        .eq('id', postIdFromUrl)
+        .maybeSingle();
+      if (cancelled || !post) return;
+
+      const { data: author } = await supabase
+        .from('profiles')
+        .select('full_name, avatar_url')
+        .eq('id', post.user_id)
+        .maybeSingle();
+      if (cancelled) return;
+
+      hasInitializedFromUrl.current = true;
+      handlePostSelect({ ...post, full_name: author?.full_name, avatar_url: author?.avatar_url });
+    })();
+
+    return () => { cancelled = true; };
+  }, [postIdFromUrl, posts, isLoading]);
 
   const handlePostSelect = (post: any) => {
     // When a post is selected, set the 'post' param in URL for better UX and sharing

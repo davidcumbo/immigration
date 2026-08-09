@@ -3,14 +3,20 @@ import { useLanguage } from '../lib/LanguageContext';
 import { TurismoStories } from '../components/TurismoStories';
 import { TurismoJourneyList } from '../components/TurismoJourneyList';
 import { MapPin, Globe, Camera, ArrowLeft, Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TurismoJourney } from '../types/turismo';
 
 export function TurismoPage() {
   const { t } = useLanguage();
   const [isPosting, setIsPosting] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState<'journeys' | 'stories'>('journeys');
+  const [searchParams] = useSearchParams();
+  // A `?post=` link points at one specific story — arriving from a story pin on
+  // the map, or from a share link. Landing on Journeys would leave that link
+  // doing nothing, since TurismoStories isn't even mounted on that tab.
+  const [activeTab, setActiveTab] = React.useState<'journeys' | 'stories'>(
+    searchParams.get('post') ? 'stories' : 'journeys'
+  );
   const [hasActiveJourney, setHasActiveJourney] = React.useState(false);
   const [activeJourney, setActiveJourney] = React.useState<TurismoJourney | null>(null);
 

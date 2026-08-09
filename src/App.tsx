@@ -27,11 +27,10 @@ const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
-// TODO: Events pages WIP — files don't exist yet, causes lazy-load crash
-// const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
-// const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => ({ default: m.CreateEventPage })));
-// const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
-// const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
+// CreateEventPage isn't built yet, so it stays out — see the route block below.
+const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
+const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
 const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
@@ -465,11 +464,11 @@ function AppContent() {
               {/* Protected Routes */}
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />
               <Route path="/community" element={<CommunityPage />} />
-              {/* TODO: Events pages WIP — uncomment when files exist */}
-              {/* <Route path="/eventos" element={<EventsPage />} />
-              <Route path="/eventos/criar" element={session ? <CreateEventPage /> : <Navigate to="/auth" replace />} />
+              {/* CreateEventPage isn't built yet — its own route stays out until
+                  that file exists, but the list/detail/manage pages are done. */}
+              <Route path="/eventos" element={<EventsPage />} />
               <Route path="/eventos/:id/gerir" element={session ? <EventManagePage /> : <Navigate to="/auth" replace />} />
-              <Route path="/eventos/:id" element={<EventDetailPage />} /> */}
+              <Route path="/eventos/:id" element={<EventDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />

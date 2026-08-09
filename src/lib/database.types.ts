@@ -2625,11 +2625,13 @@ export type Database = {
         Row: {
           author_id: string | null
           business_id: string | null
+          comments_count: number
           content: string | null
           created_at: string | null
           id: string
           image_url: string | null
           is_turismo: boolean | null
+          likes_count: number
           moderated_at: string | null
           moderated_by: string | null
           moderation_note: string | null
@@ -2642,11 +2644,13 @@ export type Database = {
         Insert: {
           author_id?: string | null
           business_id?: string | null
+          comments_count?: number
           content?: string | null
           created_at?: string | null
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
+          likes_count?: number
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
@@ -2659,11 +2663,13 @@ export type Database = {
         Update: {
           author_id?: string | null
           business_id?: string | null
+          comments_count?: number
           content?: string | null
           created_at?: string | null
           id?: string
           image_url?: string | null
           is_turismo?: boolean | null
+          likes_count?: number
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
@@ -3356,7 +3362,10 @@ export type Database = {
           created_at: string | null
           description: string | null
           expires_at: string | null
+          geom: unknown
           id: string
+          latitude: number | null
+          longitude: number | null
           media_url: string
           reactions_count: number | null
           user_id: string
@@ -3366,7 +3375,10 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           expires_at?: string | null
+          geom?: unknown
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           media_url: string
           reactions_count?: number | null
           user_id: string
@@ -3376,7 +3388,10 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           expires_at?: string | null
+          geom?: unknown
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           media_url?: string
           reactions_count?: number | null
           user_id?: string
@@ -3662,6 +3677,28 @@ export type Database = {
           visibility: string
         }[]
       }
+      get_nearby_turismo_stories: {
+        Args: {
+          p_latitude: number
+          p_longitude: number
+          p_radius_meters?: number
+        }
+        Returns: {
+          author_avatar_url: string
+          author_name: string
+          created_at: string
+          description: string
+          distance_meters: number
+          expires_at: string
+          id: string
+          latitude: number
+          longitude: number
+          media_url: string
+          reactions_count: number
+          user_id: string
+          views_count: number
+        }[]
+      }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
         Returns: {
@@ -3685,6 +3722,7 @@ export type Database = {
       }
       increment_turismo_views: { Args: { post_id: string }; Returns: undefined }
       is_admin: { Args: never; Returns: boolean }
+      mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
       moderate_accommodation: {
         Args: { p_accommodation_id: string; p_note?: string; p_status: string }

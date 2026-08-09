@@ -12,6 +12,8 @@ import { PIN_CATEGORY_ICON } from './PinCard';
 import { PinDetailSheet } from './PinDetailSheet';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
+import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLayer';
+import { getNearbyTurismoStories, nearbyTurismoStoriesQueryKey } from '../../lib/turismoStoriesClient';
 import { pinCategoryDef, type NearbyGeoPin } from '../../types/geoPin';
 import { cn } from '../../lib/utils';
 import './spatial.css';
@@ -44,12 +46,14 @@ export function PinCameraStrip() {
   const streamRef = useRef<MediaStream | null>(null);
   const engineRef = useRef<MapEngineHandle>(null);
   const layerRef = useRef<PinGlLayerHandle | null>(null);
+  const storyLayerRef = useRef<StoryMarkerLayerHandle | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [selected, setSelected] = useState<NearbyGeoPin | null>(null);
   const [checkedAutoStart, setCheckedAutoStart] = useState(false);
   // ON = map (default), OFF = camera — the toggle in the header swaps which
   // one renders inside this same bounded strip.
   const [mode, setMode] = useState<'camera' | 'map'>('map');
+  const [mapReady, setMapReady] = useState(false);
 
   const pose = session.pose;
   const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0] as const;
@@ -122,9 +126,33 @@ export function PinCameraStrip() {
       .filter((p) => p.projection.visible);
   }, [pins, pose, hasHeading]);
 
-  // Keeps the GL layer's data current whenever `pins` refetches, regardless
-  // of whether the map is mounted right now — a no-op while layerRef is null.
-  useEffect(() => { layerRef.current?.setPins(pins); }, [pins]);
+  // Turismo stories, shown as avatar pins alongside the IMMIH Pins. Only
+  // fetched in map mode — the camera overlay has no use for them.
+  const { data: stories = [] } = useQuery({
+    queryKey: pose
+      ? nearbyTurismoStoriesQueryKey(pose.latitude, pose.longitude)
+      : (['turismo-stories-nearby', 0, 0] as const),
+    queryFn: () => getNearbyTurismoStories(pose!.latitude, pose!.longitude),
+    enabled: !!pose && mode === 'map',
+    staleTime: 60000,
+  });
+
+  // Keeps the layers' data current whenever a query refetches. `mapReady` is a
+  // dependency rather than a guard because MapEngine invokes `onReady` from a
+  // mount-only effect, so that callback's captured `pins`/`stories` never move
+  // past their initial empty value — see the same note in PinMapView.
+  useEffect(() => { if (mapReady) layerRef.current?.setPins(pins); }, [pins, mapReady]);
+  useEffect(() => { if (mapReady) storyLayerRef.current?.setStories(stories); }, [stories, mapReady]);
+
+  // Switching to the camera unmounts MapEngine, which disposes the map and
+  // every layer on it. Without this reset the refs would still look attached,
+  // and switching back would leave a fresh map with no pins and no stories.
+  useEffect(() => {
+    if (mode === 'map') return;
+    setMapReady(false);
+    layerRef.current = null;
+    storyLayerRef.current = null;
+  }, [mode]);
 
   const handleExpand = () => navigate(mode === 'camera' ? '/pins/camera' : '/pins/map');
 
@@ -163,7 +191,10 @@ export function PinCameraStrip() {
               const pin = pins.find((p) => p.id === pinId);
               if (pin) setSelected(pin);
             });
-            layerRef.current.setPins(pins);
+            storyLayerRef.current = attachStoryLayer(map, (storyId) => {
+              navigate(`/turismo?post=${storyId}`);
+            });
+            setMapReady(true);
           }}
         />
       )}

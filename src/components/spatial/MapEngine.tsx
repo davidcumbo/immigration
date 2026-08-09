@@ -1,8 +1,21 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import {
-  AttributionControl, Map as MapLibreMap, NavigationControl, type StyleSpecification,
+  AttributionControl, Map as MapLibreMap, NavigationControl, setWorkerUrl,
+  type StyleSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre resolves its worker as `new URL('./maplibre-gl-worker.mjs',
+// import.meta.url)`. Once bundled, `import.meta.url` is the app chunk's own
+// URL, so that resolves to /assets/maplibre-gl-worker.mjs — a file Vite never
+// emits. On an SPA that path does not even 404: the host rewrite answers 200
+// with index.html, the worker fails to parse as a module, and nothing reports
+// it. The visible damage is silent and total, because the worker is what loads
+// vector tiles and glyphs: raster imagery still paints, but labels, 3D
+// buildings and every GL layer never arrive, and `style.loaded()` never turns
+// true — so the map's `load` event never fires and no layer is ever attached.
+// `?worker&url` makes Vite emit a real worker bundle (its own imports included)
+// and hand back the hashed URL it was written to.
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 // Named import, not the bare `GeoJSON.*` global namespace: this project's
 // tsconfig restricts `types` to `["vite/client"]`, which turns off automatic
 // ambient inclusion of @types/geojson, so the global namespace isn't reliably
@@ -15,6 +28,8 @@ import './spatial.css';
 // key by design (it necessarily ships in the bundle) — the protection that
 // matters is the domain allow-list configured on the MapTiler account, not
 // secrecy. Read from an env var so it can be rotated without a code change.
+setWorkerUrl(maplibreWorkerUrl);
+
 const MAPTILER_KEY = import.meta.env.VITE_MAPTILER_KEY as string | undefined;
 
 const OSM_FALLBACK_STYLE: StyleSpecification = {
@@ -151,9 +166,12 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     map.on('webglcontextlost', () => onFatalError?.('WebGL context lost'));
 
     map.on('load', () => {
-      // A style/terrain failure must not take the pin layer down with it.
+      // Neither a style/terrain failure nor one bad layer may take the rest of
+      // the map down with it — and MapLibre fires `load` from inside its own
+      // render loop, where a thrown listener error is swallowed rather than
+      // reported, so anything uncaught here would vanish without a trace.
       try { setupTerrainAndBuildings(map); } catch (err) { console.error('[MapEngine] terrain/buildings', err); }
-      onReady?.(map);
+      try { onReady?.(map); } catch (err) { console.error('[MapEngine] onReady', err); }
     });
 
     mapRef.current = map;
@@ -259,7 +277,11 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
       type: 'fill-extrusion',
       source: VECTOR_SOURCE_ID,
       'source-layer': BUILDING_SOURCE_LAYER,
-      minzoom: 13,
+      // Street level only. At a city-wide zoom every roof in frame extrudes at
+      // once and the satellite photo disappears under a field of grey blocks —
+      // the imagery is the point of this basemap, so the massing only earns its
+      // place close in, where it reads as depth rather than clutter.
+      minzoom: 15,
       paint: {
         // Taller buildings read lighter, shorter ones darker — real massing
         // instead of a flat colour block, so the skyline actually reads at a
@@ -276,7 +298,9 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
         'fill-extrusion-vertical-gradient': true,
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.9,
+        // Translucent enough that the real roof shows through the massing, so
+        // buildings read as volume added to the photo rather than paint over it.
+        'fill-extrusion-opacity': 0.55,
       },
     }, beforeId);
   }

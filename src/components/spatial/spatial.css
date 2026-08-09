@@ -144,6 +144,84 @@ div.immih-map {
   color: rgba(255, 255, 255, 0.6);
 }
 
+/* Turismo stories on the map: the author's avatar IS the pin, with a tail so it
+   reads as pointing at a place rather than floating above one. These are DOM
+   markers rather than GL geometry — see storyMarkerLayer.ts for why. */
+.immih-story-marker {
+  position: relative;
+  display: block;
+  padding: 0 0 0.5rem;
+  border: 0;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.immih-story-marker:hover {
+  transform: scale(1.08);
+}
+
+.immih-story-marker:active {
+  transform: scale(0.96);
+}
+
+.immih-story-marker:focus-visible {
+  outline: 2px solid var(--immih-accent);
+  outline-offset: 3px;
+  border-radius: 9999px;
+}
+
+/* The tail sits at the very bottom because MapLibre anchors the element's
+   bottom edge to the coordinate (anchor: 'bottom'). */
+.immih-story-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid var(--immih-accent);
+}
+
+.immih-story-marker-frame {
+  position: relative;
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: rgba(10, 12, 16, 0.72);
+  border: 2px solid var(--immih-accent);
+  color: rgba(255, 255, 255, 0.7);
+  /* Second ring in the shell colour keeps the avatar legible over bright
+     satellite imagery, where a lone accent ring disappears against pale roofs. */
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(10, 12, 16, 0.55);
+}
+
+.immih-story-marker-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.immih-story-marker-fallback {
+  display: block;
+  width: 55%;
+  height: 55%;
+  margin: 22.5%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .immih-story-marker { transition: none; }
+  .immih-story-marker:hover,
+  .immih-story-marker:active { transform: none; }
+}
+
 /* --- AR camera overlay -------------------------------------------------- */
 /* Note: the 3D map's pin markers and user-location dot are NOT DOM elements —
    they're native MapLibre GL circle layers (see MapEngine.tsx / pinGlLayer.ts),

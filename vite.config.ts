@@ -17,6 +17,12 @@ export default defineConfig(({mode}) => {
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
+    // MapLibre starts its tile-decoding worker with `{ type: 'module' }`, so the
+    // worker bundle Vite emits for it (see MapEngine.tsx) has to be an ES
+    // module. Vite's default here is 'iife', which that constructor cannot load.
+    worker: {
+      format: 'es',
+    },
     build: {
       chunkSizeWarningLimit: 1200,
       rollupOptions: {

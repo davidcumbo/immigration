@@ -6,10 +6,12 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
 import { getNearbyPins, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
+import { getNearbyTurismoStories, nearbyTurismoStoriesQueryKey } from '../../lib/turismoStoriesClient';
 import { PinDetailSheet } from './PinDetailSheet';
 import type { NearbyGeoPin } from '../../types/geoPin';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
+import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLayer';
 import './spatial.css';
 
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
@@ -30,9 +32,11 @@ export function PinMapView() {
 
   const engineRef = useRef<MapEngineHandle>(null);
   const layerRef = useRef<PinGlLayerHandle | null>(null);
+  const storyLayerRef = useRef<StoryMarkerLayerHandle | null>(null);
   const [followUser, setFollowUser] = useState(true);
   const [selected, setSelected] = useState<NearbyGeoPin | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
     session.start();
@@ -48,7 +52,27 @@ export function PinMapView() {
     enabled: !!pose,
   });
 
-  useEffect(() => { layerRef.current?.setPins(pins); }, [pins]);
+  // Turismo stories share the map with the pins but not their scale: pins are AR
+  // notes within metres, stories are places across the city (see the radius in
+  // turismoStoriesClient), so they get their own query keyed far more coarsely.
+  const storiesKey = pose
+    ? nearbyTurismoStoriesQueryKey(pose.latitude, pose.longitude)
+    : (['turismo-stories-nearby', 0, 0] as const);
+  const { data: stories = [] } = useQuery({
+    queryKey: storiesKey,
+    queryFn: () => getNearbyTurismoStories(pose!.latitude, pose!.longitude),
+    enabled: !!pose,
+    staleTime: 60000,
+  });
+
+  // `mapReady` is a dependency, not just a guard. MapEngine calls `onReady`
+  // from a mount-only effect, so the callback it holds is the one from the
+  // first render — its `pins`/`stories` are forever the initial empty arrays.
+  // Syncing here instead, and re-running the moment the layers exist, means
+  // whichever finishes first (query or map load) the layer still ends up with
+  // the current data.
+  useEffect(() => { if (mapReady) layerRef.current?.setPins(pins); }, [pins, mapReady]);
+  useEffect(() => { if (mapReady) storyLayerRef.current?.setStories(stories); }, [stories, mapReady]);
 
   const handleRecenter = () => {
     if (!pose) return;
@@ -73,10 +97,16 @@ export function PinMapView() {
             const pin = pins.find((p) => p.id === pinId);
             if (pin) setSelected(pin);
           });
-          layerRef.current.setPins(pins);
+          storyLayerRef.current = attachStoryLayer(map, (storyId) => {
+            navigate(`/turismo?post=${storyId}`);
+          });
+
           // A user drag/scroll/rotate is an explicit "let me look elsewhere" —
           // stop auto-recentring until they ask for it again (LocateFixed button).
           map.on('dragstart', () => setFollowUser(false));
+
+          // Hands data loading back to the effects above, which see live state.
+          setMapReady(true);
         }}
       />
 
