@@ -26,6 +26,10 @@ interface CommentSectionProps {
   session: Session | null;
 }
 
+// Beyond this, deeper replies stop indenting further and render flush with
+// this level instead of continuing to eat into the card's width.
+const MAX_INDENT_DEPTH = 4;
+
 export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
@@ -122,20 +126,27 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
   };
 
   const CommentItem: React.FC<{ comment: Comment; depth?: number }> = ({ comment, depth = 0 }) => (
-    <div className={cn("mb-4", depth > 0 && "ml-8 border-l border-border pl-4")}>
+    // Indentation stops compounding past MAX_INDENT_DEPTH — otherwise a long
+    // reply chain (each level's ml-8+pl-4 nested inside the last) eventually
+    // squeezes the card down to nothing on narrower screens.
+    <div className={cn("mb-4", depth > 0 && depth <= MAX_INDENT_DEPTH && "ml-8 border-l border-border pl-4")}>
       <div className="flex gap-3">
         <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
           <Avatar src={comment.author.avatar_url} className="w-full h-full" />
         </div>
-        <div className="flex-1">
+        {/* min-w-0: without it, a flex child won't shrink below its content's
+            intrinsic width — a long unbroken string (or just deep nesting)
+            was pushing the card wider than its column and getting clipped by
+            the page edge instead of wrapping. */}
+        <div className="flex-1 min-w-0">
           <div className="bg-surface-2 border border-border rounded-sm p-3">
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-sm font-semibold text-foreground">{comment.author.full_name}</span>
+              <span className="text-sm font-semibold text-foreground truncate min-w-0">{comment.author.full_name}</span>
               <span className="text-xs font-bold text-muted-foreground shrink-0">
                 {formatRelativeTime(comment.created_at, language)}
               </span>
             </div>
-            <p className="text-sm font-semibold text-foreground">{comment.content}</p>
+            <p className="text-sm font-semibold text-foreground break-words whitespace-pre-wrap">{comment.content}</p>
           </div>
           <div className="flex items-center gap-4 mt-1.5 ml-1">
             <button
