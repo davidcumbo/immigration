@@ -281,14 +281,29 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
   );
 }
 
-// A worker only ever reaches the admin tabs its permissions map to — every
-// other tab (Geral, Financeiro, Ativações, Histórias, Bolsas, Blog,
-// Mensagens, Denúncias, Panfilo.ai, Avaliações) stays admin-only, unmapped.
+// Every admin tab except 'financial' (its own financial_role system) and
+// 'home' (the worker's own landing tab, not something to grant) maps to a
+// permission a worker can be granted — see
+// supabase/migrations/20260814100000_workers_all_admin_tabs.sql for the RLS
+// grants each key unlocks server-side. 'publicity_cover_chat' shares
+// 'publicity' — same underlying data, just a second view of it.
 const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
+  geral: 'geral',
   users: 'users',
+  businesses: 'businesses',
   postapprovals: 'approvals',
-  credits: 'ai_credits',
   leadership: 'leadership',
+  activations: 'activations',
+  deactivated: 'deactivated',
+  publicity: 'publicity',
+  publicity_cover_chat: 'publicity',
+  scholarships: 'scholarships',
+  blog: 'blog',
+  messages: 'messages',
+  reports: 'reports',
+  panfiloai: 'panfiloai',
+  badreviews: 'badreviews',
+  credits: 'ai_credits',
 };
 
 export function AdminPage() {

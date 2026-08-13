@@ -499,7 +499,10 @@ export async function getCurrentReportingPeriod(): Promise<{ id: string; name: s
 // onward. 'approvals' is bridged into fin_can_moderate() above, so a worker with that
 // permission can also open a shift and moderate exactly like a financial employee.
 
-export type WorkerPermission = 'users' | 'approvals' | 'ai_credits' | 'leadership';
+export type WorkerPermission =
+  | 'users' | 'approvals' | 'ai_credits' | 'leadership'
+  | 'geral' | 'businesses' | 'activations' | 'deactivated' | 'publicity'
+  | 'scholarships' | 'blog' | 'messages' | 'reports' | 'panfiloai' | 'badreviews';
 
 export interface WorkerRosterRow {
   worker_id: string;

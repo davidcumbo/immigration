@@ -2629,7 +2629,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
         </div>
       </div>
 
-      <main className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
+      <main className="max-w-7xl mx-auto px-1 py-4 sm:px-4 md:p-6 lg:p-8">
         {/* Navigation Tabs - Elegant Reddit Style */}
         <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-surface p-1 rounded-sm border border-border">
           {[
