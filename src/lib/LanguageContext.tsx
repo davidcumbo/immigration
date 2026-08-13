@@ -2907,6 +2907,8 @@ const translations = {
   welcomeWorker: { en: "Welcome", pt: "Bem-vindo", fr: "Bienvenue", es: "Bienvenido" },
   worker: { en: "Worker", pt: "Funcionário", fr: "Employé", es: "Empleado" },
   workerHomeDesc: { en: "Your shift and your activity on this platform.", pt: "O teu turno e a tua atividade nesta plataforma.", fr: "Votre service et votre activité sur cette plateforme.", es: "Tu turno y tu actividad en esta plataforma." },
+  founderCeoLabel: { en: "Founder & CEO", pt: "Fundador e CEO", fr: "Fondateur et PDG", es: "Fundador y CEO" },
+  mentorLabel: { en: "Wise Mentor", pt: "Sábio Mentor", fr: "Sage Mentor", es: "Sabio Mentor" },
 };
 
 interface LanguageContextType {

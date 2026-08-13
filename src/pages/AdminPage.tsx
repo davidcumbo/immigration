@@ -1440,6 +1440,23 @@ export function AdminPage() {
           </div>
         </div>
 
+        {access === 'worker' && (
+          <div className="px-6 py-4 border-b border-border bg-surface space-y-2">
+            <div className="flex items-center gap-2.5">
+              <Crown size={14} className="text-accent shrink-0" />
+              <p className="text-xs font-semibold text-foreground leading-tight">
+                {t('founderCeoLabel') || 'Fundador e CEO'}: <span className="text-accent">David Cumbo</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Sparkles size={14} className="text-accent shrink-0" />
+              <p className="text-xs font-semibold text-foreground leading-tight">
+                {t('mentorLabel') || 'Sábio Mentor'}: <span className="text-accent">Panfilo Puabo Cumbo</span>
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Navigation Tabs */}
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto no-scrollbar bg-surface">
           {[
