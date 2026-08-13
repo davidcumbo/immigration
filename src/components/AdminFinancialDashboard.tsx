@@ -180,6 +180,79 @@ const StatCard: React.FC<{ icon: React.ElementType; label: string; value: string
   </div>
 );
 
+/** Debounced name/email search-and-pick control for user-targeted admin actions
+ * (e.g. assigning a financial role) — replaces asking the admin to paste a raw
+ * user id by hand. */
+const UserPicker: React.FC<{
+  selected: fin.UserSearchResult | null;
+  onSelect: (user: fin.UserSearchResult | null) => void;
+  placeholder: string;
+}> = ({ selected, onSelect, placeholder }) => {
+  const { t } = useLanguage();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<fin.UserSearchResult[]>([]);
+  const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    if (!query.trim() || selected) { setResults([]); return; }
+    setSearching(true);
+    const handle = setTimeout(() => {
+      fin.searchUsers(query).then(setResults).finally(() => setSearching(false));
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [query, selected]);
+
+  if (selected) {
+    return (
+      <div className="flex-1 min-w-0 flex items-center gap-2 bg-surface border border-accent/30 rounded-sm px-3 py-2">
+        <span className="text-sm font-semibold text-foreground truncate">{selected.full_name || selected.email}</span>
+        <span className="text-xs text-muted-foreground truncate hidden sm:inline">{selected.email}</span>
+        <button
+          onClick={() => { onSelect(null); setQuery(''); }}
+          className="ml-auto shrink-0 p-1 hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <XCircle size={14} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 min-w-0 relative">
+      <input
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder={placeholder}
+        className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent"
+      />
+      {open && query.trim() && (
+        <div className="absolute z-10 top-full left-0 right-0 mt-1 bg-surface border border-border rounded-sm shadow-lg max-h-56 overflow-y-auto">
+          {searching ? (
+            <div className="p-3 flex justify-center"><Loader2 size={14} className="animate-spin text-muted-foreground" /></div>
+          ) : results.length === 0 ? (
+            <div className="p-3 text-xs text-muted-foreground text-center">{t('noResultsFound') || 'Nenhum utilizador encontrado.'}</div>
+          ) : (
+            results.map((u) => (
+              <button
+                key={u.id}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onSelect(u); setQuery(''); setOpen(false); }}
+                className="w-full text-left px-3 py-2 hover:bg-surface-2 transition-colors flex flex-col"
+              >
+                <span className="text-xs font-semibold text-foreground truncate">{u.full_name || t('anonymous') || 'Anónimo'}</span>
+                <span className="text-xs text-muted-foreground truncate">{u.email}</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 /**
  * IMMIH financial dashboard — pricing, revenue, bank accounts, payment claims,
  * employee performance and the sensitive-action security settings, all in one
@@ -778,6 +851,7 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
   const [pendingModules, setPendingModules] = useState<{ module: string; pending_count: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [assignId, setAssignId] = useState('');
+  const [assignUser, setAssignUser] = useState<fin.UserSearchResult | null>(null);
   const [assignRole, setAssignRole] = useState<'employee' | 'finance_admin' | 'ceo'>('employee');
   const [assigning, setAssigning] = useState(false);
 
@@ -798,6 +872,7 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
       await fin.setEmployeeFinancialRole(assignId.trim(), assignRole);
       addToast(t('finRoleAssigned') || 'Perfil financeiro atribuído.', 'success');
       setAssignId('');
+      setAssignUser(null);
       await load();
     } catch (err: any) {
       addToast(err?.message || t('finGenericError') || 'Erro ao atribuir perfil.', 'error');
@@ -860,15 +935,19 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
 
       <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-3">
         <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Crown size={16} className="text-accent" /> {t('finAssignRole') || 'Atribuir perfil financeiro'}</h3>
-        <p className="text-xs text-muted-foreground">{t('finAssignRoleDesc') || 'Introduz o ID de utilizador (ver perfil na aba Utilizadores) e escolhe o nível de acesso financeiro.'}</p>
+        <p className="text-xs text-muted-foreground">{t('finAssignRoleDescSearch') || 'Pesquisa por nome ou email e escolhe o nível de acesso financeiro.'}</p>
         <div className="flex flex-col sm:flex-row gap-2">
-          <input value={assignId} onChange={(e) => setAssignId(e.target.value)} placeholder={t('finUserIdPlaceholder') || 'ID do utilizador'} className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
+          <UserPicker
+            selected={assignUser}
+            onSelect={(u) => { setAssignUser(u); setAssignId(u?.id || ''); }}
+            placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
+          />
           <select value={assignRole} onChange={(e) => setAssignRole(e.target.value as any)} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
             <option value="employee">{t('finRoleEmployee') || 'Colaborador'}</option>
             <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
             {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
           </select>
-          <button onClick={assign} disabled={assigning} className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50">
+          <button onClick={assign} disabled={assigning || !assignId} className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 whitespace-nowrap">
             {assigning ? <Loader2 size={14} className="animate-spin" /> : (t('finAssign') || 'Atribuir')}
           </button>
         </div>

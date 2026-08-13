@@ -2885,6 +2885,12 @@ const translations = {
   workersManagementTitle: { en: "Workers (panel permissions)", pt: "Funcionários (permissões de painel)", fr: "Employés (permissions du panneau)", es: "Empleados (permisos del panel)" },
   workersManagementDesc: { en: "Grant restricted admin panel access — users, approvals, AI credits or leadership — without making anyone an administrator.", pt: "Concede acesso restrito ao painel admin — utilizadores, aprovações, créditos IA ou liderança — sem tornar ninguém administrador.", fr: "Accordez un accès restreint au panneau d'administration — utilisateurs, approbations, crédits IA ou leadership — sans faire de personne un administrateur.", es: "Otorga acceso restringido al panel de administración — usuarios, aprobaciones, créditos IA o liderazgo — sin convertir a nadie en administrador." },
 
+  // --- Admin Users tab: search/filter bar ---
+  allUsersFilter: { en: "All", pt: "Todos", fr: "Tous", es: "Todos" },
+  resultsFound: { en: "result(s)", pt: "resultado(s)", fr: "résultat(s)", es: "resultado(s)" },
+  noResultsFound: { en: "No users found.", pt: "Nenhum utilizador encontrado.", fr: "Aucun utilisateur trouvé.", es: "Ningún usuario encontrado." },
+  finAssignRoleDescSearch: { en: "Search by name or email and choose the financial access level.", pt: "Pesquisa por nome ou email e escolhe o nível de acesso financeiro.", fr: "Recherchez par nom ou e-mail et choisissez le niveau d'accès financier.", es: "Busca por nombre o correo y elige el nivel de acceso financiero." },
+
   // --- Financial dashboard: billing intervals and approval-queue modules ---
   finInterval_one_time: { en: "One-time", pt: "Pagamento único", fr: "Paiement unique", es: "Pago único" },
   finInterval_monthly: { en: "Monthly", pt: "Mensal", fr: "Mensuel", es: "Mensual" },
@@ -2896,6 +2902,11 @@ const translations = {
   finModule_services: { en: "Services", pt: "Serviços", fr: "Services", es: "Servicios" },
   finModule_menus: { en: "Menus", pt: "Menus", fr: "Menus", es: "Menús" },
   finModule_posts: { en: "Posts", pt: "Publicações", fr: "Publications", es: "Publicaciones" },
+
+  tabHome: { en: "Home", pt: "Início", fr: "Accueil", es: "Inicio" },
+  welcomeWorker: { en: "Welcome", pt: "Bem-vindo", fr: "Bienvenue", es: "Bienvenido" },
+  worker: { en: "Worker", pt: "Funcionário", fr: "Employé", es: "Empleado" },
+  workerHomeDesc: { en: "Your shift and your activity on this platform.", pt: "O teu turno e a tua atividade nesta plataforma.", fr: "Votre service et votre activité sur cette plateforme.", es: "Tu turno y tu actividad en esta plataforma." },
 };
 
 interface LanguageContextType {

@@ -11,6 +11,7 @@ import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
 import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
+import { WorkerHomeTab } from '../components/WorkerHomeTab';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -295,7 +296,7 @@ export function AdminPage() {
   const { addToast } = useToast();
   const { worker } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -318,6 +319,8 @@ export function AdminPage() {
   const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
   const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>({});
   const [users, setUsers] = useState<any[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'deactivated' | 'banned'>('all');
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [oldUsers, setOldUsers] = useState<any[]>([]);
   const [oldBusinesses, setOldBusinesses] = useState<any[]>([]);
@@ -361,6 +364,21 @@ export function AdminPage() {
     const max = counts.size > 0 ? Math.max(...counts.values()) : 0;
     return { reportCountsByUser: counts, maxReportCount: max };
   }, [reports]);
+
+  // Client-side filter for the Users tab — the full roster is already loaded
+  // (small user base), so a round trip per keystroke would be wasted work.
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (userStatusFilter !== 'all' && u.status !== userStatusFilter) return false;
+      if (!q) return true;
+      return (
+        u.full_name?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.username?.toLowerCase().includes(q)
+      );
+    });
+  }, [users, userSearch, userStatusFilter]);
   const [selectedInstruction, setSelectedInstruction] = useState<any>(null);
   const [showInstructionModal, setShowInstructionModal] = useState(false);
   const [aiInstructionForm, setAiInstructionForm] = useState({
@@ -759,8 +777,11 @@ export function AdminPage() {
   const access: 'admin' | 'worker' | 'denied' | null =
     isAdmin === null ? null : isAdmin ? 'admin' : worker ? 'worker' : 'denied';
 
+  // 'home' (shift clock + own activity) is available to every worker
+  // unconditionally, not tied to any of the four module permissions — put
+  // first so it's also the default landing tab (see the guard effect below).
   const workerPermittedTabs = useMemo(
-    () => (worker ? Object.entries(WORKER_TAB_PERMISSION).filter(([, perm]) => worker.permissions.includes(perm)).map(([tab]) => tab) : []),
+    () => (worker ? ['home', ...Object.entries(WORKER_TAB_PERMISSION).filter(([, perm]) => worker.permissions.includes(perm)).map(([tab]) => tab)] : []),
     [worker]
   );
 
@@ -845,18 +866,6 @@ export function AdminPage() {
 
   if (access === null) {
     return <AdminDashboardSkeleton />;
-  }
-
-  if (access === 'worker' && workerPermittedTabs.length === 0) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
-        <div className="text-center">
-          <Shield size={64} className="text-accent mx-auto mb-6" />
-          <h1 className="text-2xl font-bold mb-2">{t('noPermissionsAssignedTitle') || 'Nenhuma permissão atribuída'}</h1>
-          <p className="text-slate-400">{t('noPermissionsAssignedDesc') || 'Fala com um administrador para receberes acesso a um módulo.'}</p>
-        </div>
-      </div>
-    );
   }
 
   const fetchData = async () => {
@@ -1434,6 +1443,7 @@ export function AdminPage() {
         {/* Navigation Tabs */}
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto no-scrollbar bg-surface">
           {[
+            { id: 'home', label: t('tabHome') || 'Início', icon: Home },
             { id: 'geral', label: t('tabAnalyticsGeral') || 'Geral', icon: BarChart3 },
             { id: 'postapprovals', label: t('tabApprovals') || 'Aprovações', icon: CheckCircle2 },
             { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
@@ -1451,7 +1461,7 @@ export function AdminPage() {
             { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
             { id: 'financial', label: t('finTab') || 'Financeiro', icon: Landmark },
-          ].filter((tab) => access === 'admin' || workerPermittedTabs.includes(tab.id)).map((tab) => {
+          ].filter((tab) => tab.id === 'home' ? access === 'worker' : (access === 'admin' || workerPermittedTabs.includes(tab.id))).map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -1495,6 +1505,7 @@ export function AdminPage() {
           <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div className="relative z-10">
             <h2 className="text-xl md:text-2xl font-semibold text-foreground">
+              {activeTab === 'home' && (t('tabHome') || 'Início')}
               {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
               {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
               {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
@@ -1514,6 +1525,7 @@ export function AdminPage() {
               {activeTab === 'financial' && (t('finTab') || 'Financeiro')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
+              {activeTab === 'home' && (t('workerHomeDesc') || 'O teu turno e a tua atividade nesta plataforma.')}
               {activeTab === 'geral' && t('adminGeralDesc')}
               {activeTab === 'users' && t('adminUsersDesc')}
               {activeTab === 'businesses' && t('adminBusinessesDesc')}
@@ -1540,6 +1552,8 @@ export function AdminPage() {
             <AdminDashboardSkeleton />
           ) : (
             <>
+          {activeTab === 'home' && <WorkerHomeTab />}
+
           {activeTab === 'geral' && analyticsData && (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
               {/* Stats Overview */}
@@ -1813,9 +1827,36 @@ export function AdminPage() {
 
           {activeTab === 'users' && !detailUserId && (
             <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-foreground">{t('userManagement')}</h3>
+              <div className="p-8 border-b border-border flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+                <h3 className="text-sm font-semibold text-foreground shrink-0">{t('userManagement')}</h3>
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
+                      className="w-full pl-9 pr-3 py-2.5 bg-surface-2 border border-border rounded-sm text-xs text-foreground outline-none focus:border-accent transition-colors"
+                    />
+                  </div>
+                  <select
+                    value={userStatusFilter}
+                    onChange={(e) => setUserStatusFilter(e.target.value as typeof userStatusFilter)}
+                    className="bg-surface-2 border border-border rounded-sm px-3 py-2.5 text-xs text-foreground outline-none focus:border-accent transition-colors"
+                  >
+                    <option value="all">{t('allUsersFilter') || 'Todos'}</option>
+                    <option value="active">{t('active')}</option>
+                    <option value="deactivated">{t('deactivated')}</option>
+                    <option value="banned">{t('banned')}</option>
+                  </select>
+                </div>
               </div>
+              {(userSearch || userStatusFilter !== 'all') && (
+                <div className="px-8 py-3 border-b border-border bg-surface/40 text-xs font-semibold text-muted-foreground">
+                  {filteredUsers.length} {t('resultsFound') || 'resultado(s)'}
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
                   <thead>
@@ -1827,7 +1868,10 @@ export function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {users.map((user) => (
+                    {filteredUsers.length === 0 && (
+                      <tr><td colSpan={4} className="px-8 py-12 text-center text-xs text-muted-foreground">{t('noResultsFound') || 'Nenhum utilizador encontrado.'}</td></tr>
+                    )}
+                    {filteredUsers.map((user) => (
                       <tr
                         key={user.id}
                         onClick={() => setDetailUserId(user.id)}

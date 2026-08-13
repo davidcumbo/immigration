@@ -1,17 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, ShieldCheck, ShieldOff, ArrowLeft, Loader2, Clock, CheckCircle2, XCircle, Activity } from 'lucide-react';
+import { Search, ShieldCheck, ShieldOff, ArrowLeft, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import * as fin from '../lib/financeClient';
 import type { WorkerRosterRow, WorkerStats, WorkerPermission } from '../lib/financeClient';
-
-const PERMISSIONS: { key: WorkerPermission; labelKey: string; fallback: string }[] = [
-  { key: 'users', labelKey: 'permUsers', fallback: 'Utilizadores' },
-  { key: 'approvals', labelKey: 'permApprovals', fallback: 'Aprovações' },
-  { key: 'ai_credits', labelKey: 'permAiCredits', fallback: 'Créditos IA' },
-  { key: 'leadership', labelKey: 'permLeadership', fallback: 'Liderança' },
-];
+import { WORKER_PERMISSIONS as PERMISSIONS } from '../lib/workerPermissions';
+import { ActivityByPermissionCard, SessionHistoryCard } from './WorkerActivityStats';
 
 /**
  * "Funcionários" — the dashboard-permission roster, distinct from the
@@ -183,8 +178,6 @@ const WorkerDetail: React.FC<{ worker: WorkerRosterRow; onBack: () => void; onUp
     }
   };
 
-  const approvalsCounts = stats?.action_counts?.approvals;
-
   return (
     <div className="space-y-6">
       <button onClick={onBack} className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors">
@@ -239,59 +232,8 @@ const WorkerDetail: React.FC<{ worker: WorkerRosterRow; onBack: () => void; onUp
         </button>
       </div>
 
-      {/* Per-permission activity */}
-      <div className="bg-background border border-border rounded-sm p-6 space-y-4">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Activity size={16} className="text-accent" /> {t('activityByPermission') || 'Atividade por permissão'}</h3>
-        {loadingStats ? (
-          <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-muted-foreground" /></div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {approvalsCounts && (
-              <div className="bg-surface-2 border border-border rounded-sm p-4 flex items-center justify-between gap-4">
-                <span className="text-xs font-semibold text-muted-foreground">{t('permApprovals') || 'Aprovações'}</span>
-                <div className="flex items-center gap-4">
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-accent"><CheckCircle2 size={14} /> {approvalsCounts.approved || 0}</span>
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground"><XCircle size={14} /> {approvalsCounts.rejected || 0}</span>
-                </div>
-              </div>
-            )}
-            {PERMISSIONS.filter((p) => p.key !== 'approvals').map((p) => {
-              const counts = stats?.action_counts?.[p.key];
-              const total = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0;
-              return (
-                <div key={p.key} className="bg-surface-2 border border-border rounded-sm p-4 flex items-center justify-between gap-4">
-                  <span className="text-xs font-semibold text-muted-foreground">{t(p.labelKey) || p.fallback}</span>
-                  <span className="text-sm font-bold text-foreground">{total} {t('actionsPerformed') || 'ações realizadas'}</span>
-                </div>
-              );
-            })}
-            {!approvalsCounts && Object.keys(stats?.action_counts || {}).length === 0 && (
-              <p className="text-xs text-muted-foreground sm:col-span-2 text-center py-4">{t('noActivityYet') || 'Ainda sem atividade registada.'}</p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Login history — "hora e data toda vez que o funcionário inicia a sessão" */}
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
-        <div className="p-6 border-b border-border">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Clock size={16} className="text-accent" /> {t('sessionHistory') || 'Histórico de Sessões'}</h3>
-        </div>
-        {loadingStats ? (
-          <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-muted-foreground" /></div>
-        ) : stats && stats.recent_logins.length > 0 ? (
-          <div className="divide-y divide-border">
-            {stats.recent_logins.map((l, i) => (
-              <div key={i} className="p-4 px-6 flex items-center justify-between">
-                <span className="text-sm font-semibold text-foreground">{new Date(l.logged_in_at).toLocaleString('pt-PT')}</span>
-                {l.user_agent && <span className="text-xs text-muted-foreground truncate max-w-xs">{l.user_agent}</span>}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-8 text-center text-xs text-muted-foreground">{t('neverLoggedIn') || 'Nunca iniciou sessão.'}</div>
-        )}
-      </div>
+      <ActivityByPermissionCard stats={stats} loading={loadingStats} />
+      <SessionHistoryCard stats={stats} loading={loadingStats} />
     </div>
   );
 };

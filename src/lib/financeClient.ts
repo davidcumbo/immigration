@@ -152,6 +152,28 @@ function unwrap<T>(data: T | null, error: { message: string } | null): T {
   return data as T;
 }
 
+export interface UserSearchResult {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+}
+
+/** Name/email search for user-picker UIs (e.g. assigning a financial role). RLS
+ * already allows any authenticated user to SELECT profiles (profiles_select_public). */
+export async function searchUsers(query: string, limit = 8): Promise<UserSearchResult[]> {
+  // PostgREST's .or() filter is a small DSL where "," and "()" are structural —
+  // strip them so a search term can never inject an extra clause into it.
+  const q = query.trim().replace(/[,()]/g, '');
+  if (!q) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, email, avatar_url')
+    .or(`full_name.ilike.%${q}%,email.ilike.%${q}%`)
+    .limit(limit);
+  return unwrap(data as UserSearchResult[] | null, error) ?? [];
+}
+
 // --- My role -----------------------------------------------------------------------------
 
 export async function getMyFinancialAccess(): Promise<{ canView: boolean; canManage: boolean; isCeo: boolean; canModerate: boolean }> {
