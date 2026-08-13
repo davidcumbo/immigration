@@ -1,0 +1,550 @@
+import { supabase } from './supabase';
+
+// Client for the IMMIH financial subsystem: pricing, the immutable ledger,
+// bank accounts, payment claims, employee shifts and the reporting/dashboard
+// RPCs. Every write goes through a SECURITY DEFINER RPC that re-checks
+// authorization and (for sensitive actions) a security code server-side —
+// this file only shapes requests/responses, it never decides who is allowed
+// to do what. See supabase/migrations/20260813*.sql for the server side.
+
+export interface FinancialCategory {
+  id: string;
+  code: string;
+  name_pt: string;
+  name_en: string;
+  description: string | null;
+  entity_type: string | null;
+  is_recurring: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface PricingPlan {
+  id: string;
+  category_id: string;
+  name: string;
+  amount: number;
+  currency: string;
+  billing_interval: 'one_time' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+  grace_days: number;
+  effective_from: string;
+  is_active: boolean;
+  version: number;
+}
+
+export interface Currency {
+  code: string;
+  name: string;
+  symbol: string | null;
+  minor_units: number;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface BankAccount {
+  id: string;
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  instructions: string | null;
+  currency: string;
+  country: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface PaymentClaim {
+  id: string;
+  user_id: string;
+  bank_account_id: string | null;
+  category_id: string | null;
+  amount_claimed: number;
+  currency: string;
+  note: string | null;
+  status: 'claimed' | 'verified' | 'rejected' | 'refunded';
+  charge_transaction_id: string | null;
+  payment_transaction_id: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
+  created_at: string;
+}
+
+export interface EmployeeShift {
+  id: string;
+  employee_id: string;
+  opened_at: string;
+  closed_at: string | null;
+  status: 'open' | 'closed';
+  summary: { opened_at: string; closed_at: string; total_approvals: number; revenue_generated_usd: number; by_category: Record<string, number> } | null;
+}
+
+export interface RevenueSummary {
+  charge_count: number;
+  gross_usd: number;
+  confirmed_usd: number;
+  pending_usd: number;
+  reversed_usd: number;
+}
+
+export interface CategoryBreakdownRow {
+  category_code: string;
+  category_name_pt: string;
+  category_name_en: string;
+  charge_count: number;
+  gross_usd: number;
+  confirmed_usd: number;
+  pending_usd: number;
+}
+
+export interface RevenueTimeseriesPoint {
+  bucket: string;
+  gross_usd: number;
+  confirmed_usd: number;
+  charge_count: number;
+}
+
+export interface RevenueByCurrencyRow {
+  currency: string;
+  gross_original: number;
+  gross_usd: number;
+  charge_count: number;
+}
+
+export interface RevenueByEmployeeRow {
+  employee_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  approvals_count: number;
+  revenue_usd: number;
+}
+
+export interface EmployeeRosterRow {
+  employee_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  financial_role: 'employee' | 'finance_admin' | 'ceo';
+  shift_status: 'open' | 'closed';
+  shift_opened_at: string | null;
+  shift_closed_at: string | null;
+  today_approvals: number;
+  today_revenue_usd: number;
+  week_approvals: number;
+  week_revenue_usd: number;
+  month_approvals: number;
+  month_revenue_usd: number;
+}
+
+export interface PendingModuleRow {
+  module: 'accommodations' | 'businesses' | 'services' | 'menus' | 'posts';
+  pending_count: number;
+}
+
+export interface SecureActionResult {
+  ok: boolean;
+  reason?: 'locked' | 'no_code' | 'invalid_code' | 'invalid_current_code' | 'not_found' | 'not_found_or_inactive' | 'no_open_period' | 'no_billing_cycle' | string;
+  failures?: number;
+  [key: string]: unknown;
+}
+
+function unwrap<T>(data: T | null, error: { message: string } | null): T {
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+// --- My role -----------------------------------------------------------------------------
+
+export async function getMyFinancialAccess(): Promise<{ canView: boolean; canManage: boolean; isCeo: boolean; canModerate: boolean }> {
+  const [view, manage, ceo, moderate] = await Promise.all([
+    supabase.rpc('fin_can_view'),
+    supabase.rpc('fin_can_manage'),
+    supabase.rpc('fin_is_ceo'),
+    supabase.rpc('fin_can_moderate'),
+  ]);
+  return {
+    canView: Boolean(view.data),
+    canManage: Boolean(manage.data),
+    isCeo: Boolean(ceo.data),
+    canModerate: Boolean(moderate.data),
+  };
+}
+
+// --- Reference data ------------------------------------------------------------------------
+
+export async function getCurrencies(): Promise<Currency[]> {
+  const { data, error } = await supabase.from('financial_currencies').select('*').order('sort_order');
+  return unwrap(data as Currency[] | null, error) ?? [];
+}
+
+export async function getCategories(): Promise<FinancialCategory[]> {
+  const { data, error } = await supabase.from('financial_categories').select('*').order('sort_order');
+  return unwrap(data as FinancialCategory[] | null, error) ?? [];
+}
+
+export async function getActivePricingPlans(): Promise<PricingPlan[]> {
+  const { data, error } = await supabase.from('financial_pricing_plans').select('*').eq('is_active', true);
+  return unwrap(data as PricingPlan[] | null, error) ?? [];
+}
+
+/** The current price for a category/interval, for pre-submission "this costs X" notices. Null if unpriced. */
+export async function getPriceFor(categoryCode: string, billingInterval: PricingPlan['billing_interval'] = 'one_time'): Promise<PricingPlan | null> {
+  const categories = await getCategories();
+  const category = categories.find((c) => c.code === categoryCode);
+  if (!category) return null;
+  const { data, error } = await supabase
+    .from('financial_pricing_plans')
+    .select('*')
+    .eq('category_id', category.id)
+    .eq('billing_interval', billingInterval)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as PricingPlan) ?? null;
+}
+
+// --- Pricing management (finance_admin+, security code) ------------------------------------
+
+export async function setPricingPlan(params: {
+  categoryCode: string; name: string; amount: number; currency: string;
+  billingInterval: PricingPlan['billing_interval']; graceDays: number; securityCode: string;
+}): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_pricing_plan', {
+    p_category_code: params.categoryCode, p_name: params.name, p_amount: params.amount,
+    p_currency: params.currency, p_billing_interval: params.billingInterval,
+    p_grace_days: params.graceDays, p_security_code: params.securityCode,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function deactivatePricingPlan(planId: string, securityCode: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_deactivate_pricing_plan', { p_plan_id: planId, p_security_code: securityCode });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setExchangeRate(currency: string, rate: number): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_exchange_rate', { p_currency: currency, p_rate: rate, p_source: 'manual' });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function upsertCategory(params: {
+  code: string; namePt: string; nameEn: string; entityType?: string | null; isRecurring?: boolean; description?: string | null;
+}): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_upsert_category', {
+    p_code: params.code, p_name_pt: params.namePt, p_name_en: params.nameEn,
+    p_entity_type: params.entityType ?? null, p_is_recurring: params.isRecurring ?? false, p_description: params.description ?? null,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setCategoryActive(categoryId: string, active: boolean): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_category_active', { p_category_id: categoryId, p_active: active });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+// --- Security codes (reused platform_security_codes system) --------------------------------
+
+export async function hasSecurityCode(key: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_has_security_code', { p_key: key });
+  return unwrap(data as boolean | null, error) ?? false;
+}
+
+export async function setSecurityCode(key: string, newCode: string, currentCode?: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('admin_set_security_code', { p_key: key, p_new_code: newCode, p_current_code: currentCode ?? null });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+// --- Bank accounts (finance_admin+, security code) ------------------------------------------
+
+export async function getBankAccounts(): Promise<BankAccount[]> {
+  const { data, error } = await supabase.from('bank_accounts').select('*').order('sort_order');
+  return unwrap(data as BankAccount[] | null, error) ?? [];
+}
+
+export async function upsertBankAccount(params: {
+  id?: string | null; bankName: string; accountNumber: string; accountHolder: string;
+  currency: string; country?: string | null; instructions?: string | null; securityCode: string;
+}): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_upsert_bank_account', {
+    p_id: params.id ?? null, p_bank_name: params.bankName, p_account_number: params.accountNumber,
+    p_account_holder: params.accountHolder, p_currency: params.currency, p_country: params.country ?? null,
+    p_instructions: params.instructions ?? null, p_security_code: params.securityCode,
+  });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setBankAccountActive(id: string, active: boolean, securityCode: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_bank_account_active', { p_id: id, p_active: active, p_security_code: securityCode });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function reorderBankAccounts(orderedIds: string[]): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_reorder_bank_accounts', { p_ordered_ids: orderedIds });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+// --- Payment assistance / chat "Pay" flow ---------------------------------------------------
+
+export async function getPaymentAssistance(userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('payment_assistance_sessions').select('active').eq('user_id', userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean((data as { active: boolean } | null)?.active);
+}
+
+export async function setPaymentAssistance(userId: string, active: boolean): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_payment_assistance', { p_user_id: userId, p_active: active });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function logPaymentInstructionsShown(bankAccountId: string): Promise<void> {
+  const { error } = await supabase.rpc('fin_log_payment_instructions_shown', { p_bank_account_id: bankAccountId });
+  if (error) throw new Error(error.message);
+}
+
+export async function createPaymentClaim(params: {
+  bankAccountId: string; amount: number; currency: string; categoryCode?: string; note?: string;
+}): Promise<{ ok: boolean; claim_id?: string }> {
+  const { data, error } = await supabase.rpc('fin_create_payment_claim', {
+    p_bank_account_id: params.bankAccountId, p_amount: params.amount, p_currency: params.currency,
+    p_category_code: params.categoryCode ?? null, p_note: params.note ?? null,
+  });
+  return unwrap(data as { ok: boolean; claim_id?: string } | null, error);
+}
+
+export async function getMyPaymentClaims(): Promise<PaymentClaim[]> {
+  const { data, error } = await supabase.from('payment_claims').select('*').order('created_at', { ascending: false });
+  return unwrap(data as PaymentClaim[] | null, error) ?? [];
+}
+
+export async function getPendingPaymentClaims(): Promise<(PaymentClaim & { user?: { full_name: string; email: string } })[]> {
+  const { data, error } = await supabase
+    .from('payment_claims')
+    .select('*, user:profiles!payment_claims_user_id_fkey(full_name, email)')
+    .eq('status', 'claimed')
+    .order('created_at', { ascending: true });
+  return unwrap(data as any, error) ?? [];
+}
+
+export async function verifyPaymentClaim(params: {
+  claimId: string; categoryCode: string; confirmedAmount?: number; confirmedCurrency?: string; note?: string;
+}): Promise<{ ok: boolean; charge_id?: string; payment_id?: string; reason?: string }> {
+  const { data, error } = await supabase.rpc('fin_verify_payment_claim', {
+    p_claim_id: params.claimId, p_category_code: params.categoryCode,
+    p_confirmed_amount: params.confirmedAmount ?? null, p_confirmed_currency: params.confirmedCurrency ?? null,
+    p_note: params.note ?? null,
+  });
+  return unwrap(data as any, error);
+}
+
+export async function rejectPaymentClaim(claimId: string, note?: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_reject_payment_claim', { p_claim_id: claimId, p_note: note ?? null });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function refundPaymentClaim(claimId: string, reason?: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_refund_payment_claim', { p_claim_id: claimId, p_reason: reason ?? null });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+// --- Employee shifts -------------------------------------------------------------------------
+
+export async function getMyOpenShift(): Promise<EmployeeShift | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return null;
+  const { data, error } = await supabase
+    .from('employee_shifts').select('*').eq('employee_id', userId).eq('status', 'open').maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as EmployeeShift) ?? null;
+}
+
+export async function getMyRecentShifts(limit = 10): Promise<EmployeeShift[]> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return [];
+  const { data, error } = await supabase
+    .from('employee_shifts').select('*').eq('employee_id', userId).order('opened_at', { ascending: false }).limit(limit);
+  return unwrap(data as EmployeeShift[] | null, error) ?? [];
+}
+
+export async function openShift(): Promise<{ ok: boolean; shift_id?: string; opened_at?: string; reason?: string }> {
+  const { data, error } = await supabase.rpc('employee_open_shift');
+  return unwrap(data as any, error);
+}
+
+export async function closeShift(): Promise<{ ok: boolean; shift_id?: string; summary?: EmployeeShift['summary']; reason?: string }> {
+  const { data, error } = await supabase.rpc('employee_close_shift');
+  return unwrap(data as any, error);
+}
+
+// --- Employee performance / roster ------------------------------------------------------------
+
+export async function getMyPerformance(from?: Date, to?: Date): Promise<{ approvals_count: number; revenue_usd: number }> {
+  const { data, error } = await supabase.rpc('fin_employee_performance', {
+    p_employee_id: null, p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null,
+  });
+  const row = unwrap(data as any[] | null, error)?.[0];
+  return row ? { approvals_count: Number(row.approvals_count), revenue_usd: Number(row.revenue_usd) } : { approvals_count: 0, revenue_usd: 0 };
+}
+
+export async function getEmployeeRoster(): Promise<EmployeeRosterRow[]> {
+  const { data, error } = await supabase.rpc('fin_employee_roster');
+  return unwrap(data as EmployeeRosterRow[] | null, error) ?? [];
+}
+
+export async function setEmployeeFinancialRole(userId: string, role: 'employee' | 'finance_admin' | 'ceo' | null): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_employee_role', { p_user_id: userId, p_role: role });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function getPendingApprovalModules(): Promise<PendingModuleRow[]> {
+  const { data, error } = await supabase.rpc('fin_pending_approval_modules');
+  return unwrap(data as PendingModuleRow[] | null, error) ?? [];
+}
+
+// --- Dashboard / reporting --------------------------------------------------------------------
+
+export async function getRevenueSummary(from?: Date, to?: Date): Promise<RevenueSummary> {
+  const { data, error } = await supabase.rpc('fin_revenue_summary', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null });
+  const r = unwrap(data as any, error);
+  return {
+    charge_count: Number(r?.charge_count ?? 0), gross_usd: Number(r?.gross_usd ?? 0),
+    confirmed_usd: Number(r?.confirmed_usd ?? 0), pending_usd: Number(r?.pending_usd ?? 0), reversed_usd: Number(r?.reversed_usd ?? 0),
+  };
+}
+
+export async function getCategoryBreakdown(from?: Date, to?: Date): Promise<CategoryBreakdownRow[]> {
+  const { data, error } = await supabase.rpc('fin_category_breakdown', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null });
+  return (unwrap(data as any[] | null, error) ?? []).map((r) => ({
+    ...r, charge_count: Number(r.charge_count), gross_usd: Number(r.gross_usd), confirmed_usd: Number(r.confirmed_usd), pending_usd: Number(r.pending_usd),
+  }));
+}
+
+export async function getRevenueTimeseries(from: Date, to: Date, bucket: 'hour' | 'day' | 'week' | 'month' = 'day'): Promise<RevenueTimeseriesPoint[]> {
+  const { data, error } = await supabase.rpc('fin_revenue_timeseries', { p_from: from.toISOString(), p_to: to.toISOString(), p_bucket: bucket });
+  return (unwrap(data as any[] | null, error) ?? []).map((r) => ({
+    ...r, gross_usd: Number(r.gross_usd), confirmed_usd: Number(r.confirmed_usd), charge_count: Number(r.charge_count),
+  }));
+}
+
+export async function getRevenueByCurrency(from?: Date, to?: Date): Promise<RevenueByCurrencyRow[]> {
+  const { data, error } = await supabase.rpc('fin_revenue_by_currency', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null });
+  return (unwrap(data as any[] | null, error) ?? []).map((r) => ({
+    ...r, gross_original: Number(r.gross_original), gross_usd: Number(r.gross_usd), charge_count: Number(r.charge_count),
+  }));
+}
+
+export async function getRevenueByEmployee(from?: Date, to?: Date, limit = 20): Promise<RevenueByEmployeeRow[]> {
+  const { data, error } = await supabase.rpc('fin_revenue_by_employee', { p_from: from?.toISOString() ?? null, p_to: to?.toISOString() ?? null, p_limit: limit });
+  return (unwrap(data as any[] | null, error) ?? []).map((r) => ({ ...r, approvals_count: Number(r.approvals_count), revenue_usd: Number(r.revenue_usd) }));
+}
+
+// --- Real payment notices toggle (§14) ---------------------------------------------------------
+
+export async function getRealPaymentNoticesEnabled(): Promise<boolean> {
+  const { data, error } = await supabase.from('platform_settings').select('bool_value').eq('key', 'real_payment_notices_enabled').maybeSingle();
+  if (error) throw new Error(error.message);
+  return Boolean((data as { bool_value: boolean } | null)?.bool_value);
+}
+
+export async function setRealPaymentNoticesEnabled(enabled: boolean, securityCode: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_set_real_payment_notices', { p_enabled: enabled, p_code: securityCode });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+// --- Reporting periods --------------------------------------------------------------------------
+
+export async function resetReportingPeriod(securityCode: string, newPeriodName?: string, reason?: string): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('fin_reset_period', { p_security_code: securityCode, p_new_period_name: newPeriodName ?? null, p_reason: reason ?? null });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function getCurrentReportingPeriod(): Promise<{ id: string; name: string; starts_at: string } | null> {
+  const { data, error } = await supabase.from('financial_reporting_periods').select('id, name, starts_at').eq('status', 'open').maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as any) ?? null;
+}
+
+// --- Workers / Funcionários (dashboard-permission RBAC, distinct from the financial_role
+// hierarchy above) -----------------------------------------------------------------------
+// A worker is any profile opted into a restricted slice of the admin dashboard via
+// `workers.permissions` (a flat set of module keys), gated server-side by
+// worker_has_permission() — see supabase/migrations/20260813140000_workers_rbac.sql
+// onward. 'approvals' is bridged into fin_can_moderate() above, so a worker with that
+// permission can also open a shift and moderate exactly like a financial employee.
+
+export type WorkerPermission = 'users' | 'approvals' | 'ai_credits' | 'leadership';
+
+export interface WorkerRosterRow {
+  worker_id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url: string | null;
+  permissions: WorkerPermission[];
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  login_count: number;
+}
+
+export interface WorkerStats {
+  action_counts: Record<string, Record<string, number>>;
+  recent_logins: { logged_in_at: string; user_agent: string | null }[];
+}
+
+export async function getWorkerRoster(): Promise<WorkerRosterRow[]> {
+  const { data, error } = await supabase.rpc('worker_roster');
+  return unwrap(data as WorkerRosterRow[] | null, error) ?? [];
+}
+
+export async function getWorkerStats(workerId: string): Promise<WorkerStats> {
+  const { data, error } = await supabase.rpc('worker_stats', { p_worker_id: workerId });
+  return unwrap(data as any, error) ?? { action_counts: {}, recent_logins: [] };
+}
+
+export async function createWorker(userId: string, permissions: WorkerPermission[] = []): Promise<{ ok: boolean; worker_id: string }> {
+  const { data, error } = await supabase.rpc('worker_create', { p_user_id: userId, p_permissions: permissions });
+  return unwrap(data as any, error);
+}
+
+export async function setWorkerPermissions(workerId: string, permissions: WorkerPermission[]): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('worker_set_permissions', { p_worker_id: workerId, p_permissions: permissions });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function setWorkerActive(workerId: string, active: boolean): Promise<SecureActionResult> {
+  const { data, error } = await supabase.rpc('worker_set_active', { p_worker_id: workerId, p_active: active });
+  return unwrap(data as SecureActionResult | null, error);
+}
+
+export async function isCurrentUserWorker(userId: string): Promise<{ isWorker: boolean; permissions: WorkerPermission[] }> {
+  const { data, error } = await supabase.from('workers').select('permissions').eq('id', userId).eq('is_active', true).maybeSingle();
+  if (error) throw new Error(error.message);
+  const row = data as { permissions: WorkerPermission[] } | null;
+  return { isWorker: Boolean(row), permissions: row?.permissions ?? [] };
+}
+
+export async function logWorkerSession(): Promise<void> {
+  const { error } = await supabase.rpc('worker_log_session');
+  if (error) throw new Error(error.message);
+}
+
+/** Ban/activate/deactivate/delete a user. Admins get every action; a worker with the
+ * 'users' permission is scoped server-side to ban/activate/deactivate only. */
+export async function manageUser(userId: string, action: 'ban' | 'activate' | 'deactivate' | 'delete', reason?: string, months?: number): Promise<{ ok: boolean; user_id: string; action: string }> {
+  const { data, error } = await supabase.rpc('worker_manage_user', { p_user_id: userId, p_action: action, p_reason: reason ?? null, p_months: months ?? null });
+  return unwrap(data as any, error);
+}
+
+// --- Formatting helpers ---------------------------------------------------------------------
+
+export function formatMoney(amount: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('pt-PT', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+export function formatUsd(amount: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+}

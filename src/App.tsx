@@ -18,6 +18,7 @@ const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage').the
 const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
+const EmployeeDashboardPage = lazy(() => import('./pages/EmployeeDashboardPage').then(m => ({ default: m.EmployeeDashboardPage })));
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ default: m.CreditsPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
@@ -381,7 +382,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function AppContent() {
-  const { session, profile, loading, refreshProfile } = useAuth();
+  const { session, profile, worker, loading, refreshProfile } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   usePageTitle();
@@ -434,7 +435,7 @@ function AppContent() {
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
-              <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
+              <Route path="/auth" element={session ? <Navigate to={worker ? '/admin' : '/'} replace /> : <AuthPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/community-groups" element={<CommunityGroupsPage />} />
               <Route path="/countries" element={<CountriesPage />} />
@@ -482,6 +483,7 @@ function AppContent() {
               <Route path="/specialist-settings" element={session ? <SpecialistSettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile-redirect/:publicId" element={<PublicProfileRedirect />} />
               <Route path="/admin" element={session ? <AdminPage /> : <Navigate to="/auth" replace />} />
+              <Route path="/employee" element={session ? <EmployeeDashboardPage /> : <Navigate to="/auth" replace />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

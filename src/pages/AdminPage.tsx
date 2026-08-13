@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
@@ -10,12 +10,15 @@ import { AdminServiceApprovals } from '../components/AdminServiceApprovals';
 import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
 import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
+import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { useAuth } from '../lib/AuthContext';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import { reportReasonLabel } from '../lib/reportReasons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
@@ -277,11 +280,22 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
   );
 }
 
+// A worker only ever reaches the admin tabs its permissions map to — every
+// other tab (Geral, Financeiro, Ativações, Histórias, Bolsas, Blog,
+// Mensagens, Denúncias, Panfilo.ai, Avaliações) stays admin-only, unmapped.
+const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
+  users: 'users',
+  postapprovals: 'approvals',
+  credits: 'ai_credits',
+  leadership: 'leadership',
+};
+
 export function AdminPage() {
   const { t, translateValue } = useLanguage();
   const { addToast } = useToast();
+  const { worker } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -661,6 +675,48 @@ export function AdminPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [deactivationMonths, setDeactivationMonths] = useState(1);
+
+  // "Send Bank Details" (§16-17): server-side payment-assistance flag for the
+  // selected support conversation. Gates the user-facing "Pay" button — the
+  // frontend toggle here is convenience only, fin_set_payment_assistance
+  // re-checks admin/finance authorization on every call.
+  const [paymentAssistanceActive, setPaymentAssistanceActive] = useState(false);
+  const [togglingPaymentAssistance, setTogglingPaymentAssistance] = useState(false);
+
+  useEffect(() => {
+    if (!selectedUser?.id) { setPaymentAssistanceActive(false); return; }
+    supabase
+      .from('payment_assistance_sessions')
+      .select('active')
+      .eq('user_id', selectedUser.id)
+      .maybeSingle()
+      .then(({ data }) => setPaymentAssistanceActive(Boolean((data as { active?: boolean } | null)?.active)));
+  }, [selectedUser?.id]);
+
+  const togglePaymentAssistance = async () => {
+    if (!selectedUser?.id) return;
+    setTogglingPaymentAssistance(true);
+    try {
+      const { data, error } = await supabase.rpc('fin_set_payment_assistance', {
+        p_user_id: selectedUser.id,
+        p_active: !paymentAssistanceActive,
+      });
+      if (error) throw error;
+      const result = data as { ok: boolean };
+      if (!result?.ok) throw new Error('failed');
+      setPaymentAssistanceActive((v) => !v);
+      addToast(
+        !paymentAssistanceActive
+          ? (t('finPaymentAssistanceOn') || 'Detalhes bancários disponibilizados a este utilizador.')
+          : (t('finPaymentAssistanceOff') || 'Detalhes bancários já não estão disponíveis nesta conversa.'),
+        'success'
+      );
+    } catch (err: any) {
+      addToast(err?.message || t('finGenericError') || 'Erro ao alterar a assistência de pagamento.', 'error');
+    } finally {
+      setTogglingPaymentAssistance(false);
+    }
+  };
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [showCreateCoverAdModal, setShowCreateCoverAdModal] = useState(false);
   const [showCreateScholarshipModal, setShowCreateScholarshipModal] = useState(false);
@@ -695,13 +751,37 @@ export function AdminPage() {
     };
   }, []);
 
+  // Layered on top of isAdmin rather than replacing it: the admin path is
+  // unchanged, a worker is anyone (non-admin) with an active row in
+  // `workers` (from AuthContext, already resolved by the time this page
+  // renders). Every server-side action a worker can reach is independently
+  // gated by worker_has_permission() — this only decides what the UI shows.
+  const access: 'admin' | 'worker' | 'denied' | null =
+    isAdmin === null ? null : isAdmin ? 'admin' : worker ? 'worker' : 'denied';
 
+  const workerPermittedTabs = useMemo(
+    () => (worker ? Object.entries(WORKER_TAB_PERMISSION).filter(([, perm]) => worker.permissions.includes(perm)).map(([tab]) => tab) : []),
+    [worker]
+  );
 
   useEffect(() => {
-    if (isAdmin) {
+    if (access === 'admin' || access === 'worker') {
       fetchData();
     }
-  }, [activeTab, isAdmin]);
+  }, [activeTab, access]);
+
+  // A worker can only ever land on a tab their permissions map to — reachable
+  // by the sidebar (which only renders permitted buttons) or a bookmarked/
+  // hand-edited `?tab=` query param alike, so this is checked here rather
+  // than only at the point the sidebar buttons are drawn.
+  useEffect(() => {
+    if (access !== 'worker') return;
+    if (workerPermittedTabs.length === 0) return;
+    if (!workerPermittedTabs.includes(activeTab)) {
+      setActiveTab(workerPermittedTabs[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [access, activeTab, workerPermittedTabs]);
 
   // Close a detail view when its own tab is left — but not when another tab opens it
   // (the business page cross-links into a user profile by switching tabs).
@@ -751,7 +831,7 @@ export function AdminPage() {
     }
   }, [selectedUser]);
 
-  if (isAdmin === false) {
+  if (access === 'denied') {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
         <div className="text-center">
@@ -763,8 +843,20 @@ export function AdminPage() {
     );
   }
 
-  if (isAdmin === null) {
+  if (access === null) {
     return <AdminDashboardSkeleton />;
+  }
+
+  if (access === 'worker' && workerPermittedTabs.length === 0) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-6 text-foreground">
+        <div className="text-center">
+          <Shield size={64} className="text-accent mx-auto mb-6" />
+          <h1 className="text-2xl font-bold mb-2">{t('noPermissionsAssignedTitle') || 'Nenhuma permissão atribuída'}</h1>
+          <p className="text-slate-400">{t('noPermissionsAssignedDesc') || 'Fala com um administrador para receberes acesso a um módulo.'}</p>
+        </div>
+      </div>
+    );
   }
 
   const fetchData = async () => {
@@ -1110,27 +1202,22 @@ export function AdminPage() {
 
   const handleUserAction = async (userId: string, action: 'delete' | 'ban' | 'activate' | 'deactivate') => {
     if (action === 'delete' && !confirm('Are you sure you want to delete this user?')) return;
-    
+
+    if (action === 'deactivate') {
+      setDeactivationType('user');
+      setTargetId(userId);
+      setTargetOwnerId(userId);
+      setShowDeactivateModal(true);
+      return;
+    }
+
     try {
       setActionLoading(true);
-      if (action === 'delete') {
-        const { error } = await supabase.from('profiles').delete().eq('id', userId);
-        if (error) throw error;
-      } else if (action === 'ban') {
-        const { error } = await supabase.from('profiles').update({ status: 'banned' }).eq('id', userId);
-        if (error) throw error;
-      } else if (action === 'activate') {
-        const { error } = await supabase.from('profiles').update({ status: 'active', deactivated_until: null }).eq('id', userId);
-        if (error) throw error;
-      } else if (action === 'deactivate') {
-        setDeactivationType('user');
-        setTargetId(userId);
-        setTargetOwnerId(userId);
-        setShowDeactivateModal(true);
-        setActionLoading(false);
-        return;
-      }
-      
+      // Routed through worker_manage_user (SECURITY DEFINER) rather than a
+      // direct table write: `profiles` has no admin UPDATE/DELETE RLS policy
+      // at all (only self-update), so this is also what makes admin ban/
+      // activate/delete actually work, not just what lets workers do it.
+      await workerManageUser(userId, action);
       fetchData();
       addToast(`User ${action}ed successfully!`, 'success');
     } catch (err) {
@@ -1182,18 +1269,13 @@ export function AdminPage() {
     if (!targetId) return;
     try {
       setActionLoading(true);
-      const until = new Date();
-      until.setMonth(until.getMonth() + deactivationMonths);
-      
+
       if (deactivationType === 'user') {
-        const { error } = await supabase.from('profiles').update({ 
-          status: 'deactivated', 
-          deactivated_until: until.toISOString(),
-          deactivation_reason: adminMessage
-        }).eq('id', targetId);
-        if (error) throw error;
+        await workerManageUser(targetId, 'deactivate', adminMessage, deactivationMonths);
       } else {
-        const { error } = await supabase.from('business_profiles').update({ 
+        const until = new Date();
+        until.setMonth(until.getMonth() + deactivationMonths);
+        const { error } = await supabase.from('business_profiles').update({
           status: 'deactivated', 
           deactivated_until: until.toISOString(),
           deactivation_reason: adminMessage
@@ -1341,7 +1423,9 @@ export function AdminPage() {
               <Shield size={20} className="fill-current/10" />
             </div>
             <div>
-              <h1 className="text-xs font-semibold text-foreground">{t('adminDashboard') || 'Painel Admin'}</h1>
+              <h1 className="text-xs font-semibold text-foreground">
+                {access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin')}
+              </h1>
               <p className="text-xs text-accent font-semibold tracking-[0.2em]">{t('platformManagement') || 'Controle'}</p>
             </div>
           </div>
@@ -1366,7 +1450,8 @@ export function AdminPage() {
             { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
             { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
-          ].map((tab) => {
+            { id: 'financial', label: t('finTab') || 'Financeiro', icon: Landmark },
+          ].filter((tab) => access === 'admin' || workerPermittedTabs.includes(tab.id)).map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -1426,6 +1511,7 @@ export function AdminPage() {
               {activeTab === 'panfiloai' && t('tabPanfiloAI')}
               {activeTab === 'badreviews' && t('tabBadReviews')}
               {activeTab === 'credits' && t('aiCredits')}
+              {activeTab === 'financial' && (t('finTab') || 'Financeiro')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
               {activeTab === 'geral' && t('adminGeralDesc')}
@@ -1444,6 +1530,7 @@ export function AdminPage() {
               {activeTab === 'panfiloai' && t('adminPanfiloDesc')}
               {activeTab === 'badreviews' && t('adminBadReviewsDesc')}
               {activeTab === 'credits' && t('adminCreditsSubtitle')}
+              {activeTab === 'financial' && (t('finTabDesc') || 'Preços, receita, contas bancárias, colaboradores e definições financeiras.')}
             </p>
           </div>
         </header>
@@ -1714,6 +1801,7 @@ export function AdminPage() {
               key={detailUserId}
               userId={detailUserId}
               refreshKey={usersVersion}
+              canManageWorkers={access === 'admin'}
               onBack={() => setDetailUserId(null)}
               onMessage={(user) => { setSelectedUser(user); setAdminMessage(''); }}
               onAction={(userId, action) => {
@@ -2042,13 +2130,31 @@ export function AdminPage() {
                         <div className="text-xs text-accent font-semibold leading-none">{t('online')}</div>
                       </div>
                     </div>
-                    <button 
-                      onClick={() => deleteConversation(selectedUser.id)}
-                      className="p-2.5 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
-                      title={t('deleteBookingBtn')}
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={togglePaymentAssistance}
+                        disabled={togglingPaymentAssistance}
+                        className={cn(
+                          "px-3 py-2.5 flex items-center gap-2 border rounded-sm transition-all active:scale-90 text-xs font-semibold disabled:opacity-50",
+                          paymentAssistanceActive
+                            ? "bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
+                            : "bg-transparent text-muted-foreground border-transparent hover:bg-accent/10 hover:text-accent hover:border-accent/20"
+                        )}
+                        title={t('finSendBankDetails') || 'Enviar Detalhes Bancários'}
+                      >
+                        {togglingPaymentAssistance ? <Loader2 size={16} className="animate-spin" /> : <Landmark size={16} />}
+                        <span className="hidden sm:inline">
+                          {paymentAssistanceActive ? (t('finBankDetailsActive') || 'Detalhes bancários ativos') : (t('finSendBankDetails') || 'Enviar Detalhes Bancários')}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => deleteConversation(selectedUser.id)}
+                        className="p-2.5 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
+                        title={t('deleteBookingBtn')}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                   <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-surface/20">
                     {messages.map((msg) => {
@@ -3397,6 +3503,8 @@ export function AdminPage() {
               </AnimatePresence>
             </div>
           )}
+
+          {activeTab === 'financial' && <AdminFinancialDashboard />}
 
           {activeTab === 'postapprovals' && (
             <div className="space-y-6">

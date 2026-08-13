@@ -5,11 +5,17 @@ import { purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
+import { isCurrentUserWorker, logWorkerSession, type WorkerPermission } from './financeClient';
+
+interface WorkerInfo {
+  permissions: WorkerPermission[];
+}
 
 interface AuthContextType {
   session: Session | null;
   user: User | null;
   profile: any | null;
+  worker: WorkerInfo | null;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -21,8 +27,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<any>(null);
+  const [worker, setWorker] = useState<WorkerInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const lastUserIdRef = useRef<string | null>(null);
+
+  const fetchWorker = async (userId: string, { logSession = false }: { logSession?: boolean } = {}) => {
+    try {
+      const { isWorker, permissions } = await isCurrentUserWorker(userId);
+      setWorker(isWorker ? { permissions } : null);
+      if (isWorker && logSession) {
+        // Best-effort: a failed session-log entry must never block login.
+        logWorkerSession().catch((err) => console.warn('Could not log worker session:', err));
+      }
+    } catch (err) {
+      console.warn('Worker lookup failed:', err);
+      setWorker(null);
+    }
+  };
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -102,11 +123,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(session?.user || null);
         if (session?.user) {
           const { id, email } = session.user;
-          fetchProfile(id)
-            .then((profileData) => {
+          // Both must resolve before clearing `loading` — App.tsx's post-login
+          // redirect decides '/' vs '/admin' off `worker`, so a not-yet-resolved
+          // worker lookup would race it into the wrong destination.
+          Promise.all([
+            fetchProfile(id).then((profileData) => {
               if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
-            })
-            .finally(finishLoading);
+            }),
+            // Resuming an existing session (page load/refresh) — not a fresh login,
+            // so just resolve the worker permissions, don't log a new session row.
+            fetchWorker(id),
+          ]).finally(finishLoading);
         } else {
           finishLoading();
         }
@@ -130,13 +157,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(session?.user || null);
         if (session?.user) {
           const { id, email } = session.user;
-          fetchProfile(id).then((profileData) => {
-            if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
-          });
+          Promise.all([
+            fetchProfile(id).then((profileData) => {
+              if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
+            }),
+            // Only a real sign-in (not a token refresh) counts as "the worker started a session".
+            fetchWorker(id, { logSession: event === 'SIGNED_IN' }),
+          ]).finally(finishLoading);
         } else {
           setProfile(null);
+          setWorker(null);
+          finishLoading();
         }
-        finishLoading();
       }
     });
 
@@ -154,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, user, profile, worker, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -362,7 +362,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { session, profile: authProfile, signOut } = useAuth();
+  const { session, profile: authProfile, worker, signOut } = useAuth();
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
   const [userBookings, setUserBookings] = useState<any[]>([]);
@@ -1004,6 +1004,17 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 </Link>
               )}
 
+              {worker && (
+                <Link
+                  to="/admin"
+                  onClick={closeAll}
+                  className="flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all"
+                >
+                  <UserCog size={15} className="shrink-0" />
+                  <span>{t('workerPanelTitle') || 'Painel de Funcionário'}</span>
+                </Link>
+              )}
+
               {session && (
                 <button
                   onClick={() => { signOut(); closeAll(); }}
@@ -1244,6 +1255,19 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     >
                       <Shield size={15} className="text-accent shrink-0" />
                       <span>{t('adminPanel') || 'Painel de Administração'}</span>
+                    </Link>
+                  )}
+                  {worker && (
+                    <Link
+                      to="/admin"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        if (onClose) onClose();
+                      }}
+                      className="col-span-2 flex items-center gap-2.5 p-3 rounded-sm bg-accent/10 border border-accent/40 hover:bg-accent/20 text-sm font-semibold text-accent transition-all group"
+                    >
+                      <UserCog size={15} className="text-accent shrink-0" />
+                      <span>{t('workerPanelTitle') || 'Painel de Funcionário'}</span>
                     </Link>
                   )}
                   <Link

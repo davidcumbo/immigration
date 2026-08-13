@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowLeft, Mail, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
   Sparkles, Coins, FileText, AlertTriangle, MessageSquare, CheckCircle2, XCircle,
   AlertCircle, Plus, ShieldCheck, User as UserIcon, Camera, Crosshair, Plane,
-  ExternalLink, Loader2, Clock, Crown
+  ExternalLink, Loader2, Clock, Crown, UserCog, X
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { createWorker } from '../lib/financeClient';
 
 interface AdminUserDetailProps {
   userId: string;
@@ -18,9 +21,77 @@ interface AdminUserDetailProps {
   onAction: (userId: string, action: 'delete' | 'ban' | 'activate' | 'deactivate') => void;
   /** Bumped by the admin page whenever the user list is refetched, so the detail stays in sync. */
   refreshKey?: number;
+  /** True admins only — workers never get to turn other users into workers. */
+  canManageWorkers?: boolean;
 }
 
-export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKey = 0 }: AdminUserDetailProps) {
+const WORKER_CONFIRM_WORD = 'FUNCIONÁRIO';
+
+const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConfirmed: () => void }> = ({ userId, onClose, onConfirmed }) => {
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const [word, setWord] = useState('');
+  const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const handleConfirm = async () => {
+    if (word.trim() !== WORKER_CONFIRM_WORD) {
+      setError(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      await createWorker(userId);
+      addToast(t('workerCreatedSuccess') || 'Funcionário adicionado com sucesso.', 'success');
+      onConfirmed();
+    } catch (err: any) {
+      addToast(err?.message || t('finGenericError') || 'Erro ao adicionar funcionário.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-sm bg-surface border border-border rounded-sm p-8">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-base font-semibold text-foreground">{t('workerConfirmTitle') || 'Confirmação de Funcionário'}</h3>
+          <button onClick={onClose} className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground"><X size={16} /></button>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+          {t('workerConfirmText') || 'Digite a palavra'} <span className="font-bold text-foreground">{WORKER_CONFIRM_WORD}</span> {t('workerConfirmTextSuffix') || 'para confirmar.'}
+        </p>
+        <input
+          autoFocus
+          value={word}
+          onChange={(e) => { setWord(e.target.value); setError(false); }}
+          placeholder={WORKER_CONFIRM_WORD}
+          className={cn(
+            "w-full px-4 py-3 bg-surface-2 border rounded-sm text-sm text-foreground outline-none transition-colors",
+            error ? "border-red-500/50 focus:border-red-500" : "border-border focus:border-accent"
+          )}
+        />
+        {error && <p className="text-xs font-semibold text-red-400 mt-2">{t('incorrectWord') || 'Palavra incorreta'}</p>}
+        <div className="flex gap-3 mt-6">
+          <button onClick={onClose} className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all">
+            {t('cancel') || 'Cancelar'}
+          </button>
+          <button
+            onClick={handleConfirm}
+            disabled={saving || !word}
+            className="flex-1 py-3 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <UserCog size={14} />}
+            {t('confirm') || 'Confirmar'}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKey = 0, canManageWorkers = false }: AdminUserDetailProps) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -38,6 +109,8 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
   const [demandBusy, setDemandBusy] = useState<string | null>(null);
   const [localRefresh, setLocalRefresh] = useState(0);
+  const [isWorker, setIsWorker] = useState(false);
+  const [showWorkerConfirm, setShowWorkerConfirm] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +131,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           { data: demandRows },
           { data: locationRows },
           { data: journeyRow },
+          { data: workerRow },
         ] = await Promise.all([
           supabase.from('profiles').select('*, leadership_country:countries!leadership_country_id(name)').eq('id', userId).maybeSingle(),
           supabase
@@ -98,6 +172,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
             .limit(5),
           // Readable by admins since migration 20260726000002 added the SELECT policy.
           supabase.from('journey_profiles').select('*').eq('id', userId).maybeSingle(),
+          supabase.from('workers').select('id').eq('id', userId).maybeSingle(),
         ]);
 
         if (cancelled) return;
@@ -113,6 +188,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
         setDemands(demandRows || []);
         setLocations(locationRows || []);
         setJourney(journeyRow);
+        setIsWorker(Boolean(workerRow));
 
         // The evidence bucket is private: mint a short-lived link for the admin.
         const lastEvidence = (demandRows || []).find((d: any) => d.evidence_path);
@@ -302,6 +378,25 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManageWorkers && (
+            isWorker ? (
+              <Link
+                to="/admin?tab=financial"
+                className="px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 transition-all bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
+              >
+                <UserCog size={14} /> {t('viewWorkerPermissions') || 'Ver Permissões de Funcionário'}
+              </Link>
+            ) : (
+              <button
+                onClick={() => setShowWorkerConfirm(true)}
+                className="px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 active:scale-95 transition-all bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
+                title={t('addAsWorker') || 'Adicionar como Funcionário'}
+              >
+                <UserCog size={14} /> {t('addAsWorker') || 'Adicionar como Funcionário'}
+              </button>
+            )
+          )}
+
           {/* Forced compliance — the demand locks the user's app until fulfilled */}
           <button
             onClick={() => (pendingDemand('photo') ? cancelCompliance(pendingDemand('photo').id) : requestCompliance('photo'))}
@@ -770,6 +865,16 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showWorkerConfirm && (
+          <WorkerConfirmModal
+            userId={userId}
+            onClose={() => setShowWorkerConfirm(false)}
+            onConfirmed={() => { setShowWorkerConfirm(false); setIsWorker(true); }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
