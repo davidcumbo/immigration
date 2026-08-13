@@ -14,9 +14,11 @@ import {
   Zap,
   Clock,
   X,
-  Calendar
+  Calendar,
+  Landmark
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
+import { PaymentModal } from '../components/PaymentModal';
 import { motion, AnimatePresence } from 'motion/react';
 import { Skeleton, ConversationSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -102,6 +104,23 @@ export function MessagesPage() {
   const [showServices, setShowServices] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
+
+  // "Pay" button (§17): only shown on the support conversation, and only when
+  // an admin has activated payment assistance server-side for this user. The
+  // backend (payment_assistance_sessions RLS + fin_create_payment_claim) is
+  // the real authorization boundary — this state only controls visibility.
+  const [paymentAssistanceActive, setPaymentAssistanceActive] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  useEffect(() => {
+    if (!user || selectedConv?.type !== 'admin') { setPaymentAssistanceActive(false); return; }
+    supabase
+      .from('payment_assistance_sessions')
+      .select('active')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data }) => setPaymentAssistanceActive(Boolean((data as { active?: boolean } | null)?.active)));
+  }, [user, selectedConv?.type]);
 
   useEffect(() => {
     if (showServices && selectedConv && user) {
@@ -804,8 +823,17 @@ export function MessagesPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
+                  {selectedConv.type === 'admin' && paymentAssistanceActive && (
+                    <button
+                      onClick={() => setShowPaymentModal(true)}
+                      className="px-3 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                    >
+                      <Landmark size={15} />
+                      <span className="hidden sm:inline">{t('finPay') || 'Pagar'}</span>
+                    </button>
+                  )}
                   {selectedConv.type !== 'admin' && (
-                    <button 
+                    <button
                       onClick={() => setShowServices(!showServices)}
                       className={cn(
                         "p-2.5 bg-surface border rounded-sm text-muted-foreground transition-all relative",
@@ -1086,6 +1114,7 @@ export function MessagesPage() {
           )}
         </AnimatePresence>
       </div>
+      <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
     </div>
   );
 }
