@@ -2952,11 +2952,14 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     }
   };
 
-  // Translation function: always falls back to English if translation missing
+  // Translation function: falls back to English, then to '' for a missing key —
+  // NOT the raw key. Callers across the codebase rely on `t('x') || 'fallback'`
+  // to show a hardcoded string for keys not yet added here; returning the key
+  // itself defeated that (a truthy string always short-circuits `||`) and
+  // surfaced literal keys like "finTab" in the financial dashboard.
   const t = (key: string) => {
-    if (!translations[key]) return key;
-    // Ensure we always have an English version as fallback (principal language)
-    return translations[key][language] || translations[key]['en'] || key;
+    if (!translations[key]) return '';
+    return translations[key][language] || translations[key]['en'] || '';
   };
 
   const translateValue = (value: any) => {

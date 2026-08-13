@@ -354,7 +354,12 @@ export async function getMyOpenShift(): Promise<EmployeeShift | null> {
   const { data, error } = await supabase
     .from('employee_shifts').select('*').eq('employee_id', userId).eq('status', 'open').maybeSingle();
   if (error) throw new Error(error.message);
-  return (data as EmployeeShift) ?? null;
+  // `summary` is generated as the broad `Json` union (jsonb column) — it does
+  // shape up as EmployeeShift['summary'] at runtime (written only by
+  // employee_close_shift's jsonb_build_object), but `Json` and our narrow
+  // object type don't overlap enough for a direct `as`, so cast through
+  // `unknown` per the compiler's own suggestion.
+  return (data as unknown as EmployeeShift) ?? null;
 }
 
 export async function getMyRecentShifts(limit = 10): Promise<EmployeeShift[]> {
@@ -363,7 +368,7 @@ export async function getMyRecentShifts(limit = 10): Promise<EmployeeShift[]> {
   if (!userId) return [];
   const { data, error } = await supabase
     .from('employee_shifts').select('*').eq('employee_id', userId).order('opened_at', { ascending: false }).limit(limit);
-  return unwrap(data as EmployeeShift[] | null, error) ?? [];
+  return unwrap(data as unknown as EmployeeShift[] | null, error) ?? [];
 }
 
 export async function openShift(): Promise<{ ok: boolean; shift_id?: string; opened_at?: string; reason?: string }> {
