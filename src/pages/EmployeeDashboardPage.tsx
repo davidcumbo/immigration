@@ -128,7 +128,7 @@ export function EmployeeDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4 sm:px-6">
+    <div className="min-h-screen bg-background py-8 px-1 sm:px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-sm overflow-hidden border border-border shrink-0">

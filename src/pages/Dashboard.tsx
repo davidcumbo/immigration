@@ -345,7 +345,7 @@ export function Dashboard() {
 
   if (!user || loadingStats) {
     return (
-      <div className="p-4 md:p-6 pb-20 bg-background min-h-screen text-foreground">
+      <div className="px-1 py-4 sm:px-4 md:p-6 pb-20 bg-background min-h-screen text-foreground">
         <DashboardSkeleton />
       </div>
     );
@@ -439,7 +439,7 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="p-4 md:p-6 pb-20 bg-background min-h-screen text-foreground overflow-x-hidden">
+    <div className="px-1 py-4 sm:px-4 md:p-6 pb-20 bg-background min-h-screen text-foreground overflow-x-hidden">
       {/* Tab Switcher if has Business Profile */}
       {businessProfile && (
         <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 mb-12 bg-surface p-1.5 rounded-sm border border-border w-fit">

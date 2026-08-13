@@ -146,7 +146,7 @@ export default function MyGroups() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      <div className="max-w-4xl mx-auto px-4 pt-12">
+      <div className="max-w-4xl mx-auto px-1 sm:px-4 pt-12">
         {/* Header */}
         <div className="flex items-center justify-between mb-8 border-b border-border pb-8">
           <div className="flex items-center gap-4">

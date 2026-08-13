@@ -19,7 +19,7 @@ export function PinsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-4 md:p-8">
+    <div className="min-h-screen bg-background text-foreground px-1 py-4 sm:px-4 md:p-8">
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
           <div className="flex items-center gap-6">

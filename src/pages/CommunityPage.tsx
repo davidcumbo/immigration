@@ -71,7 +71,7 @@ export function CommunityPage() {
     expandedCountry === country.id || (expandedCountry === null && countryHasSubgroupMatch(country));
 
   return (
-    <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
+    <div className="max-w-6xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
