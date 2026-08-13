@@ -1,5 +1,14 @@
 import DOMPurify from 'dompurify';
 
+// This file is imported by client components (PostCard.tsx) and must run in a
+// real browser — DOMPurify's default export already binds to the browser's own
+// global `window`/`document`, so no JSDOM instance is needed or wanted here.
+// (`jsdom` is a Node-only DOM implementation; importing it into browser code
+// crashes on load — it depends on Node built-ins Vite can't polyfill and is
+// missing browser globals like SharedArrayBuffer. Test files get `window`/
+// `document`/`DOMParser` for free from vitest's own `@vitest-environment jsdom`
+// pragma, so sanitize.test.ts needs nothing extra either.)
+
 // Post/business content is authored as HTML by the Tiptap rich-text editor, but stored
 // as a plain string — nothing stops a direct API call (bypassing the editor UI) from
 // writing arbitrary HTML into that field. Since content is rendered with
@@ -13,14 +22,45 @@ const ALLOWED_TAGS = [
   'table', 'thead', 'tbody', 'tr', 'th', 'td',
   'a', 'span', 'sub', 'sup',
 ];
+
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'class', 'data-public-id', 'colspan', 'rowspan'];
 
+// Tags that are NEVER allowed, even if they appear in ALLOWED_TAGS (defense in depth)
+const FORBID_TAGS = [
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button',
+  'select', 'option', 'textarea', 'svg', 'math', 'link', 'meta', 'base',
+  'applet', 'frameset', 'frame', 'ilayer', 'layer', 'xml', 'xmp',
+];
+
+// Attributes that are NEVER allowed (event handlers, style, etc.)
+const FORBID_ATTR = [
+  'on*', 'style', 'xmlns*', 'formaction', 'formmethod', 'formtarget',
+  'formenctype', 'formnovalidate', 'accesskey', 'contenteditable',
+  'spellcheck', 'translate', 'data-*',  // data-* blocked except explicit allowlist
+];
+
+/**
+ * Sanitizes HTML using DOMPurify with a strict allowlist and URI filtering.
+ * Blocks javascript:, data:, vbscript: and other dangerous URI schemes.
+ */
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
+  
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
+    ALLOW_DATA_ATTR: false,           // We explicitly allow data-public-id via ALLOWED_ATTR
+    FORBID_TAGS,
+    FORBID_ATTR,
+    // Only allow http:, https:, mailto:, tel: — block javascript:, data:, vbscript:, etc.
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|$)/i,
+    // Strip forbidden tags entirely, don't leave their text content
+    KEEP_CONTENT: false,
+    // Return string, not DOM nodes
+    RETURN_DOM: false,
+    RETURN_DOM_FRAGMENT: false,
+    // Enforce attribute values are safe
+    SAFE_FOR_TEMPLATES: true,
   });
 }
 
