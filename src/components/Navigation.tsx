@@ -245,25 +245,29 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const { t } = useLanguage();
   const { addToast } = useToast();
 
-  // Floating, but out of the way while the page is still — it only shows
-  // itself while the user is actually scrolling (any direction), and stays
-  // visible near the top of the page so it's not invisible on first load.
-  // Fades/slides back out ~1.2s after the last scroll event.
+  // Floating, but out of the way while reading — hides the instant the user
+  // scrolls down (into content), reappears immediately on any upward scroll,
+  // and always stays visible near the top so it's not hidden on first load.
+  // Direction-based rather than an idle timer: instant response either way,
+  // no waiting for scrolling to "stop" before it reacts.
   const [isVisible, setIsVisible] = useState(true);
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsVisible(true);
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-      if (window.scrollY < 80) return;
-      idleTimerRef.current = setTimeout(() => setIsVisible(false), 1200);
+      const currentY = window.scrollY;
+      const lastY = lastScrollYRef.current;
+      if (currentY < 80) {
+        setIsVisible(true);
+      } else if (currentY > lastY + 4) {
+        setIsVisible(false);
+      } else if (currentY < lastY - 4) {
+        setIsVisible(true);
+      }
+      lastScrollYRef.current = currentY;
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
-    };
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   useEffect(() => {
@@ -334,7 +338,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
         transition={{ type: "spring", damping: 28, stiffness: 300 }}
         className={cn(
-          "h-14 w-full max-w-sm bg-surface/90 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
+          "h-14 w-full max-w-sm bg-surface/50 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
@@ -372,13 +376,6 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
                   !isActive && isHeart && "animate-pulse text-accent"
                 )}
               />
-              {isActive && (
-                <motion.div
-                  layoutId="bottomNavTab"
-                  className="absolute -bottom-1 w-1 h-1 rounded-full bg-accent"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                />
-              )}
             </Link>
           );
         })}
