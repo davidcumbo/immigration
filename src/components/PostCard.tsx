@@ -656,14 +656,11 @@ export const PostCard: React.FC<{
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span 
+              <span
                 className="font-bold text-sm text-foreground hover:underline cursor-pointer"
                 onClick={handleAuthorClick}
               >
-                {post.author.isBusiness ? post.author.name : (() => {
-                  const clean = post.author.name.replace(/\s+/g, '');
-                  return `u/${clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()}`;
-                })()}
+                {post.author.name}
               </span>
               <span className="text-muted-foreground text-sm">•</span>
               <span className="text-sm text-muted-foreground">
