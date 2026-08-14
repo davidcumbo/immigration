@@ -4424,6 +4424,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
               setActiveGuide={setActiveGuide}
               addToast={addToast}
               t={t}
+              documents={documents}
             />
           )}
 

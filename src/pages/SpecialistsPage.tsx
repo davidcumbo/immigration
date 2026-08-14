@@ -161,13 +161,13 @@ export function SpecialistsPage() {
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <CardSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredSpecialists.length === 0 ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
@@ -191,71 +191,75 @@ export function SpecialistsPage() {
 function SpecialistCard({ specialist, index }: { specialist: Specialist, index: number }) {
   const { t, translateValue } = useLanguage();
   const { openBooking } = useBooking();
-  const [showAllCategories, setShowAllCategories] = useState(false);
 
-  const displayedCategories = showAllCategories 
-    ? specialist.categories 
-    : specialist.categories.slice(0, 2);
+  const displayedCategories = specialist.categories.slice(0, 4);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
-      className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all duration-500 p-8 flex flex-col h-full"
+      className="group relative flex flex-col justify-between overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
     >
-      <div className="flex items-start justify-between mb-8">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-4">
-            <div className="relative shrink-0">
-              <div className="w-20 h-20 rounded-sm overflow-hidden border border-border bg-surface flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
-                <Avatar src={specialist.avatar} className="w-full h-full" />
-              </div>
-              {specialist.isVerified && (
-                <div className="absolute -bottom-2 -right-2 bg-accent rounded-sm p-1.5 border-4 border-surface">
-                  <CheckCircle2 size={12} className="text-foreground" />
-                </div>
-              )}
-            </div>
+      {/* Image */}
+      <div className="relative aspect-[4/3] overflow-hidden">
+        <Avatar src={specialist.avatar} className="w-full h-full group-hover:scale-105 transition-transform duration-500" />
+        <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
 
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                <Star size={10} className="fill-accent text-accent" />
-                <span className="text-sm font-semibold text-foreground">{specialist.rating}</span>
-                <span className="text-xs font-bold text-muted-foreground ml-1">({specialist.reviews})</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-bold opacity-90">
-                <MapPin size={10} className="text-accent" />
-                <span className="truncate max-w-[100px]">{specialist.location}</span>
-              </div>
-            </div>
-          </div>
+        {/* Top corner tags */}
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
+          {specialist.isVerified && (
+            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
+              <CheckCircle2 size={10} /> {t('verified')}
+            </span>
+          )}
+          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
+            <MapPin size={9} /> <span className="truncate max-w-[140px]">{specialist.location}</span>
+          </span>
         </div>
 
-        <div className="flex flex-col items-end pt-1">
-          {/* Rating moved to avatar area */}
+        {/* Rating badge */}
+        <div className="absolute bottom-3 right-3">
+          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
+            <Star size={9} className="fill-white" /> {specialist.rating} ({specialist.reviews})
+          </span>
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col items-center text-center">
-        <div className="mb-4">
-          <div className="flex items-center justify-center gap-2">
-            <h3 className="text-base font-semibold group-hover:text-accent transition-colors leading-tight text-foreground">
-              {specialist.name}
-            </h3>
-          </div>
+      {/* Content details */}
+      <div className="p-4 flex-grow flex flex-col justify-between">
+        <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
+          {specialist.name}
+        </h3>
+
+        {/* Category Tags */}
+        <div className="mt-4 flex flex-wrap gap-1">
+          {displayedCategories.map((tag) => (
+            <span
+              key={tag}
+              className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
+            >
+              #{t(tag) || tag}
+            </span>
+          ))}
+          {specialist.categories.length > 4 && (
+            <span className="text-xs bg-surface-2 text-gray-500 px-1.5 py-0.5 rounded font-bold">
+              +{specialist.categories.length - 4}
+            </span>
+          )}
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 w-full pt-6 border-t border-border">
-          <button 
+        {/* Actions buttons */}
+        <div className="mt-5 pt-3 border-t border-border flex flex-col gap-2">
+          <button
             onClick={() => openBooking(specialist.id)}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
           >
             {t('bookConsultation')}
           </button>
-          <Link 
+          <Link
             to={`/specialists/${specialist.id}?tab=menu`}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-surface border border-border hover:bg-surface-2 text-foreground rounded-sm transition-all font-semibold text-xs"
+            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-surface border-border hover:bg-surface-2 text-foreground"
           >
             {t('viewServiceMenu')} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
           </Link>

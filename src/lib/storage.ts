@@ -13,6 +13,58 @@ export interface UploadOptions {
   private?: boolean;
 }
 
+// Client-side magic byte validation (mirrors Worker)
+// Note: This is a UX optimization — Worker is the authoritative check
+const MAGIC_BYTES_CLIENT: Record<string, number[][]> = {
+  'image/jpeg': [[0xFF, 0xD8, 0xFF]],
+  'image/png': [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]],
+  'image/webp': [[0x52, 0x49, 0x46, 0x46], [0x57, 0x45, 0x42, 0x50]],
+  'image/gif': [[0x47, 0x49, 0x46, 0x38, 0x37, 0x61], [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]],
+  'image/avif': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]],
+  'image/heic': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]],
+  'video/mp4': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D]],
+  'video/webm': [[0x1A, 0x45, 0xDF, 0xA3]],
+  'video/quicktime': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74]],
+  'audio/ogg': [[0x4F, 0x67, 0x67, 0x53]],
+  'audio/webm': [[0x1A, 0x45, 0xDF, 0xA3]],
+  'audio/mpeg': [[0xFF, 0xFB], [0xFF, 0xF3], [0x49, 0x44, 0x33]],
+  'audio/mp4': [[0x00, 0x00, 0x00, 0x00, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41]],
+  'application/pdf': [[0x25, 0x50, 0x44, 0x46]],
+  'application/msword': [[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [
+    [0x50, 0x4B, 0x03, 0x04],
+  ],
+};
+
+async function validateMagicBytesClient(file: File, expectedType: string): Promise<boolean> {
+  const headerSize = 16;
+  const header = new Uint8Array(await file.slice(0, headerSize).arrayBuffer());
+  const signatures = MAGIC_BYTES_CLIENT[expectedType] || [];
+  
+  for (const sig of signatures) {
+    if (sig.every((byte, i) => header[i] === byte)) return true;
+  }
+  
+  // Offset signatures (WebP, AVIF, HEIC, MP4, etc.)
+  if (expectedType === 'image/webp' && header.length >= 12) {
+    if (header[8] === 0x57 && header[9] === 0x45 && header[10] === 0x42 && header[11] === 0x50) return true;
+  }
+  if ((expectedType === 'image/avif' || expectedType === 'image/heic') && header.length >= 12) {
+    const ftyp = String.fromCharCode(...header.slice(4, 12));
+    if (expectedType === 'image/avif' && ftyp.includes('avif')) return true;
+    if (expectedType === 'image/heic' && ftyp.includes('heic')) return true;
+  }
+  if ((expectedType === 'video/mp4' || expectedType === 'video/quicktime' || expectedType === 'audio/mp4') && header.length >= 12) {
+    const ftyp = String.fromCharCode(...header.slice(4, 8));
+    if (ftyp === 'ftyp') return true;
+  }
+  if (expectedType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+    if (header[0] === 0x50 && header[1] === 0x4B && header[2] === 0x03 && header[3] === 0x04) return true;
+  }
+  
+  return false;
+}
+
 // Uploads a file to Cloudflare R2 via the Worker's authenticated /api/upload endpoint.
 // Public uploads return a stable /media URL; private uploads return a signed URL + key.
 // Replaces supabase.storage.from(bucket).upload()+getPublicUrl().
@@ -24,6 +76,14 @@ export async function uploadToR2(
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('You must be signed in to upload files.');
+
+  // HIGH #5: Client-side pre-check (Worker will re-validate)
+  if (file instanceof File) {
+    const contentType = file.type || 'application/octet-stream';
+    if (!await validateMagicBytesClient(file, contentType)) {
+      throw new Error('File content does not match its type. Please check the file and try again.');
+    }
+  }
 
   const form = new FormData();
   const name = options.filename || (file as File).name || 'upload';

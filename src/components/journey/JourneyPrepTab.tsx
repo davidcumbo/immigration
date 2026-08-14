@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { 
-  Mic, 
-  AlertCircle, 
-  RefreshCw, 
-  Sparkles, 
-  Copy, 
-  Send, 
-  RotateCcw, 
+import {
+  Mic,
+  AlertCircle,
+  RefreshCw,
+  Sparkles,
+  Copy,
+  Send,
+  RotateCcw,
   MessageSquare,
   User,
   Shield,
@@ -15,30 +15,77 @@ import {
   ChevronDown,
   ChevronUp,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Paperclip,
+  FileText
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
-import { streamChat } from '../../lib/aiClient';
+import { streamChat, generateAI } from '../../lib/aiClient';
+import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
 import { PanfiloAvatar } from '../PanfiloAvatar';
+
+// Mirrors resizeImage in MyJourneyPage.tsx (not exported from there, so kept
+// local) — keeps the document image within a size Gemini's vision endpoint
+// accepts without a separate shared-utils extraction for one call site.
+const resizeImageToBase64 = async (blob: Blob, maxWidth = 2048, maxHeight = 2048): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let width = img.width;
+      let height = img.height;
+      if (width > height) {
+        if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
+      } else {
+        if (height > maxHeight) { width *= maxHeight / height; height = maxHeight; }
+      }
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { reject(new Error('Could not get canvas context')); return; }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(blob);
+  });
+};
+
+interface PickableDocument {
+  id: string;
+  title: string;
+  image_url: string | null;
+  storage_path?: string;
+}
 
 // Helper function to parse model response and extract correctness feedback if present
 const parseMessageContent = (content: string) => {
   const correctRegex = /\[CORRECT_ANSWER\]([\s\S]*?)\[\/CORRECT_ANSWER\]/i;
   const match = content.match(correctRegex);
+  let cleanContent = content;
+  let correctAnswer: string | null = null;
+
   if (match) {
-    let correctAnswer = match[1].trim();
+    correctAnswer = match[1].trim();
     // Ensure Explicação Estratégica / Strategic Explanation / Explication stratégique starts in a new paragraph
     correctAnswer = correctAnswer.replace(
       /(?:\r?\n|\s)*(?:\*\*|)(Explicação Estratégica|Strategic Explanation|Explication stratégique)(?:\*\*|):?/gi,
       (match, p1) => `\n\n**${p1}:**`
     ).trim();
-    
-    const cleanContent = content.replace(correctRegex, '').trim();
-    return { cleanContent, correctAnswer };
+    cleanContent = content.replace(correctRegex, '').trim();
   }
-  return { cleanContent: content, correctAnswer: null };
+
+  // The officer's persona is instructed to append this tag whenever it asks
+  // the candidate to present/show a document — it's a signal for the UI, not
+  // something the candidate should ever see.
+  const requestsDocument = /\[REQUEST_DOCUMENT\]/i.test(cleanContent);
+  if (requestsDocument) {
+    cleanContent = cleanContent.replace(/\[REQUEST_DOCUMENT\]/gi, '').trim();
+  }
+
+  return { cleanContent, correctAnswer, requestsDocument };
 };
 
 const markdownComponents = {
@@ -94,6 +141,10 @@ interface JourneyPrepTabProps {
   setActiveGuide: (guide: string | null) => void;
   addToast: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
   t: (key: string) => string;
+  /** Journey documents (passport, proof of funds, etc.) the candidate can hand
+   *  the simulated officer when it asks to see one. Only entries with an
+   *  uploaded image are pickable. */
+  documents?: PickableDocument[];
 }
 
 export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
@@ -105,7 +156,8 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   setInterviewContent,
   setActiveGuide,
   addToast,
-  t
+  t,
+  documents = []
 }) => {
   const { language } = useLanguage();
 
@@ -139,6 +191,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [awaitingFirstToken, setAwaitingFirstToken] = useState(false);
   const [isGuideExpanded, setIsGuideExpanded] = useState(false);
+  // Index of the assistant message whose "select a document" picker is open,
+  // and whether a picked document is currently being sent for analysis.
+  const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
+  const [isSendingDocument, setIsSendingDocument] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -259,6 +315,69 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     }
   };
 
+  // Shared by the text chat (streamChat) and the document-analysis call
+  // (generateAI) below, so both talk to the candidate as the exact same
+  // officer persona instead of the vision call improvising a fresh one.
+  const getSystemInstruction = (mode: 'interview' | 'doubts', role: 'emigration_agent' | 'embassy_agent') => {
+    const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+
+    const correctBlock = language === 'en'
+      ? `[CORRECT_ANSWER]
+   **How you should have answered:** (insert the ideal answer that would be accepted by immigration or the embassy, in a clear, short, confident, and professional way)
+
+   **Strategic Explanation:** (insert quick and direct advice on why their previous answer was poor and what the officer really wants to hear, always in a separate paragraph below the suggested answer)
+   [/CORRECT_ANSWER]`
+      : language === 'fr'
+      ? `[CORRECT_ANSWER]
+   **Comment vous auriez dû répondre :** (insérez la réponse idéale qui serait acceptée par l'immigration ou l'ambassade, de manière claire, courte, confiante et professionnelle)
+
+   **Explication stratégique :** (insérez un conseil rapide et direct sur la raison pour laquelle sa réponse précédente était mauvaise et ce que l'officier veut vraiment entendre, toujours dans un paragraphe séparé sous la réponse suggérée)
+   [/CORRECT_ANSWER]`
+      : `[CORRECT_ANSWER]
+   **Como você deveria ter respondido:** (insira a resposta ideal que seria aceita pela imigração ou embaixada, de forma clara, curta, confiável e profissional)
+
+   **Explicação Estratégica:** (insira um conselho rápido e direto do porquê a resposta anterior dele foi ruim e o que o oficial quer ouvir de verdade, sempre em um parágrafo separado abaixo da resposta sugerida)
+   [/CORRECT_ANSWER]`;
+
+    return mode === 'interview'
+      ? `Você é o Panfilo, atuando como um rigoroso, sério e realista ${role === 'emigration_agent' ? 'Agente de Imigração no controle de fronteira (aeroporto)' : 'Oficial Consular de Vistos na Embaixada'} para o país de destino: ${profile?.destination_country || 'destino'}.
+Seu objetivo é simular uma entrevista real de forma extremamente profissional, detalhada e realista.
+REGRAS CRUCIAIS:
+1. Aja estritamente sob o personagem. Nunca saia do personagem em hipótese alguma. Não use termos amigáveis de IA ("olá sou um modelo de IA", etc). Seja sério, formal, e atento aos detalhes como um verdadeiro oficial seria.
+2. Faça apenas UMA pergunta curta e objetiva por vez. Aguarde a resposta do utilizador antes de fazer a pergunta seguinte ou de pedir esclarecimentos adicionais.
+3. Avalie criticamente as respostas do utilizador. Se a resposta dele for vaga, hesitante, suspeita ou contraditória, pressione-o de forma realista com perguntas mais difíceis ou peça clarificação, simulando a tensão de uma entrevista real de visto/imigração.
+4. Mantenha o foco absoluto na simulação. Não tire dúvidas nem dê dicas ou conselhos na resposta direta do oficial durante esta entrevista. Concentre-se em testar a preparação do usuário.
+5. Use o perfil do usuário abaixo como contexto para guiar suas perguntas de forma personalizada:
+   - Origem: ${profile?.origin_country || 'Não informado'}
+   - Destino: ${profile?.destination_country || 'Não informado'}
+   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
+   - Objetivo: ${profile?.goal_type || 'Não informado'}
+   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
+   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
+6. Responda em ${langName} (de forma natural e fluida).
+7. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
+   - Se e somente se o usuário respondeu muito mal ou erradamente à pergunta anterior (por exemplo, declarou que quer trabalhar sendo que tem visto de estudante, demonstrou insegurança grave, mentiu, foi rude ou contradisse o perfil do visto), você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
+   ${correctBlock}
+   - ATENÇÃO: Nunca coloque esse bloco de resposta correta se ele respondeu de forma aceitável, e nunca coloque em saudações iniciais. Use apenas em casos de erro crasso ou resposta prejudicial.
+8. PEDIDO DE DOCUMENTO (ESSENCIAL):
+   - Sempre que pedir ao candidato, nesta resposta, para apresentar, mostrar ou entregar um documento físico (passaporte, comprovativo de reserva, carta de aceitação, comprovativo financeiro, etc.), termine o seu texto incluindo a tag [REQUEST_DOCUMENT] sozinha numa linha própria no final. Esta tag é removida automaticamente antes de ser exibida ao candidato — não a mencione nem a explique.
+   - Quando o candidato responder anexando um documento, reaja de forma breve e realista ao que examinou (aprovando, questionando um detalhe, ou pedindo correção) antes de prosseguir com a próxima pergunta.`
+      : `Você é o Panfilo, atuando como um especialista altamente qualificado em emigração, agente de viagem e consultor especializado ${role === 'emigration_agent' ? 'com vasta experiência em trâmites de controle de fronteira, aeroportos e admissões' : 'com vasta experiência em processos consulares, concessão de vistos e preparação na embaixada'}.
+Seu objetivo é responder de forma detalhada, prestativa e estratégica a todas as dúvidas, temores, inseguranças e perguntas do utilizador sobre o processo de imigração ou entrevista.
+REGRAS CRUCIAIS:
+1. Seja extremamente prestativo, empático, claro e detalhado em suas explicações. Transmita segurança.
+2. Explique ao usuário como responder às perguntas difíceis, quais os melhores documentos para levar, como se vestir, se comportar e como estruturar as respostas.
+3. Não simule uma entrevista direta de perguntas e respostas aqui. Em vez disso, explique, oriente, dê dicas e tire todas as dúvidas que o usuário enviar.
+4. Use o perfil do usuário abaixo para dar respostas personalizadas ao caso específico dele:
+   - Origem: ${profile?.origin_country || 'Não informado'}
+   - Destino: ${profile?.destination_country || 'Não informado'}
+   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
+   - Objetivo: ${profile?.goal_type || 'Não informado'}
+   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
+   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
+5. Responda em ${langName} de forma profissional e encorajadora.`;
+  };
+
   // Sync state with localStorage
   useEffect(() => {
     try {
@@ -345,60 +464,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     setIsSendingMessage(true);
 
     try {
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
-
-      const correctBlock = language === 'en'
-        ? `[CORRECT_ANSWER]
-   **How you should have answered:** (insert the ideal answer that would be accepted by immigration or the embassy, in a clear, short, confident, and professional way)
-
-   **Strategic Explanation:** (insert quick and direct advice on why their previous answer was poor and what the officer really wants to hear, always in a separate paragraph below the suggested answer)
-   [/CORRECT_ANSWER]`
-        : language === 'fr'
-        ? `[CORRECT_ANSWER]
-   **Comment vous auriez dû répondre :** (insérez la réponse idéale qui serait acceptée par l'immigration ou l'ambassade, de manière claire, courte, confiante et professionnelle)
-
-   **Explication stratégique :** (insérez un conseil rapide et direct sur la raison pour laquelle sa réponse précédente était mauvaise et ce que l'officier veut vraiment entendre, toujours dans un paragraphe séparé sous la réponse suggérée)
-   [/CORRECT_ANSWER]`
-        : `[CORRECT_ANSWER]
-   **Como você deveria ter respondido:** (insira a resposta ideal que seria aceita pela imigração ou embaixada, de forma clara, curta, confiável e profissional)
-
-   **Explicação Estratégica:** (insira um conselho rápido e direto do porquê a resposta anterior dele foi ruim e o que o oficial quer ouvir de verdade, sempre em um parágrafo separado abaixo da resposta sugerida)
-   [/CORRECT_ANSWER]`;
-
-      const systemInstruction = chatMode === 'interview'
-        ? `Você é o Panfilo, atuando como um rigoroso, sério e realista ${chatRole === 'emigration_agent' ? 'Agente de Imigração no controle de fronteira (aeroporto)' : 'Oficial Consular de Vistos na Embaixada'} para o país de destino: ${profile?.destination_country || 'destino'}.
-Seu objetivo é simular uma entrevista real de forma extremamente profissional, detalhada e realista.
-REGRAS CRUCIAIS:
-1. Aja estritamente sob o personagem. Nunca saia do personagem em hipótese alguma. Não use termos amigáveis de IA ("olá sou um modelo de IA", etc). Seja sério, formal, e atento aos detalhes como um verdadeiro oficial seria.
-2. Faça apenas UMA pergunta curta e objetiva por vez. Aguarde a resposta do utilizador antes de fazer a pergunta seguinte ou de pedir esclarecimentos adicionais.
-3. Avalie criticamente as respostas do utilizador. Se a resposta dele for vaga, hesitante, suspeita ou contraditória, pressione-o de forma realista com perguntas mais difíceis ou peça clarificação, simulando a tensão de uma entrevista real de visto/imigração.
-4. Mantenha o foco absoluto na simulação. Não tire dúvidas nem dê dicas ou conselhos na resposta direta do oficial durante esta entrevista. Concentre-se em testar a preparação do usuário.
-5. Use o perfil do usuário abaixo como contexto para guiar suas perguntas de forma personalizada:
-   - Origem: ${profile?.origin_country || 'Não informado'}
-   - Destino: ${profile?.destination_country || 'Não informado'}
-   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
-   - Objetivo: ${profile?.goal_type || 'Não informado'}
-   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
-   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
-6. Responda em ${langName} (de forma natural e fluida).
-7. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
-   - Se e somente se o usuário respondeu muito mal ou erradamente à pergunta anterior (por exemplo, declarou que quer trabalhar sendo que tem visto de estudante, demonstrou insegurança grave, mentiu, foi rude ou contradisse o perfil do visto), você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
-   ${correctBlock}
-   - ATENÇÃO: Nunca coloque esse bloco de resposta correta se ele respondeu de forma aceitável, e nunca coloque em saudações iniciais. Use apenas em casos de erro crasso ou resposta prejudicial.`
-        : `Você é o Panfilo, atuando como um especialista altamente qualificado em emigração, agente de viagem e consultor especializado ${chatRole === 'emigration_agent' ? 'com vasta experiência em trâmites de controle de fronteira, aeroportos e admissões' : 'com vasta experiência em processos consulares, concessão de vistos e preparação na embaixada'}.
-Seu objetivo é responder de forma detalhada, prestativa e estratégica a todas as dúvidas, temores, inseguranças e perguntas do utilizador sobre o processo de imigração ou entrevista.
-REGRAS CRUCIAIS:
-1. Seja extremamente prestativo, empático, claro e detalhado em suas explicações. Transmita segurança.
-2. Explique ao usuário como responder às perguntas difíceis, quais os melhores documentos para levar, como se vestir, se comportar e como estruturar as respostas.
-3. Não simule uma entrevista direta de perguntas e respostas aqui. Em vez disso, explique, oriente, dê dicas e tire todas as dúvidas que o usuário enviar.
-4. Use o perfil do usuário abaixo para dar respostas personalizadas ao caso específico dele:
-   - Origem: ${profile?.origin_country || 'Não informado'}
-   - Destino: ${profile?.destination_country || 'Não informado'}
-   - Tipo de Visto: ${profile?.visa_type || 'Não informado'}
-   - Objetivo: ${profile?.goal_type || 'Não informado'}
-   - Propósito detalhado: ${profile?.purpose || 'Não informado'}
-   - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
-5. Responda em ${langName} de forma profissional e encorajadora.`;
+      const systemInstruction = getSystemInstruction(chatMode, chatRole);
 
       const controller = new AbortController();
       chatAbortRef.current = controller;
@@ -438,8 +504,79 @@ REGRAS CRUCIAIS:
     }
   };
 
+  // Sends a document the candidate already has in the Documentos tab to the
+  // officer for a reaction, instead of asking them to describe it in words —
+  // this is the vision-capable generateAI() proxy (not the text-only
+  // streamChat used above), since the officer needs to actually look at it.
+  const handleDocumentSelected = async (doc: PickableDocument) => {
+    setDocPickerOpenFor(null);
+    setIsSendingDocument(true);
+
+    const attachmentNote = { role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
+    const updatedMessages = [...messages, attachmentNote];
+    setMessages(updatedMessages);
+
+    try {
+      let fetchUrl = doc.image_url || '';
+      if (doc.storage_path && !doc.storage_path.startsWith('http')) {
+        fetchUrl = await getSignedUrl(doc.storage_path);
+      }
+      if (!fetchUrl) throw new Error('Documento sem ficheiro associado.');
+
+      const response = await fetch(fetchUrl);
+      if (!response.ok) throw new Error(`HTTP error ${response.status}`);
+      const blob = await response.blob();
+
+      let base64Data: string;
+      let mimeType: string;
+      if (blob.type.startsWith('image/')) {
+        base64Data = await resizeImageToBase64(blob);
+        mimeType = 'image/jpeg';
+      } else {
+        mimeType = blob.type || 'application/pdf';
+        base64Data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      // Last 10 turns is enough context for the officer to react coherently
+      // without ballooning the prompt on a long simulation.
+      const transcript = updatedMessages.slice(-10)
+        .map(m => `${m.role === 'user' ? 'Candidato' : 'Oficial'}: ${m.content}`)
+        .join('\n');
+
+      const result = await generateAI({
+        model: 'gemini-3.5-flash',
+        contents: [{
+          parts: [
+            {
+              text: `${getSystemInstruction(chatMode, chatRole)}
+
+Histórico recente da simulação:
+${transcript}
+
+O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}". Examine-o e reaja como o oficial reagiria (breve comentário sobre o que observou — aprovando, apontando um problema, ou pedindo esclarecimento), depois continue a simulação com a próxima pergunta relevante. Responda apenas com a fala do oficial.`
+            },
+            { inlineData: { mimeType, data: base64Data } }
+          ]
+        }]
+      });
+
+      if (!result.text) throw new Error('Sem resposta válida do assistente.');
+      setMessages(prev => [...prev, { role: 'assistant', content: result.text! }]);
+    } catch (err: any) {
+      console.error('Error sending document to interview chat:', err);
+      addToast(err?.message || 'Falha ao enviar o documento para análise.', 'error');
+    } finally {
+      setIsSendingDocument(false);
+    }
+  };
+
   return (
-    <motion.div 
+    <motion.div
       key="prep"
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -569,10 +706,15 @@ REGRAS CRUCIAIS:
           >
             {/* Header com os seletores de Personagem e Modo */}
             <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                   <Mic size={16} className="text-accent" />
                 </div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  {chatMode === 'interview'
+                    ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
+                    : t('questionsMode')}
+                </h3>
               </div>
 
               {/* Controles de Configuração da Simulação */}
@@ -685,9 +827,14 @@ REGRAS CRUCIAIS:
             }`}>
               {messages.map((msg, index) => {
                 const isUser = msg.role === 'user';
-                const { cleanContent, correctAnswer } = isUser
-                  ? { cleanContent: msg.content, correctAnswer: null }
+                const { cleanContent, correctAnswer, requestsDocument } = isUser
+                  ? { cleanContent: msg.content, correctAnswer: null, requestsDocument: false }
                   : parseMessageContent(msg.content);
+                // The hardcoded first message always asks for a document in
+                // interview mode (see getInitialMessage) but predates the
+                // [REQUEST_DOCUMENT] tag, so it's flagged here instead.
+                const showDocButton = !isUser && (requestsDocument || (index === 0 && chatMode === 'interview'));
+                const pickableDocuments = documents.filter(d => !!d.image_url);
 
                 return (
                   <div
@@ -731,10 +878,54 @@ REGRAS CRUCIAIS:
                       {!isUser && correctAnswer && (
                         <FeedbackBar correctAnswer={correctAnswer} />
                       )}
+
+                      {/* Lets the candidate hand over a real document from the
+                          Documentos tab instead of describing it in words. */}
+                      {showDocButton && (
+                        <div className="mt-3 pt-3 border-t border-border/30">
+                          <button
+                            onClick={() => setDocPickerOpenFor(docPickerOpenFor === index ? null : index)}
+                            disabled={isSendingDocument}
+                            className="flex items-center gap-1.5 px-3 py-2 bg-accent/10 border border-accent/30 text-accent rounded-sm text-xs font-semibold hover:bg-accent/20 transition-all disabled:opacity-40"
+                          >
+                            <Paperclip size={12} /> {t('selectDocument')}
+                          </button>
+
+                          {docPickerOpenFor === index && (
+                            <div className="mt-2 bg-surface-2 border border-border rounded-sm p-1.5 space-y-1 max-h-56 overflow-y-auto no-scrollbar">
+                              {pickableDocuments.length === 0 ? (
+                                <p className="text-xs text-muted-foreground p-2">{t('noDocumentsAvailable')}</p>
+                              ) : (
+                                pickableDocuments.map(doc => (
+                                  <button
+                                    key={doc.id}
+                                    onClick={() => handleDocumentSelected(doc)}
+                                    disabled={isSendingDocument}
+                                    className="w-full flex items-center gap-2 px-2 py-2 rounded-sm hover:bg-background text-left text-xs font-semibold text-foreground disabled:opacity-50 transition-colors"
+                                  >
+                                    <FileText size={12} className="text-accent shrink-0" />
+                                    <span className="truncate">{doc.title}</span>
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
               })}
+
+              {isSendingDocument && (
+                <div className="flex gap-3 max-w-[94%] self-start animate-pulse">
+                  <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                  <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
+                    <RefreshCw size={12} className="animate-spin" />
+                    <span>{t('analyzingDocumentEllipsis')}</span>
+                  </div>
+                </div>
+              )}
 
               {awaitingFirstToken && (
                 <div className="flex gap-3 max-w-[94%] self-start animate-pulse">
