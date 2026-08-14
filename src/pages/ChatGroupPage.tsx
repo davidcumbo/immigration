@@ -326,6 +326,7 @@ export function ChatGroupPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || "Comunidade");
+  const [groupFlag, setGroupFlag] = useState<string>('');
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -387,9 +388,14 @@ export function ChatGroupPage() {
       if (data) {
         const destination = matchDestinationCountry(data.name || '');
         const displayName = destination
-          ? `${data.flag || destination.flag} ${getNationalityLabel(data.country_code)}`.trim()
+          ? getNationalityLabel(data.country_code)
           : (data.name || "Comunidade");
         setGroupName(displayName);
+        // Every community_groups row carries its own flag (country flag for
+        // nation-based groups, a themed emoji like 🤝/🌍/💻 for the rest) —
+        // independent of whether the name-matching above recognized a country,
+        // so this doesn't gate on `destination` the way the label above does.
+        setGroupFlag(data.flag || destination?.flag || '');
         setGroupColor(data.color || '#0079d3');
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');
@@ -1291,11 +1297,11 @@ export function ChatGroupPage() {
         <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-4">
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
-              <div 
-                className="w-20 h-20 md:w-32 md:h-32 rounded-full border-[4px] border-white dark:border-surface flex items-center justify-center text-black text-3xl md:text-5xl font-semibold overflow-hidden bg-blue-600 shrink-0"
+              <div
+                className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-black text-3xl font-semibold overflow-hidden bg-blue-600 shrink-0"
                 style={{ backgroundColor: groupColor || '#0079d3' }}
               >
-                {groupName?.charAt(0)}
+                {groupFlag || groupName?.charAt(0)}
               </div>
             </div>
             
