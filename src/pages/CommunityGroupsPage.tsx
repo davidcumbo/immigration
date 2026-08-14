@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 
 interface Group {
   id: string;
@@ -119,8 +120,14 @@ export function CommunityGroupsPage() {
                 className="group bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all cursor-pointer duration-500 flex flex-col h-full overflow-hidden"
               >
                 <div className="flex items-center gap-6 mb-6">
-                  <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-3xl group-hover:scale-105 transition-transform duration-500 shrink-0">
-                    {group.icon || <Users size={24} className="text-accent" />}
+                  <div className="w-16 h-16 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-3xl group-hover:scale-105 transition-transform duration-500 shrink-0 overflow-hidden">
+                    {(() => {
+                      const code = flagEmojiToCountryCode(group.icon);
+                      if (code) {
+                        return <img src={`https://flagcdn.com/w160/${code}.png`} alt="" className="w-full h-full object-cover" />;
+                      }
+                      return group.icon || <Users size={24} className="text-accent" />;
+                    })()}
                   </div>
                   <div>
                     <h3 className="text-md font-semibold text-foreground group-hover:text-accent transition-colors">{group.name}</h3>

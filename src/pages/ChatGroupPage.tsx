@@ -59,6 +59,7 @@ import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGeo';
+import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 
@@ -1301,7 +1302,18 @@ export function ChatGroupPage() {
                 className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-black text-3xl font-semibold overflow-hidden bg-blue-600 shrink-0"
                 style={{ backgroundColor: groupColor || '#0079d3' }}
               >
-                {groupFlag || groupName?.charAt(0)}
+                {(() => {
+                  const code = flagEmojiToCountryCode(groupFlag);
+                  return code ? (
+                    <img
+                      src={`https://flagcdn.com/w160/${code}.png`}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    groupFlag || groupName?.charAt(0)
+                  );
+                })()}
               </div>
             </div>
             
