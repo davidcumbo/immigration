@@ -463,7 +463,7 @@ export function Feed() {
       <Stories />
 
       <div
-        className="max-w-7xl mx-auto px-0 sm:px-4 lg:px-8 py-4 relative min-h-screen"
+        className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen"
         data-loading={isLoading}
       >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen">
@@ -481,38 +481,37 @@ export function Feed() {
         <div className="lg:col-span-8 space-y-6 w-full -mt-12 relative z-10">
           <div className="relative z-10">
             <div
-              className="flex flex-col gap-0 sm:gap-[10px] relative overflow-hidden"
+              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden"
             >
-              {/* Mobile-only: no gap, no rounded corners, no side/top border —
-                  cards butt up against each other edge-to-edge (Facebook's
-                  mobile feed) instead of reading as separate floating boxes.
-                  A bottom border stands in as the only divider between them.
-                  Desktop (sm+) is untouched — cards keep their own boxed look. */}
-              <div className="relative z-10 flex flex-col gap-0 sm:gap-[10px]">
+              {/* Mobile keeps every card's own rounded corners/border/container
+                  inset — only the gap between cards shrinks (10px -> 4px) so
+                  they read as tightly packed instead of loosely scattered.
+                  Desktop (sm+) is unchanged at the original 10px gap. */}
+              <div className="relative z-10 flex flex-col gap-1 sm:gap-[10px]">
                 {feedItems.map(item => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown
                   // shape must render nothing, never fall through to another card.
                   if (item.type === 'post') {
                     return (
-                      <PostCard key={item.id} post={item} session={session} className="mb-0 rounded-none border-x-0 border-t-0 sm:rounded-sm sm:border sm:border-border" />
+                      <PostCard key={item.id} post={item} session={session} className="mb-0" />
                     );
                   }
                   if (item.type === 'turismo_journey') {
                     return (
-                      <TurismoJourneyFeedCard key={item.id} journey={item} session={session} className="mb-0 rounded-none border-x-0 border-t-0 sm:rounded-sm sm:border sm:border-border" />
+                      <TurismoJourneyFeedCard key={item.id} journey={item} session={session} className="mb-0" />
                     );
                   }
                   if (item.type === 'turismo_group' && item.posts?.length > 0) {
                     return (
                       <div key={item.id} className="mb-0">
-                        <TurismoFeedCard posts={item.posts} session={session} className="mb-0 rounded-none border-x-0 border-t-0 sm:rounded-xl sm:border sm:border-border" />
+                        <TurismoFeedCard posts={item.posts} session={session} className="mb-0" />
                       </div>
                     );
                   }
                   if (item.type === 'event_group' && item.events?.length > 0) {
                     return (
-                      <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0 rounded-none border-x-0 border-t-0 sm:rounded-sm sm:border sm:border-border" />
+                      <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0" />
                     );
                   }
                   return null;
