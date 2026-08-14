@@ -149,23 +149,23 @@ export default function MyGroups() {
       <div className="max-w-4xl mx-auto px-1 sm:px-4 pt-12">
         {/* Header */}
         <div className="flex items-center justify-between mb-8 border-b border-border pb-8">
-          <div className="flex items-center gap-4">
-            <Link 
-              to="/" 
-              className="p-2 hover:bg-foreground/5 rounded-sm transition-colors text-slate-400 hover:text-foreground"
-            >
-              <ArrowLeft size={24} />
-            </Link>
-            <div>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-4">
+              <Link
+                to="/"
+                className="p-2 -ml-2 hover:bg-foreground/5 rounded-sm transition-colors text-slate-400 hover:text-foreground"
+              >
+                <ArrowLeft size={24} />
+              </Link>
               <h1 className="text-base font-semibold flex items-center gap-3 text-foreground">
                 <Users className="text-accent" size={28} />
                 {t('myGroups')}
               </h1>
-              <p className="text-muted-foreground text-sm font-semibold mt-2 flex items-center gap-3">
-                <span>{groups?.length || 0} {t('groupsJoined')}</span>
-                <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
-              </p>
             </div>
+            <p className="text-muted-foreground text-sm font-semibold flex items-center gap-3 ml-12">
+              <span>{groups?.length || 0} {t('groupsJoined')}</span>
+              <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
+            </p>
           </div>
         </div>
 
