@@ -399,7 +399,7 @@ export function CreditsPage() {
           )}
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
                   <Skeleton className="h-5 w-24" />
@@ -409,7 +409,7 @@ export function CreditsPage() {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
               {plans.map((plan) => {
                 const isCurrent = currentPlanId === plan.id;
                 const isFree = plan.is_default || plan.price_amount <= 0;
@@ -488,7 +488,7 @@ export function CreditsPage() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
                   <Skeleton className="h-5 w-24" />
@@ -502,7 +502,7 @@ export function CreditsPage() {
               <p className="text-muted-foreground text-sm font-semibold">{t('noPackagesAvailable')}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
               {packages.map((pkg) => (
                 <div
                   key={pkg.id}

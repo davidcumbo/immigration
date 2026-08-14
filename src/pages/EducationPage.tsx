@@ -195,7 +195,7 @@ export function EducationPage() {
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20">
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
             {Array.from({ length: 6 }).map((_, i) => (
               <CardSkeleton key={i} />
             ))}
@@ -207,7 +207,7 @@ export function EducationPage() {
             <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryChangingFilters')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
             {filteredInstitutions.map((inst, index) => (
               <motion.div 
                 key={inst.id}
