@@ -247,7 +247,7 @@ export function CreditsPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
+        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
           <div className="flex items-center gap-6">
             <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
               <Zap size={32} className="text-accent" />
@@ -277,57 +277,62 @@ export function CreditsPage() {
           </div>
         )}
 
-        {/* Usage overview: session / week / advanced allowances, Claude-Code style */}
-        <div className="mb-20">
-          <div className="flex items-center justify-between mb-6 px-1">
-            <h2 className="text-sm font-semibold text-foreground">{t('aiUsageSectionTitle')}</h2>
-            {usage?.plan && (
-              <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                <span className="text-xs font-bold text-muted-foreground">{t('aiCurrentPlanLabel')}</span>
-                <span className="text-sm font-semibold text-foreground">{usage.plan.name}</span>
-              </span>
-            )}
+        {/* Usage overview: session / week / advanced allowances, Claude-Code style — only
+            meaningful for users on an actual plan. Without one (the default, since there's no
+            free plan tier), usage is pay-as-you-go against the credit balance shown below, so
+            these meters would just be three empty bars and are skipped entirely. */}
+        {(loading || usage?.plan) && (
+          <div className="mb-20">
+            <div className="flex items-center justify-between mb-6 px-1">
+              <h2 className="text-sm font-semibold text-foreground">{t('aiUsageSectionTitle')}</h2>
+              {usage?.plan && (
+                <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+                  <span className="text-xs font-bold text-muted-foreground">{t('aiCurrentPlanLabel')}</span>
+                  <span className="text-sm font-semibold text-foreground">{usage.plan.name}</span>
+                </span>
+              )}
+            </div>
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="bg-surface border border-border rounded-sm p-6 space-y-3">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-1.5 w-full" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                ))}
+              </div>
+            ) : usage ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <UsageMeter
+                  label={t('aiSessionUsageLabel')}
+                  used={usage.session.used}
+                  limit={usage.session.limit}
+                  resetsAt={usage.session.resets_at}
+                  resetLabel={t('aiUsageResetsAtPrefix')}
+                  language={language}
+                />
+                <UsageMeter
+                  label={t('aiWeekUsageLabel')}
+                  used={usage.week.used}
+                  limit={usage.week.limit}
+                  resetsAt={usage.week.resets_at}
+                  resetLabel={t('aiUsageResetsAtPrefix')}
+                  language={language}
+                />
+                <UsageMeter
+                  label={t('aiAdvancedUsageLabel')}
+                  used={usage.advanced.used}
+                  limit={usage.advanced.limit}
+                  resetsAt={usage.advanced.resets_at}
+                  resetLabel={t('aiUsageResetsAtPrefix')}
+                  language={language}
+                  unlimitedNoteWhenNoLimit={t('aiAdvancedNotIncluded')}
+                />
+              </div>
+            ) : null}
           </div>
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-surface border border-border rounded-sm p-6 space-y-3">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-1.5 w-full" />
-                  <Skeleton className="h-3 w-20" />
-                </div>
-              ))}
-            </div>
-          ) : usage ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <UsageMeter
-                label={t('aiSessionUsageLabel')}
-                used={usage.session.used}
-                limit={usage.session.limit}
-                resetsAt={usage.session.resets_at}
-                resetLabel={t('aiUsageResetsAtPrefix')}
-                language={language}
-              />
-              <UsageMeter
-                label={t('aiWeekUsageLabel')}
-                used={usage.week.used}
-                limit={usage.week.limit}
-                resetsAt={usage.week.resets_at}
-                resetLabel={t('aiUsageResetsAtPrefix')}
-                language={language}
-              />
-              <UsageMeter
-                label={t('aiAdvancedUsageLabel')}
-                used={usage.advanced.used}
-                limit={usage.advanced.limit}
-                resetsAt={usage.advanced.resets_at}
-                resetLabel={t('aiUsageResetsAtPrefix')}
-                language={language}
-                unlimitedNoteWhenNoLimit={t('aiAdvancedNotIncluded')}
-              />
-            </div>
-          ) : null}
-        </div>
+        )}
 
         {/* Balance Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-20">
