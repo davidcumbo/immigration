@@ -1210,7 +1210,7 @@ export function ChatGroupPage() {
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
         {/* Centered Banner Wrapper */}
-        <div className="max-w-5xl mx-auto px-4 pt-4">
+        <div className="max-w-7xl mx-auto px-4 pt-4">
           {/* Banner Area */}
           <div 
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
@@ -1283,7 +1283,7 @@ export function ChatGroupPage() {
         </div>
 
         {/* Community Info Section */}
-        <div className="max-w-5xl mx-auto px-4 pb-4">
+        <div className="max-w-7xl mx-auto px-4 pb-4">
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
               <div 
@@ -1365,7 +1365,7 @@ export function ChatGroupPage() {
       </div>
 
         {/* Main Content Grid */}
-        <div className="max-w-5xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="max-w-7xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Topics or Chat */}
           <div className="lg:col-span-8 space-y-4">
             {!currentTopicId ? (
@@ -1515,7 +1515,7 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <div 
                 className={cn(
-                  isFullChat && "fixed top-[48px] bottom-0 left-0 md:left-56 lg:left-64 right-0 z-40 flex justify-center px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
+                  isFullChat && "fixed top-[48px] bottom-0 left-0 md:left-56 lg:left-64 right-0 z-40 flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
                 )}
                 onClick={isFullChat ? () => setIsFullChat(false) : undefined}
               >
@@ -1523,8 +1523,8 @@ export function ChatGroupPage() {
                   onClick={(e) => e.stopPropagation()}
                   className={cn(
                     "bg-surface border border-border overflow-hidden flex flex-col relative transition-all duration-300 w-full",
-                    isFullChat 
-                      ? "max-w-5xl h-[calc(100vh-48px)] rounded-t-xl border-b-0" 
+                    isFullChat
+                      ? "max-w-5xl h-[calc(100vh-48px)] rounded-none md:rounded-t-xl border-b-0"
                       : "rounded-xl h-[70vh]"
                   )}
                 >
