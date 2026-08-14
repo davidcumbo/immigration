@@ -570,8 +570,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   React.useEffect(() => {
     if (!isOwner) return;
 
-    const bookingsSubscription = supabase
-      .channel(`business_bookings_${profile.id}`)
+    // One channel, both tables. Two channels meant two Realtime subscriptions
+    // per owner, and Realtime re-evaluates the table's RLS policies once per
+    // WAL record per subscription — the dominant cost on this instance.
+    // `bookings` is not in the supabase_realtime publication, so that half only
+    // starts delivering if it is added there; the handler is harmless until then.
+    const businessSubscription = supabase
+      .channel(`business_${profile.id}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
@@ -580,12 +585,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       }, () => {
         fetchBookings();
       })
-      .subscribe();
-
-    const notificationsSubscription = supabase
-      .channel(`business_notifications_${profile.id}`)
       .on('postgres_changes', {
-        event: '*',
+        event: 'INSERT',
         schema: 'public',
         table: 'notifications',
         filter: `business_id=eq.${profile.id}`
@@ -595,8 +596,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       .subscribe();
 
     return () => {
-      bookingsSubscription.unsubscribe();
-      notificationsSubscription.unsubscribe();
+      businessSubscription.unsubscribe();
     };
   }, [isOwner, profile.id]);
 

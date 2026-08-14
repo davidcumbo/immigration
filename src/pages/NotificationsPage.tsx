@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, Loader2, Trash2, CheckCircle, Clock, AlertCircle, ArrowLeft } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
@@ -11,17 +12,26 @@ export function NotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const { t } = useLanguage();
+  const { session } = useAuth();
+  const userId = session?.user?.id;
   const navigate = useNavigate();
 
   useEffect(() => {
     fetchNotifications();
+    if (!userId) return;
 
+    // INSERT only, and scoped to this user. Two reasons, both load-bearing:
+    // an unfiltered channel makes every user re-fetch on every other user's
+    // notification, and reacting to UPDATE would feed back on itself — the
+    // fetch below marks rows read, which is an UPDATE, which would re-trigger
+    // the fetch in a loop.
     const subscription = supabase
-      .channel('notifications_page')
+      .channel(`notifications_page_${userId}`)
       .on('postgres_changes', {
-        event: '*',
+        event: 'INSERT',
         schema: 'public',
-        table: 'notifications'
+        table: 'notifications',
+        filter: `user_id=eq.${userId}`,
       }, () => {
         fetchNotifications();
       })
@@ -30,7 +40,7 @@ export function NotificationsPage() {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [userId]);
 
   const fetchNotifications = async () => {
     try {

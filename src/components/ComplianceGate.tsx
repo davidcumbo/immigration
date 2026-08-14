@@ -46,24 +46,19 @@ export function ComplianceGate() {
     fetchDemands();
     if (!user) return;
 
-    // A demand issued while the user is online must lock the app immediately,
-    // and a tab left open must not be usable as an escape hatch.
-    const channel = supabase
-      .channel(`compliance_${user.id}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'compliance_demands',
-        filter: `user_id=eq.${user.id}`,
-      }, () => { fetchDemands(); })
-      .subscribe();
-
+    // A demand issued while the user is online must lock the app, and a tab left
+    // open must not be usable as an escape hatch. Polling + refocus is what
+    // provides that: `compliance_demands` is not in the supabase_realtime
+    // publication, so a postgres_changes channel here never fired a single event
+    // (it only cost a subscription). Worst case the modal appears 60s late —
+    // and it is cosmetic anyway, since the RESTRICTIVE policies in
+    // 20260726000002_forced_compliance.sql reject the writes server-side
+    // whether or not this component has noticed yet.
     const onFocus = () => fetchDemands();
     window.addEventListener('focus', onFocus);
     const interval = window.setInterval(fetchDemands, 60_000);
 
     return () => {
-      channel.unsubscribe();
       window.removeEventListener('focus', onFocus);
       window.clearInterval(interval);
     };

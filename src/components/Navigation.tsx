@@ -8,14 +8,14 @@ import { Session } from '@supabase/supabase-js';
 import { useLanguage, Language } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
+import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { AnimatePresence, motion } from 'motion/react';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
-  const [hasNewMessages, setHasNewMessages] = useState(false);
-  const [hasNewNotifications, setHasNewNotifications] = useState(false);
+  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
   const { language, setLanguage, t } = useLanguage();
   const { addToast } = useToast();
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -64,97 +64,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     }
 
     navigate(`/search?q=${encodeURIComponent(query)}`);
-  };
-
-  useEffect(() => {
-    let active = true;
-    let messageCleanup: (() => void) | undefined;
-    let notificationCleanup: (() => void) | undefined;
-
-    if (session) {
-      checkNewMessages(session.user.id).then(cleanup => {
-        if (active) {
-          messageCleanup = cleanup;
-        } else {
-          cleanup();
-        }
-      });
-      checkNewNotifications(session.user.id).then(cleanup => {
-        if (active) {
-          notificationCleanup = cleanup;
-        } else {
-          cleanup();
-        }
-      });
-    }
-
-    return () => {
-      active = false;
-      if (messageCleanup) messageCleanup();
-      if (notificationCleanup) notificationCleanup();
-    };
-  }, [session]);
-
-  const checkNewMessages = async (userId: string) => {
-    const { count } = await supabase
-      .from('admin_user_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('receiver_id', userId)
-      .eq('is_read', false);
-    
-    setHasNewMessages((count || 0) > 0);
-
-    // Subscribe to new messages
-    const subscription = supabase
-      .channel(`navbar_messages_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        setHasNewMessages(true);
-      })
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        // Re-check if messages were read
-        checkNewMessages(userId);
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  };
-
-  const checkNewNotifications = async (userId: string) => {
-    const { count } = await supabase
-      .from('notifications')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_read', false);
-    
-    setHasNewNotifications((count || 0) > 0);
-
-    const subscription = supabase
-      .channel(`navbar_notifications_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${userId}`
-      }, () => {
-        setHasNewNotifications(true);
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
   };
 
   const languages: { code: Language; label: string; flag: string }[] = [
@@ -282,7 +191,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const location = useLocation();
   const { session } = useAuth();
-  const [hasNewMessages, setHasNewMessages] = useState(false);
   const { t } = useLanguage();
   const { addToast } = useToast();
 
@@ -311,60 +219,10 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    let messageCleanup: (() => void) | undefined;
+  // No unread badge is rendered in this bar (see navItems below), so BottomNav
+  // deliberately holds no unread state or subscription. It used to open its own
+  // admin_user_messages channel and feed a state variable nothing read.
 
-    if (session) {
-      checkNewMessages(session.user.id).then(cleanup => {
-        if (active) {
-          messageCleanup = cleanup;
-        } else {
-          cleanup();
-        }
-      });
-    }
-
-    return () => {
-      active = false;
-      if (messageCleanup) messageCleanup();
-    };
-  }, [session]);
-
-  const checkNewMessages = async (userId: string) => {
-    const { count } = await supabase
-      .from('admin_user_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('receiver_id', userId)
-      .eq('is_read', false);
-    
-    setHasNewMessages((count || 0) > 0);
-
-    const subscription = supabase
-      .channel(`bottom_nav_messages_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        setHasNewMessages(true);
-      })
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        checkNewMessages(userId);
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  };
-  
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
@@ -429,8 +287,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { session, profile: authProfile, worker, signOut } = useAuth();
-  const [hasNewMessages, setHasNewMessages] = useState(false);
-  const [hasNewNotifications, setHasNewNotifications] = useState(false);
+  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
   const [userBookings, setUserBookings] = useState<any[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [eventRegistrations, setEventRegistrations] = useState<any[]>([]);
@@ -464,41 +321,14 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   ];
 
   useEffect(() => {
-    let active = true;
-    let messageCleanup: (() => void) | undefined;
-    let notificationCleanup: (() => void) | undefined;
-    let sub: any;
-
     if (session) {
-      checkNewMessages(session.user.id).then(cleanup => {
-        if (active) {
-          messageCleanup = cleanup;
-        } else {
-          cleanup();
-        }
-      });
-      checkNewNotifications(session.user.id).then(cleanup => {
-        if (active) {
-          notificationCleanup = cleanup;
-        } else {
-          cleanup();
-        }
-      });
       fetchUserBookings(session.user.id);
       fetchEventRegistrations(session.user.id);
       fetchPinnedTopics();
-      sub = subscribeToBookings(session.user.id);
     } else {
       setUserBookings([]);
       setPinnedTopics([]);
     }
-
-    return () => {
-      active = false;
-      if (messageCleanup) messageCleanup();
-      if (notificationCleanup) notificationCleanup();
-      if (sub) sub.unsubscribe();
-    };
   }, [session]);
 
   useEffect(() => {
@@ -609,19 +439,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     }
   };
 
-  const subscribeToBookings = (userId: string) => {
-    return supabase
-      .channel(`sidebar_bookings_${userId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'bookings',
-        filter: `user_id=eq.${userId}`
-      }, () => {
-        fetchUserBookings(userId);
-      })
-      .subscribe();
-  };
+  // `bookings` is not in the supabase_realtime publication, so the channel this
+  // used to open could never fire — it only cost a subscription. Bookings are
+  // low-frequency and every mutation path here already refetches explicitly.
 
   const handleCancelBooking = async (bookingId: string) => {
     if (!confirm(t('confirmCancel'))) return;
@@ -638,66 +458,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     } catch (err) {
       console.error('Error cancelling booking:', err);
     }
-  };
-
-  const checkNewMessages = async (userId: string) => {
-    const { count } = await supabase
-      .from('admin_user_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('receiver_id', userId)
-      .eq('is_read', false);
-    
-    setHasNewMessages((count || 0) > 0);
-
-    const subscription = supabase
-      .channel(`sidebar_messages_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        setHasNewMessages(true);
-      })
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'admin_user_messages',
-        filter: `receiver_id=eq.${userId}`
-      }, () => {
-        checkNewMessages(userId);
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  };
-
-  const checkNewNotifications = async (userId: string) => {
-    const { count } = await supabase
-      .from('notifications')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_read', false);
-    
-    setHasNewNotifications((count || 0) > 0);
-
-    const subscription = supabase
-      .channel(`sidebar_notifications_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${userId}`
-      }, () => {
-        setHasNewNotifications(true);
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
   };
 
   useEffect(() => {

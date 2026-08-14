@@ -69,6 +69,7 @@ import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ComplianceGate } from './components/ComplianceGate';
+import { UnreadCountsProvider } from './hooks/useUnreadCounts';
 import { getPageTitleKey } from './lib/pageTitles';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
@@ -468,7 +469,11 @@ export default function App() {
       <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
-            <AppContent />
+            {/* One shared Realtime channel feeds every unread badge — see
+                hooks/useUnreadCounts.ts for why this must stay centralised. */}
+            <UnreadCountsProvider>
+              <AppContent />
+            </UnreadCountsProvider>
           </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
