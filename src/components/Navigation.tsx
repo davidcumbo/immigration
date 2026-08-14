@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -245,6 +245,27 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const { t } = useLanguage();
   const { addToast } = useToast();
 
+  // Floating, but out of the way while the page is still — it only shows
+  // itself while the user is actually scrolling (any direction), and stays
+  // visible near the top of the page so it's not invisible on first load.
+  // Fades/slides back out ~1.2s after the last scroll event.
+  const [isVisible, setIsVisible] = useState(true);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsVisible(true);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+      if (window.scrollY < 80) return;
+      idleTimerRef.current = setTimeout(() => setIsVisible(false), 1200);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     let messageCleanup: (() => void) | undefined;
@@ -308,44 +329,51 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   ];
 
   return (
-    <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
-      <nav className="pointer-events-auto h-10 w-full max-w-sm bg-surface/80 backdrop-blur-xl border border-border rounded-2xl flex items-center justify-around px-2">
+    <div className="fixed bottom-5 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
+      <motion.nav
+        animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
+        transition={{ type: "spring", damping: 28, stiffness: 300 }}
+        className={cn(
+          "h-14 w-full max-w-sm bg-surface/90 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
+          isVisible ? "pointer-events-auto" : "pointer-events-none"
+        )}
+      >
         {navItems.map((item) => {
           const isActive = item.path ? location.pathname === item.path : false;
           const isHeart = item.path === '/relationships';
-          
+
           if (item.onClick) {
             return (
               <button
                 key={item.label}
                 onClick={item.onClick}
-                className="flex flex-col items-center justify-center p-2 rounded-xl transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
+                className="flex flex-col items-center justify-center p-2.5 rounded-sm transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
               >
-                <item.icon size={24} />
+                <item.icon size={22} />
               </button>
             );
           }
 
           return (
-            <Link 
-              key={item.label} 
-              to={item.path!} 
+            <Link
+              key={item.label}
+              to={item.path!}
               className={cn(
-                "flex flex-col items-center justify-center transition-all p-2 rounded-xl active:scale-90 relative",
+                "flex flex-col items-center justify-center transition-all p-2.5 rounded-sm active:scale-90 relative",
                 isActive
                   ? "text-accent bg-accent/10"
                   : (isHeart ? "text-rose-400 hover:bg-foreground/5" : "text-muted-foreground hover:bg-foreground/5")
               )}
             >
-              <item.icon 
-                size={24} 
+              <item.icon
+                size={22}
                 className={cn(
                   isActive && (isHeart ? "fill-red-500/20" : "fill-accent/20"),
                   !isActive && isHeart && "animate-pulse text-accent"
-                )} 
+                )}
               />
               {isActive && (
-                <motion.div 
+                <motion.div
                   layoutId="bottomNavTab"
                   className="absolute -bottom-1 w-1 h-1 rounded-full bg-accent"
                   transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
@@ -354,7 +382,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
             </Link>
           );
         })}
-      </nav>
+      </motion.nav>
     </div>
   );
 }
