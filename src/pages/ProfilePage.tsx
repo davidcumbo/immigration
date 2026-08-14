@@ -902,9 +902,9 @@ export function ProfilePage() {
                         <PostSkeleton />
                       </div>
                     ) : userPosts && userPosts.length > 0 ? (
-                      <div className="space-y-4">
+                      <div className="flex flex-col gap-1 sm:gap-[10px]">
                         {userPosts.map((post: any) => (
-                          <PostCard key={post.id} post={post} session={session} />
+                          <PostCard key={post.id} post={post} session={session} className="mb-0" />
                         ))}
                       </div>
                     ) : (
@@ -982,7 +982,7 @@ export function ProfilePage() {
                           <Skeleton className="h-40 w-full rounded-sm" />
                         </div>
                       ) : filteredJourneys.length > 0 ? (
-                        <div className="space-y-4">
+                        <div className="flex flex-col gap-1 sm:gap-[10px]">
                           {filteredJourneys.map((journey: any) => (
                             <div key={journey.id} className="relative">
                               {isOwnProfile && journey.status === 'draft' && (
@@ -990,7 +990,7 @@ export function ProfilePage() {
                                   {t('draft')}
                                 </div>
                               )}
-                              <TurismoJourneyFeedCard journey={journey} session={session} />
+                              <TurismoJourneyFeedCard journey={journey} session={session} className="mb-0" />
                             </div>
                           ))}
                         </div>
@@ -1023,7 +1023,7 @@ export function ProfilePage() {
                       {t('noReservationsYet')}
                     </div>
                   ) : (
-                    <div className="space-y-4">
+                    <div className="flex flex-col gap-1 sm:gap-[10px]">
                       {userBookings.map((booking: any) => (
                           <div key={booking.id} className="bg-surface border border-border rounded-sm p-5 hover:border-muted-foreground transition-all group">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1092,7 +1092,7 @@ export function ProfilePage() {
                   layout
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                  className="grid grid-cols-1 md:grid-cols-2 gap-1"
                 >
                   {loadingSaved ? (
                     <Skeleton className="h-24 w-full" />
