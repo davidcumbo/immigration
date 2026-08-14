@@ -148,8 +148,8 @@ export function PrivacyPage() {
       <div className="max-w-5xl mx-auto space-y-8">
         
         {/* Navigation */}
-        <div className="flex items-center justify-between border-b border-border pb-6">
-          <button 
+        <div className="hidden md:flex items-center justify-between border-b border-border pb-6">
+          <button
             onClick={() => navigate(-1)}
             className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-sm transition-all cursor-pointer active:scale-95"
           >

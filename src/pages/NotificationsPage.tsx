@@ -125,9 +125,9 @@ export function NotificationsPage() {
     <div className="min-h-screen bg-background pb-20 md:pb-10">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <button 
+        <div className={cn("flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border", notifications.length > 0 ? "flex" : "hidden md:flex")}>
+          <div className="hidden md:flex items-center gap-6">
+            <button
               onClick={() => navigate(-1)}
               className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 text-accent hover:bg-accent/20 transition-all cursor-pointer"
             >

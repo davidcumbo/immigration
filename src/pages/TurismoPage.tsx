@@ -37,11 +37,11 @@ export function TurismoPage() {
                 <ArrowLeft size={32} />
               </button>
             ) : (
-              <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
+              <div className="hidden md:flex w-16 h-16 bg-accent/10 rounded-sm items-center justify-center border border-accent/20">
                 <Globe size={32} className="text-accent" />
               </div>
             )}
-            <div>
+            <div className="hidden md:block">
               <h1 className="text-base font-semibold text-foreground mb-2">
                 {t('turismo')}
               </h1>

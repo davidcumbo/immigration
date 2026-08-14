@@ -69,6 +69,7 @@ import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ComplianceGate } from './components/ComplianceGate';
+import { getPageTitleKey } from './lib/pageTitles';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
@@ -237,47 +238,6 @@ function PublicProfileRedirect() {
 // Placeholder pages (we will implement these next)
 const HomePage = () => <Feed />;
 
-// Route path → translation key for the browser tab title. Checked longest-prefix-first
-// so nested routes (e.g. "/specialists/:id") aren't shadowed by a shorter parent entry.
-const PAGE_TITLE_ROUTES: [string, string][] = [
-  ['/auth', 'signInTitle'],
-  ['/reset-password', 'resetPassword'],
-  ['/my-journey', 'myJourney'],
-  ['/pins', 'immihPins'],
-  ['/dashboard', 'dashboard'],
-  ['/admin', 'admin'],
-  ['/credits', 'aiCredits'],
-  ['/specialist-settings', 'specialistSettings'],
-  ['/settings', 'settings'],
-  ['/messages', 'messages'],
-  ['/notifications', 'notifications'],
-  ['/community-groups', 'communityGroups'],
-  ['/my-groups', 'myGroups'],
-  ['/community', 'community'],
-  ['/countries', 'destinations'],
-  ['/specialists', 'specialists'],
-  ['/register-business', 'registerBusinessTitle'],
-  ['/turismo', 'turismo'],
-  ['/chat-group', 'messages'],
-  ['/process', 'process'],
-  ['/services', 'services'],
-  ['/reservations', 'myReservations'],
-  ['/accommodations', 'accommodations'],
-  ['/education', 'education'],
-  ['/blog', 'blog'],
-  ['/jobs', 'jobs'],
-  ['/market', 'marketCentral'],
-  ['/relationships', 'relationships'],
-  ['/search', 'search'],
-  ['/statistics', 'scholarships'],
-  ['/profile', 'profile'],
-  ['/terms', 'termsOfServiceLink'],
-  ['/privacy', 'privacyPolicyLink'],
-  ['/cookies', 'cookieUseLink'],
-  ['/about', 'aboutTitle'],
-  ['/accessibility', 'accessibilityTitle'],
-];
-
 // Route path → translation key for the SEO <meta name="description">. Only the
 // public, indexable pages worth a distinct snippet get an entry — everything else
 // keeps the site-wide description already in index.html (DEFAULT_META_DESCRIPTION
@@ -308,11 +268,9 @@ function usePageTitle() {
   const { t } = useLanguage();
 
   useEffect(() => {
-    const match = PAGE_TITLE_ROUTES
-      .filter(([prefix]) => location.pathname.startsWith(prefix))
-      .sort((a, b) => b[0].length - a[0].length)[0];
+    const titleKey = getPageTitleKey(location.pathname);
 
-    document.title = match ? `${t(match[1])} · IMMIH` : 'IMMIH';
+    document.title = titleKey ? `${t(titleKey)} · IMMIH` : 'IMMIH';
 
     const descMatch = PAGE_META_DESCRIPTIONS
       .filter(([prefix]) => location.pathname.startsWith(prefix))

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -10,6 +10,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { AnimatePresence, motion } from 'motion/react';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
+import { getPageTitleKey } from '../lib/pageTitles';
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
@@ -20,6 +21,27 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Home keeps the full logo/search/icons bar on mobile. Every other route gets
+  // a minimal "← Page Name" header on mobile instead — see the mobile-only block
+  // below. Desktop is unaffected either way (its own "hidden md:flex" blocks).
+  const isHome = location.pathname === '/';
+  const pageTitleKey = getPageTitleKey(location.pathname);
+  const mobilePageTitle = (pageTitleKey && t(pageTitleKey)) || location.pathname.split('/').filter(Boolean)[0] || '';
+
+  // React Router marks the very first history entry of a session with key
+  // "default" — i.e. this page was opened directly (deep link/refresh), so
+  // there's no in-app history to pop. Fall back to the parent route (one path
+  // segment up) instead of navigate(-1), which would otherwise leave the app.
+  const handleBack = () => {
+    if (location.key !== 'default') {
+      navigate(-1);
+      return;
+    }
+    const segments = location.pathname.split('/').filter(Boolean);
+    navigate(segments.length > 1 ? `/${segments.slice(0, -1).join('/')}` : '/');
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,8 +165,9 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
   return (
     <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface border-b border-border z-50 flex items-center px-4 gap-4">
-      {/* Left: Logo */}
-      <div className="flex items-center gap-2">
+      {/* Left: Logo — visible on mobile only for Home; on internal routes it's
+          desktop-only (mobile shows the back+title header below instead) */}
+      <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
         <Link to="/" className="flex items-center gap-3 pr-2">
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-border">
             <span className="font-bold text-surface text-sm">I</span>
@@ -152,7 +175,23 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <span className="hidden lg:block font-bold text-foreground text-base">IMMIH</span>
         </Link>
       </div>
-      
+
+      {/* Mobile-only internal-page header: back arrow + current page name.
+          Replaces the Home logo/icons bar on every route except "/". */}
+      {!isHome && (
+        <div className="flex md:hidden items-center gap-3 flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label={t('back') || 'Voltar'}
+            className="p-1.5 -ml-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
+        </div>
+      )}
+
       {/* Search Bar (Reddit Style) */}
       <div className="flex-1 hidden md:flex justify-center max-w-[690px]">
         <form onSubmit={handleSearch} className="w-full">
@@ -174,19 +213,21 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {/* Right: User Stats & Actions */}
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
-          {/* Search Button (Mobile Only) */}
-          <Link 
-            to="/search" 
-            className="p-2 text-foreground hover:bg-surface-2 rounded transition-all md:hidden"
-            title={t('search') || 'Pesquisar'}
-          >
-            <Search size={20} />
-          </Link>
+          {/* Search Button (Mobile Only, Home only — internal pages use the back+title header instead) */}
+          {isHome && (
+            <Link
+              to="/search"
+              className="p-2 text-foreground hover:bg-surface-2 rounded transition-all md:hidden"
+              title={t('search') || 'Pesquisar'}
+            >
+              <Search size={20} />
+            </Link>
+          )}
 
           {session ? (
             <>
               {/* Create Post Button */}
-              <Link 
+              <Link
                 to="/profile?create=true"
                 className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-border text-foreground hover:text-foreground border border-border rounded-full transition-all text-xs font-bold"
                 title={t('createPost') || 'Criar Publicação'}
@@ -195,10 +236,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 <span className="text-sm">{t('createPost') || 'Criar'}</span>
               </Link>
 
-              {/* Messages Button */}
-              <Link 
-                to="/messages" 
-                className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative"
+              {/* Messages Button — mobile-visible on Home only; always visible on desktop */}
+              <Link
+                to="/messages"
+                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
                 title={t('messages') || 'Mensagens'}
               >
                 <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
@@ -207,10 +248,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 )}
               </Link>
 
-              {/* Notifications Button */}
-              <Link 
-                to="/notifications" 
-                className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative"
+              {/* Notifications Button — mobile-visible on Home only; always visible on desktop */}
+              <Link
+                to="/notifications"
+                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
                 title={t('notifications') || 'Notificações'}
               >
                 <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
@@ -219,15 +260,15 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 )}
               </Link>
 
-              {/* User Profile Avatar */}
-              <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all">
+              {/* User Profile Avatar — mobile-visible on Home only; always visible on desktop */}
+              <Link to="/profile" className={cn("w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all", !isHome && "max-md:hidden")}>
                 <Avatar src={profile?.avatar_url} className="w-full h-full" />
               </Link>
             </>
           ) : (
-            <Link 
-              to="/auth" 
-              className="px-6 py-1.5 bg-foreground text-surface rounded-full hover:opacity-90 transition-opacity text-sm font-bold"
+            <Link
+              to="/auth"
+              className={cn("px-6 py-1.5 bg-foreground text-surface rounded-full hover:opacity-90 transition-opacity text-sm font-bold", !isHome && "max-md:hidden")}
             >
               {t('logIn') || 'Log In'}
             </Link>

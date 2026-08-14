@@ -130,8 +130,8 @@ export function MyReservationsPage() {
       {/* Header */}
       <div className="bg-background/80 border-b border-border sticky top-16 z-20 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center gap-4 mb-4">
-            <button 
+          <div className="hidden md:flex items-center gap-4 mb-4">
+            <button
               onClick={() => navigate(-1)}
               className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-foreground transition-colors flex items-center justify-center"
             >

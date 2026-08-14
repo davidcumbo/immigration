@@ -126,8 +126,8 @@ export function AboutPage() {
       <div className="max-w-6xl mx-auto space-y-10">
         
         {/* Navigation Bar */}
-        <div className="flex items-center justify-between border-b border-border pb-6">
-          <button 
+        <div className="hidden md:flex items-center justify-between border-b border-border pb-6">
+          <button
             onClick={() => navigate(-1)}
             className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-sm transition-all cursor-pointer active:scale-95"
           >
@@ -135,7 +135,7 @@ export function AboutPage() {
             <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
           </button>
 
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/" className="hidden md:flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
               <img src={logoImg} alt="IMMIH" className="w-full h-full object-contain" />
             </div>

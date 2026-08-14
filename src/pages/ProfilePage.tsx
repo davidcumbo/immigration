@@ -732,7 +732,7 @@ export function ProfilePage() {
                   this had been showing a plane icon with no label. */}
               <button
                 onClick={() => navigate(-1)}
-                className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
               >
                 <ArrowLeft size={14} />
                 <span>{t('back')}</span>

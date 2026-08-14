@@ -350,7 +350,7 @@ export function SettingsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-4 py-16">
-        <header className="mb-12 border-b border-border pb-8 relative overflow-hidden">
+        <header className="hidden md:block mb-12 border-b border-border pb-8 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <h1 className="text-2xl font-sans font-semibold text-foreground">{t('accountSettings')}</h1>
           <p className="text-muted-foreground text-sm mt-2 block">{t('manageAccountSettings')}</p>

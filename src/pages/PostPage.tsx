@@ -106,9 +106,9 @@ export function PostPage() {
   return (
     <div className="min-h-screen bg-background pt-20 pb-20">
       <div className="max-w-2xl mx-auto px-4">
-        <button 
+        <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-slate-400 hover:text-foreground mb-6 transition-colors group"
+          className="hidden md:flex items-center gap-2 text-slate-400 hover:text-foreground mb-6 transition-colors group"
         >
           <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
           <span className="font-bold text-sm">{t('backToFeed') || 'Voltar ao Feed'}</span>

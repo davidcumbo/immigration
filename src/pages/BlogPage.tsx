@@ -593,7 +593,7 @@ export function BlogPage() {
   return (
     <div id="blog-container" className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] mb-12">
       {/* Header Panel */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
+      <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
         <div className="flex items-center gap-6">
           <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
             <BookOpen size={32} className="text-accent" />
