@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2 } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2, Play } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, getYouTubeEmbedUrl, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
+import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { REPORT_REASONS } from '../lib/reportReasons';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
@@ -90,6 +90,12 @@ export const PostCard: React.FC<{
 
   const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
   const embedUrl = getYouTubeEmbedUrl(youtubeUrl || '');
+  // Thumbnail + play overlay instead of a live iframe, so the card shows no
+  // YouTube chrome (logo, title bar, channel avatar, "Watch later"/"Share").
+  // The iframe only mounts inside the modal, on click — same pattern as the
+  // group content tab (ChatGroupPage).
+  const youtubeId = getYouTubeId(youtubeUrl || '');
+  const [showVideoModal, setShowVideoModal] = useState(false);
 
   // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
   const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url]);
@@ -812,13 +818,21 @@ export const PostCard: React.FC<{
       {/* Media Content */}
       <div className="relative">
         {embedUrl ? (
-          <div className="w-full aspect-video bg-black overflow-hidden">
-            <iframe
-              src={embedUrl}
-              className="w-full h-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
+          <div
+            onClick={() => setShowVideoModal(true)}
+            className="w-full aspect-video bg-black overflow-hidden relative cursor-pointer group/video"
+          >
+            <img
+              src={`https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`}
+              alt={post.title || ''}
+              className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
+              referrerPolicy="no-referrer"
             />
+            <div className="absolute inset-0 bg-black/30 group-hover/video:bg-foreground/10 transition-colors flex items-center justify-center">
+              <div className="w-14 h-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover/video:scale-110 transition-transform">
+                <Play size={22} fill="currentColor" className="ml-1" />
+              </div>
+            </div>
           </div>
         ) : hasSlides ? (
           /* Cover first, then the slides — swipe horizontally without leaving the feed.
@@ -910,6 +924,40 @@ export const PostCard: React.FC<{
           >
             <CommentSection postId={post.id} session={session} />
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Video Modal — the iframe only exists here, on click, so the card
+          itself never shows YouTube's own chrome. */}
+      <AnimatePresence>
+        {showVideoModal && embedUrl && (
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+            onClick={() => setShowVideoModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-2xl bg-surface rounded-sm overflow-hidden relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowVideoModal(false)}
+                className="absolute top-4 right-4 z-10 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
+              >
+                <X size={20} />
+              </button>
+              <div className="aspect-video w-full bg-black">
+                <iframe
+                  src={`${embedUrl}?autoplay=1&rel=0`}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
