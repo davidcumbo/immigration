@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
 
 export interface GenerateParams {
   model?: string;
@@ -9,12 +10,72 @@ export interface GenerateParams {
 export interface GenerateResult {
   text?: string;
   error?: string;
+  // Fresh session/week/advanced/credit snapshot from consume_ai_usage — lets the caller update
+  // its usage banner without a second round trip. Absent on error responses.
+  usage?: AiUsageStatus;
 }
 
-// Shown when the backend returns 402 — the user's AI credit wallet is empty. Both AI routes
-// debit credits before calling the model, so this means no AI spend was incurred.
+// Shown as a last-resort fallback if a 429 response somehow carries no structured `limit` body
+// (e.g. a network proxy stripped it) — the real, precise message normally comes from the server
+// via AiLimitError below.
 export const INSUFFICIENT_CREDITS_MESSAGE =
-  'Não tens créditos de IA suficientes. Vai a "Créditos de IA" para comprar mais.';
+  'Atingiste o limite de uso de IA do teu plano e não tens créditos suficientes. Vai a "Créditos de IA" para comprar mais ou mudar de plano.';
+
+export interface AiLimitInfo {
+  type: AiLimitType;
+  resetsAt: string | null;
+  planCode: string | null;
+  planName: string | null;
+  sessionLimit: number;
+  weeklyLimit: number;
+  weeklyAdvancedLimit: number;
+  cost: number;
+  balance: number;
+}
+
+/**
+ * Thrown when consume_ai_usage refuses the call — the active plan's session/week/advanced
+ * allowance AND the purchased credit wallet are both exhausted. Carries structured info (which
+ * allowance, when it resets) so the UI can render the same kind of "limit reached · resets at
+ * 14:32" banner Claude Code shows, instead of just a toast string.
+ */
+export class AiLimitError extends Error {
+  limit: AiLimitInfo;
+  constructor(message: string, limit: AiLimitInfo) {
+    super(message);
+    this.name = 'AiLimitError';
+    this.limit = limit;
+  }
+}
+
+function parseLimitFromBody(body: any): AiLimitInfo | null {
+  const l = body?.limit;
+  if (!l || typeof l !== 'object') return null;
+  return {
+    type: l.type,
+    resetsAt: l.resetsAt ?? null,
+    planCode: l.planCode ?? null,
+    planName: l.planName ?? null,
+    sessionLimit: Number(l.sessionLimit ?? 0),
+    weeklyLimit: Number(l.weeklyLimit ?? 0),
+    weeklyAdvancedLimit: Number(l.weeklyAdvancedLimit ?? 0),
+    cost: Number(l.cost ?? 0),
+    balance: Number(l.balance ?? 0),
+  };
+}
+
+// The streaming /api/chat route can't carry a JSON body, so the usage snapshot rides along as a
+// base64(encodeURIComponent(JSON)) response header instead (mirrors worker/index.ts's
+// encodeUsageStatusHeader). Malformed/missing header just means no banner update this turn.
+function decodeUsageHeader(response: Response): AiUsageStatus | null {
+  const raw = response.headers.get('X-AI-Usage-Status');
+  if (!raw) return null;
+  try {
+    return JSON.parse(decodeURIComponent(atob(raw))) as AiUsageStatus;
+  } catch {
+    return null;
+  }
+}
 
 // Single entry point for the authenticated Gemini proxy (POST /api/generate).
 // Used for vision-dependent calls (document/photo image analysis) and for the
@@ -41,16 +102,14 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
 
   if (response.status === 429) {
     const info = await response.json().catch(() => ({}));
+    const limit = parseLimitFromBody(info);
+    if (limit) throw new AiLimitError(info.error || INSUFFICIENT_CREDITS_MESSAGE, limit);
     const secs = info?.retry_after ? ` (${info.retry_after}s)` : '';
     throw new Error(`Limite de pedidos de IA atingido. Tenta novamente em instantes${secs}.`);
   }
 
   if (response.status === 401) {
     throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
-  }
-
-  if (response.status === 402) {
-    throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
   }
 
   if (!response.ok) {
@@ -76,6 +135,8 @@ export interface ChatRequestOptions {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+  /** Called with the fresh usage snapshot as soon as the stream starts, if the server sent one. */
+  onUsage?: (usage: AiUsageStatus) => void;
 }
 
 async function chatAuthHeaders(): Promise<Record<string, string>> {
@@ -90,14 +151,13 @@ async function chatAuthHeaders(): Promise<Record<string, string>> {
 async function throwChatError(response: Response): Promise<never> {
   if (response.status === 429) {
     const info = await response.json().catch(() => ({}));
+    const limit = parseLimitFromBody(info);
+    if (limit) throw new AiLimitError(info.error || INSUFFICIENT_CREDITS_MESSAGE, limit);
     const mins = info?.retry_after ? ` (${Math.max(1, Math.round(info.retry_after / 60))} min)` : '';
     throw new Error(`Limite de mensagens de IA atingido. Tenta novamente em instantes${mins}.`);
   }
   if (response.status === 401) {
     throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
-  }
-  if (response.status === 402) {
-    throw new Error(INSUFFICIENT_CREDITS_MESSAGE);
   }
   const errData = await response.json().catch(() => ({}));
   throw new Error(errData.error || 'O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.');
@@ -125,6 +185,11 @@ export async function streamChat(
   });
 
   if (!response.ok || !response.body) await throwChatError(response);
+
+  if (options.onUsage) {
+    const usage = decodeUsageHeader(response);
+    if (usage) options.onUsage(usage);
+  }
 
   const reader = response.body!.getReader();
   const decoder = new TextDecoder();

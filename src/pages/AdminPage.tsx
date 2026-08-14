@@ -20,6 +20,21 @@ import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
+import {
+  getAllPlansForAdmin,
+  getPendingSubscriptionRequests,
+  getActiveSubscriptions,
+  upsertPlan as upsertAiPlan,
+  setPlanActive as setAiPlanActive,
+  activateSubscription as activateAiSubscription,
+  cancelSubscription as cancelAiSubscription,
+  rejectSubscriptionRequest as rejectAiSubscriptionRequest,
+  formatPlanPrice,
+  type AiPlan,
+  type AiBillingInterval,
+  type AiSubscriptionRequestRow,
+  type AiSubscriptionRow,
+} from '../lib/aiUsageClient';
 import { reportReasonLabel } from '../lib/reportReasons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
@@ -431,6 +446,38 @@ export function AdminPage() {
     sort_order: 0,
   });
 
+  // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
+  const [aiPlans, setAiPlans] = useState<AiPlan[]>([]);
+  const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>([]);
+  const [aiActiveSubscriptions, setAiActiveSubscriptions] = useState<AiSubscriptionRow[]>([]);
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<AiPlan | null>(null);
+  const emptyPlanForm = {
+    code: '',
+    name: '',
+    price_amount: 0,
+    currency: 'EUR',
+    billing_interval: 'monthly' as AiBillingInterval,
+    session_window_hours: 5,
+    session_limit: 0,
+    weekly_limit: 0,
+    weekly_advanced_limit: 0,
+    included_credits: 0,
+    description_pt: '',
+    description_en: '',
+    perks_pt: '',
+    perks_en: '',
+    is_active: true,
+    is_default: false,
+    sort_order: 100,
+  };
+  const [planForm, setPlanForm] = useState(emptyPlanForm);
+  // A pending request being turned into a live subscription — cycles defaults to what the user
+  // asked for, but staff can adjust it before confirming (e.g. the user paid for 2 quarters).
+  const [activatingRequest, setActivatingRequest] = useState<AiSubscriptionRequestRow | null>(null);
+  const [activateCycles, setActivateCycles] = useState('1');
+  const [activateNote, setActivateNote] = useState('');
+
   // Blog Management States
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
   const [showCreateBlogModal, setShowCreateBlogModal] = useState(false);
@@ -653,6 +700,113 @@ export function AdminPage() {
       fetchData();
     } catch (err: any) {
       addToast(err.message || 'Erro ao atualizar custo.', 'error');
+    }
+  };
+
+  // --- AI plans: create/edit a session+week+advanced allowance tier. Reused for both "new" and
+  // "edit" — passing the existing plan's id (or null) is what upsertPlan() branches on. ---
+  const handleSavePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setActionLoading(true);
+      await upsertAiPlan({
+        id: editingPlan?.id ?? null,
+        code: planForm.code.trim(),
+        name: planForm.name.trim(),
+        priceAmount: Number(planForm.price_amount) || 0,
+        currency: planForm.currency.trim().toUpperCase() || 'EUR',
+        billingInterval: planForm.billing_interval,
+        sessionWindowHours: Number(planForm.session_window_hours) || 5,
+        sessionLimit: Number(planForm.session_limit) || 0,
+        weeklyLimit: Number(planForm.weekly_limit) || 0,
+        weeklyAdvancedLimit: Number(planForm.weekly_advanced_limit) || 0,
+        includedCredits: Number(planForm.included_credits) || 0,
+        descriptionPt: planForm.description_pt.trim() || null,
+        descriptionEn: planForm.description_en.trim() || null,
+        perksPt: planForm.perks_pt.trim() || null,
+        perksEn: planForm.perks_en.trim() || null,
+        isActive: planForm.is_active,
+        isDefault: planForm.is_default,
+        sortOrder: Number(planForm.sort_order) || 100,
+      });
+      addToast(t('aiPlanSaved'), 'success');
+      setShowPlanModal(false);
+      setEditingPlan(null);
+      setPlanForm(emptyPlanForm);
+      fetchData();
+    } catch (err: any) {
+      console.error('Error saving AI plan:', err);
+      addToast(err.message || 'Erro ao guardar plano.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleTogglePlan = async (plan: AiPlan) => {
+    try {
+      await setAiPlanActive(plan.id, !plan.is_active);
+      fetchData();
+    } catch (err: any) {
+      addToast(err.message || 'Erro ao atualizar plano.', 'error');
+    }
+  };
+
+  // Turns a pending "I want this plan" request into a live subscription. Only reachable after
+  // staff have confirmed the bank transfer in the support chat (§ manual payment flow) — this
+  // action itself never touches money, it only grants the plan access.
+  const handleActivateSubscriptionRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activatingRequest) return;
+    const cycles = parseInt(activateCycles, 10);
+    if (!Number.isFinite(cycles) || cycles < 1) {
+      addToast(t('aiInvalidCycles'), 'error');
+      return;
+    }
+    try {
+      setActionLoading(true);
+      await activateAiSubscription({
+        userId: activatingRequest.user_id,
+        planId: activatingRequest.plan_id,
+        cycles,
+        requestId: activatingRequest.id,
+        note: activateNote.trim() || null,
+      });
+      addToast(t('aiSubscriptionActivated'), 'success');
+      setActivatingRequest(null);
+      setActivateCycles('1');
+      setActivateNote('');
+      fetchData();
+    } catch (err: any) {
+      console.error('Error activating AI subscription:', err);
+      addToast(err.message || 'Erro ao ativar subscrição.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRejectSubscriptionRequest = async (requestId: string) => {
+    try {
+      setActionLoading(true);
+      await rejectAiSubscriptionRequest(requestId);
+      addToast(t('aiRequestRejected'), 'info');
+      fetchData();
+    } catch (err: any) {
+      addToast(err.message || 'Erro ao rejeitar pedido.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCancelAiSubscription = async (userId: string) => {
+    try {
+      setActionLoading(true);
+      await cancelAiSubscription(userId, 'Cancelled by admin');
+      addToast(t('aiSubscriptionCancelled'), 'info');
+      fetchData();
+    } catch (err: any) {
+      addToast(err.message || 'Erro ao cancelar subscrição.', 'error');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -1138,6 +1292,9 @@ export function AdminPage() {
           { data: costRows },
           { data: completedPurchases },
           { data: usageTx },
+          plansData,
+          pendingRequestsData,
+          activeSubsData,
         ] = await Promise.all([
           supabase
             .from('ai_credit_wallets')
@@ -1147,6 +1304,9 @@ export function AdminPage() {
           supabase.from('ai_credit_costs').select('*').order('feature_key', { ascending: true }),
           supabase.from('ai_credit_purchases').select('amount_cents, credits_amount').eq('status', 'completed'),
           supabase.from('ai_credit_transactions').select('amount').eq('type', 'usage'),
+          getAllPlansForAdmin(),
+          getPendingSubscriptionRequests(),
+          getActiveSubscriptions(),
         ]);
 
         setCreditWallets(wallets || []);
@@ -1157,6 +1317,9 @@ export function AdminPage() {
           creditsSold: (completedPurchases || []).reduce((sum: number, p: any) => sum + (p.credits_amount || 0), 0),
           creditsUsed: (usageTx || []).reduce((sum: number, tx: any) => sum + Math.abs(tx.amount || 0), 0),
         });
+        setAiPlans(plansData);
+        setAiPendingRequests(pendingRequestsData);
+        setAiActiveSubscriptions(activeSubsData);
       }
     } catch (err) {
       console.error('Error fetching data:', err);
@@ -3420,6 +3583,238 @@ export function AdminPage() {
                 </div>
               </div>
 
+              {/* AI plans (Claude-Code-style session/week allowances) */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">{t('aiPlansAdminTitle')}</h3>
+                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('aiPlansAdminHint')}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditingPlan(null);
+                      setPlanForm(emptyPlanForm);
+                      setShowPlanModal(true);
+                    }}
+                    className="px-4 py-2 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
+                  >
+                    <Plus size={14} /> {t('aiNewPlan')}
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('aiPlanName')}</th>
+                        <th className="px-6 py-4">{t('adminPriceCents')}</th>
+                        <th className="px-6 py-4">{t('aiSessionUsageLabel')}</th>
+                        <th className="px-6 py-4">{t('aiWeekUsageLabel')}</th>
+                        <th className="px-6 py-4">{t('aiAdvancedUsageLabel')}</th>
+                        <th className="px-6 py-4">{t('status')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {aiPlans.map((plan) => (
+                        <tr key={plan.id} className="hover:bg-white/[0.01] transition-colors">
+                          <td className="px-6 py-4 text-xs font-bold text-foreground">
+                            {plan.name}
+                            {plan.is_default && (
+                              <span className="ml-2 px-1.5 py-0.5 rounded-sm text-xs font-semibold bg-surface-2 text-muted-foreground border border-border">
+                                {t('aiPlanDefaultBadge')}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">
+                            {plan.price_amount > 0 ? `${formatPlanPrice(plan)} / ${plan.billing_interval}` : t('aiPlanFreePrice')}
+                          </td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{plan.session_limit}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{plan.weekly_limit}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{plan.weekly_advanced_limit}</td>
+                          <td className="px-6 py-4">
+                            <span className={cn(
+                              "px-2 py-0.5 rounded-sm text-xs font-semibold border",
+                              plan.is_active
+                                ? "bg-accent/10 text-accent border-accent/20"
+                                : "bg-surface-2 border-border text-muted-foreground"
+                            )}>
+                              {plan.is_active ? t('adminActive') : t('adminInactive')}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => {
+                                  setEditingPlan(plan);
+                                  setPlanForm({
+                                    code: plan.code,
+                                    name: plan.name,
+                                    price_amount: plan.price_amount,
+                                    currency: plan.currency,
+                                    billing_interval: plan.billing_interval,
+                                    session_window_hours: plan.session_window_hours,
+                                    session_limit: plan.session_limit,
+                                    weekly_limit: plan.weekly_limit,
+                                    weekly_advanced_limit: plan.weekly_advanced_limit,
+                                    included_credits: plan.included_credits,
+                                    description_pt: plan.description_pt || '',
+                                    description_en: plan.description_en || '',
+                                    perks_pt: plan.perks_pt || '',
+                                    perks_en: plan.perks_en || '',
+                                    is_active: plan.is_active,
+                                    is_default: plan.is_default,
+                                    sort_order: plan.sort_order,
+                                  });
+                                  setShowPlanModal(true);
+                                }}
+                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                              >
+                                <Edit size={14} />
+                              </button>
+                              {!plan.is_default && (
+                                <button
+                                  onClick={() => handleTogglePlan(plan)}
+                                  className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                                >
+                                  {plan.is_active ? <Ban size={14} /> : <CheckCircle2 size={14} />}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {aiPlans.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('aiNoPlansYet')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Pending subscription requests — approved here only after staff confirm the bank
+                  transfer in the support chat; this action itself never touches money. */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">{t('aiPendingRequestsTitle')}</h3>
+                  <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('aiPendingRequestsHint')}</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
+                        <th className="px-6 py-4">{t('aiPlanName')}</th>
+                        <th className="px-6 py-4">{t('aiRequestedCycles')}</th>
+                        <th className="px-6 py-4">{t('aiRequestedAt')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {aiPendingRequests.map((req) => (
+                        <tr key={req.id} className="hover:bg-white/[0.01] transition-colors">
+                          <td className="px-6 py-4">
+                            <div className="font-bold text-xs text-foreground">{req.user?.full_name || '—'}</div>
+                            <div className="text-xs text-muted-foreground">{req.user?.email}</div>
+                          </td>
+                          <td className="px-6 py-4 text-xs font-bold text-foreground">{req.plan?.name}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{req.cycles}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{new Date(req.created_at).toLocaleString()}</td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => {
+                                  setSelectedUser({ id: req.user_id, full_name: req.user?.full_name, email: req.user?.email });
+                                  setAdminMessage('');
+                                  setActiveTab('messages');
+                                }}
+                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                                title={t('aiGoToChat')}
+                              >
+                                <MessageSquare size={14} />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setActivatingRequest(req);
+                                  setActivateCycles(String(req.cycles));
+                                  setActivateNote('');
+                                }}
+                                className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
+                              >
+                                {t('aiActivate')}
+                              </button>
+                              <button
+                                onClick={() => handleRejectSubscriptionRequest(req.id)}
+                                className="p-2 bg-surface hover:bg-accent/10 text-muted-foreground border border-border hover:border-accent/20 rounded-sm transition-all"
+                                title={t('aiReject')}
+                              >
+                                <XCircle size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {aiPendingRequests.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('aiNoPendingRequests')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Active subscriptions */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">{t('aiActiveSubscriptionsTitle')}</h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
+                        <th className="px-6 py-4">{t('aiPlanName')}</th>
+                        <th className="px-6 py-4">{t('aiRenewsOrEndsAt')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {aiActiveSubscriptions.map((sub) => (
+                        <tr key={sub.id} className="hover:bg-white/[0.01] transition-colors">
+                          <td className="px-6 py-4">
+                            <div className="font-bold text-xs text-foreground">{sub.user?.full_name || '—'}</div>
+                            <div className="text-xs text-muted-foreground">{sub.user?.email}</div>
+                          </td>
+                          <td className="px-6 py-4 text-xs font-bold text-foreground">{sub.plan?.name}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{new Date(sub.current_period_end).toLocaleString()}</td>
+                          <td className="px-6 py-4 text-right">
+                            <button
+                              onClick={() => handleCancelAiSubscription(sub.user_id)}
+                              className="px-3 py-2 bg-surface hover:bg-accent/10 text-muted-foreground border border-border hover:border-accent/20 rounded-sm transition-all text-xs font-semibold"
+                            >
+                              {t('aiCancelSubscription')}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {aiActiveSubscriptions.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('aiNoActiveSubscriptions')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {/* Adjust-credits modal */}
               <AnimatePresence>
                 {creditAdjustTarget && (
@@ -3571,6 +3966,282 @@ export function AdminPage() {
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
                           {t('create')}
+                        </button>
+                      </form>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+
+              {/* AI plan create/edit modal */}
+              <AnimatePresence>
+                {showPlanModal && (
+                  <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowPlanModal(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-lg bg-background border border-border rounded-sm overflow-hidden max-h-[90vh] overflow-y-auto">
+                      <div className="p-6 border-b border-border flex items-center justify-between sticky top-0 bg-background z-10">
+                        <div>
+                          <h3 className="text-sm font-semibold text-foreground">
+                            {editingPlan ? t('aiEditPlan') : t('aiNewPlan')}
+                          </h3>
+                          <p className="text-xs font-semibold text-muted-foreground mt-1">{t('aiPlansAdminHint')}</p>
+                        </div>
+                        <button onClick={() => setShowPlanModal(false)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
+                          <X size={20} />
+                        </button>
+                      </div>
+                      <form onSubmit={handleSavePlan} className="p-6 space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanCode')}</label>
+                            <input
+                              required
+                              type="text"
+                              value={planForm.code}
+                              onChange={(e) => setPlanForm({ ...planForm, code: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-accent/40"
+                              placeholder="visa"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanName')}</label>
+                            <input
+                              required
+                              type="text"
+                              value={planForm.name}
+                              onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                              placeholder="Visa"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanPrice')}</label>
+                            <input
+                              required
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={planForm.price_amount}
+                              onChange={(e) => setPlanForm({ ...planForm, price_amount: parseFloat(e.target.value) })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('currencyLabel')}</label>
+                            <input
+                              required
+                              type="text"
+                              value={planForm.currency}
+                              onChange={(e) => setPlanForm({ ...planForm, currency: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiBillingIntervalLabel')}</label>
+                            <select
+                              value={planForm.billing_interval}
+                              onChange={(e) => setPlanForm({ ...planForm, billing_interval: e.target.value as AiBillingInterval })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            >
+                              <option value="monthly">{t('aiBillingIntervalMonthly')}</option>
+                              <option value="quarterly">{t('aiBillingIntervalQuarterly')}</option>
+                              <option value="semiannual">{t('aiBillingIntervalSemiannual')}</option>
+                              <option value="annual">{t('aiBillingIntervalAnnual')}</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanSessionLimit')}</label>
+                            <input
+                              required
+                              type="number"
+                              min={0}
+                              value={planForm.session_limit}
+                              onChange={(e) => setPlanForm({ ...planForm, session_limit: parseInt(e.target.value, 10) || 0 })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanWeeklyLimit')}</label>
+                            <input
+                              required
+                              type="number"
+                              min={0}
+                              value={planForm.weekly_limit}
+                              onChange={(e) => setPlanForm({ ...planForm, weekly_limit: parseInt(e.target.value, 10) || 0 })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanAdvancedLimit')}</label>
+                            <input
+                              required
+                              type="number"
+                              min={0}
+                              value={planForm.weekly_advanced_limit}
+                              onChange={(e) => setPlanForm({ ...planForm, weekly_advanced_limit: parseInt(e.target.value, 10) || 0 })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanSessionWindowHours')}</label>
+                            <input
+                              required
+                              type="number"
+                              min={1}
+                              max={24}
+                              value={planForm.session_window_hours}
+                              onChange={(e) => setPlanForm({ ...planForm, session_window_hours: parseInt(e.target.value, 10) || 5 })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanIncludedCredits')}</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={planForm.included_credits}
+                              onChange={(e) => setPlanForm({ ...planForm, included_credits: parseInt(e.target.value, 10) || 0 })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanDescriptionPt')}</label>
+                            <textarea
+                              value={planForm.description_pt}
+                              onChange={(e) => setPlanForm({ ...planForm, description_pt: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanDescriptionEn')}</label>
+                            <textarea
+                              value={planForm.description_en}
+                              onChange={(e) => setPlanForm({ ...planForm, description_en: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanPerksPt')}</label>
+                            <textarea
+                              value={planForm.perks_pt}
+                              onChange={(e) => setPlanForm({ ...planForm, perks_pt: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                              placeholder={t('aiPlanPerksPlaceholder')}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-semibold text-muted-foreground">{t('aiPlanPerksEn')}</label>
+                            <textarea
+                              value={planForm.perks_en}
+                              onChange={(e) => setPlanForm({ ...planForm, perks_en: e.target.value })}
+                              className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                              placeholder={t('aiPlanPerksPlaceholder')}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-xs font-semibold text-muted-foreground">{t('orderLabel')}</label>
+                          <input
+                            type="number"
+                            value={planForm.sort_order}
+                            onChange={(e) => setPlanForm({ ...planForm, sort_order: parseInt(e.target.value, 10) || 0 })}
+                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                          />
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={planForm.is_active}
+                            onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
+                          />
+                          {t('adminActive')}
+                        </label>
+                        <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={planForm.is_default}
+                            onChange={(e) => setPlanForm({ ...planForm, is_default: e.target.checked })}
+                          />
+                          {t('aiPlanMakeDefault')}
+                        </label>
+
+                        <button
+                          type="submit"
+                          disabled={actionLoading}
+                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                        >
+                          {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
+                          {editingPlan ? t('save') : t('create')}
+                        </button>
+                      </form>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+
+              {/* Activate-subscription modal (from a pending request) */}
+              <AnimatePresence>
+                {activatingRequest && (
+                  <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setActivatingRequest(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-background border border-border rounded-sm overflow-hidden">
+                      <div className="p-6 border-b border-border flex items-center justify-between">
+                        <h3 className="text-sm font-semibold text-foreground">
+                          {t('aiActivateFor')} {activatingRequest.user?.full_name || activatingRequest.user?.email}
+                        </h3>
+                        <button onClick={() => setActivatingRequest(null)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
+                          <X size={20} />
+                        </button>
+                      </div>
+                      <form onSubmit={handleActivateSubscriptionRequest} className="p-6 space-y-4">
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {t('aiPlanName')}: <span className="text-foreground">{activatingRequest.plan?.name}</span>
+                        </p>
+                        <div className="space-y-2">
+                          <label className="text-xs font-semibold text-muted-foreground">{t('aiRequestedCycles')}</label>
+                          <input
+                            required
+                            type="number"
+                            min={1}
+                            max={24}
+                            value={activateCycles}
+                            onChange={(e) => setActivateCycles(e.target.value)}
+                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                          />
+                          <p className="text-xs text-muted-foreground">{t('aiCyclesHint')}</p>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-xs font-semibold text-muted-foreground">{t('aiActivationNote')}</label>
+                          <textarea
+                            value={activateNote}
+                            onChange={(e) => setActivateNote(e.target.value)}
+                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={actionLoading}
+                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                        >
+                          {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
+                          {t('aiActivate')}
                         </button>
                       </form>
                     </motion.div>

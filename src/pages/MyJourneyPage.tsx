@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plane,
-  Zap,
-  MapPin, 
+  MapPin,
   Award,
   FileText, 
   DollarSign, 
@@ -60,8 +59,10 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI, streamChat, ChatMessage } from '../lib/aiClient';
-import { getWallet } from '../lib/creditsClient';
+import { generateAI, streamChat, ChatMessage, AiLimitError } from '../lib/aiClient';
+import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
+import { AiUsageBanner } from '../components/ai/AiUsageBanner';
+import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
 import { format, differenceInDays, parseISO } from 'date-fns';
@@ -329,9 +330,12 @@ export function MyJourneyPage() {
   // True when every automatic retry failed — shows a persistent "Tentar novamente"
   // affordance instead of leaving the last user message with no reply.
   const [discoveryNeedsRetry, setDiscoveryNeedsRetry] = useState(false);
-  // AI credits balance shown in the chat header — refreshed whenever the chat opens and
-  // after every exchange, since each message the assistant sends spends credits.
-  const [discoveryCreditsBalance, setDiscoveryCreditsBalance] = useState<number | null>(null);
+  // AI usage snapshot (plan session/week allowance + credit balance) shown in the chat header —
+  // refreshed whenever the chat opens and after every exchange, since each message the
+  // assistant sends spends usage. limitError is set when consume_ai_usage actually refused a
+  // call, driving the Claude-Code-style in-chat banner.
+  const [discoveryAiUsage, setDiscoveryAiUsage] = useState<AiUsageStatus | null>(null);
+  const [discoveryLimitError, setDiscoveryLimitError] = useState<AiLimitError | null>(null);
   // Cycles the loading label ("A pensar...", "A analisar...", etc.) while waiting for the
   // first token, the same way Claude Code's own spinner rotates verbs during long work.
   const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
@@ -377,12 +381,12 @@ export function MyJourneyPage() {
     }
   };
 
-  const refreshDiscoveryCreditsBalance = async () => {
+  const refreshDiscoveryUsage = async () => {
     try {
-      const wallet = await getWallet();
-      setDiscoveryCreditsBalance(wallet?.balance ?? null);
+      const status = await getMyUsageStatus();
+      setDiscoveryAiUsage(status);
     } catch (err) {
-      console.error('Error loading AI credits balance:', err);
+      console.error('Error loading AI usage status:', err);
     }
   };
 
@@ -390,7 +394,7 @@ export function MyJourneyPage() {
   // declaration would hit the temporal dead zone and crash the whole page at render.
   useEffect(() => {
     if (!isDiscoveryChatOpen) return;
-    refreshDiscoveryCreditsBalance();
+    refreshDiscoveryUsage();
     if (!platformCatalogRef.current) loadPlatformCatalog();
   }, [isDiscoveryChatOpen]);
   // Values being typed into the inline profile field(s) Panfilo.ai last asked for —
@@ -874,6 +878,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     setIsDiscoverySending(true);
     setDiscoveryAwaitingFirstToken(true);
     setDiscoveryNeedsRetry(false);
+    setDiscoveryLimitError(null);
 
     // Guarantee the assistant always has the real platform content before it answers —
     // without this it falls back to inventing group and specialist names.
@@ -903,7 +908,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
               });
             }
           },
-          { signal: controller.signal, system: discoverySystemPrompt(catalog), maxTokens: 4096 }
+          { signal: controller.signal, system: discoverySystemPrompt(catalog), maxTokens: 4096, onUsage: setDiscoveryAiUsage }
         );
         if (!started) throw new Error('Sem resposta válida do assistente.');
         await persistDiscoveryMessage('assistant', assistantContent);
@@ -942,13 +947,22 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
         setIsDiscoverySending(false);
         setDiscoveryAwaitingFirstToken(false);
         discoveryAbortRef.current = null;
-        refreshDiscoveryCreditsBalance();
         return;
       } catch (err: any) {
         if (err?.name === 'AbortError') {
           setIsDiscoverySending(false);
           setDiscoveryAwaitingFirstToken(false);
           discoveryAbortRef.current = null;
+          return;
+        }
+        // A usage-limit refusal is deterministic — retrying the same request just wastes the
+        // remaining attempts on a guaranteed repeat of the same refusal, and delays showing the
+        // real reason. Surface it immediately via the banner instead of the generic retry path.
+        if (err instanceof AiLimitError) {
+          setIsDiscoverySending(false);
+          setDiscoveryAwaitingFirstToken(false);
+          discoveryAbortRef.current = null;
+          setDiscoveryLimitError(err);
           return;
         }
         if (attempt < MAX_ATTEMPTS) {
@@ -2756,16 +2770,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                   <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex items-center justify-between gap-4 shrink-0">
                     <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                     <div className="flex items-center gap-2 shrink-0">
-                      <Link
-                        to="/credits"
-                        title={t('aiCredits')}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-background border border-border hover:border-accent/40 rounded-sm transition-all h-8 sm:h-9"
-                      >
-                        <Zap size={12} className="text-accent shrink-0" />
-                        <span className="text-xs font-semibold text-foreground whitespace-nowrap">
-                          {discoveryCreditsBalance ?? '—'}
-                        </span>
-                      </Link>
+                      <AiUsagePill usage={discoveryAiUsage} />
                       <button
                         onClick={() => setIsDiscoveryExpanded(v => !v)}
                         className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
@@ -3065,6 +3070,12 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                       </div>
                     )}
                   </div>
+
+                  <AiUsageBanner
+                    usage={discoveryAiUsage}
+                    limitError={discoveryLimitError}
+                    onDismissLimitError={() => setDiscoveryLimitError(null)}
+                  />
 
                   <div
                     className="p-4 border-t border-border bg-background/30 flex items-center gap-3 shrink-0"

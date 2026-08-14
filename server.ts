@@ -99,20 +99,34 @@ function sanitizeChatMessages(messages: unknown): { role: "user" | "assistant"; 
     .slice(-CHAT_MAX_MESSAGES);
 }
 
-// --- AI credits (mirrors worker/index.ts) ------------------------------------------------
-// Both RPCs are self-scoped via auth.uid() in Postgres — we forward the caller's own bearer
-// token, so no elevated key is involved. Credits are debited BEFORE the model is called, so a
-// drained wallet never triggers real AI spend.
+// --- AI usage gating (mirrors worker/index.ts) --------------------------------------------
+// consume_ai_usage() is self-scoped via auth.uid() in Postgres — we forward the caller's own
+// bearer token, so no elevated key is involved. Usage is consumed BEFORE the model is called:
+// plan session/week allowance first, then the pay-as-you-go credit wallet, then refusal — so an
+// exhausted user never triggers real AI spend. See supabase/migrations/20260814120000_* and
+// 20260814130000_* for the plan/session/week model this mirrors.
 type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
 
 // Flat shape rather than a discriminated union: this project's tsconfig has strictNullChecks
 // off, so union narrowing on a boolean literal doesn't apply here.
-interface CreditResult {
+interface UsageResult {
   ok: boolean;
-  transactionId?: string;
-  newBalance?: number;
-  status?: number;
+  usageEventId?: string;
+  balance?: number;
+  status?: number; // HTTP status for an error result
+  usageStatus?: unknown; // ai_usage_state() snapshot for the client's usage banner
   error?: string;
+  limit?: {
+    type: "session" | "week" | "advanced" | "credits";
+    resetsAt: string | null;
+    planCode: string | null;
+    planName: string | null;
+    sessionLimit: number;
+    weeklyLimit: number;
+    weeklyAdvancedLimit: number;
+    cost: number;
+    balance: number;
+  };
 }
 
 async function callUserRpc(fn: string, args: Record<string, unknown>, token: string) {
@@ -143,33 +157,63 @@ async function hasPendingCompliance(token: string): Promise<boolean> {
 const COMPLIANCE_LOCK_MESSAGE =
   "Conta bloqueada: conclui a verificação exigida pela administração (foto ou localização) para continuar.";
 
-async function deductCredits(token: string, feature: AIFeature): Promise<CreditResult> {
-  const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token);
+const LIMIT_MESSAGES: Record<string, string> = {
+  session: "Atingiste o limite de uso de IA da tua sessão atual (repõe daqui a algumas horas).",
+  week: "Atingiste o limite semanal de uso de IA do teu plano.",
+  advanced:
+    "Atingiste o limite semanal de funcionalidades avançadas de IA (análise de documentos/fotos) do teu plano.",
+  credits: "Atingiste o limite do teu plano e não tens créditos de IA suficientes para continuar.",
+};
+
+async function consumeUsage(token: string, feature: AIFeature): Promise<UsageResult> {
+  const { ok, data } = await callUserRpc("consume_ai_usage", { p_feature: feature }, token);
   if (ok && data?.success) {
-    return { ok: true, transactionId: data.transaction_id, newBalance: data.new_balance };
+    return { ok: true, usageEventId: data.usage_event_id, balance: data.balance, usageStatus: data.status };
   }
-  if (data?.code === "D0004") {
-    return { ok: false, status: 402, error: "Créditos de IA insuficientes. Compra mais créditos para continuar." };
+  if (data?.code === "D0005") {
+    let detail: Record<string, unknown> = {};
+    try {
+      detail = JSON.parse(data.details ?? "{}");
+    } catch {
+      // Malformed DETAIL is unexpected but not fatal — fall through with an empty object.
+    }
+    const limitType = (detail.limit_type as string) || "credits";
+    return {
+      ok: false,
+      status: 429,
+      error: `${LIMIT_MESSAGES[limitType] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
+      limit: {
+        type: limitType as "session" | "week" | "advanced" | "credits",
+        resetsAt: (detail.resets_at as string) ?? null,
+        planCode: (detail.plan_code as string) ?? null,
+        planName: (detail.plan_name as string) ?? null,
+        sessionLimit: Number(detail.session_limit ?? 0),
+        weeklyLimit: Number(detail.weekly_limit ?? 0),
+        weeklyAdvancedLimit: Number(detail.weekly_advanced_limit ?? 0),
+        cost: Number(detail.cost ?? 0),
+        balance: Number(detail.balance ?? 0),
+      },
+    };
   }
   if (data?.code === "42501") {
     return { ok: false, status: 401, error: "Sessão inválida ou expirada." };
   }
-  console.error("deduct_ai_credits failed:", data);
-  return { ok: false, status: 500, error: "Não foi possível processar os créditos de IA." };
+  console.error("consume_ai_usage failed:", data);
+  return { ok: false, status: 500, error: "Não foi possível processar o uso de IA." };
 }
 
-// Reverses a SPECIFIC prior deduction by transaction id. Best-effort — a refund failure must
-// never mask the original AI-call error from the user.
-async function refundCredits(token: string, transactionId: string, reason: string): Promise<void> {
+// Reverses a SPECIFIC prior usage event by id. Best-effort — a refund failure must never mask
+// the original AI-call error from the user.
+async function refundUsage(token: string, usageEventId: string, reason: string): Promise<void> {
   try {
     const { ok, data } = await callUserRpc(
-      "refund_ai_credits",
-      { p_transaction_id: transactionId, p_reason: reason },
+      "refund_ai_usage",
+      { p_usage_event_id: usageEventId, p_reason: reason },
       token
     );
-    if (!ok) console.error("refund_ai_credits failed:", data);
+    if (!ok) console.error("refund_ai_usage failed:", data);
   } catch (error) {
-    console.error("refund_ai_credits threw:", error);
+    console.error("refund_ai_usage threw:", error);
   }
 }
 
@@ -241,10 +285,14 @@ async function startServer() {
         return res.status(500).json({ error: "GEMINI_API_KEY is not defined in the environment." });
       }
 
-      // --- AI credits: debit BEFORE calling Gemini ---
-      const deduction = await deductCredits(token, isVisionRequest(contents) ? "gemini_vision" : "gemini_generate");
-      if (!deduction.ok) {
-        return res.status(deduction.status || 500).json({ error: deduction.error });
+      // --- AI usage: consume plan allowance / credits BEFORE calling Gemini ---
+      const usage = await consumeUsage(token, isVisionRequest(contents) ? "gemini_vision" : "gemini_generate");
+      if (!usage.ok) {
+        if (usage.limit?.resetsAt) {
+          const retryAfter = Math.max(1, Math.ceil((new Date(usage.limit.resetsAt).getTime() - Date.now()) / 1000));
+          res.setHeader("Retry-After", String(retryAfter));
+        }
+        return res.status(usage.status || 500).json({ error: usage.error, limit: usage.limit });
       }
 
       const ai = new GoogleGenAI({
@@ -282,7 +330,7 @@ async function startServer() {
             contents,
             config
           });
-          return res.json({ text: response.text });
+          return res.json({ text: response.text, usage: usage.usageStatus });
         } catch (error: any) {
           attempt++;
           lastError = error;
@@ -315,7 +363,7 @@ async function startServer() {
       }
 
       // Every attempt failed — no content was delivered, so reverse the deduction.
-      await refundCredits(token, deduction.transactionId, "Gemini generation failed");
+      await refundUsage(token, usage.usageEventId!, "Gemini generation failed");
       throw lastError || new Error("Failed to generate content after retries.");
     } catch (error: any) {
       // Dev-only mirror of worker/index.ts's handleGenerate — same fix applied there:
@@ -367,10 +415,14 @@ async function startServer() {
         return res.status(400).json({ error: "No messages provided." });
       }
 
-      // --- AI credits: debit BEFORE calling the model ---
-      const deduction = await deductCredits(token, "glm_chat");
-      if (!deduction.ok) {
-        return res.status(deduction.status || 500).json({ error: deduction.error });
+      // --- AI usage: consume plan allowance / credits BEFORE calling the model ---
+      const usage = await consumeUsage(token, "glm_chat");
+      if (!usage.ok) {
+        if (usage.limit?.resetsAt) {
+          const retryAfter = Math.max(1, Math.ceil((new Date(usage.limit.resetsAt).getTime() - Date.now()) / 1000));
+          res.setHeader("Retry-After", String(retryAfter));
+        }
+        return res.status(usage.status || 500).json({ error: usage.error, limit: usage.limit });
       }
 
       const system =
@@ -403,17 +455,24 @@ async function startServer() {
       if (!upstream.ok) {
         const errText = await upstream.text().catch(() => "");
         console.error("Workers AI error:", upstream.status, errText);
-        await refundCredits(token, deduction.transactionId, "Workers AI upstream error");
+        await refundUsage(token, usage.usageEventId!, "Workers AI upstream error");
         return res
           .status(502)
           .json({ error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." });
       }
 
       // Once the stream starts successfully it's billable — a mid-stream cutoff after this
-      // point is a known, accepted simplification (same as the Worker).
+      // point is a known, accepted simplification (same as the Worker). The usage snapshot
+      // rides along as a header (mirrors the Worker's X-AI-Usage-Status), never inside the SSE
+      // body, so the client can refresh its usage banner without a second round trip.
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
+      try {
+        res.setHeader("X-AI-Usage-Status", Buffer.from(encodeURIComponent(JSON.stringify(usage.usageStatus))).toString("base64"));
+      } catch {
+        // Non-fatal — the client falls back to polling the usage status RPC directly.
+      }
       if (upstream.body) {
         Readable.fromWeb(upstream.body as any).pipe(res);
       } else {

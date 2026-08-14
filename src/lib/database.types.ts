@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -285,16 +285,19 @@ export type Database = {
         Row: {
           credit_cost: number
           feature_key: string
+          is_advanced: boolean
           updated_at: string
         }
         Insert: {
           credit_cost: number
           feature_key: string
+          is_advanced?: boolean
           updated_at?: string
         }
         Update: {
           credit_cost?: number
           feature_key?: string
+          is_advanced?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -493,6 +496,398 @@ export type Database = {
             foreignKeyName: "ai_credit_wallets_id_fkey"
             columns: ["id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_plans: {
+        Row: {
+          billing_interval: string
+          code: string
+          created_at: string
+          currency: string
+          description_en: string | null
+          description_pt: string | null
+          id: string
+          included_credits: number
+          is_active: boolean
+          is_default: boolean
+          name: string
+          perks_en: string | null
+          perks_pt: string | null
+          price_amount: number
+          session_limit: number
+          session_window_hours: number
+          sort_order: number
+          updated_at: string
+          weekly_advanced_limit: number
+          weekly_limit: number
+        }
+        Insert: {
+          billing_interval?: string
+          code: string
+          created_at?: string
+          currency?: string
+          description_en?: string | null
+          description_pt?: string | null
+          id?: string
+          included_credits?: number
+          is_active?: boolean
+          is_default?: boolean
+          name: string
+          perks_en?: string | null
+          perks_pt?: string | null
+          price_amount?: number
+          session_limit?: number
+          session_window_hours?: number
+          sort_order?: number
+          updated_at?: string
+          weekly_advanced_limit?: number
+          weekly_limit?: number
+        }
+        Update: {
+          billing_interval?: string
+          code?: string
+          created_at?: string
+          currency?: string
+          description_en?: string | null
+          description_pt?: string | null
+          id?: string
+          included_credits?: number
+          is_active?: boolean
+          is_default?: boolean
+          name?: string
+          perks_en?: string | null
+          perks_pt?: string | null
+          price_amount?: number
+          session_limit?: number
+          session_window_hours?: number
+          sort_order?: number
+          updated_at?: string
+          weekly_advanced_limit?: number
+          weekly_limit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_plans_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      ai_subscription_requests: {
+        Row: {
+          created_at: string
+          cycles: number
+          handled_at: string | null
+          handled_by: string | null
+          handled_note: string | null
+          id: string
+          note: string | null
+          plan_id: string
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cycles?: number
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          note?: string | null
+          plan_id: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cycles?: number
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          note?: string | null
+          plan_id?: string
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_subscription_requests_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscription_requests_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscription_requests_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "ai_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscription_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_subscriptions: {
+        Row: {
+          activated_by: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          current_period_end: string
+          current_period_start: string
+          id: string
+          note: string | null
+          payment_claim_id: string | null
+          plan_id: string
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activated_by?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          current_period_end: string
+          current_period_start?: string
+          id?: string
+          note?: string | null
+          payment_claim_id?: string | null
+          plan_id: string
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activated_by?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          current_period_end?: string
+          current_period_start?: string
+          id?: string
+          note?: string | null
+          payment_claim_id?: string | null
+          plan_id?: string
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_subscriptions_activated_by_fkey"
+            columns: ["activated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscriptions_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscriptions_payment_claim_id_fkey"
+            columns: ["payment_claim_id"]
+            isOneToOne: false
+            referencedRelation: "payment_claims"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_usage_events: {
+        Row: {
+          created_at: string
+          credit_transaction_id: string | null
+          feature: string
+          id: string
+          is_advanced: boolean
+          plan_id: string | null
+          refund_reason: string | null
+          refunded_at: string | null
+          session_id: string | null
+          source: string
+          units: number
+          user_id: string
+          week_start: string | null
+        }
+        Insert: {
+          created_at?: string
+          credit_transaction_id?: string | null
+          feature: string
+          id?: string
+          is_advanced?: boolean
+          plan_id?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          session_id?: string | null
+          source: string
+          units: number
+          user_id: string
+          week_start?: string | null
+        }
+        Update: {
+          created_at?: string
+          credit_transaction_id?: string | null
+          feature?: string
+          id?: string
+          is_advanced?: boolean
+          plan_id?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          session_id?: string | null
+          source?: string
+          units?: number
+          user_id?: string
+          week_start?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_events_credit_transaction_id_fkey"
+            columns: ["credit_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_usage_events_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_usage_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "ai_usage_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_usage_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_usage_sessions: {
+        Row: {
+          advanced_units_used: number
+          expires_at: string
+          id: string
+          plan_id: string | null
+          started_at: string
+          units_used: number
+          user_id: string
+        }
+        Insert: {
+          advanced_units_used?: number
+          expires_at: string
+          id?: string
+          plan_id?: string | null
+          started_at?: string
+          units_used?: number
+          user_id: string
+        }
+        Update: {
+          advanced_units_used?: number
+          expires_at?: string
+          id?: string
+          plan_id?: string | null
+          started_at?: string
+          units_used?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_sessions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_usage_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_usage_weeks: {
+        Row: {
+          advanced_units_used: number
+          units_used: number
+          user_id: string
+          week_end: string
+          week_start: string
+        }
+        Insert: {
+          advanced_units_used?: number
+          units_used?: number
+          user_id: string
+          week_end: string
+          week_start: string
+        }
+        Update: {
+          advanced_units_used?: number
+          units_used?: number
+          user_id?: string
+          week_end?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_weeks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -4696,6 +5091,65 @@ export type Database = {
         Args: { p_current_code?: string; p_key: string; p_new_code: string }
         Returns: Json
       }
+      ai_admin_activate_subscription: {
+        Args: {
+          p_cycles?: number
+          p_note?: string
+          p_payment_claim_id?: string
+          p_plan_id: string
+          p_request_id?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      ai_admin_cancel_subscription: {
+        Args: { p_reason?: string; p_user_id: string }
+        Returns: Json
+      }
+      ai_admin_reject_request: {
+        Args: { p_note?: string; p_request_id: string }
+        Returns: Json
+      }
+      ai_admin_set_plan_active: {
+        Args: { p_active: boolean; p_plan_id: string }
+        Returns: Json
+      }
+      ai_admin_upsert_plan: {
+        Args: {
+          p_billing_interval?: string
+          p_code: string
+          p_currency: string
+          p_description_en?: string
+          p_description_pt?: string
+          p_id: string
+          p_included_credits?: number
+          p_is_active?: boolean
+          p_is_default?: boolean
+          p_name: string
+          p_perks_en?: string
+          p_perks_pt?: string
+          p_price_amount: number
+          p_session_limit: number
+          p_session_window_hours?: number
+          p_sort_order?: number
+          p_weekly_advanced_limit: number
+          p_weekly_limit: number
+        }
+        Returns: Json
+      }
+      ai_admin_usage_status: { Args: { p_user_id: string }; Returns: Json }
+      ai_can_manage: { Args: never; Returns: boolean }
+      ai_cancel_my_request: { Args: never; Returns: Json }
+      ai_my_usage_status: { Args: never; Returns: Json }
+      ai_plan_cycle_months: {
+        Args: { p_billing_interval: string }
+        Returns: number
+      }
+      ai_request_subscription: {
+        Args: { p_cycles?: number; p_note?: string; p_plan_id: string }
+        Returns: Json
+      }
+      ai_usage_state: { Args: { p_user_id: string }; Returns: Json }
       apply_credit_chargeback: {
         Args: {
           p_disputed_amount: number
@@ -4725,6 +5179,7 @@ export type Database = {
         }
         Returns: Json
       }
+      consume_ai_usage: { Args: { p_feature: string }; Returns: Json }
       create_booking_reminders: { Args: never; Returns: undefined }
       create_journey_document_reminders: { Args: never; Returns: undefined }
       create_pending_credit_purchase: {
@@ -5108,6 +5563,10 @@ export type Database = {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
       }
+      refund_ai_usage: {
+        Args: { p_reason?: string; p_usage_event_id: string }
+        Returns: Json
+      }
       register_for_event: { Args: { p_event_id: string }; Returns: Json }
       remove_coordinator: { Args: { p_user_id: string }; Returns: Json }
       remove_national_leader: { Args: { p_country_id: string }; Returns: Json }
@@ -5142,6 +5601,7 @@ export type Database = {
         Args: { p_permission: string }
         Returns: boolean
       }
+      worker_is_active: { Args: never; Returns: boolean }
       worker_log_action: {
         Args: {
           p_action: string

@@ -270,21 +270,45 @@ async function allowCheckoutRequest(userId: string, env: Env): Promise<boolean> 
   return true;
 }
 
-// --- AI credits: gate the paid AI calls on a per-user Postgres-backed wallet. Both RPCs are
-// self-scoped via auth.uid() in Postgres — we just forward the caller's own bearer token,
-// the same technique getUserId() already uses against Supabase Auth. ---
+// --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
+// pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
+// 20260814130000_*). consume_ai_usage() is self-scoped via auth.uid() in Postgres — we just
+// forward the caller's own bearer token, the same technique getUserId() already uses against
+// Supabase Auth. ---
 type AIFeature = "glm_chat" | "gemini_generate" | "gemini_vision";
 
-interface CreditOk {
+type AiLimitType = "session" | "week" | "advanced" | "credits";
+
+interface UsageOk {
   ok: true;
-  transactionId: string;
-  newBalance: number;
+  source: "plan" | "credits";
+  usageEventId: string;
+  creditTransactionId: string | null;
+  balance: number;
+  status: unknown; // ai_usage_state() snapshot — forwarded to the client for the usage banner
 }
-interface CreditErr {
+interface UsageLimitErr {
+  ok: false;
+  status: 429;
+  error: string;
+  limit: {
+    type: AiLimitType;
+    resetsAt: string | null;
+    planCode: string | null;
+    planName: string | null;
+    sessionLimit: number;
+    weeklyLimit: number;
+    weeklyAdvancedLimit: number;
+    cost: number;
+    balance: number;
+  };
+}
+interface UsageAuthErr {
   ok: false;
   status: number;
   error: string;
 }
+type UsageResult = UsageOk | UsageLimitErr | UsageAuthErr;
 
 async function callUserRpc(
   fn: string,
@@ -322,40 +346,103 @@ async function hasPendingCompliance(token: string, env: Env): Promise<boolean> {
 const COMPLIANCE_LOCK_MESSAGE =
   "Conta bloqueada: conclui a verificação exigida pela administração (foto ou localização) para continuar.";
 
-async function deductCredits(token: string, feature: AIFeature, env: Env): Promise<CreditOk | CreditErr> {
-  const { ok, data } = await callUserRpc("deduct_ai_credits", { p_feature: feature }, token, env);
+const LIMIT_MESSAGES: Record<AiLimitType, string> = {
+  session: "Atingiste o limite de uso de IA da tua sessão atual (repõe daqui a algumas horas).",
+  week: "Atingiste o limite semanal de uso de IA do teu plano.",
+  advanced:
+    "Atingiste o limite semanal de funcionalidades avançadas de IA (análise de documentos/fotos) do teu plano.",
+  credits: "Atingiste o limite do teu plano e não tens créditos de IA suficientes para continuar.",
+};
+
+// Debits usage BEFORE the AI call, in this order: (1) the active plan's session/week/advanced
+// allowance — free at point of use; (2) purchased ai_credit_wallets balance, the "extra usage"
+// path; (3) refusal, carrying WHICH allowance was hit and WHEN it resets so the client can render
+// the same kind of "limit reached · resets at 14:32" notice Claude Code shows.
+async function consumeUsage(token: string, feature: AIFeature, env: Env): Promise<UsageResult> {
+  const { ok, data } = await callUserRpc("consume_ai_usage", { p_feature: feature }, token, env);
   if (ok && data?.success) {
-    return { ok: true, transactionId: data.transaction_id, newBalance: data.new_balance };
+    return {
+      ok: true,
+      source: data.source,
+      usageEventId: data.usage_event_id,
+      creditTransactionId: data.credit_transaction_id ?? null,
+      balance: data.balance,
+      status: data.status,
+    };
   }
-  if (data?.code === "D0004") {
-    return { ok: false, status: 402, error: "Créditos de IA insuficientes. Compra mais créditos para continuar." };
+  if (data?.code === "D0005") {
+    let detail: Record<string, unknown> = {};
+    try {
+      detail = JSON.parse(data.details ?? "{}");
+    } catch {
+      // Malformed DETAIL is unexpected but not fatal — fall through with an empty detail object
+      // rather than losing the whole response to a parse error.
+    }
+    const limitType = ((detail.limit_type as string) || "credits") as AiLimitType;
+    return {
+      ok: false,
+      status: 429,
+      error: `${LIMIT_MESSAGES[limitType] ?? LIMIT_MESSAGES.credits} Compra créditos extra ou faz upgrade do teu plano em "Créditos de IA" para continuares.`,
+      limit: {
+        type: limitType,
+        resetsAt: (detail.resets_at as string) ?? null,
+        planCode: (detail.plan_code as string) ?? null,
+        planName: (detail.plan_name as string) ?? null,
+        sessionLimit: Number(detail.session_limit ?? 0),
+        weeklyLimit: Number(detail.weekly_limit ?? 0),
+        weeklyAdvancedLimit: Number(detail.weekly_advanced_limit ?? 0),
+        cost: Number(detail.cost ?? 0),
+        balance: Number(detail.balance ?? 0),
+      },
+    };
   }
   if (data?.code === "42501") {
     return { ok: false, status: 401, error: "Sessão inválida ou expirada." };
   }
-  console.error("deduct_ai_credits failed:", data);
-  return { ok: false, status: 500, error: "Não foi possível processar os créditos de IA." };
+  console.error("consume_ai_usage failed:", data);
+  return { ok: false, status: 500, error: "Não foi possível processar o uso de IA." };
 }
 
-// Reverses a SPECIFIC prior deduction by transaction id (never a fresh lookup by feature name —
-// see the migration's comment on refund_ai_credits for why that would be a refund oracle).
-// Best-effort: a refund failure must never mask the original AI-call error from the user.
-async function refundCredits(token: string, transactionId: string, reason: string, env: Env): Promise<void> {
+// Reverses a SPECIFIC prior usage event by id (never a fresh lookup by feature name — same
+// refund-oracle concern the underlying refund_ai_credits already guards against). Best-effort: a
+// refund failure must never mask the original AI-call error from the user.
+async function refundUsage(token: string, usageEventId: string, reason: string, env: Env): Promise<void> {
   try {
     const { ok, data } = await callUserRpc(
-      "refund_ai_credits",
-      { p_transaction_id: transactionId, p_reason: reason },
+      "refund_ai_usage",
+      { p_usage_event_id: usageEventId, p_reason: reason },
       token,
       env
     );
-    if (!ok) console.error("refund_ai_credits failed:", data);
+    if (!ok) console.error("refund_ai_usage failed:", data);
   } catch (error) {
-    console.error("refund_ai_credits threw:", error);
+    console.error("refund_ai_usage threw:", error);
   }
 }
 
-function creditErrorResponse(err: CreditErr): Response {
+function usageErrorResponse(err: UsageLimitErr | UsageAuthErr): Response {
+  // "limit" in err (rather than err.status === 429) narrows the union properly — UsageAuthErr's
+  // status is a plain `number`, so a literal-429 comparison alone wouldn't exclude it.
+  if ("limit" in err) {
+    const headers: Record<string, string> = {};
+    if (err.limit.resetsAt) {
+      const retryAfter = Math.max(1, Math.ceil((new Date(err.limit.resetsAt).getTime() - Date.now()) / 1000));
+      headers["Retry-After"] = String(retryAfter);
+    }
+    return json({ error: err.error, limit: err.limit }, 429, headers);
+  }
   return json({ error: err.error }, err.status);
+}
+
+// Small, header-safe encoding of the post-call usage snapshot so streaming SSE responses (which
+// can't carry a JSON body) can still hand the client fresh session/week/credit numbers for the
+// usage banner, without touching the OpenAI-compatible stream format itself.
+function encodeUsageStatusHeader(status: unknown): string {
+  try {
+    return btoa(encodeURIComponent(JSON.stringify(status)));
+  } catch {
+    return "";
+  }
 }
 
 // --- GLM-4.7-Flash (Cloudflare Workers AI, OpenAI-compatible chat endpoint) ---
@@ -454,9 +541,10 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   const messages = sanitizeChatMessages(body.messages);
   if (messages.length === 0) return json({ error: "No messages provided." }, 400);
 
-  // Debit BEFORE calling the model — an empty wallet must never reach Workers AI.
-  const deduction = await deductCredits(token, "glm_chat", env);
-  if (!deduction.ok) return creditErrorResponse(deduction);
+  // Consume usage BEFORE calling the model — plan allowance first, then credits, then refuse —
+  // so an exhausted user never reaches Workers AI.
+  const usage = await consumeUsage(token, "glm_chat", env);
+  if (!usage.ok) return usageErrorResponse(usage);
 
   const system =
     typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 8000) : DEFAULT_CHAT_SYSTEM_PROMPT;
@@ -473,7 +561,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => "");
       console.error("Workers AI error:", upstream.status, errText);
-      await refundCredits(token, deduction.transactionId, "Workers AI upstream error", env);
+      await refundUsage(token, usage.usageEventId, "Workers AI upstream error", env);
       return json(
         { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
         502
@@ -482,18 +570,21 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 
     // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
     // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
-    // guarantee we can keep for a piped SSE response.
+    // guarantee we can keep for a piped SSE response. The usage snapshot rides along as a header
+    // (never inside the SSE body, so the OpenAI-compatible stream shape stays untouched) — the
+    // client reads it to update the session/week/credit banner without a second round trip.
     return new Response(upstream.body, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
+        "X-AI-Usage-Status": encodeUsageStatusHeader(usage.status),
         ...SECURITY_HEADERS,
       },
     });
   } catch (error: any) {
     console.error("Chat handler error:", error);
-    await refundCredits(token, deduction.transactionId, "Chat handler exception", env);
+    await refundUsage(token, usage.usageEventId, "Chat handler exception", env);
     return json(
       { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
       500
@@ -594,9 +685,10 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   const body = buildRestBody(contents, config);
   const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
 
-  // Debit BEFORE calling Gemini — an empty wallet must never reach the model.
-  const deduction = await deductCredits(token, feature, env);
-  if (!deduction.ok) return creditErrorResponse(deduction);
+  // Consume usage BEFORE calling Gemini — plan allowance first, then credits, then refuse — so
+  // an exhausted user never reaches the model.
+  const usage = await consumeUsage(token, feature, env);
+  if (!usage.ok) return usageErrorResponse(usage);
 
   // Model cascade to survive 429/503/quota errors.
   const cascade = Array.from(
@@ -614,7 +706,9 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     const chosen = cascade[attempt];
     try {
       const text = await callGemini(chosen, body, env);
-      return json({ text });
+      // usage rides along in the JSON body here (unlike the streaming /api/chat route, which
+      // has to use a header) — the client updates its session/week/credit banner from this.
+      return json({ text, usage: usage.status });
     } catch (error: any) {
       lastError = error;
       const s = error?.status;
@@ -624,7 +718,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     }
   }
   // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
-  await refundCredits(token, deduction.transactionId, "Gemini generation failed", env);
+  await refundUsage(token, usage.usageEventId, "Gemini generation failed", env);
   // lastError.message carries the raw upstream response text (`Gemini ${status}: ${body}`) —
   // useful for our own logs, not something to hand an end user. Log the real one, return generic.
   console.error("Gemini cascade exhausted:", lastError?.message || lastError);

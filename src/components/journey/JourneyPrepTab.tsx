@@ -21,10 +21,13 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
-import { streamChat, generateAI } from '../../lib/aiClient';
+import { streamChat, generateAI, AiLimitError } from '../../lib/aiClient';
+import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
 import { PanfiloAvatar } from '../PanfiloAvatar';
+import { AiUsageBanner } from '../ai/AiUsageBanner';
+import { AiUsagePill } from '../ai/AiUsagePill';
 
 // Mirrors resizeImage in MyJourneyPage.tsx (not exported from there, so kept
 // local) — keeps the document image within a size Gemini's vision endpoint
@@ -198,6 +201,20 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const chatAbortRef = useRef<AbortController | null>(null);
+  // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
+  // after every AI call) and, if the last call was refused, the structured reason why.
+  const [aiUsage, setAiUsage] = useState<AiUsageStatus | null>(null);
+  const [aiLimitError, setAiLimitError] = useState<AiLimitError | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getMyUsageStatus()
+      .then((status) => { if (!cancelled) setAiUsage(status); })
+      .catch(() => {
+        // Silent — the banner just stays hidden until the first successful AI call reports it.
+      });
+    return () => { cancelled = true; };
+  }, []);
   // Guards the DB-persist effect below from firing with locally-seeded (localStorage)
   // state before the DB hydration read below has completed.
   const chatLoadedRef = useRef(false);
@@ -454,6 +471,7 @@ REGRAS CRUCIAIS:
 
     const userText = inputMessage;
     setInputMessage('');
+    setAiLimitError(null);
 
     // Append user message to local chat state
     const updatedMessages = [
@@ -488,14 +506,24 @@ REGRAS CRUCIAIS:
             });
           }
         },
-        { system: systemInstruction, temperature: 0.7, maxTokens: 4096, signal: controller.signal }
+        {
+          system: systemInstruction,
+          temperature: 0.7,
+          maxTokens: 4096,
+          signal: controller.signal,
+          onUsage: setAiUsage,
+        }
       );
 
       if (!started) throw new Error('Sem resposta válida do assistente.');
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
         console.error('Error in chat message transmission:', err);
-        addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+        if (err instanceof AiLimitError) {
+          setAiLimitError(err);
+        } else {
+          addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+        }
       }
     } finally {
       setIsSendingMessage(false);
@@ -511,6 +539,7 @@ REGRAS CRUCIAIS:
   const handleDocumentSelected = async (doc: PickableDocument) => {
     setDocPickerOpenFor(null);
     setIsSendingDocument(true);
+    setAiLimitError(null);
 
     const attachmentNote = { role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
     const updatedMessages = [...messages, attachmentNote];
@@ -567,9 +596,14 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
       if (!result.text) throw new Error('Sem resposta válida do assistente.');
       setMessages(prev => [...prev, { role: 'assistant', content: result.text! }]);
+      if (result.usage) setAiUsage(result.usage);
     } catch (err: any) {
       console.error('Error sending document to interview chat:', err);
-      addToast(err?.message || 'Falha ao enviar o documento para análise.', 'error');
+      if (err instanceof AiLimitError) {
+        setAiLimitError(err);
+      } else {
+        addToast(err?.message || 'Falha ao enviar o documento para análise.', 'error');
+      }
     } finally {
       setIsSendingDocument(false);
     }
@@ -789,6 +823,8 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
                 {/* Botões de Ação (Expandir e Reiniciar) na horizontal */}
                 <div className="flex flex-row items-center gap-2 justify-end sm:justify-start shrink-0 mt-2 sm:mt-0">
+                  <AiUsagePill usage={aiUsage} />
+
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
@@ -939,6 +975,8 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
               <div ref={messagesEndRef} />
             </div>
+
+            <AiUsageBanner usage={aiUsage} limitError={aiLimitError} onDismissLimitError={() => setAiLimitError(null)} />
 
             {/* Input e envio de mensagens */}
             <div

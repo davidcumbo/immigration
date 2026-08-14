@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, Check, AlertTriangle, ShoppingCart, Clock, Zap } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Loader2, Check, AlertTriangle, ShoppingCart, Clock, Zap, MessageSquare, X } from 'lucide-react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -20,6 +20,16 @@ import {
   type CreditPackage,
   type CreditCost,
 } from '../lib/creditsClient';
+import {
+  getMyUsageStatus,
+  getPlans,
+  requestSubscription,
+  cancelMyRequest,
+  formatPlanPrice,
+  formatResetClock,
+  type AiUsageStatus,
+  type AiPlan,
+} from '../lib/aiUsageClient';
 
 const LOW_BALANCE_THRESHOLD = 10;
 
@@ -37,9 +47,60 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   refunded: 'statusRefunded',
 };
 
+const BILLING_INTERVAL_LABEL_KEYS: Record<string, string> = {
+  monthly: 'aiBillingIntervalMonthly',
+  quarterly: 'aiBillingIntervalQuarterly',
+  semiannual: 'aiBillingIntervalSemiannual',
+  annual: 'aiBillingIntervalAnnual',
+};
+
+/** A single session/week/advanced allowance bar — used three times in the usage overview. */
+const UsageMeter: React.FC<{
+  label: string;
+  used: number;
+  limit: number;
+  resetsAt: string | null;
+  resetLabel: string;
+  language: string;
+  unlimitedNoteWhenNoLimit?: string;
+}> = ({ label, used, limit, resetsAt, resetLabel, language, unlimitedNoteWhenNoLimit }) => {
+  const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const hot = limit > 0 && percent >= 80;
+  return (
+    <div className="bg-surface border border-border rounded-sm p-6">
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-sm font-semibold text-foreground">{label}</span>
+        {limit > 0 ? (
+          <span className={cn('text-xs font-bold', hot ? 'text-accent' : 'text-muted-foreground')}>
+            {used}/{limit}
+          </span>
+        ) : (
+          <span className="text-xs font-bold text-muted-foreground">{unlimitedNoteWhenNoLimit}</span>
+        )}
+      </div>
+      {limit > 0 && (
+        <>
+          <div className="h-1.5 bg-surface-2 rounded-sm overflow-hidden mb-2">
+            <div
+              className={cn('h-full rounded-sm transition-all', hot ? 'bg-accent' : 'bg-accent/60')}
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+          {resetsAt && (
+            <p className="text-xs text-muted-foreground font-semibold">
+              {resetLabel} {formatResetClock(resetsAt, language)}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
 export function CreditsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [wallet, setWallet] = useState<CreditWallet | null>(null);
@@ -47,24 +108,32 @@ export function CreditsPage() {
   const [purchases, setPurchases] = useState<CreditPurchase[]>([]);
   const [packages, setPackages] = useState<CreditPackage[]>([]);
   const [costs, setCosts] = useState<CreditCost[]>([]);
+  const [usage, setUsage] = useState<AiUsageStatus | null>(null);
+  const [plans, setPlans] = useState<AiPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [buyingId, setBuyingId] = useState<string | null>(null);
+  const [subscribingId, setSubscribingId] = useState<string | null>(null);
+  const [cancellingRequest, setCancellingRequest] = useState(false);
   // Set while we poll for the webhook to land after returning from Stripe.
   const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [w, tx, p, pkgs, c] = await Promise.all([
+    const [w, tx, p, pkgs, c, u, pl] = await Promise.all([
       getWallet(),
       getTransactions(),
       getPurchases(),
       getPackages(),
       getCosts(),
+      getMyUsageStatus(),
+      getPlans(),
     ]);
     setWallet(w);
     setTransactions(tx);
     setPurchases(p);
     setPackages(pkgs);
     setCosts(c);
+    setUsage(u);
+    setPlans(pl);
     return w;
   }, []);
 
@@ -140,8 +209,39 @@ export function CreditsPage() {
     }
   };
 
+  // Choosing a plan never charges anything by itself — it records the request and hands the
+  // user to the support conversation, where staff confirm the bank transfer and only then
+  // activate it (same manual flow as every other paid product on this platform).
+  const handleSubscribe = async (plan: AiPlan) => {
+    try {
+      setSubscribingId(plan.id);
+      await requestSubscription(plan.id, 1);
+      addToast(t('aiSubscribeRequestedToast'), 'success');
+      navigate('/messages?type=admin');
+    } catch (err: any) {
+      addToast(err.message || 'Não foi possível registar o pedido.', 'error');
+    } finally {
+      setSubscribingId(null);
+    }
+  };
+
+  const handleCancelRequest = async () => {
+    try {
+      setCancellingRequest(true);
+      await cancelMyRequest();
+      addToast(t('aiCancelRequestToast'), 'info');
+      await loadAll();
+    } catch (err: any) {
+      addToast(err.message || 'Não foi possível cancelar o pedido.', 'error');
+    } finally {
+      setCancellingRequest(false);
+    }
+  };
+
   const balance = wallet?.balance ?? 0;
   const isLow = !loading && balance < LOW_BALANCE_THRESHOLD;
+  const currentPlanId = usage?.subscription?.status === 'active' ? usage.plan?.id : usage?.plan?.is_default ? usage.plan.id : null;
+  const pendingRequest = usage?.pending_request ?? null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -177,6 +277,58 @@ export function CreditsPage() {
           </div>
         )}
 
+        {/* Usage overview: session / week / advanced allowances, Claude-Code style */}
+        <div className="mb-20">
+          <div className="flex items-center justify-between mb-6 px-1">
+            <h2 className="text-sm font-semibold text-foreground">{t('aiUsageSectionTitle')}</h2>
+            {usage?.plan && (
+              <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+                <span className="text-xs font-bold text-muted-foreground">{t('aiCurrentPlanLabel')}</span>
+                <span className="text-sm font-semibold text-foreground">{usage.plan.name}</span>
+              </span>
+            )}
+          </div>
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-surface border border-border rounded-sm p-6 space-y-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-1.5 w-full" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              ))}
+            </div>
+          ) : usage ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <UsageMeter
+                label={t('aiSessionUsageLabel')}
+                used={usage.session.used}
+                limit={usage.session.limit}
+                resetsAt={usage.session.resets_at}
+                resetLabel={t('aiUsageResetsAtPrefix')}
+                language={language}
+              />
+              <UsageMeter
+                label={t('aiWeekUsageLabel')}
+                used={usage.week.used}
+                limit={usage.week.limit}
+                resetsAt={usage.week.resets_at}
+                resetLabel={t('aiUsageResetsAtPrefix')}
+                language={language}
+              />
+              <UsageMeter
+                label={t('aiAdvancedUsageLabel')}
+                used={usage.advanced.used}
+                limit={usage.advanced.limit}
+                resetsAt={usage.advanced.resets_at}
+                resetLabel={t('aiUsageResetsAtPrefix')}
+                language={language}
+                unlimitedNoteWhenNoLimit={t('aiAdvancedNotIncluded')}
+              />
+            </div>
+          ) : null}
+        </div>
+
         {/* Balance Stats Grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-20">
           {loading ? (
@@ -203,6 +355,123 @@ export function CreditsPage() {
                 <div className="text-muted-foreground text-sm font-semibold">{t('totalUsed')}</div>
               </div>
             </>
+          )}
+        </div>
+
+        {/* Plans — monthly allowance, paid manually via the support chat */}
+        <div className="mb-20">
+          <div className="flex items-center justify-between mb-6 px-1">
+            <h2 className="text-sm font-semibold text-foreground">{t('aiPlansSectionTitle')}</h2>
+            <span className="text-muted-foreground text-sm font-semibold opacity-90">{t('aiPlansSectionSubtitle')}</span>
+          </div>
+
+          {pendingRequest && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between p-4 bg-surface-2 border border-border rounded-sm mb-6">
+              <div className="flex items-center gap-3">
+                <MessageSquare className="text-accent shrink-0" size={18} />
+                <p className="text-sm font-semibold text-foreground">
+                  {t('aiPendingRequestPrefix')} <span className="text-accent">{pendingRequest.plan_name}</span> — {t('aiPendingRequestSuffix')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => navigate('/messages?type=admin')}
+                  className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                >
+                  <MessageSquare size={13} />
+                  {t('aiGoToChat')}
+                </button>
+                <button
+                  onClick={handleCancelRequest}
+                  disabled={cancellingRequest}
+                  className="px-3 py-2 bg-background border border-border rounded-sm text-xs font-semibold text-muted-foreground hover:text-foreground transition-all disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {cancellingRequest ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
+                  {t('aiPlanCancelRequest')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
+                  <Skeleton className="h-5 w-24" />
+                  <Skeleton className="h-8 w-20" />
+                  <Skeleton className="h-10 w-full rounded-sm" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {plans.map((plan) => {
+                const isCurrent = currentPlanId === plan.id;
+                const isFree = plan.is_default || plan.price_amount <= 0;
+                const perks = (language === 'en' ? plan.perks_en : plan.perks_pt)?.split('\n').filter(Boolean) ?? [];
+                return (
+                  <div
+                    key={plan.id}
+                    className={cn(
+                      'group bg-surface border rounded-sm overflow-hidden transition-all p-8 flex flex-col',
+                      isCurrent ? 'border-accent/40' : 'border-border hover:border-accent/30'
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm w-fit mb-4">
+                      <Zap size={10} className="fill-accent text-accent" />
+                      <span className="text-sm font-semibold text-foreground">{plan.session_limit}</span>
+                      <span className="text-xs font-bold text-muted-foreground ml-1">{t('aiPlanPerSessionSuffix')}</span>
+                    </div>
+
+                    <h3 className="text-base font-semibold text-foreground mb-1">{plan.name}</h3>
+                    <p className="text-muted-foreground text-sm font-semibold mb-4">
+                      {isFree ? t('aiPlanFreePrice') : `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`}
+                    </p>
+
+                    {(plan.description_pt || plan.description_en) && (
+                      <p className="text-xs text-muted-foreground font-semibold mb-4 leading-relaxed">
+                        {(language === 'en' ? plan.description_en : plan.description_pt) || plan.description_pt}
+                      </p>
+                    )}
+
+                    <div className="space-y-1.5 mb-4 text-xs font-semibold text-muted-foreground">
+                      <p>{t('aiPlanWeeklyLimitPrefix')} {plan.weekly_limit}</p>
+                      <p>
+                        {t('aiPlanAdvancedLimitPrefix')}{' '}
+                        {plan.weekly_advanced_limit > 0 ? plan.weekly_advanced_limit : t('aiAdvancedNotIncluded')}
+                      </p>
+                    </div>
+
+                    {perks.length > 0 && (
+                      <div className="mb-6 space-y-1.5">
+                        <p className="text-xs font-bold text-foreground">{t('aiPlanPerksTitle')}</p>
+                        {perks.map((perk, i) => (
+                          <p key={i} className="text-xs text-muted-foreground font-semibold flex items-start gap-1.5">
+                            <Check size={12} className="text-accent shrink-0 mt-0.5" />
+                            {perk}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      onClick={() => handleSubscribe(plan)}
+                      disabled={isFree || isCurrent || subscribingId !== null}
+                      className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                    >
+                      {subscribingId === plan.id ? (
+                        <Loader2 className="animate-spin" size={14} />
+                      ) : isCurrent ? (
+                        <Check size={14} />
+                      ) : (
+                        <MessageSquare size={14} />
+                      )}
+                      {isCurrent ? t('aiPlanCurrentBadge') : isFree ? t('aiPlanFreeBadge') : t('aiPlanSubscribeButton')}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
