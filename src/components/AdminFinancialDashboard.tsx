@@ -254,7 +254,7 @@ const UserPicker: React.FC<{
 };
 
 /**
- * IMMIH financial dashboard — pricing, revenue, bank accounts, payment claims,
+ * HIMMIH financial dashboard — pricing, revenue, bank accounts, payment claims,
  * employee performance and the sensitive-action security settings, all in one
  * admin tab. Every write action here calls a SECURITY DEFINER RPC that
  * re-checks authorization server-side; this component only renders whatever

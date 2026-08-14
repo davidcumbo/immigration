@@ -59,11 +59,11 @@ function styleUrl(): string | StyleSpecification {
 // they're part of MapTiler's public API contract, not this project's data.
 const VECTOR_SOURCE_ID = 'maptiler_planet';
 const BUILDING_SOURCE_LAYER = 'building';
-const TERRAIN_SOURCE_ID = 'immih-terrain';
+const TERRAIN_SOURCE_ID = 'himmih-terrain';
 const TERRAIN_EXAGGERATION = 1.4;
 
-const USER_DOT_SOURCE = 'immih-user-location';
-const USER_ACCURACY_SOURCE = 'immih-user-accuracy';
+const USER_DOT_SOURCE = 'himmih-user-location';
+const USER_ACCURACY_SOURCE = 'himmih-user-accuracy';
 
 export interface MapEngineCamera {
   center?: [number, number];
@@ -236,9 +236,9 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     const start = performance.now();
     const tick = (now: number) => {
       const t = ((now - start) % 2200) / 2200;
-      if (map.getLayer('immih-user-pulse')) {
-        map.setPaintProperty('immih-user-pulse', 'circle-radius', 8 + t * 22);
-        map.setPaintProperty('immih-user-pulse', 'circle-opacity', 0.55 * (1 - t));
+      if (map.getLayer('himmih-user-pulse')) {
+        map.setPaintProperty('himmih-user-pulse', 'circle-radius', 8 + t * 22);
+        map.setPaintProperty('himmih-user-pulse', 'circle-opacity', 0.55 * (1 - t));
       }
       pulseFrameRef.current = requestAnimationFrame(tick);
     };
@@ -246,9 +246,9 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     return () => cancelAnimationFrame(pulseFrameRef.current);
   }, [userLocation != null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // `immih-map` scopes the restyling of MapLibre's own controls in spatial.css
+  // `himmih-map` scopes the restyling of MapLibre's own controls in spatial.css
   // so it can't reach any other MapLibre instance mounted elsewhere.
-  return <div ref={containerRef} className={`immih-map ${className ?? ''}`} />;
+  return <div ref={containerRef} className={`himmih-map ${className ?? ''}`} />;
 });
 
 function setupTerrainAndBuildings(map: MapLibreMap): void {
@@ -271,9 +271,9 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
   // stacking a synthetic one on top only greys the imagery out.)
   const beforeId = map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
 
-  if (map.getSource(VECTOR_SOURCE_ID) && !map.getLayer('immih-3d-buildings')) {
+  if (map.getSource(VECTOR_SOURCE_ID) && !map.getLayer('himmih-3d-buildings')) {
     map.addLayer({
-      id: 'immih-3d-buildings',
+      id: 'himmih-3d-buildings',
       type: 'fill-extrusion',
       source: VECTOR_SOURCE_ID,
       'source-layer': BUILDING_SOURCE_LAYER,
@@ -322,7 +322,7 @@ function ensureUserLocationLayers(map: MapLibreMap): void {
   if (!map.getSource(USER_ACCURACY_SOURCE)) {
     map.addSource(USER_ACCURACY_SOURCE, { type: 'geojson', data: emptyFC() });
     map.addLayer({
-      id: 'immih-user-accuracy',
+      id: 'himmih-user-accuracy',
       type: 'fill',
       source: USER_ACCURACY_SOURCE,
       paint: { 'fill-color': '#1d9bf0', 'fill-opacity': 0.12 },
@@ -331,13 +331,13 @@ function ensureUserLocationLayers(map: MapLibreMap): void {
   if (!map.getSource(USER_DOT_SOURCE)) {
     map.addSource(USER_DOT_SOURCE, { type: 'geojson', data: emptyFC() });
     map.addLayer({
-      id: 'immih-user-pulse',
+      id: 'himmih-user-pulse',
       type: 'circle',
       source: USER_DOT_SOURCE,
       paint: { 'circle-color': '#1d9bf0', 'circle-radius': 8, 'circle-opacity': 0.5 },
     });
     map.addLayer({
-      id: 'immih-user-dot',
+      id: 'himmih-user-dot',
       type: 'circle',
       source: USER_DOT_SOURCE,
       paint: {

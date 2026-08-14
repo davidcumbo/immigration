@@ -32,10 +32,10 @@ export function AccessibilityPage() {
         <div className="space-y-3">
           <p>
             {isPt 
-              ? 'No IMMIH, acreditamos que a mobilidade internacional e o acesso a informação e oportunidades devem ser universais e sem barreiras. Estamos empenhados em garantir que a nossa plataforma digital seja acessível a todas as pessoas, independentemente das suas capacidades físicas, visuais, auditivas ou cognitivas.'
+              ? 'No HIMMIH, acreditamos que a mobilidade internacional e o acesso a informação e oportunidades devem ser universais e sem barreiras. Estamos empenhados em garantir que a nossa plataforma digital seja acessível a todas as pessoas, independentemente das suas capacidades físicas, visuais, auditivas ou cognitivas.'
               : isFr
-                ? 'Chez IMMIH, nous croyons que la mobilité internationale doit être accessible à tous. Nous nous engageons à offrir une plateforme numérique conforme aux normes d\'accessibilité universelles.'
-                : 'At IMMIH, we believe international mobility and access to opportunities must be open to everyone without friction. We are dedicated to ensuring our digital platform is fully accessible to users of all physical, visual, auditory, or cognitive abilities.'}
+                ? 'Chez HIMMIH, nous croyons que la mobilité internationale doit être accessible à tous. Nous nous engageons à offrir une plateforme numérique conforme aux normes d\'accessibilité universelles.'
+                : 'At HIMMIH, we believe international mobility and access to opportunities must be open to everyone without friction. We are dedicated to ensuring our digital platform is fully accessible to users of all physical, visual, auditory, or cognitive abilities.'}
           </p>
           <p>
             {isPt
@@ -97,10 +97,10 @@ export function AccessibilityPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'Todos os elementos interativos do IMMIH (botões, campos de texto, menus e links) são totalmente operáveis por meio de teclado:'
+              ? 'Todos os elementos interativos do HIMMIH (botões, campos de texto, menus e links) são totalmente operáveis por meio de teclado:'
               : isFr
                 ? 'Tous les éléments interactifs sont entièrement utilisables au clavier :'
-                : 'All interactive controls across IMMIH can be accessed using standard keyboard inputs:'}
+                : 'All interactive controls across HIMMIH can be accessed using standard keyboard inputs:'}
           </p>
           <div className="bg-surface-2 p-4 rounded-sm border border-border space-y-2">
             <div className="flex items-center gap-2 text-foreground text-xs font-semibold">
@@ -144,10 +144,10 @@ export function AccessibilityPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'Se encontrar alguma barreira de acessibilidade ao navegar no IMMIH ou pretender sugerir melhorias, a nossa equipa está à sua disposição:'
+              ? 'Se encontrar alguma barreira de acessibilidade ao navegar no HIMMIH ou pretender sugerir melhorias, a nossa equipa está à sua disposição:'
               : isFr
                 ? 'Si vous rencontrez une difficulté d\'accès sur notre plateforme, contactez notre équipe :'
-                : 'If you encounter any accessibility barriers on IMMIH or wish to request assistance, please reach out directly:'}
+                : 'If you encounter any accessibility barriers on HIMMIH or wish to request assistance, please reach out directly:'}
           </p>
           <div className="flex items-center gap-3 bg-surface-2 p-3.5 rounded-sm border border-border">
             <Mail className="text-accent" size={18} />
@@ -179,9 +179,9 @@ export function AccessibilityPage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIH" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="HIMMIH" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIH</span>
+            <span className="text-base font-semibold text-foreground">HIMMIH</span>
           </Link>
         </div>
 
@@ -197,10 +197,10 @@ export function AccessibilityPage() {
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
-                ? 'Compromisso com o acesso sem barreiras para todos os utilizadores no IMMIH. Atualizado em 23 de Julho de 2026.'
+                ? 'Compromisso com o acesso sem barreiras para todos os utilizadores no HIMMIH. Atualizado em 23 de Julho de 2026.'
                 : isFr 
                   ? 'Engagement pour un accès universel sans barrières. Mis à jour le 23 juillet 2026.'
-                  : 'Commitment to barrier-free digital access for all members at IMMIH. Last updated July 23, 2026.'}
+                  : 'Commitment to barrier-free digital access for all members at HIMMIH. Last updated July 23, 2026.'}
             </p>
 
             <div className="pt-2">
@@ -276,7 +276,7 @@ export function AccessibilityPage() {
         {/* Footer Navigation & Legal Links */}
         <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <div>
-            © {new Date().getFullYear()} IMMIH, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
+            © {new Date().getFullYear()} HIMMIH, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-foreground">

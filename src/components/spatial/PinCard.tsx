@@ -51,13 +51,13 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
 
   return (
     <div className="flex flex-col items-start w-52">
-      <span className="immih-chip mb-1 px-2 py-0.5 rounded-sm text-white text-xs font-bold">
+      <span className="himmih-chip mb-1 px-2 py-0.5 rounded-sm text-white text-xs font-bold">
         {Math.round(pin.distance_meters)}m
       </span>
       <button
         onClick={onOpen}
         className={cn(
-          'immih-bubble w-full text-left rounded-sm p-3 transition-transform active:scale-95',
+          'himmih-bubble w-full text-left rounded-sm p-3 transition-transform active:scale-95',
           category.bg, category.fg
         )}
       >

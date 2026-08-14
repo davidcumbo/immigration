@@ -2,7 +2,7 @@ import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
 import type { NearbyTurismoStory } from '../../lib/turismoStoriesClient';
 
 // Turismo stories as avatar pins, attached to a MapEngine the same way
-// pinGlLayer attaches the IMMIH Pins — same handle shape (setX/destroy), so a
+// pinGlLayer attaches the HIMMIH Pins — same handle shape (setX/destroy), so a
 // map view wires either or both with identical code.
 //
 // Unlike pinGlLayer this uses DOM markers rather than a GL layer, and the
@@ -14,7 +14,7 @@ import type { NearbyTurismoStory } from '../../lib/turismoStoriesClient';
 // 200 by the RPC, where pins are dense enough that GPU clustering earns its
 // keep.
 
-const MARKER_CLASS = 'immih-story-marker';
+const MARKER_CLASS = 'himmih-story-marker';
 
 export interface StoryMarkerLayerHandle {
   setStories: (stories: NearbyTurismoStory[]) => void;

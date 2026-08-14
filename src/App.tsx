@@ -258,7 +258,7 @@ const PAGE_META_DESCRIPTIONS: [string, string][] = [
   ['/turismo', 'metaDescTurismo'],
 ];
 
-const DEFAULT_META_DESCRIPTION = 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o IMMIH acompanha todo o processo.';
+const DEFAULT_META_DESCRIPTION = 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH acompanha todo o processo.';
 
 // Keeps the browser tab title (and, for the pages that matter for search, the meta
 // description) in sync with the current route — was hard-coded to "Immigration"
@@ -271,7 +271,7 @@ function usePageTitle() {
   useEffect(() => {
     const titleKey = getPageTitleKey(location.pathname);
 
-    document.title = titleKey ? `${t(titleKey)} · IMMIH` : 'IMMIH';
+    document.title = titleKey ? `${t(titleKey)} · HIMMIH` : 'HIMMIH';
 
     const descMatch = PAGE_META_DESCRIPTIONS
       .filter(([prefix]) => location.pathname.startsWith(prefix))

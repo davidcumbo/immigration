@@ -22,7 +22,7 @@ const PROJECTION_OPTS = { fovDegrees: 60, maxRenderDistance: 50 };
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
 
 /**
- * The IMMIH Pins strip docked into the feed: a bounded slice of either the 3D
+ * The HIMMIH Pins strip docked into the feed: a bounded slice of either the 3D
  * map (default) or the live AR camera, swapped by the header toggle.
  *
  * The map leads because it is the mode that can actually show something to
@@ -126,7 +126,7 @@ export function PinCameraStrip() {
       .filter((p) => p.projection.visible);
   }, [pins, pose, hasHeading]);
 
-  // Turismo stories, shown as avatar pins alongside the IMMIH Pins. Only
+  // Turismo stories, shown as avatar pins alongside the HIMMIH Pins. Only
   // fetched in map mode — the camera overlay has no use for them.
   const { data: stories = [] } = useQuery({
     queryKey: pose
@@ -232,7 +232,7 @@ export function PinCameraStrip() {
                 ? <img src={pin.author_avatar_url} alt="" className="w-full h-full rounded-full object-cover" referrerPolicy="no-referrer" />
                 : <Icon size={16} />}
             </span>
-            <span className="immih-chip text-[11px] font-bold text-white px-1.5 py-0.5 rounded-sm leading-none">
+            <span className="himmih-chip text-[11px] font-bold text-white px-1.5 py-0.5 rounded-sm leading-none">
               {Math.round(pin.distance_meters)}m
             </span>
           </button>
@@ -245,7 +245,7 @@ export function PinCameraStrip() {
           onClick={toggleMode}
           aria-pressed={mode === 'map'}
           aria-label={t('pinsMap')}
-          className="immih-glass pointer-events-auto flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full"
+          className="himmih-glass pointer-events-auto flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full"
         >
           <span className={cn(
             'relative w-11 h-6 rounded-full border border-white/20 transition-colors duration-200',
@@ -266,7 +266,7 @@ export function PinCameraStrip() {
         <button
           onClick={handleExpand}
           aria-label={mode === 'camera' ? t('pinsOpenCamera') : t('pinsMap')}
-          className="immih-glass pointer-events-auto w-10 h-10 flex items-center justify-center rounded-full text-white"
+          className="himmih-glass pointer-events-auto w-10 h-10 flex items-center justify-center rounded-full text-white"
         >
           <Maximize2 size={16} />
         </button>
@@ -277,7 +277,7 @@ export function PinCameraStrip() {
       {mode === 'camera' && active && !hasHeading && pins.length > 0 && (
         <button
           onClick={(e) => { e.stopPropagation(); navigate('/pins/radar'); }}
-          className="immih-glass absolute bottom-4 left-4 z-10 flex items-center gap-2 px-3.5 py-2 rounded-full text-white"
+          className="himmih-glass absolute bottom-4 left-4 z-10 flex items-center gap-2 px-3.5 py-2 rounded-full text-white"
         >
           <List size={14} />
           <span className="text-xs font-bold">{pins.length} {t('pinsNearby') || 'pins'}</span>
@@ -289,7 +289,7 @@ export function PinCameraStrip() {
       {mode === 'camera' && !active && (
         <div className="absolute inset-0 flex items-center justify-center p-3">
           {session.status === 'starting' || !checkedAutoStart ? (
-            <Loader2 size={32} className="animate-spin" style={{ color: 'var(--immih-accent)' }} />
+            <Loader2 size={32} className="animate-spin" style={{ color: 'var(--himmih-accent)' }} />
           ) : (
             <button
               onClick={() => session.start()}
@@ -302,7 +302,7 @@ export function PinCameraStrip() {
       )}
 
       {mode === 'camera' && active && cameraError && (
-        <div className="absolute inset-x-4 bottom-4 z-10 immih-glass px-3.5 py-2.5 rounded-sm text-center">
+        <div className="absolute inset-x-4 bottom-4 z-10 himmih-glass px-3.5 py-2.5 rounded-sm text-center">
           <p className="text-xs font-bold text-white/80">{cameraError}</p>
         </div>
       )}

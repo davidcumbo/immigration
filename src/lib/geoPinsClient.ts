@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import type { GeoPin, NearbyGeoPin, PinCategory, PinTrackingMode, PinVisibility } from '../types/geoPin';
 import type { Pose } from '../spatial-engine/types';
 
-// --- IMMIH Pins client -------------------------------------------------------------------
+// --- HIMMIH Pins client -------------------------------------------------------------------
 // Same pattern as creditsClient.ts: reads/writes go straight to Supabase, RLS enforces who
 // can see/edit/delete what (see supabase/migrations/20260807100000_geo_pins.sql). The one
 // RPC (get_nearby_geo_pins) exists only because the radius search needs PostGIS math.

@@ -1,7 +1,7 @@
 /*
- * IMMIH Pins — module-scoped styling.
+ * HIMMIH Pins — module-scoped styling.
  *
- * Every rule here is namespaced `immih-*` and imported only by the Pins
+ * Every rule here is namespaced `himmih-*` and imported only by the Pins
  * components, so this "futuristic" treatment (glass panels, accent glow,
  * scanning reticle) stays inside the AR module and cannot leak into the rest
  * of the platform, which keeps its flat, shadowless design system.
@@ -15,19 +15,19 @@
  */
 
 :root {
-  --immih-accent: #1d9bf0;
+  --himmih-accent: #1d9bf0;
 }
 
 /* Full-screen backdrop behind the map/camera. Literal dark, not
    `bg-background`: these views mount outside Layout, so the theme tokens fall
    back to the light palette and the chrome here is dark either way. */
-.immih-shell {
+.himmih-shell {
   background: #0a0c10;
   color: #fff;
 }
 
 /* Frosted panel used for the camera HUD chrome. */
-.immih-glass {
+.himmih-glass {
   background: rgba(10, 12, 16, 0.55);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -38,7 +38,7 @@
    swings from bright rooftop to dark canopy under the same button, so they
    carry their own contrast: always-white icon, a drop shadow to lift them off
    the photo, and a hairline that brightens on hover. */
-.immih-ctrl {
+.himmih-ctrl {
   color: #fff;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
   transition: transform 160ms cubic-bezier(0.4, 0, 0.2, 1),
@@ -47,30 +47,30 @@
               color 160ms ease;
 }
 
-.immih-ctrl:hover {
+.himmih-ctrl:hover {
   background: rgba(10, 12, 16, 0.72);
   border-color: rgba(255, 255, 255, 0.26);
 }
 
-.immih-ctrl:active {
+.himmih-ctrl:active {
   transform: scale(0.94);
 }
 
-.immih-ctrl:focus-visible {
-  outline: 2px solid var(--immih-accent);
+.himmih-ctrl:focus-visible {
+  outline: 2px solid var(--himmih-accent);
   outline-offset: 2px;
 }
 
 /* Toggled-on state (e.g. "following my location"). */
-.immih-ctrl-on {
-  color: var(--immih-accent);
+.himmih-ctrl-on {
+  color: var(--himmih-accent);
   border-color: rgba(29, 155, 240, 0.55);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(29, 155, 240, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .immih-ctrl { transition: none; }
-  .immih-ctrl:active { transform: none; }
+  .himmih-ctrl { transition: none; }
+  .himmih-ctrl:active { transform: none; }
 }
 
 /* The map container's own box. This has to live in CSS rather than ride on
@@ -82,10 +82,10 @@
    back to static flow, `inset-0` stops applying, and the height collapses to
    0: a map that exists, loads tiles, and paints nothing.
 
-   `div.immih-map` (0,1,1) outranks `.maplibregl-map` (0,1,0) regardless of
+   `div.himmih-map` (0,1,1) outranks `.maplibregl-map` (0,1,0) regardless of
    which stylesheet the bundler emits first, and the explicit 100% size holds
    the box up even if some future MapLibre version re-forces `position`. */
-div.immih-map {
+div.himmih-map {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -94,9 +94,9 @@ div.immih-map {
 
 /* MapLibre ships its zoom/compass control and attribution as an opaque white
    box with square corners — next to the glass controls above it reads as a
-   third-party widget dropped on the map. Scoped under .immih-map (set by
+   third-party widget dropped on the map. Scoped under .himmih-map (set by
    MapEngine) so no other MapLibre instance inherits this. */
-.immih-map .maplibregl-ctrl-group {
+.himmih-map .maplibregl-ctrl-group {
   background: rgba(10, 12, 16, 0.55);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -106,33 +106,33 @@ div.immih-map {
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
 }
 
-.immih-map .maplibregl-ctrl-group button {
+.himmih-map .maplibregl-ctrl-group button {
   width: 2.5rem;
   height: 2.5rem;
   background: transparent;
   transition: background-color 160ms ease;
 }
 
-.immih-map .maplibregl-ctrl-group button:hover {
+.himmih-map .maplibregl-ctrl-group button:hover {
   background: rgba(255, 255, 255, 0.1);
 }
 
-.immih-map .maplibregl-ctrl-group button + button {
+.himmih-map .maplibregl-ctrl-group button + button {
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 /* The control icons are dark SVGs baked into MapLibre's stylesheet as data
    URIs, so they can only be flipped to white by inverting them. */
-.immih-map .maplibregl-ctrl-icon {
+.himmih-map .maplibregl-ctrl-icon {
   filter: invert(1) brightness(1.7);
 }
 
 /* Attribution is required by MapTiler/OSM, so it stays — just not as an opaque
    white slab. The `.maplibregl-compact` variants are named explicitly because
    MapLibre re-declares the white background on each of them. */
-.immih-map .maplibregl-ctrl-attrib,
-.immih-map .maplibregl-ctrl-attrib.maplibregl-compact,
-.immih-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+.himmih-map .maplibregl-ctrl-attrib,
+.himmih-map .maplibregl-ctrl-attrib.maplibregl-compact,
+.himmih-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
   background: rgba(10, 12, 16, 0.55);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -140,14 +140,14 @@ div.immih-map {
   color: rgba(255, 255, 255, 0.6);
 }
 
-.immih-map .maplibregl-ctrl-attrib a {
+.himmih-map .maplibregl-ctrl-attrib a {
   color: rgba(255, 255, 255, 0.6);
 }
 
 /* Turismo stories on the map: the author's avatar IS the pin, with a tail so it
    reads as pointing at a place rather than floating above one. These are DOM
    markers rather than GL geometry — see storyMarkerLayer.ts for why. */
-.immih-story-marker {
+.himmih-story-marker {
   position: relative;
   display: block;
   padding: 0 0 0.5rem;
@@ -158,23 +158,23 @@ div.immih-map {
   transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.immih-story-marker:hover {
+.himmih-story-marker:hover {
   transform: scale(1.08);
 }
 
-.immih-story-marker:active {
+.himmih-story-marker:active {
   transform: scale(0.96);
 }
 
-.immih-story-marker:focus-visible {
-  outline: 2px solid var(--immih-accent);
+.himmih-story-marker:focus-visible {
+  outline: 2px solid var(--himmih-accent);
   outline-offset: 3px;
   border-radius: 9999px;
 }
 
 /* The tail sits at the very bottom because MapLibre anchors the element's
    bottom edge to the coordinate (anchor: 'bottom'). */
-.immih-story-marker::after {
+.himmih-story-marker::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -184,10 +184,10 @@ div.immih-map {
   transform: translateX(-50%);
   border-left: 5px solid transparent;
   border-right: 5px solid transparent;
-  border-top: 8px solid var(--immih-accent);
+  border-top: 8px solid var(--himmih-accent);
 }
 
-.immih-story-marker-frame {
+.himmih-story-marker-frame {
   position: relative;
   display: block;
   width: 2.75rem;
@@ -195,21 +195,21 @@ div.immih-map {
   border-radius: 9999px;
   overflow: hidden;
   background: rgba(10, 12, 16, 0.72);
-  border: 2px solid var(--immih-accent);
+  border: 2px solid var(--himmih-accent);
   color: rgba(255, 255, 255, 0.7);
   /* Second ring in the shell colour keeps the avatar legible over bright
      satellite imagery, where a lone accent ring disappears against pale roofs. */
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(10, 12, 16, 0.55);
 }
 
-.immih-story-marker-frame img {
+.himmih-story-marker-frame img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.immih-story-marker-fallback {
+.himmih-story-marker-fallback {
   display: block;
   width: 55%;
   height: 55%;
@@ -217,9 +217,9 @@ div.immih-map {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .immih-story-marker { transition: none; }
-  .immih-story-marker:hover,
-  .immih-story-marker:active { transform: none; }
+  .himmih-story-marker { transition: none; }
+  .himmih-story-marker:hover,
+  .himmih-story-marker:active { transform: none; }
 }
 
 /* --- AR camera overlay -------------------------------------------------- */
@@ -230,14 +230,14 @@ div.immih-map {
 
 /* Aiming reticle: corner brackets rather than a full box, so it frames the
    scene instead of covering it. */
-.immih-reticle {
+.himmih-reticle {
   width: 4.5rem;
   height: 4.5rem;
   position: relative;
 }
 
-.immih-reticle::before,
-.immih-reticle::after {
+.himmih-reticle::before,
+.himmih-reticle::after {
   content: '';
   position: absolute;
   width: 1.1rem;
@@ -246,18 +246,18 @@ div.immih-map {
   border-style: solid;
 }
 
-.immih-reticle::before {
+.himmih-reticle::before {
   top: 0; left: 0;
   border-width: 2px 0 0 2px;
   box-shadow: 4.5rem 0 0 -0.05rem rgba(255, 255, 255, 0.001);
 }
 
-.immih-reticle::after {
+.himmih-reticle::after {
   bottom: 0; right: 0;
   border-width: 0 2px 2px 0;
 }
 
-.immih-reticle-dot {
+.himmih-reticle-dot {
   position: absolute;
   top: 50%; left: 50%;
   width: 0.4rem; height: 0.4rem;
@@ -269,47 +269,47 @@ div.immih-map {
 
 /* World-anchored note card. Solid enough to stay readable over any camera
    image, with a thin accent edge so it reads as an overlay, not a sticker. */
-.immih-bubble {
+.himmih-bubble {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.14);
   backdrop-filter: saturate(120%);
   -webkit-backdrop-filter: saturate(120%);
 }
 
 /* Distance chip above each note. */
-.immih-chip {
+.himmih-chip {
   background: rgba(10, 12, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 0 12px rgba(29, 155, 240, 0.25);
 }
 
 /* Radar sweep in the camera HUD corner. */
-.immih-radar {
+.himmih-radar {
   background: radial-gradient(circle, rgba(29, 155, 240, 0.16) 0%, rgba(10, 12, 16, 0.72) 70%);
   border: 1px solid rgba(29, 155, 240, 0.35);
   overflow: hidden;
 }
 
-.immih-radar::after {
+.himmih-radar::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 9999px;
   background: conic-gradient(from 0deg, rgba(29, 155, 240, 0.45) 0deg, transparent 60deg);
-  animation: immih-sweep 3.5s linear infinite;
+  animation: himmih-sweep 3.5s linear infinite;
 }
 
-@keyframes immih-sweep {
+@keyframes himmih-sweep {
   to { transform: rotate(360deg); }
 }
 
-.immih-radar-dot {
+.himmih-radar-dot {
   box-shadow: 0 0 8px rgba(29, 155, 240, 0.9);
 }
 
 /* Respect users who ask the OS to reduce motion. */
 @media (prefers-reduced-motion: reduce) {
-  .immih-pin-me::after,
-  .immih-radar::after {
+  .himmih-pin-me::after,
+  .himmih-radar::after {
     animation: none;
   }
 }
@@ -327,7 +327,7 @@ div.immih-map {
  * long-standing companion hint that keeps the layer on the GPU across
  * browsers, and it also stops the sub-pixel text blurring that promoted
  * layers can otherwise pick up. */
-.immih-pin-anchor {
+.himmih-pin-anchor {
   will-change: transform;
   backface-visibility: hidden;
   /* transform-origin is deliberately left at its default (50% 50%). The

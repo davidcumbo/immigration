@@ -17,7 +17,7 @@ import './spatial.css';
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
 
 /**
- * Full-screen 3D map for IMMIH Pins — MapEngine (terrain/buildings/sky) with
+ * Full-screen 3D map for HIMMIH Pins — MapEngine (terrain/buildings/sky) with
  * geo_pins layered on via pinGlLayer.ts. This view owns the data (fetch +
  * selection); all map rendering lives in the two reusable modules so a future
  * module (Stories/Events/Journeys) can mount MapEngine and attach its own
@@ -81,7 +81,7 @@ export function PinMapView() {
   };
 
   return (
-    <div className="immih-shell fixed inset-0 z-[60]">
+    <div className="himmih-shell fixed inset-0 z-[60]">
       <MapEngine
         ref={engineRef}
         className="absolute inset-0"
@@ -119,11 +119,11 @@ export function PinMapView() {
         <button
           onClick={() => navigate('/pins')}
           aria-label={t('back')}
-          className="immih-glass immih-ctrl pointer-events-auto w-11 h-11 flex items-center justify-center rounded-full"
+          className="himmih-glass himmih-ctrl pointer-events-auto w-11 h-11 flex items-center justify-center rounded-full"
         >
           <ArrowLeft size={18} />
         </button>
-        <div className="immih-glass pointer-events-auto px-4 py-2 rounded-full">
+        <div className="himmih-glass pointer-events-auto px-4 py-2 rounded-full">
           <p className="text-sm font-semibold text-white leading-tight">{t('pinsMap')}</p>
           <p className="text-[11px] font-bold text-white/60 leading-tight">{t('pinsRadiusLabel')}</p>
         </div>
@@ -133,14 +133,14 @@ export function PinMapView() {
         onClick={handleRecenter}
         aria-label={t('pinsRecenter')}
         aria-pressed={followUser}
-        className={`immih-glass immih-ctrl absolute bottom-8 right-4 w-12 h-12 flex items-center justify-center rounded-full ${followUser ? 'immih-ctrl-on' : ''}`}
+        className={`himmih-glass himmih-ctrl absolute bottom-8 right-4 w-12 h-12 flex items-center justify-center rounded-full ${followUser ? 'himmih-ctrl-on' : ''}`}
       >
         <LocateFixed size={20} />
       </button>
 
       {mapFailed && (
         <div className="absolute inset-0 flex items-center justify-center p-6">
-          <p className="immih-glass px-4 py-3 rounded-sm text-sm font-semibold text-white/80 text-center max-w-sm">
+          <p className="himmih-glass px-4 py-3 rounded-sm text-sm font-semibold text-white/80 text-center max-w-sm">
             {t('pinsMapUnavailable')}
           </p>
         </div>
@@ -148,8 +148,8 @@ export function PinMapView() {
 
       {!mapFailed && (!pose || isLoading) && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none">
-          <div className="immih-glass flex items-center gap-2 px-4 py-2.5 rounded-full">
-            <Loader2 size={18} className="animate-spin" style={{ color: 'var(--immih-accent)' }} />
+          <div className="himmih-glass flex items-center gap-2 px-4 py-2.5 rounded-full">
+            <Loader2 size={18} className="animate-spin" style={{ color: 'var(--himmih-accent)' }} />
             <span className="text-xs font-bold text-white/80">{t('pinsCapturingLocation')}</span>
           </div>
         </div>
@@ -157,7 +157,7 @@ export function PinMapView() {
 
       {session.status === 'error' && (
         <div className="absolute bottom-24 left-4 right-4 flex justify-center pointer-events-none">
-          <p className="immih-glass px-4 py-2 rounded-sm text-sm font-semibold text-red-400">{t('pinsLocationError')}</p>
+          <p className="himmih-glass px-4 py-2 rounded-sm text-sm font-semibold text-red-400">{t('pinsLocationError')}</p>
         </div>
       )}
 

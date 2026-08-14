@@ -71,7 +71,7 @@ export function AboutPage() {
   const milestones = [
     { 
       year: '2024', 
-      title: isPt ? 'Fundação da IMMIH' : isFr ? 'Fondation d\'IMMIH' : 'IMMIH Founded',
+      title: isPt ? 'Fundação da HIMMIH' : isFr ? 'Fondation d\'HIMMIH' : 'HIMMIH Founded',
       event: isPt 
         ? 'Lançamento da visão por David Cumbo (D.C) para humanizar a mobilidade internacional e conectar migrantes.'
         : isFr 
@@ -137,9 +137,9 @@ export function AboutPage() {
 
           <Link to="/" className="hidden md:flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIH" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="HIMMIH" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIH</span>
+            <span className="text-base font-semibold text-foreground">HIMMIH</span>
           </Link>
         </div>
 
@@ -158,7 +158,7 @@ export function AboutPage() {
           <div className="relative z-10 max-w-3xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-accent/10 border border-accent/20 text-accent text-xs font-semibold">
               <Globe size={13} /> 
-              <span>{isPt ? t('aboutImmiWay') : isFr ? 'À Propos d\'IMMIH' : 'About IMMIH'}</span>
+              <span>{isPt ? t('aboutImmiWay') : isFr ? 'À Propos d\'HIMMIH' : 'About HIMMIH'}</span>
             </div>
             
             <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-foreground leading-tight">
@@ -168,10 +168,10 @@ export function AboutPage() {
 
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed font-bold">
               {isPt 
-                ? 'A IMMIH é o ecossistema tecnológico definitivo concebido para simplificar, orientar e unir pessoas durante todo o seu processo de transição internacional, desde os primeiros passos legais até à plena integração no novo destino.'
+                ? 'A HIMMIH é o ecossistema tecnológico definitivo concebido para simplificar, orientar e unir pessoas durante todo o seu processo de transição internacional, desde os primeiros passos legais até à plena integração no novo destino.'
                 : isFr 
-                  ? 'IMMIH est l\'écosystème technologique ultime conçu pour simplifier, guider et rassembler les personnes lors de leur transition internationale.'
-                  : 'IMMIH is the ultimate technological ecosystem built to simplify, guide, and connect individuals throughout their international relocation.'}
+                  ? 'HIMMIH est l\'écosystème technologique ultime conçu pour simplifier, guider et rassembler les personnes lors de leur transition internationale.'
+                  : 'HIMMIH is the ultimate technological ecosystem built to simplify, guide, and connect individuals throughout their international relocation.'}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -227,10 +227,10 @@ export function AboutPage() {
 
               <blockquote className="text-xs sm:text-sm text-foreground bg-surface-2 p-4 rounded-sm border-l-2 border-accent font-medium leading-relaxed">
                 "{isPt 
-                  ? 'A IMMIH nasceu do propósito de garantir que nenhum imigrante enfrente os desafios da expatriação sem apoio, clareza e dignidade. Criamos uma bússola segura para conectar pessoas a novas oportunidades.'
+                  ? 'A HIMMIH nasceu do propósito de garantir que nenhum imigrante enfrente os desafios da expatriação sem apoio, clareza e dignidade. Criamos uma bússola segura para conectar pessoas a novas oportunidades.'
                   : isFr 
-                    ? 'IMMIH est née avec pour objectif de veiller à ce qu\'aucun immigrant ne soit confronté seul aux défis de l\'expatriation. Nous avons créé une boussole sûre pour guider chacun.'
-                    : 'IMMIH was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
+                    ? 'HIMMIH est née avec pour objectif de veiller à ce qu\'aucun immigrant ne soit confronté seul aux défis de l\'expatriation. Nous avons créé une boussole sûre pour guider chacun.'
+                    : 'HIMMIH was born to ensure no migrant faces international relocation without clarity, safety, and dignity. We created a trustworthy compass to guide every journey.'}"
               </blockquote>
 
               <p className="text-sm text-muted-foreground font-bold leading-relaxed">
@@ -292,7 +292,7 @@ export function AboutPage() {
         <section className="space-y-5">
           <div className="text-center space-y-1">
             <span className="text-sm font-semibold text-accent">
-              {isPt ? 'Ecossistema IMMIH' : 'IMMIH Platform Ecosystem'}
+              {isPt ? 'Ecossistema HIMMIH' : 'HIMMIH Platform Ecosystem'}
             </span>
             <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
               {isPt ? 'Serviços & Recursos Globais' : 'Global Services & Resources'}
@@ -357,7 +357,7 @@ export function AboutPage() {
         {/* Footer Navigation & Legal Links */}
         <section className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm font-semibold text-muted-foreground">
           <div>
-            © {new Date().getFullYear()} IMMIH, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
+            © {new Date().getFullYear()} HIMMIH, Inc. {isPt ? 'Criado por David Cumbo (D.C).' : 'Founded by David Cumbo (D.C).'}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-foreground">

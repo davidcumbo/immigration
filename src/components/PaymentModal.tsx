@@ -10,7 +10,7 @@ import type { BankAccount } from '../lib/financeClient';
 /**
  * The user-facing "Pay" flow (§17-19). Opened from the chat header once an
  * admin has activated payment assistance for the conversation. Shows every
- * active IMMIH bank account as a collapsed row; expanding one logs a
+ * active HIMMIH bank account as a collapsed row; expanding one logs a
  * "payment instructions shown" audit event and reveals the transfer details.
  * Submitting a claim never touches the ledger by itself — it only tells staff
  * "this user says they paid", exactly per §19.

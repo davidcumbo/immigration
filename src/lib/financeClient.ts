@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-// Client for the IMMIH financial subsystem: pricing, the immutable ledger,
+// Client for the HIMMIH financial subsystem: pricing, the immutable ledger,
 // bank accounts, payment claims, employee shifts and the reporting/dashboard
 // RPCs. Every write goes through a SECURITY DEFINER RPC that re-checks
 // authorization and (for sensitive actions) a security code server-side —

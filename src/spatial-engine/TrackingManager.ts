@@ -44,7 +44,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
  * geolocation works — a device is never turned away for lacking a compass.
  *
  * ARCore/ARKit sit above WebXR and are selected only when a native shell
- * announces itself on `window.__IMMIH_NATIVE__`; their providers are still
+ * announces itself on `window.__HIMMIH_NATIVE__`; their providers are still
  * stubs, so a native build plugs in here without touching callers.
  */
 export class TrackingManager {
@@ -81,7 +81,7 @@ export class TrackingManager {
    * overlay on a device that can never orient it.
    */
   private candidateModes(caps: DeviceCapabilities): TrackingMode[] {
-    const native = typeof window !== 'undefined' ? window.__IMMIH_NATIVE__?.arSupport : undefined;
+    const native = typeof window !== 'undefined' ? window.__HIMMIH_NATIVE__?.arSupport : undefined;
     const ordered: TrackingMode[] = native ? [native, ...TRACKING_FALLBACK_ORDER] : [...TRACKING_FALLBACK_ORDER];
 
     return ordered.filter((mode) => {

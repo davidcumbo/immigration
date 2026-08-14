@@ -11,7 +11,7 @@ declare global {
     // Hook point for a future native app shell (Android/iOS wrapper) to
     // announce native AR support. TrackingManager reads it before the web
     // fallback chain, so a native build slots in without touching callers.
-    __IMMIH_NATIVE__?: { arSupport?: 'ARCORE' | 'ARKIT' };
+    __HIMMIH_NATIVE__?: { arSupport?: 'ARCORE' | 'ARKIT' };
   }
 }
 

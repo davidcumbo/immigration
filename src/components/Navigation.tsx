@@ -81,7 +81,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-border">
             <span className="font-bold text-surface text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-foreground text-base">IMMIH</span>
+          <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH</span>
         </Link>
       </div>
 
@@ -112,7 +112,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder') || 'Pesquisar no IMMIH...'}
+              placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
               className="w-full bg-surface-2 border border-border hover:border-foreground hover:bg-surface focus:bg-surface focus:border-foreground rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder-muted-foreground outline-none transition-all"
             />
           </div>
@@ -226,7 +226,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
-    { icon: Camera, label: t('immihPins') || 'IMMIH Pins', path: '/pins/camera' },
+    { icon: Camera, label: t('himmihPins') || 'HIMMIH Pins', path: '/pins/camera' },
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];
@@ -542,7 +542,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         isOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full",
         // Desktop-only styles. `left` lines the rail up with the navbar's search
         // input rather than the viewport edge: navbar px-4 + the logo block
-        // (avatar 32px, and from lg up the "IMMIH" wordmark) + its gap-4.
+        // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
         "md:translate-x-0 md:top-[48px] md:left-[72px] lg:left-[136px] md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
       )}>
         <div className="md:hidden">
@@ -662,7 +662,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
                 { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
                 { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
-                { icon: Pin, label: t('immihPins') || '📍 IMMIH Pins', path: '/pins' },
+                { icon: Pin, label: t('himmihPins') || '📍 HIMMIH Pins', path: '/pins' },
                 { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true) },
                 {
                   icon: MoreHorizontal,

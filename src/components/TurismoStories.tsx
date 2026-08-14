@@ -151,7 +151,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
 
       const { url: publicUrl } = await uploadToR2('publicity-screens', file);
 
-      // Tags the story so it can surface as an avatar pin on the IMMIH map.
+      // Tags the story so it can surface as an avatar pin on the HIMMIH map.
       // Resolves to null when location is refused or unavailable — the story is
       // still published, it just never appears on the map.
       const position = await captureStoryPosition();

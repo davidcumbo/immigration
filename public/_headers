@@ -34,7 +34,7 @@
 # widget silently fails to render — which, with captcha enforcement enabled
 # server-side, locks every user out of signup and login.
 #
-# MapLibre GL (the IMMIH Pins map) needs two things: worker-src blob:, because it
+# MapLibre GL (the HIMMIH Pins map) needs two things: worker-src blob:, because it
 # spins its tile-decoding Web Workers up from blob URLs, and the OSM tile host in
 # both img-src and connect-src. It is deliberately configured with an INLINE
 # style object (see PinMapView.tsx), so no style/sprite/font endpoint has to be

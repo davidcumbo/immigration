@@ -200,7 +200,7 @@ export function AuthPage() {
             <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
           </div>
           <span className="font-semibold text-lg text-foreground hidden sm:inline">
-            IMMIH
+            HIMMIH
           </span>
         </Link>
 
@@ -604,9 +604,9 @@ export function AuthPage() {
             onClick={(e) => {
               e.preventDefault();
               addToast(
-                language === 'pt' ? 'Aplicação IMMIH disponível em breve na App Store e Google Play!' : 
-                language === 'fr' ? 'Application IMMIH bientôt disponible sur App Store et Google Play !' : 
-                'IMMIH mobile app coming soon on App Store & Google Play!',
+                language === 'pt' ? 'Aplicação HIMMIH disponível em breve na App Store e Google Play!' : 
+                language === 'fr' ? 'Application HIMMIH bientôt disponible sur App Store et Google Play !' : 
+                'HIMMIH mobile app coming soon on App Store & Google Play!',
                 'info'
               );
             }} 
@@ -648,7 +648,7 @@ export function AuthPage() {
           </Link>
         </div>
         <div className="text-sm text-muted-foreground w-full sm:w-auto">
-          © {new Date().getFullYear()} IMMIH, Inc.
+          © {new Date().getFullYear()} HIMMIH, Inc.
         </div>
       </footer>
     </div>

@@ -49,7 +49,7 @@ export const DEFAULT_BLOG_POSTS: BlogPostItem[] = [
     summary: 'Como comprovar rendimentos passivos, organizar os requisitos de alojamento e obter a residência portuguesa passo a passo com total segurança jurídica.',
     cover_image: 'https://images.unsplash.com/photo-1580872851458-406a4bc6aa64?q=80&w=1200',
     category: 'Vistos',
-    author_name: 'Equipe IMMIH',
+    author_name: 'Equipe HIMMIH',
     read_time: 7,
     created_at: '2026-06-20T10:00:00Z',
     content: `
@@ -107,7 +107,7 @@ Com toda a documentação reunida, o processo deve ser iniciado no consulado por
 - **Acesso aos Serviços Públicos:** Beneficie-se do Sistema de Saúde de excelência e do renomado sistema educacional de Portugal.
 - **Cidadania Europeia:** Após 5 anos de residência legal e demonstração de conhecimento básico da língua portuguesa, você poderá solicitar a nacionalidade portuguesa.
 
-A IMMIH oferece assessoria completa com especialistas credenciados para garantir que seu dossiê cumpra todas as exigências legais vigentes. Conecte-se com um especialista no nosso menu de recursos para dar o primeiro passo rumo à sua nova vida europeia!
+A HIMMIH oferece assessoria completa com especialistas credenciados para garantir que seu dossiê cumpra todas as exigências legais vigentes. Conecte-se com um especialista no nosso menu de recursos para dar o primeiro passo rumo à sua nova vida europeia!
     `
   },
   {
@@ -117,7 +117,7 @@ A IMMIH oferece assessoria completa com especialistas credenciados para garantir
     summary: 'Quais são as províncias e as ocupações profissionais com maior demanda de talentos internacionais e como se posicionar competitivamente para conseguir um patrocínio.',
     cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=1200',
     category: 'Trabalho',
-    author_name: 'Equipe IMMIH',
+    author_name: 'Equipe HIMMIH',
     read_time: 5,
     created_at: '2026-06-18T14:30:00Z',
     content: `
@@ -162,7 +162,7 @@ O principal sistema de imigração do Canadá agora utiliza **Sorteios Baseados 
 2. **Maximize sua proficiência linguística:** Faça exames oficiais de proficiência (IELTS ou CELPIP para inglês; TEF ou TCF para francês). O bônus de pontos para perfis bilíngues pode ser o divisor de águas na sua aprovação.
 3. **Adapte seu currículo ao padrão canadense:** Elimine fotos, informações pessoais excessivas e foque em conquistas quantificáveis descritas em ordem cronológica inversa.
 
-Pesquise especialistas credenciados pela IMMIH na nossa plataforma de Especialistas para receber uma análise individual do seu perfil e planejar seu processo canadense com precisão.
+Pesquise especialistas credenciados pela HIMMIH na nossa plataforma de Especialistas para receber uma análise individual do seu perfil e planejar seu processo canadense com precisão.
     `
   },
   {
@@ -172,7 +172,7 @@ Pesquise especialistas credenciados pela IMMIH na nossa plataforma de Especialis
     summary: 'Entenda o funcionamento do "Sécurité Sociale", o número de "Sécu" e a importância do seguro de saúde complementar (mutuelle) para você e sua família.',
     cover_image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=1200',
     category: 'Vida Fora',
-    author_name: 'Equipe IMMIH',
+    author_name: 'Equipe HIMMIH',
     read_time: 6,
     created_at: '2026-06-15T09:15:00Z',
     content: `
@@ -224,7 +224,7 @@ Conectar-se com a comunidade local na nossa aba de Comunidade pode ajudá-lo a e
     summary: 'A reestruturação dos vistos de residência espanhóis, o foco no visto para Nômades Digitais e as melhores opções alternativas para quem deseja viver no país.',
     cover_image: 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?q=80&w=1200',
     category: 'Cidadania',
-    author_name: 'Equipe IMMIH',
+    author_name: 'Equipe HIMMIH',
     read_time: 6,
     created_at: '2026-06-12T16:00:00Z',
     content: `
@@ -267,7 +267,7 @@ Sob esse regime, novos residentes fiscais que exerçam atividades qualificadas p
 
 A Espanha é um dos países mais rápidos para a obtenção da nacionalidade europeia para cidadãos de países ibero-americanos (incluindo o Brasil), exigindo **apenas 2 anos de residência legal e contínua** para que estes possam protocolar a solicitação de cidadania definitiva.
 
-Se você está planejando sua transição internacional para a Espanha, conte com os especialistas em mobilidade da IMMIH para analisar seu modelo tributário e documentação. Agende uma consultoria profissional hoje mesmo através do nosso diretório!
+Se você está planejando sua transição internacional para a Espanha, conte com os especialistas em mobilidade da HIMMIH para analisar seu modelo tributário e documentação. Agende uma consultoria profissional hoje mesmo através do nosso diretório!
 `
   }
 ];
@@ -281,7 +281,7 @@ export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
     summary: 'A partir de novembro de 2026, cidadãos de países isentos de visto (como o Brasil) precisarão obter uma autorização prévia de viagem online para entrar no Espaço Schengen.',
     cover_image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=1200',
     category: 'Viagens',
-    author_name: 'Redação IMMIH',
+    author_name: 'Redação HIMMIH',
     read_time: 4,
     created_at: '2026-06-28T09:00:00Z',
     urgency: 'alta',
@@ -294,7 +294,7 @@ export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
     summary: 'Nova resolução da Agência para a Integração, Migrações e Asilo (AIMA) cria fluxo urgente para agendamentos de cônjuges e filhos menores de residentes legais.',
     cover_image: 'https://images.unsplash.com/photo-1580872851458-406a4bc6aa64?q=80&w=1200',
     category: 'Imigração',
-    author_name: 'Redação IMMIH',
+    author_name: 'Redação HIMMIH',
     read_time: 3,
     created_at: '2026-06-27T14:30:00Z',
     urgency: 'alta',
@@ -307,7 +307,7 @@ export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
     summary: 'Novas operadoras recebem aprovação regulatória para oferecer voos de baixo custo ligando a América Latina à Europa com tarifas até 40% reduzidas.',
     cover_image: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=1200',
     category: 'Viagens',
-    author_name: 'Redação IMMIH',
+    author_name: 'Redação HIMMIH',
     read_time: 4,
     created_at: '2026-06-26T17:10:00Z',
     urgency: 'media',
@@ -320,7 +320,7 @@ export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
     summary: 'O Ministério da Imigração do Canadá (IRCC) aumentou significativamente a meta de imigração fora de Quebec para candidatos com proficiência em francês.',
     cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=1200',
     category: 'Imigração',
-    author_name: 'Redação IMMIH',
+    author_name: 'Redação HIMMIH',
     read_time: 5,
     created_at: '2026-06-25T11:20:00Z',
     urgency: 'normal',

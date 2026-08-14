@@ -154,7 +154,7 @@ const ALLOWED_UPLOAD_TYPES = [
 // immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
 // video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to
 // i.ytimg.com, and a redirect is re-checked against the policy, so both are named).
-// MapLibre GL (the IMMIH Pins map) needs worker-src blob: — it starts its
+// MapLibre GL (the HIMMIH Pins map) needs worker-src blob: — it starts its
 // tile-decoding Web Workers from blob URLs. api.maptiler.com serves the vector
 // basemap: connect-src covers the style JSON, the .pbf tiles and the glyph
 // ranges, img-src covers the sprite sheet. The OSM raster host stays allowed

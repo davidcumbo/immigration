@@ -28,17 +28,17 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt 
-              ? 'Ao aceder, navegar ou utilizar a plataforma IMMIH (incluindo a nossa aplicação web, serviços móveis e APIs conexas), confirma que leu, compreendeu e concorda em ficar vinculado a estes Termos de Serviço.'
+              ? 'Ao aceder, navegar ou utilizar a plataforma HIMMIH (incluindo a nossa aplicação web, serviços móveis e APIs conexas), confirma que leu, compreendeu e concorda em ficar vinculado a estes Termos de Serviço.'
               : isFr
-                ? 'En accédant, naviguant ou utilisant la plateforme IMMIH, vous confirmez avoir lu, compris et accepté d\'être lié par ces Conditions d\'utilisation.'
-                : 'By accessing, browsing, or using the IMMIH platform, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.'}
+                ? 'En accédant, naviguant ou utilisant la plateforme HIMMIH, vous confirmez avoir lu, compris et accepté d\'être lié par ces Conditions d\'utilisation.'
+                : 'By accessing, browsing, or using the HIMMIH platform, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.'}
           </p>
           <p>
             {isPt 
-              ? 'Se não concordar com qualquer parte destes termos, não deverá utilizar a nossa plataforma. O IMMIH reserva-se o direito de atualizar estes termos periodicamente.'
+              ? 'Se não concordar com qualquer parte destes termos, não deverá utilizar a nossa plataforma. O HIMMIH reserva-se o direito de atualizar estes termos periodicamente.'
               : isFr
                 ? 'Si vous n\'acceptez pas ces conditions, vous ne devez pas utiliser notre plateforme. Nous nous réservons le droit de les modifier.'
-                : 'If you do not agree to these terms, you must not use our platform. IMMIH reserves the right to update these terms periodically.'}
+                : 'If you do not agree to these terms, you must not use our platform. HIMMIH reserves the right to update these terms periodically.'}
           </p>
         </div>
       )
@@ -50,10 +50,10 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'Para criar uma conta e utilizar as funcionalidades do IMMIH, deve ter pelo menos 18 anos de idade ou dispor de autorização legal aplicável.'
+              ? 'Para criar uma conta e utilizar as funcionalidades do HIMMIH, deve ter pelo menos 18 anos de idade ou dispor de autorização legal aplicável.'
               : isFr
-                ? 'Pour utiliser IMMIH, vous devez avoir au moins 18 ans ou disposer d\'une autorisation légale.'
-                : 'To create an account and access IMMIH features, you must be at least 18 years old or possess valid legal consent.'}
+                ? 'Pour utiliser HIMMIH, vous devez avoir au moins 18 ans ou disposer d\'une autorisation légale.'
+                : 'To create an account and access HIMMIH features, you must be at least 18 years old or possess valid legal consent.'}
           </p>
           <ul className="list-disc pl-5 space-y-2 text-foreground">
             <li>
@@ -83,10 +83,10 @@ export function TermsPage() {
         <div className="space-y-3">
           <p>
             {isPt
-              ? 'O IMMIH opera como um diretório global e plataforma comunitária de ligação entre migrantes e especialistas independentes (advogados, consultores, alojamentos e empregadores).'
+              ? 'O HIMMIH opera como um diretório global e plataforma comunitária de ligação entre migrantes e especialistas independentes (advogados, consultores, alojamentos e empregadores).'
               : isFr
-                ? 'IMMIH est un répertoire mondial connectant les membres avec des spécialistes indépendants.'
-                : 'IMMIH acts as a global directory and community platform connecting migrants with independent specialists.'}
+                ? 'HIMMIH est un répertoire mondial connectant les membres avec des spécialistes indépendants.'
+                : 'HIMMIH acts as a global directory and community platform connecting migrants with independent specialists.'}
           </p>
           <div className="bg-surface-2 p-3.5 rounded-sm border border-border flex items-start gap-3">
             <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
@@ -171,9 +171,9 @@ export function TermsPage() {
 
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-white p-1 flex items-center justify-center border border-border">
-              <img src={logoImg} alt="IMMIH" className="w-full h-full object-contain" />
+              <img src={logoImg} alt="HIMMIH" className="w-full h-full object-contain" />
             </div>
-            <span className="text-base font-semibold text-foreground">IMMIH</span>
+            <span className="text-base font-semibold text-foreground">HIMMIH</span>
           </Link>
         </div>
 
@@ -189,10 +189,10 @@ export function TermsPage() {
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">
               {isPt 
-                ? 'Direitos e deveres dos utilizadores ao aceder ao ecossistema IMMIH. Atualizado em 23 de Julho de 2026.'
+                ? 'Direitos e deveres dos utilizadores ao aceder ao ecossistema HIMMIH. Atualizado em 23 de Julho de 2026.'
                 : isFr 
-                  ? 'Droits et devoirs des utilisateurs sur la plateforme IMMIH. Mis à jour le 23 juillet 2026.'
-                  : 'Rights and responsibilities for members using the IMMIH platform. Last updated July 23, 2026.'}
+                  ? 'Droits et devoirs des utilisateurs sur la plateforme HIMMIH. Mis à jour le 23 juillet 2026.'
+                  : 'Rights and responsibilities for members using the HIMMIH platform. Last updated July 23, 2026.'}
             </p>
 
             <div className="pt-2">

@@ -1,4 +1,4 @@
-// IMMIH Spatial Engine — shared types. This module is deliberately isolated:
+// HIMMIH Spatial Engine — shared types. This module is deliberately isolated:
 // nothing outside src/spatial-engine and src/components/spatial/src/pages
 // depends on it, and it depends on nothing else in the app.
 

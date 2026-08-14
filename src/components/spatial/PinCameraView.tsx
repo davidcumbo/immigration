@@ -248,7 +248,7 @@ export function PinCameraView() {
               if (el) pinElRefs.current.set(pin.id, el);
               else pinElRefs.current.delete(pin.id);
             }}
-            className="absolute left-0 top-0 pointer-events-auto immih-pin-anchor"
+            className="absolute left-0 top-0 pointer-events-auto himmih-pin-anchor"
             style={{ visibility: 'hidden' }}
           >
             <PinBubble pin={pin} onOpen={() => setSelected(pin)} />
@@ -262,8 +262,8 @@ export function PinCameraView() {
               Criar Pin button, or wherever you tap directly. Only meaningful
               with a real heading, so it's not shown otherwise. */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
-            <div className="immih-reticle">
-              <span className="immih-reticle-dot" />
+            <div className="himmih-reticle">
+              <span className="himmih-reticle-dot" />
             </div>
           </div>
 
@@ -279,7 +279,7 @@ export function PinCameraView() {
         // pointing, so world-anchoring is impossible — not broken. Saying so
         // stops the docked strip below from reading as a failed AR overlay.
         <div className="absolute top-16 left-4 right-4 flex justify-center pointer-events-none">
-          <p className="immih-glass px-3 py-2 rounded-sm text-xs font-bold text-white/80 text-center max-w-sm">
+          <p className="himmih-glass px-3 py-2 rounded-sm text-xs font-bold text-white/80 text-center max-w-sm">
             {t('pinsNoSensorsNotice')}
           </p>
         </div>
@@ -303,20 +303,20 @@ export function PinCameraView() {
         <>
 
           {/* Radar */}
-          <div className="immih-radar absolute bottom-28 right-4 w-20 h-20 rounded-full">
+          <div className="himmih-radar absolute bottom-28 right-4 w-20 h-20 rounded-full">
             <div className="absolute left-1/2 top-1/2 w-1.5 h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white z-10" />
             {radarDots.map((dot) => (
               <span
                 key={dot.id}
                 style={{ left: `${dot.x}%`, top: `${dot.y}%` }}
-                className="immih-radar-dot absolute w-1.5 h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent z-10"
+                className="himmih-radar-dot absolute w-1.5 h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent z-10"
               />
             ))}
           </div>
 
           {/* Bottom toolbar */}
           <div className="absolute bottom-0 left-0 right-0 px-4 pb-6 pt-4">
-            <div className="immih-glass flex items-center justify-around max-w-md mx-auto rounded-2xl py-2">
+            <div className="himmih-glass flex items-center justify-around max-w-md mx-auto rounded-2xl py-2">
               <ToolbarButton icon={MapIcon} label={t('pinsMap')} onClick={() => navigate('/pins/map')} />
               <ToolbarButton icon={List} label={t('pinsList')} onClick={() => navigate('/pins/radar')} />
               <button

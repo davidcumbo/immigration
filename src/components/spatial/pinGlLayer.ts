@@ -18,11 +18,11 @@ import { pinMarkerTone, PIN_MARKER_COLORS, type NearbyGeoPin } from '../../types
 // "hardware-accelerated, lightweight" requirements come from MapLibre's own
 // GPU-side clustering, not custom code.
 
-const SOURCE_ID = 'immih-geo-pins';
-const CLUSTER_LAYER = 'immih-pin-clusters';
-const CLUSTER_COUNT_LAYER = 'immih-pin-cluster-count';
-const HALO_LAYER = 'immih-pin-halo';
-const CORE_LAYER = 'immih-pin-core';
+const SOURCE_ID = 'himmih-geo-pins';
+const CLUSTER_LAYER = 'himmih-pin-clusters';
+const CLUSTER_COUNT_LAYER = 'himmih-pin-cluster-count';
+const HALO_LAYER = 'himmih-pin-halo';
+const CORE_LAYER = 'himmih-pin-core';
 
 const CLICK_POP_MS = 260;
 

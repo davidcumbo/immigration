@@ -102,7 +102,7 @@ export function Feed() {
             description: 'Auxílio em processos de solicitação de visto e residência para cidadãos estrangeiros.',
             created_at: new Date().toISOString(),
             author: {
-              full_name: 'IMMIH Team'
+              full_name: 'HIMMIH Team'
             }
           },
           {
