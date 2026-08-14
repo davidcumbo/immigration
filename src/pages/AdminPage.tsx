@@ -3389,201 +3389,9 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {/* Cost per action */}
-              <div className="bg-background border border-border rounded-sm overflow-hidden">
-                <div className="p-6 border-b border-border">
-                  <h3 className="text-sm font-semibold text-foreground">{t('adminManageCosts')}</h3>
-                </div>
-                <div className="divide-y divide-border/40">
-                  {creditCosts.map((c) => (
-                    <div key={c.feature_key} className="flex items-center justify-between gap-4 p-4">
-                      <span className="text-xs font-semibold text-foreground">{c.feature_key}</span>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={1}
-                          defaultValue={c.credit_cost}
-                          onBlur={(e) => {
-                            const v = parseInt(e.target.value, 10);
-                            if (v !== c.credit_cost) handleUpdateCost(c.feature_key, v);
-                          }}
-                          className="w-24 px-3 py-2 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-                        />
-                        <span className="text-xs text-muted-foreground">{t('creditsUnit')}</span>
-                      </div>
-                    </div>
-                  ))}
-                  {creditCosts.length === 0 && (
-                    <div className="p-6 text-center text-xs text-muted-foreground">{t('noCostsConfigured')}</div>
-                  )}
-                </div>
-              </div>
-
-              {/* Credit packs */}
-              <div className="bg-background border border-border rounded-sm overflow-hidden">
-                <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">{t('adminManagePackages')}</h3>
-                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('adminPackagesHint')}</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setEditingPackage(null);
-                      setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
-                      setShowPackageModal(true);
-                    }}
-                    className="px-4 py-2 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
-                  >
-                    <Plus size={14} /> {t('adminNewPackage')}
-                  </button>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                        <th className="px-6 py-4">{t('adminPackageName')}</th>
-                        <th className="px-6 py-4">{t('adminCreditsAmount')}</th>
-                        <th className="px-6 py-4">{t('adminPriceCents')}</th>
-                        <th className="px-6 py-4">{t('adminStripePriceId')}</th>
-                        <th className="px-6 py-4">{t('status')}</th>
-                        <th className="px-6 py-4 text-right">{t('actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
-                      {creditPackages.map((pkg) => (
-                        <tr key={pkg.id} className="hover:bg-white/[0.01] transition-colors">
-                          <td className="px-6 py-4 text-xs font-bold text-foreground">{pkg.name}</td>
-                          <td className="px-6 py-4 text-xs text-muted-foreground">{pkg.credits_amount}</td>
-                          <td className="px-6 py-4 text-xs text-muted-foreground">
-                            {(pkg.price_cents / 100).toFixed(2)} {String(pkg.currency).toUpperCase()}
-                          </td>
-                          <td className="px-6 py-4 text-xs text-muted-foreground font-mono truncate max-w-[180px]">
-                            {pkg.stripe_price_id}
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className={cn(
-                              "px-2 py-0.5 rounded-sm text-xs font-semibold border",
-                              pkg.is_active
-                                ? "bg-accent/10 text-accent border-accent/20"
-                                : "bg-surface-2 border-border text-muted-foreground"
-                            )}>
-                              {pkg.is_active ? t('adminActive') : t('adminInactive')}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => {
-                                  setEditingPackage(pkg);
-                                  setPackageForm({
-                                    name: pkg.name,
-                                    credits_amount: pkg.credits_amount,
-                                    price_cents: pkg.price_cents,
-                                    currency: pkg.currency,
-                                    stripe_price_id: pkg.stripe_price_id,
-                                    is_active: pkg.is_active,
-                                    sort_order: pkg.sort_order,
-                                  });
-                                  setShowPackageModal(true);
-                                }}
-                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
-                              >
-                                <Edit size={14} />
-                              </button>
-                              <button
-                                onClick={() => handleTogglePackage(pkg)}
-                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
-                              >
-                                {pkg.is_active ? <Ban size={14} /> : <CheckCircle2 size={14} />}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {creditPackages.length === 0 && (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground text-xs">
-                            {t('noPacksYetStripeHint')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* User balances */}
-              <div className="bg-background border border-border rounded-sm overflow-hidden">
-                <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-                  <h3 className="text-sm font-semibold text-foreground">{t('adminUserBalances')}</h3>
-                  <div className="relative">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      type="text"
-                      value={creditSearch}
-                      onChange={(e) => setCreditSearch(e.target.value)}
-                      placeholder={t('search')}
-                      className="pl-9 pr-3 py-2 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-                    />
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
-                        <th className="px-6 py-4">{t('currentBalanceLabel')}</th>
-                        <th className="px-6 py-4">{t('totalPurchased')}</th>
-                        <th className="px-6 py-4">{t('totalUsed')}</th>
-                        <th className="px-6 py-4 text-right">{t('actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
-                      {creditWallets
-                        .filter((w) => {
-                          if (!creditSearch.trim()) return true;
-                          const q = creditSearch.toLowerCase();
-                          return (
-                            String(w.profile?.full_name || '').toLowerCase().includes(q) ||
-                            String(w.profile?.email || '').toLowerCase().includes(q)
-                          );
-                        })
-                        .map((w) => (
-                          <tr key={w.id} className="hover:bg-white/[0.01] transition-colors">
-                            <td className="px-6 py-4">
-                              <div className="font-bold text-xs text-foreground">{w.profile?.full_name || '—'}</div>
-                              <div className="text-xs text-muted-foreground">{w.profile?.email}</div>
-                            </td>
-                            <td className="px-6 py-4 text-xs font-bold text-foreground">{w.balance}</td>
-                            <td className="px-6 py-4 text-xs text-muted-foreground">{w.lifetime_purchased}</td>
-                            <td className="px-6 py-4 text-xs text-muted-foreground">{w.lifetime_used}</td>
-                            <td className="px-6 py-4 text-right">
-                              <button
-                                onClick={() => {
-                                  setCreditAdjustTarget({ id: w.id, name: w.profile?.full_name || w.profile?.email || w.id });
-                                  setCreditAdjustAmount('');
-                                  setCreditAdjustReason('');
-                                }}
-                                className="px-3 py-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all text-xs font-semibold"
-                              >
-                                {t('adminAdjustCredits')}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      {creditWallets.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
-                            {t('noWallets')}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* AI plans (Claude-Code-style session/week allowances) */}
+              {/* AI plans (Claude-Code-style session/week allowances) — shown first: this is the
+                  primary thing staff manage here, so it shouldn't require scrolling past the
+                  Stripe credit-pack tooling to find. */}
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between gap-4">
                   <div>
@@ -3807,6 +3615,200 @@ export function AdminPage() {
                         <tr>
                           <td colSpan={4} className="px-6 py-12 text-center text-muted-foreground text-xs">
                             {t('aiNoActiveSubscriptions')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Cost per action */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">{t('adminManageCosts')}</h3>
+                </div>
+                <div className="divide-y divide-border/40">
+                  {creditCosts.map((c) => (
+                    <div key={c.feature_key} className="flex items-center justify-between gap-4 p-4">
+                      <span className="text-xs font-semibold text-foreground">{c.feature_key}</span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          defaultValue={c.credit_cost}
+                          onBlur={(e) => {
+                            const v = parseInt(e.target.value, 10);
+                            if (v !== c.credit_cost) handleUpdateCost(c.feature_key, v);
+                          }}
+                          className="w-24 px-3 py-2 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                        />
+                        <span className="text-xs text-muted-foreground">{t('creditsUnit')}</span>
+                      </div>
+                    </div>
+                  ))}
+                  {creditCosts.length === 0 && (
+                    <div className="p-6 text-center text-xs text-muted-foreground">{t('noCostsConfigured')}</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Credit packs */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">{t('adminManagePackages')}</h3>
+                    <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('adminPackagesHint')}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditingPackage(null);
+                      setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
+                      setShowPackageModal(true);
+                    }}
+                    className="px-4 py-2 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
+                  >
+                    <Plus size={14} /> {t('adminNewPackage')}
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('adminPackageName')}</th>
+                        <th className="px-6 py-4">{t('adminCreditsAmount')}</th>
+                        <th className="px-6 py-4">{t('adminPriceCents')}</th>
+                        <th className="px-6 py-4">{t('adminStripePriceId')}</th>
+                        <th className="px-6 py-4">{t('status')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {creditPackages.map((pkg) => (
+                        <tr key={pkg.id} className="hover:bg-white/[0.01] transition-colors">
+                          <td className="px-6 py-4 text-xs font-bold text-foreground">{pkg.name}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{pkg.credits_amount}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">
+                            {(pkg.price_cents / 100).toFixed(2)} {String(pkg.currency).toUpperCase()}
+                          </td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground font-mono truncate max-w-[180px]">
+                            {pkg.stripe_price_id}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={cn(
+                              "px-2 py-0.5 rounded-sm text-xs font-semibold border",
+                              pkg.is_active
+                                ? "bg-accent/10 text-accent border-accent/20"
+                                : "bg-surface-2 border-border text-muted-foreground"
+                            )}>
+                              {pkg.is_active ? t('adminActive') : t('adminInactive')}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => {
+                                  setEditingPackage(pkg);
+                                  setPackageForm({
+                                    name: pkg.name,
+                                    credits_amount: pkg.credits_amount,
+                                    price_cents: pkg.price_cents,
+                                    currency: pkg.currency,
+                                    stripe_price_id: pkg.stripe_price_id,
+                                    is_active: pkg.is_active,
+                                    sort_order: pkg.sort_order,
+                                  });
+                                  setShowPackageModal(true);
+                                }}
+                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                              >
+                                <Edit size={14} />
+                              </button>
+                              <button
+                                onClick={() => handleTogglePackage(pkg)}
+                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                              >
+                                {pkg.is_active ? <Ban size={14} /> : <CheckCircle2 size={14} />}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {creditPackages.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('noPacksYetStripeHint')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* User balances */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border flex items-center justify-between gap-4">
+                  <h3 className="text-sm font-semibold text-foreground">{t('adminUserBalances')}</h3>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={creditSearch}
+                      onChange={(e) => setCreditSearch(e.target.value)}
+                      placeholder={t('search')}
+                      className="pl-9 pr-3 py-2 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
+                        <th className="px-6 py-4">{t('currentBalanceLabel')}</th>
+                        <th className="px-6 py-4">{t('totalPurchased')}</th>
+                        <th className="px-6 py-4">{t('totalUsed')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {creditWallets
+                        .filter((w) => {
+                          if (!creditSearch.trim()) return true;
+                          const q = creditSearch.toLowerCase();
+                          return (
+                            String(w.profile?.full_name || '').toLowerCase().includes(q) ||
+                            String(w.profile?.email || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((w) => (
+                          <tr key={w.id} className="hover:bg-white/[0.01] transition-colors">
+                            <td className="px-6 py-4">
+                              <div className="font-bold text-xs text-foreground">{w.profile?.full_name || '—'}</div>
+                              <div className="text-xs text-muted-foreground">{w.profile?.email}</div>
+                            </td>
+                            <td className="px-6 py-4 text-xs font-bold text-foreground">{w.balance}</td>
+                            <td className="px-6 py-4 text-xs text-muted-foreground">{w.lifetime_purchased}</td>
+                            <td className="px-6 py-4 text-xs text-muted-foreground">{w.lifetime_used}</td>
+                            <td className="px-6 py-4 text-right">
+                              <button
+                                onClick={() => {
+                                  setCreditAdjustTarget({ id: w.id, name: w.profile?.full_name || w.profile?.email || w.id });
+                                  setCreditAdjustAmount('');
+                                  setCreditAdjustReason('');
+                                }}
+                                className="px-3 py-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all text-xs font-semibold"
+                              >
+                                {t('adminAdjustCredits')}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      {creditWallets.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('noWallets')}
                           </td>
                         </tr>
                       )}
