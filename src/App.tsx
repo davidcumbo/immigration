@@ -375,8 +375,27 @@ function AppContent() {
     );
   }
 
-  // Redirect to auth if not logged in
-  if (!session && !['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility'].includes(location.pathname)) {
+  // Routes a logged-out visitor may browse. Everything here is content the
+  // database already serves to the `anon` role — public content pages plus the
+  // legal/marketing pages. Anything personal or transactional (profile,
+  // messages, notifications, journey, pins, bookings, admin) is absent on
+  // purpose and still bounces to /auth below.
+  //
+  // Keep this list in sync with the RLS policies: a route only belongs here if
+  // anon can actually read the tables it queries. Two known exclusions —
+  // /profile/:id and /search both run `select('*')` on `profiles`, and anon
+  // holds column-level grants there (no email/birth_date), so a `*` is refused.
+  // They need explicit column lists before they can join this list.
+  const isPublicRoute =
+    ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility',
+     '/', '/specialists', '/services', '/accommodations', '/jobs', '/education', '/blog',
+     '/countries', '/market', '/turismo', '/eventos', '/statistics', '/process',
+     '/community', '/community-groups', '/register-business',
+    ].includes(location.pathname) ||
+    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/']
+      .some((prefix) => location.pathname.startsWith(prefix));
+
+  if (!session && !isPublicRoute) {
     return <Navigate to="/auth" replace state={{ from: location }} />;
   }
 
