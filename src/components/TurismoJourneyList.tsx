@@ -975,7 +975,7 @@ export function TurismoJourneyList({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 text-left">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 text-left">
               {journeys.map((journey) => {
                 const isDraft = journey.status === 'draft';
                 return (

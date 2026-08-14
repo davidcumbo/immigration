@@ -1394,15 +1394,18 @@ export function ChatGroupPage() {
             {!currentTopicId ? (
               activeTab === 'topics' ? (
                 <>
-                  {/* Topic Feed / List */}
-                  <div className="space-y-3">
+                  {/* Topic Feed / List — one bordered container with hairline
+                      dividers rather than separate bordered cards with gaps, so
+                      the rows read as a single organised list. */}
+                  <div>
                     {sortedTopics.length === 0 ? (
                       <div className="text-center py-12 bg-surface rounded-sm border border-border">
                         <Hash className="mx-auto text-muted-foreground mb-2" size={32} />
                         <p className="text-muted-foreground text-xs font-bold">{t('noTopicOpenYet')}</p>
                       </div>
                     ) : (
-                      sortedTopics.map((topic) => {
+                      <div className="bg-surface border border-border rounded-sm overflow-hidden divide-y divide-border">
+                      {sortedTopics.map((topic) => {
                         const count = topicMessageCounts[topic.id] || 0;
                         const isActive = currentTopicId === topic.id;
                         return (
@@ -1414,8 +1417,8 @@ export function ChatGroupPage() {
                               setCurrentTopicId(topic.id);
                             }}
                             className={cn(
-                              "bg-surface border border-border rounded-sm p-5 hover:bg-surface-2 hover:border-accent/40 transition-all cursor-pointer group relative overflow-hidden",
-                              isActive && "border-accent bg-surface-2"
+                              "p-4 hover:bg-surface-2 transition-colors cursor-pointer group relative overflow-hidden",
+                              isActive && "bg-surface-2"
                             )}
                           >
                             <div className="flex items-start justify-between gap-4">
@@ -1461,7 +1464,8 @@ export function ChatGroupPage() {
                             </div>
                           </motion.div>
                         );
-                      })
+                      })}
+                      </div>
                     )}
                   </div>
                 </>
