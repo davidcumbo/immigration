@@ -681,107 +681,6 @@ export const PostCard: React.FC<{
         )}
       </AnimatePresence>
 
-      {/* Header Info (Reddit Style - External) */}
-      <div className="p-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <div 
-              className="w-8 h-8 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
-              onClick={handleAuthorClick}
-            >
-              <Avatar 
-                src={post.author.avatar} 
-                className="w-full h-full"
-                iconClassName="text-muted-foreground"
-              />
-            </div>
-            {post.author.isVerified && (
-              <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span
-                className="font-bold text-sm text-foreground hover:underline cursor-pointer"
-                onClick={handleAuthorClick}
-              >
-                {post.author.name}
-              </span>
-              <span className="text-muted-foreground text-sm">•</span>
-              <span className="text-sm text-muted-foreground">
-                {formatTime(post.timestamp)}
-              </span>
-              {hasSlides && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                  <BookOpen size={10} className="text-accent" />
-                  <span className="text-xs font-bold text-accent">
-                    {slides.length} {slides.length === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-1 shrink-0">
-          {post.author.isBusiness && (
-            <button
-               onClick={(e) => {
-                 e.stopPropagation();
-                 handleAction(() => openBooking(post.author.id!));
-               }}
-               className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
-            >
-              <Calendar size={14} className="shrink-0 text-surface" />
-              <span className="hidden md:inline">{t('bookNow')}</span>
-            </button>
-          )}
-
-          {isOwnPost && (
-            <div className="relative">
-              <button
-                onClick={(e) => { e.stopPropagation(); setShowAuthorMenu((v) => !v); }}
-                className="p-2 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
-                title={t('more') || 'Mais'}
-              >
-                <MoreHorizontal size={18} />
-              </button>
-              <AnimatePresence>
-                {showAuthorMenu && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                    className="absolute right-0 mt-2 w-40 bg-surface border border-border rounded-sm overflow-hidden z-20 p-1"
-                  >
-                    {/* Video posts are create/delete only — youtube_url is fixed at
-                        creation and the composer has no path to change it. */}
-                    {!embedUrl && (
-                      <button
-                        onClick={(e) => { e.stopPropagation(); handleEditPost(); }}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-foreground hover:bg-surface-2 transition-colors"
-                      >
-                        <Edit3 size={14} className="text-muted-foreground" />
-                        {t('edit') || 'Editar'}
-                      </button>
-                    )}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
-                      className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-danger hover:bg-surface-2 transition-colors"
-                    >
-                      <Trash2 size={14} />
-                      {t('delete') || 'Eliminar'}
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Delete confirmation — platform-styled, same pattern as the report modal. */}
       <AnimatePresence>
         {showDeleteConfirm && (
@@ -861,6 +760,112 @@ export const PostCard: React.FC<{
 
       {/* Media Content */}
       <div className="relative">
+        {/* Header overlay — avatar/name/time/slide-badge/menu sit ON the image
+            itself (Reels-style) instead of a separate bar above it. z-10 keeps
+            it below the carousel's own z-20 progress bar, so slide progress
+            stays visible through it; everything else here has no z-index, so
+            z-10 alone is enough to paint above the media. */}
+        <div className="absolute inset-x-0 top-0 z-10 pointer-events-none">
+          <div className="h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+        </div>
+        <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="relative shrink-0">
+              <div
+                className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2"
+                onClick={handleAuthorClick}
+              >
+                <Avatar
+                  src={post.author.avatar}
+                  className="w-full h-full"
+                  iconClassName="text-muted-foreground"
+                />
+              </div>
+              {post.author.isVerified && (
+                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+              <span
+                className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
+                onClick={handleAuthorClick}
+              >
+                {post.author.name}
+              </span>
+              <span className="text-white/70 text-sm shrink-0 drop-shadow-sm">•</span>
+              <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
+                {formatTime(post.timestamp)}
+              </span>
+              {hasSlides && (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 border border-white/20 rounded-sm shrink-0">
+                  <BookOpen size={10} className="text-white" />
+                  <span className="text-xs font-bold text-white">
+                    {slides.length} {slides.length === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {post.author.isBusiness && (
+              <button
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   handleAction(() => openBooking(post.author.id!));
+                 }}
+                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
+              >
+                <Calendar size={14} className="shrink-0 text-surface" />
+                <span className="hidden md:inline">{t('bookNow')}</span>
+              </button>
+            )}
+
+            {isOwnPost && (
+              <div className="relative">
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowAuthorMenu((v) => !v); }}
+                  className="p-2 text-white/90 hover:text-white hover:bg-white/10 rounded-sm transition-colors"
+                  title={t('more') || 'Mais'}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+                <AnimatePresence>
+                  {showAuthorMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      className="absolute right-0 mt-2 w-40 bg-surface border border-border rounded-sm overflow-hidden z-20 p-1"
+                    >
+                      {/* Video posts are create/delete only — youtube_url is fixed at
+                          creation and the composer has no path to change it. */}
+                      {!embedUrl && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleEditPost(); }}
+                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-foreground hover:bg-surface-2 transition-colors"
+                        >
+                          <Edit3 size={14} className="text-muted-foreground" />
+                          {t('edit') || 'Editar'}
+                        </button>
+                      )}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-danger hover:bg-surface-2 transition-colors"
+                      >
+                        <Trash2 size={14} />
+                        {t('delete') || 'Eliminar'}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+          </div>
+        </div>
+
         {embedUrl ? (
           <div
             onClick={() => setShowVideoModal(true)}
@@ -934,7 +939,7 @@ export const PostCard: React.FC<{
           className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
           <MessageCircle size={18} />
-          <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
+          <span className="text-sm font-bold whitespace-nowrap">{commentsCount} <span className="hidden md:inline">{t('comments') || 'Comments'}</span></span>
         </button>
 
         <button
@@ -1019,75 +1024,86 @@ export const PostCard: React.FC<{
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="relative w-full max-w-2xl bg-surface rounded-sm border border-border overflow-hidden max-h-[90vh] flex flex-col"
             >
-              <div className="border-b border-border bg-surface-2 shrink-0">
-                {/* Author row — same avatar/name/time as the feed card's own header,
-                    so it's the first thing shown above the photo/slide here too. */}
-                <div className="p-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="relative shrink-0">
-                      <div
-                        className="w-8 h-8 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
-                        onClick={handleAuthorClick}
-                      >
-                        <Avatar
-                          src={post.author.avatar}
-                          className="w-full h-full"
-                          iconClassName="text-muted-foreground"
-                        />
-                      </div>
-                      {post.author.isVerified && (
-                        <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                          <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className="font-bold text-sm text-foreground hover:underline cursor-pointer truncate"
-                        onClick={handleAuthorClick}
-                      >
-                        {post.author.name}
-                      </span>
-                      <span className="text-muted-foreground text-sm shrink-0">•</span>
-                      <span className="text-sm text-muted-foreground shrink-0">
-                        {formatTime(post.timestamp)}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setShowDescriptionModal(false)}
-                    className="p-1.5 hover:bg-surface rounded-sm transition-colors text-muted-foreground hover:text-foreground shrink-0"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-                <h3 className="px-4 pb-3 text-sm font-semibold text-foreground truncate">{post.title || t('postDescription')}</h3>
-              </div>
+              {/* Floating close button — same treatment as the video modal's,
+                  since the author row that used to live in a fixed bar here now
+                  overlays the image itself instead (see below) and there's no
+                  separate bar left to hang a close button off of. */}
+              <button
+                onClick={() => setShowDescriptionModal(false)}
+                className="absolute top-3 right-3 z-20 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
+              >
+                <X size={18} />
+              </button>
               <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
                 {/* Opens on the slide the reader was on in the feed, and keeps that
                     position in sync when they keep swiping here. */}
                 {hasSlides && (
-                  <PostCarousel
-                    activeIndex={slideIndex}
-                    onIndexChange={handleSlideChange}
-                    showIndicator
-                    showProgress
-                    enableKeyboard
-                    ariaLabel={post.title || t('postDescription')}
-                  >
-                    {renderCover(false, false)}
-                    {slides.map((slide, index) => (
-                      <PostSlideView
-                        key={slide.id}
-                        slide={slide}
-                        index={index + 1}
-                        total={slides.length}
-                      />
-                    ))}
-                  </PostCarousel>
+                  <div className="relative">
+                    {/* Author row overlaid on the image — same treatment as the
+                        feed card's own header, so both look the same. No slide
+                        badge/menu here: the carousel below already shows its own
+                        slide-position indicator, and edit/delete stays reachable
+                        from the feed card's own menu rather than duplicating it. */}
+                    <div className="absolute inset-x-0 top-0 z-10 pointer-events-none">
+                      <div className="h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+                    </div>
+                    <div className="absolute inset-x-0 top-0 z-10 p-3 pr-14 flex items-center gap-2 min-w-0">
+                      <div className="relative shrink-0">
+                        <div
+                          className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2"
+                          onClick={handleAuthorClick}
+                        >
+                          <Avatar
+                            src={post.author.avatar}
+                            className="w-full h-full"
+                            iconClassName="text-muted-foreground"
+                          />
+                        </div>
+                        {post.author.isVerified && (
+                          <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                            <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
+                          onClick={handleAuthorClick}
+                        >
+                          {post.author.name}
+                        </span>
+                        <span className="text-white/70 text-sm shrink-0 drop-shadow-sm">•</span>
+                        <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
+                          {formatTime(post.timestamp)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <PostCarousel
+                      activeIndex={slideIndex}
+                      onIndexChange={handleSlideChange}
+                      showIndicator
+                      showProgress
+                      enableKeyboard
+                      ariaLabel={post.title || t('postDescription')}
+                    >
+                      {renderCover(false, false)}
+                      {slides.map((slide, index) => (
+                        <PostSlideView
+                          key={slide.id}
+                          slide={slide}
+                          index={index + 1}
+                          total={slides.length}
+                        />
+                      ))}
+                    </PostCarousel>
+                  </div>
                 )}
 
                 <div className="p-6">
+                  {post.title && !isPickedCover(post.image) && (
+                    <h3 className="text-sm font-semibold text-foreground mb-4">{post.title}</h3>
+                  )}
                   {!hasSlides && (
                     <div
                       className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
@@ -1142,7 +1158,7 @@ export const PostCard: React.FC<{
                     className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
                   >
                     <MessageCircle size={18} />
-                    <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
+                    <span className="text-sm font-bold whitespace-nowrap">{commentsCount} <span className="hidden md:inline">{t('comments') || 'Comments'}</span></span>
                   </button>
 
                   <button
