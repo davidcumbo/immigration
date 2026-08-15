@@ -15,13 +15,24 @@ import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLaye
 import './spatial.css';
 
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
+// Atlantic-centred start so Europe/Africa/the Americas are all in frame while
+// the globe spins — a generic, pleasant "whole Earth" shot, not tied to any
+// one user's location (which isn't known yet at this point anyway).
+const SPACE_CENTER: [number, number] = [-20, 15];
+const GROUND_ZOOM = 17;
+const INTRO_FLIGHT_MS = 4000;
+const SPIN_DEGREES_PER_FRAME = 0.05;
 
 /**
- * Full-screen 3D map for HIMMIH Pins — MapEngine (terrain/buildings/sky) with
- * geo_pins layered on via pinGlLayer.ts. This view owns the data (fetch +
- * selection); all map rendering lives in the two reusable modules so a future
- * module (Stories/Events/Journeys) can mount MapEngine and attach its own
- * layer the same way, without touching this file.
+ * Full-screen map for HIMMIH Pins — MapEngine's globe projection (satellite
+ * Earth, no terrain/3D buildings) with geo_pins layered on via pinGlLayer.ts.
+ * Opens pulled back over the whole planet, slowly spinning, then flies down
+ * to the user's real position the moment it's known — MapLibre's own globe/
+ * mercator interpolation is what turns that descent into flat satellite
+ * imagery on arrival, not anything this view does by hand. This view owns the
+ * data (fetch + selection); all map rendering lives in the two reusable
+ * modules so a future module (Stories/Events/Journeys) can mount MapEngine
+ * and attach its own layer the same way, without touching this file.
  */
 export function PinMapView() {
   const { t } = useLanguage();
@@ -33,7 +44,8 @@ export function PinMapView() {
   const engineRef = useRef<MapEngineHandle>(null);
   const layerRef = useRef<PinGlLayerHandle | null>(null);
   const storyLayerRef = useRef<StoryMarkerLayerHandle | null>(null);
-  const [followUser, setFollowUser] = useState(true);
+  const [followUser, setFollowUser] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [selected, setSelected] = useState<NearbyGeoPin | null>(null);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -74,10 +86,46 @@ export function PinMapView() {
   useEffect(() => { if (mapReady) layerRef.current?.setPins(pins); }, [pins, mapReady]);
   useEffect(() => { if (mapReady) storyLayerRef.current?.setStories(stories); }, [stories, mapReady]);
 
+  // Slow globe spin while nothing else is happening — stops the moment the
+  // descent starts (`introDone` flips), and the flyTo below takes the bearing
+  // back to 0 as part of that same animation.
+  useEffect(() => {
+    if (!mapReady || introDone) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const map = engineRef.current?.getMap();
+    if (!map) return;
+    let raf = 0;
+    const spin = () => {
+      map.setBearing((map.getBearing() + SPIN_DEGREES_PER_FRAME) % 360);
+      raf = requestAnimationFrame(spin);
+    };
+    raf = requestAnimationFrame(spin);
+    return () => cancelAnimationFrame(raf);
+  }, [mapReady, introDone]);
+
+  // The one-time "fall from space" descent: fires the instant a real position
+  // is known, or onto the Lisbon fallback if location permission is denied —
+  // either way the globe shouldn't spin forever with nothing to land on.
+  useEffect(() => {
+    if (!mapReady || introDone) return;
+    if (pose) {
+      setIntroDone(true);
+      engineRef.current?.flyTo({
+        center: [pose.longitude, pose.latitude], zoom: GROUND_ZOOM, pitch: 0, bearing: 0, durationMs: INTRO_FLIGHT_MS,
+      });
+      const timer = setTimeout(() => setFollowUser(true), INTRO_FLIGHT_MS + 200);
+      return () => clearTimeout(timer);
+    }
+    if (session.status === 'error') {
+      setIntroDone(true);
+      engineRef.current?.flyTo({ center: LISBON_FALLBACK, zoom: 14, pitch: 0, bearing: 0, durationMs: INTRO_FLIGHT_MS });
+    }
+  }, [mapReady, pose, introDone, session.status]);
+
   const handleRecenter = () => {
     if (!pose) return;
     setFollowUser(true);
-    engineRef.current?.easeTo({ center: [pose.longitude, pose.latitude], zoom: 16, pitch: 60, bearing: -20 });
+    engineRef.current?.easeTo({ center: [pose.longitude, pose.latitude], zoom: GROUND_ZOOM, pitch: 0, bearing: 0 });
   };
 
   return (
@@ -85,10 +133,11 @@ export function PinMapView() {
       <MapEngine
         ref={engineRef}
         className="absolute inset-0"
-        center={pose ? [pose.longitude, pose.latitude] : LISBON_FALLBACK}
-        zoom={16}
-        pitch={60}
-        bearing={-20}
+        globe
+        center={SPACE_CENTER}
+        zoom={1.3}
+        pitch={0}
+        bearing={0}
         userLocation={pose ? { lng: pose.longitude, lat: pose.latitude, accuracy: pose.accuracy } : null}
         followUser={followUser}
         onFatalError={() => setMapFailed(true)}
@@ -146,7 +195,20 @@ export function PinMapView() {
         </div>
       )}
 
-      {!mapFailed && (!pose || isLoading) && (
+      {/* No dark scrim while we're still waiting on a position — the spinning
+          globe underneath is the point, not something to dim out. Once a pose
+          exists the descent has started (or finished) and the same pill
+          instead reports the pins fetch, where a scrim never applied before. */}
+      {!mapFailed && !pose && session.status !== 'error' && (
+        <div className="absolute inset-x-0 bottom-24 flex justify-center pointer-events-none">
+          <div className="himmih-glass flex items-center gap-2 px-4 py-2.5 rounded-full">
+            <Loader2 size={18} className="animate-spin" style={{ color: 'var(--himmih-accent)' }} />
+            <span className="text-xs font-bold text-white/80">{t('pinsCapturingLocation')}</span>
+          </div>
+        </div>
+      )}
+
+      {!mapFailed && pose && isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 pointer-events-none">
           <div className="himmih-glass flex items-center gap-2 px-4 py-2.5 rounded-full">
             <Loader2 size={18} className="animate-spin" style={{ color: 'var(--himmih-accent)' }} />

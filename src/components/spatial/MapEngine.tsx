@@ -92,6 +92,15 @@ export interface MapEngineProps {
    * (Attribution is not covered by this — MapTiler/OSM require it on every map.)
    */
   controls?: boolean;
+  /**
+   * Initial only, like center/zoom/pitch/bearing. Switches MapLibre's globe
+   * projection on — a spinnable 3D Earth at low zoom that MapLibre itself
+   * interpolates into the ordinary flat satellite view as the camera zooms
+   * in, with no manual toggling needed. Also skips terrain and 3D building
+   * extrusion entirely (the two heaviest things this engine can render), so
+   * a globe camera that starts pulled back over the whole planet stays cheap.
+   */
+  globe?: boolean;
   /** Eases the camera to follow `userLocation`, ignoring GPS jitter under ~5m. */
   followUser?: boolean;
   onReady?: (map: MapLibreMap) => void;
@@ -115,7 +124,7 @@ export interface MapEngineHandle {
  * standing up its own MapLibre instance.
  */
 export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function MapEngine(
-  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, followUser, onReady, onFatalError },
+  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, globe = false, followUser, onReady, onFatalError },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +179,19 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
       // the map down with it — and MapLibre fires `load` from inside its own
       // render loop, where a thrown listener error is swallowed rather than
       // reported, so anything uncaught here would vanish without a trace.
-      try { setupTerrainAndBuildings(map); } catch (err) { console.error('[MapEngine] terrain/buildings', err); }
+      try {
+        if (globe) {
+          // No terrain/building setup at all here — a globe camera routinely
+          // sits far enough out that neither would be visible, so the cost
+          // would be pure waste. MapLibre grows the atmospheric edge glow on
+          // its own once the sky is set; the projection change is what turns
+          // the flat basemap into a sphere.
+          map.setProjection({ type: 'globe' });
+          setupSky(map);
+        } else {
+          setupTerrainAndBuildings(map);
+        }
+      } catch (err) { console.error('[MapEngine] terrain/buildings', err); }
       try { onReady?.(map); } catch (err) { console.error('[MapEngine] onReady', err); }
     });
 
@@ -305,9 +326,15 @@ function setupTerrainAndBuildings(map: MapLibreMap): void {
     }, beforeId);
   }
 
-  // Sky is a Map-level property (map.setSky), not an addLayer type, in this
-  // MapLibre version. Daylight tones, because the basemap is satellite imagery
-  // shot in daylight — a night sky above it would read as a broken composite.
+  setupSky(map);
+}
+
+// Sky is a Map-level property (map.setSky), not an addLayer type, in this
+// MapLibre version. Daylight tones, because the basemap is satellite imagery
+// shot in daylight — a night sky above it would read as a broken composite.
+// Under globe projection this is also what draws the atmospheric halo around
+// the sphere's edge.
+function setupSky(map: MapLibreMap): void {
   map.setSky({
     'sky-color': '#3f7dbf',
     'horizon-color': '#cfe3f5',
