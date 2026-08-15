@@ -5,13 +5,13 @@ import type { Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl';
 import type { Feature } from 'geojson';
 import { pinMarkerTone, PIN_MARKER_COLORS, type NearbyGeoPin } from '../../types/geoPin';
 
-// GPU-native clustered pin layer for MapEngine/PinMapView. Deliberately built
-// from `circle` layers rather than custom icon sprites: circle-radius,
-// circle-opacity and circle-blur are all PAINT properties, and paint
-// properties are the ones MapLibre can animate smoothly on their own via
-// `<prop>-transition` — so hover/click "pop" needs no per-frame JS, only a
-// feature-state flip. (icon-size, by contrast, is a layout property with no
-// native transition, which is why this isn't a symbol/sprite layer.)
+// GPU-native clustered pin layer for MapEngine/PinMapView. Each pin is a
+// teardrop icon (CORE_LAYER, a `symbol` layer) with a soft `circle` glow
+// underneath it (HALO_LAYER) for hover/click feedback — circle-radius and
+// circle-opacity are PAINT properties, which is what lets MapLibre ease them
+// smoothly on its own via `<prop>-transition` off a feature-state flip, no
+// per-frame JS. (icon-size is a layout property with no such transition,
+// which is why the "pop" lives in the halo rather than the icon itself.)
 //
 // Source is `cluster: true`, so pins that overlap at the current zoom collapse
 // into a count bubble automatically — the "cluster when zoomed out" and
@@ -25,6 +25,42 @@ const HALO_LAYER = 'himmih-pin-halo';
 const CORE_LAYER = 'himmih-pin-core';
 
 const CLICK_POP_MS = 260;
+// How close the camera pulls in when a pin is tapped — close enough to read
+// the note's surroundings, capped so tapping a pin never zooms OUT.
+const PIN_FOCUS_ZOOM = 18;
+
+// The classic teardrop marker, tinted per pin at render time instead of five
+// separate images — one SDF icon registered once, coloured via `icon-color`
+// the same way the circle layers below were coloured via `circle-color`.
+// It's Lucide's own MapPin glyph (the icon already used elsewhere in Pins as
+// the category fallback) rasterized as a solid silhouette: filled outline
+// with the inner ring punched out, so it reads as "pin with a window" rather
+// than a plain teardrop.
+const PIN_ICON_ID = 'himmih-pin-marker';
+const PIN_ICON_PX = 96;
+const PIN_ICON_VIEWBOX = 24;
+const PIN_ICON_OUTER_PATH =
+  'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0';
+const PIN_ICON_HOLE = { cx: 12, cy: 10, r: 3 };
+
+function buildPinIcon(): { width: number; height: number; data: Uint8ClampedArray } {
+  const canvas = document.createElement('canvas');
+  canvas.width = PIN_ICON_PX;
+  canvas.height = PIN_ICON_PX;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(PIN_ICON_PX / PIN_ICON_VIEWBOX, PIN_ICON_PX / PIN_ICON_VIEWBOX);
+  ctx.fillStyle = '#fff';
+  ctx.fill(new Path2D(PIN_ICON_OUTER_PATH));
+  // Punch the inner ring out of the silhouette rather than drawing it on top —
+  // an SDF image is read from its alpha channel, so a circle merely painted
+  // over the fill would still read as solid.
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.arc(PIN_ICON_HOLE.cx, PIN_ICON_HOLE.cy, PIN_ICON_HOLE.r, 0, Math.PI * 2);
+  ctx.fill();
+  const { data } = ctx.getImageData(0, 0, PIN_ICON_PX, PIN_ICON_PX);
+  return { width: PIN_ICON_PX, height: PIN_ICON_PX, data };
+}
 
 export interface PinGlLayerHandle {
   setPins: (pins: NearbyGeoPin[]) => void;
@@ -107,23 +143,27 @@ export function attachPinLayer(
     });
   }
 
+  if (!map.hasImage(PIN_ICON_ID)) {
+    map.addImage(PIN_ICON_ID, buildPinIcon(), { sdf: true, pixelRatio: 2 });
+  }
+
   if (!map.getLayer(CORE_LAYER)) {
     map.addLayer({
       id: CORE_LAYER,
-      type: 'circle',
+      type: 'symbol',
       source: SOURCE_ID,
       filter: ['!', ['has', 'point_count']],
+      layout: {
+        'icon-image': PIN_ICON_ID,
+        'icon-size': 0.65,
+        'icon-anchor': 'bottom',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
       paint: {
-        'circle-color': toneColorExpr,
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 2,
-        'circle-radius': [
-          'case',
-          ['boolean', ['feature-state', 'active'], false], 10,
-          ['boolean', ['feature-state', 'hover'], false], 8.5,
-          7,
-        ],
-        'circle-radius-transition': { duration: 220 },
+        'icon-color': toneColorExpr,
+        'icon-halo-color': '#ffffff',
+        'icon-halo-width': 1,
       },
     });
   }
@@ -169,6 +209,12 @@ export function attachPinLayer(
     window.setTimeout(() => {
       map.setFeatureState({ source: SOURCE_ID, id: feature.id! }, { active: false });
     }, CLICK_POP_MS);
+
+    // Pull the camera onto the pin before/while its note opens — only ever
+    // zooms IN (Math.max), so tapping a pin you're already close to doesn't
+    // pull the view back out.
+    const coords = (feature!.geometry as { coordinates: [number, number] }).coordinates;
+    map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), PIN_FOCUS_ZOOM), duration: 900, essential: true });
 
     onSelect(id);
   };
