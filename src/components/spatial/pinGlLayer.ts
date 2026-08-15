@@ -213,7 +213,7 @@ export function attachPinLayer(
     // Pull the camera onto the pin before/while its note opens — only ever
     // zooms IN (Math.max), so tapping a pin you're already close to doesn't
     // pull the view back out.
-    const coords = (feature!.geometry as { coordinates: [number, number] }).coordinates;
+    const coords = (feature!.geometry as any).coordinates as [number, number];
     map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), PIN_FOCUS_ZOOM), duration: 900, essential: true });
 
     onSelect(id);
