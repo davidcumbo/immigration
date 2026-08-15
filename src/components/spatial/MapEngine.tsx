@@ -186,7 +186,17 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
           // would be pure waste. MapLibre grows the atmospheric edge glow on
           // its own once the sky is set; the projection change is what turns
           // the flat basemap into a sphere.
-          map.setProjection({ type: 'globe' });
+          //
+          // The bare string `'globe'` is NOT a real projection value in this
+          // MapLibre version — passing it is silently ignored and the map
+          // stays flat mercator. The actual terminal projections are
+          // `'mercator'` and `'vertical-perspective'` (the true rotatable
+          // sphere); a true globe-at-low-zoom/flat-at-high-zoom map is this
+          // zoom-keyed interpolation between the two, straight from
+          // MapLibre's own style-spec reference example for `projection`.
+          map.setProjection({
+            type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 6, 'mercator'],
+          });
           setupSky(map);
         } else {
           setupTerrainAndBuildings(map);
