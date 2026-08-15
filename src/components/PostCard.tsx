@@ -79,6 +79,9 @@ export const PostCard: React.FC<{
   const [isDeleted, setIsDeleted] = useState(false);
   const [isStamped, setIsStamped] = useState(post.isStamped || false);
   const [stampsCount, setStampsCount] = useState(post.likes || 0);
+  // Local so a comment delete (see onCommentCountChange below) can move it the
+  // instant it happens, instead of waiting for the post row to be refetched.
+  const [commentsCount, setCommentsCount] = useState(post.comments || 0);
   const [isSaved, setIsSaved] = useState(false);
   const [sharesCount, setSharesCount] = useState(post.shares || 0);
   const [savesCount, setSavesCount] = useState(post.saves || 0);
@@ -887,10 +890,10 @@ export const PostCard: React.FC<{
           className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
           <MessageCircle size={18} />
-          <span className="text-sm font-bold">{post.comments} {t('comments') || 'Comments'}</span>
+          <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
         </button>
 
-        <button 
+        <button
           onClick={() => setShowShareMenu(true)}
           className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
@@ -898,7 +901,7 @@ export const PostCard: React.FC<{
           <span className="text-sm font-bold hidden md:inline">{t('share') || 'Share'}</span>
         </button>
 
-        <button 
+        <button
           onClick={handleToggleSave}
           className={cn(
             "p-2 hover:bg-surface-2 rounded-sm transition-colors ml-auto",
@@ -919,7 +922,11 @@ export const PostCard: React.FC<{
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <CommentSection postId={post.id} session={session} />
+            <CommentSection
+              postId={post.id}
+              session={session}
+              onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
+            />
           </motion.div>
         )}
       </AnimatePresence>
@@ -1061,7 +1068,7 @@ export const PostCard: React.FC<{
 
                   <div className="flex items-center gap-2 p-2 text-muted-foreground">
                     <MessageCircle size={18} />
-                    <span className="text-sm font-bold">{post.comments} {t('comments') || 'Comments'}</span>
+                    <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
                   </div>
 
                   <button
@@ -1084,7 +1091,11 @@ export const PostCard: React.FC<{
                 </div>
 
                 {/* Comments: always visible in the full post view, with the input to write one */}
-                <CommentSection postId={post.id} session={session} />
+                <CommentSection
+                  postId={post.id}
+                  session={session}
+                  onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
+                />
               </div>
             </motion.div>
           </div>

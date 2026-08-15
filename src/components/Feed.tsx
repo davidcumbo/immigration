@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -33,6 +33,22 @@ import { DEFAULT_BLOG_POSTS, DEFAULT_NEWS_POSTS } from '../pages/BlogPage';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
+type FeedMode = 'text' | 'video';
+
+/**
+ * Is this feed item a video post?
+ *
+ * Deliberately just the `youtube_url` column — the same column the posts query
+ * below filters each mode by server-side. PostCard additionally falls back to
+ * scanning `content` for a pasted link (for posts that predate the column), but
+ * that check can't be pushed into the SQL filter; matching it here anyway would
+ * let a post pass one mode's DB filter and then get discarded by this client
+ * check, disappearing from both tabs instead of landing in one.
+ */
+function isVideoPost(item: any) {
+  return item.type === 'post' && !!item.youtube_url;
+}
+
 export function Feed() {
   const { session } = useAuth();
   const { t } = useLanguage();
@@ -46,6 +62,9 @@ export function Feed() {
   const [sidebarNews, setSidebarNews] = useState<any[]>([]);
   const [sidebarArticles, setSidebarArticles] = useState<any[]>([]);
   const [loadingSidebar, setLoadingSidebar] = useState(false);
+  // Text is the feed's main mode: videos are kept out of it entirely and only
+  // shown when the reader switches to the video tab.
+  const [feedMode, setFeedMode] = useState<FeedMode>('text');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -207,13 +226,17 @@ export function Feed() {
     isLoading,
     isRefetching,
   } = useInfiniteQuery({
-    queryKey: FEED_QUERY_KEY,
+    // Each mode is its own cached query. The key still starts with FEED_QUERY_KEY,
+    // so the existing prefix invalidation (`['feed']`, from ProfilePage) keeps
+    // clearing both.
+    queryKey: [...FEED_QUERY_KEY, feedMode],
     queryFn: async ({ pageParam }: { pageParam: FeedPageParam }) => {
       // Normalised rather than destructured directly: pageParam can come back
       // from the persisted localStorage cache in an older shape. See
       // normalizeFeedPageParam for the incident this guards against.
       const { page, turismoCursor } = normalizeFeedPageParam(pageParam);
       const PAGE_SIZE_POSTS = 20;
+      const isVideoMode = feedMode === 'video';
 
       // The 4 sources below are independent of each other, so they run as one
       // Promise.all round trip instead of 4 sequential awaits (previously the
@@ -227,18 +250,34 @@ export function Feed() {
       // maintained by triggers (see the 20260808101000 migration) and read
       // directly; "did I like this?" is answered by one small batched query
       // below instead of embedding the whole stamps table per post.
+      // posts.youtube_url is the filter that keeps each mode's response to
+      // roughly half the row count and none of the other mode's images/rich
+      // text — pushed down to Postgres instead of fetching everything and
+      // discarding half of it in the browser. (Legacy posts that carry a
+      // YouTube link only inside `content`, from before this column existed,
+      // can't be caught by this filter — same edge case PostCard's own
+      // isVideoPost fallback exists for. Rare enough not to be worth an ilike
+      // scan on every page load.)
+      let postsQuery = supabase
+        .from('posts')
+        .select(`
+          id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+          text_align, vertical_align, likes_count, comments_count,
+          author:profiles(name:full_name, avatar:avatar_url, role),
+          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
+          ${POST_SLIDES_SELECT}
+        `)
+        .order('created_at', { ascending: false })
+        .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
+      postsQuery = isVideoMode ? postsQuery.not('youtube_url', 'is', null) : postsQuery.is('youtube_url', null);
+
+      // Turismo posts, journeys and events are never video posts, so the video
+      // tab skips all three round trips entirely instead of fetching and then
+      // throwing them away on every page.
+      const EMPTY_RES = { data: [], error: null } as const;
       const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
-        supabase
-          .from('posts')
-          .select(`
-            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
-            text_align, vertical_align, likes_count, comments_count,
-            author:profiles(name:full_name, avatar:avatar_url, role),
-            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-            ${POST_SLIDES_SELECT}
-          `)
-          .order('created_at', { ascending: false })
-          .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1),
+        postsQuery,
+        isVideoMode ? Promise.resolve(EMPTY_RES) :
         // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
         // that made every page after the first refetch the same 10 rows).
         // turismoCursor is carried in pageParam itself (see getNextPageParam
@@ -251,7 +290,7 @@ export function Feed() {
           p_limit: 10,
           p_cursor: turismoCursor,
         }),
-        supabase
+        isVideoMode ? Promise.resolve(EMPTY_RES) : supabase
           .from('turismo_journeys')
           .select(`
             *,
@@ -264,7 +303,7 @@ export function Feed() {
           .or('status.eq.published,status.is.null')
           .order('created_at', { ascending: false })
           .range(page * 5, (page + 1) * 5 - 1),
-        supabase
+        isVideoMode ? Promise.resolve(EMPTY_RES) : supabase
           .from('events')
           .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
           .order('created_at', { ascending: false })
@@ -423,6 +462,13 @@ export function Feed() {
   // Flattened items for rendering
   const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
 
+  // The video tab is videos only — journeys, turismo groups and events all stay
+  // in the text feed, which is everything that isn't a video post.
+  const visibleItems = useMemo(
+    () => feedItems.filter(item => (feedMode === 'video' ? isVideoPost(item) : !isVideoPost(item))),
+    [feedItems, feedMode]
+  );
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -480,6 +526,38 @@ export function Feed() {
             grid column keeps the feed flush against it. */}
         <div className="lg:col-span-8 space-y-6 w-full -mt-12 relative z-10">
           <div className="relative z-10">
+            {/* Mode bar. Deliberately the same box as a post card's header row:
+                same width (same container as the cards), same surface/border/
+                radius, and the same 56px height — p-3 around a 32px control,
+                exactly like the header's 32px avatar. Sticks under the site
+                header (56px, the offset the right sidebar already uses) so it
+                stays reachable while scrolling. It sits OUTSIDE the wrapper
+                below on purpose: that wrapper is `overflow-hidden`, which would
+                kill `sticky`.
+                Gap to the first card matches the card-to-card gap (4px mobile,
+                10px desktop). */}
+            <div className="sticky top-[56px] z-20 mb-1 sm:mb-[10px] h-14 p-3 flex items-center gap-2 bg-surface border border-border rounded-sm">
+              {([
+                { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
+                { mode: 'video' as const, icon: Video, label: t('feedTabVideos') || 'Vídeos' },
+              ]).map(({ mode, icon: Icon, label }) => (
+                <button
+                  key={mode}
+                  onClick={() => setFeedMode(mode)}
+                  aria-pressed={feedMode === mode}
+                  className={cn(
+                    "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
+                    feedMode === mode
+                      ? "bg-accent text-accent-foreground border-accent"
+                      : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
+                  )}
+                >
+                  <Icon size={14} className="shrink-0" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div
               className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden"
             >
@@ -488,7 +566,7 @@ export function Feed() {
                   they read as tightly packed instead of loosely scattered.
                   Desktop (sm+) is unchanged at the original 10px gap. */}
               <div className="relative z-10 flex flex-col gap-1 sm:gap-[10px]">
-                {feedItems.map(item => {
+                {visibleItems.map(item => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown
                   // shape must render nothing, never fall through to another card.
@@ -526,8 +604,13 @@ export function Feed() {
                   <PostSkeleton />
                 </div>
               )}
-              {!hasNextPage && feedItems.length > 0 && (
+              {!hasNextPage && visibleItems.length > 0 && (
                 <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
+              )}
+              {/* Filtering can empty the list while pages remain — only call it
+                  empty once every page has been fetched. */}
+              {!hasNextPage && !isFetchingNextPage && visibleItems.length === 0 && feedMode === 'video' && (
+                <p className="text-muted-foreground text-sm font-semibold">{t('noVideoPosts') || 'Ainda não há publicações de vídeo.'}</p>
               )}
             </div>
           </div>

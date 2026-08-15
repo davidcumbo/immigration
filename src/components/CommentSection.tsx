@@ -24,13 +24,44 @@ interface Comment {
 interface CommentSectionProps {
   postId: string;
   session: Session | null;
+  /** Lets the post card keep its own comment count in step the moment a delete lands, without waiting on a refetch. */
+  onCommentCountChange?: (delta: number) => void;
 }
 
 // Beyond this, deeper replies stop indenting further and render flush with
 // this level instead of continuing to eat into the card's width.
 const MAX_INDENT_DEPTH = 4;
 
-export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session }) => {
+// Total node count of a reply subtree — parent_id cascades ON DELETE, so
+// deleting a comment with replies removes all of them too, and the count
+// decrement handed up to the post card must match that.
+function countCommentTree(nodes: Comment[]): number {
+  return nodes.reduce((sum, n) => sum + 1 + countCommentTree(n.replies || []), 0);
+}
+
+// Removes `id` from the (possibly nested) comment tree without mutating it,
+// returning the new tree plus how many nodes came out (the comment itself
+// plus every reply under it).
+function removeCommentFromTree(nodes: Comment[], id: string): { next: Comment[]; removed: number } {
+  let removed = 0;
+  const next: Comment[] = [];
+  for (const node of nodes) {
+    if (node.id === id) {
+      removed += 1 + countCommentTree(node.replies || []);
+      continue;
+    }
+    if (node.replies && node.replies.length > 0) {
+      const nested = removeCommentFromTree(node.replies, id);
+      removed += nested.removed;
+      next.push(nested.removed > 0 ? { ...node, replies: nested.next } : node);
+    } else {
+      next.push(node);
+    }
+  }
+  return { next, removed };
+}
+
+export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onCommentCountChange }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -111,6 +142,15 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
 
   const handleDelete = async (commentId: string) => {
     if (!session) return;
+
+    // Optimistic: spliced out of local state before the request resolves, so
+    // the comment (and any replies under it) disappears the moment it's
+    // clicked rather than after a round trip + refetch of every comment.
+    const prevComments = comments;
+    const { next, removed } = removeCommentFromTree(comments, commentId);
+    setComments(next);
+    if (removed > 0) onCommentCountChange?.(-removed);
+
     try {
       const { error } = await supabase
         .from('comments')
@@ -119,9 +159,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session 
         .eq('author_id', session.user.id);
 
       if (error) throw error;
-      fetchComments();
     } catch (err) {
       console.error('Error deleting comment:', err);
+      // Delete didn't actually happen server-side — put it back.
+      setComments(prevComments);
+      if (removed > 0) onCommentCountChange?.(removed);
     }
   };
 
