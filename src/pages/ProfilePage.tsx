@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -911,31 +911,34 @@ export function ProfilePage() {
                 </div>
               )}
 
-              {/* Navigation Tabs */}
+              {/* Navigation Tabs — icon-only on mobile (not enough width for five
+                  full labels side by side), icon+label from sm: up. */}
               <div className="border-t border-border">
-                <div className="flex items-center justify-center gap-4 overflow-x-auto scrollbar-hide">
+                <div className="flex items-center justify-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide">
                   {[
-                    { id: 'posts', label: t('posts') || 'Posts' },
-                    { id: 'reposts', label: t('reposts') || 'Reposts' },
-                    { id: 'journey', label: t('journey') || 'Jornada' },
-                    isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos' },
-                    isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas' }
-                  ].filter((tab): tab is { id: string; label: string } => !!tab).map((tab) => (
+                    { id: 'posts', label: t('posts') || 'Posts', icon: Grid },
+                    { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2 },
+                    { id: 'journey', label: t('journey') || 'Jornada', icon: Compass },
+                    isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark },
+                    isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket }
+                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid } => !!tab).map((tab) => (
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
+                      title={tab.label}
                       className={cn(
-                        "px-4 py-4 text-sm font-semibold tracking-[0.2em] transition-all relative whitespace-nowrap",
-                        activeTab === tab.id 
-                          ? "text-foreground bg-surface-2 rounded-t-sm" 
+                        "px-3 sm:px-4 py-4 text-sm font-semibold sm:tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                        activeTab === tab.id
+                          ? "text-foreground bg-surface-2 rounded-t-sm"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {tab.label}
+                      <tab.icon size={18} className="shrink-0" />
+                      <span className="hidden sm:inline">{tab.label}</span>
                       {activeTab === tab.id && (
-                        <motion.div 
+                        <motion.div
                           layoutId="activeTabProfile"
-                          className="absolute bottom-0 left-0 right-0 h-1 bg-accent" 
+                          className="absolute bottom-0 left-0 right-0 h-1 bg-accent"
                         />
                       )}
                     </button>
