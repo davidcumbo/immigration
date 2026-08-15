@@ -49,12 +49,21 @@ export async function createPin(pose: Pose, trackingMode: PinTrackingMode, input
   return data as GeoPin;
 }
 
-/** Pins within a fixed 50m radius of the given position, nearest first. */
-export async function getNearbyPins(latitude: number, longitude: number): Promise<NearbyGeoPin[]> {
+/** get_nearby_geo_pins clamps `p_radius_meters` to this regardless of what's passed. */
+export const MAP_PIN_RADIUS_METERS = 500;
+
+/**
+ * Pins near the given position, nearest first. Defaults to 50m — right for
+ * the AR camera/radar views, where a pin is only meant to render once you're
+ * standing where it was left. Map views pass MAP_PIN_RADIUS_METERS instead:
+ * you pan and zoom to explore there rather than stand on top of each pin,
+ * and 50m routinely showed nothing even where pins existed.
+ */
+export async function getNearbyPins(latitude: number, longitude: number, radiusMeters = 50): Promise<NearbyGeoPin[]> {
   const { data, error } = await supabase.rpc('get_nearby_geo_pins', {
     p_latitude: latitude,
     p_longitude: longitude,
-    p_radius_meters: 50,
+    p_radius_meters: radiusMeters,
   });
 
   if (error) throw new Error(error.message);
@@ -123,11 +132,15 @@ export async function reportPin(pinId: string, reportedUserId: string, reason: s
 const CACHE_GRID_METERS = 25;
 const METERS_PER_DEGREE_LAT = 111320;
 
-export function nearbyPinsQueryKey(latitude: number, longitude: number): readonly [string, number, number] {
+// `radiusMeters` is part of the key, not just an argument to the fetcher — the
+// AR views and the map views now query the same position with different
+// radii, and without this they'd collide on one cache entry and whichever
+// mounted first would silently hand its result to the other.
+export function nearbyPinsQueryKey(latitude: number, longitude: number, radiusMeters = 50): readonly [string, number, number, number] {
   const latStep = CACHE_GRID_METERS / METERS_PER_DEGREE_LAT;
   const lngScale = Math.max(Math.cos((latitude * Math.PI) / 180), 0.01);
   const lngStep = CACHE_GRID_METERS / (METERS_PER_DEGREE_LAT * lngScale);
   const snappedLat = Number((Math.round(latitude / latStep) * latStep).toFixed(6));
   const snappedLng = Number((Math.round(longitude / lngStep) * lngStep).toFixed(6));
-  return ['geo-pins-nearby', snappedLat, snappedLng] as const;
+  return ['geo-pins-nearby', snappedLat, snappedLng, radiusMeters] as const;
 }

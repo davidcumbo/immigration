@@ -46,7 +46,7 @@ export function PinCameraView() {
   const [placement, setPlacement] = useState<Pose | null>(null);
 
   const pose = session.pose;
-  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0] as const;
+  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0, 50] as const;
   const { data: pins = [], refetch } = useQuery({
     queryKey,
     queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude),

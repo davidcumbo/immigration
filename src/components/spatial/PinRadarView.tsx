@@ -28,7 +28,7 @@ export function PinRadarView() {
   }, []);
 
   const pose = session.pose;
-  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0] as const;
+  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0, 50] as const;
 
   const { data: pins = [], isLoading, refetch } = useQuery({
     queryKey,

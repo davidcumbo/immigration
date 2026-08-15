@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
 import { canAutoStartCamera, canAutoStartLocation } from '../../spatial-engine/permissions';
 import { projectToScreen } from '../../spatial-engine/geoMath';
-import { getNearbyPins, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
+import { getNearbyPins, nearbyPinsQueryKey, MAP_PIN_RADIUS_METERS } from '../../lib/geoPinsClient';
 import { PIN_CATEGORY_ICON } from './PinCard';
 import { PinDetailSheet } from './PinDetailSheet';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
@@ -56,10 +56,16 @@ export function PinCameraStrip() {
   const [mapReady, setMapReady] = useState(false);
 
   const pose = session.pose;
-  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0] as const;
+  // Wide radius even for the camera-mode projection below: projectToScreen's
+  // own maxRenderDistance (50m, see PROJECTION_OPTS) already filters that
+  // view back down to point-blank pins, so fetching the map's wider set here
+  // costs nothing there and is what map mode actually needs to show anything.
+  const queryKey = pose
+    ? nearbyPinsQueryKey(pose.latitude, pose.longitude, MAP_PIN_RADIUS_METERS)
+    : ['geo-pins-nearby', 0, 0, MAP_PIN_RADIUS_METERS] as const;
   const { data: pins = [] } = useQuery({
     queryKey,
-    queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude),
+    queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude, MAP_PIN_RADIUS_METERS),
     enabled: !!pose,
     staleTime: 30000,
   });

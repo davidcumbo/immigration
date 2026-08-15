@@ -5,7 +5,7 @@ import { ArrowLeft, Loader2, LocateFixed } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
-import { getNearbyPins, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
+import { getNearbyPins, nearbyPinsQueryKey, MAP_PIN_RADIUS_METERS } from '../../lib/geoPinsClient';
 import { getNearbyTurismoStories, nearbyTurismoStoriesQueryKey } from '../../lib/turismoStoriesClient';
 import { PinDetailSheet } from './PinDetailSheet';
 import type { NearbyGeoPin } from '../../types/geoPin';
@@ -57,10 +57,12 @@ export function PinMapView() {
   }, []);
 
   const pose = session.pose;
-  const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0] as const;
+  const queryKey = pose
+    ? nearbyPinsQueryKey(pose.latitude, pose.longitude, MAP_PIN_RADIUS_METERS)
+    : ['geo-pins-nearby', 0, 0, MAP_PIN_RADIUS_METERS] as const;
   const { data: pins = [], isLoading, refetch } = useQuery({
     queryKey,
-    queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude),
+    queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude, MAP_PIN_RADIUS_METERS),
     enabled: !!pose,
   });
 
