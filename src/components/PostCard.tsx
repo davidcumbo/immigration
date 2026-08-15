@@ -885,8 +885,8 @@ export const PostCard: React.FC<{
           </button>
         </div>
 
-        <button 
-          onClick={() => setShowComments(!showComments)}
+        <button
+          onClick={() => setShowComments(true)}
           className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
           <MessageCircle size={18} />
@@ -911,25 +911,6 @@ export const PostCard: React.FC<{
           <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
         </button>
       </div>
-
-      {/* Comments (existing CommentSection, wired up to the comments button above) */}
-      <AnimatePresence initial={false}>
-        {showComments && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <CommentSection
-              postId={post.id}
-              session={session}
-              onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Video Modal — the iframe only exists here, on click, so the card
           itself never shows YouTube's own chrome. */}
@@ -1066,10 +1047,13 @@ export const PostCard: React.FC<{
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 p-2 text-muted-foreground">
+                  <button
+                    onClick={() => setShowComments(true)}
+                    className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                  >
                     <MessageCircle size={18} />
                     <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
-                  </div>
+                  </button>
 
                   <button
                     onClick={() => setShowShareMenu(true)}
@@ -1089,18 +1073,34 @@ export const PostCard: React.FC<{
                     <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
                   </button>
                 </div>
-
-                {/* Comments: always visible in the full post view, with the input to write one */}
-                <CommentSection
-                  postId={post.id}
-                  session={session}
-                  onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
-                />
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
+
+      {/* Comments — Instagram-style bottom sheet, shared by both the feed
+          card's comment button and the description modal's, above. Its own
+          overlay/backdrop, so it stacks over whichever one triggered it.
+          Portaled to document.body for the same reason ShareMenu is below:
+          this card's own root is a motion.div animating `y`, which gives it
+          an inline transform and — per CSS stacking rules — a transform makes
+          an element a new stacking context, trapping a merely-high z-index
+          descendant behind unrelated fixed-position siblings elsewhere in the
+          app (e.g. the mobile bottom nav) that never got their own transform. */}
+      {createPortal(
+        <AnimatePresence>
+          {showComments && (
+            <CommentSection
+              postId={post.id}
+              session={session}
+              onClose={() => setShowComments(false)}
+              onCommentCountChange={(delta) => setCommentsCount((c) => Math.max(0, c + delta))}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Share Menu Portal — AnimatePresence must wrap the motion child from
           inside the portal; wrapping the createPortal() call itself makes
