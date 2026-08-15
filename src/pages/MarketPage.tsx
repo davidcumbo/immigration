@@ -8,6 +8,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface MarketItem {
   id: string;
@@ -706,21 +707,12 @@ export function MarketPage() {
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] bg-background text-foreground min-h-screen">
       {/* Header */}
-      <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-        <div className="flex items-center gap-6">
-          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-            <ShoppingBag size={32} className="text-accent" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold text-foreground mb-2">
-              {t('migrantMarketTitle')}
-            </h1>
-            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-              {t('marketEcosystemDesc')}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        backTo="/"
+        icon={<ShoppingBag className="text-accent shrink-0" size={28} />}
+        title={t('migrantMarketTitle')}
+        subtitle={t('marketEcosystemDesc')}
+      />
 
       {/* Upper Grid: Wallet Tracker and Welcome Banner */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">

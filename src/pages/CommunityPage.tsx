@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
 import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from '../lib/communityGeo';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function CommunityPage() {
   const { t } = useLanguage();
@@ -73,22 +74,17 @@ export function CommunityPage() {
   return (
     <div className="max-w-6xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
       {/* Header */}
-      <div className={cn("flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border", isAdmin ? "flex" : "hidden md:flex")}>
-        <div className="hidden md:flex items-center gap-6">
-          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-            <Users size={32} className="text-accent" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold text-foreground mb-2">{t('exploreCommunities')}</h1>
-            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">{t('connectPeopleDesc')}</p>
-          </div>
-        </div>
-        {isAdmin && (
+      <PageHeader
+        backTo="/"
+        icon={<Users className="text-accent shrink-0" size={28} />}
+        title={t('exploreCommunities')}
+        subtitle={t('connectPeopleDesc')}
+        right={isAdmin && (
           <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
-      </div>
+      />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-20">

@@ -97,11 +97,14 @@ export function PostPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-foreground p-4">
         <h2 className="text-2xl font-bold mb-4">{t('postNotFound') || 'Post não encontrado'}</h2>
-        <button 
+        <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-2 bg-surface-2 px-6 py-2 rounded-full font-bold hover:bg-border transition-colors"
+          className="flex items-center gap-3 group"
         >
-          <ArrowLeft size={20} /> {t('goBack') || 'Voltar'}
+          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+            <ArrowLeft size={24} />
+          </span>
+          <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('goBack') || 'Voltar'}</span>
         </button>
       </div>
     );
@@ -112,10 +115,12 @@ export function PostPage() {
       <div className="max-w-2xl mx-auto px-4">
         <button
           onClick={() => navigate(-1)}
-          className="hidden md:flex items-center gap-2 text-slate-400 hover:text-foreground mb-6 transition-colors group"
+          className="hidden md:flex items-center gap-3 mb-6 group"
         >
-          <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-          <span className="font-bold text-sm">{t('backToFeed') || 'Voltar ao Feed'}</span>
+          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+            <ArrowLeft size={24} />
+          </span>
+          <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('backToFeed') || 'Voltar ao Feed'}</span>
         </button>
         
         <PostCard post={post} session={session} />

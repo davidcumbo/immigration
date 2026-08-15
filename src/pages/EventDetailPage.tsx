@@ -118,8 +118,11 @@ export function EventDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24">
-      <button onClick={() => navigate('/eventos')} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-8 mt-4">
-        <ArrowLeft size={16} /> {t('events')}
+      <button onClick={() => navigate('/eventos')} className="flex items-center gap-3 mb-8 mt-4 group">
+        <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+          <ArrowLeft size={24} />
+        </span>
+        <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{t('events')}</span>
       </button>
 
       <div className="bg-surface border border-border rounded-sm overflow-hidden">

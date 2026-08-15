@@ -136,21 +136,22 @@ export function NotificationsPage() {
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
         <div className={cn("flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border", notifications.length > 0 ? "flex" : "hidden md:flex")}>
-          <div className="hidden md:flex items-center gap-6">
-            <button
-              onClick={() => navigate(-1)}
-              className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 text-accent hover:bg-accent/20 transition-all cursor-pointer"
-            >
-              <ArrowLeft size={32} />
-            </button>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
+          <div className="hidden md:flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate(-1)}
+                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground"
+              >
+                <ArrowLeft size={24} />
+              </button>
+              <Bell className="text-accent shrink-0" size={28} />
+              <h1 className="text-base font-semibold text-foreground translate-y-[8px]">
                 {t('notifications')}
               </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('notificationsSubtitle') || 'Central de Alertas e Notificações Importantes'}
-              </p>
             </div>
+            <p className="text-muted-foreground text-sm font-semibold ml-11">
+              {t('notificationsSubtitle') || 'Central de Alertas e Notificações Importantes'}
+            </p>
           </div>
           {notifications.length > 0 && (
             <button 

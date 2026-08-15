@@ -23,6 +23,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
+import { PageHeader } from '../components/ui/PageHeader';
 
 // Shape shared by the hardcoded defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -505,12 +506,15 @@ export function BlogPage() {
     return (
       <div id="blog-reader-view" className="max-w-4xl mx-auto px-4 py-8 animate-in fade-in duration-300 font-[Inter] mb-12">
         {/* Back Button */}
-        <button 
+        <button
           id="btn-back-to-blog"
           onClick={() => setSelectedPostId(null)}
-          className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground mb-8 transition-colors"
+          className="flex items-center gap-3 mb-8 group"
         >
-          <ArrowLeft size={16} /> {t('backToBlog')}
+          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+            <ArrowLeft size={24} />
+          </span>
+          <span className="text-xs font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{t('backToBlog')}</span>
         </button>
 
         {/* Cover Image */}
@@ -593,21 +597,12 @@ export function BlogPage() {
   return (
     <div id="blog-container" className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] mb-12">
       {/* Header Panel */}
-      <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-        <div className="flex items-center gap-6">
-          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-            <BookOpen size={32} className="text-accent" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold text-foreground mb-2">
-              {t('emigrationBlogTitle')}
-            </h1>
-            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-              {t('emigrationBlogDesc')}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        backTo="/"
+        icon={<BookOpen className="text-accent shrink-0" size={28} />}
+        title={t('emigrationBlogTitle')}
+        subtitle={t('emigrationBlogDesc')}
+      />
 
       {/* Search Bar */}
       <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">

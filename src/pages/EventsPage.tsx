@@ -7,6 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface EventRow {
   id: string;
@@ -76,17 +77,12 @@ export function EventsPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-        <div className="hidden md:flex items-center gap-6">
-          <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-            <Calendar size={32} className="text-accent" />
-          </div>
-          <div>
-            <h1 className="text-base font-semibold text-foreground mb-2">{t('events')}</h1>
-            <p className="text-muted-foreground text-sm font-semibold leading-relaxed">{t('inPersonCommunity')}</p>
-          </div>
-        </div>
-        {canCreate && (
+      <PageHeader
+        backTo="/"
+        icon={<Calendar className="text-accent shrink-0" size={28} />}
+        title={t('events')}
+        subtitle={t('inPersonCommunity')}
+        right={canCreate && (
           <button
             onClick={() => navigate('/eventos/criar')}
             className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
@@ -94,7 +90,7 @@ export function EventsPage() {
             <PlusCircle size={18} /> {t('createEvent')}
           </button>
         )}
-      </div>
+      />
 
       <div className="flex items-center gap-2 mb-8 bg-surface-2 border border-border rounded-sm p-1 w-fit">
         <button

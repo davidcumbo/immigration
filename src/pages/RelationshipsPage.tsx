@@ -30,6 +30,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
+import { PageHeader } from '../components/ui/PageHeader';
 
 // Pre-populated high-quality profiles to make the network feel alive instantly
 const DEFAULT_CANDIDATES = [
@@ -420,23 +421,15 @@ export function RelationshipsPage() {
     <div className="min-h-screen bg-background text-foreground pb-32">
       {/* Dynamic Header */}
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="hidden md:flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Heart size={32} className="text-accent animate-pulse" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {language === 'pt' 
-                  ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!' 
-                  : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
-              </p>
-            </div>
-          </div>
-
+        <PageHeader
+          className="flex-col md:flex-row items-start md:items-center mb-12 py-8"
+          backTo="/"
+          icon={<Heart className="text-accent shrink-0 animate-pulse" size={28} />}
+          title={language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
+          subtitle={language === 'pt'
+            ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!'
+            : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
+          right={
           <div className="flex flex-wrap gap-2 w-full md:w-auto">
             <button 
               onClick={() => { setActiveTab('discover'); setActiveChatCandidate(null); }}
@@ -480,7 +473,8 @@ export function RelationshipsPage() {
               {language === 'pt' ? 'Meu Perfil' : 'My Profile'}
             </button>
           </div>
-        </div>
+          }
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4">

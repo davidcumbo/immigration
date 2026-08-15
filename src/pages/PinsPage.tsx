@@ -4,6 +4,7 @@ import { Camera, Radar as RadarIcon, PlusCircle, MapPinned, Map as MapIcon } fro
 import { useLanguage } from '../lib/LanguageContext';
 import { useSpatialSession, toDbTrackingMode } from '../spatial-engine';
 import { CreatePinModal } from '../components/spatial/CreatePinModal';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function PinsPage() {
   const { t } = useLanguage();
@@ -21,17 +22,12 @@ export function PinsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground px-1 py-4 sm:px-4 md:p-8">
       <div className="max-w-5xl mx-auto">
-        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <MapPinned size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">{t('pinsPageTitle')}</h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">{t('pinsPageSubtitle')}</p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<MapPinned className="text-accent shrink-0" size={28} />}
+          title={t('pinsPageTitle')}
+          subtitle={t('pinsPageSubtitle')}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-1">
           <button

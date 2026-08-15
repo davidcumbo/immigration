@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useParams, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export interface CountryDetails {
   costOfLiving: {
@@ -279,36 +280,26 @@ export function CountriesPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="hidden md:flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Globe size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('destinationCountries')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('exploreDestinations')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-             <button 
-               onClick={() => setSortByPopularity(!sortByPopularity)}
-               className={cn(
-                 "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
-                 sortByPopularity 
-                  ? "bg-accent border-accent text-accent-foreground" 
-                  : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
-               )}
-             >
-               <TrendingUp size={16} />
-               {t('popularFirst')}
-             </button>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<Globe className="text-accent shrink-0" size={28} />}
+          title={t('destinationCountries')}
+          subtitle={t('exploreDestinations')}
+          right={
+            <button
+              onClick={() => setSortByPopularity(!sortByPopularity)}
+              className={cn(
+                "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
+                sortByPopularity
+                 ? "bg-accent border-accent text-accent-foreground"
+                 : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
+              )}
+            >
+              <TrendingUp size={16} />
+              {t('popularFirst')}
+            </button>
+          }
+        />
 
         {/* Filters */}
         <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">

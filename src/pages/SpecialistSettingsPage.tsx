@@ -12,7 +12,6 @@ import {
   Smartphone, 
   Check,
   AlertCircle,
-  ArrowLeft,
   Layout
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -26,6 +25,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function SpecialistSettingsPage() {
   const { t, translateValue } = useLanguage();
@@ -232,30 +232,19 @@ export function SpecialistSettingsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-4 py-16">
-        <header className="mb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-border pb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <button 
-                onClick={() => navigate('/settings')}
-                className="p-2 hover:bg-foreground/5 rounded-sm transition-colors text-muted-foreground border border-transparent hover:border-border"
-              >
-                <ArrowLeft size={18} />
-              </button>
-              <h1 className="text-base font-semibold text-foreground">{t('specialistSettings') || 'Página do Especialista'}</h1>
+        <PageHeader
+          className="mb-12"
+          onBack={() => navigate('/settings')}
+          icon={<Briefcase className="text-accent shrink-0" size={28} />}
+          title={t('specialistSettings') || 'Página do Especialista'}
+          subtitle={t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}
+          right={saving && (
+            <div className="flex items-center gap-2 text-accent text-xs font-semibold animate-pulse">
+              <Loader2 size={16} className="animate-spin" />
+              {t('saving') || 'A guardar...'}
             </div>
-            <p className="text-muted-foreground text-sm font-semibold opacity-85">{t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}</p>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            {saving && (
-              <div className="flex items-center gap-2 text-accent text-xs font-semibold animate-pulse">
-                <Loader2 size={16} className="animate-spin" />
-                {t('saving') || 'A guardar...'}
-              </div>
-            )}
-          </div>
-        </header>
+          )}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar Navigation */}

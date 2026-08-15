@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useBooking } from '../lib/BookingContext';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface Specialist {
   id: string;
@@ -91,21 +92,12 @@ export function SpecialistsPage() {
     <div className="min-h-screen bg-background" data-loading={loading}>
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
-        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Star size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('internationalSpecialists')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('specialistsSubtitle')}
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<Star className="text-accent shrink-0" size={28} />}
+          title={t('internationalSpecialists')}
+          subtitle={t('specialistsSubtitle')}
+        />
 
         {/* Filter Dashboard */}
         <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
@@ -191,8 +183,10 @@ export function SpecialistsPage() {
 function SpecialistCard({ specialist, index }: { specialist: Specialist, index: number }) {
   const { t, translateValue } = useLanguage();
   const { openBooking } = useBooking();
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
 
-  const displayedCategories = specialist.categories.slice(0, 4);
+  const hasMoreCategories = specialist.categories.length > 1;
+  const displayedCategories = categoriesExpanded ? specialist.categories : specialist.categories.slice(0, 1);
 
   return (
     <motion.div
@@ -233,7 +227,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         </h3>
 
         {/* Category Tags */}
-        <div className="mt-4 flex flex-wrap gap-1">
+        <div className="mt-4 flex flex-wrap items-center gap-1">
           {displayedCategories.map((tag) => (
             <span
               key={tag}
@@ -242,10 +236,17 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
               #{t(tag) || tag}
             </span>
           ))}
-          {specialist.categories.length > 4 && (
-            <span className="text-xs bg-surface-2 text-gray-500 px-1.5 py-0.5 rounded font-bold">
-              +{specialist.categories.length - 4}
-            </span>
+          {hasMoreCategories && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCategoriesExpanded((prev) => !prev);
+              }}
+              className="text-xs bg-surface-2 text-gray-500 hover:text-foreground px-1.5 py-0.5 rounded-sm border border-border font-bold transition-colors"
+            >
+              {categoriesExpanded ? t('showLess') : '...'}
+            </button>
           )}
         </div>
 

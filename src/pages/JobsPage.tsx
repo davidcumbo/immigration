@@ -5,6 +5,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface Job {
   id: string;
@@ -217,29 +218,21 @@ export function JobsPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="hidden md:flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Briefcase size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('jobPortal')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('careerOpportunitiesDesc')}
-              </p>
-            </div>
-          </div>
-          
-          <button 
-            onClick={() => session ? setShowPostModal(true) : (window.location.href = '/auth')}
-            className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
-          >
-            <PlusCircle size={18} />
-            {t('postJob')}
-          </button>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<Briefcase className="text-accent shrink-0" size={28} />}
+          title={t('jobPortal')}
+          subtitle={t('careerOpportunitiesDesc')}
+          right={
+            <button
+              onClick={() => session ? setShowPostModal(true) : (window.location.href = '/auth')}
+              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+            >
+              <PlusCircle size={18} />
+              {t('postJob')}
+            </button>
+          }
+        />
 
         {/* Search */}
         <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">

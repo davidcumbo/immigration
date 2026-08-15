@@ -6,6 +6,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { ScholarshipCardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface Scholarship {
   id: string;
@@ -73,21 +74,12 @@ export function ScholarshipsPage() {
     <div className="min-h-screen bg-background" data-loading={loading}>
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <GraduationCap size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('globalScholarships')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('fundingEducationDesc')}
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<GraduationCap className="text-accent shrink-0" size={28} />}
+          title={t('globalScholarships')}
+          subtitle={t('fundingEducationDesc')}
+        />
 
         {/* Filter */}
         <div className="bg-surface-2 p-4 rounded-sm border border-border mb-12">

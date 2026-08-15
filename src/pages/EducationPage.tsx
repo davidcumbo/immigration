@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export interface Institution {
   id: string;
@@ -104,21 +105,12 @@ export function EducationPage() {
     <div className="min-h-screen bg-background pb-20 text-foreground">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <GraduationCap size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('eduInstitutions')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('educationDesc')}
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<GraduationCap className="text-accent shrink-0" size={28} />}
+          title={t('eduInstitutions')}
+          subtitle={t('educationDesc')}
+        />
 
         {/* Search and Filters */}
         <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-6">

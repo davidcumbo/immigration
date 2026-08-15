@@ -130,17 +130,18 @@ export function MyReservationsPage() {
       {/* Header */}
       <div className="bg-background/80 border-b border-border sticky top-16 z-20 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="hidden md:flex items-center gap-4 mb-4">
-            <button
-              onClick={() => navigate(-1)}
-              className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-foreground transition-colors flex items-center justify-center"
-            >
-              <ArrowLeft size={16} />
-            </button>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-0.5">{t('bookings')}</h1>
-              <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
+          <div className="hidden md:flex flex-col gap-2 mb-4">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate(-1)}
+                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground"
+              >
+                <ArrowLeft size={24} />
+              </button>
+              <Calendar className="text-accent shrink-0" size={28} />
+              <h1 className="text-base font-semibold text-foreground translate-y-[8px]">{t('bookings')}</h1>
             </div>
+            <p className="text-sm text-muted-foreground font-semibold ml-11">{t('manageYourBookings')}</p>
           </div>
 
           <div className="relative mb-4">

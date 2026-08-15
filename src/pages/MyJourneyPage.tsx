@@ -56,12 +56,13 @@ import { jsPDF } from 'jspdf';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { generateAI, streamChat, ChatMessage, AiLimitError } from '../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
-import { AiUsageBanner } from '../components/ai/AiUsageBanner';
+import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
@@ -2576,71 +2577,72 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
-      {/* Header - Styled like CommunityPage */}
+      {/* Header */}
       <div className="max-w-7xl mx-auto px-4 relative z-10 mb-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <div className="w-12 h-12 rounded-sm bg-accent flex items-center justify-center text-lg font-semibold text-accent-foreground">
-                {user?.user_metadata.full_name?.[0] || 'U'}
-              </div>
+        <PageHeader
+          className="flex-col lg:flex-row items-start lg:items-center py-8"
+          backTo="/"
+          icon={
+            <div className="w-7 h-7 shrink-0 rounded-sm bg-accent flex items-center justify-center text-sm font-semibold text-accent-foreground">
+              {user?.user_metadata.full_name?.[0] || 'U'}
             </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {user?.user_metadata.full_name || t('mockUserName')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed flex items-center gap-2">
+          }
+          title={user?.user_metadata.full_name || t('mockUserName')}
+          subtitle={
+            <>
+              <span className="flex items-center gap-2">
                 <Flag size={11} className="text-accent" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
-              </p>
+              </span>
               <button
                 onClick={() => setIsResetConfirmOpen(true)}
-                className="mt-3 flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 border border-border hover:border-accent/40 text-muted-foreground hover:text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 border border-border hover:border-accent/40 text-muted-foreground hover:text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
               >
                 <RotateCcw size={11} /> {t('restartProcess')}
               </button>
-            </div>
-          </div>
+            </>
+          }
+          right={
+            <div className="flex flex-col sm:flex-row items-center gap-6 w-full lg:w-auto">
+              <button
+                onClick={handleAnalyzeSituation}
+                disabled={isAnalyzingSituation}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 active:scale-95 whitespace-nowrap"
+              >
+                {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
+                {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
+              </button>
 
-          <div className="flex flex-col sm:flex-row items-center gap-6 w-full lg:w-auto">
-            <button 
-              onClick={handleAnalyzeSituation}
-              disabled={isAnalyzingSituation}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 active:scale-95 whitespace-nowrap"
-            >
-              {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
-              {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
-            </button>
-
-            <div className="flex flex-col gap-2.5 w-full sm:w-72">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold text-muted-foreground">
-                  <span>{t('level1Progress') || 'NÍVEL 1 - ORIGEM'}</span>
-                  <span className="text-accent">{calculateProgress(1)}%</span>
+              <div className="flex flex-col gap-2.5 w-full sm:w-72">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold text-muted-foreground">
+                    <span>{t('level1Progress') || 'NÍVEL 1 - ORIGEM'}</span>
+                    <span className="text-accent">{calculateProgress(1)}%</span>
+                  </div>
+                  <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${calculateProgress(1)}%` }}
+                      className="h-full bg-accent"
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: `${calculateProgress(1)}%` }}
-                    className="h-full bg-accent"
-                  />
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold text-muted-foreground">
+                    <span>{t('level2Progress') || 'NÍVEL 2 - DESTINO'}</span>
+                    <span className="text-accent">{calculateProgress(2)}%</span>
+                  </div>
+                  <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${calculateProgress(2)}%` }}
+                      className="h-full bg-accent"
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold text-muted-foreground">
-                  <span>{t('level2Progress') || 'NÍVEL 2 - DESTINO'}</span>
-                  <span className="text-accent">{calculateProgress(2)}%</span>
-                </div>
-                <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
-                  <motion.div 
-                    initial={{ width: 0 }}
-                    animate={{ width: `${calculateProgress(2)}%` }}
-                    className="h-full bg-accent"
-                  />
-                </div>
-              </div>
             </div>
-          </div>
-        </div>
+          }
+        />
       </div>
 
       <main className="max-w-7xl mx-auto px-1 py-4 sm:px-4 md:p-6 lg:p-8">
@@ -3069,6 +3071,9 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                         </div>
                       </div>
                     )}
+
+                    {/* Stands in for the reply that was refused, right where it would have appeared. */}
+                    <AiLimitInlineNotice limitError={discoveryLimitError} />
                   </div>
 
                   <AiUsageBanner

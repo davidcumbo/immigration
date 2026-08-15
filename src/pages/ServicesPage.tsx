@@ -6,6 +6,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useBooking } from '../lib/BookingContext';
 import { ServiceCardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function ServicesPage() {
   const { t, translateValue } = useLanguage();
@@ -54,21 +55,12 @@ export function ServicesPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
-        <div className="hidden md:flex md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Briefcase size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('availableServices') || 'Serviços Disponíveis'}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<Briefcase className="text-accent shrink-0" size={28} />}
+          title={t('availableServices') || 'Serviços Disponíveis'}
+          subtitle={t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}
+        />
 
         {/* Search */}
         <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">

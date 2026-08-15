@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface Accommodation {
   id: string;
@@ -188,22 +189,13 @@ export function AccommodationsPage() {
     <div className="min-h-screen bg-background pb-20 text-foreground">
       <div className="max-w-7xl mx-auto px-4 relative z-10">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="hidden md:flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Home size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('accommodations')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('findHomeDesc')}
-              </p>
-            </div>
-          </div>
-          {session && (
-            <button 
+        <PageHeader
+          backTo="/"
+          icon={<Home className="text-accent shrink-0" size={28} />}
+          title={t('accommodations')}
+          subtitle={t('findHomeDesc')}
+          right={session && (
+            <button
               onClick={() => setShowCreateModal(true)}
               className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
@@ -211,7 +203,7 @@ export function AccommodationsPage() {
               {t('postRoom')}
             </button>
           )}
-        </div>
+        />
 
         {/* Search and Filters */}
         <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">

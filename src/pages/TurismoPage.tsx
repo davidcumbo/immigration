@@ -25,30 +25,28 @@ export function TurismoPage() {
       {/* Header - Styled like CommunityPage */}
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            {hasActiveJourney ? (
-              <button
-                onClick={() => {
-                  setActiveJourney(null);
-                  setHasActiveJourney(false);
-                }}
-                className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 text-accent cursor-pointer hover:bg-accent/20 transition-all"
-              >
-                <ArrowLeft size={32} />
-              </button>
-            ) : (
-              <div className="hidden md:flex w-16 h-16 bg-accent/10 rounded-sm items-center justify-center border border-accent/20">
-                <Globe size={32} className="text-accent" />
-              </div>
-            )}
-            <div className="hidden md:block">
-              <h1 className="text-base font-semibold text-foreground mb-2">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              {hasActiveJourney ? (
+                <button
+                  onClick={() => {
+                    setActiveJourney(null);
+                    setHasActiveJourney(false);
+                  }}
+                  className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground"
+                >
+                  <ArrowLeft size={24} />
+                </button>
+              ) : (
+                <Globe className="hidden md:block text-accent shrink-0" size={28} />
+              )}
+              <h1 className="hidden md:block text-base font-semibold text-foreground translate-y-[8px]">
                 {t('turismo')}
               </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('tourismExperiencesTitle')}
-              </p>
             </div>
+            <p className="hidden md:block text-muted-foreground text-sm font-semibold ml-11">
+              {t('tourismExperiencesTitle')}
+            </p>
           </div>
 
           <div className="flex items-center gap-4 flex-wrap w-full md:w-auto">

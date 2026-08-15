@@ -1,13 +1,14 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Users, MessageSquare, ArrowLeft, Search, Pin, AlertCircle } from 'lucide-react';
+import { Users, MessageSquare, Search, Pin, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface CommunityGroup {
   id: string;
@@ -148,26 +149,17 @@ export default function MyGroups() {
     <div className="min-h-screen bg-background text-foreground pb-20">
       <div className="max-w-4xl mx-auto px-1 sm:px-4 pt-12">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8 border-b border-border pb-8">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <Link
-                to="/"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground"
-              >
-                <ArrowLeft size={24} />
-              </Link>
-              <Users className="text-accent shrink-0" size={28} />
-              <h1 className="text-base font-semibold text-foreground translate-y-[8px]">
-                {t('myGroups')}
-              </h1>
-            </div>
-            <p className="text-muted-foreground text-sm font-semibold flex items-center gap-3 ml-11">
+        <PageHeader
+          backTo="/"
+          icon={<Users className="text-accent shrink-0" size={28} />}
+          title={t('myGroups')}
+          subtitle={
+            <>
               <span>{groups?.length || 0} {t('groupsJoined')}</span>
               <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
-            </p>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         {/* Notice alert when exceeding max pin limit */}
         <AnimatePresence>

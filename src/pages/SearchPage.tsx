@@ -579,12 +579,14 @@ export function SearchPage() {
             animate={{ opacity: 1, x: 0 }}
             className="space-y-6"
           >
-            <button 
+            <button
               onClick={() => setSelectedResult(null)}
-              className="flex items-center gap-2 text-slate-400 hover:text-foreground transition-colors mb-6 group"
+              className="flex items-center gap-3 mb-6 group"
             >
-              <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-              <span className="font-bold text-sm">{t('back')}</span>
+              <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+                <ArrowLeft size={24} />
+              </span>
+              <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('back')}</span>
             </button>
 
             <FullResultView result={selectedResult} />

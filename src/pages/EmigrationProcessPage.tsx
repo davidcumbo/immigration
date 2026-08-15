@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { VISA_PROCESS_STAGES, visaProcessStageIndex } from '../lib/visaProcessStages';
+import { PageHeader } from '../components/ui/PageHeader';
 
 const STAGE_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
   planning: MapPin,
@@ -69,23 +70,14 @@ export function EmigrationProcessPage() {
 
   return (
     <div className="px-1 py-6 sm:p-6 md:p-10 pb-20 bg-background min-h-screen text-foreground">
-      {/* Header - Styled like CommunityPage */}
+      {/* Header */}
       <div className="max-w-7xl mx-auto mb-12">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 py-8 border-b border-border">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-              <Plane size={32} className="text-accent" />
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-foreground mb-2">
-                {t('emigrationProcess')}
-              </h1>
-              <p className="text-muted-foreground text-sm font-semibold leading-relaxed">
-                {t('roadmapRelocation')}
-              </p>
-            </div>
-          </div>
-        </div>
+        <PageHeader
+          backTo="/"
+          icon={<Plane className="text-accent shrink-0" size={28} />}
+          title={t('emigrationProcess')}
+          subtitle={t('roadmapRelocation')}
+        />
       </div>
 
       <div className="max-w-4xl mx-auto">

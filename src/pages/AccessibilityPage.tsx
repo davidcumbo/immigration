@@ -171,10 +171,12 @@ export function AccessibilityPage() {
         <div className="hidden md:flex items-center justify-between border-b border-border pb-6">
           <button
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 hover:bg-border border border-border rounded-sm text-foreground font-semibold text-sm transition-all cursor-pointer active:scale-95"
+            className="flex items-center gap-3 group"
           >
-            <ArrowLeft size={14} />
-            <span>{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
+            <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+              <ArrowLeft size={24} />
+            </span>
+            <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{isPt ? 'Voltar' : isFr ? 'Retour' : 'Back'}</span>
           </button>
 
           <Link to="/" className="flex items-center gap-2.5">
