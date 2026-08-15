@@ -96,11 +96,19 @@ export interface MapEngineProps {
    * Initial only, like center/zoom/pitch/bearing. Switches MapLibre's globe
    * projection on — a spinnable 3D Earth at low zoom that MapLibre itself
    * interpolates into the ordinary flat satellite view as the camera zooms
-   * in, with no manual toggling needed. Also skips terrain and 3D building
-   * extrusion entirely (the two heaviest things this engine can render), so
-   * a globe camera that starts pulled back over the whole planet stays cheap.
+   * in, with no manual toggling needed. Implies `lightweight` (a globe camera
+   * that starts pulled back over the whole planet has no use for terrain or
+   * building massing it'll never be close enough to see).
    */
   globe?: boolean;
+  /**
+   * Skips terrain and 3D building extrusion — the two heaviest things this
+   * engine can render — while staying on the ordinary flat mercator
+   * projection. For maps that want the plain satellite-photo look without
+   * `globe`'s sphere, e.g. a small view that's always zoomed into one
+   * neighbourhood and would never show either anyway.
+   */
+  lightweight?: boolean;
   /** Eases the camera to follow `userLocation`, ignoring GPS jitter under ~5m. */
   followUser?: boolean;
   onReady?: (map: MapLibreMap) => void;
@@ -124,7 +132,7 @@ export interface MapEngineHandle {
  * standing up its own MapLibre instance.
  */
 export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function MapEngine(
-  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, globe = false, followUser, onReady, onFatalError },
+  { className, center, zoom = 16, pitch = 60, bearing = -20, userLocation, controls = true, globe = false, lightweight = false, followUser, onReady, onFatalError },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -181,12 +189,6 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
       // reported, so anything uncaught here would vanish without a trace.
       try {
         if (globe) {
-          // No terrain/building setup at all here — a globe camera routinely
-          // sits far enough out that neither would be visible, so the cost
-          // would be pure waste. MapLibre grows the atmospheric edge glow on
-          // its own once the sky is set; the projection change is what turns
-          // the flat basemap into a sphere.
-          //
           // The bare string `'globe'` is NOT a real projection value in this
           // MapLibre version — passing it is silently ignored and the map
           // stays flat mercator. The actual terminal projections are
@@ -197,6 +199,13 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
           map.setProjection({
             type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 6, 'mercator'],
           });
+        }
+        if (globe || lightweight) {
+          // No terrain/building setup at all — either the camera routinely
+          // sits too far out for either to be visible (globe), or the map is
+          // small enough that the plain photo is the whole point
+          // (lightweight). MapLibre still grows the atmospheric edge glow on
+          // its own once the sky is set.
           setupSky(map);
         } else {
           setupTerrainAndBuildings(map);

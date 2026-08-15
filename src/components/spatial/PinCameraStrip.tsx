@@ -22,7 +22,7 @@ const PROJECTION_OPTS = { fovDegrees: 60, maxRenderDistance: 50 };
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
 
 /**
- * The HIMMIH Pins strip docked into the feed: a bounded slice of either the 3D
+ * The HIMMIH Pins strip docked into the feed: a bounded slice of either the
  * map (default) or the live AR camera, swapped by the header toggle.
  *
  * The map leads because it is the mode that can actually show something to
@@ -179,8 +179,13 @@ export function PinCameraStrip() {
           // context. Pins stay legible because the GL layer clusters below
           // zoom 16 (pinGlLayer's clusterMaxZoom) into a tappable count bubble.
           zoom={13}
-          pitch={45}
+          pitch={0}
           bearing={0}
+          // Flat satellite photo, no terrain/3D buildings — same light, clean
+          // treatment as the full map's ground view, just without switching
+          // to globe (this strip is always zoomed into one neighbourhood, so
+          // a sphere would never be visible anyway).
+          lightweight
           // The strip has its own expand button in the top-right corner, which
           // is exactly where MapLibre parks the zoom/compass stack.
           controls={false}
