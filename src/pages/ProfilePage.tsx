@@ -851,16 +851,20 @@ export function ProfilePage() {
                       </div>
                     </div>
 
+                    {/* Icon-only on mobile (same rule as the tabs below), full
+                        pill with label from sm: up. */}
                     <div className="flex items-center gap-2">
                       {isOwnProfile ? (
                         <>
-                          <button 
+                          <button
                             onClick={() => navigate('/settings')}
-                            className="bg-white text-black px-6 py-2 rounded-sm font-bold text-xs hover:bg-gray-200 transition-colors"
+                            title={t('editProfile') || 'Editar Perfil'}
+                            className="flex items-center justify-center gap-2 bg-white text-black px-3 sm:px-6 py-2 rounded-sm font-bold text-xs hover:bg-gray-200 transition-colors"
                           >
-                            {t('editProfile') || 'Editar Perfil'}
+                            <Edit3 size={16} className="sm:hidden" />
+                            <span className="hidden sm:inline">{t('editProfile') || 'Editar Perfil'}</span>
                           </button>
-                          <button 
+                          <button
                             onClick={() => navigate('/settings')}
                             className="p-2 bg-surface-2 text-muted-foreground rounded-sm hover:text-foreground transition-colors border border-border"
                           >
@@ -868,11 +872,13 @@ export function ProfilePage() {
                           </button>
                         </>
                       ) : (
-                        <button 
+                        <button
                           onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                          className="bg-accent text-accent-foreground px-8 py-2 rounded-sm font-semibold text-xs hover:opacity-90 transition-all border border-accent/20"
+                          title={t('message')}
+                          className="flex items-center justify-center gap-2 bg-accent text-accent-foreground px-3 sm:px-8 py-2 rounded-sm font-semibold text-xs hover:opacity-90 transition-all border border-accent/20"
                         >
-                          {t('message')}
+                          <Send size={16} className="sm:hidden" />
+                          <span className="hidden sm:inline">{t('message')}</span>
                         </button>
                       )}
                     </div>
