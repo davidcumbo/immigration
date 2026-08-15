@@ -262,7 +262,7 @@ export function Feed() {
         .from('posts')
         .select(`
           id, title, content, image_url, youtube_url, created_at, author_id, business_id,
-          text_align, vertical_align, likes_count, comments_count,
+          text_align, vertical_align, likes_count, comments_count, reposts_count,
           author:profiles(name:full_name, avatar:avatar_url, role),
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}
@@ -320,18 +320,20 @@ export function Feed() {
       const nextTurismoCursor =
         turismoData && turismoData.length > 0 ? turismoData[turismoData.length - 1].created_at : turismoCursor;
 
-      // Batched "did I like this post?" — one query for the whole page instead
-      // of embedding every like row for every post. Bounded by PAGE_SIZE_POSTS
-      // (≤20 rows back), regardless of how many people liked any of them.
+      // Batched "did I like / repost this post?" — one query per table for the
+      // whole page instead of embedding every like/repost row for every post.
+      // Bounded by PAGE_SIZE_POSTS (≤20 rows back), regardless of how many
+      // people liked or reposted any of them.
       const postIds = (postsData || []).map((p: any) => p.id);
       let stampedPostIds = new Set<string>();
+      let repostedPostIds = new Set<string>();
       if (session && postIds.length > 0) {
-        const { data: myStamps } = await supabase
-          .from('stamps')
-          .select('post_id')
-          .eq('author_id', session.user.id)
-          .in('post_id', postIds);
+        const [{ data: myStamps }, { data: myReposts }] = await Promise.all([
+          supabase.from('stamps').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
+          supabase.from('reposts').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
+        ]);
         stampedPostIds = new Set((myStamps || []).map((s: any) => s.post_id));
+        repostedPostIds = new Set((myReposts || []).map((r: any) => r.post_id));
       }
 
       // Extract formatted items (same logic as before)
@@ -361,8 +363,10 @@ export function Feed() {
           slides: mapSlideRows(post.slides),
           likes: post.likes_count || 0,
           comments: post.comments_count || 0,
+          reposts: post.reposts_count || 0,
           timestamp: post.created_at,
           isStamped: stampedPostIds.has(post.id),
+          isReposted: repostedPostIds.has(post.id),
         };
       });
 

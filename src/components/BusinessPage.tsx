@@ -328,6 +328,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [savedPostIds, setSavedPostIds] = useState<Set<string>>(new Set());
   const [activeSharePostId, setActiveSharePostId] = useState<string | null>(null);
   const [stampedPostIds, setStampedPostIds] = useState<Set<string>>(new Set());
+  const [repostedPostIds, setRepostedPostIds] = useState<Set<string>>(new Set());
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
@@ -374,6 +375,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     checkOwnership();
     fetchSavedPosts();
     fetchStampedPosts();
+    fetchRepostedPosts();
 
     // Handle tab parameter and auto-scroll
     const tabParam = searchParams.get('tab');
@@ -795,6 +797,23 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       setStampedPostIds(new Set(data?.map(s => s.post_id) || []));
     } catch (err) {
       console.error('Error fetching stamped posts:', err);
+    }
+  };
+
+  const fetchRepostedPosts = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const { data, error } = await supabase
+        .from('reposts')
+        .select('post_id')
+        .eq('author_id', session.user.id);
+
+      if (error) throw error;
+      setRepostedPostIds(new Set(data?.map(r => r.post_id) || []));
+    } catch (err) {
+      console.error('Error fetching reposted posts:', err);
     }
   };
 
@@ -1917,10 +1936,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       moderation_note: post.moderation_note,
                       likes: post.likes_count || 0,
                       comments: post.comments_count || 0,
+                      reposts: post.reposts_count || 0,
                       shares: post.shares_count || 0,
                       saves: post.saves_count || 0,
                       timestamp: post.created_at,
-                      isStamped: stampedPostIds.has(post.id)
+                      isStamped: stampedPostIds.has(post.id),
+                      isReposted: repostedPostIds.has(post.id)
                     };
 
                     return (

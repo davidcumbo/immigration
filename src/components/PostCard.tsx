@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2, Play } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
@@ -48,10 +48,12 @@ export interface PostProps {
   moderation_note?: string | null;
   likes: number;
   comments: number;
+  reposts?: number;
   shares?: number;
   saves?: number;
   timestamp: string;
   isStamped?: boolean;
+  isReposted?: boolean;
   isTurismo?: boolean;
 }
 
@@ -79,6 +81,8 @@ export const PostCard: React.FC<{
   const [isDeleted, setIsDeleted] = useState(false);
   const [isStamped, setIsStamped] = useState(post.isStamped || false);
   const [stampsCount, setStampsCount] = useState(post.likes || 0);
+  const [isReposted, setIsReposted] = useState(post.isReposted || false);
+  const [repostsCount, setRepostsCount] = useState(post.reposts || 0);
   // Local so a comment delete (see onCommentCountChange below) can move it the
   // instant it happens, instead of waiting for the post row to be refetched.
   const [commentsCount, setCommentsCount] = useState(post.comments || 0);
@@ -468,6 +472,46 @@ export const PostCard: React.FC<{
       }
     } catch (err) {
       console.error('Error stamping post:', err);
+    }
+  };
+
+  const handleRepost = async () => {
+    if (!session) {
+      navigate('/auth');
+      return;
+    }
+
+    try {
+      if (isReposted) {
+        const { error } = await supabase
+          .from('reposts')
+          .delete()
+          .eq('post_id', post.id)
+          .eq('author_id', session.user.id);
+
+        if (error) throw error;
+        setIsReposted(false);
+        setRepostsCount((prev) => Math.max(0, prev - 1));
+      } else {
+        const { error } = await supabase
+          .from('reposts')
+          .insert({
+            post_id: post.id,
+            author_id: session.user.id,
+          });
+
+        if (error) {
+          if (error.code === '23505') {
+            setIsReposted(true);
+            return;
+          }
+          throw error;
+        }
+        setIsReposted(true);
+        setRepostsCount((prev) => prev + 1);
+      }
+    } catch (err) {
+      console.error('Error reposting:', err);
     }
   };
 
@@ -894,6 +938,17 @@ export const PostCard: React.FC<{
         </button>
 
         <button
+          onClick={handleRepost}
+          className={cn(
+            "flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors",
+            isReposted ? "text-accent" : "text-muted-foreground"
+          )}
+        >
+          <Repeat2 size={18} />
+          <span className="text-sm font-bold">{repostsCount} <span className="hidden md:inline">{t('repost')}</span></span>
+        </button>
+
+        <button
           onClick={() => setShowShareMenu(true)}
           className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
         >
@@ -964,14 +1019,49 @@ export const PostCard: React.FC<{
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="relative w-full max-w-2xl bg-surface rounded-sm border border-border overflow-hidden max-h-[90vh] flex flex-col"
             >
-              <div className="p-4 border-b border-border flex items-center justify-between bg-surface-2">
-                <h3 className="text-sm font-semibold text-foreground truncate pr-8">{post.title || t('postDescription')}</h3>
-                <button 
-                  onClick={() => setShowDescriptionModal(false)}
-                  className="p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground hover:text-foreground"
-                >
-                  <X size={18} />
-                </button>
+              <div className="border-b border-border bg-surface-2 shrink-0">
+                {/* Author row — same avatar/name/time as the feed card's own header,
+                    so it's the first thing shown above the photo/slide here too. */}
+                <div className="p-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="relative shrink-0">
+                      <div
+                        className="w-8 h-8 rounded-full overflow-hidden border border-border cursor-pointer bg-surface-2"
+                        onClick={handleAuthorClick}
+                      >
+                        <Avatar
+                          src={post.author.avatar}
+                          className="w-full h-full"
+                          iconClassName="text-muted-foreground"
+                        />
+                      </div>
+                      {post.author.isVerified && (
+                        <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                          <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className="font-bold text-sm text-foreground hover:underline cursor-pointer truncate"
+                        onClick={handleAuthorClick}
+                      >
+                        {post.author.name}
+                      </span>
+                      <span className="text-muted-foreground text-sm shrink-0">•</span>
+                      <span className="text-sm text-muted-foreground shrink-0">
+                        {formatTime(post.timestamp)}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowDescriptionModal(false)}
+                    className="p-1.5 hover:bg-surface rounded-sm transition-colors text-muted-foreground hover:text-foreground shrink-0"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <h3 className="px-4 pb-3 text-sm font-semibold text-foreground truncate">{post.title || t('postDescription')}</h3>
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
                 {/* Opens on the slide the reader was on in the feed, and keeps that
@@ -1053,6 +1143,17 @@ export const PostCard: React.FC<{
                   >
                     <MessageCircle size={18} />
                     <span className="text-sm font-bold">{commentsCount} {t('comments') || 'Comments'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleRepost}
+                    className={cn(
+                      "flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors",
+                      isReposted ? "text-accent" : "text-muted-foreground"
+                    )}
+                  >
+                    <Repeat2 size={18} />
+                    <span className="text-sm font-bold">{repostsCount} <span className="hidden md:inline">{t('repost')}</span></span>
                   </button>
 
                   <button

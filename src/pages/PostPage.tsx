@@ -35,6 +35,7 @@ export function PostPage() {
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
           stamps:stamps(author_id),
           comments:comments(id),
+          reposts:reposts(author_id),
           ${POST_SLIDES_SELECT}
         `)
         .eq('id', id)
@@ -47,6 +48,7 @@ export function PostPage() {
         const authorName = isBusinessPost ? data.business.name : (data.author?.name || 'Anonymous');
         const handle = isBusinessPost ? `@${data.business.name.toLowerCase().replace(/\s+/g, '')}` : `@${data.author?.username || 'user'}`;
         const isStamped = session ? data.stamps?.some((s: any) => s.author_id === session.user.id) : false;
+        const isReposted = session ? data.reposts?.some((r: any) => r.author_id === session.user.id) : false;
 
         setPost({
           id: data.id,
@@ -67,9 +69,11 @@ export function PostPage() {
           slides: mapSlideRows(data.slides),
           likes: data.stamps?.length || 0,
           comments: data.comments?.length || 0,
+          reposts: data.reposts?.length || 0,
           timestamp: data.created_at,
           isTurismo: data.is_turismo,
-          isStamped
+          isStamped,
+          isReposted
         });
       }
     } catch (err) {

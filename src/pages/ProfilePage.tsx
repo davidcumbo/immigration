@@ -47,7 +47,7 @@ export function ProfilePage() {
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'posts' | 'reservations' | 'saved' | 'journey'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'reservations' | 'saved' | 'journey'>('posts');
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
@@ -328,12 +328,13 @@ export function ProfilePage() {
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
           stamps:stamps(author_id),
           comments:comments(id),
+          reposts:reposts(author_id),
           ${POST_SLIDES_SELECT}
         `)
         .eq('author_id', effectiveId)
         .is('business_id', null)
         .order('created_at', { ascending: false });
-      
+
       if (error) throw error;
 
       return data.map((post: any) => {
@@ -341,7 +342,8 @@ export function ProfilePage() {
         const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
         const isStamped = sessionUser ? post.stamps?.some((s: any) => s.author_id === sessionUser.id) : false;
-        
+        const isReposted = sessionUser ? post.reposts?.some((r: any) => r.author_id === sessionUser.id) : false;
+
         return {
           id: post.id,
           type: 'post',
@@ -364,10 +366,80 @@ export function ProfilePage() {
           moderation_note: post.moderation_note,
           likes: post.stamps?.length || 0,
           comments: post.comments?.length || 0,
+          reposts: post.reposts?.length || 0,
           timestamp: post.created_at,
           isStamped: isStamped,
+          isReposted: isReposted,
         };
       });
+    },
+    enabled: !!effectiveId,
+    staleTime: 1000 * 60 * 5,
+  });
+
+  // "Reposts" tab: posts this profile reposted, newest repost first — not the
+  // post's own original timestamp, since repost recency is what the tab is
+  // ordered by. Post shape mirrors userPosts above (same PostCard props).
+  const { data: userReposts, isLoading: loadingReposts } = useQuery({
+    queryKey: ['user-reposts', effectiveId],
+    queryFn: async () => {
+      if (!effectiveId) return [];
+      const { data, error } = await supabase
+        .from('reposts')
+        .select(`
+          created_at,
+          post:posts(
+            *,
+            author:profiles(name:full_name, avatar:avatar_url, role),
+            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
+            stamps:stamps(author_id),
+            comments:comments(id),
+            reposts:reposts(author_id),
+            ${POST_SLIDES_SELECT}
+          )
+        `)
+        .eq('author_id', effectiveId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      // A repost of a since-deleted post embeds `post: null` — drop those.
+      return data
+        .filter((row: any) => !!row.post)
+        .map((row: any) => {
+          const post = row.post;
+          const isBusinessPost = !!post.business_id && !!post.business;
+          const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
+          const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
+          const isStamped = sessionUser ? post.stamps?.some((s: any) => s.author_id === sessionUser.id) : false;
+          const isReposted = sessionUser ? post.reposts?.some((r: any) => r.author_id === sessionUser.id) : false;
+
+          return {
+            id: post.id,
+            type: 'post',
+            author: {
+              id: isBusinessPost ? post.business.id : post.author_id,
+              name: authorName,
+              handle: handle,
+              avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
+              isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
+              isBusiness: isBusinessPost,
+            },
+            content: post.content,
+            title: post.title,
+            image: post.image_url,
+            youtube_url: post.youtube_url,
+            slides: mapSlideRows(post.slides),
+            status: post.status,
+            moderation_note: post.moderation_note,
+            likes: post.stamps?.length || 0,
+            comments: post.comments?.length || 0,
+            reposts: post.reposts?.length || 0,
+            timestamp: post.created_at,
+            isStamped: isStamped,
+            isReposted: isReposted,
+          };
+        });
     },
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
@@ -844,6 +916,7 @@ export function ProfilePage() {
                 <div className="flex items-center justify-center gap-4 overflow-x-auto scrollbar-hide">
                   {[
                     { id: 'posts', label: t('posts') || 'Posts' },
+                    { id: 'reposts', label: t('reposts') || 'Reposts' },
                     { id: 'journey', label: t('journey') || 'Jornada' },
                     isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos' },
                     isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas' }
@@ -910,6 +983,32 @@ export function ProfilePage() {
                     ) : (
                       <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
                         {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+                {activeTab === 'reposts' && (
+                  <motion.div
+                    key="reposts"
+                    exit={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-6"
+                  >
+                    {loadingReposts ? (
+                      <div className="space-y-6">
+                        <PostSkeleton />
+                        <PostSkeleton />
+                      </div>
+                    ) : userReposts && userReposts.length > 0 ? (
+                      <div className="flex flex-col gap-1 sm:gap-[10px]">
+                        {userReposts.map((post: any) => (
+                          <PostCard key={post.id} post={post} session={session} className="mb-0" />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
+                        {t('noReposts') || 'Ainda não há reposts.'}
                       </div>
                     )}
                   </motion.div>
