@@ -69,6 +69,7 @@ import { ToastProvider } from './lib/ToastContext';
 import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ComplianceGate } from './components/ComplianceGate';
+import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { UnreadCountsProvider } from './hooks/useUnreadCounts';
 import { getPageTitleKey } from './lib/pageTitles';
 
@@ -409,6 +410,7 @@ function AppContent() {
     <ToastProvider>
         <BookingProvider>
           <Layout>
+            <RouteErrorBoundary>
             <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" /></div>}>
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
@@ -473,6 +475,7 @@ function AppContent() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </RedditNavigationManager>
             </Suspense>
+            </RouteErrorBoundary>
           </Layout>
         <BookingModal />
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}

@@ -14,6 +14,24 @@ import './index.css';
 // in the tree — it was created on every load and never actually used by
 // anything. Removed rather than left as dead weight.
 
+// Every deploy (`pages:deploy`) publishes freshly hashed JS chunk filenames. A tab that was
+// already open, or a cached index.html, can still ask for a chunk from the PREVIOUS deploy —
+// that request 404s, the lazy-loaded route's dynamic import() rejects, and without this handler
+// that uncaught rejection propagates up to the single root <ErrorBoundary>, blanking the ENTIRE
+// app to "Something went wrong." for what is really just a one-time stale-cache hiccup. Vite
+// fires this specific event for exactly that failure; recover with one guarded reload (the
+// sessionStorage flag stops a real, persistent failure from reload-looping forever).
+const CHUNK_RELOAD_KEY = 'vite-chunk-reload-once';
+window.addEventListener('vite:preloadError', () => {
+  if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return; // already retried once this session — don't loop
+  sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+  window.location.reload();
+});
+// A tab can outlive several deploys. Once this load proves stable, clear the guard so a
+// genuinely NEW stale-chunk failure later in the same tab still gets its one free reload
+// instead of falling straight through to the error boundary.
+window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
+
 // Set the theme attribute before the first paint to avoid a flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
 
