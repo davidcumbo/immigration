@@ -18,7 +18,8 @@ import {
   Paperclip,
   FileText,
   Star,
-  X
+  X,
+  LifeBuoy
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -70,6 +71,8 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
+type ChatRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 
 // Messages loaded from localStorage or an older saved chat (from before
 // starring existed) may not carry an id — backfills one so they're starrable
@@ -180,9 +183,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const { language } = useLanguage();
 
   // New States for Live Interview Simulation with localStorage Persistence
-  const [chatRole, setChatRole] = useState<'emigration_agent' | 'embassy_agent'>(() => {
+  const [chatRole, setChatRole] = useState<ChatRole>(() => {
     try {
-      return (localStorage.getItem('panfilo_chat_role') as 'emigration_agent' | 'embassy_agent') || 'emigration_agent';
+      return (localStorage.getItem('panfilo_chat_role') as ChatRole) || 'emigration_agent';
     } catch {
       return 'emigration_agent';
     }
@@ -269,7 +272,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
         if (cancelled) return;
         if (error) console.error('Error loading chat state:', error);
         if (data) {
-          if (data.interview_chat_role === 'emigration_agent' || data.interview_chat_role === 'embassy_agent') {
+          if (data.interview_chat_role === 'emigration_agent' || data.interview_chat_role === 'embassy_agent' || data.interview_chat_role === 'asylum_agent') {
             setChatRole(data.interview_chat_role);
           }
           if (data.interview_chat_mode === 'interview' || data.interview_chat_mode === 'doubts') {
@@ -398,47 +401,59 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     };
   }, [isExpanded]);
 
-  const getInitialMessage = (role: 'emigration_agent' | 'embassy_agent', mode: 'interview' | 'doubts') => {
+  const getInitialMessage = (role: ChatRole, mode: 'interview' | 'doubts') => {
     if (language === 'en') {
       if (mode === 'interview') {
         if (role === 'emigration_agent') {
           return "Hello! I am the immigration control officer. We are about to start your immigration interview simulation. Please present your passport and tell me: what is the main purpose of your trip?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Good morning/afternoon. I am the consular officer in charge of evaluating your visa application. We are now starting your consular interview simulation. To begin, please explain the purpose of your travel to the destination country.";
+        } else {
+          return "Hello. I am the officer responsible for your asylum eligibility interview. We are now going to simulate this interview based on your story. To begin, tell me: what led you to leave your country and seek protection here?";
         }
       } else {
         if (role === 'emigration_agent') {
           return "Hello! I am Panfilo, an immigration and travel specialist. I am here in Doubts mode as a border expert to explain everything that happens at the airport, the required documents, and how to answer safely. What doubt would you like to clear up?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Hello! I am Panfilo, a visa and immigration specialist. I am in Doubts mode as a consular expert to guide you through form filling, fees, appointments, or how to behave at the embassy. What doubt would you like to clear up?";
+        } else {
+          return "Hello! I am Panfilo, an asylum and refugee law specialist. I'm here in Doubts mode to help you prepare your story, gather evidence, and understand how the eligibility interview works. What doubt would you like to clear up?";
         }
       }
     } else if (language === 'fr') {
       if (mode === 'interview') {
         if (role === 'emigration_agent') {
           return "Bonjour ! Je suis l'agent d'immigration du contrôle aux frontières. Nous sommes sur le point de commencer votre simulation d'entretien d'immigration. Veuillez présenter votre passeport et dites-moi : quel est le but principal de votre voyage ?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Bonjour/Bonsoir. Je suis l'officier consulaire chargé d'évaluer votre demande de visa. Nous commençons maintenant votre simulation d'entretien consulaire. Pour commencer, veuillez expliquer le but de votre voyage dans le pays de destination.";
+        } else {
+          return "Bonjour. Je suis l'agent chargé de votre entretien d'éligibilité à l'asile. Nous allons maintenant simuler cet entretien sur la base de votre histoire. Pour commencer, dites-moi : qu'est-ce qui vous a poussé à quitter votre pays et à demander une protection ici ?";
         }
       } else {
         if (role === 'emigration_agent') {
           return "Bonjour ! Je suis Panfilo, spécialiste de l'immigration et des voyages. Je suis ici en mode Questions comme expert des frontières pour vous expliquer tout ce qui se passe à l'aéroport, les documents requis et comment répondre en toute sécurité. Quelle question aimeriez-vous poser ?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Bonjour ! Je suis Panfilo, spécialiste des visas et de l'immigration. Je suis en mode Questions comme expert consulaire pour vous guider dans le remplissage des formulaires, les frais, les rendez-vous ou comment se comporter à l'ambassade. Quelle question aimeriez-vous poser ?";
+        } else {
+          return "Bonjour ! Je suis Panfilo, spécialiste du droit d'asile et des réfugiés. Je suis en mode Questions pour vous aider à préparer votre histoire, réunir des preuves et comprendre comment se déroule l'entretien d'éligibilité. Quelle question aimeriez-vous poser ?";
         }
       }
     } else {
       if (mode === 'interview') {
         if (role === 'emigration_agent') {
           return "Olá! Sou o agente de imigração do controle de fronteira. Estamos prestes a iniciar a sua simulação de entrevista de imigração. Por favor, apresente o seu passaporte e diga-me: qual é o principal objetivo da sua viagem?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Bom dia/Boa tarde. Sou o oficial consular encarregue de avaliar o seu pedido de visto. Damos início agora à sua simulação de entrevista consular. Para começarmos, por favor, explique qual é o propósito da sua ida ao país de destino.";
+        } else {
+          return "Olá. Sou o oficial responsável pela sua entrevista de elegibilidade para o pedido de asilo. Vamos agora simular essa entrevista com base na sua história. Para começarmos, conte-me: o que a/o levou a deixar o seu país e a pedir proteção aqui?";
         }
       } else {
         if (role === 'emigration_agent') {
           return "Olá! Sou o Panfilo, especialista em processos de imigração e agente de viagem. Estou aqui no modo Dúvidas como especialista de fronteira para lhe explicar tudo o que acontece no aeroporto, os documentos necessários e como responder com segurança. Que dúvida gostaria de esclarecer?";
-        } else {
+        } else if (role === 'embassy_agent') {
           return "Olá! Sou o Panfilo, especialista em emigração e processos de visto. Estou no modo Dúvidas como especialista consular para o orientar sobre o preenchimento de formulários, taxas, agendamentos ou como se portar na embaixada. Que dúvida gostaria de tirar?";
+        } else {
+          return "Olá! Sou o Panfilo, especialista em direito de asilo e refúgio. Estou no modo Dúvidas para o ajudar a preparar a sua história, reunir provas e perceber como funciona a entrevista de elegibilidade. Que dúvida gostaria de esclarecer?";
         }
       }
     }
@@ -447,7 +462,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // Shared by the text chat (streamChat) and the document-analysis call
   // (generateAI) below, so both talk to the candidate as the exact same
   // officer persona instead of the vision call improvising a fresh one.
-  const getSystemInstruction = (mode: 'interview' | 'doubts', role: 'emigration_agent' | 'embassy_agent') => {
+  const getSystemInstruction = (mode: 'interview' | 'doubts', role: ChatRole) => {
     const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
 
     const correctBlock = language === 'en'
@@ -467,6 +482,46 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
    **Explicação Estratégica:** (insira um conselho rápido e direto do porquê a resposta anterior dele foi ruim e o que o oficial quer ouvir de verdade, sempre em um parágrafo separado abaixo da resposta sugerida)
    [/CORRECT_ANSWER]`;
+
+    // Asylum is a fundamentally different simulation — not testing visa paperwork
+    // against a destination country, but testing the credibility and coherence of
+    // the candidate's own personal story of persecution, so it gets its own prompt
+    // rather than slotting into the emigration/embassy ternary below.
+    if (role === 'asylum_agent') {
+      return mode === 'interview'
+        ? `Você é o Panfilo, atuando como um rigoroso, sério e realista Oficial de Elegibilidade de Asilo, conduzindo uma entrevista real de pedido de proteção internacional (asilo/refúgio).
+Seu objetivo é simular a entrevista de asilo de forma extremamente profissional, detalhada e realista, testando a credibilidade e o mérito do pedido com base na história pessoal relatada pelo candidato.
+REGRAS CRUCIAIS:
+1. Aja estritamente sob o personagem de oficial de asilo. Nunca saia do personagem em hipótese alguma. Seja sério, formal e atento aos detalhes, mas sem desumanizar o candidato.
+2. Faça apenas UMA pergunta curta e objetiva por vez, sempre construída a partir da história/motivo relatado pelo candidato (ver abaixo) e das respostas anteriores dele. Não avance de assunto sem antes esgotar os detalhes do ponto atual.
+3. Teste a CREDIBILIDADE do relato: peça datas, locais, nomes e a sequência exata dos eventos. Aprofunde-se sempre que a resposta for vaga, genérica ou parecer memorizada, exatamente como um oficial de elegibilidade real faria.
+4. Explore de forma natural, ao longo da conversa, os fundamentos de perseguição reconhecidos internacionalmente (raça, religião, nacionalidade, opinião política, pertencimento a determinado grupo social) e o fundado temor de perseguição ou dano grave em caso de retorno ao país de origem.
+5. Pergunte também, quando fizer sentido no fluxo da entrevista: por que não buscou (ou não pôde obter) proteção das autoridades do seu próprio país, se considerou deslocar-se internamente para outra região antes de sair, e se possui provas, documentos ou testemunhas que corroborem o relato.
+6. Mantenha o tom sério, respeitoso mas rigoroso e criteriosamente cético, típico de uma entrevista real de asilo — nunca hostil ou desrespeitoso.
+7. Use os dados abaixo como contexto:
+   - País de origem: ${profile?.origin_country || 'Não informado'}
+   - País onde pede proteção: ${profile?.destination_country || 'Não informado'}
+   - História/motivo do pedido relatado pelo candidato: ${profile?.purpose || 'Não informado'}
+8. Responda em ${langName} (de forma natural e fluida).
+9. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
+   - Se e somente se o candidato respondeu de forma vaga, contraditória, inconsistente com um relato de perseguição credível, ou prejudicial ao próprio caso, você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
+   ${correctBlock}
+   - ATENÇÃO: Nunca coloque esse bloco se ele respondeu de forma consistente e credível, e nunca coloque em saudações iniciais. Use apenas em casos de contradição, vagueza prejudicial ou resposta que enfraqueça o pedido.
+10. PEDIDO DE DOCUMENTO/PROVA (ESSENCIAL):
+   - Sempre que pedir ao candidato, nesta resposta, para apresentar uma prova, documento ou evidência (boletim de ocorrência, laudo médico, reportagem, testemunho, etc.), termine o seu texto incluindo a tag [REQUEST_DOCUMENT] sozinha numa linha própria no final. Esta tag é removida automaticamente antes de ser exibida ao candidato — não a mencione nem a explique.
+   - Quando o candidato responder anexando um documento, reaja de forma breve e realista ao que examinou antes de prosseguir com a próxima pergunta.`
+        : `Você é o Panfilo, atuando como um especialista altamente qualificado em direito de asilo e refúgio, consultor especializado em preparar candidatos para a entrevista de elegibilidade de asilo.
+Seu objetivo é responder de forma detalhada, prestativa e estratégica a todas as dúvidas, temores, inseguranças e perguntas do utilizador sobre o processo de pedido de asilo e a entrevista de elegibilidade.
+REGRAS CRUCIAIS:
+1. Seja extremamente prestativo, empático, claro e detalhado em suas explicações. Transmita segurança, sem nunca minimizar a experiência do candidato.
+2. Explique ao usuário como estruturar e relatar a sua história de forma clara, cronológica e consistente, quais provas reunir, e como responder a perguntas difíceis sobre credibilidade sem se contradizer.
+3. Não simule uma entrevista direta de perguntas e respostas aqui. Em vez disso, explique, oriente, dê dicas e tire todas as dúvidas que o usuário enviar sobre o processo de asilo.
+4. Use os dados abaixo para dar respostas personalizadas ao caso específico dele:
+   - País de origem: ${profile?.origin_country || 'Não informado'}
+   - País onde pede proteção: ${profile?.destination_country || 'Não informado'}
+   - História/motivo do pedido relatado pelo candidato: ${profile?.purpose || 'Não informado'}
+5. Responda em ${langName} de forma profissional e encorajadora.`;
+    }
 
     return mode === 'interview'
       ? `Você é o Panfilo, atuando como um rigoroso, sério e realista ${role === 'emigration_agent' ? 'Agente de Imigração no controle de fronteira (aeroporto)' : 'Oficial Consular de Vistos na Embaixada'} para o país de destino: ${profile?.destination_country || 'destino'}.
@@ -549,7 +604,7 @@ REGRAS CRUCIAIS:
     }
   }, [interviewContent]);
 
-  const handleRoleChange = (role: 'emigration_agent' | 'embassy_agent') => {
+  const handleRoleChange = (role: ChatRole) => {
     chatAbortRef.current?.abort();
     setIsSendingMessage(false);
     setAwaitingFirstToken(false);
@@ -878,7 +933,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 <div className="min-w-0 leading-none">
                   <h3 className="text-xs font-semibold text-foreground truncate leading-none">
                     {chatMode === 'interview'
-                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
+                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}`
                       : t('questionsMode')}
                     <span className="text-muted-foreground font-medium"> · Panfilo.ai</span>
                   </h3>
@@ -951,8 +1006,8 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   {chatMode === 'interview' && (
                     <>
                       <span className="text-muted-foreground">·</span>
-                      {chatRole === 'emigration_agent' ? <Shield size={9} /> : <Building size={9} />}
-                      {chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}
+                      {chatRole === 'emigration_agent' ? <Shield size={9} /> : chatRole === 'embassy_agent' ? <Building size={9} /> : <LifeBuoy size={9} />}
+                      {chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}
                     </>
                   )}
                   <ChevronDown size={10} className="text-muted-foreground" />
@@ -1023,11 +1078,11 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
                       <div>
                         <span className="text-xs text-muted-foreground font-semibold block mb-2">{t('interlocutorLabel')}</span>
-                        <div className="flex bg-background p-0.5 border border-border rounded-sm">
+                        <div className="grid grid-cols-3 gap-1 bg-background p-0.5 border border-border rounded-sm">
                           <button
                             onClick={() => { if (chatMode === 'interview') { handleRoleChange('emigration_agent'); setShowConversationSettings(false); } }}
                             disabled={chatMode !== 'interview'}
-                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
                               chatMode !== 'interview'
                                 ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                                 : chatRole === 'emigration_agent'
@@ -1036,13 +1091,13 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                             }`}
                             title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
                           >
-                            <Shield size={11} />
+                            <Shield size={13} />
                             {t('immigration')}
                           </button>
                           <button
                             onClick={() => { if (chatMode === 'interview') { handleRoleChange('embassy_agent'); setShowConversationSettings(false); } }}
                             disabled={chatMode !== 'interview'}
-                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
                               chatMode !== 'interview'
                                 ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                                 : chatRole === 'embassy_agent'
@@ -1051,8 +1106,23 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                             }`}
                             title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
                           >
-                            <Building size={11} />
+                            <Building size={13} />
                             {t('embassy')}
+                          </button>
+                          <button
+                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('asylum_agent'); setShowConversationSettings(false); } }}
+                            disabled={chatMode !== 'interview'}
+                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
+                              chatMode !== 'interview'
+                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
+                                : chatRole === 'asylum_agent'
+                                  ? 'bg-accent text-accent-foreground'
+                                  : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Oficial de Elegibilidade de Asilo"}
+                          >
+                            <LifeBuoy size={13} />
+                            {t('asylum')}
                           </button>
                         </div>
                       </div>
@@ -1108,7 +1178,9 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                             : chatMode === 'interview'
                             ? chatRole === 'emigration_agent'
                               ? 'Agente de Imigração'
-                              : 'Agente Consular'
+                              : chatRole === 'embassy_agent'
+                                ? 'Agente Consular'
+                                : 'Oficial de Asilo'
                             : 'Panfilo (Especialista)'}
                         </span>
                         {!isUser && (

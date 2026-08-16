@@ -2318,6 +2318,7 @@ const translations = {
   analyzingDocumentEllipsis: { en: "Analysing document...", pt: "A analisar documento...", fr: "Analyse du document...", es: "Analizando documento..." },
   interlocutorLabel: { en: "Speaking with:", pt: "Interlocutor:", fr: "Interlocuteur :", es: "Interlocutor:" },
   embassy: { en: "Embassy", pt: "Embaixada", fr: "Ambassade", es: "Embajada" },
+  asylum: { en: "Asylum", pt: "Asilo", fr: "Asile", es: "Asilo" },
   termsOfServiceLink: { en: "Terms of Service", pt: "Termos de Serviço", fr: "Conditions d'utilisation", es: "Términos de Servicio" },
   privacyPolicyLink: { en: "Privacy Policy", pt: "Política de Privacidade", fr: "Politique de confidentialité", es: "Política de Privacidad" },
   cookieUseLink: { en: "Cookie Use", pt: "Uso de cookies", fr: "Utilisation des cookies", es: "Uso de cookies" },
