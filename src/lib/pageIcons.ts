@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Users, Bell, Calendar, Globe, Star, Briefcase, BookOpen, Plane, MapPinned,
-  GraduationCap, Zap, Heart, ShoppingBag, Home,
+  GraduationCap, Zap, Heart, ShoppingBag, Home, User,
 } from 'lucide-react';
 
 // Route path → icon component, mirroring the accent topic icon each page's own
@@ -10,6 +10,7 @@ import {
 //
 // Checked longest-prefix-first, same convention as pageTitles.ts.
 export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
+  ['/profile', User],
   ['/pins', MapPinned],
   ['/credits', Zap],
   ['/specialist-settings', Briefcase],

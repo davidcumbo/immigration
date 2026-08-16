@@ -32,6 +32,14 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const mobilePageTitle = (pageTitleKey && t(pageTitleKey)) || location.pathname.split('/').filter(Boolean)[0] || '';
   const MobilePageIcon = getPageIcon(location.pathname);
 
+  // Same corner slot in the mobile header serves two different actions
+  // depending on whose profile is open: editing your own, or messaging
+  // someone else's. "/profile/:id" that matches the signed-in user's own id
+  // counts as "own" too (ProfilePage.tsx's isOwnProfile does the same check).
+  const viewedProfileId = location.pathname.match(/^\/profile\/([^/]+)$/)?.[1] || null;
+  const isOwnProfileRoute = location.pathname === '/profile' || (!!viewedProfileId && viewedProfileId === session?.user?.id);
+  const otherProfileId = viewedProfileId && viewedProfileId !== session?.user?.id ? viewedProfileId : null;
+
   // React Router marks the very first history entry of a session with key
   // "default" — i.e. this page was opened directly (deep link/refresh), so
   // there's no in-app history to pop. Fall back to the parent route (one path
@@ -102,17 +110,26 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           {MobilePageIcon && <MobilePageIcon size={18} className="text-accent shrink-0" />}
           <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
 
-          {/* Edit Profile — own profile only ("/profile" with no id is always
-              the signed-in user's own, see App.tsx's route guard). Lives here
-              instead of floating over the cover photo like the desktop
-              version, since on mobile the cover is short and often busy. */}
-          {location.pathname === '/profile' && session && (
+          {/* Same corner slot, two different actions: editing your own
+              profile, or messaging someone else's. Lives here instead of
+              floating over the cover photo like the desktop version, since
+              on mobile the cover is short and often busy. */}
+          {isOwnProfileRoute && session && (
             <Link
               to="/settings"
               aria-label={t('editProfile') || 'Editar Perfil'}
               className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
             >
               <Edit3 size={20} />
+            </Link>
+          )}
+          {otherProfileId && session && (
+            <Link
+              to={`/messages?type=user&id=${otherProfileId}`}
+              aria-label={t('message') || 'Mensagem'}
+              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
+            >
+              <Send size={20} />
             </Link>
           )}
         </div>

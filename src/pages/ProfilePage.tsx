@@ -972,8 +972,11 @@ export function ProfilePage() {
                   )}
                 </div>
 
-                {/* Name and Actions */}
-                <div className="flex-1 pb-2">
+                {/* Name and Actions. No padding here on purpose — with the row's
+                    own items-center (items-end from md:), any asymmetric
+                    padding on this block throws off alignment against the
+                    avatar's true center/baseline. */}
+                <div className="flex-1">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div className="space-y-2">
                       <h1 className="text-base font-semibold text-foreground">
@@ -982,17 +985,19 @@ export function ProfilePage() {
                     </div>
 
                     {/* Editing is a corner control on the banner now (see
-                        above) — only the other-profile "Mensagem" action is
-                        left in this row. */}
+                        above); "Mensagem" for another profile follows the same
+                        split — desktop-only here, mobile gets it in the global
+                        page header instead (Navigation.tsx), same slot as Edit
+                        Profile there. */}
                     {!isOwnProfile && (
-                      <div className="flex items-center gap-2">
+                      <div className="hidden md:flex items-center gap-2">
                         <button
                           onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
                           title={t('message')}
                           className="flex items-center justify-center gap-2 bg-accent text-accent-foreground px-3 sm:px-8 py-2 rounded-sm font-semibold text-xs hover:opacity-90 transition-all border border-accent/20"
                         >
-                          <Send size={16} className="sm:hidden" />
-                          <span className="hidden sm:inline">{t('message')}</span>
+                          <Send size={16} />
+                          <span>{t('message')}</span>
                         </button>
                       </div>
                     )}
