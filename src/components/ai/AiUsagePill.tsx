@@ -26,13 +26,11 @@ export const AiUsagePill: React.FC<{ usage: AiUsageStatus | null; className?: st
     <Link
       to="/credits"
       title={t('aiCredits')}
-      className={
-        className ??
-        cn(
-          'flex items-center gap-1.5 px-3 py-2 bg-background border rounded-sm transition-all h-8 sm:h-9',
-          hot ? 'border-accent/50' : 'border-border hover:border-accent/40'
-        )
-      }
+      className={cn(
+        'flex items-center gap-1.5 bg-background border rounded-sm transition-all',
+        className || 'px-3 py-2 h-8 sm:h-9',
+        hot ? 'border-accent/50' : 'border-border hover:border-accent/40'
+      )}
     >
       <Zap size={12} className="text-accent shrink-0" />
       <span className={cn('text-xs font-semibold whitespace-nowrap', hot ? 'text-accent' : 'text-foreground')}>

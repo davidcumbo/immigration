@@ -414,10 +414,15 @@ export function MyJourneyPage() {
 
   // Scrolls only the message list itself (never scrollIntoView, which walks up through
   // every scrollable ancestor including the page and jumps the whole viewport to the chat).
+  // isDiscoveryChatOpen is in the deps too: the message list only mounts (and
+  // discoveryMessagesRef.current only becomes non-null) once the panel opens
+  // — if the messages were already loaded before that click, discoveryMessages
+  // itself doesn't change when opening, so without this the effect never
+  // re-runs and the panel opens scrolled to the top instead of the bottom.
   useEffect(() => {
     const el = discoveryMessagesRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [discoveryMessages, discoveryAwaitingFirstToken]);
+  }, [discoveryMessages, discoveryAwaitingFirstToken, isDiscoveryChatOpen]);
 
   useEffect(() => () => discoveryAbortRef.current?.abort(), []);
 

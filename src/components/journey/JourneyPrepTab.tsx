@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mic,
   AlertCircle,
@@ -17,7 +17,8 @@ import {
   Minimize2,
   Paperclip,
   FileText,
-  Star
+  Star,
+  X
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -224,6 +225,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // message arriving mid-conversation) stays smooth.
   const hasAutoScrolledRef = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  // Conversation Mode + Interlocutor toggles used to sit inline in the header
+  // at all times, adding real height to it — now tucked behind a single
+  // button that opens them in a modal instead.
+  const [showConversationSettings, setShowConversationSettings] = useState(false);
   const chatAbortRef = useRef<AbortController | null>(null);
   // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
   // after every AI call) and, if the last call was refused, the structured reason why.
@@ -574,10 +579,16 @@ REGRAS CRUCIAIS:
     clearStarredMessages();
   };
 
+  // interviewContent is in the deps too: the whole chat panel (and
+  // messagesEndRef's element) only mounts once interviewContent is truthy —
+  // if messages had already loaded before that (e.g. from the DB hydration
+  // effect), messages itself doesn't change at the moment the panel mounts,
+  // so without this the scroll effect never re-runs against a real ref and
+  // the panel opens scrolled to the top instead of the last message.
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: hasAutoScrolledRef.current ? 'smooth' : 'auto' });
     hasAutoScrolledRef.current = true;
-  }, [messages]);
+  }, [messages, interviewContent]);
 
   const handleSendMessage = async () => {
     if (!inputMessage.trim() || isSendingMessage) return;
@@ -856,116 +867,52 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               : "bg-surface border border-border rounded-sm p-1 mt-10"
             }
           >
-            {/* Header com os seletores de Personagem e Modo */}
-            <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
-                  <Mic size={16} className="text-accent" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    {chatMode === 'interview'
-                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
-                      : t('questionsMode')}
-                  </h3>
-                  <p className="text-xs text-muted-foreground font-semibold">Panfilo.ai</p>
-                </div>
-              </div>
-
-              {/* Controles de Configuração da Simulação */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full xl:w-auto justify-between xl:justify-end">
-                <div className="flex flex-col gap-2.5 w-full sm:w-auto">
-                  {/* Seletor de Modo (Debe estar ACIMA) */}
-                  <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">{t('conversationMode')}</span>
-                    <div className="flex bg-background p-0.5 border border-border rounded-sm shrink-0">
-                      <button
-                        onClick={() => handleModeChange('interview')}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          chatMode === 'interview'
-                            ? 'bg-accent text-accent-foreground'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        <Mic size={9} />
-                        {t('interviewMode')}
-                      </button>
-                      <button
-                        onClick={() => handleModeChange('doubts')}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          chatMode === 'doubts'
-                            ? 'bg-accent text-accent-foreground'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        <MessageSquare size={9} />
-                        {t('questionsMode')}
-                      </button>
-                    </div>
+            {/* Header com os seletores de Personagem e Modo — kept as tight as
+                possible (minimal padding/gaps) so the message list below gets
+                the most vertical room. */}
+            <div className="px-3 py-2 border-b border-border bg-background/30 rounded-t-sm flex flex-col gap-1.5 shrink-0">
+              {/* Identity and the action buttons always share this one row —
+                  they used to only line up from xl: up, stacking under the
+                  name on every narrower width. */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
+                    <Mic size={13} className="text-accent" />
                   </div>
-
-                  {/* Seletor de Agente / Interlocutor (Debe estar ABAIXO e so ativo se chatMode === 'interview') */}
-                  <div className="flex flex-row items-center justify-between sm:justify-start gap-3 w-full">
-                    <span className="text-xs text-muted-foreground font-semibold w-24 shrink-0">{t('interlocutorLabel')}</span>
-                    <div className="flex bg-background p-0.5 border border-border rounded-sm relative shrink-0">
-                      <button
-                        onClick={() => chatMode === 'interview' && handleRoleChange('emigration_agent')}
-                        disabled={chatMode !== 'interview'}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          chatMode !== 'interview'
-                            ? 'opacity-30 cursor-not-allowed text-muted-foreground'
-                            : chatRole === 'emigration_agent'
-                              ? 'bg-accent text-accent-foreground'
-                              : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
-                      >
-                        <Shield size={9} />
-                        {t('immigration')}
-                      </button>
-                      <button
-                        onClick={() => chatMode === 'interview' && handleRoleChange('embassy_agent')}
-                        disabled={chatMode !== 'interview'}
-                        className={`px-2.5 py-1 sm:py-1 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                          chatMode !== 'interview'
-                            ? 'opacity-30 cursor-not-allowed text-muted-foreground'
-                            : chatRole === 'embassy_agent'
-                              ? 'bg-accent text-accent-foreground'
-                              : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
-                      >
-                        <Building size={9} />
-                        {t('embassy')}
-                      </button>
-                    </div>
+                  <div className="min-w-0 leading-tight">
+                    <h3 className="text-sm font-semibold text-foreground truncate leading-tight">
+                      {chatMode === 'interview'
+                        ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
+                        : t('questionsMode')}
+                    </h3>
+                    <p className="text-xs text-muted-foreground font-semibold leading-tight">Panfilo.ai</p>
                   </div>
                 </div>
 
-                {/* Botões de Ação (Expandir e Reiniciar) na horizontal */}
-                <div className="flex flex-row items-center gap-2 justify-end sm:justify-start shrink-0 mt-2 sm:mt-0">
-                  <AiUsagePill usage={aiUsage} />
+                {/* Botões de Ação (Estrela, Expandir e Reiniciar) */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <AiUsagePill usage={aiUsage} className="px-2 py-1 h-7" />
 
                   {/* Filtra a conversa para mostrar só as mensagens marcadas com estrela */}
                   <button
                     onClick={() => setShowStarredOnly((v) => !v)}
-                    className={`p-2 border transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 ${
+                    className={`p-1.5 border transition-all rounded-sm flex items-center justify-center h-7 w-7 ${
                       showStarredOnly
                         ? 'bg-accent/10 border-accent/40 text-accent'
                         : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
                     }`}
                     title={showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
                   >
-                    <Star size={14} className={showStarredOnly ? 'fill-accent' : ''} />
+                    <Star size={13} className={showStarredOnly ? 'fill-accent' : ''} />
                   </button>
 
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    className="p-1.5 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-7 w-7"
                     title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
                   >
-                    {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                    {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
                   </button>
 
                   {/* Botão de Reset */}
@@ -984,14 +931,141 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                       clearStarredMessages();
                       addToast(t('toastSimulationRestarted'), 'info');
                     }}
-                    className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                    className="p-1.5 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-7 w-7"
                     title={t('restartSimulationShort')}
                   >
-                    <RotateCcw size={14} />
+                    <RotateCcw size={13} />
                   </button>
                 </div>
               </div>
+
+              {/* Mode + interlocutor pickers used to sit inline here (two full
+                  rows of toggles) — collapsed into one button that opens them
+                  in a modal instead, on its own row below identity/actions. */}
+              <button
+                onClick={() => setShowConversationSettings(true)}
+                className="flex items-center justify-between gap-2 px-2 py-1 bg-background border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/40 transition-all w-full sm:w-auto sm:self-start"
+              >
+                <span className="flex items-center gap-1.5 text-muted-foreground shrink-0">
+                  <Sparkles size={11} />
+                  {t('conversationMode')}
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {chatMode === 'interview' ? <Mic size={10} /> : <MessageSquare size={10} />}
+                  {chatMode === 'interview' ? t('interviewMode') : t('questionsMode')}
+                  {chatMode === 'interview' && (
+                    <>
+                      <span className="text-muted-foreground">·</span>
+                      {chatRole === 'emigration_agent' ? <Shield size={10} /> : <Building size={10} />}
+                      {chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}
+                    </>
+                  )}
+                  <ChevronDown size={11} className="text-muted-foreground" />
+                </span>
+              </button>
             </div>
+
+            {/* Conversation Mode + Interlocutor — same toggles that used to sit
+                inline in the header, now in a modal opened from the button there. */}
+            <AnimatePresence>
+              {showConversationSettings && (
+                <div
+                  className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center p-4"
+                  onClick={() => setShowConversationSettings(false)}
+                >
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+                  />
+                  <motion.div
+                    initial={{ y: "100%", opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: "100%", opacity: 0 }}
+                    transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="relative w-full sm:max-w-sm bg-surface rounded-sm border border-border overflow-hidden"
+                  >
+                    <div className="p-4 border-b border-border flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-foreground">{t('conversationMode')}</h3>
+                      <button
+                        onClick={() => setShowConversationSettings(false)}
+                        className="p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground hover:text-foreground"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    <div className="p-4 space-y-5">
+                      <div>
+                        <span className="text-xs text-muted-foreground font-semibold block mb-2">{t('conversationMode')}</span>
+                        <div className="flex bg-background p-0.5 border border-border rounded-sm">
+                          <button
+                            onClick={() => { handleModeChange('interview'); setShowConversationSettings(false); }}
+                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                              chatMode === 'interview'
+                                ? 'bg-accent text-accent-foreground'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <Mic size={11} />
+                            {t('interviewMode')}
+                          </button>
+                          <button
+                            onClick={() => { handleModeChange('doubts'); setShowConversationSettings(false); }}
+                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                              chatMode === 'doubts'
+                                ? 'bg-accent text-accent-foreground'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            <MessageSquare size={11} />
+                            {t('questionsMode')}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-xs text-muted-foreground font-semibold block mb-2">{t('interlocutorLabel')}</span>
+                        <div className="flex bg-background p-0.5 border border-border rounded-sm">
+                          <button
+                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('emigration_agent'); setShowConversationSettings(false); } }}
+                            disabled={chatMode !== 'interview'}
+                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                              chatMode !== 'interview'
+                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
+                                : chatRole === 'emigration_agent'
+                                  ? 'bg-accent text-accent-foreground'
+                                  : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
+                          >
+                            <Shield size={11} />
+                            {t('immigration')}
+                          </button>
+                          <button
+                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('embassy_agent'); setShowConversationSettings(false); } }}
+                            disabled={chatMode !== 'interview'}
+                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                              chatMode !== 'interview'
+                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
+                                : chatRole === 'embassy_agent'
+                                  ? 'bg-accent text-accent-foreground'
+                                  : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
+                          >
+                            <Building size={11} />
+                            {t('embassy')}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
 
             {/* Balões da Conversa */}
             <div className={`p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
