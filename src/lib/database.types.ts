@@ -1289,12 +1289,49 @@ export type Database = {
           },
         ]
       }
+      comment_likes: {
+        Row: {
+          author_id: string
+          comment_id: string
+          created_at: string | null
+          id: string
+        }
+        Insert: {
+          author_id: string
+          comment_id: string
+          created_at?: string | null
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          comment_id?: string
+          created_at?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comment_likes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comment_likes_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           author_id: string
           content: string
           created_at: string | null
           id: string
+          likes_count: number
           parent_id: string | null
           post_id: string
         }
@@ -1303,6 +1340,7 @@ export type Database = {
           content: string
           created_at?: string | null
           id?: string
+          likes_count?: number
           parent_id?: string | null
           post_id: string
         }
@@ -1311,6 +1349,7 @@ export type Database = {
           content?: string
           created_at?: string | null
           id?: string
+          likes_count?: number
           parent_id?: string | null
           post_id?: string
         }
@@ -2689,6 +2728,35 @@ export type Database = {
         }
         Relationships: []
       }
+      journey_chat_starred_messages: {
+        Row: {
+          created_at: string | null
+          id: string
+          message_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journey_chat_starred_messages_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       journey_courses: {
         Row: {
           created_at: string
@@ -3919,6 +3987,7 @@ export type Database = {
           moderated_at: string | null
           moderated_by: string | null
           moderation_note: string | null
+          reposts_count: number
           status: string
           text_align: string
           title: string | null
@@ -3938,6 +4007,7 @@ export type Database = {
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
+          reposts_count?: number
           status?: string
           text_align?: string
           title?: string | null
@@ -3957,6 +4027,7 @@ export type Database = {
           moderated_at?: string | null
           moderated_by?: string | null
           moderation_note?: string | null
+          reposts_count?: number
           status?: string
           text_align?: string
           title?: string | null
@@ -4213,6 +4284,42 @@ export type Database = {
             columns: ["reporter_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reposts: {
+        Row: {
+          author_id: string
+          created_at: string | null
+          id: string
+          post_id: string
+        }
+        Insert: {
+          author_id: string
+          created_at?: string | null
+          id?: string
+          post_id: string
+        }
+        Update: {
+          author_id?: string
+          created_at?: string | null
+          id?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reposts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposts_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
             referencedColumns: ["id"]
           },
         ]

@@ -181,6 +181,11 @@ export async function streamChat(
       stream: true,
       temperature: options.temperature,
       max_tokens: options.maxTokens,
+      // The model has no built-in notion of "today" — the server appends this
+      // to the system prompt so relative dates (today, in 3 weeks, a deadline)
+      // resolve against the user's own clock instead of training-data guesses.
+      clientDateTime: new Date().toISOString(),
+      clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
   });
 

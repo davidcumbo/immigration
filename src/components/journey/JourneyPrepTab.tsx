@@ -16,7 +16,8 @@ import {
   Maximize2,
   Minimize2,
   Paperclip,
-  FileText
+  FileText,
+  Star
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -24,6 +25,7 @@ import { streamChat, generateAI, AiLimitError } from '../../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
+import type { Json } from '../../lib/database.types';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner } from '../ai/AiUsageBanner';
 import { AiUsagePill } from '../ai/AiUsagePill';
@@ -60,6 +62,19 @@ interface PickableDocument {
   title: string;
   image_url: string | null;
   storage_path?: string;
+}
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+// Messages loaded from localStorage or an older saved chat (from before
+// starring existed) may not carry an id — backfills one so they're starrable
+// too, without needing a DB migration to touch the JSONB blob itself.
+function withMessageIds(arr: Array<Partial<ChatMessage> & { role: 'user' | 'assistant'; content: string }>): ChatMessage[] {
+  return arr.map((m) => ({ ...m, id: m.id || crypto.randomUUID() }));
 }
 
 // Helper function to parse model response and extract correctness feedback if present
@@ -180,14 +195,20 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     }
   });
 
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; content: string }>>(() => {
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
     try {
       const saved = localStorage.getItem('panfilo_chat_messages');
-      return saved ? JSON.parse(saved) : [];
+      return saved ? withMessageIds(JSON.parse(saved)) : [];
     } catch {
       return [];
     }
   });
+
+  // Starred-message ids for the signed-in user, and whether the list below is
+  // currently filtered down to just those. Real DB rows (journey_chat_starred_
+  // messages), not local-only state — see handleToggleStar/clearStarredMessages.
+  const [starredIds, setStarredIds] = useState<Set<string>>(new Set());
+  const [showStarredOnly, setShowStarredOnly] = useState(false);
 
   const [inputMessage, setInputMessage] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
@@ -198,6 +219,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
   const [isSendingDocument, setIsSendingDocument] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // First scroll (mount, or a saved conversation loading in) jumps straight
+  // to the bottom with no visible animation; every scroll after that (a new
+  // message arriving mid-conversation) stays smooth.
+  const hasAutoScrolledRef = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const chatAbortRef = useRef<AbortController | null>(null);
   // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
@@ -246,7 +271,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             setChatMode(data.interview_chat_mode);
           }
           if (Array.isArray(data.interview_chat_messages) && data.interview_chat_messages.length > 0) {
-            setMessages(data.interview_chat_messages as unknown as Array<{ role: 'user' | 'assistant'; content: string }>);
+            setMessages(withMessageIds(data.interview_chat_messages as unknown as Array<Partial<ChatMessage> & { role: 'user' | 'assistant'; content: string }>));
           }
         }
         chatLoadedRef.current = true;
@@ -255,6 +280,78 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
       cancelled = true;
     };
   }, [user?.id]);
+
+  // Which of this user's messages are starred — real DB rows, loaded once per
+  // signed-in user (not per-chat: see the migration's comment on why starring
+  // and the chat's own JSONB blob aren't FK-linked).
+  useEffect(() => {
+    if (!user?.id) {
+      setStarredIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('journey_chat_starred_messages')
+      .select('message_id')
+      .eq('user_id', user.id)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) { console.error('Error loading starred messages:', error); return; }
+        setStarredIds(new Set((data || []).map((r: any) => r.message_id)));
+      });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  const handleToggleStar = async (messageId: string) => {
+    if (!user?.id) return;
+    const wasStarred = starredIds.has(messageId);
+    setStarredIds((prev) => {
+      const next = new Set(prev);
+      if (wasStarred) next.delete(messageId); else next.add(messageId);
+      return next;
+    });
+    try {
+      if (wasStarred) {
+        const { error } = await supabase
+          .from('journey_chat_starred_messages')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('message_id', messageId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('journey_chat_starred_messages')
+          .insert({ user_id: user.id, message_id: messageId });
+        if (error) {
+          if (error.code === '23505') return; // already starred — optimistic state already correct
+          throw error;
+        }
+      }
+    } catch (err) {
+      console.error('Error toggling starred message:', err);
+      setStarredIds((prev) => {
+        const next = new Set(prev);
+        if (wasStarred) next.add(messageId); else next.delete(messageId);
+        return next;
+      });
+    }
+  };
+
+  // Fired alongside every "restart simulation" action — the chat itself
+  // (interview_chat_messages) is about to be wiped, so any stars pointing at
+  // its messages would otherwise dangle forever with nothing to reference.
+  const clearStarredMessages = () => {
+    if (!user?.id) return;
+    setStarredIds(new Set());
+    setShowStarredOnly(false);
+    supabase
+      .from('journey_chat_starred_messages')
+      .delete()
+      .eq('user_id', user.id)
+      .then(({ error }) => {
+        if (error) console.error('Error clearing starred messages:', error);
+      });
+  };
 
   // Persist the live chat to the DB on every change, so "Reiniciar Simulação" (which
   // clears messages) or switching mode/role also clears/updates the stored value.
@@ -266,7 +363,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
         user_id: user.id,
         interview_chat_role: chatRole,
         interview_chat_mode: chatMode,
-        interview_chat_messages: messages,
+        interview_chat_messages: messages as unknown as Json,
         updated_at: new Date().toISOString(),
       })
       .then(({ error }) => {
@@ -428,6 +525,7 @@ REGRAS CRUCIAIS:
     if (interviewContent && messages.length === 0) {
       setMessages([
         {
+          id: crypto.randomUUID(),
           role: 'assistant',
           content: getInitialMessage(chatRole, chatMode)
         }
@@ -442,10 +540,12 @@ REGRAS CRUCIAIS:
     setChatRole(role);
     setMessages([
       {
+        id: crypto.randomUUID(),
         role: 'assistant',
         content: getInitialMessage(role, chatMode)
       }
     ]);
+    clearStarredMessages();
   };
 
   const handleModeChange = (mode: 'interview' | 'doubts') => {
@@ -455,14 +555,17 @@ REGRAS CRUCIAIS:
     setChatMode(mode);
     setMessages([
       {
+        id: crypto.randomUUID(),
         role: 'assistant',
         content: getInitialMessage(chatRole, mode)
       }
     ]);
+    clearStarredMessages();
   };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: hasAutoScrolledRef.current ? 'smooth' : 'auto' });
+    hasAutoScrolledRef.current = true;
   }, [messages]);
 
   const handleSendMessage = async () => {
@@ -475,7 +578,7 @@ REGRAS CRUCIAIS:
     // Append user message to local chat state
     const updatedMessages = [
       ...messages,
-      { role: 'user' as const, content: userText }
+      { id: crypto.randomUUID(), role: 'user' as const, content: userText }
     ];
     setMessages(updatedMessages);
     setIsSendingMessage(true);
@@ -487,6 +590,10 @@ REGRAS CRUCIAIS:
       chatAbortRef.current = controller;
       let assistantContent = '';
       let started = false;
+      // Generated once, up front, so every token of the same streamed reply
+      // updates the same message (and stays starrable under one stable id)
+      // instead of a fresh id in the "push" branch vs. the "update" branch.
+      const assistantMessageId = crypto.randomUUID();
       setAwaitingFirstToken(true);
 
       await streamChat(
@@ -496,11 +603,11 @@ REGRAS CRUCIAIS:
           if (!started) {
             started = true;
             setAwaitingFirstToken(false);
-            setMessages(prev => [...prev, { role: 'assistant', content: assistantContent }]);
+            setMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }]);
           } else {
             setMessages(prev => {
               const copy = [...prev];
-              copy[copy.length - 1] = { role: 'assistant', content: assistantContent };
+              copy[copy.length - 1] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
               return copy;
             });
           }
@@ -540,7 +647,7 @@ REGRAS CRUCIAIS:
     setIsSendingDocument(true);
     setAiLimitError(null);
 
-    const attachmentNote = { role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
+    const attachmentNote = { id: crypto.randomUUID(), role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
     const updatedMessages = [...messages, attachmentNote];
     setMessages(updatedMessages);
 
@@ -594,7 +701,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
       });
 
       if (!result.text) throw new Error('Sem resposta válida do assistente.');
-      setMessages(prev => [...prev, { role: 'assistant', content: result.text! }]);
+      setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: result.text! }]);
       if (result.usage) setAiUsage(result.usage);
     } catch (err: any) {
       console.error('Error sending document to interview chat:', err);
@@ -704,6 +811,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                         setInterviewContent(null);
                       }
                       setMessages([]);
+                      clearStarredMessages();
                       addToast(t('toastSimulationRestartedLong'), 'info');
                     }}
                     className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-accent-foreground hover:bg-accent rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
@@ -743,11 +851,14 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 <div className="w-9 h-9 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
                   <Mic size={16} className="text-accent" />
                 </div>
-                <h3 className="text-sm font-semibold text-foreground">
-                  {chatMode === 'interview'
-                    ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
-                    : t('questionsMode')}
-                </h3>
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {chatMode === 'interview'
+                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
+                      : t('questionsMode')}
+                  </h3>
+                  <p className="text-xs text-muted-foreground font-semibold">Panfilo.ai</p>
+                </div>
               </div>
 
               {/* Controles de Configuração da Simulação */}
@@ -824,6 +935,19 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 <div className="flex flex-row items-center gap-2 justify-end sm:justify-start shrink-0 mt-2 sm:mt-0">
                   <AiUsagePill usage={aiUsage} />
 
+                  {/* Filtra a conversa para mostrar só as mensagens marcadas com estrela */}
+                  <button
+                    onClick={() => setShowStarredOnly((v) => !v)}
+                    className={`p-2 border transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 ${
+                      showStarredOnly
+                        ? 'bg-accent/10 border-accent/40 text-accent'
+                        : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
+                    }`}
+                    title={showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
+                  >
+                    <Star size={14} className={showStarredOnly ? 'fill-accent' : ''} />
+                  </button>
+
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
@@ -841,10 +965,12 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                       setAwaitingFirstToken(false);
                       setMessages([
                         {
+                          id: crypto.randomUUID(),
                           role: 'assistant',
                           content: getInitialMessage(chatRole, chatMode)
                         }
                       ]);
+                      clearStarredMessages();
                       addToast(t('toastSimulationRestarted'), 'info');
                     }}
                     className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
@@ -860,8 +986,15 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
             <div className={`p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
+              {showStarredOnly && messages.filter((m) => starredIds.has(m.id)).length === 0 && (
+                <p className="text-center text-xs text-muted-foreground font-semibold py-6">
+                  {t('noStarredMessages') || 'Ainda não marcou nenhuma mensagem com estrela.'}
+                </p>
+              )}
               {messages.map((msg, index) => {
                 const isUser = msg.role === 'user';
+                const isStarred = starredIds.has(msg.id);
+                if (showStarredOnly && !isStarred) return null;
                 const { cleanContent, correctAnswer, requestsDocument } = isUser
                   ? { cleanContent: msg.content, correctAnswer: null, requestsDocument: false }
                   : parseMessageContent(msg.content);
@@ -873,7 +1006,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
                 return (
                   <div
-                    key={index}
+                    key={msg.id}
                     className={`max-w-full ${
                       isUser ? 'self-end' : 'self-start'
                     }`}
@@ -886,16 +1019,28 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                           : 'bg-surface border-border text-muted-foreground'
                       }`}
                     >
-                      {/* Nome / papel */}
-                      <span className="block text-xs font-semibold text-muted-foreground mb-1">
-                        {isUser
-                          ? 'Você (Candidato)'
-                          : chatMode === 'interview'
-                          ? chatRole === 'emigration_agent'
-                            ? 'Agente de Imigração'
-                            : 'Agente Consular'
-                          : 'Panfilo (Especialista)'}
-                      </span>
+                      {/* Nome / papel — assistant messages get a star toggle
+                          alongside it (real DB row, not local-only). */}
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="block text-xs font-semibold text-muted-foreground">
+                          {isUser
+                            ? 'Você (Candidato)'
+                            : chatMode === 'interview'
+                            ? chatRole === 'emigration_agent'
+                              ? 'Agente de Imigração'
+                              : 'Agente Consular'
+                            : 'Panfilo (Especialista)'}
+                        </span>
+                        {!isUser && (
+                          <button
+                            onClick={() => handleToggleStar(msg.id)}
+                            title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
+                            className="shrink-0 p-0.5 text-muted-foreground hover:text-accent transition-colors"
+                          >
+                            <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
+                          </button>
+                        )}
+                      </div>
                       <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
                         <Markdown components={markdownComponents}>{cleanContent}</Markdown>
                       </div>
@@ -960,6 +1105,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   </div>
                 </div>
               )}
+
 
               <div ref={messagesEndRef} />
             </div>

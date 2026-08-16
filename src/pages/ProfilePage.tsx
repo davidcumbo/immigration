@@ -1050,15 +1050,15 @@ export function ProfilePage() {
               <div className="border-t border-border">
                 <div className="flex items-center justify-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide">
                   {[
-                    { id: 'posts', label: t('posts') || 'Posts', icon: Grid },
+                    { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
                     // Desktop already shows this in the sidebar card — the tab
                     // is only needed below lg:, where that sidebar isn't shown.
                     { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
-                    { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2 },
-                    { id: 'journey', label: t('journey') || 'Jornada', icon: Compass },
-                    isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark },
-                    isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket }
-                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop?: boolean } => !!tab).map((tab) => (
+                    { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
+                    { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
+                    isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark, hideOnDesktop: false },
+                    isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket, hideOnDesktop: false }
+                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop: boolean } => !!tab).map((tab) => (
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}

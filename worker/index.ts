@@ -519,6 +519,8 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     system?: unknown;
     temperature?: unknown;
     max_tokens?: unknown;
+    clientDateTime?: unknown;
+    clientTimeZone?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -546,8 +548,19 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   const usage = await consumeUsage(token, "glm_chat", env);
   if (!usage.ok) return usageErrorResponse(usage);
 
-  const system =
+  const baseSystem =
     typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 8000) : DEFAULT_CHAT_SYSTEM_PROMPT;
+  // The model's training data has no notion of "today" — without this, it can (and does) answer
+  // relative-date questions ("what's the deadline in 3 weeks?", "is that visa still valid?") from
+  // whatever date happened to be salient in training, not the real one. clientDateTime/clientTimeZone
+  // come from the browser (Date/Intl on the caller's machine), so "now" matches the user's own
+  // clock, not the server's; falls back to the server's own clock if the client didn't send one.
+  const clientDateTime = typeof body.clientDateTime === "string" ? body.clientDateTime.slice(0, 100) : null;
+  const clientTimeZone = typeof body.clientTimeZone === "string" ? body.clientTimeZone.slice(0, 100) : null;
+  const dateContext = `\n\nCurrent date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
+    clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
+  }. Always treat this as "now". Recalculate any relative date (today, tomorrow, next week, a deadline N days out) from this value — never from memory or training data.`;
+  const system = baseSystem + dateContext;
   const conversation = [{ role: "system", content: system }, ...messages];
   const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
   const maxTokens = typeof body.max_tokens === "number" ? body.max_tokens : undefined;

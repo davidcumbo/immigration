@@ -425,10 +425,19 @@ async function startServer() {
         return res.status(usage.status || 500).json({ error: usage.error, limit: usage.limit });
       }
 
-      const system =
+      const baseSystem =
         typeof req.body?.system === "string" && req.body.system.trim()
           ? req.body.system.slice(0, 8000)
           : DEFAULT_CHAT_SYSTEM_PROMPT;
+      // Mirrors worker/index.ts's handleChat — see the comment there for why.
+      const clientDateTime =
+        typeof req.body?.clientDateTime === "string" ? req.body.clientDateTime.slice(0, 100) : null;
+      const clientTimeZone =
+        typeof req.body?.clientTimeZone === "string" ? req.body.clientTimeZone.slice(0, 100) : null;
+      const dateContext = `\n\nCurrent date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
+        clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
+      }. Always treat this as "now". Recalculate any relative date (today, tomorrow, next week, a deadline N days out) from this value — never from memory or training data.`;
+      const system = baseSystem + dateContext;
       const url = gatewayId
         ? `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat/chat/completions`
         : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
