@@ -737,6 +737,101 @@ export function ProfilePage() {
     );
   }
 
+  const hasAboutInfo = !!(
+    profile.profession || profile.current_city || profile.country ||
+    profile.origin_city || profile.origin_country ||
+    profile.spoken_languages?.length || profile.interests?.length
+  );
+
+  // Everything about the profile except bio (that sits by itself right under
+  // the avatar instead — see the identity section below). Rendered in two
+  // different spots depending on width: the desktop sidebar card replaces what
+  // used to be a static "join your country" promo there; below lg, the sidebar
+  // isn't shown at all, so the "Sobre" tab carries the exact same content
+  // instead. Only the columns already public on this profile (see the anon
+  // column-grant on `profiles`) — gender/birth_date are deliberately never
+  // rendered here even though they may be present on `profile` for a signed-in
+  // viewer.
+  const aboutInfoRows = (
+    <>
+      {profile.profession && (
+        <div className="flex items-start gap-3">
+          <Briefcase size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('profession')}</p>
+            <p className="text-sm font-semibold text-foreground">{profile.profession}</p>
+          </div>
+        </div>
+      )}
+
+      {(profile.current_city || profile.country) && (
+        <div className="flex items-start gap-3">
+          <MapPin size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('currentLocationLabel')}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {[profile.current_city, profile.country].filter(Boolean).join(', ')}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {(profile.origin_city || profile.origin_country) && (
+        <div className="flex items-start gap-3">
+          <Compass size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('placeOfOrigin')}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {profile.spoken_languages?.length > 0 && (
+        <div className="flex items-start gap-3">
+          <Globe size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-muted-foreground mb-1.5">{t('spokenLanguages')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {/* Stored as display-ready strings (e.g. "Português"), unlike
+                  interests below — never pass these through t(). */}
+              {profile.spoken_languages.map((lang: string) => (
+                <span key={lang} className="text-xs bg-surface-2 text-muted-foreground px-2 py-0.5 rounded-sm border border-border font-medium">
+                  {lang}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {profile.interests?.length > 0 && (
+        <div className="flex items-start gap-3">
+          <Sparkles size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-muted-foreground mb-1.5">{t('areaOfInterest')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {/* Stored as i18n keys (e.g. "interestEmployment"), unlike
+                  spoken_languages above — always render through t(). */}
+              {profile.interests.map((key: string) => (
+                <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
+                  #{t(key) || key}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!hasAboutInfo && (
+        <p className="text-xs text-muted-foreground font-semibold text-center py-2">
+          {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -811,18 +906,18 @@ export function ProfilePage() {
               </button>
 
               {/* Edit Profile — top-right corner of the header, mirroring the
-                  back control's own top-left placement. Visible at every width
-                  (icon-only below sm, unlike the back button, which mobile
-                  doesn't need since the global mobile header already has its
-                  own back arrow — there's no equivalent stand-in for editing). */}
+                  back control's own top-left placement. Desktop-only, same as
+                  the back button: on mobile this now lives in the global page
+                  header instead (Navigation.tsx), not floating over the cover
+                  photo, which is short and often busy at that width. */}
               {isOwnProfile && (
                 <button
                   onClick={() => navigate('/settings')}
                   title={t('editProfile') || 'Editar Perfil'}
-                  className="absolute top-4 right-4 px-3 sm:px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                  className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
                 >
                   <Edit3 size={14} />
-                  <span className="hidden sm:inline">{t('editProfile') || 'Editar Perfil'}</span>
+                  <span>{t('editProfile') || 'Editar Perfil'}</span>
                 </button>
               )}
             </div>
@@ -855,9 +950,6 @@ export function ProfilePage() {
                         {profile.full_name || 'DAVID CUMBO'}
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-muted-foreground text-sm font-medium">
-                          {profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
-                        </span>
                         {profile.platform_role === 'leader' && (
                           <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
                             👑 {t('officialNationalLeaderBadge')} — {profile.leadership_country?.name}
@@ -889,6 +981,15 @@ export function ProfilePage() {
                   </div>
                 </div>
               </div>
+
+              {/* Bio — the only About field shown here rather than in the About
+                  card/tab below; everything else about the profile (profession,
+                  location, languages, interests) lives there instead. */}
+              {profile.bio && (
+                <p className="text-sm text-foreground font-medium leading-relaxed mb-6">
+                  {profile.bio}
+                </p>
+              )}
 
               {/* Comunidade Presencial */}
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
@@ -927,18 +1028,21 @@ export function ProfilePage() {
                 <div className="flex items-center justify-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide">
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid },
-                    { id: 'about', label: t('about') || 'Sobre', icon: User },
+                    // Desktop already shows this in the sidebar card — the tab
+                    // is only needed below lg:, where that sidebar isn't shown.
+                    { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
                     { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2 },
                     { id: 'journey', label: t('journey') || 'Jornada', icon: Compass },
                     isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark },
                     isOwnProfile && { id: 'reservations', label: t('reservations') || 'Reservas', icon: Ticket }
-                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid } => !!tab).map((tab) => (
+                  ].filter((tab): tab is { id: string; label: string; icon: typeof Grid; hideOnDesktop?: boolean } => !!tab).map((tab) => (
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as any)}
                       title={tab.label}
                       className={cn(
                         "px-3 sm:px-4 py-4 text-sm font-semibold sm:tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                        tab.hideOnDesktop && "lg:hidden",
                         activeTab === tab.id
                           ? "text-foreground bg-surface-2 rounded-t-sm"
                           : "text-muted-foreground hover:text-foreground"
@@ -1007,93 +1111,17 @@ export function ProfilePage() {
                     exit={{ opacity: 0, y: 10 }}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="space-y-4"
                   >
-                    {/* Only the columns already public on this profile (see the
-                        anon column-grant on `profiles`) — gender/birth_date are
-                        deliberately never rendered here even though they may be
-                        present on `profile` for a signed-in viewer. */}
-                    {profile.bio && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <User size={14} className="text-accent" /> {t('bio')}
+                    <div className="bg-surface border border-border rounded-sm overflow-hidden">
+                      <div className="p-4 border-b border-border">
+                        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                          <User size={14} className="text-accent" /> {t('about') || 'Sobre'}
                         </h3>
-                        <p className="text-sm text-foreground font-medium leading-relaxed whitespace-pre-wrap">{profile.bio}</p>
                       </div>
-                    )}
-
-                    {profile.profession && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <Briefcase size={14} className="text-accent" /> {t('profession')}
-                        </h3>
-                        <p className="text-sm text-foreground font-medium">{profile.profession}</p>
+                      <div className="p-4 space-y-4">
+                        {aboutInfoRows}
                       </div>
-                    )}
-
-                    {(profile.current_city || profile.country) && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <MapPin size={14} className="text-accent" /> {t('currentLocationLabel')}
-                        </h3>
-                        <p className="text-sm text-foreground font-medium">
-                          {[profile.current_city, profile.country].filter(Boolean).join(', ')}
-                        </p>
-                      </div>
-                    )}
-
-                    {(profile.origin_city || profile.origin_country) && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <Compass size={14} className="text-accent" /> {t('placeOfOrigin')}
-                        </h3>
-                        <p className="text-sm text-foreground font-medium">
-                          {[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}
-                        </p>
-                      </div>
-                    )}
-
-                    {profile.spoken_languages?.length > 0 && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <Globe size={14} className="text-accent" /> {t('spokenLanguages')}
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {/* Stored as display-ready strings (e.g. "Português"), unlike
-                              interests below — never pass these through t(). */}
-                          {profile.spoken_languages.map((lang: string) => (
-                            <span key={lang} className="text-xs bg-surface-2 text-muted-foreground px-2 py-0.5 rounded-sm border border-border font-medium">
-                              {lang}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {profile.interests?.length > 0 && (
-                      <div className="bg-surface border border-border rounded-sm p-5">
-                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
-                          <Sparkles size={14} className="text-accent" /> {t('areaOfInterest')}
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5">
-                          {/* Stored as i18n keys (e.g. "interestEmployment"), unlike
-                              spoken_languages above — always render through t(). */}
-                          {profile.interests.map((key: string) => (
-                            <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
-                              #{t(key) || key}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {!profile.bio && !profile.profession && !profile.current_city && !profile.country &&
-                     !profile.origin_city && !profile.origin_country &&
-                     !(profile.spoken_languages?.length) && !(profile.interests?.length) && (
-                      <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
-                        {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
-                      </div>
-                    )}
+                    </div>
                   </motion.div>
                 )}
                 {activeTab === 'reposts' && (
@@ -1346,33 +1374,18 @@ export function ProfilePage() {
 
           {/* Right Sidebar */}
           <div className="lg:col-span-4 space-y-6">
-            {/* Community Card */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden">
-              <div className="h-12 bg-accent relative font-[Inter]">
-                <div className="absolute -bottom-4 left-4 w-10 h-10 bg-accent rounded-sm border-2 border-surface flex items-center justify-center font-semibold text-accent-foreground text-xl">
-                  †
-                </div>
+            {/* About Card — desktop-only (hidden lg:block); below lg the
+                sidebar isn't shown at all, so the "Sobre" tab carries this
+                same content instead (see aboutInfoRows above). Replaces what
+                used to be a static "join your country" promo card here. */}
+            <div className="hidden lg:block bg-surface border border-border rounded-sm overflow-hidden">
+              <div className="p-4 border-b border-border">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <User size={14} className="text-accent" /> {t('about') || 'Sobre'}
+                </h3>
               </div>
-              <div className="p-4 pt-6">
-                <h3 className="text-lg font-semibold text-foreground tracking-tighter">r/UnitedAfrica</h3>
-                <p className="text-muted-foreground text-xs font-semibold mt-1 leading-tight">
-                  {t('unitedAfricaDesc')}
-                </p>
-                
-                <div className="grid grid-cols-2 gap-4 mt-6">
-                  <div>
-                    <p className="text-xl font-semibold text-accent tracking-tighter">54</p>
-                    <p className="text-sm font-semibold text-muted-foreground">{t('statesLabel')}</p>
-                  </div>
-                  <div>
-                    <p className="text-xl font-semibold text-accent tracking-tighter">45.2M</p>
-                    <p className="text-sm font-semibold text-muted-foreground">{t('citizens')}</p>
-                  </div>
-                </div>
-
-                <Link to="/countries" className="block w-full mt-6 py-2 bg-white text-center text-black font-semibold text-sm rounded-sm hover:bg-gray-200 transition-colors">
-                  {t('joinTheState')}
-                </Link>
+              <div className="p-4 space-y-4">
+                {aboutInfoRows}
               </div>
             </div>
 
