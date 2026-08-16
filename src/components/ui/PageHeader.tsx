@@ -18,7 +18,7 @@ export function PageHeader({ icon, title, subtitle, backTo, onBack, right, class
 
   return (
     <div className={cn('flex items-center justify-between mb-8 border-b border-border pb-8', className)}>
-      <div className="flex flex-col gap-2">
+      <div className="hidden md:flex flex-col gap-2">
         <div className="flex items-center gap-3">
           {backTo ? (
             <Link to={backTo} className={backButtonClassName}>
