@@ -50,7 +50,8 @@ import {
   RotateCcw,
   Send,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Star
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -342,6 +343,10 @@ export function MyJourneyPage() {
   const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
   const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(false);
   const [isDiscoveryExpanded, setIsDiscoveryExpanded] = useState(false);
+  // Starred assistant messages — real DB rows (journey_chat_starred_messages,
+  // shared with the interview-prep chat's own starring), not local-only state.
+  const [discoveryStarredIds, setDiscoveryStarredIds] = useState<Set<string>>(new Set());
+  const [showDiscoveryStarredOnly, setShowDiscoveryStarredOnly] = useState(false);
 
   // Real, in-platform content the assistant points the user to with working links.
   // Kept in a ref (not just state) because the system prompt is built inside an async
@@ -415,6 +420,88 @@ export function MyJourneyPage() {
   }, [discoveryMessages, discoveryAwaitingFirstToken]);
 
   useEffect(() => () => discoveryAbortRef.current?.abort(), []);
+
+  // Which of this user's messages are starred, across BOTH Panfilo.ai chats
+  // (this discovery chat and the interview-prep one) — same table, message
+  // ids are globally-unique client UUIDs so there's no collision.
+  useEffect(() => {
+    if (!user?.id) {
+      setDiscoveryStarredIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('journey_chat_starred_messages')
+      .select('message_id')
+      .eq('user_id', user.id)
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) { console.error('Error loading starred messages:', error); return; }
+        setDiscoveryStarredIds(new Set((data || []).map((r: any) => r.message_id)));
+      });
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  const handleToggleDiscoveryStar = async (messageId: string) => {
+    if (!user?.id) return;
+    const wasStarred = discoveryStarredIds.has(messageId);
+    setDiscoveryStarredIds((prev) => {
+      const next = new Set(prev);
+      if (wasStarred) next.delete(messageId); else next.add(messageId);
+      return next;
+    });
+    try {
+      if (wasStarred) {
+        const { error } = await supabase
+          .from('journey_chat_starred_messages')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('message_id', messageId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('journey_chat_starred_messages')
+          .insert({ user_id: user.id, message_id: messageId });
+        if (error) {
+          if (error.code === '23505') return; // already starred — optimistic state already correct
+          throw error;
+        }
+      }
+    } catch (err) {
+      console.error('Error toggling starred message:', err);
+      setDiscoveryStarredIds((prev) => {
+        const next = new Set(prev);
+        if (wasStarred) next.add(messageId); else next.delete(messageId);
+        return next;
+      });
+    }
+  };
+
+  // Fired alongside every action that wipes this chat's own messages — there's
+  // no FK cascade from journey_chat_starred_messages down to the individual
+  // journey_discovery_messages rows (message_id is a client-generated uuid,
+  // not that table's own bigint id), so this is the app-level equivalent.
+  // Scoped to THIS chat's own message ids (passed in from the current
+  // discoveryMessages before it's cleared) — journey_chat_starred_messages is
+  // shared with the interview-prep chat, so a blanket delete-all-for-user
+  // would wipe that chat's stars too.
+  const clearStarredMessages = async (messageIds: string[]) => {
+    if (messageIds.length > 0) {
+      setDiscoveryStarredIds((prev) => {
+        const next = new Set(prev);
+        messageIds.forEach((id) => next.delete(id));
+        return next;
+      });
+    }
+    setShowDiscoveryStarredOnly(false);
+    if (!user?.id || messageIds.length === 0) return;
+    const { error } = await supabase
+      .from('journey_chat_starred_messages')
+      .delete()
+      .eq('user_id', user.id)
+      .in('message_id', messageIds);
+    if (error) console.error('Error clearing starred messages:', error);
+  };
 
   // Rotate the loading verb every ~1.6s for as long as we're waiting on the first token.
   useEffect(() => {
@@ -860,7 +947,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
 
   const handleStartDiscoveryChat = () => {
     const opening = getDiscoveryOpening();
-    setDiscoveryMessages([{ role: 'assistant', content: opening }]);
+    setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
     setIsDiscoveryChatOpen(true);
     setFieldRequestDrafts({});
     setFieldGatesPassed({});
@@ -892,6 +979,9 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let assistantContent = '';
       let started = false;
+      // Fresh per attempt — a retry after a transient failure is a new message,
+      // not a continuation of the failed one.
+      const assistantMessageId = crypto.randomUUID();
       try {
         await streamChat(
           conversation,
@@ -900,11 +990,11 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
             if (!started) {
               started = true;
               setDiscoveryAwaitingFirstToken(false);
-              setDiscoveryMessages(prev => [...prev, { role: 'assistant', content: assistantContent }]);
+              setDiscoveryMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }]);
             } else {
               setDiscoveryMessages(prev => {
                 const copy = [...prev];
-                copy[copy.length - 1] = { role: 'assistant', content: assistantContent };
+                copy[copy.length - 1] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
                 return copy;
               });
             }
@@ -986,7 +1076,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     if (!text || isDiscoverySending) return;
 
     if (overrideText === undefined) setDiscoveryInput('');
-    const updated: ChatMessage[] = [...discoveryMessages, { role: 'user', content: text }];
+    const updated: ChatMessage[] = [...discoveryMessages, { id: crypto.randomUUID(), role: 'user', content: text }];
     setDiscoveryMessages(updated);
     persistDiscoveryMessage('user', text);
     await streamDiscoveryReply(updated);
@@ -1006,11 +1096,13 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     setFieldRequestDrafts({});
     setFieldGatesPassed({});
     setDiscoveryNeedsRetry(false);
+    const clearedMessageIds = discoveryMessages.map((m) => m.id).filter((id): id is string => !!id);
     const opening = getDiscoveryOpening();
-    setDiscoveryMessages([{ role: 'assistant', content: opening }]);
+    setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
     if (user?.id) {
       const { error } = await supabase.from('journey_discovery_messages').delete().eq('user_id', user.id);
       if (error) console.error('Error clearing discovery chat:', error);
+      await clearStarredMessages(clearedMessageIds);
     }
     persistDiscoveryMessage('assistant', opening);
   };
@@ -1139,6 +1231,11 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
         supabase.from('journey_arrival_checklist').delete().eq('user_id', user.id),
         supabase.from('journey_ai_outputs').delete().eq('user_id', user.id),
         supabase.from('journey_discovery_messages').delete().eq('user_id', user.id),
+        // Both Panfilo.ai chats (interview_chat_messages above, and this
+        // discovery chat) are being wiped in the same breath, so — unlike the
+        // scoped clearStarredMessages() used when only one chat resets — a
+        // full delete-all-for-user is correct here, not a bug.
+        supabase.from('journey_chat_starred_messages').delete().eq('user_id', user.id),
       ]);
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
@@ -1157,6 +1254,8 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
       setInterviewContent(null);
       setDiscoveryPlan(null);
       setDiscoveryMessages([]);
+      setDiscoveryStarredIds(new Set());
+      setShowDiscoveryStarredOnly(false);
       invalidateJourneyCache(user.id);
       try {
         localStorage.removeItem('panfilo_chat_messages');
@@ -1418,7 +1517,10 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
         if (cached.situationAnalysis) setSituationAnalysis(cached.situationAnalysis);
         if (cached.interviewContent) setInterviewContent(cached.interviewContent);
         if (cached.discoveryPlan) setDiscoveryPlan(cached.discoveryPlan);
-        if (cached.discoveryMessages?.length) setDiscoveryMessages(cached.discoveryMessages);
+        if (cached.discoveryMessages?.length) {
+          // Backfills an id on any message cached from before starring existed.
+          setDiscoveryMessages(cached.discoveryMessages.map((m: ChatMessage) => ({ ...m, id: m.id || crypto.randomUUID() })));
+        }
         aiOutputsLoadedRef.current = true;
         if (!memoryHit) {
           // Re-warm the hot layer so subsequent tab switches skip even the JSON parse.
@@ -1469,7 +1571,9 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
       if (aiOutputsRes.data?.discovery_plan) setDiscoveryPlan(aiOutputsRes.data.discovery_plan);
       if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
-        setDiscoveryMessages(discoveryMessagesRes.data as ChatMessage[]);
+        // journey_discovery_messages rows predate starring and never had an id
+        // field at all — every row backfills one on load.
+        setDiscoveryMessages((discoveryMessagesRes.data as ChatMessage[]).map((m) => ({ ...m, id: m.id || crypto.randomUUID() })));
       }
 
       // Handle Profile — typed as the app's own JourneyProfile (all-optional fields) so the
@@ -2770,9 +2874,23 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                   }
                 >
                   <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex items-center justify-between gap-4 shrink-0">
-                    <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
+                      <span className="text-sm font-semibold text-foreground truncate">Panfilo.ai</span>
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <AiUsagePill usage={discoveryAiUsage} />
+                      <button
+                        onClick={() => setShowDiscoveryStarredOnly((v) => !v)}
+                        className={`p-2 border transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 ${
+                          showDiscoveryStarredOnly
+                            ? 'bg-accent/10 border-accent/40 text-accent'
+                            : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
+                        }`}
+                        title={showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
+                      >
+                        <Star size={14} className={showDiscoveryStarredOnly ? 'fill-accent' : ''} />
+                      </button>
                       <button
                         onClick={() => setIsDiscoveryExpanded(v => !v)}
                         className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
@@ -2803,8 +2921,15 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                     "p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar",
                     isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
                   )}>
+                    {showDiscoveryStarredOnly && discoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
+                      <p className="text-center text-xs text-muted-foreground font-semibold py-6">
+                        {t('noStarredMessages') || 'Ainda não marcou nenhuma mensagem com estrela.'}
+                      </p>
+                    )}
                     {discoveryMessages.map((msg, index) => {
                       const isUser = msg.role === 'user';
+                      const isStarred = !!msg.id && discoveryStarredIds.has(msg.id);
+                      if (showDiscoveryStarredOnly && !isStarred) return null;
                       const parsed = isUser ? null : extractFieldRequests(msg.content);
                       const docsParsed = isUser ? null : extractDocumentRequest(parsed!.cleanContent);
                       const yesNoParsed = isUser ? null : extractYesNoCheck(docsParsed!.cleanContent);
@@ -2825,22 +2950,26 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                         && !discoveryUnderstandingConfirmed;
 
                       return (
-                        <div key={index} className={`flex gap-3 max-w-[94%] ${isUser ? 'self-end flex-row-reverse' : 'self-start'}`}>
-                          {isUser ? (
-                            <div className="w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 bg-accent/10 border-accent/25 text-accent">
-                              <User size={14} />
-                            </div>
-                          ) : (
-                            <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
-                          )}
+                        <div key={msg.id || index} className={`max-w-full ${isUser ? 'self-end' : 'self-start'}`}>
                           <div
                             className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
                               isUser ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface border-border text-muted-foreground'
                             }`}
                           >
-                            <span className="block text-xs font-semibold text-muted-foreground mb-1">
-                              {isUser ? t('you') : 'Panfilo.ai'}
-                            </span>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="block text-xs font-semibold text-muted-foreground">
+                                {isUser ? t('you') : 'Panfilo.ai'}
+                              </span>
+                              {!isUser && msg.id && (
+                                <button
+                                  onClick={() => handleToggleDiscoveryStar(msg.id!)}
+                                  title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
+                                  className="shrink-0 p-0.5 text-muted-foreground hover:text-accent transition-colors"
+                                >
+                                  <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
+                                </button>
+                              )}
+                            </div>
                             <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
                               <Markdown components={discoveryMarkdownComponents}>{displayContent}</Markdown>
                             </div>
@@ -3044,8 +3173,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                     })}
 
                     {discoveryAwaitingFirstToken && (
-                      <div className="flex gap-3 max-w-[94%] self-start">
-                        <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                      <div className="max-w-full self-start">
                         <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                           <RefreshCw size={12} className="animate-spin" />
                           <span className="animate-pulse">{t(DISCOVERY_LOADING_VERB_KEYS[discoveryLoadingVerbIndex])}</span>
@@ -3103,10 +3231,11 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
                     <button
                       onClick={() => handleSendDiscoveryMessage()}
                       disabled={isDiscoverySending || !discoveryInput.trim()}
-                      className="px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                      title={t('send')}
+                      className="px-3 sm:px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
                     >
-                      <span>{t('send')}</span>
-                      <Send size={12} />
+                      <span className="hidden sm:inline">{t('send')}</span>
+                      <Send size={14} />
                     </button>
                   </div>
                 </motion.div>

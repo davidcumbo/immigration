@@ -340,14 +340,25 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // Fired alongside every "restart simulation" action — the chat itself
   // (interview_chat_messages) is about to be wiped, so any stars pointing at
   // its messages would otherwise dangle forever with nothing to reference.
+  // Scoped to THIS chat's own message ids (the current `messages`, read
+  // before it's cleared): journey_chat_starred_messages is shared with the
+  // Discovery chat on MyJourneyPage's Home tab, so a blanket
+  // delete-all-for-user here would wipe that chat's stars too.
   const clearStarredMessages = () => {
     if (!user?.id) return;
-    setStarredIds(new Set());
+    const clearedMessageIds = messages.map((m) => m.id).filter(Boolean);
+    if (clearedMessageIds.length === 0) { setShowStarredOnly(false); return; }
+    setStarredIds((prev) => {
+      const next = new Set(prev);
+      clearedMessageIds.forEach((id) => next.delete(id));
+      return next;
+    });
     setShowStarredOnly(false);
     supabase
       .from('journey_chat_starred_messages')
       .delete()
       .eq('user_id', user.id)
+      .in('message_id', clearedMessageIds)
       .then(({ error }) => {
         if (error) console.error('Error clearing starred messages:', error);
       });

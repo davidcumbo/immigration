@@ -125,6 +125,9 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
 // chatbot and the Journey interview-simulation chat.
 
 export interface ChatMessage {
+  /** Client-generated (crypto.randomUUID()) — absent on older cached/saved
+   *  messages from before per-message starring existed. */
+  id?: string;
   role: 'user' | 'assistant';
   content: string;
 }
