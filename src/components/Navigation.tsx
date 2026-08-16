@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -12,6 +12,7 @@ import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { AnimatePresence, motion } from 'motion/react';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 import { getPageTitleKey } from '../lib/pageTitles';
+import { getPageIcon } from '../lib/pageIcons';
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
@@ -29,6 +30,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const isHome = location.pathname === '/';
   const pageTitleKey = getPageTitleKey(location.pathname);
   const mobilePageTitle = (pageTitleKey && t(pageTitleKey)) || location.pathname.split('/').filter(Boolean)[0] || '';
+  const MobilePageIcon = getPageIcon(location.pathname);
 
   // React Router marks the very first history entry of a session with key
   // "default" — i.e. this page was opened directly (deep link/refresh), so
@@ -97,6 +99,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           >
             <ArrowLeft size={20} />
           </button>
+          {MobilePageIcon && <MobilePageIcon size={18} className="text-accent shrink-0" />}
           <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
         </div>
       )}
