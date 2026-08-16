@@ -870,49 +870,44 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
             {/* Header com os seletores de Personagem e Modo — kept as tight as
                 possible (minimal padding/gaps) so the message list below gets
                 the most vertical room. */}
-            <div className="px-3 py-2 border-b border-border bg-background/30 rounded-t-sm flex flex-col gap-1.5 shrink-0">
+            <div className="px-2 py-1.5 border-b border-border bg-background/30 rounded-t-sm flex flex-col gap-1 shrink-0">
               {/* Identity and the action buttons always share this one row —
                   they used to only line up from xl: up, stacking under the
                   name on every narrower width. */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
-                    <Mic size={13} className="text-accent" />
-                  </div>
-                  <div className="min-w-0 leading-tight">
-                    <h3 className="text-sm font-semibold text-foreground truncate leading-tight">
-                      {chatMode === 'interview'
-                        ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
-                        : t('questionsMode')}
-                    </h3>
-                    <p className="text-xs text-muted-foreground font-semibold leading-tight">Panfilo.ai</p>
-                  </div>
+                <div className="min-w-0 leading-none">
+                  <h3 className="text-xs font-semibold text-foreground truncate leading-none">
+                    {chatMode === 'interview'
+                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}`
+                      : t('questionsMode')}
+                    <span className="text-muted-foreground font-medium"> · Panfilo.ai</span>
+                  </h3>
                 </div>
 
                 {/* Botões de Ação (Estrela, Expandir e Reiniciar) */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <AiUsagePill usage={aiUsage} className="px-2 py-1 h-7" />
+                <div className="flex items-center gap-1 shrink-0">
+                  <AiUsagePill usage={aiUsage} className="px-1.5 py-0.5 h-6" />
 
                   {/* Filtra a conversa para mostrar só as mensagens marcadas com estrela */}
                   <button
                     onClick={() => setShowStarredOnly((v) => !v)}
-                    className={`p-1.5 border transition-all rounded-sm flex items-center justify-center h-7 w-7 ${
+                    className={`p-1 border transition-all rounded-sm flex items-center justify-center h-6 w-6 ${
                       showStarredOnly
                         ? 'bg-accent/10 border-accent/40 text-accent'
                         : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
                     }`}
                     title={showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
                   >
-                    <Star size={13} className={showStarredOnly ? 'fill-accent' : ''} />
+                    <Star size={11} className={showStarredOnly ? 'fill-accent' : ''} />
                   </button>
 
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-1.5 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-7 w-7"
+                    className="p-1 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-6 w-6"
                     title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
                   >
-                    {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                    {isExpanded ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
                   </button>
 
                   {/* Botão de Reset */}
@@ -931,10 +926,10 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                       clearStarredMessages();
                       addToast(t('toastSimulationRestarted'), 'info');
                     }}
-                    className="p-1.5 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-7 w-7"
+                    className="p-1 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-6 w-6"
                     title={t('restartSimulationShort')}
                   >
-                    <RotateCcw size={13} />
+                    <RotateCcw size={11} />
                   </button>
                 </div>
               </div>
@@ -944,23 +939,23 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   in a modal instead, on its own row below identity/actions. */}
               <button
                 onClick={() => setShowConversationSettings(true)}
-                className="flex items-center justify-between gap-2 px-2 py-1 bg-background border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/40 transition-all w-full sm:w-auto sm:self-start"
+                className="flex items-center justify-between gap-2 px-1.5 py-0.5 bg-background border border-border rounded-sm text-[11px] font-semibold text-foreground hover:border-accent/40 transition-all w-full sm:w-auto sm:self-start leading-tight"
               >
-                <span className="flex items-center gap-1.5 text-muted-foreground shrink-0">
-                  <Sparkles size={11} />
+                <span className="flex items-center gap-1 text-muted-foreground shrink-0">
+                  <Sparkles size={10} />
                   {t('conversationMode')}
                 </span>
-                <span className="flex items-center gap-1.5 shrink-0">
-                  {chatMode === 'interview' ? <Mic size={10} /> : <MessageSquare size={10} />}
+                <span className="flex items-center gap-1 shrink-0">
+                  {chatMode === 'interview' ? <Mic size={9} /> : <MessageSquare size={9} />}
                   {chatMode === 'interview' ? t('interviewMode') : t('questionsMode')}
                   {chatMode === 'interview' && (
                     <>
                       <span className="text-muted-foreground">·</span>
-                      {chatRole === 'emigration_agent' ? <Shield size={10} /> : <Building size={10} />}
+                      {chatRole === 'emigration_agent' ? <Shield size={9} /> : <Building size={9} />}
                       {chatRole === 'emigration_agent' ? t('immigration') : t('embassy')}
                     </>
                   )}
-                  <ChevronDown size={11} className="text-muted-foreground" />
+                  <ChevronDown size={10} className="text-muted-foreground" />
                 </span>
               </button>
             </div>
