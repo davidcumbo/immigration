@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -809,6 +809,22 @@ export function ProfilePage() {
                 <ArrowLeft size={14} />
                 <span>{t('back')}</span>
               </button>
+
+              {/* Edit Profile — top-right corner of the header, mirroring the
+                  back control's own top-left placement. Visible at every width
+                  (icon-only below sm, unlike the back button, which mobile
+                  doesn't need since the global mobile header already has its
+                  own back arrow — there's no equivalent stand-in for editing). */}
+              {isOwnProfile && (
+                <button
+                  onClick={() => navigate('/settings')}
+                  title={t('editProfile') || 'Editar Perfil'}
+                  className="absolute top-4 right-4 px-3 sm:px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                >
+                  <Edit3 size={14} />
+                  <span className="hidden sm:inline">{t('editProfile') || 'Editar Perfil'}</span>
+                </button>
+              )}
             </div>
 
             {/* Profile Info & Tabs Container */}
@@ -840,7 +856,7 @@ export function ProfilePage() {
                       </h1>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-muted-foreground text-sm font-medium">
-                          u/{profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
+                          {profile.full_name?.toLowerCase().replace(/\s+/g, '_') || 'david_uniao'}
                         </span>
                         {profile.platform_role === 'leader' && (
                           <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
@@ -855,27 +871,11 @@ export function ProfilePage() {
                       </div>
                     </div>
 
-                    {/* Icon-only on mobile (same rule as the tabs below), full
-                        pill with label from sm: up. */}
-                    <div className="flex items-center gap-2">
-                      {isOwnProfile ? (
-                        <>
-                          <button
-                            onClick={() => navigate('/settings')}
-                            title={t('editProfile') || 'Editar Perfil'}
-                            className="flex items-center justify-center gap-2 bg-white text-black px-3 sm:px-6 py-2 rounded-sm font-bold text-xs hover:bg-gray-200 transition-colors"
-                          >
-                            <Edit3 size={16} className="sm:hidden" />
-                            <span className="hidden sm:inline">{t('editProfile') || 'Editar Perfil'}</span>
-                          </button>
-                          <button
-                            onClick={() => navigate('/settings')}
-                            className="p-2 bg-surface-2 text-muted-foreground rounded-sm hover:text-foreground transition-colors border border-border"
-                          >
-                            <Settings size={20} />
-                          </button>
-                        </>
-                      ) : (
+                    {/* Editing is a corner control on the banner now (see
+                        above) — only the other-profile "Mensagem" action is
+                        left in this row. */}
+                    {!isOwnProfile && (
+                      <div className="flex items-center gap-2">
                         <button
                           onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
                           title={t('message')}
@@ -884,8 +884,8 @@ export function ProfilePage() {
                           <Send size={16} className="sm:hidden" />
                           <span className="hidden sm:inline">{t('message')}</span>
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

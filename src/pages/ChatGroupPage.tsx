@@ -605,7 +605,7 @@ export function ChatGroupPage() {
               const prof = profileMap.get(t.created_by);
               return {
                 ...t,
-                creator_name: prof?.full_name || (prof?.username ? `u/${prof.username}` : undefined),
+                creator_name: prof?.full_name || prof?.username || undefined,
                 creator_avatar: prof?.avatar_url
               };
             });
@@ -690,7 +690,7 @@ export function ChatGroupPage() {
             .maybeSingle();
 
           if (data) {
-            setActiveTopicCreatorName(data.full_name || (data.username ? `u/${data.username}` : 'Membro da Comunidade'));
+            setActiveTopicCreatorName(data.full_name || data.username || 'Membro da Comunidade');
           } else {
             setActiveTopicCreatorName('Membro da Comunidade');
           }
@@ -1855,7 +1855,7 @@ export function ChatGroupPage() {
                                 )}
                                 title={!msg.isAnonymous && msg.senderId ? `Ver perfil de ${msg.senderName}` : undefined}
                               >
-                                u/{msg.senderName}
+                                {msg.senderName}
                               </button>
                               <span>• {msg.timestamp}</span>
                             </span>
@@ -2068,7 +2068,7 @@ export function ChatGroupPage() {
                       <div className="flex items-center gap-2 min-w-0 pr-2">
                         <Reply size={14} className="text-accent shrink-0" />
                         <div className="min-w-0">
-                          <span className="font-bold text-accent">Respondendo a u/{replyingTo.senderName}:</span>
+                          <span className="font-bold text-accent">Respondendo a {replyingTo.senderName}:</span>
                           <p className="text-slate-300 truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : '📷 Imagem')}</p>
                         </div>
                       </div>

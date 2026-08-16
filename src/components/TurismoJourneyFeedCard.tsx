@@ -123,7 +123,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="font-bold text-sm text-foreground hover:underline">
-                  u/{(() => {
+                  {(() => {
                     const clean = journey.author.name.replace(/\s+/g, '');
                     return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
                   })()}

@@ -582,7 +582,7 @@ export function TurismoJourneyList({
                     <span className="normal-case tracking-normal text-sm font-bold text-zinc-300">
                       {(() => {
                         const clean = (activeJourney.user_name || 'Usuario').replace(/\s+/g, '');
-                        return `u/${clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()}`;
+                        return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
                       })()}
                     </span>
                   </button>

@@ -379,7 +379,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 22px sans-serif';
       const cleanName = (journey.user_name || 'Membro').replace(/\s+/g, '');
-      const handleName = `u/${cleanName.charAt(0).toUpperCase() + cleanName.slice(1).toLowerCase()}`;
+      const handleName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1).toLowerCase();
       ctx.fillText(`CRIADOR: ${handleName.toUpperCase()}`, 60, startY);
 
       startY += 38;
@@ -542,7 +542,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="flex justify-between items-end pt-2 border-t border-zinc-900/80 mt-2 shrink-0">
                 <div className="space-y-0.5">
                   <span className="text-xs text-zinc-500 font-bold block">
-                    Por u/{(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
+                    Por {(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
                   </span>
                   <span className="text-xs text-zinc-400 font-semibold block">
                     {totalMoments} momentos · {dateRangeText}
