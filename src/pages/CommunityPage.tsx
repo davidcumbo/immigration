@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, Search, MessageSquare, ChevronDown, ChevronUp, TrendingUp, UserPlus, Loader2, PlusCircle, X } from 'lucide-react';
+import { Users, Search, MessageSquare, ChevronDown, ChevronUp, TrendingUp, UserPlus, Loader2, PlusCircle, X, Crown, Calendar, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -9,6 +9,7 @@ import { useCommunityData } from '../hooks/queries/useCommunity';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
 import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from '../lib/communityGeo';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Avatar } from '../components/Avatar';
 
 export function CommunityPage() {
   const { t } = useLanguage();
@@ -167,6 +168,34 @@ export function CommunityPage() {
                     exit={{ height: 0, opacity: 0 }}
                     className="border-t border-border bg-surface"
                   >
+                    {country.leader && (
+                      <button
+                        onClick={() => navigate(`/profile/${country.leader!.id}`)}
+                        className="w-full p-4 flex items-center gap-4 border-b border-border hover:bg-surface-2 transition-colors text-left"
+                      >
+                        <Avatar
+                          src={country.leader.avatar_url}
+                          className="w-12 h-12 rounded-full border border-border shrink-0"
+                          iconClassName="w-6 h-6"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">{country.leader.full_name || '—'}</p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                            <Crown size={12} className="text-accent" /> {t('officialNationalLeaderBadge')} — {country.name}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground mt-2">
+                            <span className="flex items-center gap-1"><Calendar size={12} className="text-accent" /> {country.eventsOrganized} {t('eventsOrganizedCount')}</span>
+                            {country.nextEvent ? (
+                              <span className="flex items-center gap-1">
+                                <Clock size={12} className="text-accent" /> {t('nextCommunityEvent')}: {country.nextEvent.title} · {new Date(country.nextEvent.event_date).toLocaleDateString()}
+                              </span>
+                            ) : (
+                              <span className="opacity-70">{t('noUpcomingCommunityEvent')}</span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    )}
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-1">
                       {country.subGroups.map((group: any) => {
                         const subGroupLabel = getSubGroupLabel(country.id, group);

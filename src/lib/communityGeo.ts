@@ -20,6 +20,8 @@ interface DestinationInfo {
   label: string;
   flag: string;
   matchers: string[];
+  /** Name as stored in the `countries` table, only set when it differs from `label`. */
+  dbName?: string;
 }
 
 const DESTINATIONS: DestinationInfo[] = [
@@ -43,8 +45,8 @@ const DESTINATIONS: DestinationInfo[] = [
   { key: 'AU', label: 'Austrália', flag: '🇦🇺', matchers: ['australia'] },
   { key: 'CL', label: 'Chile', flag: '🇨🇱', matchers: ['chile'] },
   { key: 'CN', label: 'China', flag: '🇨🇳', matchers: ['china'] },
-  { key: 'AE', label: 'Dubai / Emirados Árabes Unidos', flag: '🇦🇪', matchers: ['dubai', 'uae', 'emirados arabes unidos'] },
-  { key: 'NL', label: 'Holanda', flag: '🇳🇱', matchers: ['holanda', 'pays-bas', 'paises baixos'] },
+  { key: 'AE', label: 'Dubai / Emirados Árabes Unidos', flag: '🇦🇪', matchers: ['dubai', 'uae', 'emirados arabes unidos'], dbName: 'Emirados Árabes Unidos' },
+  { key: 'NL', label: 'Holanda', flag: '🇳🇱', matchers: ['holanda', 'pays-bas', 'paises baixos'], dbName: 'Países Baixos (Holanda)' },
   { key: 'IE', label: 'Irlanda', flag: '🇮🇪', matchers: ['irlanda'] },
   { key: 'ZA', label: 'África do Sul', flag: '🇿🇦', matchers: ['africa do sul', 'afrique du sud', 'south africa'] },
   { key: 'AO', label: 'Angola', flag: '🇦🇴', matchers: ['angola'] },
@@ -66,6 +68,12 @@ export function matchDestinationCountry(groupName: string): { key: string; label
 export function getDestinationLabel(key: string): string {
   const dest = DESTINATIONS.find((d) => d.key === key);
   return dest?.label || key;
+}
+
+/** Name to match against `countries.name` for this destination key, if any. */
+export function getDestinationDbName(key: string): string | undefined {
+  const dest = DESTINATIONS.find((d) => d.key === key);
+  return dest ? (dest.dbName || dest.label) : undefined;
 }
 
 // Nationality demonym shown next to a group's own flag once it's nested under its
