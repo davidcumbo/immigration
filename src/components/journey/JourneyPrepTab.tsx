@@ -9,7 +9,6 @@ import {
   Send,
   RotateCcw,
   MessageSquare,
-  User,
   Shield,
   Building,
   ChevronDown,
@@ -875,19 +874,10 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 return (
                   <div
                     key={index}
-                    className={`flex gap-3 max-w-[94%] ${
-                      isUser ? 'self-end flex-row-reverse' : 'self-start'
+                    className={`max-w-full ${
+                      isUser ? 'self-end' : 'self-start'
                     }`}
                   >
-                    {/* Avatar do emissor */}
-                    {isUser ? (
-                      <div className="w-8 h-8 rounded-sm border flex items-center justify-center shrink-0 bg-accent/10 border-accent/25 text-accent">
-                        <User size={14} />
-                      </div>
-                    ) : (
-                      <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
-                    )}
-
                     {/* Corpo do balão */}
                     <div
                       className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
@@ -954,8 +944,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               })}
 
               {isSendingDocument && (
-                <div className="flex gap-3 max-w-[94%] self-start animate-pulse">
-                  <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                <div className="max-w-full self-start animate-pulse">
                   <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>{t('analyzingDocumentEllipsis')}</span>
@@ -964,8 +953,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               )}
 
               {awaitingFirstToken && (
-                <div className="flex gap-3 max-w-[94%] self-start animate-pulse">
-                  <PanfiloAvatar className="w-8 h-8 border border-border shrink-0" />
+                <div className="max-w-full self-start animate-pulse">
                   <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>{t('panfiloIsResponding')}</span>
@@ -1004,10 +992,11 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               <button
                 onClick={handleSendMessage}
                 disabled={isSendingMessage || !inputMessage.trim()}
-                className="px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                title={t('send')}
+                className="px-3 sm:px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
               >
-                <span>{t('send')}</span>
-                <Send size={12} />
+                <span className="hidden sm:inline">{t('send')}</span>
+                <Send size={14} />
               </button>
             </div>
           </motion.div>
