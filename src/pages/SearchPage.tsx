@@ -300,7 +300,7 @@ export function SearchPage() {
             id: item.id,
             type: 'community',
             title: item.name,
-            subtitle: `${t('community')} • ${item.member_count || 0} ${t('members')}`,
+            subtitle: `${t('community')} • ${item.members_count || 0} ${t('members')}`,
             image: item.image_url,
             link: `/chat-group/${item.id}`,
             data: item
@@ -937,7 +937,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="flex items-center gap-4 text-slate-400 font-bold text-sm">
                   <span className="flex items-center gap-1.5 text-blue-400">
                     <Users size={18} />
-                    {result.data?.member_count || 0} membros
+                    {result.data?.members_count || 0} membros
                   </span>
                   <span>•</span>
                   <span>{result.subtitle}</span>

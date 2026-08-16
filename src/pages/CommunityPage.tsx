@@ -80,7 +80,7 @@ export function CommunityPage() {
         title={t('exploreCommunities')}
         subtitle={t('connectPeopleDesc')}
         right={isAdmin && (
-          <button className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
+          <button className="px-8 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
@@ -167,18 +167,18 @@ export function CommunityPage() {
                     exit={{ height: 0, opacity: 0 }}
                     className="border-t border-border bg-surface"
                   >
-                    <div className="p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-1">
                       {country.subGroups.map((group: any) => {
                         const subGroupLabel = getSubGroupLabel(country.id, group);
                         return (
-                          <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
-                            <h4 className="font-semibold text-sm mb-4 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
-                            <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-8">
+                          <div key={group.id} className="bg-surface-2 border border-border rounded-sm p-4 hover:border-accent/30 transition-all group">
+                            <h4 className="font-semibold text-sm mb-2 leading-tight group-hover:text-accent transition-colors text-foreground">{subGroupLabel}</h4>
+                            <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground mb-3">
                               <span className="flex items-center gap-1"><Users size={12} className="text-accent" /> {group.member_count} {t('members')}</span>
                             </div>
                             <button
                               onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: subGroupLabel } })}
-                              className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
+                              className="w-full py-2.5 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
                             >
                               <UserPlus size={16} /> {t('enterGroup')}
                             </button>

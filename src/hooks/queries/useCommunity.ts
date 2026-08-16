@@ -8,7 +8,7 @@ export function useCommunityData() {
     queryFn: async () => {
       const [groupsRes, usersRes] = await Promise.all([
         supabase.from('community_groups').select('*'),
-        supabase.from('profiles').select('*', { count: 'exact', head: true })
+        supabase.from('profiles').select('id', { count: 'exact', head: true })
       ]);
 
       if (groupsRes.error) throw groupsRes.error;
@@ -33,10 +33,10 @@ export function useCommunityData() {
           name: group.name,
           country_code: group.country_code,
           flag: group.flag,
-          member_count: group.member_count
+          member_count: group.members_count || 0
         });
         grouped[key].groups += 1;
-        grouped[key].members = (parseInt(grouped[key].members.replace(/\D/g, '') || '0') + group.member_count).toLocaleString();
+        grouped[key].members = (parseInt(grouped[key].members.replace(/\D/g, '') || '0') + (group.members_count || 0)).toLocaleString();
       });
 
       return {
