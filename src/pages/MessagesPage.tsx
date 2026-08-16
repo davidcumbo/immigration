@@ -718,7 +718,12 @@ export function MessagesPage() {
                 key={conv.id}
                 onClick={() => {
                   setSelectedConv(conv);
-                  setSearchParams({ id: conv.id, type: conv.type });
+                  // replace: true — this is view state (which conversation is
+                  // open), not real navigation. Without it, every conversation
+                  // click pushed a new history entry, so the page's own back
+                  // button had to be clicked once per conversation ever opened
+                  // before it would actually leave /messages.
+                  setSearchParams({ id: conv.id, type: conv.type }, { replace: true });
                 }}
                 className={cn(
                   "w-full px-4 py-3.5 flex items-center gap-3.5 rounded-sm border transition-all text-left relative group",
@@ -785,7 +790,7 @@ export function MessagesPage() {
                 <div className="flex items-center gap-3">
                   <button onClick={() => {
                     setSelectedConv(null);
-                    setSearchParams({});
+                    setSearchParams({}, { replace: true });
                   }} className="md:hidden p-2 hover:bg-surface-2 border border-border rounded-sm transition-all text-accent">
                     <ArrowLeft size={16} />
                   </button>
