@@ -100,18 +100,18 @@ export function SpecialistsPage() {
         />
 
         {/* Filter Dashboard */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
+        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between mb-12">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+            <span className="w-fit text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
               <Filter size={13} className="text-accent" />
               {t('filters') || 'Filtrar por:'}
             </span>
-            
+
             {/* Category Filter */}
-            <select 
-              value={filterCategory} 
+            <select
+              value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="w-full sm:w-auto bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>
               {categories.map(category => (
@@ -120,10 +120,10 @@ export function SpecialistsPage() {
             </select>
 
             {/* Location Filter */}
-            <select 
-              value={filterLocation} 
+            <select
+              value={filterLocation}
               onChange={(e) => setFilterLocation(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
+              className="w-full sm:w-auto bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
             >
               <option value="all">{t('allLocations') || 'Qualquer Localização'}</option>
               {locations.map(location => (
@@ -135,8 +135,8 @@ export function SpecialistsPage() {
           {/* Search Bar */}
           <div className="relative w-full md:w-72">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input 
-              type="text" 
+            <input
+              type="text"
               placeholder={t('searchSpecialists') || 'Procurar por nome ou categoria...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
