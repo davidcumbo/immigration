@@ -495,6 +495,7 @@ const translations = {
   errorUploadingImage: { en: "Error uploading image", pt: "Erro ao carregar imagem", fr: "Erreur lors du téléchargement de l'image", es: "Error al subir la imagen" },
   anonymous: { en: "Anonymous", pt: "Anónimo", fr: "Anonyme", es: "Anónimo" },
   posts: { en: "Posts", pt: "Publicações", fr: "Publications", es: "Publicaciones" },
+  about: { en: "About", pt: "Sobre", fr: "À propos", es: "Acerca de" },
   repost: { en: "Repost", pt: "Repostar", fr: "Repartager", es: "Republicar" },
   reposts: { en: "Reposts", pt: "Reposts", fr: "Reposts", es: "Reposts" },
   noReposts: { en: "No reposts yet.", pt: "Ainda não há reposts.", fr: "Pas encore de reposts.", es: "Aún no hay reposts." },

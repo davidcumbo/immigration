@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2 } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Settings, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -47,7 +47,7 @@ export function ProfilePage() {
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'reservations' | 'saved' | 'journey'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'about' | 'reposts' | 'reservations' | 'saved' | 'journey'>('posts');
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
@@ -813,8 +813,12 @@ export function ProfilePage() {
 
             {/* Profile Info & Tabs Container */}
             <div className="bg-transparent">
-              {/* Profile Identity Section */}
-              <div className="relative flex flex-col md:flex-row md:items-end gap-6 pb-6 mt-[-40px]">
+              {/* Profile Identity Section — avatar sits beside the name on
+                  mobile too now (was flex-col, stacking them), not just from
+                  md: up. items-center keeps the taller avatar vertically
+                  centered against the name/handle stack at that width; the
+                  desktop bottom-alignment (items-end) is unchanged. */}
+              <div className="relative flex flex-row items-center md:items-end gap-4 md:gap-6 pb-6 mt-[-40px]">
                 {/* Avatar */}
                 <div className="relative flex-shrink-0">
                   <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
@@ -923,6 +927,7 @@ export function ProfilePage() {
                 <div className="flex items-center justify-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide">
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid },
+                    { id: 'about', label: t('about') || 'Sobre', icon: User },
                     { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2 },
                     { id: 'journey', label: t('journey') || 'Jornada', icon: Compass },
                     isOwnProfile && { id: 'saved', label: t('saved') || 'Salvos', icon: Bookmark },
@@ -990,6 +995,101 @@ export function ProfilePage() {
                         ))}
                       </div>
                     ) : (
+                      <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
+                        {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+                {activeTab === 'about' && (
+                  <motion.div
+                    key="about"
+                    exit={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-4"
+                  >
+                    {/* Only the columns already public on this profile (see the
+                        anon column-grant on `profiles`) — gender/birth_date are
+                        deliberately never rendered here even though they may be
+                        present on `profile` for a signed-in viewer. */}
+                    {profile.bio && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <User size={14} className="text-accent" /> {t('bio')}
+                        </h3>
+                        <p className="text-sm text-foreground font-medium leading-relaxed whitespace-pre-wrap">{profile.bio}</p>
+                      </div>
+                    )}
+
+                    {profile.profession && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <Briefcase size={14} className="text-accent" /> {t('profession')}
+                        </h3>
+                        <p className="text-sm text-foreground font-medium">{profile.profession}</p>
+                      </div>
+                    )}
+
+                    {(profile.current_city || profile.country) && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <MapPin size={14} className="text-accent" /> {t('currentLocationLabel')}
+                        </h3>
+                        <p className="text-sm text-foreground font-medium">
+                          {[profile.current_city, profile.country].filter(Boolean).join(', ')}
+                        </p>
+                      </div>
+                    )}
+
+                    {(profile.origin_city || profile.origin_country) && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <Compass size={14} className="text-accent" /> {t('placeOfOrigin')}
+                        </h3>
+                        <p className="text-sm text-foreground font-medium">
+                          {[profile.origin_city, profile.origin_country].filter(Boolean).join(', ')}
+                        </p>
+                      </div>
+                    )}
+
+                    {profile.spoken_languages?.length > 0 && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <Globe size={14} className="text-accent" /> {t('spokenLanguages')}
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {/* Stored as display-ready strings (e.g. "Português"), unlike
+                              interests below — never pass these through t(). */}
+                          {profile.spoken_languages.map((lang: string) => (
+                            <span key={lang} className="text-xs bg-surface-2 text-muted-foreground px-2 py-0.5 rounded-sm border border-border font-medium">
+                              {lang}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {profile.interests?.length > 0 && (
+                      <div className="bg-surface border border-border rounded-sm p-5">
+                        <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
+                          <Sparkles size={14} className="text-accent" /> {t('areaOfInterest')}
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {/* Stored as i18n keys (e.g. "interestEmployment"), unlike
+                              spoken_languages above — always render through t(). */}
+                          {profile.interests.map((key: string) => (
+                            <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
+                              #{t(key) || key}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!profile.bio && !profile.profession && !profile.current_city && !profile.country &&
+                     !profile.origin_city && !profile.origin_country &&
+                     !(profile.spoken_languages?.length) && !(profile.interests?.length) && (
                       <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
                         {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
                       </div>
