@@ -542,6 +542,23 @@ export function ProfilePage() {
     enabled: !!effectiveId,
   });
 
+  // Sidebar's "Mercado de Emigrantes" preview — real, recent, active listings
+  // (was two hardcoded fake items before).
+  const { data: marketItems } = useQuery({
+    queryKey: ['profile-market-items-preview'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('market_items')
+        .select('id, name, price, image')
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(2);
+      if (error) throw error;
+      return data || [];
+    },
+    staleTime: 1000 * 60 * 5,
+  });
+
   // Shared by both the success path and the modal's own close button, so
   // reopening "create" after an edit never carries over stale post state.
   const resetComposer = () => {
@@ -920,6 +937,19 @@ export function ProfilePage() {
                   <span>{t('editProfile') || 'Editar Perfil'}</span>
                 </button>
               )}
+
+              {/* Leader/coordinator designation — centered over the bottom of
+                  the cover. Solid red on purpose (not the usual tinted-accent
+                  badge style): this is a rank marker, meant to stand out. */}
+              {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-2rem)] px-3 py-1.5 bg-red-600 rounded-sm text-xs font-semibold text-white flex items-center gap-1.5 truncate">
+                  {profile.platform_role === 'leader' ? (
+                    <>👑 {t('officialNationalLeaderBadge')} — {profile.leadership_country?.name}</>
+                  ) : (
+                    <>📍 {t('officialCoordinatorBadge')} — {profile.leadership_city}, {profile.leadership_country?.name}</>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Profile Info & Tabs Container */}
@@ -949,18 +979,6 @@ export function ProfilePage() {
                       <h1 className="text-base font-semibold text-foreground">
                         {profile.full_name || 'DAVID CUMBO'}
                       </h1>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {profile.platform_role === 'leader' && (
-                          <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
-                            👑 {t('officialNationalLeaderBadge')} — {profile.leadership_country?.name}
-                          </span>
-                        )}
-                        {profile.platform_role === 'coordinator' && (
-                          <span className="flex items-center gap-1.5 px-2.5 py-1 bg-accent/10 border border-accent/20 rounded-sm text-xs font-semibold text-accent">
-                            📍 {t('officialCoordinatorBadge')} — {profile.leadership_city}, {profile.leadership_country?.name}
-                          </span>
-                        )}
-                      </div>
                     </div>
 
                     {/* Editing is a corner control on the banner now (see
@@ -986,7 +1004,7 @@ export function ProfilePage() {
                   card/tab below; everything else about the profile (profession,
                   location, languages, interests) lives there instead. */}
               {profile.bio && (
-                <p className="text-sm text-foreground font-medium leading-relaxed mb-6">
+                <p className="text-sm text-foreground font-medium leading-relaxed mb-6 text-center">
                   {profile.bio}
                 </p>
               )}
@@ -1372,8 +1390,9 @@ export function ProfilePage() {
 
           </div>
 
-          {/* Right Sidebar */}
-          <div className="lg:col-span-4 space-y-6">
+          {/* Right Sidebar — same card-to-card gap as the feed's post cards
+              (Feed.tsx), not the wider space-y-6 default. */}
+          <div className="lg:col-span-4 flex flex-col gap-1 sm:gap-[10px]">
             {/* About Card — desktop-only (hidden lg:block); below lg the
                 sidebar isn't shown at all, so the "Sobre" tab carries this
                 same content instead (see aboutInfoRows above). Replaces what
@@ -1391,44 +1410,43 @@ export function ProfilePage() {
 
             {/* Marketplace Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 flex items-center justify-between bg-accent">
-                <h3 className="text-sm font-semibold text-accent-foreground">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
-                <Link to="/market" className="text-sm font-semibold text-accent-foreground/80 hover:text-accent-foreground transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
+              <div className="p-3 border-b border-border flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-foreground">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
+                <Link to="/market" className="text-sm font-semibold text-accent hover:underline transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
               </div>
               <div className="p-2 space-y-2">
-                {[
-                  { name: 'Guia de Emigração para Portugal', price: 'E 45.0', img: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?q=80&w=150' },
-                  { name: 'Consultoria de Visto Individual', price: 'E 150.0', img: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?q=80&w=150' }
-                ].map((item, i) => (
-                  <div key={i} className="flex gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group">
-                    <div className="w-12 h-12 bg-surface rounded-sm overflow-hidden border border-border">
-                      <img src={item.img} alt={item.name} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="text-sm font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
-                      <p className="text-sm font-semibold text-accent mt-0.5">{item.price}</p>
-                    </div>
+                {!marketItems || marketItems.length === 0 ? (
+                  <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
+                    <p className="text-xs text-muted-foreground font-semibold">{t('noItemsAvailable') || 'Sem itens disponíveis'}</p>
                   </div>
-                ))}
-              </div>
-              <div className="p-3 bg-accent flex gap-2">
-                <button className="flex-1 py-1.5 px-2 border border-accent-foreground/40 text-accent-foreground text-xs font-semibold rounded-sm hover:bg-accent-foreground/10 transition-colors">
-                   {t('digitalGuides')}
-                </button>
-                <button className="flex-1 py-1.5 px-2 border border-accent-foreground/20 text-accent-foreground/70 text-xs font-semibold rounded-sm hover:bg-accent-foreground/10 transition-colors">
-                   {t('consultancies')}
-                </button>
+                ) : (
+                  marketItems.map((item: any) => (
+                    <Link
+                      key={item.id}
+                      to="/market"
+                      className="flex gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group"
+                    >
+                      <div className="w-12 h-12 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
+                        <img src={item.image} alt={item.name} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" referrerPolicy="no-referrer" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-sm font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
+                        <p className="text-sm font-semibold text-accent mt-0.5">E {item.price.toFixed(1)}</p>
+                      </div>
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
 
             {/* My Groups Card */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 flex items-center justify-between bg-accent">
-                <h3 className="text-sm font-semibold text-accent-foreground flex items-center gap-2">
-                  <Users size={12} className="text-accent-foreground" />
+              <div className="p-3 border-b border-border flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Users size={12} className="text-accent" />
                   {t('myGroups')}
                 </h3>
-                <Link to="/my-groups" className="text-xs font-semibold text-accent-foreground/80 hover:text-accent-foreground transition-colors">
+                <Link to="/my-groups" className="text-xs font-semibold text-accent hover:underline transition-colors">
                   {t('viewAllPlural')}
                 </Link>
               </div>
@@ -1459,9 +1477,9 @@ export function ProfilePage() {
 
             {/* My Hired Services (Bookings) */}
             <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
-              <div className="p-3 flex items-center justify-between bg-accent">
-                <h3 className="text-sm font-semibold text-accent-foreground flex items-center gap-2">
-                  <Briefcase size={12} className="text-accent-foreground" />
+              <div className="p-3 border-b border-border flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Briefcase size={12} className="text-accent" />
                   {t('services')}
                 </h3>
               </div>

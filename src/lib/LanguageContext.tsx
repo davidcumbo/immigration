@@ -2258,6 +2258,7 @@ const translations = {
   digitalGuides: { en: "Digital Guides", pt: "Guias Digitais", fr: "Guides numériques", es: "Guías Digitales" },
   consultancies: { en: "Consultancies", pt: "Consultorias", fr: "Conseils", es: "Consultorías" },
   noGroupFound: { en: "No group found", pt: "Nenhum grupo encontrado", fr: "Aucun groupe trouvé", es: "No se encontró ningún grupo" },
+  noItemsAvailable: { en: "No items available", pt: "Sem itens disponíveis", fr: "Aucun article disponible", es: "Sin artículos disponibles" },
   activeCommunity: { en: "Active Community", pt: "Comunidade Ativa", fr: "Communauté active", es: "Comunidad Activa" },
   specialistDashboard: { en: "Specialist Dashboard", pt: "Dashboard Especialista", fr: "Tableau de bord spécialiste", es: "Panel del Especialista" },
   viewBusinessProfile: { en: "View Business Profile", pt: "Ver Perfil de Negócio", fr: "Voir le profil d'entreprise", es: "Ver Perfil de Negocio" },
