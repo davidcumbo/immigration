@@ -169,32 +169,37 @@ export function CommunityPage() {
                     className="border-t border-border bg-surface"
                   >
                     {country.leader && (
-                      <button
-                        onClick={() => navigate(`/profile/${country.leader!.id}`)}
-                        className="w-full p-4 flex items-center gap-4 border-b border-border hover:bg-surface-2 transition-colors text-left"
-                      >
-                        <Avatar
-                          src={country.leader.avatar_url}
-                          className="w-12 h-12 rounded-full border border-border shrink-0"
-                          iconClassName="w-6 h-6"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-foreground truncate">{country.leader.full_name || '—'}</p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                            <Crown size={12} className="text-accent" /> {t('officialNationalLeaderBadge')} — {country.name}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground mt-2">
-                            <span className="flex items-center gap-1"><Calendar size={12} className="text-accent" /> {country.eventsOrganized} {t('eventsOrganizedCount')}</span>
-                            {country.nextEvent ? (
-                              <span className="flex items-center gap-1">
-                                <Clock size={12} className="text-accent" /> {t('nextCommunityEvent')}: {country.nextEvent.title} · {new Date(country.nextEvent.event_date).toLocaleDateString()}
-                              </span>
-                            ) : (
-                              <span className="opacity-70">{t('noUpcomingCommunityEvent')}</span>
-                            )}
+                      <div className="border-b border-border">
+                        <button
+                          onClick={() => navigate(`/profile/${country.leader!.id}`)}
+                          className="w-full p-4 pb-2 flex items-center gap-4 hover:bg-surface-2 transition-colors text-left"
+                        >
+                          <Avatar
+                            src={country.leader.avatar_url}
+                            className="w-12 h-12 rounded-full border border-border shrink-0"
+                            iconClassName="w-6 h-6"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-foreground truncate">{country.leader.full_name || '—'}</p>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                              <Crown size={12} className="text-accent" /> {t('officialNationalLeaderBadge')} — {country.name}
+                            </p>
                           </div>
+                        </button>
+                        <div className="px-4 pb-4 pl-20 -mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-muted-foreground">
+                          <span className="flex items-center gap-1"><Calendar size={12} className="text-accent" /> {country.eventsOrganized} {t('eventsOrganizedCount')}</span>
+                          {country.nextEvent ? (
+                            <button
+                              onClick={() => navigate(`/eventos/${country.nextEvent!.id}`)}
+                              className="flex items-center gap-1 hover:text-accent hover:underline transition-colors"
+                            >
+                              <Clock size={12} className="text-accent" /> {t('nextCommunityEvent')}: {country.nextEvent.title} · {new Date(country.nextEvent.event_date).toLocaleDateString()}
+                            </button>
+                          ) : (
+                            <span className="opacity-70">{t('noUpcomingCommunityEvent')}</span>
+                          )}
                         </div>
-                      </button>
+                      </div>
                     )}
                     <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-1">
                       {country.subGroups.map((group: any) => {
