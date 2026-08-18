@@ -21,7 +21,7 @@ import {
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { RichTextEditor } from './RichTextEditor';
-import { Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import {
   SlideDraft,
   createSlideDraft,

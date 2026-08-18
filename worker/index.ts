@@ -28,9 +28,11 @@
  * AI credits: both AI routes above debit a per-user Postgres wallet (ai_credit_wallets, see
  * supabase/migrations/20260726000000_ai_credits_system.sql) BEFORE calling the actual model, so
  * a drained wallet can never trigger Gemini/Workers-AI spend. This sits in front of, and does not
- * replace, the existing per-minute/per-hour KV rate limits below.
+ * replace, the per-minute/per-hour Durable Object rate limits below.
  *
- * Bindings (see wrangler.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMIT (KV).
+ * Bindings (see wrangler.worker.jsonc): ASSETS (static), MEDIA (R2), RATE_LIMITER
+ * (Durable Object). The Durable Object makes limit increments serializable; KV is
+ * eventually consistent and must not be used for a spend-control limit.
  * Secrets (wrangler secret put): SUPABASE_ANON_KEY, SIGNING_SECRET, CLOUDFLARE_API_TOKEN
  *   (Workers AI scope), CF_AI_GATEWAY_TOKEN (AI Gateway "Run" scope — sent as the
  *   `cf-aig-authorization` header for both the GLM chat calls and the Gemini vision calls
@@ -53,7 +55,7 @@
 export interface Env {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
-  RATE_LIMIT: KVNamespace;
+  RATE_LIMITER: DurableObjectNamespace;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
   GEMINI_API_KEY?: string;
@@ -74,6 +76,18 @@ const CHAT_MAX_MESSAGES = 40; // hard cap on conversation turns sent to the mode
 const CHAT_MAX_CHARS = 6000; // per-message character cap (defense against abuse/cost)
 const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+const MAX_JSON_BYTES = 512 * 1024;
+const MAX_CHAT_TOKENS = 4096;
+const MAX_GEMINI_TOKENS = 8192;
+const UPLOAD_RATE_LIMIT_MAX = 40; // uploads per account/hour
+const UPLOAD_DAILY_BYTES_MAX = 250 * 1024 * 1024; // 250 MiB/account/day
+const ALLOWED_GEMINI_MODELS = new Set([
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-1.5-flash",
+  "gemini-1.5-pro",
+]);
 
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
 
@@ -118,6 +132,39 @@ const ALLOWED_UPLOAD_TYPES = [
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
+const ALLOWED_UPLOAD_BUCKETS = new Set([
+  "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
+  "accommodation-photos", "message-images", "audios", "business_profile_images",
+]);
+
+function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
+  return prefix.every((value, index) => bytes[index] === value);
+}
+
+/** Server-side file-signature validation; MIME supplied by a browser is not authoritative. */
+async function hasExpectedFileSignature(file: File, contentType: string): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  switch (contentType) {
+    case "image/jpeg":
+    case "image/jfif": return hasPrefix(bytes, [0xff, 0xd8, 0xff]);
+    case "image/png": return hasPrefix(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/gif": return hasPrefix(bytes, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || hasPrefix(bytes, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
+    case "image/webp": return hasPrefix(bytes, [0x52, 0x49, 0x46, 0x46]) && hasPrefix(bytes.slice(8), [0x57, 0x45, 0x42, 0x50]);
+    case "image/avif": return new TextDecoder().decode(bytes.slice(4, 12)).includes("avif");
+    case "image/heic": return new TextDecoder().decode(bytes.slice(4, 12)).includes("heic");
+    case "video/webm":
+    case "audio/webm": return hasPrefix(bytes, [0x1a, 0x45, 0xdf, 0xa3]);
+    case "video/mp4":
+    case "video/quicktime":
+    case "audio/mp4": return new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp";
+    case "audio/ogg": return hasPrefix(bytes, [0x4f, 0x67, 0x67, 0x53]);
+    case "audio/mpeg": return hasPrefix(bytes, [0xff, 0xfb]) || hasPrefix(bytes, [0xff, 0xf3]) || hasPrefix(bytes, [0x49, 0x44, 0x33]);
+    case "application/pdf": return hasPrefix(bytes, [0x25, 0x50, 0x44, 0x46]);
+    case "application/msword": return hasPrefix(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    case "application/vnd.openxmlformats-officedocument.wordprocessingml.document": return hasPrefix(bytes, [0x50, 0x4b, 0x03, 0x04]);
+    default: return false;
+  }
+}
 
 // CSP is the main defense against XSS actually executing: the app renders rich text /
 // AI-generated markdown via dangerouslySetInnerHTML in a few places (post slides, covers),
@@ -240,35 +287,90 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   }
 }
 
-// --- Per-user rate limit backed by KV (approximate; eventually consistent) ---
-async function allowRequest(userId: string, env: Env): Promise<boolean> {
-  const window = Math.floor(Date.now() / 60000);
-  const key = `rl:${userId}:${window}`;
-  const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
-  if (current >= RATE_LIMIT_MAX) return false;
-  await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 120 });
-  return true;
+/** A serialized, durable counter used for cost and abuse controls. */
+export class RateLimiter implements DurableObject {
+  constructor(private readonly state: DurableObjectState) {}
+
+  async fetch(request: Request): Promise<Response> {
+    let input: { windowSeconds?: unknown; max?: unknown; cost?: unknown };
+    try { input = await request.json(); } catch { return Response.json({ allowed: false }, { status: 400 }); }
+    const windowSeconds = Number(input.windowSeconds);
+    const max = Number(input.max);
+    const cost = Number(input.cost ?? 1);
+    if (!Number.isInteger(windowSeconds) || windowSeconds < 1 || !Number.isSafeInteger(max) || max < 1 ||
+        !Number.isSafeInteger(cost) || cost < 1 || cost > max) {
+      return Response.json({ allowed: false }, { status: 400 });
+    }
+
+    return this.state.blockConcurrencyWhile(async () => {
+      const now = Date.now();
+      const current = await this.state.storage.get<{ resetAt: number; used: number }>("counter");
+      const counter = !current || current.resetAt <= now
+        ? { resetAt: now + windowSeconds * 1000, used: 0 }
+        : current;
+      if (counter.used + cost > max) return Response.json({ allowed: false });
+      counter.used += cost;
+      await this.state.storage.put("counter", counter);
+      return Response.json({ allowed: true, retryAfter: Math.ceil((counter.resetAt - now) / 1000) });
+    });
+  }
 }
 
-// --- Per-user rate limit for the GLM chat endpoint (hourly bucket) ---
-async function allowChatRequest(userId: string, env: Env): Promise<boolean> {
-  const window = Math.floor(Date.now() / 3600000);
-  const key = `chat:${userId}:${window}`;
-  const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
-  if (current >= CHAT_RATE_LIMIT_MAX) return false;
-  await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 7200 });
-  return true;
+function contentLengthExceeds(request: Request, limit: number): boolean {
+  const raw = request.headers.get("Content-Length");
+  if (!raw) return false;
+  const length = Number(raw);
+  return !Number.isSafeInteger(length) || length < 0 || length > limit;
 }
 
-// --- Per-user rate limit for starting a credits checkout (hourly bucket) ---
-async function allowCheckoutRequest(userId: string, env: Env): Promise<boolean> {
-  const window = Math.floor(Date.now() / 3600000);
-  const key = `checkout:${userId}:${window}`;
-  const current = parseInt((await env.RATE_LIMIT.get(key)) || "0", 10);
-  if (current >= CHECKOUT_RATE_LIMIT_MAX) return false;
-  await env.RATE_LIMIT.put(key, String(current + 1), { expirationTtl: 7200 });
-  return true;
+/** Reads JSON with an enforced byte ceiling, including chunked requests. */
+async function readBoundedJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
+  if (contentLengthExceeds(request, maxBytes)) throw new RangeError("Request body too large.");
+  if (!request.body) throw new SyntaxError("Missing request body.");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new RangeError("Request body too large.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(body)) as T;
 }
+
+async function allowRateLimit(
+  userId: string, kind: string, windowSeconds: number, max: number, env: Env, cost = 1
+): Promise<boolean> {
+  try {
+    const id = env.RATE_LIMITER.idFromName(`${kind}:${userId}`);
+    const response = await env.RATE_LIMITER.get(id).fetch("https://rate-limit/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ windowSeconds, max, cost }),
+    });
+    return response.ok && (await response.json() as { allowed?: boolean }).allowed === true;
+  } catch (error) {
+    // This gates billable work. Fail closed if the limiter is unavailable.
+    console.error("Rate limiter unavailable:", kind, error);
+    return false;
+  }
+}
+
+const allowRequest = (userId: string, env: Env) => allowRateLimit(userId, "ai", 60, RATE_LIMIT_MAX, env);
+const allowChatRequest = (userId: string, env: Env) => allowRateLimit(userId, "chat", 3600, CHAT_RATE_LIMIT_MAX, env);
+const allowCheckoutRequest = (userId: string, env: Env) => allowRateLimit(userId, "checkout", 3600, CHECKOUT_RATE_LIMIT_MAX, env);
 
 // --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
@@ -523,8 +625,9 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     clientTimeZone?: unknown;
   };
   try {
-    body = (await request.json()) as typeof body;
-  } catch {
+    body = await readBoundedJson<typeof body>(request);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
     return json({ error: "Invalid request body." }, 400);
   }
 
@@ -562,8 +665,10 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   }. Always treat this as "now". Recalculate any relative date (today, tomorrow, next week, a deadline N days out) from this value — never from memory or training data.`;
   const system = baseSystem + dateContext;
   const conversation = [{ role: "system", content: system }, ...messages];
-  const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
-  const maxTokens = typeof body.max_tokens === "number" ? body.max_tokens : undefined;
+  const temperature = typeof body.temperature === "number" && Number.isFinite(body.temperature)
+    ? Math.min(2, Math.max(0, body.temperature)) : undefined;
+  const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens)
+    ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(body.max_tokens))) : undefined;
 
   try {
     const upstream = await callWorkersAI(conversation, env, {
@@ -616,10 +721,12 @@ export function normalizeContents(contents: any): any[] {
 export function buildRestBody(contents: any, config: any): any {
   const body: any = { contents: normalizeContents(contents) };
   const gc: any = {};
-  if (config?.temperature != null) gc.temperature = config.temperature;
-  if (config?.topP != null) gc.topP = config.topP;
-  if (config?.maxOutputTokens != null) gc.maxOutputTokens = config.maxOutputTokens;
-  if (config?.responseMimeType) gc.responseMimeType = config.responseMimeType;
+  if (typeof config?.temperature === "number" && Number.isFinite(config.temperature)) gc.temperature = Math.min(2, Math.max(0, config.temperature));
+  if (typeof config?.topP === "number" && Number.isFinite(config.topP)) gc.topP = Math.min(1, Math.max(0, config.topP));
+  if (typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)) {
+    gc.maxOutputTokens = Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens)));
+  }
+  if (config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain") gc.responseMimeType = config.responseMimeType;
   if (Object.keys(gc).length) body.generationConfig = gc;
   if (config?.systemInstruction) {
     body.systemInstruction =
@@ -690,11 +797,15 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
 
   let requestBody: { model?: string; contents?: any; config?: any };
   try {
-    requestBody = (await request.json()) as typeof requestBody;
-  } catch {
+    requestBody = await readBoundedJson<typeof requestBody>(request);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
     return json({ error: "Invalid request body." }, 400);
   }
   const { model, contents, config } = requestBody;
+  if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
+    return json({ error: "Unsupported AI model." }, 400);
+  }
   const body = buildRestBody(contents, config);
   const feature: AIFeature = isVisionRequest(body.contents) ? "gemini_vision" : "gemini_generate";
 
@@ -835,9 +946,13 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
 
+  // Multipart overhead is small, but allow it in addition to the exact file cap.
+  if (contentLengthExceeds(request, MAX_UPLOAD_BYTES + 1024 * 1024)) {
+    return json({ error: "Upload too large." }, 413);
+  }
   const form = await request.formData();
   const file = form.get("file");
-  const bucket = String(form.get("bucket") || "misc").replace(/[^a-zA-Z0-9_-]/g, "");
+  const bucket = String(form.get("bucket") || "");
   const isPrivate = String(form.get("visibility") || "public") === "private";
 
   // A locked account may upload exactly one thing: the public avatar copy of the
@@ -848,10 +963,20 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   }
 
   if (!(file instanceof File)) return json({ error: "Missing file." }, 400);
+  if (!ALLOWED_UPLOAD_BUCKETS.has(bucket)) return json({ error: "Unsupported upload bucket." }, 400);
   if (file.size > MAX_UPLOAD_BYTES) return json({ error: "File too large (max 25MB)." }, 413);
   const contentType = file.type || "application/octet-stream";
   if (!ALLOWED_UPLOAD_TYPES.includes(contentType)) {
     return json({ error: `Unsupported file type: ${contentType}` }, 415);
+  }
+  if (!(await hasExpectedFileSignature(file, contentType))) {
+    return json({ error: "File content does not match its declared type." }, 415);
+  }
+  if (!(await allowRateLimit(userId, "upload-count", 3600, UPLOAD_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Too many uploads. Please try again later.", retry_after: 3600 }, 429, { "Retry-After": "3600" });
+  }
+  if (!(await allowRateLimit(userId, "upload-bytes", 86400, UPLOAD_DAILY_BYTES_MAX, env, file.size))) {
+    return json({ error: "Daily upload quota exceeded. Please try again tomorrow.", retry_after: 86400 }, 429, { "Retry-After": "86400" });
   }
 
   // Keys are namespaced by user so deletes/ownership are enforceable.

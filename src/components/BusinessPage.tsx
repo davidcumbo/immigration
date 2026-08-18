@@ -18,7 +18,7 @@ import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { CoverPicker } from './CoverPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
-import { Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';

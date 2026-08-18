@@ -24,7 +24,7 @@ import {
   normalizeFeedPageParam,
   type FeedPageParam,
 } from '../lib/feedQuery';
-import { Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';

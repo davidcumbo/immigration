@@ -32,9 +32,15 @@
     { "binding": "MEDIA", "bucket_name": "immigration-media" }
   ],
 
-  // KV namespace backing per-user AI rate limiting.
-  "kv_namespaces": [
-    { "binding": "RATE_LIMIT", "id": "5a03fe2e957b48b6bc9e8a06c97e361a" }
+  // Durable Objects serialize each counter increment. This is required for limits
+  // which protect paid AI and storage resources; KV reads/writes are eventually consistent.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-rate-limiter", "new_classes": ["RateLimiter"] }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via

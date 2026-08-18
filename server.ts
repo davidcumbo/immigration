@@ -48,6 +48,12 @@ const CHAT_RATE_LIMIT_WINDOW_MS = 3_600_000;
 const CHAT_MAX_MESSAGES = 40;
 const CHAT_MAX_CHARS = 6000;
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+const MAX_JSON_BYTES = "5mb"; // accommodates compressed vision inputs; uploads stay on R2
+const MAX_CHAT_TOKENS = 4096;
+const MAX_GEMINI_TOKENS = 8192;
+const ALLOWED_GEMINI_MODELS = new Set([
+  "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro",
+]);
 const chatRateBuckets = new Map<string, { count: number; windowStart: number }>();
 
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
@@ -244,8 +250,9 @@ async function startServer() {
     next();
   });
 
-  // Set up JSON body parser with a large limit for base64 images/documents
-  app.use(express.json({ limit: "50mb" }));
+  // The Worker enforces the same ceiling. Large documents must be uploaded to R2,
+  // rather than being held in a Node process as base64 JSON.
+  app.use(express.json({ limit: MAX_JSON_BYTES }));
 
   // API routes FIRST
   app.post("/api/generate", async (req, res) => {
@@ -279,6 +286,9 @@ async function startServer() {
       }
 
       const { model, contents, config } = req.body;
+      if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
+        return res.status(400).json({ error: "Unsupported AI model." });
+      }
       const apiKey = process.env.GEMINI_API_KEY;
 
       if (!apiKey) {
@@ -312,7 +322,6 @@ async function startServer() {
       const modelsCascade = [
         model || "gemini-3.5-flash",
         "gemini-3.1-flash-lite",
-        "gemini-3.1-pro-preview",
         "gemini-2.5-flash",
         "gemini-1.5-flash",
         "gemini-1.5-pro"
@@ -328,7 +337,18 @@ async function startServer() {
           const response = await ai.models.generateContent({
             model: chosenModel,
             contents,
-            config
+          config: {
+            ...(typeof config?.temperature === "number" && Number.isFinite(config.temperature)
+              ? { temperature: Math.min(2, Math.max(0, config.temperature)) } : {}),
+            ...(typeof config?.topP === "number" && Number.isFinite(config.topP)
+              ? { topP: Math.min(1, Math.max(0, config.topP)) } : {}),
+            ...(typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)
+              ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : {}),
+            ...(config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain"
+              ? { responseMimeType: config.responseMimeType } : {}),
+            ...(typeof config?.systemInstruction === "string"
+              ? { systemInstruction: config.systemInstruction.slice(0, 8000) } : {}),
+          }
           });
           return res.json({ text: response.text, usage: usage.usageStatus });
         } catch (error: any) {
@@ -456,8 +476,10 @@ async function startServer() {
           stream: true,
           // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
           // cap can exhaust the budget before any final content is emitted.
-          max_tokens: typeof req.body?.max_tokens === "number" ? req.body.max_tokens : 3072,
-          temperature: typeof req.body?.temperature === "number" ? req.body.temperature : 0.7,
+          max_tokens: typeof req.body?.max_tokens === "number" && Number.isFinite(req.body.max_tokens)
+            ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(req.body.max_tokens))) : 3072,
+          temperature: typeof req.body?.temperature === "number" && Number.isFinite(req.body.temperature)
+            ? Math.min(2, Math.max(0, req.body.temperature)) : 0.7,
         }),
       });
 

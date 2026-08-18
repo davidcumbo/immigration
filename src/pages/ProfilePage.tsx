@@ -10,7 +10,7 @@ import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import { PostCard } from '../components/PostCard';
 import { RichTextEditor, RichTextToolbar } from '../components/RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';

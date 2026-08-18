@@ -11,7 +11,7 @@ import {
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { RichTextEditor } from './RichTextEditor';
-import { Editor } from '@tiptap/react';
+import type { Editor } from '@tiptap/react';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
 import { COVER_TEXT_LINE_HEIGHT, coverScrimClass } from './PostCoverView';
 
