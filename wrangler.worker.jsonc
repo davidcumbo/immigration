@@ -40,7 +40,7 @@
     ]
   },
   "migrations": [
-    { "tag": "v1-rate-limiter", "new_classes": ["RateLimiter"] }
+    { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] }
   ],
 
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
