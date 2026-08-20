@@ -732,7 +732,7 @@ export function BlogPage() {
                 {(selectedCategory === 'Todos' && !searchQuery ? remainingPosts : filteredPosts).map((post) => (
                   <div 
                     key={post.id}
-                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-muted-foreground transition-all group"
+                    className="h-[456px] bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-muted-foreground transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
@@ -871,7 +871,7 @@ export function BlogPage() {
                 {(newsCategory === 'Todos' && !searchQuery ? remainingNews : filteredNews).map((post) => (
                   <div 
                     key={post.id}
-                    className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-accent/20 transition-all group"
+                    className="h-[456px] bg-surface border border-border rounded-sm overflow-hidden flex flex-col justify-between hover:border-accent/20 transition-all group"
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">

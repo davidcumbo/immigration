@@ -193,10 +193,10 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.1 }}
-      className="group relative flex flex-col justify-between overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
+      className="group relative h-[456px] flex flex-col overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
     >
       {/* Image */}
-      <div className="relative aspect-[4/3] overflow-hidden">
+      <div className="relative h-[200px] shrink-0 overflow-hidden">
         <Avatar src={specialist.avatar} className="w-full h-full group-hover:scale-105 transition-transform duration-500" />
         <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
 
@@ -221,13 +221,13 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
       </div>
 
       {/* Content details */}
-      <div className="p-4 flex-grow flex flex-col justify-between">
+      <div className="p-4 flex-1 min-h-0 flex flex-col">
         <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
           {specialist.name}
         </h3>
 
         {/* Category Tags */}
-        <div className="mt-4 flex flex-wrap items-center gap-1">
+        <div className="mt-4 flex-1 min-h-0 content-start flex flex-wrap items-start gap-1 overflow-y-auto scrollbar-hide">
           {displayedCategories.map((tag) => (
             <span
               key={tag}
@@ -251,7 +251,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         </div>
 
         {/* Actions buttons */}
-        <div className="mt-5 pt-3 border-t border-border flex flex-col gap-2">
+        <div className="mt-3 pt-3 border-t border-border flex flex-col gap-2 shrink-0">
           <button
             onClick={() => openBooking(specialist.id)}
             className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"

@@ -563,9 +563,9 @@ export const PostCard: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("h-[456px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>
         {showNoMenuModal && (
           <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
@@ -759,7 +759,7 @@ export const PostCard: React.FC<{
       )}
 
       {/* Media Content */}
-      <div className="relative">
+      <div className="relative flex-1 min-h-0 overflow-hidden">
         {/* Header overlay — avatar/name/time/slide-badge/menu sit ON the image
             itself (Reels-style) instead of a separate bar above it. z-10 keeps
             it below the carousel's own z-20 progress bar, so slide progress
@@ -869,7 +869,7 @@ export const PostCard: React.FC<{
         {embedUrl ? (
           <div
             onClick={() => setShowVideoModal(true)}
-            className="w-full aspect-video bg-black overflow-hidden relative cursor-pointer group/video"
+            className="w-full h-full bg-black overflow-hidden relative cursor-pointer group/video"
           >
             <img
               src={`https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`}
@@ -896,7 +896,7 @@ export const PostCard: React.FC<{
             showProgress
             enableKeyboard
             staticHeight
-            className="h-[460px]"
+            className="h-full"
             ariaLabel={post.title || t('postDescription')}
           >
             {renderCover(true, true, true)}
@@ -907,12 +907,12 @@ export const PostCard: React.FC<{
             ))}
           </PostCarousel>
         ) : (
-          renderCover(true)
+          renderCover(true, true, true)
         )}
       </div>
 
       {/* Actions (Simplified Reddit Style) */}
-      <div className="px-2 py-1 flex items-center gap-1">
+      <div className="px-2 py-1 flex items-center gap-1 shrink-0">
         <div className="flex items-center bg-surface-2 rounded-sm mr-2">
           <button 
             onClick={handleStamp}
