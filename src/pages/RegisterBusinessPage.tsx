@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { ImageUpload } from '../components/ImageUpload';
+import { PageHeader } from '../components/ui/PageHeader';
 
 const BUSINESS_CATEGORIES = [
   'lawyer',
@@ -233,22 +234,22 @@ export function RegisterBusinessPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background px-3 py-6 sm:px-6 sm:py-8">
-      <div className="max-w-5xl mx-auto">
+    <div className="min-h-screen bg-background text-foreground pb-20">
+      <div className="max-w-4xl mx-auto px-1 sm:px-4 pt-12">
         
-        {/* Compact platform page header */}
-        <div className="mb-5 flex items-start gap-4 rounded-sm border border-border bg-surface p-5 sm:p-6">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent">
-            <Briefcase size={24} />
-          </div>
-          <div className="min-w-0">
-            <p className="mb-1 text-xs font-bold text-accent">{t('specialists')}</p>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">{t('registerAsSpecialist')}</h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground leading-relaxed">
-              {t('registerBusinessDesc')}
-            </p>
-          </div>
-        </div>
+        {/* Same shared page header used by My Groups and other platform pages. */}
+        <PageHeader
+          backTo="/specialists"
+          showOnMobile
+          icon={<Briefcase className="text-accent shrink-0" size={28} />}
+          title={t('registerAsSpecialist')}
+          subtitle={
+            <>
+              <span>{t('registerBusinessDesc')}</span>
+              <span className="shrink-0 text-accent font-bold">• {step}/4</span>
+            </>
+          }
+        />
 
         {/* Progress navigation */}
         <div className="mb-5 rounded-sm border border-border bg-surface px-3 py-4 sm:px-6">
