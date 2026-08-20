@@ -101,4 +101,37 @@ export const AiUsageBanner: React.FC<{
   );
 };
 
+/** Compact single-line variant of the limit-reached notice, for embedding directly above a
+ * chat composer (e.g. the Journey discovery chat) rather than at the top of a page. */
+export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> = ({ limitError }) => {
+  const { t, language } = useLanguage();
+  if (!limitError) return null;
+
+  const typeLabel =
+    limitError.limit.type === 'session'
+      ? t('aiLimitTypeSession')
+      : limitError.limit.type === 'week'
+      ? t('aiLimitTypeWeek')
+      : limitError.limit.type === 'advanced'
+      ? t('aiLimitTypeAdvanced')
+      : t('aiLimitTypeCredits');
+  const resetClock = formatResetClock(limitError.limit.resetsAt, language);
+
+  return (
+    <div className="mx-4 mb-3 flex items-center gap-3 p-3 bg-surface-2 border border-border rounded-sm shrink-0">
+      <AlertTriangle className="text-accent shrink-0" size={16} />
+      <p className="text-xs font-semibold text-foreground min-w-0 flex-1">
+        {t('aiUsageLimitReachedTitle')}: {typeLabel}
+        {resetClock ? ` · ${t('aiUsageResetsAtPrefix')} ${resetClock}` : ''}
+      </p>
+      <Link
+        to="/credits"
+        className="shrink-0 text-xs font-semibold text-accent hover:opacity-80 transition-opacity whitespace-nowrap"
+      >
+        {t('aiUsageBuyCredits')}
+      </Link>
+    </div>
+  );
+};
+
 export default AiUsageBanner;
