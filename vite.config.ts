@@ -6,6 +6,13 @@ import {defineConfig, loadEnv} from 'vite';
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
+    // Stamped once per `vite build` invocation, not per request — used as the
+    // React Query persisted-cache buster (see QueryProvider.tsx) so every
+    // deploy discards visitors' stale localStorage cache instead of waiting
+    // out its own staleTime/gcTime.
+    define: {
+      __BUILD_ID__: JSON.stringify(String(Date.now())),
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

@@ -8,7 +8,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
   return (
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister: localStoragePersister }}
+      persistOptions={{ persister: localStoragePersister, buster: __BUILD_ID__ }}
     >
       {children}
       <ReactQueryDevtools initialIsOpen={false} />
