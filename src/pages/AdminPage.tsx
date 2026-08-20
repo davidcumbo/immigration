@@ -462,6 +462,13 @@ export function AdminPage() {
   type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'packages' | 'pending_purchases';
   const [creditsSection, setCreditsSection] = useState<CreditsSection>('balances');
 
+  // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
+  // (charts grouped by concern instead of one long scroll).
+  type DeactivatedSection = 'users' | 'businesses';
+  const [deactivatedSection, setDeactivatedSection] = useState<DeactivatedSection>('users');
+  type GeralSection = 'charts' | 'insights' | 'activity';
+  const [geralSection, setGeralSection] = useState<GeralSection>('charts');
+
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>([]);
   const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>([]);
@@ -1840,7 +1847,30 @@ export function AdminPage() {
                 ))}
               </div>
 
+              {/* Sub-tabs: one group of charts at a time instead of one long scroll. */}
+              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-fit overflow-x-auto no-scrollbar">
+                {([
+                  { id: 'charts', label: t('geralTabCharts') || 'Gráficos Principais' },
+                  { id: 'insights', label: t('geralTabInsights') || 'Insights Profundos' },
+                  { id: 'activity', label: t('geralTabActivity') || 'Atividade Recente' },
+                ] as { id: GeralSection; label: string }[]).map((section) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setGeralSection(section.id)}
+                    className={cn(
+                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap",
+                      geralSection === section.id
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
+                    )}
+                  >
+                    {section.label}
+                  </button>
+                ))}
+              </div>
+
               {/* Main Charts */}
+              {geralSection === 'charts' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Registrations Chart */}
                 <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
@@ -1941,8 +1971,10 @@ export function AdminPage() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Deep Insights */}
+              {geralSection === 'insights' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Community Groups Insight */}
                 <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
@@ -2009,8 +2041,10 @@ export function AdminPage() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Bottom Row */}
+              {geralSection === 'activity' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Messages Activity */}
                 <div className="bg-background p-8 rounded-sm border border-border lg:col-span-2 h-[350px] flex flex-col">
@@ -2063,6 +2097,7 @@ export function AdminPage() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
           )}
 
@@ -2284,7 +2319,34 @@ export function AdminPage() {
           )}
 
           {activeTab === 'deactivated' && (
-            <div className="space-y-12">
+            <div className="space-y-6">
+              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-fit">
+                {([
+                  { id: 'users', label: t('users') || 'Utilizadores', count: oldUsers.length },
+                  { id: 'businesses', label: t('businesses') || 'Negócios', count: oldBusinesses.length },
+                ] as { id: DeactivatedSection; label: string; count: number }[]).map((section) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setDeactivatedSection(section.id)}
+                    className={cn(
+                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2",
+                      deactivatedSection === section.id
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
+                    )}
+                  >
+                    {section.label}
+                    <span className={cn(
+                      "min-w-[1.25rem] h-5 px-1 rounded-sm text-xs font-bold flex items-center justify-center",
+                      deactivatedSection === section.id ? "bg-accent-foreground/20 text-accent-foreground" : "bg-surface text-muted-foreground"
+                    )}>
+                      {section.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {deactivatedSection === 'users' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-8 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('users')}</h3>
@@ -2332,7 +2394,9 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
+              {deactivatedSection === 'businesses' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-8 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('businesses')}</h3>
@@ -2380,6 +2444,7 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
             </div>
           )}
 
