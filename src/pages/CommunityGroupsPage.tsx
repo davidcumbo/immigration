@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface Group {
   id: string;
@@ -73,28 +74,19 @@ export function CommunityGroupsPage() {
   };
 
   return (
-    <div className="px-1 py-6 sm:p-6 md:p-12 bg-background min-h-screen text-foreground">
+    <div className="px-1 sm:px-6 md:px-12 pb-20 bg-background min-h-screen text-foreground">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 border-b border-border pb-8 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent text-sm font-semibold tracking-[0.2em] mb-4">
-              <Users size={12} className="fill-current" />
-              {t('communityGroups')}
-            </div>
-            <h1 className="text-base font-semibold text-foreground mb-2">
-              {t('communityGroups')}
-            </h1>
-            <p className="text-muted-foreground text-sm font-semibold opacity-80">
-              {t('connectWithEmigrants')}
-            </p>
-          </div>
-          {isAdmin && (
-            <button className="px-8 py-4 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-sm rounded-sm transition-all active:scale-95 border border-accent/20">
+        <PageHeader
+          backTo="/"
+          icon={<Users className="text-accent shrink-0" size={28} />}
+          title={t('communityGroups')}
+          subtitle={t('connectWithEmigrants')}
+          right={isAdmin ? (
+            <button className="px-5 py-3 bg-accent hover:bg-accent-hover text-black font-bold text-sm rounded-sm transition-all active:scale-95 border border-accent">
               {t('createNewGroup')}
             </button>
-          )}
-        </div>
+          ) : undefined}
+        />
 
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">

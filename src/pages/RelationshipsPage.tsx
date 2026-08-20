@@ -422,7 +422,6 @@ export function RelationshipsPage() {
       {/* Dynamic Header */}
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <PageHeader
-          className="flex-col md:flex-row items-start md:items-center mb-12 py-8"
           backTo="/"
           icon={<Heart className="text-accent shrink-0 animate-pulse" size={28} />}
           title={language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}

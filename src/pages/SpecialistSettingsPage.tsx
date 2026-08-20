@@ -231,9 +231,8 @@ export function SpecialistSettingsPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-6xl mx-auto px-4 py-16">
+      <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-16">
         <PageHeader
-          className="mb-12"
           onBack={() => navigate('/settings')}
           icon={<Briefcase className="text-accent shrink-0" size={28} />}
           title={t('specialistSettings') || 'Página do Especialista'}

@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function NotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -134,8 +135,19 @@ export function NotificationsPage() {
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-10">
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+        <PageHeader
+          onBack={() => navigate(-1)}
+          icon={<Bell className="text-accent shrink-0" size={28} />}
+          title={t('notifications')}
+          subtitle={t('notificationsSubtitle')}
+          right={notifications.length > 0 ? (
+            <button onClick={clearAll} className="px-5 py-3 bg-accent hover:bg-accent-hover text-black font-bold text-sm rounded-sm transition-all active:scale-95 flex items-center gap-2">
+              <Trash2 size={14} /> {t('clearAll')}
+            </button>
+          ) : undefined}
+        />
         {/* Header */}
-        <div className={cn("flex-col md:flex-row md:items-center justify-between gap-6 mb-12 py-8 border-b border-border", notifications.length > 0 ? "flex" : "hidden md:flex")}>
+        <div className="hidden">
           <div className="hidden md:flex flex-col gap-2">
             <div className="flex items-center gap-3">
               <button

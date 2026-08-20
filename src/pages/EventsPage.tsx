@@ -76,7 +76,7 @@ export function EventsPage() {
   }, [events, searchQuery, selectedCountry, selectedCategory, cityFilter, timeframe, onlyMine, profile?.id]);
 
   return (
-    <div className="max-w-6xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
+    <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
       <PageHeader
         backTo="/"
         icon={<Calendar className="text-accent shrink-0" size={28} />}

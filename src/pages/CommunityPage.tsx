@@ -73,7 +73,7 @@ export function CommunityPage() {
     expandedCountry === country.id || (expandedCountry === null && countryHasSubgroupMatch(country));
 
   return (
-    <div className="max-w-6xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24 bg-background min-h-screen text-foreground">
+    <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
       {/* Header */}
       <PageHeader
         backTo="/"

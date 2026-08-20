@@ -69,9 +69,9 @@ export function EmigrationProcessPage() {
   };
 
   return (
-    <div className="px-1 py-6 sm:p-6 md:p-10 pb-20 bg-background min-h-screen text-foreground">
+    <div className="px-1 sm:px-6 md:px-10 pb-20 bg-background min-h-screen text-foreground">
       {/* Header */}
-      <div className="max-w-7xl mx-auto mb-12">
+      <div className="max-w-7xl mx-auto">
         <PageHeader
           backTo="/"
           icon={<Plane className="text-accent shrink-0" size={28} />}

@@ -7,6 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function CreateEventPage() {
   const { t } = useLanguage();
@@ -119,14 +120,14 @@ export function CreateEventPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pt-16 pb-24 px-4">
-      <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-10">
-          <div className="inline-flex p-3 rounded-2xl bg-accent/10 border border-accent/20 text-accent mb-4">
-            <Calendar size={32} />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground mb-2">{t('createEvent')}</h1>
-        </div>
+    <div className="min-h-screen bg-background pb-24">
+      <div className="max-w-4xl mx-auto px-1 sm:px-4">
+        <PageHeader
+          backTo="/eventos"
+          icon={<Calendar className="text-accent shrink-0" size={28} />}
+          title={t('createEvent')}
+          subtitle={<span className="text-accent font-bold">{step}/4</span>}
+        />
 
         <div className="mb-10 max-w-md mx-auto">
           <div className="flex items-center justify-between relative">
@@ -155,7 +156,7 @@ export function CreateEventPage() {
           </div>
         </div>
 
-        <div className="bg-surface border border-border rounded-sm overflow-hidden">
+        <div className="bg-surface border border-border rounded-sm overflow-hidden max-w-2xl mx-auto">
           <div className="p-8">
             <AnimatePresence mode="wait">
               {step === 1 && (

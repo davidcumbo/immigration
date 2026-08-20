@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { useBooking } from '../lib/BookingContext';
 import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 interface SearchResult {
   id: string;
@@ -472,8 +473,16 @@ export function SearchPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <div className="max-w-5xl mx-auto px-1 sm:px-4">
+        <PageHeader
+          backTo="/"
+          icon={<SearchIcon className="text-accent shrink-0" size={28} />}
+          title={t('search')}
+          subtitle={t('searchPlaceholder')}
+        />
+      </div>
       {/* Search Header */}
-      <div className="bg-background border-b border-border sticky top-12 z-40">
+      <div className="bg-background border-b border-border z-40">
         <div className="max-w-5xl mx-auto px-4 py-8">
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 group">

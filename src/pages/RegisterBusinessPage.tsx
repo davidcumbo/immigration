@@ -235,12 +235,11 @@ export function RegisterBusinessPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      <div className="max-w-4xl mx-auto px-1 sm:px-4 pt-12">
+      <div className="max-w-4xl mx-auto px-1 sm:px-4">
         
         {/* Same shared page header used by My Groups and other platform pages. */}
         <PageHeader
           backTo="/specialists"
-          showOnMobile
           icon={<Briefcase className="text-accent shrink-0" size={28} />}
           title={t('registerAsSpecialist')}
           subtitle={

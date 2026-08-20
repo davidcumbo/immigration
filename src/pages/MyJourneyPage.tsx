@@ -2687,9 +2687,8 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
       {/* Header */}
-      <div className="max-w-7xl mx-auto px-4 relative z-10 mb-8">
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
         <PageHeader
-          className="flex-col lg:flex-row items-start lg:items-center py-8"
           backTo="/"
           icon={
             <div className="w-7 h-7 shrink-0 rounded-sm bg-accent flex items-center justify-center text-sm font-semibold text-accent-foreground">
