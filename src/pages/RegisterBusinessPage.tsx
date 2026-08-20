@@ -87,8 +87,6 @@ export function RegisterBusinessPage() {
     country_id: ''
   });
 
-  const [categoryInput, setCategoryInput] = useState('');
-
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -227,113 +225,73 @@ export function RegisterBusinessPage() {
 
   const nextStep = () => setStep(step + 1);
   const prevStep = () => setStep(step - 1);
+  const registrationSteps = [
+    { number: 1, label: t('basicInfo') },
+    { number: 2, label: t('locationAndContact') },
+    { number: 3, label: t('visualIdentity') },
+    { number: 4, label: t('reviewAndSubmit') },
+  ];
 
   return (
-    <div className="min-h-screen bg-background pt-24 pb-24 px-4">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-background px-3 py-6 sm:px-6 sm:py-8">
+      <div className="max-w-5xl mx-auto">
         
-        {/* Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex p-3 rounded-2xl bg-accent/10 border border-accent/20 text-accent mb-4">
-            <Briefcase size={32} />
+        {/* Compact platform page header */}
+        <div className="mb-5 flex items-start gap-4 rounded-sm border border-border bg-surface p-5 sm:p-6">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent">
+            <Briefcase size={24} />
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground mb-2">{t('registerAsSpecialist')}</h1>
-          <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-            {t('registerBusinessDesc')}
-          </p>
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-bold text-accent">{t('specialists')}</p>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">{t('registerAsSpecialist')}</h1>
+            <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground leading-relaxed">
+              {t('registerBusinessDesc')}
+            </p>
+          </div>
         </div>
 
-        {/* Professional Stepper Flow */}
-        <div className="mb-10 max-w-md mx-auto">
-          <div className="flex items-center justify-between relative">
-            {/* Background Line */}
-            <div className="absolute left-0 right-0 top-5 h-[2px] bg-surface-2 z-0" />
+        {/* Progress navigation */}
+        <div className="mb-5 rounded-sm border border-border bg-surface px-3 py-4 sm:px-6">
+          <div className="relative grid grid-cols-4">
+            <div className="absolute left-[12.5%] right-[12.5%] top-5 h-px bg-border" />
             <div 
-              className="absolute left-0 top-5 h-[2px] bg-accent z-0 transition-all duration-500" 
-              style={{ width: `${((step - 1) / 3) * 100}%` }}
+              className="absolute left-[12.5%] top-5 h-px bg-accent transition-all duration-500"
+              style={{ width: `${((step - 1) / 3) * 75}%` }}
             />
-            
-            {/* Step 1 */}
-            <div className="relative z-10 flex flex-col items-center">
-              <button 
-                type="button"
-                onClick={() => step > 1 && setStep(1)}
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
-                  step > 1 
-                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
-                    : step === 1 
-                      ? 'bg-black border-accent text-white' 
-                      : 'bg-black border-border text-muted-foreground'
-                }`}
-              >
-                {step > 1 ? <CheckCircle2 size={16} /> : '1'}
-              </button>
-              <span className={`text-xs font-semibold mt-2 transition-all ${
-                step >= 1 ? 'text-foreground' : 'text-slate-500'
-              }`}>{t('basicInfo')}</span>
-            </div>
-
-            {/* Step 2 */}
-            <div className="relative z-10 flex flex-col items-center">
-              <button 
-                type="button"
-                onClick={() => step > 2 && setStep(2)}
-                disabled={step < 2}
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
-                  step > 2 
-                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
-                    : step === 2 
-                      ? 'bg-black border-accent text-white' 
-                      : 'bg-black border-border text-muted-foreground'
-                }`}
-              >
-                {step > 2 ? <CheckCircle2 size={16} /> : '2'}
-              </button>
-              <span className={`text-xs font-semibold mt-2 transition-all ${
-                step >= 2 ? 'text-foreground' : 'text-slate-500'
-              }`}>{t('locationAndContact')}</span>
-            </div>
-
-            {/* Step 3 */}
-            <div className="relative z-10 flex flex-col items-center">
-              <button 
-                type="button"
-                onClick={() => step > 3 && setStep(3)}
-                disabled={step < 3}
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
-                  step > 3 
-                    ? 'bg-accent border-accent text-accent-foreground cursor-pointer' 
-                    : step === 3 
-                      ? 'bg-black border-accent text-white' 
-                      : 'bg-black border-border text-muted-foreground'
-                }`}
-              >
-                {step > 3 ? <CheckCircle2 size={16} /> : '3'}
-              </button>
-              <span className={`text-xs font-semibold mt-2 transition-all ${
-                step >= 3 ? 'text-foreground' : 'text-slate-500'
-              }`}>{t('visualIdentity')}</span>
-            </div>
-
-            {/* Step 4 */}
-            <div className="relative z-10 flex flex-col items-center">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
-                step === 4 
-                  ? 'bg-black border-accent text-white' 
-                  : 'bg-black border-border text-muted-foreground'
-              }`}>
-                4
-              </div>
-              <span className={`text-xs font-semibold mt-2 transition-all ${
-                step === 4 ? 'text-foreground' : 'text-slate-500'
-              }`}>{t('reviewAndSubmit')}</span>
-            </div>
+            {registrationSteps.map((item) => {
+              const complete = step > item.number;
+              const active = step === item.number;
+              return (
+                <div key={item.number} className="relative z-10 flex min-w-0 flex-col items-center px-1">
+                  <button
+                    type="button"
+                    onClick={() => complete && setStep(item.number)}
+                    disabled={!complete}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold transition-all ${
+                      complete ? 'cursor-pointer border-accent bg-accent text-black' : active ? 'border-accent bg-[#1a1a1b] text-white' : 'border-border bg-[#1a1a1b] text-muted-foreground'
+                    }`}
+                  >
+                    {complete ? <CheckCircle2 size={16} /> : item.number}
+                  </button>
+                  <span className={`mt-2 hidden max-w-[9rem] text-center text-xs font-semibold leading-snug sm:block ${active || complete ? 'text-foreground' : 'text-muted-foreground'}`}>
+                    {item.label}
+                  </span>
+                  <span className={`mt-2 text-[10px] font-bold sm:hidden ${active ? 'text-accent' : 'text-muted-foreground'}`}>
+                    {item.number}/4
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
         {/* Card Form */}
         <div className="bg-surface border border-border rounded-sm overflow-hidden">
-          <div className="p-8">
+          <div className="border-b border-border px-5 py-3 sm:px-8">
+            <p className="text-xs font-bold text-muted-foreground">{t('registerAsSpecialist')} · {step}/4</p>
+          </div>
+          <div className="p-5 sm:p-8">
             <AnimatePresence mode="wait">
               {step === 1 && (
                 <motion.div 
@@ -363,7 +321,7 @@ export function RegisterBusinessPage() {
                       <div className="flex items-center justify-between">
                         <label className="text-sm font-bold text-muted-foreground block">
                           {t('categories')} * <span className="lowercase font-medium opacity-60">({t('selectMultiple')} - max 5)</span>
-                          <span className={`ml-2 font-semibold ${formData.categories.length === 5 ? 'text-amber-500' : 'text-accent'}`}>
+                          <span className="ml-2 font-semibold text-accent">
                             {formData.categories.length}/5
                           </span>
                         </label>
@@ -377,7 +335,7 @@ export function RegisterBusinessPage() {
                       </div>
 
                       {formData.categories.length > 0 && !isCategoriesExpanded && (
-                        <div className="flex flex-wrap gap-2 mb-2 p-3 bg-black border border-border rounded-sm">
+                        <div className="flex flex-wrap gap-2 mb-2 p-3 bg-surface-2 border border-border rounded-sm">
                           {formData.categories.map(catKey => (
                             <span 
                               key={catKey}
@@ -448,7 +406,7 @@ export function RegisterBusinessPage() {
                   <button 
                     onClick={nextStep}
                     disabled={!formData.business_name || formData.categories.length === 0 || !formData.bio}
-                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
+                    className="w-full py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -468,7 +426,7 @@ export function RegisterBusinessPage() {
                       <MapPin className="text-accent" size={20} /> {t('locationAndContact')}
                     </h2>
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('continent')} *</label>
                         <select
@@ -509,7 +467,7 @@ export function RegisterBusinessPage() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('emailContact')}</label>
                         <input 
@@ -543,7 +501,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={!formData.continent_id || !formData.country_id}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -567,7 +525,7 @@ export function RegisterBusinessPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                       <div className="space-y-4">
                         <label className="text-sm font-bold text-muted-foreground block">{t('logo')}</label>
-                        <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
+                        <div className="flex flex-col items-center gap-4 p-6 bg-surface-2 border border-border rounded-sm">
                           <div className="w-28 h-28 rounded-full bg-background border-2 border-border overflow-hidden flex items-center justify-center">
                             {formData.logo_url ? (
                               <img src={formData.logo_url} alt={t('logoAlt')} className="w-full h-full object-cover" />
@@ -584,7 +542,7 @@ export function RegisterBusinessPage() {
 
                       <div className="space-y-4">
                         <label className="text-sm font-bold text-muted-foreground block">{t('coverImage')}</label>
-                        <div className="flex flex-col items-center gap-4 p-6 bg-black border border-border rounded-sm">
+                        <div className="flex flex-col items-center gap-4 p-6 bg-surface-2 border border-border rounded-sm">
                           <div className="w-full h-28 rounded-sm bg-background border border-border overflow-hidden flex items-center justify-center">
                             {formData.cover_url ? (
                               <img src={formData.cover_url} alt={t('coverAlt')} className="w-full h-full object-cover" />
@@ -618,7 +576,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -744,7 +702,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-xs"
+                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                       {t('completeRegistration')}
