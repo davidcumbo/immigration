@@ -17,9 +17,10 @@ interface PinDetailSheetProps {
   isAdmin: boolean;
   onClose: () => void;
   onChanged: () => void;
+  floating?: boolean;
 }
 
-export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged }: PinDetailSheetProps) {
+export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged, floating = false }: PinDetailSheetProps) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [busy, setBusy] = useState(false);
@@ -156,15 +157,18 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-        <motion.div
+      <div className={cn(
+        'fixed inset-0 z-[10000] flex p-4',
+        floating ? 'pointer-events-none items-end justify-center md:items-center md:justify-end md:p-6' : 'items-center justify-center'
+      )}>
+        {!floating && <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={onClose}
           className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-        />
+        />}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
-          className="relative w-full max-w-md bg-surface border border-border rounded-sm p-6 max-h-[85vh] overflow-y-auto"
+          initial={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }}
+          className={cn('relative pointer-events-auto w-full max-w-md bg-surface border border-border p-6 overflow-y-auto', floating ? 'rounded-2xl max-h-[72vh] mb-16 md:mb-0 shadow-[0_18px_50px_rgba(0,0,0,0.55)]' : 'rounded-sm max-h-[85vh]')}
         >
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-foreground">{editing ? t('editPin') : pin.title}</h3>

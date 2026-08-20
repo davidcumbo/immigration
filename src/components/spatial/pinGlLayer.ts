@@ -26,7 +26,7 @@ const CORE_LAYER = 'himmih-pin-core';
 const CLICK_POP_MS = 260;
 // How close the camera pulls in when a pin is tapped — close enough to read
 // the note's surroundings, capped so tapping a pin never zooms OUT.
-const PIN_FOCUS_ZOOM = 18;
+const PIN_REVEAL_ZOOM = 5;
 
 // The classic teardrop marker, tinted per pin at render time instead of five
 // separate images — one SDF icon registered once, coloured via `icon-color`
@@ -211,8 +211,13 @@ export function attachPinLayer(
     // zooms IN (Math.max), so tapping a pin you're already close to doesn't
     // pull the view back out.
     const coords = (feature!.geometry as any).coordinates as [number, number];
-    map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), PIN_FOCUS_ZOOM), duration: 900, essential: true });
+    if (map.getZoom() < PIN_REVEAL_ZOOM - 0.2) {
+      // First click only reveals the area and separates nearby markers.
+      map.flyTo({ center: coords, zoom: PIN_REVEAL_ZOOM, pitch: 0, duration: 1200, essential: true });
+      return;
+    }
 
+    // A second click opens the note without changing or replacing the globe.
     onSelect(id);
   };
 

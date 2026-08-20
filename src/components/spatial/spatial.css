@@ -38,12 +38,19 @@
 .himmih-search-results { max-height: min(21rem, 48vh); overflow-y: auto; }
 .himmih-map-action { min-width: 4.75rem; height: 2.75rem; padding: 0 .75rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .72rem; font-weight: 800; }
 .himmih-map-badge { min-width: 4.75rem; padding: .55rem .65rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .35rem; color: rgba(255,255,255,.72); font-size: .65rem; font-weight: 800; }
+.himmih-map-tools { top: 1rem; right: 1rem; z-index: 5; }
+
+/* Keep MapLibre's zoom/compass controls in the same visual rail without
+   allowing them to collide with the product controls above. */
+.himmih-map .maplibregl-ctrl-top-right { top: 10rem; right: .375rem; }
 
 @media (min-width: 768px) {
   .himmih-topbar { padding-right: 7rem; }
 }
 
 @media (max-width: 767px) {
+  .himmih-map-tools { top: 4.75rem; right: .75rem; }
+  .himmih-map .maplibregl-ctrl-top-right { top: 13.25rem; right: .125rem; }
   .himmih-map-action span, .himmih-map-badge span { display: none; }
   .himmih-map-action, .himmih-map-badge { min-width: 2.75rem; width: 2.75rem; padding: 0; }
   .himmih-map-badge { height: 2.5rem; }

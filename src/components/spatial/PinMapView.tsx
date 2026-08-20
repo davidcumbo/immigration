@@ -238,7 +238,7 @@ export function PinMapView() {
         </div>
       </div>
 
-      <div className="absolute right-3 md:right-4 top-20 md:top-4 flex flex-col gap-2 pointer-events-auto">
+      <div className="himmih-map-tools absolute flex flex-col gap-2 pointer-events-auto">
         <button onClick={showEarth} aria-label="Show Earth" className="himmih-glass himmih-ctrl himmih-map-action"><Globe2 size={19} /><span>Earth</span></button>
         <button
           onClick={() => { const next = !perspective; setPerspective(next); engineRef.current?.setPerspective(next); }}
@@ -297,6 +297,7 @@ export function PinMapView() {
       {selected && (
         <PinDetailSheet
           pin={selected}
+          floating
           currentUserId={user?.id ?? null}
           isAdmin={profile?.role === 'admin'}
           onClose={() => setSelected(null)}

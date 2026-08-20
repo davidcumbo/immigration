@@ -204,7 +204,8 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
           // zoom-keyed interpolation between the two, straight from
           // MapLibre's own style-spec reference example for `projection`.
           map.setProjection({
-            type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 6, 'mercator'],
+            // Preserve visible Earth curvature through regional zooms.
+            type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 8, 'mercator'],
           });
         }
         if (lightweight) {
