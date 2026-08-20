@@ -35,6 +35,12 @@ import {
   type AiSubscriptionRequestRow,
   type AiSubscriptionRow,
 } from '../lib/aiUsageClient';
+import {
+  getPendingPurchaseRequests,
+  fulfillPurchaseRequest,
+  rejectPurchaseRequest,
+  type CreditPurchaseRequest,
+} from '../lib/creditsClient';
 import { reportReasonLabel } from '../lib/reportReasons';
 import { Link, useSearchParams } from 'react-router-dom';
 import { 
@@ -436,6 +442,11 @@ export function AdminPage() {
   const [creditSearch, setCreditSearch] = useState('');
   const [showPackageModal, setShowPackageModal] = useState(false);
   const [editingPackage, setEditingPackage] = useState<any>(null);
+  // Pending manual pack-purchase requests — same "confirm the bank transfer in chat, then
+  // fulfill here" flow as AI plan subscriptions, just for one-off credit packs (no Stripe).
+  const [creditPurchaseRequests, setCreditPurchaseRequests] = useState<CreditPurchaseRequest[]>([]);
+  const [fulfillingRequest, setFulfillingRequest] = useState<CreditPurchaseRequest | null>(null);
+  const [fulfillNote, setFulfillNote] = useState('');
   const [packageForm, setPackageForm] = useState({
     name: '',
     credits_amount: 100,
@@ -641,6 +652,10 @@ export function AdminPage() {
 
   const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (Number(packageForm.credits_amount) < 20) {
+      addToast(t('adminCreditsMinError'), 'error');
+      return;
+    }
     try {
       setActionLoading(true);
       const payload = {
@@ -648,7 +663,7 @@ export function AdminPage() {
         credits_amount: Number(packageForm.credits_amount),
         price_cents: Number(packageForm.price_cents),
         currency: packageForm.currency.trim().toLowerCase() || 'usd',
-        stripe_price_id: packageForm.stripe_price_id.trim(),
+        stripe_price_id: packageForm.stripe_price_id.trim() || null,
         is_active: packageForm.is_active,
         sort_order: Number(packageForm.sort_order) || 0,
       };
@@ -788,6 +803,44 @@ export function AdminPage() {
     try {
       setActionLoading(true);
       await rejectAiSubscriptionRequest(requestId);
+      addToast(t('aiRequestRejected'), 'info');
+      fetchData();
+    } catch (err: any) {
+      addToast(err.message || 'Erro ao rejeitar pedido.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Credits the wallet with the pack's current credits_amount. Only reachable after staff have
+  // confirmed the bank transfer in the support chat — mirrors handleActivateSubscriptionRequest.
+  const handleFulfillPurchaseRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fulfillingRequest) return;
+    try {
+      setActionLoading(true);
+      await fulfillPurchaseRequest({
+        userId: fulfillingRequest.user_id,
+        packageId: fulfillingRequest.package_id,
+        requestId: fulfillingRequest.id,
+        note: fulfillNote.trim() || null,
+      });
+      addToast(t('aiCreditPurchaseFulfilled'), 'success');
+      setFulfillingRequest(null);
+      setFulfillNote('');
+      fetchData();
+    } catch (err: any) {
+      console.error('Error fulfilling credit purchase request:', err);
+      addToast(err.message || 'Erro ao confirmar compra.', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRejectPurchaseRequest = async (requestId: string) => {
+    try {
+      setActionLoading(true);
+      await rejectPurchaseRequest(requestId);
       addToast(t('aiRequestRejected'), 'info');
       fetchData();
     } catch (err: any) {
@@ -1295,6 +1348,7 @@ export function AdminPage() {
           plansData,
           pendingRequestsData,
           activeSubsData,
+          pendingPurchaseRequestsData,
         ] = await Promise.all([
           supabase
             .from('ai_credit_wallets')
@@ -1307,6 +1361,7 @@ export function AdminPage() {
           getAllPlansForAdmin(),
           getPendingSubscriptionRequests(),
           getActiveSubscriptions(),
+          getPendingPurchaseRequests(),
         ]);
 
         setCreditWallets(wallets || []);
@@ -1320,6 +1375,7 @@ export function AdminPage() {
         setAiPlans(plansData);
         setAiPendingRequests(pendingRequestsData);
         setAiActiveSubscriptions(activeSubsData);
+        setCreditPurchaseRequests(pendingPurchaseRequestsData);
       }
     } catch (err) {
       console.error('Error fetching data:', err);
@@ -3746,6 +3802,80 @@ export function AdminPage() {
                 </div>
               </div>
 
+              {/* Pending pack-purchase requests — same manual "confirm the bank transfer in
+                  chat, then fulfill here" flow as AI plan subscriptions above, just for
+                  one-off credit packs. This action itself never touches money. */}
+              <div className="bg-background border border-border rounded-sm overflow-hidden">
+                <div className="p-6 border-b border-border">
+                  <h3 className="text-sm font-semibold text-foreground">{t('aiCreditPurchaseRequestsTitle')}</h3>
+                  <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('aiCreditPurchaseRequestsHint')}</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
+                        <th className="px-6 py-4">{t('tabUsers') || t('userSingular')}</th>
+                        <th className="px-6 py-4">{t('adminPackageName')}</th>
+                        <th className="px-6 py-4">{t('adminCreditsAmount')}</th>
+                        <th className="px-6 py-4">{t('aiRequestedAt')}</th>
+                        <th className="px-6 py-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {creditPurchaseRequests.map((req) => (
+                        <tr key={req.id} className="hover:bg-white/[0.01] transition-colors">
+                          <td className="px-6 py-4">
+                            <div className="font-bold text-xs text-foreground">{req.user?.full_name || '—'}</div>
+                            <div className="text-xs text-muted-foreground">{req.user?.email}</div>
+                          </td>
+                          <td className="px-6 py-4 text-xs font-bold text-foreground">{req.package?.name}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{req.credits_amount} {t('creditsUnit')}</td>
+                          <td className="px-6 py-4 text-xs text-muted-foreground">{new Date(req.created_at).toLocaleString()}</td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => {
+                                  setSelectedUser({ id: req.user_id, full_name: req.user?.full_name, email: req.user?.email });
+                                  setAdminMessage('');
+                                  setActiveTab('messages');
+                                }}
+                                className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border hover:border-accent/20 rounded-sm transition-all"
+                                title={t('aiGoToChat')}
+                              >
+                                <MessageSquare size={14} />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setFulfillingRequest(req);
+                                  setFulfillNote('');
+                                }}
+                                className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
+                              >
+                                {t('aiFulfill')}
+                              </button>
+                              <button
+                                onClick={() => handleRejectPurchaseRequest(req.id)}
+                                className="p-2 bg-surface hover:bg-accent/10 text-muted-foreground border border-border hover:border-accent/20 rounded-sm transition-all"
+                                title={t('aiReject')}
+                              >
+                                <XCircle size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {creditPurchaseRequests.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-6 py-12 text-center text-muted-foreground text-xs">
+                            {t('aiNoCreditPurchaseRequests')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {/* User balances */}
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between gap-4">
@@ -3899,11 +4029,11 @@ export function AdminPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <label className="text-xs font-semibold text-muted-foreground">{t('adminCreditsAmount')}</label>
+                            <label className="text-xs font-semibold text-muted-foreground">{t('adminCreditsAmount')} <span className="opacity-60">({t('adminCreditsMinHint')})</span></label>
                             <input
                               required
                               type="number"
-                              min={1}
+                              min={20}
                               value={packageForm.credits_amount}
                               onChange={(e) => setPackageForm({ ...packageForm, credits_amount: parseInt(e.target.value, 10) })}
                               className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
@@ -3922,14 +4052,13 @@ export function AdminPage() {
                           </div>
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-semibold text-muted-foreground">{t('adminStripePriceId')}</label>
+                          <label className="text-xs font-semibold text-muted-foreground">{t('adminStripePriceId')} <span className="opacity-60">({t('optionalLabel') || 'opcional'})</span></label>
                           <input
-                            required
                             type="text"
                             value={packageForm.stripe_price_id}
                             onChange={(e) => setPackageForm({ ...packageForm, stripe_price_id: e.target.value })}
                             className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-accent/40"
-                            placeholder="price_1AbCdEf..."
+                            placeholder="price_1AbCdEf... — deixa em branco para venda manual"
                           />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
@@ -3968,6 +4097,49 @@ export function AdminPage() {
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
                           {t('create')}
+                        </button>
+                      </form>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+
+              {/* Fulfill-pack-purchase modal (from a pending request) */}
+              <AnimatePresence>
+                {fulfillingRequest && (
+                  <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setFulfillingRequest(null)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+                    <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-background border border-border rounded-sm overflow-hidden">
+                      <div className="p-6 border-b border-border flex items-center justify-between">
+                        <h3 className="text-sm font-semibold text-foreground">
+                          {t('aiFulfillFor')} {fulfillingRequest.user?.full_name || fulfillingRequest.user?.email}
+                        </h3>
+                        <button onClick={() => setFulfillingRequest(null)} className="p-2 hover:bg-foreground/10 rounded-full transition-colors text-muted-foreground">
+                          <X size={20} />
+                        </button>
+                      </div>
+                      <form onSubmit={handleFulfillPurchaseRequest} className="p-6 space-y-4">
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {t('adminPackageName')}: <span className="text-foreground">{fulfillingRequest.package?.name}</span>
+                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {t('adminCreditsAmount')}: <span className="text-foreground">{fulfillingRequest.credits_amount} {t('creditsUnit')}</span>
+                        </p>
+                        <div className="space-y-2">
+                          <label className="text-xs font-semibold text-muted-foreground">{t('aiFulfillmentNote')}</label>
+                          <textarea
+                            value={fulfillNote}
+                            onChange={(e) => setFulfillNote(e.target.value)}
+                            className="w-full px-4 py-3 bg-surface border border-border rounded-sm text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 min-h-[70px] resize-none"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={actionLoading}
+                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                        >
+                          {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
+                          {t('aiFulfill')}
                         </button>
                       </form>
                     </motion.div>

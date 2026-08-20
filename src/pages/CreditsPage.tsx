@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, Check, AlertTriangle, ShoppingCart, Clock, Zap, MessageSquare, X } from 'lucide-react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -12,7 +12,9 @@ import {
   getPurchases,
   getPackages,
   getCosts,
-  startCheckout,
+  requestCreditPurchase,
+  getMyPendingPurchaseRequest,
+  cancelMyPurchaseRequest,
   formatPrice,
   describeTransaction,
   type CreditWallet,
@@ -20,6 +22,7 @@ import {
   type CreditPurchase,
   type CreditPackage,
   type CreditCost,
+  type CreditPurchaseRequest,
 } from '../lib/creditsClient';
 import {
   getMyUsageStatus,
@@ -102,7 +105,6 @@ export function CreditsPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   const [wallet, setWallet] = useState<CreditWallet | null>(null);
   const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
@@ -111,15 +113,15 @@ export function CreditsPage() {
   const [costs, setCosts] = useState<CreditCost[]>([]);
   const [usage, setUsage] = useState<AiUsageStatus | null>(null);
   const [plans, setPlans] = useState<AiPlan[]>([]);
+  const [pendingPurchaseRequest, setPendingPurchaseRequest] = useState<CreditPurchaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
-  const [buyingId, setBuyingId] = useState<string | null>(null);
+  const [requestingPackageId, setRequestingPackageId] = useState<string | null>(null);
+  const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
-  // Set while we poll for the webhook to land after returning from Stripe.
-  const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [w, tx, p, pkgs, c, u, pl] = await Promise.all([
+    const [w, tx, p, pkgs, c, u, pl, pr] = await Promise.all([
       getWallet(),
       getTransactions(),
       getPurchases(),
@@ -127,6 +129,7 @@ export function CreditsPage() {
       getCosts(),
       getMyUsageStatus(),
       getPlans(),
+      getMyPendingPurchaseRequest(),
     ]);
     setWallet(w);
     setTransactions(tx);
@@ -135,6 +138,7 @@ export function CreditsPage() {
     setCosts(c);
     setUsage(u);
     setPlans(pl);
+    setPendingPurchaseRequest(pr);
     return w;
   }, []);
 
@@ -154,59 +158,33 @@ export function CreditsPage() {
     };
   }, [loadAll, addToast]);
 
-  // Returning from Stripe: the browser redirect can beat the webhook, so poll the balance a
-  // few times before deciding whether to show "confirmed" or "will appear shortly".
-  useEffect(() => {
-    const checkout = searchParams.get('checkout');
-    if (!checkout) return;
-
-    // Consume the query params so a refresh doesn't re-trigger this.
-    setSearchParams({}, { replace: true });
-
-    if (checkout === 'cancelled') {
-      addToast(t('checkoutCancelled'), 'info');
-      return;
-    }
-    if (checkout !== 'success') return;
-
-    let cancelled = false;
-    (async () => {
-      setConfirmingPayment(true);
-      const before = wallet?.balance ?? null;
-      for (let attempt = 0; attempt < 5 && !cancelled; attempt++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        try {
-          const fresh = await loadAll();
-          if (cancelled) return;
-          if (fresh && (before === null || fresh.balance > before)) {
-            setConfirmingPayment(false);
-            addToast(t('checkoutSuccess'), 'success');
-            return;
-          }
-        } catch {
-          // Keep polling — a transient read failure shouldn't end the wait.
-        }
-      }
-      if (!cancelled) {
-        setConfirmingPayment(false);
-        addToast(t('checkoutStillProcessing'), 'info');
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // Intentionally runs only on the checkout query param changing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
-  const handleBuy = async (packageId: string) => {
+  // Choosing a pack never charges anything by itself — it records the request and hands the
+  // user to the support conversation, where staff confirm the bank transfer and only then an
+  // admin/worker fulfills it (same manual flow as subscribing to a plan below, no Stripe).
+  const handleRequestPurchase = async (pkg: CreditPackage) => {
     try {
-      setBuyingId(packageId);
-      await startCheckout(packageId); // redirects the browser to Stripe on success
+      setRequestingPackageId(pkg.id);
+      await requestCreditPurchase(pkg.id);
+      addToast(t('aiCreditPurchaseRequestedToast'), 'success');
+      navigate('/messages?type=admin');
+      await loadAll();
     } catch (err: any) {
-      addToast(err.message || 'Não foi possível iniciar o pagamento.', 'error');
-      setBuyingId(null);
+      addToast(err.message || 'Não foi possível registar o pedido.', 'error');
+    } finally {
+      setRequestingPackageId(null);
+    }
+  };
+
+  const handleCancelPurchaseRequest = async () => {
+    try {
+      setCancellingPurchaseRequest(true);
+      await cancelMyPurchaseRequest();
+      addToast(t('aiCancelRequestToast'), 'info');
+      await loadAll();
+    } catch (err: any) {
+      addToast(err.message || 'Não foi possível cancelar o pedido.', 'error');
+    } finally {
+      setCancellingPurchaseRequest(false);
     }
   };
 
@@ -254,13 +232,6 @@ export function CreditsPage() {
           title={t('aiCredits')}
           subtitle={t('creditsPageSubtitle')}
         />
-
-        {confirmingPayment && (
-          <div className="flex items-center gap-3 p-4 bg-accent/10 border border-accent/20 rounded-sm mb-8">
-            <Loader2 className="animate-spin text-accent shrink-0" size={18} />
-            <p className="text-sm font-semibold text-foreground">{t('checkoutProcessing')}</p>
-          </div>
-        )}
 
         {isLow && (
           <div className="flex items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm mb-8">
@@ -472,12 +443,40 @@ export function CreditsPage() {
           )}
         </div>
 
-        {/* Buy Credits */}
+        {/* Buy Credits — manual, paid via the support chat (same flow as the plans above) */}
         <div className="mb-20">
           <div className="flex items-center justify-between mb-6 px-1">
             <h2 className="text-sm font-semibold text-foreground">{t('buyCredits')}</h2>
             <span className="text-muted-foreground text-sm font-semibold opacity-90">{t('buyCreditsDesc')}</span>
           </div>
+
+          {pendingPurchaseRequest && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between p-4 bg-surface-2 border border-border rounded-sm mb-6">
+              <div className="flex items-center gap-3">
+                <MessageSquare className="text-accent shrink-0" size={18} />
+                <p className="text-sm font-semibold text-foreground">
+                  {t('aiPendingRequestPrefix')} <span className="text-accent">{pendingPurchaseRequest.credits_amount} {t('creditsUnit')}</span> — {t('aiPendingRequestSuffix')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => navigate('/messages?type=admin')}
+                  className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                >
+                  <MessageSquare size={13} />
+                  {t('aiGoToChat')}
+                </button>
+                <button
+                  onClick={handleCancelPurchaseRequest}
+                  disabled={cancellingPurchaseRequest}
+                  className="px-3 py-2 bg-background border border-border rounded-sm text-xs font-semibold text-muted-foreground hover:text-foreground transition-all disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {cancellingPurchaseRequest ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
+                  {t('aiPlanCancelRequest')}
+                </button>
+              </div>
+            </div>
+          )}
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
@@ -510,14 +509,14 @@ export function CreditsPage() {
                   <p className="text-muted-foreground text-sm font-semibold mb-8">{formatPrice(pkg.price_cents, pkg.currency)}</p>
 
                   <button
-                    onClick={() => handleBuy(pkg.id)}
-                    disabled={buyingId !== null}
+                    onClick={() => handleRequestPurchase(pkg)}
+                    disabled={requestingPackageId !== null}
                     className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
                   >
-                    {buyingId === pkg.id ? (
+                    {requestingPackageId === pkg.id ? (
                       <Loader2 className="animate-spin" size={14} />
                     ) : (
-                      <ShoppingCart size={14} />
+                      <MessageSquare size={14} />
                     )}
                     {t('buyNow')}
                   </button>

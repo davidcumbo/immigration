@@ -49,6 +49,18 @@ export interface CreditCost {
   credit_cost: number;
 }
 
+export interface CreditPurchaseRequest {
+  id: string;
+  user_id: string;
+  package_id: string;
+  credits_amount: number;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  note: string | null;
+  created_at: string;
+  package?: { name: string; price_cents: number; currency: string };
+  user?: { full_name: string | null; email: string | null; avatar_url: string | null };
+}
+
 /** The caller's own wallet. Returns null if the user has no wallet row yet. */
 export async function getWallet(): Promise<CreditWallet | null> {
   const { data: sessionData } = await supabase.auth.getSession();
@@ -143,6 +155,84 @@ export async function startCheckout(packageId: string): Promise<void> {
   const { url } = (await response.json()) as { url?: string };
   if (!url) throw new Error('Não foi possível iniciar o pagamento.');
   window.location.href = url;
+}
+
+/**
+ * Records "I want this pack" and hands the browser off to the support conversation — the
+ * wallet is only credited once staff confirm the bank transfer in chat and an admin/worker
+ * fulfills the request (see PaymentModal.tsx / payment_assistance_sessions), same manual
+ * flow as requestSubscription() in aiUsageClient.ts. No Stripe involved.
+ */
+export async function requestCreditPurchase(packageId: string, note?: string): Promise<{
+  success: boolean;
+  request_id: string;
+  package_name: string;
+  credits_amount: number;
+  price_cents: number;
+  currency: string;
+}> {
+  const { data, error } = await supabase.rpc('ai_request_credit_purchase', {
+    p_package_id: packageId,
+    p_note: note ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as unknown as {
+    success: boolean;
+    request_id: string;
+    package_name: string;
+    credits_amount: number;
+    price_cents: number;
+    currency: string;
+  };
+}
+
+/** The caller's own pending pack-purchase request, if any. */
+export async function getMyPendingPurchaseRequest(): Promise<CreditPurchaseRequest | null> {
+  const { data, error } = await supabase
+    .from('ai_credit_purchase_requests')
+    .select('*, package:ai_credit_packages(name, price_cents, currency)')
+    .eq('status', 'pending')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as unknown as CreditPurchaseRequest) ?? null;
+}
+
+export async function cancelMyPurchaseRequest(): Promise<void> {
+  const { error } = await supabase.rpc('ai_cancel_my_credit_request');
+  if (error) throw new Error(error.message);
+}
+
+// --- Admin / worker management (requires the 'ai_credits' permission or is_admin) -----------
+
+export async function getPendingPurchaseRequests(): Promise<CreditPurchaseRequest[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_purchase_requests')
+    .select('*, package:ai_credit_packages(name, price_cents, currency), user:profiles!ai_credit_purchase_requests_user_id_fkey(full_name, email, avatar_url)')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data as unknown as CreditPurchaseRequest[]) ?? [];
+}
+
+export async function fulfillPurchaseRequest(params: {
+  userId: string;
+  packageId: string;
+  requestId?: string | null;
+  note?: string | null;
+}): Promise<{ success: boolean; transaction_id: string; new_balance: number }> {
+  const { data, error } = await supabase.rpc('ai_admin_fulfill_credit_purchase', {
+    p_user_id: params.userId,
+    p_package_id: params.packageId,
+    p_request_id: params.requestId ?? null,
+    p_note: params.note ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as unknown as { success: boolean; transaction_id: string; new_balance: number };
+}
+
+export async function rejectPurchaseRequest(requestId: string, note?: string): Promise<void> {
+  const { error } = await supabase.rpc('ai_admin_reject_credit_request', { p_request_id: requestId, p_note: note ?? null });
+  if (error) throw new Error(error.message);
 }
 
 /** Formats a price stored in minor units (cents) for display. */
