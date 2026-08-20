@@ -457,6 +457,11 @@ export function AdminPage() {
     sort_order: 0,
   });
 
+  // Horizontal sub-tabs for the Credits admin tab — one screen per concern
+  // instead of one long scroll (balances / plans / requests / costs / packages).
+  type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'packages' | 'pending_purchases';
+  const [creditsSection, setCreditsSection] = useState<CreditsSection>('balances');
+
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>([]);
   const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>([]);
@@ -3445,9 +3450,42 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {/* AI plans (Claude-Code-style session/week allowances) — shown first: this is the
-                  primary thing staff manage here, so it shouldn't require scrolling past the
-                  Stripe credit-pack tooling to find. */}
+              {/* Sub-tabs: one screen per concern instead of one long scroll. */}
+              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-full overflow-x-auto no-scrollbar">
+                {([
+                  { id: 'balances', label: t('adminUserBalances') || 'Saldos dos utilizadores' },
+                  { id: 'ai_plans', label: t('aiPlansAdminTitle') || 'Planos de IA' },
+                  { id: 'pending_subs', label: t('aiPendingRequestsTitle') || 'Pedidos de subscrição pendentes', count: aiPendingRequests.length },
+                  { id: 'active_subs', label: t('aiActiveSubscriptionsTitle') || 'Subscrições ativas' },
+                  { id: 'costs', label: t('adminManageCosts') || 'Custo por ação' },
+                  { id: 'packages', label: t('adminManagePackages') || 'Pacotes de créditos' },
+                  { id: 'pending_purchases', label: t('aiCreditPurchaseRequestsTitle') || 'Pedidos de compra de pacotes pendentes', count: creditPurchaseRequests.length },
+                ] as { id: CreditsSection; label: string; count?: number }[]).map((section) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setCreditsSection(section.id)}
+                    className={cn(
+                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2 shrink-0",
+                      creditsSection === section.id
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
+                    )}
+                  >
+                    {section.label}
+                    {!!section.count && (
+                      <span className={cn(
+                        "min-w-[1.25rem] h-5 px-1 rounded-sm text-xs font-bold flex items-center justify-center",
+                        creditsSection === section.id ? "bg-accent-foreground/20 text-accent-foreground" : "bg-accent/20 text-accent"
+                      )}>
+                        {section.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {/* AI plans (Claude-Code-style session/week allowances). */}
+              {creditsSection === 'ai_plans' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between gap-4">
                   <div>
@@ -3558,9 +3596,11 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Pending subscription requests — approved here only after staff confirm the bank
                   transfer in the support chat; this action itself never touches money. */}
+              {creditsSection === 'pending_subs' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('aiPendingRequestsTitle')}</h3>
@@ -3632,8 +3672,10 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Active subscriptions */}
+              {creditsSection === 'active_subs' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('aiActiveSubscriptionsTitle')}</h3>
@@ -3678,8 +3720,10 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Cost per action */}
+              {creditsSection === 'costs' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('adminManageCosts')}</h3>
@@ -3708,8 +3752,10 @@ export function AdminPage() {
                   )}
                 </div>
               </div>
+              )}
 
               {/* Credit packs */}
+              {creditsSection === 'packages' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between gap-4">
                   <div>
@@ -3801,10 +3847,12 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Pending pack-purchase requests — same manual "confirm the bank transfer in
                   chat, then fulfill here" flow as AI plan subscriptions above, just for
                   one-off credit packs. This action itself never touches money. */}
+              {creditsSection === 'pending_purchases' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border">
                   <h3 className="text-sm font-semibold text-foreground">{t('aiCreditPurchaseRequestsTitle')}</h3>
@@ -3875,8 +3923,10 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* User balances */}
+              {creditsSection === 'balances' && (
               <div className="bg-background border border-border rounded-sm overflow-hidden">
                 <div className="p-6 border-b border-border flex items-center justify-between gap-4">
                   <h3 className="text-sm font-semibold text-foreground">{t('adminUserBalances')}</h3>
@@ -3946,6 +3996,7 @@ export function AdminPage() {
                   </table>
                 </div>
               </div>
+              )}
 
               {/* Adjust-credits modal */}
               <AnimatePresence>
