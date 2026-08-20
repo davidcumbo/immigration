@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
@@ -1847,26 +1847,28 @@ export function AdminPage() {
                 ))}
               </div>
 
-              {/* Sub-tabs: one group of charts at a time instead of one long scroll. */}
-              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-fit overflow-x-auto no-scrollbar">
+              {/* Horizontal tab bar — same underline style as Aprovações. */}
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
                 {([
-                  { id: 'charts', label: t('geralTabCharts') || 'Gráficos Principais' },
-                  { id: 'insights', label: t('geralTabInsights') || 'Insights Profundos' },
-                  { id: 'activity', label: t('geralTabActivity') || 'Atividade Recente' },
-                ] as { id: GeralSection; label: string }[]).map((section) => (
-                  <button
-                    key={section.id}
-                    onClick={() => setGeralSection(section.id)}
-                    className={cn(
-                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap",
-                      geralSection === section.id
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
-                    )}
-                  >
-                    {section.label}
-                  </button>
-                ))}
+                  { id: 'charts', label: t('geralTabCharts') || 'Gráficos Principais', icon: BarChart3 },
+                  { id: 'insights', label: t('geralTabInsights') || 'Insights Profundos', icon: TrendingUp },
+                  { id: 'activity', label: t('geralTabActivity') || 'Atividade Recente', icon: Activity },
+                ] as { id: GeralSection; label: string; icon: typeof BarChart3 }[]).map((section) => {
+                  const isActive = geralSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      onClick={() => setGeralSection(section.id)}
+                      className={cn(
+                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <section.icon size={14} />
+                      {section.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Main Charts */}
@@ -2320,30 +2322,34 @@ export function AdminPage() {
 
           {activeTab === 'deactivated' && (
             <div className="space-y-6">
-              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-fit">
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
                 {([
-                  { id: 'users', label: t('users') || 'Utilizadores', count: oldUsers.length },
-                  { id: 'businesses', label: t('businesses') || 'Negócios', count: oldBusinesses.length },
-                ] as { id: DeactivatedSection; label: string; count: number }[]).map((section) => (
-                  <button
-                    key={section.id}
-                    onClick={() => setDeactivatedSection(section.id)}
-                    className={cn(
-                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2",
-                      deactivatedSection === section.id
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
-                    )}
-                  >
-                    {section.label}
-                    <span className={cn(
-                      "min-w-[1.25rem] h-5 px-1 rounded-sm text-xs font-bold flex items-center justify-center",
-                      deactivatedSection === section.id ? "bg-accent-foreground/20 text-accent-foreground" : "bg-surface text-muted-foreground"
-                    )}>
-                      {section.count}
-                    </span>
-                  </button>
-                ))}
+                  { id: 'users', label: t('users') || 'Utilizadores', icon: User, count: oldUsers.length },
+                  { id: 'businesses', label: t('businesses') || 'Negócios', icon: Building2, count: oldBusinesses.length },
+                ] as { id: DeactivatedSection; label: string; icon: typeof User; count: number }[]).map((section) => {
+                  const isActive = deactivatedSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      onClick={() => setDeactivatedSection(section.id)}
+                      className={cn(
+                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <section.icon size={14} />
+                      {section.label}
+                      {!!section.count && (
+                        <span className={cn(
+                          "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
+                          isActive ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
+                        )}>
+                          {section.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               {deactivatedSection === 'users' && (
@@ -3515,38 +3521,40 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {/* Sub-tabs: one screen per concern instead of one long scroll. */}
-              <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-full overflow-x-auto no-scrollbar">
+              {/* Horizontal tab bar — same underline style as Aprovações. */}
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
                 {([
-                  { id: 'balances', label: t('adminUserBalances') || 'Saldos dos utilizadores' },
-                  { id: 'ai_plans', label: t('aiPlansAdminTitle') || 'Planos de IA' },
-                  { id: 'pending_subs', label: t('aiPendingRequestsTitle') || 'Pedidos de subscrição pendentes', count: aiPendingRequests.length },
-                  { id: 'active_subs', label: t('aiActiveSubscriptionsTitle') || 'Subscrições ativas' },
-                  { id: 'costs', label: t('adminManageCosts') || 'Custo por ação' },
-                  { id: 'packages', label: t('adminManagePackages') || 'Pacotes de créditos' },
-                  { id: 'pending_purchases', label: t('aiCreditPurchaseRequestsTitle') || 'Pedidos de compra de pacotes pendentes', count: creditPurchaseRequests.length },
-                ] as { id: CreditsSection; label: string; count?: number }[]).map((section) => (
-                  <button
-                    key={section.id}
-                    onClick={() => setCreditsSection(section.id)}
-                    className={cn(
-                      "px-3.5 py-2.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-2 shrink-0",
-                      creditsSection === section.id
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-white/[0.03]"
-                    )}
-                  >
-                    {section.label}
-                    {!!section.count && (
-                      <span className={cn(
-                        "min-w-[1.25rem] h-5 px-1 rounded-sm text-xs font-bold flex items-center justify-center",
-                        creditsSection === section.id ? "bg-accent-foreground/20 text-accent-foreground" : "bg-accent/20 text-accent"
-                      )}>
-                        {section.count}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                  { id: 'balances', label: t('adminUserBalances') || 'Saldos dos utilizadores', icon: Wallet },
+                  { id: 'ai_plans', label: t('aiPlansAdminTitle') || 'Planos de IA', icon: Sparkles },
+                  { id: 'pending_subs', label: t('aiPendingRequestsTitle') || 'Pedidos de subscrição pendentes', icon: Clock, count: aiPendingRequests.length },
+                  { id: 'active_subs', label: t('aiActiveSubscriptionsTitle') || 'Subscrições ativas', icon: CheckCircle2 },
+                  { id: 'costs', label: t('adminManageCosts') || 'Custo por ação', icon: DollarSign },
+                  { id: 'packages', label: t('adminManagePackages') || 'Pacotes de créditos', icon: Package },
+                  { id: 'pending_purchases', label: t('aiCreditPurchaseRequestsTitle') || 'Pedidos de compra de pacotes pendentes', icon: ShoppingCart, count: creditPurchaseRequests.length },
+                ] as { id: CreditsSection; label: string; icon: typeof Wallet; count?: number }[]).map((section) => {
+                  const isActive = creditsSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      onClick={() => setCreditsSection(section.id)}
+                      className={cn(
+                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <section.icon size={14} />
+                      {section.label}
+                      {!!section.count && (
+                        <span className={cn(
+                          "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
+                          isActive ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
+                        )}>
+                          {section.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* AI plans (Claude-Code-style session/week allowances). */}

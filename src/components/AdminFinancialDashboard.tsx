@@ -297,14 +297,14 @@ export const AdminFinancialDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-1 p-1 bg-surface-2 border border-border rounded-sm w-fit overflow-x-auto no-scrollbar max-w-full">
+      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
         {sections.map((s) => (
           <button
             key={s.id}
             onClick={() => setSection(s.id)}
             className={cn(
-              "px-3 py-2 rounded-sm text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-              section === s.id ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+              "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+              section === s.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             <s.icon size={14} />
