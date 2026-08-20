@@ -29,7 +29,7 @@ import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
 import type { Json } from '../../lib/database.types';
 import { PanfiloAvatar } from '../PanfiloAvatar';
-import { AiUsageBanner } from '../ai/AiUsageBanner';
+import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
 import { AiUsagePill } from '../ai/AiUsagePill';
 
 // Mirrors resizeImage in MyJourneyPage.tsx (not exported from there, so kept
@@ -1258,6 +1258,8 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 </div>
               )}
 
+              {/* Stands in for the reply that was refused, right where it would have appeared. */}
+              <AiLimitInlineNotice limitError={aiLimitError} />
 
               <div ref={messagesEndRef} />
             </div>

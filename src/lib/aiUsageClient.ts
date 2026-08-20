@@ -302,17 +302,21 @@ export function formatPlanPrice(plan: Pick<AiPlan, 'price_amount' | 'currency'>)
   }
 }
 
-/** Minutes/hours-aware "resets in …" countdown, matching the terse style Claude Code uses. */
+/**
+ * Minutes/hours-aware "resets in …" countdown in Claude Code's exact compact form
+ * ("30min", "1h", "5d" — no space), since it renders inline mid-sentence in the usage
+ * banner and modal where a space would read as a separate word.
+ */
 export function formatResetCountdown(resetsAt: string | null): string {
   if (!resetsAt) return '';
   const diffMs = new Date(resetsAt).getTime() - Date.now();
   if (diffMs <= 0) return '';
   const diffMin = Math.round(diffMs / 60000);
-  if (diffMin < 60) return `${diffMin} min`;
+  if (diffMin < 60) return `${diffMin}min`;
   const diffH = Math.round(diffMin / 60);
-  if (diffH < 48) return `${diffH} h`;
+  if (diffH < 48) return `${diffH}h`;
   const diffD = Math.round(diffH / 24);
-  return `${diffD} d`;
+  return `${diffD}d`;
 }
 
 export function formatResetClock(resetsAt: string | null, locale: string): string {

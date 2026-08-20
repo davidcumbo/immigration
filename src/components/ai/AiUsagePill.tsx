@@ -29,11 +29,13 @@ export const AiUsagePill: React.FC<{ usage: AiUsageStatus | null; className?: st
       className={cn(
         'flex items-center gap-1.5 bg-background border rounded-sm transition-all',
         className || 'px-3 py-2 h-8 sm:h-9',
-        hot ? 'border-accent/50' : 'border-border hover:border-accent/40'
+        // Same red as the usage banner past the same threshold — the pill and the banner
+        // report the identical state, so they must not disagree on how alarming it is.
+        hot ? 'border-red-500/50' : 'border-border hover:border-accent/40'
       )}
     >
-      <Zap size={12} className="text-accent shrink-0" />
-      <span className={cn('text-xs font-semibold whitespace-nowrap', hot ? 'text-accent' : 'text-foreground')}>
+      <Zap size={12} className={cn('shrink-0', hot ? 'text-red-400' : 'text-accent')} />
+      <span className={cn('text-xs font-semibold whitespace-nowrap', hot ? 'text-red-400' : 'text-foreground')}>
         {label}
       </span>
     </Link>

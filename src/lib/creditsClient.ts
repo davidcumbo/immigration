@@ -186,11 +186,21 @@ export async function requestCreditPurchase(packageId: string, note?: string): P
   };
 }
 
-/** The caller's own pending pack-purchase request, if any. */
+/**
+ * The caller's own pending pack-purchase request, if any. Scoped by user_id explicitly (not
+ * just RLS) because admins/ai_credits-workers/finance-viewers can also read every OTHER user's
+ * pending row under this table's policy — without this filter, .maybeSingle() would throw as
+ * soon as 2+ requests are pending platform-wide, or silently attribute a stranger's request.
+ */
 export async function getMyPendingPurchaseRequest(): Promise<CreditPurchaseRequest | null> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return null;
+
   const { data, error } = await supabase
     .from('ai_credit_purchase_requests')
     .select('*, package:ai_credit_packages(name, price_cents, currency)')
+    .eq('user_id', userId)
     .eq('status', 'pending')
     .maybeSingle();
   if (error) throw new Error(error.message);

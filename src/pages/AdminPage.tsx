@@ -664,8 +664,14 @@ export function AdminPage() {
 
   const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (Number(packageForm.credits_amount) < 20) {
+    // `!(x >= 20)` (rather than `x < 20`) also catches NaN from a cleared/invalid input —
+    // every comparison with NaN is false, so `NaN < 20` would otherwise slip past this guard.
+    if (!(Number(packageForm.credits_amount) >= 20)) {
       addToast(t('adminCreditsMinError'), 'error');
+      return;
+    }
+    if (!(Number(packageForm.price_cents) > 0)) {
+      addToast(t('adminPriceInvalidError'), 'error');
       return;
     }
     try {
@@ -675,7 +681,7 @@ export function AdminPage() {
         credits_amount: Number(packageForm.credits_amount),
         price_cents: Number(packageForm.price_cents),
         currency: packageForm.currency.trim().toLowerCase() || 'usd',
-        stripe_price_id: packageForm.stripe_price_id.trim() || null,
+        stripe_price_id: (packageForm.stripe_price_id || '').trim() || null,
         is_active: packageForm.is_active,
         sort_order: Number(packageForm.sort_order) || 0,
       };
@@ -3889,7 +3895,7 @@ export function AdminPage() {
                                     credits_amount: pkg.credits_amount,
                                     price_cents: pkg.price_cents,
                                     currency: pkg.currency,
-                                    stripe_price_id: pkg.stripe_price_id,
+                                    stripe_price_id: pkg.stripe_price_id || '',
                                     is_active: pkg.is_active,
                                     sort_order: pkg.sort_order,
                                   });

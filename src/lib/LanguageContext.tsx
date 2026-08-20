@@ -820,6 +820,7 @@ const translations = {
   adminCreditsAmount: { en: "Credits", pt: "Créditos", fr: "Crédits", es: "Créditos" },
   adminCreditsMinHint: { en: "min. 20", pt: "mín. 20", fr: "min. 20", es: "mín. 20" },
   adminCreditsMinError: { en: "A pack must be at least 20 Panfilos.", pt: "Um pacote tem de ter no mínimo 20 Panfilos.", fr: "Un pack doit contenir au moins 20 Panfilos.", es: "Un paquete debe tener al menos 20 Panfilos." },
+  adminPriceInvalidError: { en: "Enter a valid price.", pt: "Indica um preço válido.", fr: "Indiquez un prix valide.", es: "Indica un precio válido." },
   adminPriceCents: { en: "Price (in cents)", pt: "Preço (em cêntimos)", fr: "Prix (en centimes)", es: "Precio (en céntimos)" },
   adminStripePriceId: { en: "Stripe Price ID", pt: "Stripe Price ID", fr: "ID Stripe Price", es: "ID de Stripe Price" },
   optionalLabel: { en: "optional", pt: "opcional", fr: "facultatif", es: "opcional" },
