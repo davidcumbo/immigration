@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useBooking } from '../lib/BookingContext';
 import { ServiceCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar } from '../components/ui/PageFilters';
 
 export function ServicesPage() {
   const { t, translateValue } = useLanguage();
@@ -62,19 +63,11 @@ export function ServicesPage() {
           subtitle={t('bookProfessionalServices') || 'Reserva serviços profissionais verificados pela nossa rede de especialistas.'}
         />
 
-        {/* Search */}
-        <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">
-          <div className="relative group">
-            <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
-            <input 
-              type="text" 
-              placeholder={t('searchServices') || 'Procurar serviços ou empresas...'}
-              className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-sm font-semibold"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-        </div>
+        <PageFilterBar
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t('searchServices') || 'Procurar serviços ou empresas...'}
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">

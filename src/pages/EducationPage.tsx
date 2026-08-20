@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 export interface Institution {
   id: string;
@@ -112,77 +113,37 @@ export function EducationPage() {
           subtitle={t('educationDesc')}
         />
 
-        {/* Search and Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-6">
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-              <Filter size={13} className="text-accent" />
-              {t('filters') || 'Filtrar por:'}
-            </span>
-            
-            {/* Country Filter */}
-            <select 
-              value={selectedCountry} 
-              onChange={(e) => setSelectedCountry(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-            >
-              <option value="all">{t('allCountries') || 'Todos os Países'}</option>
-              {countries.map(country => (
-                <option key={country} value={country}>{country}</option>
-              ))}
-            </select>
-
-            {/* Price Level Filter */}
-            <select 
-              value={selectedPriceLevel} 
-              onChange={(e) => setSelectedPriceLevel(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-            >
-              <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
-              <option value="€">{t('costEconomic')}</option>
-              <option value="€€">{t('costMedium')}</option>
-              <option value="€€€">{t('premiumCost')}</option>
-            </select>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative w-full md:w-72">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input 
-              type="text" 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('searchInstitutions') || 'Pesquisar instituições...'}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-        
-        <div className="mt-6 flex items-center gap-3 overflow-x-auto no-scrollbar pb-2 mb-12">
-          {eduCategories.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => {
-                setSelectedCategory(cat.id);
-                setSearchParams({ category: cat.id });
-              }}
-              className={cn(
-                "flex items-center gap-2 px-5 py-3 rounded-sm text-sm font-semibold transition-all whitespace-nowrap border shrink-0",
-                selectedCategory === cat.id 
-                  ? "bg-accent border-accent text-accent-foreground" 
-                  : "bg-surface border-border text-muted-foreground hover:bg-surface-2"
-              )}
-            >
-              <cat.icon size={14} className={cn(selectedCategory === cat.id ? "text-foreground" : "text-accent")} />
-              {cat.label}
-            </button>
-          ))}
-        </div>
+        <PageFilterBar
+          label={t('filters') || 'Filtrar por:'}
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t('searchInstitutions') || 'Pesquisar instituições...'}
+        >
+          <select
+            value={selectedCategory}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setSearchParams({ category: e.target.value });
+            }}
+            className={filterSelectClassName}
+          >
+            {eduCategories.map((category) => (
+              <option key={category.id} value={category.id}>{category.label}</option>
+            ))}
+          </select>
+          <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{t('allCountries') || 'Todos os Países'}</option>
+            {countries.map(country => (
+              <option key={country} value={country}>{country}</option>
+            ))}
+          </select>
+          <select value={selectedPriceLevel} onChange={(e) => setSelectedPriceLevel(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
+            <option value="€">{t('costEconomic')}</option>
+            <option value="€€">{t('costMedium')}</option>
+            <option value="€€€">{t('premiumCost')}</option>
+          </select>
+        </PageFilterBar>
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20">

@@ -44,8 +44,8 @@ export function PageHeader({ icon, title, subtitle, backTo, onBack, right, class
         </div>
         {right}
       </div>
-      {!showOnMobile && right && (
-        <div className="md:hidden mb-8">
+      {!showOnMobile && (
+        <div className={cn('md:hidden pt-4', right && 'mb-8')} aria-hidden={!right || undefined}>
           {right}
         </div>
       )}

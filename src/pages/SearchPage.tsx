@@ -9,6 +9,7 @@ import { Avatar } from '../components/Avatar';
 import { useBooking } from '../lib/BookingContext';
 import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 interface SearchResult {
   id: string;
@@ -484,36 +485,30 @@ export function SearchPage() {
       {/* Search Header */}
       <div className="bg-background border-b border-border z-40">
         <div className="max-w-5xl mx-auto px-4 py-8">
-          <div className="flex items-center gap-4 mb-6">
-            <div className="relative flex-1 group">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors">
-                <SearchIcon size={20} />
-              </div>
-              <input 
-                type="text" 
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
-                placeholder={t('searchPlaceholder')} 
-                className="w-full bg-surface border border-border focus:ring-1 focus:ring-accent/50 focus:border-accent rounded-sm py-4 pl-12 pr-12 text-sm font-semibold text-foreground placeholder-muted-foreground outline-none transition-all"
-              />
-              {query && (
-                <button 
-                  onClick={() => setQuery('')} 
-                  className="absolute right-4 top-1/2 -translate-y-1/2 p-1 hover:bg-foreground/10 rounded-sm text-muted-foreground"
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <button 
-              onClick={() => handleSearch(query)}
-              className="bg-accent border border-accent/20 text-accent-foreground px-8 py-4 rounded-sm font-semibold text-sm hover:opacity-90 transition-all active:scale-95"
-            >
-              {t('search')}
-            </button>
-          </div>
+          <PageFilterBar
+            label={t('filters') || 'Filtrar por:'}
+            searchValue={query}
+            onSearchChange={setQuery}
+            searchPlaceholder={t('searchPlaceholder')}
+            onSearchKeyDown={(event) => event.key === 'Enter' && handleSearch(query)}
+            searchAutoFocus
+            onSearchSubmit={() => handleSearch(query)}
+            searchActionLabel={t('search')}
+            className="mb-6"
+          >
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={filterSelectClassName} aria-label={t('sortBy') || 'Ordenar'}>
+              {SORT_OPTIONS.map(opt => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+            {activeCategory === 'posts' && (
+              <select value={timeFilter} onChange={(e) => setTimeFilter(e.target.value)} className={filterSelectClassName} aria-label={t('time') || 'Tempo'}>
+                {TIME_OPTIONS.map(opt => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </select>
+            )}
+          </PageFilterBar>
 
           {/* Categories Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2 mb-2">
@@ -533,45 +528,6 @@ export function SearchPage() {
             ))}
           </div>
 
-          {/* Sort & Time Filters */}
-          <div className="bg-surface border border-border rounded-sm p-4 flex flex-col sm:flex-row gap-4 items-center justify-between mt-4">
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-                <Filter size={13} className="text-accent" />
-                {t('filters') || 'Filtrar por:'}
-              </span>
-
-              {/* Sort By Filter */}
-              <div className="flex items-center gap-2 bg-surface border border-border hover:border-gray-500 rounded-sm px-3 py-1.5">
-                <span className="text-gray-400 text-xs">{t('sortBy') || 'Ordenar:'}</span>
-                <select 
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
-                >
-                  {SORT_OPTIONS.map(opt => (
-                    <option key={opt.id} value={opt.id} className="bg-surface">{opt.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Time Filter */}
-              {activeCategory === 'posts' && (
-                <div className="flex items-center gap-2 bg-surface border border-border hover:border-gray-500 rounded-sm px-3 py-1.5">
-                  <span className="text-gray-400 text-xs">{t('time') || 'Tempo:'}</span>
-                  <select 
-                    value={timeFilter}
-                    onChange={(e) => setTimeFilter(e.target.value)}
-                    className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
-                  >
-                    {TIME_OPTIONS.map(opt => (
-                      <option key={opt.id} value={opt.id} className="bg-surface">{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </div>
 

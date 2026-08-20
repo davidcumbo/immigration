@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 interface Accommodation {
   id: string;
@@ -205,45 +206,20 @@ export function AccommodationsPage() {
           )}
         />
 
-        {/* Search and Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-              <Filter size={13} className="text-accent" />
-              {t('filters') || 'Filtrar por:'}
-            </span>
-            
-            {/* Property Type Filter */}
-            <select 
-              value={selectedType} 
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-            >
-              <option value="all">{t('all') || 'Todos'}</option>
-              <option value="apartment">{t('apartment') || 'Apartamento'}</option>
-              <option value="house">{t('house') || 'Casa'}</option>
-              <option value="studio">{t('studio') || 'Estúdio'}</option>
-              <option value="shared_room">{t('sharedRoom') || 'Quarto Partilhado'}</option>
-            </select>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative w-full md:w-72">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input 
-              type="text" 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('searchAccommodations') || 'Pesquisar alojamentos...'}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
+        <PageFilterBar
+          label={t('filters') || 'Filtrar por:'}
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t('searchAccommodations') || 'Pesquisar alojamentos...'}
+        >
+          <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{t('all') || 'Todos'}</option>
+            <option value="apartment">{t('apartment') || 'Apartamento'}</option>
+            <option value="house">{t('house') || 'Casa'}</option>
+            <option value="studio">{t('studio') || 'Estúdio'}</option>
+            <option value="shared_room">{t('sharedRoom') || 'Quarto Partilhado'}</option>
+          </select>
+        </PageFilterBar>
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20">

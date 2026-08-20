@@ -6,6 +6,7 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, SearchField } from '../components/ui/PageFilters';
 
 interface Job {
   id: string;
@@ -234,49 +235,20 @@ export function JobsPage() {
           }
         />
 
-        {/* Search */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-              <Filter size={13} className="text-accent" />
-              {t('filters') || 'Filtrar por:'}
-            </span>
-            
-            {/* Location Filter Input */}
-            <div className="relative">
-              <MapPin size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-              <input 
-                type="text" 
-                value={locationTerm}
-                onChange={(e) => setLocationTerm(e.target.value)}
-                placeholder={t('location') || 'Localização'}
-                className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs pl-8 pr-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent transition-all placeholder:text-gray-500 w-44"
-              />
-              {locationTerm && (
-                <button onClick={() => setLocationTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                  <X size={10} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative w-full md:w-72">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input 
-              type="text" 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={t('searchJobs') || 'Pesquisar empregos...'}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
+        <PageFilterBar
+          label={t('filters') || 'Filtrar por:'}
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t('searchJobs') || 'Pesquisar empregos...'}
+        >
+          <SearchField
+            value={locationTerm}
+            onValueChange={setLocationTerm}
+            placeholder={t('location') || 'Localização'}
+            icon={MapPin}
+            wrapperClassName="w-full sm:w-48 md:w-48"
+          />
+        </PageFilterBar>
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">

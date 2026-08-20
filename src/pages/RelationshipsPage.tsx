@@ -31,6 +31,7 @@ import { supabase } from '../lib/supabase';
 import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 // Pre-populated high-quality profiles to make the network feel alive instantly
 const DEFAULT_CANDIDATES = [
@@ -432,6 +433,32 @@ export function RelationshipsPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4">
+        {activeTab === 'discover' && (
+          <PageFilterBar
+            label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder={language === 'pt' ? 'Pesquisar interesses ou cidades...' : 'Search interests or cities...'}
+            className="mb-6"
+          >
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} className={filterSelectClassName}>
+              <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
+              <option value="dating">{language === 'pt' ? t('romanceOnly') : 'Romance / Dating Only'}</option>
+              <option value="friendship">{language === 'pt' ? t('friendshipsOnly') : 'Friendship Only'}</option>
+            </select>
+            <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className={filterSelectClassName}>
+              <option value="all">{language === 'pt' ? t('anyOriginCountry') : 'Any Origin Country'}</option>
+              {originCountries.map(country => (
+                <option key={country} value={country}>{country}</option>
+              ))}
+            </select>
+            <select value={filterGender} onChange={(e) => setFilterGender(e.target.value)} className={filterSelectClassName}>
+              <option value="all">{language === 'pt' ? t('anyGender') : 'Any Gender'}</option>
+              <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
+              <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
+            </select>
+          </PageFilterBar>
+        )}
         {/* Horizontal tab bar — same underline style used across the platform. */}
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-6">
           {([
@@ -474,68 +501,6 @@ export function RelationshipsPage() {
             transition={{ duration: 0.25 }}
             className="space-y-6"
           >
-            {/* Filter Dashboard */}
-            {/* Filter Dashboard */}
-            <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
-              <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-                <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-                  <Filter size={13} className="text-accent" />
-                  {language === 'pt' ? 'Filtrar por:' : 'Filters:'}
-                </span>
-                
-                {/* Type filter */}
-                <select 
-                  value={filterType} 
-                  onChange={(e) => setFilterType(e.target.value as any)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-                >
-                  <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
-                  <option value="dating">{language === 'pt' ? t('romanceOnly') : 'Romance / Dating Only'}</option>
-                  <option value="friendship">{language === 'pt' ? t('friendshipsOnly') : 'Friendship Only'}</option>
-                </select>
-
-                {/* Country of Origin filter */}
-                <select 
-                  value={filterOrigin} 
-                  onChange={(e) => setFilterOrigin(e.target.value)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-                >
-                  <option value="all">{language === 'pt' ? t('anyOriginCountry') : 'Any Origin Country'}</option>
-                  {originCountries.map(country => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </select>
-
-                {/* Gender filter */}
-                <select 
-                  value={filterGender} 
-                  onChange={(e) => setFilterGender(e.target.value)}
-                  className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-                >
-                  <option value="all">{language === 'pt' ? t('anyGender') : 'Any Gender'}</option>
-                  <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
-                  <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
-                </select>
-              </div>
-
-              {/* Search Bar */}
-              <div className="relative w-full md:w-72">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-                <input 
-                  type="text" 
-                  placeholder={language === 'pt' ? 'Pesquisar interesses ou cidades...' : 'Search interests or cities...'}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
-                />
-                {searchTerm && (
-                  <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            </div>
-
             {/* Profile Feed Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1">
               {filteredCandidates.length > 0 ? (

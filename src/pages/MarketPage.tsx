@@ -783,6 +783,23 @@ export function MarketPage() {
         </div>
       </div>
 
+      {activeTab === 'browse' && (
+        <PageFilterBar
+          label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={language === 'pt' ? 'Pesquisar itens, guias...' : 'Search items, guides...'}
+          className="mb-6"
+        >
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{language === 'pt' ? t('allProducts') : 'All Products'}</option>
+            {ECOMMERCE_CATEGORIES.map(cat => (
+              <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
+            ))}
+          </select>
+        </PageFilterBar>
+      )}
+
       {/* Tabs Controller Block */}
       <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-6">
         {[
@@ -827,26 +844,6 @@ export function MarketPage() {
           {/* TAB 1: BROWSE PRODUCTS */}
           {activeTab === 'browse' && (
             <div className="space-y-6">
-              
-              <PageFilterBar
-                label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
-                searchValue={searchQuery}
-                onSearchChange={setSearchQuery}
-                searchPlaceholder={language === 'pt' ? 'Pesquisar itens, guias...' : 'Search items, guides...'}
-                className="mb-0"
-              >
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className={filterSelectClassName}
-                >
-                  <option value="all">{language === 'pt' ? t('allProducts') : 'All Products'}</option>
-                  {ECOMMERCE_CATEGORIES.map(cat => (
-                    <option key={cat.id} value={cat.id}>{t(cat.labelKey)}</option>
-                  ))}
-                </select>
-              </PageFilterBar>
-
               {/* Products list grid */}
               {isLoadingItems ? (
                 <div className="text-center py-24 bg-surface border border-border rounded-sm flex flex-col items-center justify-center">

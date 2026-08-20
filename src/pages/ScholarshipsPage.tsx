@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { ScholarshipCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 interface Scholarship {
   id: string;
@@ -25,6 +26,7 @@ export function ScholarshipsPage() {
   const { id: scholarshipId } = useParams();
   const { t } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
   const [scholarships, setScholarships] = useState<Scholarship[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedScholarship, setSelectedScholarship] = useState<Scholarship | null>(null);
@@ -67,7 +69,12 @@ export function ScholarshipsPage() {
 
   const filteredScholarships = scholarships.filter(s => {
     const levelMatch = selectedLevel === 'all' || s.education_level.toLowerCase().includes(selectedLevel.toLowerCase());
-    return levelMatch;
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    const searchMatch = !normalizedSearch
+      || s.title.toLowerCase().includes(normalizedSearch)
+      || s.provider.toLowerCase().includes(normalizedSearch)
+      || s.country.toLowerCase().includes(normalizedSearch);
+    return levelMatch && searchMatch;
   });
 
   return (
@@ -81,26 +88,18 @@ export function ScholarshipsPage() {
           subtitle={t('fundingEducationDesc')}
         />
 
-        {/* Filter */}
-        <div className="bg-surface-2 p-4 rounded-sm border border-border mb-12">
-          <h3 className="text-xs font-semibold text-muted-foreground tracking-[0.2em] mb-4 ml-4">{t('studyLevel')}</h3>
-          <div className="flex flex-wrap gap-2">
+        <PageFilterBar
+          label={t('filters') || 'Filtrar por:'}
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchPlaceholder={t('searchScholarships') || 'Pesquisar bolsas, instituições ou países...'}
+        >
+          <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)} className={filterSelectClassName} aria-label={t('studyLevel')}>
             {LEVELS.map(level => (
-              <button
-                key={level.id}
-                onClick={() => setSelectedLevel(level.id)}
-                className={cn(
-                  "px-6 py-3 rounded-sm text-sm font-semibold transition-all border",
-                  selectedLevel === level.id 
-                    ? "bg-accent border-accent text-accent-foreground scale-105" 
-                    : "bg-surface border-border text-muted-foreground hover:bg-foreground/5 hover:border-muted-foreground/30"
-                )}
-              >
-                {level.label}
-              </button>
+              <option key={level.id} value={level.id}>{level.label}</option>
             ))}
-          </div>
-        </div>
+          </select>
+        </PageFilterBar>
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">

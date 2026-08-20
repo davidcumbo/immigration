@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar } from '../components/ui/PageFilters';
 
 interface CommunityGroup {
   id: string;
@@ -184,17 +185,12 @@ export default function MyGroups() {
           )}
         </AnimatePresence>
 
-        {/* Search Bar */}
-        <div className="relative mb-8 max-w-md">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
-          <input 
-            type="text"
-            placeholder={t('searchGroups') || "Search your groups..."}
-            className="w-full bg-surface-2 border border-border rounded-sm py-4 pl-12 pr-4 text-foreground text-sm font-semibold outline-none focus:border-accent/50 transition-all placeholder-gray-500"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+        <PageFilterBar
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={t('searchGroups') || 'Search your groups...'}
+          className="mb-8"
+        />
 
         {/* Groups Grid */}
         {isLoading ? (

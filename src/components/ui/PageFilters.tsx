@@ -22,9 +22,9 @@ export function SearchField({
   return (
     <div className={cn('relative w-full md:w-72 shrink-0', wrapperClassName)}>
       <Icon
-        size={16}
+        size={14}
         aria-hidden="true"
-        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
       />
       <input
         {...inputProps}
@@ -32,7 +32,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'h-10 w-full rounded-sm border border-border bg-background pl-10 pr-10 text-sm font-semibold text-foreground outline-none transition-colors',
+          'h-8 w-full rounded-sm border border-border bg-background pl-9 pr-8 text-xs font-semibold text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           className,
@@ -43,9 +43,9 @@ export function SearchField({
           type="button"
           onClick={onClear || (() => onValueChange(''))}
           aria-label="Clear search"
-          className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+          className="absolute right-0.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
         >
-          <X size={14} />
+          <X size={12} />
         </button>
       )}
     </div>
@@ -87,16 +87,16 @@ export function PageFilterBar({
     <section
       aria-label={typeof label === 'string' ? label : 'Search and filters'}
       className={cn(
-        'mb-12 flex flex-col gap-4 rounded-sm border border-border bg-surface p-4',
+        'mb-12 flex flex-col gap-3 rounded-sm border border-border bg-surface p-3',
         'md:flex-row md:items-center md:justify-between',
         className,
       )}
     >
       {hasFilters && (
-        <div className="flex w-full flex-wrap items-center gap-2.5 md:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           {label && (
-            <span className="flex h-10 shrink-0 items-center gap-2 rounded-sm border border-border bg-surface-2 px-4 text-sm font-bold text-muted-foreground">
-              <Filter size={15} className="text-accent" aria-hidden="true" />
+            <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-muted-foreground">
+              <Filter size={13} className="text-accent" aria-hidden="true" />
               {label}
             </span>
           )}
@@ -125,17 +125,17 @@ export function PageFilterBar({
 }
 
 export const filterSelectClassName = cn(
-  'h-10 min-w-0 rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors',
+  'h-8 min-w-0 max-w-full rounded-sm border border-border bg-background px-2.5 text-xs font-semibold text-foreground outline-none transition-colors',
   'hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40 cursor-pointer',
 );
 
 export const filterInputClassName = cn(
-  'h-10 min-w-0 rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors',
+  'h-8 min-w-0 max-w-full rounded-sm border border-border bg-background px-2.5 text-xs font-semibold text-foreground outline-none transition-colors',
   'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
 );
 
 export const filterToggleClassName = (active: boolean) => cn(
-  'flex h-10 items-center justify-center rounded-sm border px-4 text-sm font-semibold transition-colors',
+  'flex h-8 items-center justify-center rounded-sm border px-3 text-xs font-semibold transition-colors',
   active
     ? 'border-accent bg-accent text-black font-bold'
     : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground',
@@ -149,7 +149,7 @@ export function SearchButton({ className, children, ...props }: SearchButtonProp
       type="button"
       {...props}
       className={cn(
-        'h-10 shrink-0 rounded-sm border border-accent bg-accent px-6 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
+        'h-8 shrink-0 rounded-sm border border-accent bg-accent px-4 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >

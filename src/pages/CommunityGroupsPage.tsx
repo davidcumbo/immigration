@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar } from '../components/ui/PageFilters';
 
 interface Group {
   id: string;
@@ -25,6 +26,7 @@ export function CommunityGroupsPage() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     checkAuth();
@@ -73,6 +75,13 @@ export function CommunityGroupsPage() {
     }
   };
 
+  const filteredGroups = groups.filter((group) => {
+    const normalizedSearch = searchQuery.trim().toLowerCase();
+    return !normalizedSearch
+      || group.name.toLowerCase().includes(normalizedSearch)
+      || group.description.toLowerCase().includes(normalizedSearch);
+  });
+
   return (
     <div className="px-1 sm:px-6 md:px-12 pb-20 bg-background min-h-screen text-foreground">
       <div className="max-w-7xl mx-auto">
@@ -88,6 +97,12 @@ export function CommunityGroupsPage() {
           ) : undefined}
         />
 
+        <PageFilterBar
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={t('searchGroups') || 'Pesquisar grupos...'}
+        />
+
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -96,7 +111,7 @@ export function CommunityGroupsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
-            {groups.map((group, index) => (
+            {filteredGroups.map((group, index) => (
               <motion.div
                 key={group.id}
                 initial={{ opacity: 0, y: 20 }}

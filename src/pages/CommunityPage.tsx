@@ -9,6 +9,7 @@ import { useCommunityData } from '../hooks/queries/useCommunity';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
 import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from '../lib/communityGeo';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar } from '../components/ui/PageFilters';
 import { Avatar } from '../components/Avatar';
 
 export function CommunityPage() {
@@ -114,19 +115,11 @@ export function CommunityPage() {
         )}
       </div>
 
-      {/* Search Bar */}
-      <div className="max-w-xl mb-12">
-        <div className="relative group">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
-          <input 
-            type="text" 
-            placeholder={t('searchGroups')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-2 border border-border rounded-sm py-5 pl-14 pr-6 text-foreground text-sm font-semibold outline-none focus:border-accent/50 transition-all"
-          />
-        </div>
-      </div>
+      <PageFilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t('searchGroups')}
+      />
 
       <div className="space-y-4">
         {isLoading ? (

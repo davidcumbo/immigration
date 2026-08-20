@@ -93,27 +93,12 @@ export function EventsPage() {
         )}
       />
 
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8">
-        {([
-          { id: 'upcoming', label: t('upcomingEvents'), icon: Calendar },
-          { id: 'completed', label: t('completedEvents'), icon: Clock },
-        ] as { id: typeof timeframe; label: string; icon: typeof Calendar }[]).map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setTimeframe(tab.id)}
-            className={`shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${timeframe === tab.id ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-          >
-            <tab.icon size={14} />
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
       <PageFilterBar
         label={t('filters') || 'Filtrar por:'}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('search') || 'Pesquisar'}
+        className="mb-6"
       >
         {canCreate && (
           <button onClick={() => setOnlyMine(!onlyMine)} className={filterToggleClassName(onlyMine)}>
@@ -140,6 +125,22 @@ export function EventsPage() {
           wrapperClassName="w-full sm:w-36 md:w-36"
         />
       </PageFilterBar>
+
+      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8">
+        {([
+          { id: 'upcoming', label: t('upcomingEvents'), icon: Calendar },
+          { id: 'completed', label: t('completedEvents'), icon: Clock },
+        ] as { id: typeof timeframe; label: string; icon: typeof Calendar }[]).map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setTimeframe(tab.id)}
+            className={`shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${timeframe === tab.id ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            <tab.icon size={14} />
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
         {isLoading ? (

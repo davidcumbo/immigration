@@ -10,6 +10,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 export interface CountryDetails {
   costOfLiving: {
@@ -301,52 +302,21 @@ export function CountriesPage() {
           }
         />
 
-        {/* Filters */}
-        <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            <span className="text-gray-400 text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-              <Filter size={13} className="text-accent" />
-              {t('filters') || 'Filtrar por:'}
-            </span>
-            
-            {/* Continent Filter */}
-            <select 
-              value={selectedContinent} 
-              onChange={(e) => setSelectedContinent(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-            >
-              <option value="all">{t('allContinents') || 'Todos os Continentes'}</option>
-              {continents.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
-            </select>
-
-            {/* Cost Filter */}
-            <select 
-              value={selectedCost} 
-              onChange={(e) => setSelectedCost(e.target.value)}
-              className="bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-            >
-              <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
-              {costs.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
-            </select>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative w-full md:w-72">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
-            <input 
-              type="text" 
-              placeholder={t('searchCountries') || 'Procurar país...'}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface border border-border hover:border-gray-500 focus:border-accent focus:outline-none rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all placeholder:text-gray-500"
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-foreground">
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
+        <PageFilterBar
+          label={t('filters') || 'Filtrar por:'}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={t('searchCountries') || 'Procurar país...'}
+        >
+          <select value={selectedContinent} onChange={(e) => setSelectedContinent(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{t('allContinents') || 'Todos os Continentes'}</option>
+            {continents.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
+          </select>
+          <select value={selectedCost} onChange={(e) => setSelectedCost(e.target.value)} className={filterSelectClassName}>
+            <option value="all">{t('anyCost') || 'Qualquer Custo'}</option>
+            {costs.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
+          </select>
+        </PageFilterBar>
       </div>
 
       {/* Stats Grid */}

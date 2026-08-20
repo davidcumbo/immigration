@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
 import { BookingCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar } from '../components/ui/PageFilters';
 
 export function MyReservationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -138,16 +139,12 @@ export function MyReservationsPage() {
             subtitle={t('manageYourBookings')}
           />
 
-          <div className="relative mb-4">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
-            <input 
-              type="text"
-              placeholder={t('search')?.toUpperCase()}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-surface border border-border rounded-sm py-3 pl-10 pr-4 text-xs font-semibold placeholder-muted-foreground text-foreground focus:outline-none focus:border-accent/50 transition-all"
-            />
-          </div>
+          <PageFilterBar
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder={t('search')?.toUpperCase() || 'PESQUISAR'}
+            className="mb-4"
+          />
 
           {businessProfile && (
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">

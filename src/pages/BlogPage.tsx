@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 // Shape shared by the hardcoded defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -604,20 +605,25 @@ export function BlogPage() {
         subtitle={t('emigrationBlogDesc')}
       />
 
-      {/* Search Bar */}
-      <div className="bg-surface-2 p-3 rounded-sm border border-border max-w-2xl mb-12">
-        <div className="relative group">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-accent transition-colors" size={20} />
-          <input 
-            id="blog-search-input"
-            type="text"
-            placeholder={t('searchGuidesVisasCountries')}
-            className="w-full pl-14 pr-6 py-5 bg-surface border border-border rounded-sm text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent/50 transition-all placeholder:text-muted-foreground font-medium text-sm font-semibold"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-      </div>
+      <PageFilterBar
+        label={t('filters') || 'Filtrar por:'}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t('searchGuidesVisasCountries')}
+        className="mb-6"
+      >
+        <select
+          value={activeSection === 'artigos' ? selectedCategory : newsCategory}
+          onChange={(event) => activeSection === 'artigos'
+            ? setSelectedCategory(event.target.value)
+            : setNewsCategory(event.target.value)}
+          className={filterSelectClassName}
+        >
+          {(activeSection === 'artigos' ? categories : newsCategories).map((category) => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
+      </PageFilterBar>
 
       {/* Navigation Tabs for Articles vs News */}
       <div id="blog-section-tabs" className="flex border-b border-border mb-8 overflow-x-auto scrollbar-hide">
@@ -655,24 +661,6 @@ export function BlogPage() {
 
       {activeSection === 'artigos' ? (
         <>
-          {/* Categories Bar */}
-          <div id="blog-categories" className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={cn(
-                  "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
-                  selectedCategory === cat 
-                    ? "bg-accent text-accent-foreground border-accent" 
-                    : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
-                )}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
           {/* Featured / Empty Banner */}
           {filteredPosts.length === 0 ? (
             <div id="blog-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
@@ -780,24 +768,6 @@ export function BlogPage() {
         </>
       ) : (
         <>
-          {/* News Categories Bar */}
-          <div id="news-categories" className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
-            {newsCategories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setNewsCategory(cat)}
-                className={cn(
-                  "px-4 py-2 text-sm font-semibold rounded-sm transition-all border whitespace-nowrap",
-                  newsCategory === cat 
-                    ? "bg-accent text-accent-foreground border-red-600" 
-                    : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
-                )}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
           {/* Curated 24h Headline Ticker */}
           <NewsTicker />
 
