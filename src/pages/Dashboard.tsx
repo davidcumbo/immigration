@@ -442,25 +442,25 @@ export function Dashboard() {
     <div className="px-1 py-4 sm:px-4 md:p-6 pb-20 bg-background min-h-screen text-foreground overflow-x-hidden">
       {/* Tab Switcher if has Business Profile */}
       {businessProfile && (
-        <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 mb-12 bg-surface p-1.5 rounded-sm border border-border w-fit">
-          <button 
-            onClick={() => setActiveTab('user')}
-            className={cn(
-              "px-6 py-3 rounded-sm font-semibold text-sm transition-all border",
-              activeTab === 'user' ? "bg-accent border-accent text-accent-foreground" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t('clientDashboard')}
-          </button>
-          <button 
-            onClick={() => setActiveTab('professional')}
-            className={cn(
-              "px-6 py-3 rounded-sm font-semibold text-sm transition-all border",
-              activeTab === 'professional' ? "bg-accent border-accent text-accent-foreground" : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t('professionalPanel')}
-          </button>
+        <div className="max-w-6xl mx-auto flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-12">
+          {([
+            { id: 'user', label: t('clientDashboard'), icon: User },
+            { id: 'professional', label: t('professionalPanel'), icon: Briefcase },
+          ] as { id: typeof activeTab; label: string; icon: typeof User }[]).map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                activeTab === tab.id
+                  ? "border-accent text-accent"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <tab.icon size={14} />
+              {tab.label}
+            </button>
+          ))}
         </div>
       )}
 

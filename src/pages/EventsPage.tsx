@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageFilterBar, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 
 interface EventRow {
   id: string;
@@ -92,78 +93,53 @@ export function EventsPage() {
         )}
       />
 
-      <div className="flex items-center gap-2 mb-8 bg-surface-2 border border-border rounded-sm p-1 w-fit">
-        <button
-          onClick={() => setTimeframe('upcoming')}
-          className={`px-4 py-2 rounded-sm text-xs font-semibold transition-all ${timeframe === 'upcoming' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'}`}
-        >
-          {t('upcomingEvents')}
-        </button>
-        <button
-          onClick={() => setTimeframe('completed')}
-          className={`px-4 py-2 rounded-sm text-xs font-semibold transition-all ${timeframe === 'completed' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'}`}
-        >
-          {t('completedEvents')}
-        </button>
-        {canCreate && (
+      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8">
+        {([
+          { id: 'upcoming', label: t('upcomingEvents'), icon: Calendar },
+          { id: 'completed', label: t('completedEvents'), icon: Clock },
+        ] as { id: typeof timeframe; label: string; icon: typeof Calendar }[]).map((tab) => (
           <button
-            onClick={() => setOnlyMine(!onlyMine)}
-            className={`px-4 py-2 rounded-sm text-xs font-semibold transition-all ${onlyMine ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'}`}
+            key={tab.id}
+            onClick={() => setTimeframe(tab.id)}
+            className={`shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${timeframe === tab.id ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
           >
+            <tab.icon size={14} />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <PageFilterBar
+        label={t('filters') || 'Filtrar por:'}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t('search') || 'Pesquisar'}
+      >
+        {canCreate && (
+          <button onClick={() => setOnlyMine(!onlyMine)} className={filterToggleClassName(onlyMine)}>
             {t('myCreatedEvents')}
           </button>
         )}
-      </div>
-
-      <div className="bg-surface border border-border rounded-sm p-4 flex flex-col md:flex-row gap-4 items-center justify-between mb-12">
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-          <span className="text-muted-foreground text-xs font-bold flex items-center gap-1.5 bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-            <Filter size={13} className="text-accent" /> {t('filters') || 'Filtrar por:'}
-          </span>
-          <select
-            value={selectedCountry}
-            onChange={(e) => setSelectedCountry(e.target.value)}
-            className="bg-surface border border-border rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-          >
-            <option value="all">{t('all') || 'Todos'}</option>
-            {countryOptions.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="bg-surface border border-border rounded-sm text-xs px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-          >
-            <option value="all">{t('category')}</option>
-            {EVENT_CATEGORIES.map((key) => (
-              <option key={key} value={key}>{t(`eventCategory_${key}`)}</option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={cityFilter}
-            onChange={(e) => setCityFilter(e.target.value)}
-            placeholder={t('city') || 'Cidade'}
-            className="bg-surface border border-border rounded-sm text-xs px-3 py-1.5 text-foreground w-28 focus:outline-none focus:ring-1 focus:ring-accent"
-          />
-        </div>
-        <div className="relative w-full md:w-72">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('search') || 'Pesquisar'}
-            className="w-full bg-surface border border-border rounded-sm text-xs pl-9 pr-3 py-1.5 text-foreground transition-all"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-              <X size={12} />
-            </button>
-          )}
-        </div>
-      </div>
+        <select value={selectedCountry} onChange={(e) => setSelectedCountry(e.target.value)} className={filterSelectClassName}>
+          <option value="all">{t('all') || 'Todos'}</option>
+          {countryOptions.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <select value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)} className={filterSelectClassName}>
+          <option value="all">{t('category')}</option>
+          {EVENT_CATEGORIES.map((key) => (
+            <option key={key} value={key}>{t(`eventCategory_${key}`)}</option>
+          ))}
+        </select>
+        <SearchField
+          value={cityFilter}
+          onValueChange={setCityFilter}
+          placeholder={t('city') || 'Cidade'}
+          icon={MapPin}
+          wrapperClassName="w-full sm:w-36 md:w-36"
+        />
+      </PageFilterBar>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
         {isLoading ? (

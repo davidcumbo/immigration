@@ -428,55 +428,41 @@ export function RelationshipsPage() {
           subtitle={language === 'pt'
             ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!'
             : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
-          right={
-          <div className="flex flex-wrap gap-2 w-full md:w-auto">
-            <button 
-              onClick={() => { setActiveTab('discover'); setActiveChatCandidate(null); }}
-              className={cn(
-                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border flex items-center gap-1.5",
-                activeTab === 'discover' 
-                  ? "bg-accent text-accent-foreground border-accent/20"
-                  : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
-              )}
-            >
-              <Compass size={13} />
-              {language === 'pt' ? 'Descobrir' : 'Discover'}
-            </button>
-            <button 
-              onClick={() => { setActiveTab('messages'); }}
-              className={cn(
-                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border relative flex items-center gap-1.5",
-                activeTab === 'messages' 
-                  ? "bg-accent text-accent-foreground border-accent/20"
-                  : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
-              )}
-            >
-              <MessageSquare size={13} />
-              {language === 'pt' ? 'Minhas Conexões' : 'My Connections'}
-              {matches.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-accent text-accent-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold border-2 border-surface animate-bounce">
-                  {matches.length}
-                </span>
-              )}
-            </button>
-            <button 
-              onClick={() => { setActiveTab('my-profile'); setActiveChatCandidate(null); }}
-              className={cn(
-                "px-5 py-3 font-semibold text-sm rounded-sm transition-all border flex items-center gap-1.5",
-                activeTab === 'my-profile' 
-                  ? "bg-accent text-accent-foreground border-accent/20"
-                  : "bg-surface text-gray-300 border-border hover:bg-surface-2 hover:text-foreground"
-              )}
-            >
-              <User size={13} />
-              {language === 'pt' ? 'Meu Perfil' : 'My Profile'}
-            </button>
-          </div>
-          }
         />
       </div>
 
       <div className="max-w-7xl mx-auto px-1 sm:px-4">
+        {/* Horizontal tab bar — same underline style used across the platform. */}
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-6">
+          {([
+            { id: 'discover', label: language === 'pt' ? 'Descobrir' : 'Discover', icon: Compass },
+            { id: 'messages', label: language === 'pt' ? 'Minhas Conexões' : 'My Connections', icon: MessageSquare, count: matches.length },
+            { id: 'my-profile', label: language === 'pt' ? 'Meu Perfil' : 'My Profile', icon: User },
+          ] as { id: typeof activeTab; label: string; icon: typeof Compass; count?: number }[]).map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => { setActiveTab(tab.id); setActiveChatCandidate(null); }}
+              className={cn(
+                "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                activeTab === tab.id
+                  ? "border-accent text-accent"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <tab.icon size={14} />
+              {tab.label}
+              {!!tab.count && (
+                <span className={cn(
+                  "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
+                  activeTab === tab.id ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
+                )}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
         {/* Main Tab Rendering */}
         <AnimatePresence mode="wait">
           {activeTab === 'discover' && (

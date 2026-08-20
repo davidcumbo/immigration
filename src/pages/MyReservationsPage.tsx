@@ -150,31 +150,28 @@ export function MyReservationsPage() {
           </div>
 
           {businessProfile && (
-            <div className="flex items-center gap-2 p-1 bg-surface border border-border rounded-sm">
-              <button 
-                onClick={() => {
-                  setActiveTab('approved');
-                  setSearchParams({ tab: 'approved' });
-                }}
-                className={cn(
-                  "flex-1 py-3 text-sm font-semibold rounded-sm transition-all",
-                  activeTab === 'approved' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t('confirmedBookings')}
-              </button>
-              <button 
-                onClick={() => {
-                  setActiveTab('pending');
-                  setSearchParams({ tab: 'pending' });
-                }}
-                className={cn(
-                  "flex-1 py-3 text-sm font-semibold rounded-sm transition-all",
-                  activeTab === 'pending' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t('bookingRequests')}
-              </button>
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
+              {([
+                { id: 'approved', label: t('confirmedBookings'), icon: CheckCircle },
+                { id: 'pending', label: t('bookingRequests'), icon: Clock },
+              ] as { id: typeof activeTab; label: string; icon: typeof CheckCircle }[]).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setSearchParams({ tab: tab.id });
+                  }}
+                  className={cn(
+                    "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
+                    activeTab === tab.id
+                      ? "border-accent text-accent"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <tab.icon size={14} />
+                  {tab.label}
+                </button>
+              ))}
             </div>
           )}
         </div>
