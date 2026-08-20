@@ -28,10 +28,25 @@
 
 /* Frosted panel used for the camera HUD chrome. */
 .himmih-glass {
-  background: rgba(10, 12, 16, 0.55);
-  backdrop-filter: blur(14px) saturate(140%);
+  background: rgba(26, 26, 27, 0.88);
+  backdrop-filter: blur(16px) saturate(120%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.himmih-search { width: min(28rem, calc(100vw - 5.25rem)); box-shadow: 0 8px 26px rgba(0,0,0,.38); }
+.himmih-search-results { max-height: min(21rem, 48vh); overflow-y: auto; }
+.himmih-map-action { min-width: 4.75rem; height: 2.75rem; padding: 0 .75rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .72rem; font-weight: 800; }
+.himmih-map-badge { min-width: 4.75rem; padding: .55rem .65rem; border-radius: .875rem; display: flex; align-items: center; justify-content: center; gap: .35rem; color: rgba(255,255,255,.72); font-size: .65rem; font-weight: 800; }
+
+@media (min-width: 768px) {
+  .himmih-topbar { padding-right: 7rem; }
+}
+
+@media (max-width: 767px) {
+  .himmih-map-action span, .himmih-map-badge span { display: none; }
+  .himmih-map-action, .himmih-map-badge { min-width: 2.75rem; width: 2.75rem; padding: 0; }
+  .himmih-map-badge { height: 2.5rem; }
 }
 
 /* Floating map controls. They sit on satellite imagery, which is busy and

@@ -13,10 +13,9 @@ import { pinMarkerTone, PIN_MARKER_COLORS, type NearbyGeoPin } from '../../types
 // per-frame JS. (icon-size is a layout property with no such transition,
 // which is why the "pop" lives in the halo rather than the icon itself.)
 //
-// Source is `cluster: true`, so pins that overlap at the current zoom collapse
-// into a count bubble automatically — the "cluster when zoomed out" and
-// "hardware-accelerated, lightweight" requirements come from MapLibre's own
-// GPU-side clustering, not custom code.
+// Pins remain individual at globe zooms, matching physical map pins pushed
+// into a model Earth. MapLibre's symbol collision still keeps labels tidy,
+// while icon overlap is intentional here: each location remains recognisable.
 
 const SOURCE_ID = 'himmih-geo-pins';
 const CLUSTER_LAYER = 'himmih-pin-clusters';
@@ -85,9 +84,7 @@ export function attachPinLayer(
     map.addSource(SOURCE_ID, {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
-      cluster: true,
-      clusterRadius: 50,
-      clusterMaxZoom: 16,
+      cluster: false,
     });
   }
 
@@ -155,7 +152,7 @@ export function attachPinLayer(
       filter: ['!', ['has', 'point_count']],
       layout: {
         'icon-image': PIN_ICON_ID,
-        'icon-size': 0.65,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.42, 3, 0.52, 10, 0.6, 17, 0.72],
         'icon-anchor': 'bottom',
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,

@@ -70,6 +70,33 @@ export async function getNearbyPins(latitude: number, longitude: number, radiusM
   return (data as NearbyGeoPin[]) ?? [];
 }
 
+/**
+ * A bounded world overview for the globe. Unlike the proximity RPC used by
+ * AR, this intentionally spans every longitude so markers are already visible
+ * before location permission resolves. RLS still removes pins the viewer may
+ * not see and the cap prevents an unbounded globe payload.
+ */
+export async function getWorldPins(): Promise<NearbyGeoPin[]> {
+  const { data, error } = await supabase
+    .from('geo_pins')
+    .select('id,user_id,latitude,longitude,altitude,accuracy,heading,pitch,roll,tracking_mode,anchor_id,title,message,category,visibility,created_at,updated_at,expires_at')
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order('created_at', { ascending: false })
+    .limit(1000);
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((pin) => ({
+    ...pin,
+    distance_meters: 0,
+    like_count: 0,
+    dislike_count: 0,
+    user_reaction: null,
+    author_name: null,
+    author_username: null,
+    author_avatar_url: null,
+  })) as NearbyGeoPin[];
+}
+
 export interface UpdatePinInput {
   title: string;
   message: string;

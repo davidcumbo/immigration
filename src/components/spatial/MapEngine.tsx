@@ -121,6 +121,7 @@ export interface MapEngineHandle {
   getMap: () => MapLibreMap | null;
   flyTo: (camera: MapEngineCamera & { durationMs?: number }) => void;
   easeTo: (camera: MapEngineCamera & { durationMs?: number }) => void;
+  setPerspective: (enabled: boolean) => void;
 }
 
 /**
@@ -144,6 +145,12 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
     getMap: () => mapRef.current,
     flyTo: ({ durationMs, ...camera }) => mapRef.current?.flyTo({ ...camera, duration: durationMs ?? 1200, essential: true }),
     easeTo: ({ durationMs, ...camera }) => mapRef.current?.easeTo({ ...camera, duration: durationMs ?? 600, essential: true }),
+    setPerspective: (enabled) => mapRef.current?.easeTo({
+      pitch: enabled ? 58 : 0,
+      bearing: enabled ? -18 : 0,
+      duration: 900,
+      essential: true,
+    }),
   }), []);
 
   // Map is created once. Initial camera changes do not tear it down — callers
@@ -200,14 +207,15 @@ export const MapEngine = forwardRef<MapEngineHandle, MapEngineProps>(function Ma
             type: ['interpolate', ['linear'], ['zoom'], 3, 'vertical-perspective', 6, 'mercator'],
           });
         }
-        if (globe || lightweight) {
+        if (lightweight) {
           // No terrain/building setup at all — either the camera routinely
-          // sits too far out for either to be visible (globe), or the map is
-          // small enough that the plain photo is the whole point
-          // (lightweight). MapLibre still grows the atmospheric edge glow on
-          // its own once the sky is set.
+          // small enough that the plain photo is the whole point. MapLibre
+          // still grows the atmospheric edge glow on its own once sky is set.
           setupSky(map);
         } else {
+          // Terrain and building massing are harmless while the globe is far
+          // away and become visible during the descent, producing the same
+          // continuous Earth-to-street transition users expect from Earth.
           setupTerrainAndBuildings(map);
         }
       } catch (err) { console.error('[MapEngine] terrain/buildings', err); }

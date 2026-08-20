@@ -106,10 +106,10 @@ export type PinMarkerTone = 'blue' | 'green' | 'orange' | 'purple' | 'gold';
 
 export const PIN_MARKER_COLORS: Record<PinMarkerTone, string> = {
   blue: '#1d9bf0',   // Normal note — platform accent
-  green: '#22c55e',  // Community
-  orange: '#f59e0b', // Event
-  purple: '#a855f7', // Story (future)
-  gold: '#eab308',   // Featured
+  green: '#68bdf5',  // Community — light accent variant
+  orange: '#1a8cd8', // Event — hover blue
+  purple: '#8b9baa', // Story — slate
+  gold: '#d7dadc',   // Featured — crisp light slate
 };
 
 const FEATURED_LIKE_THRESHOLD = 10;
