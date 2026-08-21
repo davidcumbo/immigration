@@ -15,7 +15,14 @@ export function CreateEventPage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const canCreate = profile?.role === 'admin' || ['leader', 'coordinator'].includes(profile?.platform_role);
+  // A Country Leader/City Leader may only create events inside their own
+  // assignment — events_insert (20260821200000_events_insert_scope_hardening.sql)
+  // enforces the same containment server-side, so these gates are UX, not the
+  // security boundary: a leader cannot actually widen this by editing the DOM.
+  const isAdmin = profile?.role === 'admin';
+  const isCountryLeader = !isAdmin && profile?.platform_role === 'leader';
+  const isCityLeader = !isAdmin && profile?.platform_role === 'coordinator';
+  const canCreate = isAdmin || isCountryLeader || isCityLeader;
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -25,6 +32,9 @@ export function CreateEventPage() {
   const [collectContributions, setCollectContributions] = useState(false);
   const [contributionCurrency, setContributionCurrency] = useState('EUR');
   const [currencies, setCurrencies] = useState<{ code: string; name: string }[]>([]);
+  // Cities inside the leader's own country that already have an assigned city
+  // leader — a Country Leader picks among these rather than free-typing a city.
+  const [ledCities, setLedCities] = useState<string[]>([]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -53,22 +63,33 @@ export function CreateEventPage() {
         .order('code');
       setCurrencies(currencyData || []);
 
-      if (profile?.leadership_country_id) {
+      // Country/City Leaders never pick a location — it is fixed to their own
+      // assignment (see the RLS policy note above), so only Global Admin gets
+      // the free continent -> country cascade below.
+      if (!isAdmin && profile?.leadership_country_id) {
         const { data: countryRow } = await supabase
           .from('countries')
-          .select('id, continent_id')
+          .select('id, continent_id, name')
           .eq('id', profile.leadership_country_id)
           .maybeSingle();
         if (countryRow) {
-          const { data: countryData } = await supabase
-            .from('countries').select('*').eq('continent_id', countryRow.continent_id).order('name');
-          setCountries(countryData || []);
-          setFormData((prev) => ({ ...prev, continent_id: countryRow.continent_id, country_id: countryRow.id }));
+          setCountries([countryRow]);
+          setFormData((prev) => ({
+            ...prev,
+            continent_id: countryRow.continent_id,
+            country_id: countryRow.id,
+            city: isCityLeader ? (profile?.leadership_city || '') : prev.city,
+          }));
+
+          if (isCountryLeader) {
+            const { data: cityRows } = await supabase.rpc('community_led_cities', { p_country_id: countryRow.id });
+            setLedCities(((cityRows as { city: string }[] | null) || []).map((row) => row.city));
+          }
         }
       }
     };
     init();
-  }, [profile?.leadership_country_id]);
+  }, [profile?.leadership_country_id, profile?.leadership_city, isAdmin, isCityLeader, isCountryLeader]);
 
   const fetchCountries = async (continentId: string) => {
     const { data } = await supabase.from('countries').select('*').eq('continent_id', continentId).order('name');
@@ -222,7 +243,8 @@ export function CreateEventPage() {
                       <select
                         value={formData.continent_id}
                         onChange={handleContinentChange}
-                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none"
+                        disabled={!isAdmin}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none disabled:opacity-60"
                       >
                         <option value="">{t('selectContinent')}</option>
                         {continents.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -232,22 +254,52 @@ export function CreateEventPage() {
                       <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('country')} *</label>
                       <select
                         value={formData.country_id}
-                        disabled={!formData.continent_id}
+                        disabled={!isAdmin || !formData.continent_id}
                         onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
-                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none disabled:opacity-50"
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none disabled:opacity-60"
                       >
                         <option value="">{t('selectCountry')}</option>
                         {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </select>
                     </div>
                   </div>
+                  {!isAdmin && (
+                    // Country/City Leaders create only inside their own assignment;
+                    // events_insert enforces the same containment server-side.
+                    <p className="-mt-2 text-xs text-muted-foreground">{t('eventLocationLocked')}</p>
+                  )}
                   <div>
                     <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('city')} *</label>
-                    <input
-                      type="text" value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
-                    />
+                    {isCityLeader ? (
+                      <input
+                        type="text" value={formData.city} disabled readOnly
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-muted-foreground outline-none disabled:opacity-60"
+                      />
+                    ) : isCountryLeader && ledCities.length > 0 ? (
+                      <select
+                        value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none"
+                      >
+                        <option value="">{t('selectCity')}</option>
+                        {ledCities.map((city) => <option key={city} value={city}>{city}</option>)}
+                      </select>
+                    ) : (
+                      <input
+                        type="text" value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                      />
+                    )}
+                    {isCityLeader && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">{t('eventLocationLocked')}</p>
+                    )}
+                    {isCountryLeader && ledCities.length > 0 && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">{t('eventCityLedHint')}</p>
+                    )}
+                    {isCountryLeader && ledCities.length === 0 && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">{t('eventNoLedCitiesHint')}</p>
+                    )}
                   </div>
                   <div>
                     <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventVenue')}</label>

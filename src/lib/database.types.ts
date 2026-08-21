@@ -7101,6 +7101,10 @@ export type Database = {
           total_count: number
         }[]
       }
+      community_led_cities: {
+        Args: { p_country_id: string }
+        Returns: { city: string }[]
+      }
       community_incidents_list: {
         Args: {
           p_city?: string
