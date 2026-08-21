@@ -9,6 +9,8 @@ import { useLanguage } from '../lib/LanguageContext';
 import { Avatar } from './Avatar';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { JourneyShareModal } from './JourneyShareModal';
+import { useQueryClient } from '@tanstack/react-query';
+import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 
 interface TurismoJourneyListProps {
   onActiveJourneyChange?: (hasActive: boolean) => void;
@@ -24,6 +26,7 @@ export function TurismoJourneyList({
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   
   // View states
@@ -139,25 +142,24 @@ export function TurismoJourneyList({
   };
 
   // Open single journey
-  const handleOpenJourney = async (journey: TurismoJourney) => {
-    setActiveJourney(journey);
-    setActiveTab('map');
-    setIsDescriptionExpanded(false);
-    
-    // Fetch steps for this journey
-    try {
-      const { data, error } = await supabase
-        .from('turismo_journey_steps')
-        .select('*, turismo_journey_sub_steps(*)')
-        .eq('journey_id', journey.id)
-        .order('created_at', { ascending: true }) // ordering by creation time, user can reorder in editor
-        .order('created_at', { foreignTable: 'turismo_journey_sub_steps', ascending: true });
-
-      if (error) throw error;
-      setActiveSteps(data || []);
-    } catch (err) {
-      console.error('Error fetching journey steps:', err);
-    }
+  const handleOpenJourney = (journey: TurismoJourney) => {
+    navigate(`/turismo/jornada/${journey.id}`, {
+      state: {
+        journeyPreview: {
+          id: journey.id,
+          title: journey.title,
+          description: journey.description,
+          objective: journey.objective,
+          image: journey.media_url,
+          timestamp: journey.updated_at || journey.created_at,
+          author: {
+            id: journey.user_id,
+            name: journey.user_name || t('user'),
+            avatar: journey.user_avatar,
+          },
+        },
+      },
+    });
   };
 
   // Open Editor for Creation
@@ -288,6 +290,7 @@ export function TurismoJourneyList({
       setIsEditing(false);
       setEditingJourney(null);
       setEditingSteps([]);
+      await queryClient.invalidateQueries({ queryKey: ['turismo', 'journey-detail', journeyId] });
       fetchJourneys();
       
       if (activeJourney && activeJourney.id === journeyId) {
@@ -318,6 +321,7 @@ export function TurismoJourneyList({
       if (error) throw error;
 
       setJourneys(prev => prev.filter(j => j.id !== id));
+      queryClient.removeQueries({ queryKey: ['turismo', 'journey-detail', id] });
       if (activeJourney?.id === id) {
         setActiveJourney(null);
       }
@@ -598,7 +602,7 @@ export function TurismoJourneyList({
                   </button>
                   <button
                     onClick={() => setActiveTab('list')}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 bg-accent text-accent-foreground cursor-pointer"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-accent px-2.5 py-1 text-xs font-bold text-black transition-colors hover:bg-accent-hover"
                   >
                     <span>☰</span> {t('listTab')}
                   </button>
@@ -939,7 +943,7 @@ export function TurismoJourneyList({
             {currentUserId && (
               <button
                 onClick={handleCreateNew}
-                className="px-4 py-2.5 bg-accent hover:bg-opacity-95 text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold transition-all active:scale-95 flex items-center gap-1.5"
+                className="flex items-center gap-1.5 rounded-sm border border-accent bg-accent px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-accent-hover active:scale-95"
               >
                 <Plus size={12} />
                 <span>{t('createExperienceBtn')}</span>
@@ -968,7 +972,7 @@ export function TurismoJourneyList({
               {currentUserId && (
                 <button
                   onClick={handleCreateNew}
-                  className="mt-4 px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-sm font-semibold rounded-sm transition-all"
+                    className="mt-4 rounded-sm bg-accent px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
                 >
                   {t('startInteractiveJourney')}
                 </button>
@@ -982,6 +986,8 @@ export function TurismoJourneyList({
                   <div
                     key={journey.id}
                     onClick={() => handleOpenJourney(journey)}
+                    onPointerEnter={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
+                    onTouchStart={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
                     className="group bg-background border border-surface hover:border-accent/40 rounded-sm overflow-hidden transition-all cursor-pointer flex flex-col h-[340px]"
                   >
                     {/* Journey Image Thumbnail */}
@@ -997,7 +1003,7 @@ export function TurismoJourneyList({
                         
                         {/* Draft Badge */}
                         {isDraft && (
-                          <span className="absolute top-3 left-3 px-2 py-0.5 bg-amber-500/25 border border-amber-500/30 text-amber-500 text-xs font-semibold rounded-sm">
+                          <span className="absolute left-3 top-3 rounded-sm border border-border bg-black/70 px-2 py-0.5 text-xs font-bold text-white">
                             {t('draft')}
                           </span>
                         )}
@@ -1020,13 +1026,13 @@ export function TurismoJourneyList({
                           <span className="truncate max-w-[120px]">{journey.user_name || t('userSingular')}</span>
                         </div>
 
-                        <h3 className="text-sm font-semibold text-foreground tracking-tight line-clamp-2 leading-snug group-hover:text-accent transition-colors">
+                        <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-accent">
                           {journey.title}
                         </h3>
                         
                         {journey.objective && (
-                          <p className="text-xs text-muted-foreground font-semibold line-clamp-2 leading-relaxed">
-                            "🎯 {journey.objective}"
+                          <p className="line-clamp-2 text-xs font-semibold leading-relaxed text-muted-foreground">
+                            {journey.objective}
                           </p>
                         )}
                       </div>

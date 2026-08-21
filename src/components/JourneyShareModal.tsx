@@ -54,7 +54,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
   }, [journey.id, steps]);
 
   // Generate public link
-  const publicUrl = `${window.location.origin}/turismo?journey=${journey.id}`;
+  const publicUrl = `${window.location.origin}/turismo/jornada/${journey.id}`;
 
   // Process journey routes and stats
   const totalMoments = localSteps.length;

@@ -6,9 +6,6 @@ import { textAlignClass, verticalAlignClass, type PostSlide } from '../lib/postS
 
 interface PostSlideViewProps {
   slide: PostSlide;
-  /** 1-based label shown in the corner. */
-  index: number;
-  total: number;
   /** Feed cards clamp long slides; the full post view doesn't. */
   clamp?: boolean;
   className?: string;
@@ -28,8 +25,6 @@ interface PostSlideViewProps {
  */
 export const PostSlideView: React.FC<PostSlideViewProps> = ({
   slide,
-  index,
-  total,
   clamp = false,
   className,
   onClick,
@@ -76,18 +71,8 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
         color: palette.text,
       }}
     >
-      <div className="flex items-center justify-between mb-5 shrink-0">
-        <span
-          className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm"
-          style={{ color: palette.muted, backgroundColor: palette.fill }}
-        >
-          {index} / {total}
-        </span>
-      </div>
-
       {/* verticalAlign positions this whole block within the remaining space;
-          textAlign applies to the title and content it wraps. Kept separate from
-          the index badge above, which always stays pinned to the top. */}
+          textAlign applies to the title and content it wraps. */}
       <div className={cn("flex-1 min-h-0 flex flex-col", verticalAlignClass(slide.verticalAlign), textAlignClass(slide.textAlign))}>
         {slide.title && (
           <h3

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, AlertCircle, Calendar, BookOpen, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2 } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, AlertCircle, Calendar, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
@@ -19,6 +19,7 @@ import { PostSlideView } from './PostSlideView';
 import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePosition, setSlidePosition, isBlankHtml } from '../lib/postSlides';
 import { PostCoverView } from './PostCoverView';
 import { isPickedCover } from '../lib/postCovers';
+import { PostEditModal } from './PostEditModal';
 
 export interface PostProps {
   id: string;
@@ -76,6 +77,7 @@ export const PostCard: React.FC<{
   const [customReportReason, setCustomReportReason] = useState('');
   const isOwnPost = !!session && session.user.id === post.author.id;
   const [showAuthorMenu, setShowAuthorMenu] = useState(false);
+  const [showEditPost, setShowEditPost] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
@@ -91,7 +93,6 @@ export const PostCard: React.FC<{
   const [savesCount, setSavesCount] = useState(post.saves || 0);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
-  const [showDescriptionModal, setShowDescriptionModal] = useState(false);
   const [flyingHearts, setFlyingHearts] = useState<{ id: number; x: number; y: number; delay: number; scale: number }[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -109,7 +110,6 @@ export const PostCard: React.FC<{
   const hasSlides = !embedUrl && slides.length > 0;
   // Panel 0 is the cover, panels 1..N are the slides.
   const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
   const handleSlideChange = (index: number) => {
     setSlideIndex(index);
@@ -118,17 +118,6 @@ export const PostCard: React.FC<{
 
   // A swipe ends in a click event on some browsers — only treat a near-stationary
   // pointer as a tap, so dragging through a deck never opens the post by accident.
-  const tapToOpen = {
-    onPointerDown: (e: React.PointerEvent) => {
-      pointerStart.current = { x: e.clientX, y: e.clientY };
-    },
-    onClick: (e: React.MouseEvent) => {
-      const start = pointerStart.current;
-      if (start && (Math.abs(e.clientX - start.x) > 8 || Math.abs(e.clientY - start.y) > 8)) return;
-      setShowDescriptionModal(true);
-    },
-  };
-
   const handleTranslate = (e: React.MouseEvent) => {
     e.stopPropagation();
     
@@ -162,10 +151,10 @@ export const PostCard: React.FC<{
    * `fillHeight` is only set for the feed card's fixed-height carousel (see
    * below): the cover then fills the box (`object-cover`, split with any text)
    * instead of its normal free-standing sizing (`object-contain`, capped at
-   * 600px) used everywhere else — the plain non-carousel post and the full
-   * post modal, both unaffected by the fixed height.
+   * 600px) used by the plain non-carousel post, which remains unaffected by
+   * the fixed feed-card height.
    */
-  const renderCover = (clamped: boolean, interactive = true, fillHeight = false) => {
+  const renderCover = (clamped: boolean, fillHeight = false) => {
     const hasText = !isBlankHtml(post.content);
 
     // Picked templates are designed to be written on, so the copy sits over the
@@ -175,8 +164,7 @@ export const PostCard: React.FC<{
     if (isPickedCover(post.image)) {
       return (
         <div
-          className={cn(fillHeight && "h-full", interactive && "cursor-pointer")}
-          {...(interactive ? tapToOpen : {})}
+          className={cn(fillHeight && "h-full")}
         >
           <PostCoverView
             image={post.image!}
@@ -196,10 +184,8 @@ export const PostCard: React.FC<{
       <div
         className={cn(
           "w-full bg-background flex flex-col",
-          fillHeight && "h-full overflow-hidden",
-          interactive && "cursor-pointer"
+          fillHeight && "h-full overflow-hidden"
         )}
-        {...(interactive ? tapToOpen : {})}
       >
         {post.image && (
           <img
@@ -356,6 +342,7 @@ export const PostCard: React.FC<{
   };
 
   const handleReportPost = () => {
+    setShowAuthorMenu(false);
     if (!session) {
       navigate('/auth');
       return;
@@ -394,7 +381,7 @@ export const PostCard: React.FC<{
 
   const handleEditPost = () => {
     setShowAuthorMenu(false);
-    navigate(`/profile?edit=${post.id}`);
+    setShowEditPost(true);
   };
 
   const confirmDeletePost = async () => {
@@ -798,14 +785,6 @@ export const PostCard: React.FC<{
               <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
                 {formatTime(post.timestamp)}
               </span>
-              {hasSlides && (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 border border-white/20 rounded-sm shrink-0">
-                  <BookOpen size={10} className="text-white" />
-                  <span className="text-xs font-bold text-white">
-                    {slides.length} {slides.length === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -823,48 +802,30 @@ export const PostCard: React.FC<{
               </button>
             )}
 
-            {isOwnPost && (
-              <div className="relative">
-                <button
-                  onClick={(e) => { e.stopPropagation(); setShowAuthorMenu((v) => !v); }}
-                  className="p-2 text-white/90 hover:text-white hover:bg-white/10 rounded-sm transition-colors"
-                  title={t('more') || 'Mais'}
-                >
-                  <MoreHorizontal size={18} />
-                </button>
-                <AnimatePresence>
-                  {showAuthorMenu && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      className="absolute right-0 mt-2 w-40 bg-surface border border-border rounded-sm overflow-hidden z-20 p-1"
-                    >
-                      {/* Video posts are create/delete only — youtube_url is fixed at
-                          creation and the composer has no path to change it. */}
-                      {!embedUrl && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleEditPost(); }}
-                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-foreground hover:bg-surface-2 transition-colors"
-                        >
-                          <Edit3 size={14} className="text-muted-foreground" />
-                          {t('edit') || 'Editar'}
-                        </button>
-                      )}
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold rounded-sm text-danger hover:bg-surface-2 transition-colors"
-                      >
-                        <Trash2 size={14} />
-                        {t('delete') || 'Eliminar'}
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
+              className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+              title={t('more') || 'Mais'}
+              aria-haspopup="dialog"
+              aria-expanded={showAuthorMenu}
+            >
+              <MoreHorizontal size={18} />
+            </button>
           </div>
         </div>
+
+        {hasSlides && post.content && (
+          <button
+            type="button"
+            onClick={handleTranslate}
+            title={t('translate')}
+            aria-label={t('translate')}
+            className="absolute bottom-3 right-3 z-30 inline-flex h-7 w-7 items-center justify-center rounded-sm border border-white/25 bg-black/70 text-white backdrop-blur-sm transition-colors hover:border-accent/70 hover:bg-surface"
+          >
+            <Languages size={15} aria-hidden="true" />
+          </button>
+        )}
 
         {embedUrl ? (
           <div
@@ -899,15 +860,15 @@ export const PostCard: React.FC<{
             className="h-full"
             ariaLabel={post.title || t('postDescription')}
           >
-            {renderCover(true, true, true)}
-            {slides.map((slide, index) => (
-              <div key={slide.id} className="h-full" {...tapToOpen}>
-                <PostSlideView slide={slide} index={index + 1} total={slides.length} clamp />
+            {renderCover(true, true)}
+            {slides.map((slide) => (
+              <div key={slide.id} className="h-full">
+                <PostSlideView slide={slide} clamp />
               </div>
             ))}
           </PostCarousel>
         ) : (
-          renderCover(true, true, true)
+          renderCover(true, true)
         )}
       </div>
 
@@ -924,14 +885,6 @@ export const PostCard: React.FC<{
              <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
           </button>
           <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
-          <button
-            onClick={handleReportPost}
-            disabled={isReporting}
-            title={t('report') || 'Denunciar'}
-            className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground disabled:opacity-50"
-          >
-             <AlertCircle size={18} className="rotate-180" />
-          </button>
         </div>
 
         <button
@@ -1006,199 +959,108 @@ export const PostCard: React.FC<{
         )}
       </AnimatePresence>
 
-      {/* Description Modal (for long text) */}
-      <AnimatePresence>
-        {showDescriptionModal && (
-          <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowDescriptionModal(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-md"
-            />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="relative w-full max-w-2xl bg-surface rounded-sm border border-border overflow-hidden max-h-[90vh] flex flex-col"
+      {/* Post actions use the same responsive sheet language as comments, but
+          keep an intrinsic height so the panel only occupies the space needed
+          by the actions that are actually available for this post. */}
+      {createPortal(
+        <AnimatePresence>
+          {showAuthorMenu && (
+            <div
+              className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+              onClick={() => setShowAuthorMenu(false)}
             >
-              {/* Floating close button — same treatment as the video modal's,
-                  since the author row that used to live in a fixed bar here now
-                  overlays the image itself instead (see below) and there's no
-                  separate bar left to hang a close button off of. */}
-              <button
-                onClick={() => setShowDescriptionModal(false)}
-                className="absolute top-3 right-3 z-20 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white transition-all"
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              />
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t('postOptions')}
+                onClick={(e) => e.stopPropagation()}
+                className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
               >
-                <X size={18} />
-              </button>
-              <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
-                {/* Opens on the slide the reader was on in the feed, and keeps that
-                    position in sync when they keep swiping here. */}
-                {hasSlides && (
-                  <div className="relative">
-                    {/* Author row overlaid on the image — same treatment as the
-                        feed card's own header, so both look the same. No slide
-                        badge/menu here: the carousel below already shows its own
-                        slide-position indicator, and edit/delete stays reachable
-                        from the feed card's own menu rather than duplicating it. */}
-                    <div className="absolute inset-x-0 top-0 z-10 pointer-events-none">
-                      <div className="h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
-                    </div>
-                    <div className="absolute inset-x-0 top-0 z-10 p-3 pr-14 flex items-center gap-2 min-w-0">
-                      <div className="relative shrink-0">
-                        <div
-                          className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2"
-                          onClick={handleAuthorClick}
-                        >
-                          <Avatar
-                            src={post.author.avatar}
-                            className="w-full h-full"
-                            iconClassName="text-muted-foreground"
-                          />
-                        </div>
-                        {post.author.isVerified && (
-                          <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                            <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
-                          onClick={handleAuthorClick}
-                        >
-                          {post.author.name}
-                        </span>
-                        <span className="text-white/70 text-sm shrink-0 drop-shadow-sm">•</span>
-                        <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
-                          {formatTime(post.timestamp)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <PostCarousel
-                      activeIndex={slideIndex}
-                      onIndexChange={handleSlideChange}
-                      showIndicator
-                      showProgress
-                      enableKeyboard
-                      ariaLabel={post.title || t('postDescription')}
-                    >
-                      {renderCover(false, false)}
-                      {slides.map((slide, index) => (
-                        <PostSlideView
-                          key={slide.id}
-                          slide={slide}
-                          index={index + 1}
-                          total={slides.length}
-                        />
-                      ))}
-                    </PostCarousel>
-                  </div>
-                )}
-
-                <div className="p-6">
-                  {post.title && !isPickedCover(post.image) && (
-                    <h3 className="text-sm font-semibold text-foreground mb-4">{post.title}</h3>
-                  )}
-                  {!hasSlides && (
-                    <div
-                      className="text-base leading-relaxed text-foreground prose dark:prose-invert max-w-none font-medium"
-                      dangerouslySetInnerHTML={{ __html: processedContent }}
-                    />
-                  )}
-
-                  {post.content && (
-                    <div className="mt-8 pt-6 border-t border-border">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2 text-muted-foreground text-sm font-semibold">
-                          <Globe size={14} className="text-accent" />
-                          <span>{t('showingTranslation')}</span>
-                        </div>
-                        <button
-                          onClick={handleTranslate}
-                          className="px-6 py-2 rounded-sm transition-all flex items-center gap-2 text-sm font-semibold bg-surface-2 text-foreground hover:bg-border border border-border"
-                        >
-                          <Globe size={16} />
-                          {t('translate')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                <div className="relative shrink-0 border-b border-border pb-3 pt-2">
+                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+                  <h3 className="text-center text-sm font-semibold text-foreground">{t('postOptions')}</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthorMenu(false)}
+                    className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                    aria-label={t('close')}
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
 
-                {/* Actions (same buttons as the feed card) */}
-                <div className="px-4 py-1 flex items-center gap-1 border-t border-border">
-                  <div className="flex items-center bg-surface-2 rounded-sm mr-2">
-                    <button
-                      onClick={handleStamp}
-                      className={cn(
-                        "p-2 hover:bg-border transition-colors rounded-sm",
-                        isStamped ? "text-accent" : "text-muted-foreground"
+                <div className="divide-y divide-border/60 p-2">
+                  {isOwnPost ? (
+                    <>
+                      {!embedUrl && (
+                        <button
+                          type="button"
+                          onClick={handleEditPost}
+                          className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2"
+                        >
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-accent">
+                            <Edit3 size={17} />
+                          </span>
+                          <span className="text-sm font-bold text-foreground">{t('editPostAction')}</span>
+                        </button>
                       )}
-                    >
-                      <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
-                    </button>
-                    <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
+                      <button
+                        type="button"
+                        onClick={() => { setShowAuthorMenu(false); setShowDeleteConfirm(true); }}
+                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                          <Trash2 size={17} />
+                        </span>
+                        <span className="text-sm font-bold text-foreground">{t('deletePost')}</span>
+                      </button>
+                    </>
+                  ) : (
                     <button
+                      type="button"
                       onClick={handleReportPost}
                       disabled={isReporting}
-                      title={t('report') || 'Denunciar'}
-                      className="p-2 hover:bg-border transition-colors rounded-sm text-muted-foreground disabled:opacity-50"
+                      className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
                     >
-                      <AlertCircle size={18} className="rotate-180" />
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                        <AlertCircle size={17} />
+                      </span>
+                      <span className="text-sm font-bold text-foreground">{t('report')}</span>
                     </button>
-                  </div>
-
-                  <button
-                    onClick={() => setShowComments(true)}
-                    className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
-                  >
-                    <MessageCircle size={18} />
-                    <span className="text-sm font-bold whitespace-nowrap">{commentsCount} <span className="hidden md:inline">{t('comments') || 'Comments'}</span></span>
-                  </button>
-
-                  <button
-                    onClick={handleRepost}
-                    className={cn(
-                      "flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors",
-                      isReposted ? "text-accent" : "text-muted-foreground"
-                    )}
-                  >
-                    <Repeat2 size={18} />
-                    <span className="text-sm font-bold">{repostsCount} <span className="hidden md:inline">{t('repost')}</span></span>
-                  </button>
-
-                  <button
-                    onClick={() => setShowShareMenu(true)}
-                    className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
-                  >
-                    <Share2 size={18} />
-                    <span className="text-sm font-bold hidden md:inline">{t('share') || 'Share'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleToggleSave}
-                    className={cn(
-                      "p-2 hover:bg-surface-2 rounded-sm transition-colors ml-auto",
-                      isSaved ? "text-accent" : "text-muted-foreground"
-                    )}
-                  >
-                    <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
-                  </button>
+                  )}
                 </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
-      {/* Comments — Instagram-style bottom sheet, shared by both the feed
-          card's comment button and the description modal's, above. Its own
-          overlay/backdrop, so it stacks over whichever one triggered it.
+      {createPortal(
+        <AnimatePresence>
+          {showEditPost && session && (
+            <PostEditModal
+              post={post}
+              session={session}
+              onClose={() => setShowEditPost(false)}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {/* Comments — Instagram-style bottom sheet opened from the feed card.
+          It has its own overlay/backdrop so it remains above the card.
           Portaled to document.body for the same reason ShareMenu is below:
           this card's own root is a motion.div animating `y`, which gives it
           an inline transform and — per CSS stacking rules — a transform makes

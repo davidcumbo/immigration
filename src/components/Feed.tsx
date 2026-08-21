@@ -387,6 +387,9 @@ export function Feed() {
           description: j.description,
           objective: j.objective,
           image: j.media_url,
+          likes: j.likes_count || 0,
+          comments: j.comments_count || 0,
+          reposts: j.reposts_count || 0,
           timestamp: j.created_at,
         };
       });

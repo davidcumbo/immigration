@@ -27,6 +27,8 @@ interface CommentSectionProps {
   postId: string;
   session: Session | null;
   onClose: () => void;
+  /** Uses the journey-specific social tables while keeping the same comment-sheet UI. */
+  resourceType?: 'post' | 'journey';
   /** Lets the post card keep its own comment count in step the moment an add/delete lands, without waiting on a refetch. */
   onCommentCountChange?: (delta: number) => void;
 }
@@ -76,7 +78,7 @@ function updateCommentInTree(nodes: Comment[], id: string, updater: (c: Comment)
   });
 }
 
-export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, onCommentCountChange }) => {
+export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session, onClose, resourceType = 'post', onCommentCountChange }) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -84,34 +86,39 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [expandedReplies, setExpandedReplies] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const { t, language } = useLanguage();
+  const isJourney = resourceType === 'journey';
+  const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
+  const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
+  const resourceColumn = isJourney ? 'journey_id' : 'post_id';
 
   useEffect(() => {
     fetchComments();
-  }, [postId]);
+  }, [postId, resourceType]);
 
   const fetchComments = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('comments')
+      const { data, error } = await (supabase as any)
+        .from(commentsTable)
         .select(`
           *,
           author:profiles(full_name, avatar_url)
         `)
-        .eq('post_id', postId)
+        .eq(resourceColumn, postId)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
+      const commentRows = data || [];
 
       // Batched "did I like this comment?" — one query for the whole thread
       // instead of one per comment, same pattern the feed uses for post likes.
       let likedIds = new Set<string>();
-      if (session && data.length > 0) {
-        const { data: myLikes } = await supabase
-          .from('comment_likes')
+      if (session && commentRows.length > 0) {
+        const { data: myLikes } = await (supabase as any)
+          .from(commentLikesTable)
           .select('comment_id')
           .eq('author_id', session.user.id)
-          .in('comment_id', data.map((c: any) => c.id));
+          .in('comment_id', commentRows.map((c: any) => c.id));
         likedIds = new Set((myLikes || []).map((l: any) => l.comment_id));
       }
 
@@ -119,12 +126,12 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       const commentMap = new Map<string, Comment>();
       const rootComments: Comment[] = [];
 
-      data.forEach((comment: any) => {
+      commentRows.forEach((comment: any) => {
         const c: Comment = { ...comment, likes_count: comment.likes_count || 0, isLiked: likedIds.has(comment.id), replies: [] };
         commentMap.set(c.id, c);
       });
 
-      data.forEach((comment: any) => {
+      commentRows.forEach((comment: any) => {
         const c = commentMap.get(comment.id)!;
         if (c.parent_id && commentMap.has(c.parent_id)) {
           commentMap.get(c.parent_id)!.replies!.push(c);
@@ -145,10 +152,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     if (!session || !content.trim()) return;
 
     try {
-      const { error } = await supabase
-        .from('comments')
+      const { error } = await (supabase as any)
+        .from(commentsTable)
         .insert({
-          post_id: postId,
+          [resourceColumn]: postId,
           author_id: session.user.id,
           parent_id: parentId,
           content,
@@ -182,8 +189,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     if (removed > 0) onCommentCountChange?.(-removed);
 
     try {
-      const { error } = await supabase
-        .from('comments')
+      const { error } = await (supabase as any)
+        .from(commentsTable)
         .delete()
         .eq('id', commentId)
         .eq('author_id', session.user.id);
@@ -212,15 +219,15 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
     try {
       if (wasLiked) {
-        const { error } = await supabase
-          .from('comment_likes')
+        const { error } = await (supabase as any)
+          .from(commentLikesTable)
           .delete()
           .eq('comment_id', comment.id)
           .eq('author_id', session.user.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from('comment_likes')
+        const { error } = await (supabase as any)
+          .from(commentLikesTable)
           .insert({ comment_id: comment.id, author_id: session.user.id });
         if (error) {
           if (error.code === '23505') return; // already liked — optimistic state is already correct

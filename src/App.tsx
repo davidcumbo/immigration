@@ -12,6 +12,7 @@ import { DeactivatedPage } from './pages/DeactivatedPage';
 const SpecialistsPage = lazy(() => import('./pages/SpecialistsPage').then(m => ({ default: m.SpecialistsPage })));
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
 const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));
+const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetailPage').then(m => ({ default: m.TurismoJourneyDetailPage })));
 const BusinessPage = lazy(() => import('./components/BusinessPage').then(m => ({ default: m.BusinessPage })));
 const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
 const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage').then(m => ({ default: m.CommunityGroupsPage })));
@@ -394,7 +395,7 @@ function AppContent() {
      '/countries', '/market', '/turismo', '/eventos', '/statistics', '/process',
      '/community', '/community-groups', '/register-business',
     ].includes(location.pathname) ||
-    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/']
+    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/', '/turismo/jornada/']
       .some((prefix) => location.pathname.startsWith(prefix));
 
   if (!session && !isPublicRoute) {
@@ -423,6 +424,7 @@ function AppContent() {
               <Route path="/specialists" element={<SpecialistsPage />} />
               <Route path="/register-business" element={<RegisterBusinessPage />} />
               <Route path="/turismo" element={<TurismoPage />} />
+              <Route path="/turismo/jornada/:id" element={<TurismoJourneyDetailPage />} />
               <Route path="/chat-group/:id" element={session ? <ChatGroupPage /> : <Navigate to="/auth" replace />} />
               <Route path="/messages" element={session ? <MessagesPage /> : <Navigate to="/auth" replace />} />
               <Route path="/specialists/:id" element={<BusinessPageWrapper />} />

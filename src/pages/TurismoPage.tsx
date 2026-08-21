@@ -3,7 +3,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { TurismoStories } from '../components/TurismoStories';
 import { TurismoJourneyList } from '../components/TurismoJourneyList';
 import { MapPin, Globe, Camera, ArrowLeft, Plus } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TurismoJourney } from '../types/turismo';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -20,6 +20,13 @@ export function TurismoPage() {
   );
   const [hasActiveJourney, setHasActiveJourney] = React.useState(false);
   const [activeJourney, setActiveJourney] = React.useState<TurismoJourney | null>(null);
+
+  // Preserve old shared links without mounting the journey list (and therefore
+  // without querying every journey) before opening the dedicated detail route.
+  const legacyJourneyId = searchParams.get('journey');
+  if (legacyJourneyId) {
+    return <Navigate to={`/turismo/jornada/${legacyJourneyId}`} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-background pb-32">

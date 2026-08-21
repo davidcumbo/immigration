@@ -1,13 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, AlertCircle, Calendar, MapPin, Compass, ArrowRight } from 'lucide-react';
-import { Avatar } from './Avatar';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Compass, ArrowRight, Repeat2 } from 'lucide-react';
+import { Session } from '@supabase/supabase-js';
 import { motion, AnimatePresence } from 'motion/react';
+import { Avatar } from './Avatar';
+import { CommentSection } from './CommentSection';
+import { ShareMenu } from './ShareMenu';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
-import { ShareMenu } from './ShareMenu';
+import { useQueryClient } from '@tanstack/react-query';
+import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 
 interface TurismoJourneyFeedCardProps {
   journey: {
@@ -25,214 +29,305 @@ interface TurismoJourneyFeedCardProps {
     objective?: string;
     image?: string;
     timestamp: string;
+    likes?: number;
+    comments?: number;
+    reposts?: number;
+    isStamped?: boolean;
+    isReposted?: boolean;
+    isSaved?: boolean;
   };
-  session: any;
+  session: Session | null;
   className?: string;
 }
 
 export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJourneyFeedCardProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { t, language } = useLanguage();
-  const [steps, setSteps] = useState<any[]>([]);
-  const [isStamped, setIsStamped] = useState(false);
-  const [stampsCount, setStampsCount] = useState(0);
-  const [flyingHearts, setFlyingHearts] = useState<{ id: number; x: number; y: number; delay: number; scale: number }[]>([]);
+  const [isStamped, setIsStamped] = useState(Boolean(journey.isStamped));
+  const [stampsCount, setStampsCount] = useState(journey.likes || 0);
+  const [commentsCount, setCommentsCount] = useState(journey.comments || 0);
+  const [isReposted, setIsReposted] = useState(Boolean(journey.isReposted));
+  const [repostsCount, setRepostsCount] = useState(journey.reposts || 0);
+  const [isSaved, setIsSaved] = useState(Boolean(journey.isSaved));
+  const [showComments, setShowComments] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
 
-  // Initialize random but stable stamp count for aesthetic consistency
   useEffect(() => {
-    const hash = journey.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    setStampsCount((hash % 15) + 3);
-  }, [journey.id]);
+    let cancelled = false;
 
-  useEffect(() => {
-    const fetchSteps = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('turismo_journey_steps')
-          .select('*')
-          .eq('journey_id', journey.id)
-          .order('created_at', { ascending: true });
-        
-        if (error) throw error;
-        if (data) setSteps(data);
-      } catch (err) {
-        console.error('Error fetching steps for feed journey:', err);
+    setStampsCount(journey.likes || 0);
+    setCommentsCount(journey.comments || 0);
+    setRepostsCount(journey.reposts || 0);
+    setIsStamped(Boolean(journey.isStamped));
+    setIsReposted(Boolean(journey.isReposted));
+    setIsSaved(Boolean(journey.isSaved));
+
+    const loadSocialState = async () => {
+      const socialDb = supabase as any;
+      const countersRequest = journey.likes === undefined || journey.comments === undefined || journey.reposts === undefined
+        ? socialDb
+            .from('turismo_journeys')
+            .select('likes_count, comments_count, reposts_count')
+            .eq('id', journey.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null });
+
+      const requests: PromiseLike<any>[] = [countersRequest];
+      if (session) {
+        requests.push(
+          socialDb.from('turismo_journey_stamps').select('id').eq('journey_id', journey.id).eq('author_id', session.user.id).maybeSingle(),
+          socialDb.from('turismo_journey_reposts').select('id').eq('journey_id', journey.id).eq('author_id', session.user.id).maybeSingle(),
+          socialDb.from('saved_items').select('id').eq('journey_id', journey.id).eq('user_id', session.user.id).eq('item_type', 'journey').maybeSingle(),
+        );
+      }
+
+      const results = await Promise.all(requests);
+      if (cancelled) return;
+
+      const counters = results[0]?.data;
+      if (counters) {
+        setStampsCount(counters.likes_count || 0);
+        setCommentsCount(counters.comments_count || 0);
+        setRepostsCount(counters.reposts_count || 0);
+      }
+      if (session) {
+        setIsStamped(Boolean(results[1]?.data));
+        setIsReposted(Boolean(results[2]?.data));
+        setIsSaved(Boolean(results[3]?.data));
       }
     };
-    fetchSteps();
-  }, [journey.id]);
 
-  const handleStamp = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!isStamped) {
-      // Add flying hearts animation
-      const newHearts = Array.from({ length: 6 }).map((_, i) => ({
-        id: Date.now() + i,
-        x: Math.random() * 60 - 30,
-        y: Math.random() * 40 - 20,
-        delay: i * 0.1,
-        scale: 0.5 + Math.random()
-      }));
-      setFlyingHearts(prev => [...prev, ...newHearts]);
-      setTimeout(() => {
-        setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
-      }, 1500);
+    loadSocialState().catch((error) => console.error('Error loading journey engagement:', error));
+    return () => { cancelled = true; };
+  }, [journey.id, journey.likes, journey.comments, journey.reposts, journey.isStamped, journey.isReposted, journey.isSaved, session]);
 
-      setIsStamped(true);
-      setStampsCount(prev => prev + 1);
-    } else {
-      setIsStamped(false);
-      setStampsCount(prev => Math.max(0, prev - 1));
+  const requireSession = () => {
+    if (session) return true;
+    navigate('/auth');
+    return false;
+  };
+
+  const handleStamp = async () => {
+    if (!requireSession()) return;
+    const wasStamped = isStamped;
+    setIsStamped(!wasStamped);
+    setStampsCount((count) => Math.max(0, count + (wasStamped ? -1 : 1)));
+
+    try {
+      const socialDb = supabase as any;
+      const { error } = wasStamped
+        ? await socialDb.from('turismo_journey_stamps').delete().eq('journey_id', journey.id).eq('author_id', session!.user.id)
+        : await socialDb.from('turismo_journey_stamps').insert({ journey_id: journey.id, author_id: session!.user.id });
+      if (error && error.code !== '23505') throw error;
+      if (error?.code === '23505') setIsStamped(true);
+    } catch (error) {
+      console.error('Error stamping journey:', error);
+      setIsStamped(wasStamped);
+      setStampsCount((count) => Math.max(0, count + (wasStamped ? 1 : -1)));
     }
   };
 
-  const formatTime = (timestamp: string) => formatRelativeTime(timestamp, language);
+  const handleRepost = async () => {
+    if (!requireSession()) return;
+    const wasReposted = isReposted;
+    setIsReposted(!wasReposted);
+    setRepostsCount((count) => Math.max(0, count + (wasReposted ? -1 : 1)));
 
-  const handleCardClick = () => {
-    navigate(`/turismo?journey=${journey.id}`);
+    try {
+      const socialDb = supabase as any;
+      const { error } = wasReposted
+        ? await socialDb.from('turismo_journey_reposts').delete().eq('journey_id', journey.id).eq('author_id', session!.user.id)
+        : await socialDb.from('turismo_journey_reposts').insert({ journey_id: journey.id, author_id: session!.user.id });
+      if (error && error.code !== '23505') throw error;
+      if (error?.code === '23505') setIsReposted(true);
+    } catch (error) {
+      console.error('Error reposting journey:', error);
+      setIsReposted(wasReposted);
+      setRepostsCount((count) => Math.max(0, count + (wasReposted ? 1 : -1)));
+    }
+  };
+
+  const handleToggleSave = async () => {
+    if (!requireSession()) return;
+    const wasSaved = isSaved;
+    setIsSaved(!wasSaved);
+
+    try {
+      const socialDb = supabase as any;
+      const { error } = wasSaved
+        ? await socialDb.from('saved_items').delete().eq('journey_id', journey.id).eq('user_id', session!.user.id).eq('item_type', 'journey')
+        : await socialDb.from('saved_items').insert({ journey_id: journey.id, user_id: session!.user.id, item_type: 'journey' });
+      if (error && error.code !== '23505') throw error;
+      if (error?.code === '23505') setIsSaved(true);
+    } catch (error) {
+      console.error('Error saving journey:', error);
+      setIsSaved(wasSaved);
+    }
+  };
+
+  const prefetchJourney = () => {
+    queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, session?.user.id));
+  };
+  const handleCardClick = () => navigate(`/turismo/jornada/${journey.id}`, {
+    state: { journeyPreview: journey },
+  });
+  const handleAuthorClick = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    navigate(`/profile/${journey.author.id}`);
   };
 
   return (
-    <motion.div 
+    <motion.div
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("bg-surface border border-border rounded-sm overflow-hidden mb-4 flex group hover:border-muted-foreground transition-colors relative", className)}
+      onPointerEnter={prefetchJourney}
+      onTouchStart={prefetchJourney}
+      className={cn('h-[456px] overflow-hidden rounded-sm border border-border bg-surface flex flex-col group transition-colors hover:border-muted-foreground', className)}
     >
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col cursor-pointer" onClick={handleCardClick}>
-        
-        {/* Header Info (Reddit Style) */}
-        <div className="p-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2">
-                <Avatar 
-                  src={journey.author.avatar} 
-                  className="w-full h-full"
-                  iconClassName="text-foreground"
-                />
-              </div>
-              {journey.author.isVerified && (
-                <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
-                  <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="font-bold text-sm text-foreground hover:underline">
-                  {(() => {
-                    const clean = journey.author.name.replace(/\s+/g, '');
-                    return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
-                  })()}
+      <div className="flex min-h-0 flex-1 cursor-pointer flex-col" onClick={handleCardClick}>
+        <div className="relative min-h-0 flex-1 overflow-hidden border-y border-border/60 bg-background">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+
+          <div className="absolute inset-x-0 top-0 z-10 flex min-w-0 items-center p-3">
+            <button onClick={handleAuthorClick} className="flex min-w-0 items-center gap-2 text-left">
+              <span className="relative shrink-0">
+                <span className="block h-8 w-8 overflow-hidden rounded-full border border-white/50 bg-surface-2">
+                  <Avatar src={journey.author.avatar} className="h-full w-full" iconClassName="text-muted-foreground" />
                 </span>
-                <span className="text-muted-foreground text-sm">•</span>
-                <span className="text-sm text-muted-foreground">
-                  {formatTime(journey.timestamp)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Journey Badge */}
-          <span className="px-2.5 py-1 bg-accent/10 border border-accent/25 text-accent text-xs font-semibold rounded-sm">
-            {t('interactiveJourney')}
-          </span>
-        </div>
-
-        {/* Title */}
-        <div className="px-3 pb-1">
-          <h3 className="text-lg font-semibold text-foreground tracking-tight leading-tight hover:text-accent transition-colors">
-            {journey.title}
-          </h3>
-        </div>
-
-        {/* Media Thumbnail & Objective Overlay */}
-        {journey.image ? (
-          <div className="w-full bg-background flex items-center justify-center max-h-[350px] overflow-hidden border-y border-border/30 relative">
-            <img 
-              src={journey.image} 
-              alt={journey.title} 
-              className="w-full object-cover max-h-[350px] group-hover:scale-[1.01] transition-transform duration-500"
-              referrerPolicy="no-referrer"
-            />
-            {journey.objective && (
-              <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent flex items-end p-4">
-                <div className="bg-background/80 backdrop-blur-md border border-accent/40 p-2.5 rounded-sm max-w-[90%] md:max-w-[70%] text-left">
-                  <span className="text-xs font-semibold text-accent block mb-0.5">
-                    {t('mainGoal')}
+                {journey.author.isVerified && (
+                  <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-surface p-0.5">
+                    <CheckCircle2 className="h-3 w-3 fill-accent text-accent stroke-surface stroke-1" />
                   </span>
-                  <p className="text-sm font-bold text-zinc-100 leading-snug">
-                    "{journey.objective}"
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* Fallback container when there is no image */
-          journey.objective && (
-            <div className="w-full bg-background border-y border-border/30 p-4 relative overflow-hidden flex items-center justify-center min-h-[100px]">
-              <div className="absolute inset-0 opacity-[0.03] flex items-center justify-center pointer-events-none">
-                <Compass className="w-32 h-32 text-foreground" />
-              </div>
-              <div className="bg-background/80 border border-accent/40 p-3 rounded-sm w-full max-w-xl text-center relative z-10">
-                <span className="text-xs font-semibold text-accent block mb-1">
-                  {t('mainGoal')}
-                </span>
-                <p className="text-sm font-bold text-zinc-100 leading-snug">
-                  "{journey.objective}"
-                </p>
-              </div>
-            </div>
-          )
-        )}
+                )}
+              </span>
 
-        {/* Footer Actions */}
-        <div className="p-3 flex items-center justify-between border-t border-border/30 bg-[#161617]/50">
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowShareMenu(true);
-              }}
-              className="flex items-center gap-1.5 p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-xs font-bold text-muted-foreground hover:text-foreground"
-            >
-              <Share2 size={15} />
-              <span className="hidden md:inline">{t('share') || 'Partilhar'}</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="truncate text-sm font-bold text-white drop-shadow-sm hover:underline">
+                  {journey.author.name}
+                </span>
+                <span className="shrink-0 text-sm text-white/70 drop-shadow-sm">·</span>
+                <span className="shrink-0 text-sm text-white/70 drop-shadow-sm">
+                  {formatRelativeTime(journey.timestamp, language)}
+                </span>
+                <span className="shrink-0 rounded-sm border border-white/20 bg-black/40 px-1.5 py-0.5 text-xs font-bold text-white">
+                  {t('interactiveJourney')}
+                </span>
+              </span>
             </button>
           </div>
 
-          <button 
-            onClick={(e) => {
-              e.stopPropagation();
-              handleCardClick();
-            }}
-            className="px-4 py-2 bg-accent hover:bg-opacity-95 text-accent-foreground text-sm font-semibold rounded-sm transition-all flex items-center gap-1.5 active:scale-95"
+          {journey.image ? (
+            <img
+              src={journey.image}
+              alt={journey.title}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.01]"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface-2">
+              <Compass size={72} className="text-muted-foreground/30" />
+            </div>
+          )}
+
+          <div className="absolute bottom-3 left-3 max-w-[62%] rounded-sm border border-border bg-background/90 p-2.5 text-left backdrop-blur-sm">
+            <h3 className="line-clamp-1 text-base font-bold leading-tight text-foreground">
+              {journey.title}
+            </h3>
+            {journey.objective && (
+              <div className="mt-1.5 border-t border-border pt-1.5">
+                <span className="mb-0.5 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
+                <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={(event) => { event.stopPropagation(); handleCardClick(); }}
+            className="absolute bottom-3 right-3 flex h-9 items-center gap-1.5 rounded-sm bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover"
           >
-            <span>{t('interact')}</span>
-            <ArrowRight size={12} className="text-foreground group-hover:translate-x-0.5 transition-transform" />
+            {t('interact')}
+            <ArrowRight size={14} />
           </button>
         </div>
-
       </div>
 
-      {/* Share Menu Portal — AnimatePresence must wrap the motion child from
-          inside the portal; wrapping the createPortal() call itself makes
-          AnimatePresence unable to see the portaled content, so it never renders. */}
+      <div className="flex shrink-0 items-center gap-1 px-2 py-1">
+        <div className="mr-1 flex items-center rounded-sm bg-surface-2">
+          <button
+            onClick={handleStamp}
+            aria-label={t('like') || 'Like'}
+            className={cn('rounded-sm p-2 transition-colors hover:bg-border', isStamped ? 'text-accent' : 'text-muted-foreground')}
+          >
+            <CheckCircle2 size={18} className={cn(isStamped && 'fill-accent text-foreground')} />
+          </button>
+          <span className="px-1 text-sm font-bold text-foreground">{stampsCount}</span>
+        </div>
+
+        <button
+          onClick={() => setShowComments(true)}
+          className="flex items-center gap-2 rounded-sm p-2 text-muted-foreground transition-colors hover:bg-surface-2"
+        >
+          <MessageCircle size={18} />
+          <span className="whitespace-nowrap text-sm font-bold">
+            {commentsCount} <span className="hidden md:inline">{t('comments')}</span>
+          </span>
+        </button>
+
+        <button
+          onClick={handleRepost}
+          className={cn('flex items-center gap-2 rounded-sm p-2 transition-colors hover:bg-surface-2', isReposted ? 'text-accent' : 'text-muted-foreground')}
+        >
+          <Repeat2 size={18} />
+          <span className="text-sm font-bold">
+            {repostsCount} <span className="hidden md:inline">{t('repost')}</span>
+          </span>
+        </button>
+
+        <button
+          onClick={() => setShowShareMenu(true)}
+          className="flex items-center gap-2 rounded-sm p-2 text-muted-foreground transition-colors hover:bg-surface-2"
+        >
+          <Share2 size={18} />
+          <span className="hidden text-sm font-bold md:inline">{t('share')}</span>
+        </button>
+
+        <button
+          onClick={handleToggleSave}
+          aria-label={t('save') || 'Save'}
+          className={cn('ml-auto rounded-sm p-2 transition-colors hover:bg-surface-2', isSaved ? 'text-accent' : 'text-muted-foreground')}
+        >
+          <Bookmark size={18} className={cn(isSaved && 'fill-accent')} />
+        </button>
+      </div>
+
+      {createPortal(
+        <AnimatePresence>
+          {showComments && (
+            <CommentSection
+              postId={journey.id}
+              resourceType="journey"
+              session={session}
+              onClose={() => setShowComments(false)}
+              onCommentCountChange={(delta) => setCommentsCount((count) => Math.max(0, count + delta))}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+
       {createPortal(
         <AnimatePresence>
           {showShareMenu && (
             <ShareMenu
-              url={`${window.location.origin}/turismo?journey=${journey.id}`}
+              url={`${window.location.origin}/turismo/jornada/${journey.id}`}
               title={journey.title}
               onClose={() => setShowShareMenu(false)}
             />
           )}
         </AnimatePresence>,
-        document.body
+        document.body,
       )}
     </motion.div>
   );
