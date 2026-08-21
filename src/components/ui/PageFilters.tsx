@@ -145,7 +145,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
                 aria-modal="true"
                 aria-labelledby={titleId}
                 className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
-                style={{ height: 'min(82vh, 720px)' }}
+                style={{ maxHeight: 'min(82vh, 720px)' }}
               >
                 <header className="relative shrink-0 border-b border-border pb-3 pt-2">
                   <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
