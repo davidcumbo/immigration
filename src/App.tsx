@@ -29,6 +29,7 @@ const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
+const CommunityManagementPage = lazy(() => import('./pages/CommunityManagementPage').then(m => ({ default: m.CommunityManagementPage })));
 // CreateEventPage isn't built yet, so it stays out — see the route block below.
 const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
@@ -450,6 +451,7 @@ function AppContent() {
               {/* Protected Routes */}
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />
               <Route path="/community" element={<CommunityPage />} />
+              <Route path="/community-management" element={session ? <CommunityManagementPage /> : <Navigate to="/auth" replace />} />
               {/* CreateEventPage isn't built yet — its own route stays out until
                   that file exists, but the list/detail/manage pages are done. */}
               <Route path="/eventos" element={<EventsPage />} />

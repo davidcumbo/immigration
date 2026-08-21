@@ -722,34 +722,21 @@ export function RelationshipsPage() {
                   </p>
                 </div>
 
-                {/* Toggle to participate — the real discoverability switch */}
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-400 font-semibold">
-                    {datingSettings.participating ? (language === 'pt' ? 'Visível' : 'Visible') : (language === 'pt' ? 'Invisível' : 'Invisible')}
-                  </span>
-                  <button
-                    onClick={() => {
-                      const updated = { ...datingSettings, participating: !datingSettings.participating };
-                      saveDatingSettings(updated);
-                      addToast(
-                        updated.participating
-                          ? (language === 'pt' ? 'Seu perfil agora está visível na busca! 🟢' : 'Your profile is now visible in search! 🟢')
-                          : (language === 'pt' ? 'Seu perfil foi ocultado com sucesso! 🔴' : 'Your profile was successfully hidden! 🔴'),
-                        'info'
-                      );
-                    }}
-                    className={cn(
-                      "w-11 h-6 rounded-full transition-all relative flex items-center px-1",
-                      datingSettings.participating ? "bg-accent" : "bg-gray-700"
-                    )}
-                  >
-                    <motion.div
-                      layout
-                      className="w-4 h-4 bg-white rounded-full"
-                      animate={{ x: datingSettings.participating ? 20 : 0 }}
-                    />
-                  </button>
-                </div>
+                {/* Discoverability is an account-level privacy preference, so the
+                    switch itself lives in Settings → Preferences. This is the
+                    read-only status plus a link to it. */}
+                <Link
+                  to="/settings?section=preferences"
+                  className={cn(
+                    'flex items-center gap-1.5 px-2 py-1 rounded-sm border text-xs font-bold transition-colors shrink-0',
+                    datingSettings.participating
+                      ? 'bg-accent/10 text-accent border-accent/20 hover:bg-accent/20'
+                      : 'bg-surface-2 text-muted-foreground border-border hover:border-accent/40'
+                  )}
+                >
+                  {datingSettings.participating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                  <Pencil size={11} />
+                </Link>
               </div>
 
               {!user ? (

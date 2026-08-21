@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3 } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3, Users2 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -708,6 +708,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
+                // Community leaders/admins only. Derived from the already-loaded
+                // profile so the menu costs no extra query; the page itself asks
+                // the server what this account may actually see.
+                ...(authProfile?.role === 'admin' || ['leader', 'coordinator'].includes(authProfile?.platform_role)
+                  ? [{ icon: Users2, label: t('communityManagement') || 'Gestão de Comunidade', path: '/community-management' }]
+                  : []),
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
                 { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries' },
                 { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog' },

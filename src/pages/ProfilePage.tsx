@@ -157,7 +157,7 @@ export function ProfilePage() {
     queryKey: ['profile-community-stats', effectiveId],
     queryFn: async () => {
       const [{ count }, { data: lastAttended }] = await Promise.all([
-        supabase.from('event_participants').select('*', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
+        supabase.from('event_participants').select('id', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
         supabase.from('event_participants').select('checkin_at, events(title, city)').eq('user_id', effectiveId).eq('status', 'presente').order('checkin_at', { ascending: false }).limit(1).maybeSingle(),
       ]);
       return {

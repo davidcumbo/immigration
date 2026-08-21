@@ -32,18 +32,32 @@ export function EventDetailPage() {
     setEvent(data);
 
     if (profile?.id) {
+      // qr_code is no longer a readable column on event_participants — it is the
+      // attendance credential, so only the registrant can reach it, through
+      // my_event_qr(). Columns are named explicitly because `select('*')` now
+      // fails against the column-restricted grant.
       const { data: reg } = await supabase
         .from('event_participants')
-        .select('*')
+        .select('id, event_id, user_id, status, registered_at, checkin_at')
         .eq('event_id', id)
         .eq('user_id', profile.id)
         .maybeSingle();
       setRegistration(reg);
       if (reg && reg.status === 'inscrito') {
-        const payload = JSON.stringify({ event_id: id, user_id: profile.id, registration_id: reg.id, code: reg.qr_code });
-        QRCode.toDataURL(payload, { margin: 1, width: 320, color: { dark: '#000000', light: '#ffffff' } })
-          .then(setQrDataUrl)
-          .catch(() => setQrDataUrl(''));
+        const { data } = await supabase.rpc('my_event_qr', { p_event_id: id });
+        // The RPC returns jsonb, which the generated types widen to Json.
+        const qr = data as { registration_id: string; code: string } | null;
+        if (qr?.code) {
+          const payload = JSON.stringify({
+            event_id: id,
+            user_id: profile.id,
+            registration_id: qr.registration_id,
+            code: qr.code,
+          });
+          QRCode.toDataURL(payload, { margin: 1, width: 320, color: { dark: '#000000', light: '#ffffff' } })
+            .then(setQrDataUrl)
+            .catch(() => setQrDataUrl(''));
+        }
       }
     }
     setIsLoading(false);

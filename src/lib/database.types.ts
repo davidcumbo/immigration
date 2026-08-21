@@ -312,7 +312,7 @@ export type Database = {
           name: string
           price_cents: number
           sort_order: number
-          stripe_price_id: string
+          stripe_price_id: string | null
           updated_at: string
         }
         Insert: {
@@ -324,7 +324,7 @@ export type Database = {
           name: string
           price_cents: number
           sort_order?: number
-          stripe_price_id: string
+          stripe_price_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -336,10 +336,84 @@ export type Database = {
           name?: string
           price_cents?: number
           sort_order?: number
-          stripe_price_id?: string
+          stripe_price_id?: string | null
           updated_at?: string
         }
         Relationships: []
+      }
+      ai_credit_purchase_requests: {
+        Row: {
+          created_at: string
+          credits_amount: number
+          handled_at: string | null
+          handled_by: string | null
+          handled_note: string | null
+          id: string
+          note: string | null
+          package_id: string
+          status: string
+          transaction_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credits_amount: number
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          note?: string | null
+          package_id: string
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits_amount?: number
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          note?: string | null
+          package_id?: string
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_credit_purchase_requests_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_purchase_requests_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_purchase_requests_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "ai_credit_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_credit_purchase_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ai_credit_purchases: {
         Row: {
@@ -1377,6 +1451,124 @@ export type Database = {
           },
         ]
       }
+      community_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string
+          city: string | null
+          city_key: string | null
+          country_id: string | null
+          created_at: string
+          event_id: string | null
+          id: number
+          new_state: Json | null
+          outcome: string
+          previous_state: Json | null
+          target_id: string | null
+          target_resource: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role: string
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          created_at?: string
+          event_id?: string | null
+          id?: never
+          new_state?: Json | null
+          outcome?: string
+          previous_state?: Json | null
+          target_id?: string | null
+          target_resource?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          created_at?: string
+          event_id?: string | null
+          id?: never
+          new_state?: Json | null
+          outcome?: string
+          previous_state?: Json | null
+          target_id?: string | null
+          target_resource?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
+      community_communications: {
+        Row: {
+          actor_id: string | null
+          body: string
+          city: string | null
+          city_key: string | null
+          country_id: string
+          created_at: string
+          event_id: string | null
+          id: string
+          recipient_count: number
+          scope: string
+          subject: string
+        }
+        Insert: {
+          actor_id?: string | null
+          body: string
+          city?: string | null
+          city_key?: string | null
+          country_id: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          recipient_count?: number
+          scope: string
+          subject: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string
+          city?: string | null
+          city_key?: string | null
+          country_id?: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          recipient_count?: number
+          scope?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_communications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_communications_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_communications_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       community_groups: {
         Row: {
           banner_url: string | null
@@ -1421,6 +1613,403 @@ export type Database = {
           name?: string | null
         }
         Relationships: []
+      }
+      community_incident_updates: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          id: number
+          incident_id: string
+          new_status: string | null
+          note: string | null
+          previous_status: string | null
+        }
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          id?: never
+          incident_id: string
+          new_status?: string | null
+          note?: string | null
+          previous_status?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          id?: never
+          incident_id?: string
+          new_status?: string | null
+          note?: string | null
+          previous_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_incident_updates_incident_id_fkey"
+            columns: ["incident_id"]
+            isOneToOne: false
+            referencedRelation: "community_incidents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_incidents: {
+        Row: {
+          category: string
+          city: string | null
+          city_key: string | null
+          country_id: string
+          created_at: string
+          description: string
+          event_id: string | null
+          evidence: Json
+          id: string
+          reported_by: string | null
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          severity: string
+          status: string
+          subject_user_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          city?: string | null
+          city_key?: string | null
+          country_id: string
+          created_at?: string
+          description: string
+          event_id?: string | null
+          evidence?: Json
+          id?: string
+          reported_by?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          severity?: string
+          status?: string
+          subject_user_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          city?: string | null
+          city_key?: string | null
+          country_id?: string
+          created_at?: string
+          description?: string
+          event_id?: string | null
+          evidence?: Json
+          id?: string
+          reported_by?: string | null
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          severity?: string
+          status?: string
+          subject_user_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_incidents_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_incidents_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_incidents_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_incidents_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_incidents_subject_user_id_fkey"
+            columns: ["subject_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_member_status: {
+        Row: {
+          city: string | null
+          city_key: string | null
+          country_id: string | null
+          expires_at: string | null
+          reason: string | null
+          set_at: string
+          set_by: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          expires_at?: string | null
+          reason?: string | null
+          set_at?: string
+          set_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          expires_at?: string | null
+          reason?: string | null
+          set_at?: string
+          set_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_member_status_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_member_status_set_by_fkey"
+            columns: ["set_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_member_status_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_rate_limits: {
+        Row: {
+          action: string
+          actor_id: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          hits?: number
+          window_start: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      community_reports: {
+        Row: {
+          challenges: string | null
+          city: string | null
+          city_key: string | null
+          country_id: string
+          created_at: string
+          created_by: string | null
+          event_id: string | null
+          feedback: string | null
+          id: string
+          needs: string | null
+          period_end: string | null
+          period_start: string | null
+          priorities: string | null
+          problems: string | null
+          recommendations: string | null
+          report_type: string
+          stats: Json
+          status: string
+          submitted_at: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          challenges?: string | null
+          city?: string | null
+          city_key?: string | null
+          country_id: string
+          created_at?: string
+          created_by?: string | null
+          event_id?: string | null
+          feedback?: string | null
+          id?: string
+          needs?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          priorities?: string | null
+          problems?: string | null
+          recommendations?: string | null
+          report_type: string
+          stats?: Json
+          status?: string
+          submitted_at?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          challenges?: string | null
+          city?: string | null
+          city_key?: string | null
+          country_id?: string
+          created_at?: string
+          created_by?: string | null
+          event_id?: string | null
+          feedback?: string | null
+          id?: string
+          needs?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          priorities?: string | null
+          problems?: string | null
+          recommendations?: string | null
+          report_type?: string
+          stats?: Json
+          status?: string
+          submitted_at?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_reports_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_reports_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_reports_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_role_assignments: {
+        Row: {
+          assigned_at: string
+          assigned_by: string | null
+          city: string | null
+          city_key: string | null
+          country_id: string | null
+          event_id: string | null
+          expires_at: string | null
+          id: string
+          metadata: Json
+          revoked_at: string | null
+          revoked_by: string | null
+          role: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by?: string | null
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          event_id?: string | null
+          expires_at?: string | null
+          id?: string
+          metadata?: Json
+          revoked_at?: string | null
+          revoked_by?: string | null
+          role: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string | null
+          city?: string | null
+          city_key?: string | null
+          country_id?: string | null
+          event_id?: string | null
+          expires_at?: string | null
+          id?: string
+          metadata?: Json
+          revoked_at?: string | null
+          revoked_by?: string | null
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_role_assignments_assigned_by_fkey"
+            columns: ["assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_role_assignments_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_role_assignments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_role_assignments_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_role_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       compliance_demands: {
         Row: {
@@ -5287,6 +5876,19 @@ export type Database = {
         Args: { p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      ai_admin_fulfill_credit_purchase: {
+        Args: {
+          p_note?: string
+          p_package_id: string
+          p_request_id?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      ai_admin_reject_credit_request: {
+        Args: { p_note?: string; p_request_id: string }
+        Returns: Json
+      }
       ai_admin_reject_request: {
         Args: { p_note?: string; p_request_id: string }
         Returns: Json
@@ -5320,11 +5922,16 @@ export type Database = {
       }
       ai_admin_usage_status: { Args: { p_user_id: string }; Returns: Json }
       ai_can_manage: { Args: never; Returns: boolean }
+      ai_cancel_my_credit_request: { Args: never; Returns: Json }
       ai_cancel_my_request: { Args: never; Returns: Json }
       ai_my_usage_status: { Args: never; Returns: Json }
       ai_plan_cycle_months: {
         Args: { p_billing_interval: string }
         Returns: number
+      }
+      ai_request_credit_purchase: {
+        Args: { p_note?: string; p_package_id: string }
+        Returns: Json
       }
       ai_request_subscription: {
         Args: { p_cycles?: number; p_note?: string; p_plan_id: string }
@@ -5352,6 +5959,362 @@ export type Database = {
         Returns: Json
       }
       claim_free_coins: { Args: never; Returns: Json }
+      community_assign_role: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_role: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      community_audit_list: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          action: string
+          actor_id: string
+          actor_name: string
+          actor_role: string
+          audit_id: number
+          city: string
+          created_at: string
+          event_id: string
+          new_state: Json
+          outcome: string
+          previous_state: Json
+          target_id: string
+          target_name: string
+          target_resource: string
+          target_user_id: string
+          total_count: number
+        }[]
+      }
+      community_audit_write: {
+        Args: {
+          p_action: string
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_new_state?: Json
+          p_outcome?: string
+          p_previous_state?: Json
+          p_target_id?: string
+          p_target_resource?: string
+          p_target_user_id?: string
+        }
+        Returns: undefined
+      }
+      community_can: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_permission: string
+        }
+        Returns: boolean
+      }
+      community_cities: {
+        Args: { p_country_id: string }
+        Returns: {
+          city: string
+          city_key: string
+          city_leaders: number
+          events: number
+          members: number
+        }[]
+      }
+      community_city_key: { Args: { p_city: string }; Returns: string }
+      community_communications_list: {
+        Args: {
+          p_city?: string
+          p_country_id: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          actor_name: string
+          body: string
+          city: string
+          communication_id: string
+          created_at: string
+          event_id: string
+          event_title: string
+          recipient_count: number
+          scope: string
+          subject: string
+          total_count: number
+        }[]
+      }
+      community_context: { Args: never; Returns: Json }
+      community_create_incident: {
+        Args: {
+          p_category: string
+          p_city?: string
+          p_country_id: string
+          p_description: string
+          p_event_id?: string
+          p_severity?: string
+          p_subject_user_id?: string
+          p_title: string
+        }
+        Returns: Json
+      }
+      community_create_report: {
+        Args: {
+          p_challenges?: string
+          p_city?: string
+          p_country_id: string
+          p_feedback?: string
+          p_needs?: string
+          p_period_end?: string
+          p_period_start?: string
+          p_priorities?: string
+          p_problems?: string
+          p_recommendations?: string
+          p_report_type: string
+          p_submit?: boolean
+          p_title: string
+        }
+        Returns: Json
+      }
+      community_event_participants: {
+        Args: {
+          p_event_id: string
+          p_limit?: number
+          p_offset?: number
+          p_status?: string
+        }
+        Returns: {
+          avatar_url: string
+          checkin_at: string
+          full_name: string
+          registered_at: string
+          registration_id: string
+          status: string
+          total_count: number
+          user_id: string
+          username: string
+        }[]
+      }
+      community_events: {
+        Args: {
+          p_city?: string
+          p_country_id: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_timeframe?: string
+        }
+        Returns: {
+          attendance_rate: number
+          category: string
+          city: string
+          confirmed_participants: number
+          end_time: string
+          event_date: string
+          event_id: string
+          max_participants: number
+          no_shows: number
+          organizer_id: string
+          organizer_name: string
+          qr_attendances: number
+          registered: number
+          start_time: string
+          title: string
+          total_count: number
+        }[]
+      }
+      community_incidents_list: {
+        Args: {
+          p_city?: string
+          p_country_id: string
+          p_limit?: number
+          p_offset?: number
+          p_status?: string
+        }
+        Returns: {
+          category: string
+          city: string
+          created_at: string
+          description: string
+          event_id: string
+          event_title: string
+          incident_id: string
+          reporter_name: string
+          resolution: string
+          severity: string
+          status: string
+          subject_name: string
+          subject_user_id: string
+          title: string
+          total_count: number
+          updated_at: string
+        }[]
+      }
+      community_is_organizer_of: {
+        Args: { p_event_id: string }
+        Returns: boolean
+      }
+      community_may_change_leadership: {
+        Args: {
+          p_new_city: string
+          p_new_country: string
+          p_new_role: string
+          p_old_city: string
+          p_old_country: string
+          p_old_role: string
+        }
+        Returns: boolean
+      }
+      community_member_detail: {
+        Args: { p_city?: string; p_country_id: string; p_user_id: string }
+        Returns: Json
+      }
+      community_member_ids: {
+        Args: { p_city_key: string; p_country_id: string }
+        Returns: {
+          user_id: string
+        }[]
+      }
+      community_members: {
+        Args: {
+          p_city?: string
+          p_country_id: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_sort?: string
+          p_status?: string
+        }
+        Returns: {
+          avatar_url: string
+          city: string
+          community_role: string
+          community_status: string
+          confirmed_participations: number
+          country: string
+          events_joined: number
+          full_name: string
+          last_community_activity: string
+          member_since: string
+          qr_attendances: number
+          total_count: number
+          user_id: string
+          username: string
+        }[]
+      }
+      community_overview: {
+        Args: { p_city?: string; p_country_id?: string }
+        Returns: Json
+      }
+      community_rate_limit: {
+        Args: { p_action: string; p_max: number; p_window_seconds: number }
+        Returns: undefined
+      }
+      community_reports_list: {
+        Args: {
+          p_city?: string
+          p_country_id: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          author_name: string
+          challenges: string
+          city: string
+          created_at: string
+          feedback: string
+          needs: string
+          period_end: string
+          period_start: string
+          priorities: string
+          problems: string
+          recommendations: string
+          report_id: string
+          report_type: string
+          stats: Json
+          status: string
+          submitted_at: string
+          title: string
+          total_count: number
+        }[]
+      }
+      community_resolve_scope: {
+        Args: { p_city?: string; p_country_id?: string; p_permission: string }
+        Returns: {
+          city: string
+          country_id: string
+        }[]
+      }
+      community_revoke_role: {
+        Args: {
+          p_country_id?: string
+          p_event_id?: string
+          p_role: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      community_role: { Args: never; Returns: string }
+      community_role_grants: {
+        Args: { p_permission: string; p_role: string }
+        Returns: boolean
+      }
+      community_scope_city_key: { Args: never; Returns: string }
+      community_scope_country: { Args: never; Returns: string }
+      community_send_communication: {
+        Args: {
+          p_body: string
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_scope: string
+          p_subject: string
+        }
+        Returns: Json
+      }
+      community_set_member_status: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_reason?: string
+          p_status: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      community_team: {
+        Args: { p_city?: string; p_country_id: string }
+        Returns: {
+          assigned_at: string
+          assignment_id: string
+          avatar_url: string
+          city: string
+          event_id: string
+          event_title: string
+          full_name: string
+          revoked_at: string
+          role: string
+          status: string
+          user_id: string
+          username: string
+        }[]
+      }
+      community_update_incident: {
+        Args: {
+          p_incident_id: string
+          p_note?: string
+          p_resolution?: string
+          p_status: string
+        }
+        Returns: Json
+      }
       complete_credit_purchase: {
         Args: {
           p_package_id: string
@@ -5732,6 +6695,7 @@ export type Database = {
         Args: { p_note?: string; p_service_id: string; p_status: string }
         Returns: Json
       }
+      my_event_qr: { Args: { p_event_id: string }; Returns: Json }
       process_market_purchase: {
         Args: {
           contact_phone_param?: string

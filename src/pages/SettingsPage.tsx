@@ -34,7 +34,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -99,7 +99,15 @@ export function SettingsPage() {
   const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [activeSection, setActiveSection] = useState<'profile' | 'account' | 'preferences'>('profile');
+  const [searchParams] = useSearchParams();
+  // ?section=preferences lets other pages (e.g. Relationships) deep-link straight
+  // to the preference that lives here.
+  const requestedSection = searchParams.get('section');
+  const [activeSection, setActiveSection] = useState<'profile' | 'account' | 'preferences'>(
+    requestedSection === 'preferences' || requestedSection === 'account' ? requestedSection : 'profile',
+  );
+  const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
+  const [savingDating, setSavingDating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [continents, setContinents] = useState<any[]>([]);
@@ -128,6 +136,46 @@ export function SettingsPage() {
     spoken_languages: [] as string[],
     interests: [] as string[]
   });
+
+  // Relationship mode = dating_profiles.participating, the switch that decides
+  // whether this account appears in other people's Discover tab. It lives here
+  // rather than inside the Relationships page because it is an account-level
+  // privacy preference, not something you set while browsing.
+  useEffect(() => {
+    if (!user) {
+      setDatingParticipating(null);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('dating_profiles')
+      .select('participating')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) setDatingParticipating(data?.participating ?? false);
+      });
+    return () => { cancelled = true; };
+  }, [user]);
+
+  const toggleRelationshipMode = async () => {
+    if (!user || datingParticipating === null || savingDating) return;
+    const next = !datingParticipating;
+    setSavingDating(true);
+    // Optimistic, then reverted if the write fails — this is a visibility
+    // switch, so the UI must never claim a state the database does not hold.
+    setDatingParticipating(next);
+    const { error } = await supabase
+      .from('dating_profiles')
+      .upsert({ user_id: user.id, participating: next }, { onConflict: 'user_id' });
+    setSavingDating(false);
+    if (error) {
+      setDatingParticipating(!next);
+      addToast(t('errorSavingProfile'), 'error');
+      return;
+    }
+    addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
+  };
 
   useEffect(() => {
     if (profile) {
@@ -791,6 +839,42 @@ export function SettingsPage() {
                             {theme === mode.id && <Check size={16} className="ml-auto" />}
                           </button>
                         ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-8 border-t border-border">
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <Heart size={18} className="text-muted-foreground" />
+                        {t('relationshipMode')}
+                      </h4>
+                      <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">
+                            {datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                            {t('relationshipModeDesc')}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={datingParticipating === true}
+                          aria-label={t('relationshipMode')}
+                          onClick={toggleRelationshipMode}
+                          disabled={!user || datingParticipating === null || savingDating}
+                          className={cn(
+                            'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
+                            datingParticipating ? 'bg-accent' : 'bg-border'
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
+                              datingParticipating ? 'left-7' : 'left-1'
+                            )}
+                          />
+                        </button>
                       </div>
                     </div>
 

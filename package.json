@@ -16,7 +16,8 @@
     "cf:dev": "wrangler dev --config wrangler.worker.jsonc",
     "cf:deploy": "vite build && wrangler deploy --config wrangler.worker.jsonc",
     "pages:deploy": "vite build && wrangler pages deploy",
-    "pages:dev": "wrangler pages dev"
+    "pages:dev": "wrangler pages dev",
+    "test:authz": "node supabase/tests/community_authorization.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { QrScanner } from '../components/QrScanner';
+import { cityKey } from '../lib/communityPermissions';
 
 export function EventManagePage() {
   const { id } = useParams();
@@ -20,6 +21,7 @@ export function EventManagePage() {
   const [showScanner, setShowScanner] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'inscrito' | 'presente' | 'cancelou' | 'nao_compareceu'>('all');
+  const [isCoOrganizer, setIsCoOrganizer] = useState(false);
 
   const fetchData = async () => {
     if (!id) return;
@@ -27,11 +29,21 @@ export function EventManagePage() {
     const { data: eventData } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
     setEvent(eventData);
 
+    // Co-organizers are assigned through Community Management rather than
+    // events.organizer_id, so the flag has to come from the server.
+    const { data: coOrganizer } = await supabase.rpc('community_is_organizer_of', { p_event_id: id });
+    setIsCoOrganizer(coOrganizer === true);
+
     // event_participants has two FKs to profiles (user_id, checkin_by) — the
     // embed must name which one, or PostgREST rejects it as ambiguous.
+    //
+    // Columns are listed explicitly rather than `*`: qr_code is no longer
+    // granted to authenticated sessions (it is the attendance credential), so a
+    // star-select would fail outright. The profile embed asks for username
+    // instead of email — an organizer has no operational need for the address.
     const { data: participantsData, error: participantsError } = await supabase
       .from('event_participants')
-      .select('*, profiles!event_participants_user_id_fkey(full_name, email)')
+      .select('id, event_id, user_id, status, registered_at, checkin_at, checkin_by, profiles!event_participants_user_id_fkey(full_name, username)')
       .eq('event_id', id)
       .order('registered_at', { ascending: true });
     if (participantsError) console.error('Error fetching participants:', participantsError);
@@ -41,10 +53,17 @@ export function EventManagePage() {
 
   useEffect(() => { fetchData(); }, [id]);
 
+  // UX gate only — checkin_participant()/mark_no_show() re-check all of this
+  // server-side. Kept in step with those RPCs: a City Leader is scoped to their
+  // own city, not the whole country.
   const canManage = event && (
     profile?.id === event.organizer_id
     || profile?.role === 'admin'
-    || (['leader', 'coordinator'].includes(profile?.platform_role) && profile?.leadership_country_id === event.country_id)
+    || isCoOrganizer
+    || (profile?.platform_role === 'leader' && profile?.leadership_country_id === event.country_id)
+    || (profile?.platform_role === 'coordinator'
+        && profile?.leadership_country_id === event.country_id
+        && cityKey(profile?.leadership_city) === cityKey(event.city))
   );
 
   const handleCheckin = async (registrationId: string, code?: string) => {
@@ -176,7 +195,7 @@ export function EventManagePage() {
               <div key={p.id} className="p-4 flex items-center justify-between gap-4">
                 <div>
                   <Link to={`/profile/${p.user_id}`} className="text-sm font-semibold text-foreground hover:text-accent transition-colors">
-                    {p.profiles?.full_name || p.profiles?.email}
+                    {p.profiles?.full_name || p.profiles?.username}
                   </Link>
                   <p className="text-xs text-muted-foreground mt-0.5">{statusLabel(p.status)}</p>
                 </div>

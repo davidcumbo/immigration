@@ -1,0 +1,187 @@
+import React, { useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Users2 } from 'lucide-react';
+import { useLanguage } from '../lib/LanguageContext';
+import { useCommunityContext } from '../hooks/queries/useCommunityManagement';
+import { visibleTabs, type CommunityTab } from '../lib/communityPermissions';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
+import { filterSelectClassName } from '../components/ui/PageFilters';
+import { ForbiddenState, StatCardSkeleton } from '../components/community/CommunityShared';
+import { CommunityOverviewTab } from '../components/community/CommunityOverviewTab';
+import { CommunityMembersTab } from '../components/community/CommunityMembersTab';
+import { CommunityTeamTab } from '../components/community/CommunityTeamTab';
+import { CommunityCitiesTab } from '../components/community/CommunityCitiesTab';
+import { CommunityEventsTab } from '../components/community/CommunityEventsTab';
+import { CommunityCommunicationsTab } from '../components/community/CommunityCommunicationsTab';
+import { CommunityIncidentsTab } from '../components/community/CommunityIncidentsTab';
+import { CommunityReportsTab } from '../components/community/CommunityReportsTab';
+import { CommunityAuditTab } from '../components/community/CommunityAuditTab';
+import type { CommunityScopeState } from '../components/community/types';
+
+/**
+ * Community Management.
+ *
+ * The route guard here is UX, not security. Nothing is fetched until
+ * community_context() has come back from the server, and every tab below talks
+ * exclusively to SECURITY DEFINER RPCs that re-derive the caller's role and
+ * scope from database state. A hand-edited `?country=` therefore cannot widen
+ * anything: the server answers 42501 and the tab renders its forbidden state.
+ */
+export function CommunityManagementPage() {
+  const { t } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { data: context, isLoading, error } = useCommunityContext();
+
+  const tabs = useMemo(() => visibleTabs(context), [context]);
+  const requestedTab = searchParams.get('tab') as CommunityTab | null;
+  const activeTab: CommunityTab | null =
+    requestedTab && tabs.includes(requestedTab) ? requestedTab : tabs[0] ?? null;
+
+  // A Global Admin picks a country; everyone else is pinned to the scope the
+  // server issued and the parameter is ignored entirely.
+  const requestedCountry = searchParams.get('country');
+  const scope: CommunityScopeState = useMemo(() => {
+    if (!context) return { countryId: null, countryName: null, city: null };
+    if (context.role === 'global_admin') {
+      const match = context.countries.find((country) => country.id === requestedCountry);
+      return { countryId: match?.id ?? null, countryName: match?.name ?? null, city: null };
+    }
+    return {
+      countryId: context.countryId,
+      countryName: context.countryName,
+      city: context.city,
+    };
+  }, [context, requestedCountry]);
+
+  // Keep the URL honest about which tab is actually open.
+  useEffect(() => {
+    if (!activeTab || requestedTab === activeTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', activeTab);
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, requestedTab]);
+
+  if (isLoading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 pb-24 bg-background min-h-screen text-foreground">
+        <div className="pt-12 pb-8 border-b border-border mb-8 space-y-2">
+          <Skeleton className="h-6 w-64" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, i) => <StatCardSkeleton key={i} />)}
+        </div>
+      </div>
+    );
+  }
+
+  // Members, banned accounts and anonymous visitors never see management data:
+  // the context call returns an empty permission set for them and nothing else
+  // has been requested at this point.
+  if (error || !context || tabs.length === 0) {
+    return (
+      <div className="bg-background min-h-screen text-foreground">
+        <ForbiddenState title={t('cmNoAccessTitle')} message={t('cmNoAccessBody')} />
+      </div>
+    );
+  }
+
+  const roleLabel =
+    context.role === 'global_admin' ? t('cmRoleGlobalAdmin') :
+    context.role === 'country_leader' ? t('cmRoleCountryLeader') :
+    context.role === 'city_leader' ? t('cmRoleCityLeader') : t('cmRoleOrganizer');
+
+  const scopeLabel = [scope.city, scope.countryName].filter(Boolean).join(', ');
+
+  const tabLabels: Record<CommunityTab, string> = {
+    overview: t('cmTabOverview'),
+    members: t('cmTabMembers'),
+    team: t('cmTabTeam'),
+    cities: t('cmTabCities'),
+    events: t('cmTabEvents'),
+    communications: t('cmTabCommunications'),
+    incidents: t('cmTabIncidents'),
+    reports: t('cmTabReports'),
+    audit: t('cmTabAudit'),
+  };
+
+  const selectTab = (tab: CommunityTab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    setSearchParams(next);
+  };
+
+  const selectCountry = (countryId: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (countryId) next.set('country', countryId);
+    else next.delete('country');
+    setSearchParams(next);
+  };
+
+  const tabProps = { context, scope };
+
+  return (
+    <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
+      <PageHeader
+        backTo="/"
+        showOnMobile
+        icon={<Users2 className="text-accent shrink-0" size={28} />}
+        title={t('communityManagement')}
+        subtitle={
+          <>
+            <span>{t('cmViewingAs')}: {roleLabel}</span>
+            {scopeLabel && <span>· {scopeLabel}</span>}
+          </>
+        }
+        right={
+          context.role === 'global_admin' ? (
+            <select
+              value={scope.countryId ?? ''}
+              onChange={(e) => selectCountry(e.target.value)}
+              className={filterSelectClassName}
+              aria-label={t('cmSelectCountry')}
+            >
+              <option value="">{t('cmGlobalScope')}</option>
+              {context.countries.map((country) => (
+                <option key={country.id} value={country.id}>{country.name}</option>
+              ))}
+            </select>
+          ) : undefined
+        }
+      />
+
+      <nav
+        aria-label={t('communityManagement')}
+        className="flex gap-2 overflow-x-auto pb-2 mb-8 -mx-1 px-1 sm:mx-0 sm:px-0"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => selectTab(tab)}
+            aria-current={activeTab === tab ? 'page' : undefined}
+            className={`h-8 shrink-0 rounded-sm border px-3 text-xs font-semibold transition-colors ${
+              activeTab === tab
+                ? 'border-accent bg-accent/10 text-accent'
+                : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {tabLabels[tab]}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'overview' && <CommunityOverviewTab {...tabProps} />}
+      {activeTab === 'members' && <CommunityMembersTab {...tabProps} />}
+      {activeTab === 'team' && <CommunityTeamTab {...tabProps} />}
+      {activeTab === 'cities' && <CommunityCitiesTab {...tabProps} />}
+      {activeTab === 'events' && <CommunityEventsTab {...tabProps} />}
+      {activeTab === 'communications' && <CommunityCommunicationsTab {...tabProps} />}
+      {activeTab === 'incidents' && <CommunityIncidentsTab {...tabProps} />}
+      {activeTab === 'reports' && <CommunityReportsTab {...tabProps} />}
+      {activeTab === 'audit' && <CommunityAuditTab {...tabProps} />}
+    </div>
+  );
+}
