@@ -110,6 +110,13 @@ export const PostCard: React.FC<{
   const hasSlides = !embedUrl && slides.length > 0;
   // Panel 0 is the cover, panels 1..N are the slides.
   const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
+  const slideCount = slides.length + 1;
+  const slideDotIndexes = React.useMemo(() => {
+    const visibleDots = Math.min(slideCount, 7);
+    const safeIndex = Math.max(0, Math.min(slideIndex, slideCount - 1));
+    const start = Math.max(0, Math.min(safeIndex - Math.floor(visibleDots / 2), slideCount - visibleDots));
+    return Array.from({ length: visibleDots }, (_, index) => start + index);
+  }, [slideCount, slideIndex]);
 
   const handleSlideChange = (index: number) => {
     setSlideIndex(index);
@@ -550,7 +557,7 @@ export const PostCard: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("h-[456px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("h-[488px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>
@@ -802,6 +809,18 @@ export const PostCard: React.FC<{
               </button>
             )}
 
+            {hasSlides && post.content && (
+              <button
+                type="button"
+                onClick={handleTranslate}
+                title={t('translate')}
+                aria-label={t('translate')}
+                className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <Languages size={17} aria-hidden="true" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
@@ -814,18 +833,6 @@ export const PostCard: React.FC<{
             </button>
           </div>
         </div>
-
-        {hasSlides && post.content && (
-          <button
-            type="button"
-            onClick={handleTranslate}
-            title={t('translate')}
-            aria-label={t('translate')}
-            className="absolute bottom-3 right-3 z-30 inline-flex h-7 w-7 items-center justify-center rounded-sm border border-white/25 bg-black/70 text-white backdrop-blur-sm transition-colors hover:border-accent/70 hover:bg-surface"
-          >
-            <Languages size={15} aria-hidden="true" />
-          </button>
-        )}
 
         {embedUrl ? (
           <div
@@ -853,7 +860,7 @@ export const PostCard: React.FC<{
           <PostCarousel
             activeIndex={slideIndex}
             onIndexChange={handleSlideChange}
-            showIndicator
+            showIndicator={false}
             showProgress
             enableKeyboard
             staticHeight
@@ -870,59 +877,101 @@ export const PostCard: React.FC<{
         ) : (
           renderCover(true, true)
         )}
-      </div>
 
-      {/* Actions (Simplified Reddit Style) */}
-      <div className="px-2 py-1 flex items-center gap-1 shrink-0">
-        <div className="flex items-center bg-surface-2 rounded-sm mr-2">
-          <button 
+        {/* One compact social bar over the media. The dark fade keeps every
+            control readable on photos and authored slide colours without
+            separating the actions from the visual card. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
+          <button
+            type="button"
             onClick={handleStamp}
+            title={t('like') || 'Gostar'}
             className={cn(
-              "p-2 hover:bg-border transition-colors rounded-sm",
-              isStamped ? "text-accent" : "text-muted-foreground"
+              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2",
+              isStamped && "text-accent"
             )}
           >
-             <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-foreground")} />
+            <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
+            <span className="text-sm font-bold tabular-nums">{stampsCount}</span>
           </button>
-          <span className="text-sm font-bold text-foreground px-1">{stampsCount}</span>
+
+          <button
+            type="button"
+            onClick={() => setShowComments(true)}
+            title={t('comments') || 'Comentários'}
+            className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2"
+          >
+            <MessageCircle size={18} />
+            <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRepost}
+            title={t('repost') || 'Repostar'}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2",
+              isReposted && "text-accent"
+            )}
+          >
+            <Repeat2 size={18} />
+            <span className="text-sm font-bold tabular-nums">{repostsCount}</span>
+          </button>
+
+          {hasSlides && (
+            <div
+              className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center gap-1 px-1"
+              role="group"
+              aria-label={t('slideNavigation') || 'Navegação dos slides'}
+            >
+              {slideDotIndexes.map((index, visibleIndex) => {
+                const isActive = index === slideIndex;
+                const isWindowEdge = slideCount > slideDotIndexes.length
+                  && ((visibleIndex === 0 && index > 0) || (visibleIndex === slideDotIndexes.length - 1 && index < slideCount - 1));
+
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={() => handleSlideChange(index)}
+                    aria-label={`${index + 1} / ${slideCount}`}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full transition-all hover:bg-white",
+                      isActive ? "scale-125 bg-accent" : "bg-white/40",
+                      isWindowEdge && !isActive && "scale-75"
+                    )}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div className="ml-auto flex min-w-0 items-center gap-0.5">
+
+            <button
+              type="button"
+              onClick={() => setShowShareMenu(true)}
+              title={t('share') || 'Partilhar'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Share2 size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSave}
+              title={t('save') || 'Guardar'}
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white",
+                isSaved && "text-accent"
+              )}
+            >
+              <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
+            </button>
+          </div>
         </div>
-
-        <button
-          onClick={() => setShowComments(true)}
-          className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
-        >
-          <MessageCircle size={18} />
-          <span className="text-sm font-bold whitespace-nowrap">{commentsCount} <span className="hidden md:inline">{t('comments') || 'Comments'}</span></span>
-        </button>
-
-        <button
-          onClick={handleRepost}
-          className={cn(
-            "flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors",
-            isReposted ? "text-accent" : "text-muted-foreground"
-          )}
-        >
-          <Repeat2 size={18} />
-          <span className="text-sm font-bold">{repostsCount} <span className="hidden md:inline">{t('repost')}</span></span>
-        </button>
-
-        <button
-          onClick={() => setShowShareMenu(true)}
-          className="flex items-center gap-2 p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
-        >
-          <Share2 size={18} />
-          <span className="text-sm font-bold hidden md:inline">{t('share') || 'Share'}</span>
-        </button>
-
-        <button
-          onClick={handleToggleSave}
-          className={cn(
-            "p-2 hover:bg-surface-2 rounded-sm transition-colors ml-auto",
-            isSaved ? "text-accent" : "text-muted-foreground"
-          )}
-        >
-          <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
-        </button>
       </div>
 
       {/* Video Modal — the iframe only exists here, on click, so the card

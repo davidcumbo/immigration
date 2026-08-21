@@ -259,9 +259,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     const expanded = expandedReplies.has(comment.id);
 
     return (
-      <div className={cn("py-3", depth > 0 && depth <= MAX_INDENT_DEPTH && "ml-9 pl-3 border-l border-border")}>
+      <div className={cn("py-3", depth > 0 && depth <= MAX_INDENT_DEPTH && "ml-9 border-l border-black/25 pl-3 dark:border-black/80")}>
         <div className="flex gap-3">
-          <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
+          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]">
             <Avatar src={comment.author.avatar_url} className="w-full h-full" />
           </div>
           {/* min-w-0: without it, a flex child won't shrink below its content's
@@ -273,25 +273,25 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               {comment.content}
             </p>
             <div className="flex items-center gap-3 mt-1.5">
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-xs font-bold text-[#272729] dark:text-[#d7dadc]">
                 {formatRelativeTime(comment.created_at, language)}
               </span>
               <button
                 onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
-                className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
               >
                 {t('reply')}
               </button>
               <button
                 onClick={() => handleTranslateComment(comment.content)}
-                className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
               >
                 {t('viewTranslation')}
               </button>
               {session?.user.id === comment.author_id && (
                 <button
                   onClick={() => handleDelete(comment.id)}
-                  className="text-xs font-semibold text-muted-foreground hover:text-accent transition-colors"
+                  className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
                 >
                   {t('delete')}
                 </button>
@@ -305,7 +305,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={t('writeReply')}
-                  className="flex-1 bg-surface-2 border border-border rounded-full px-4 py-1.5 text-xs focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
+                  className="flex-1 rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] px-4 py-1.5 text-xs font-semibold text-foreground backdrop-blur-xl transition-all placeholder:text-[#5b5b5b] focus:border-accent/50 focus:outline-none dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)] dark:placeholder:text-[#b8bac0]"
                   onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
                   autoFocus
                 />
@@ -318,7 +318,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 </button>
                 <button
                   onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                  className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                  className="shrink-0 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
                 >
                   {t('cancel')}
                 </button>
@@ -328,9 +328,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             {replyCount > 0 && !expanded && (
               <button
                 onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
-                className="flex items-center gap-2 mt-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                className="mt-2.5 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
               >
-                <span className="w-6 h-px bg-border" />
+                <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
                 {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
               </button>
             )}
@@ -344,9 +344,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 </div>
                 <button
                   onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
-                  className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                  className="flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
                 >
-                  <span className="w-6 h-px bg-border" />
+                  <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
                   {t('hideReplies')}
                 </button>
               </>
@@ -359,7 +359,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           >
             <Heart size={13} className={cn("transition-colors", comment.isLiked ? "fill-accent text-accent" : "text-muted-foreground")} />
             {comment.likes_count > 0 && (
-              <span className="text-[11px] font-semibold text-muted-foreground">{comment.likes_count}</span>
+              <span className="text-[11px] font-bold text-[#272729] dark:text-[#d7dadc]">{comment.likes_count}</span>
             )}
           </button>
         </div>
@@ -373,7 +373,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
       />
       <motion.div
         initial={{ y: "100%" }}
@@ -381,17 +381,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
         exit={{ y: "100%" }}
         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full sm:max-w-lg bg-surface border-t sm:border border-border rounded-t-sm sm:rounded-sm overflow-hidden flex flex-col"
+        className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
         style={{ height: 'min(82vh, 720px)' }}
       >
         {/* Header: drag handle (mobile) + centered title, matching Instagram's
             comment sheet chrome but in the platform's own surface/border tokens. */}
-        <div className="shrink-0 pt-2 pb-3 border-b border-border relative">
-          <div className="w-10 h-1 bg-border rounded-full mx-auto mb-3 sm:hidden" />
+        <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
           <h3 className="text-sm font-semibold text-foreground text-center">{t('comments')}</h3>
           <button
             onClick={onClose}
-            className="absolute right-3 top-2 p-1.5 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
+            className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
           >
             <X size={18} />
           </button>
@@ -403,7 +403,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               <div className="w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
             </div>
           ) : comments.length > 0 ? (
-            <div className="divide-y divide-border/60">
+            <div className="divide-y divide-black/20 dark:divide-black/70">
               {comments.map((comment) => (
                 <CommentItem key={comment.id} comment={comment} />
               ))}
@@ -415,7 +415,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           )}
         </div>
 
-        <div className="shrink-0 border-t border-border">
+        <div className="shrink-0 border-t border-black/25 bg-[rgba(255,255,255,0.16)] backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
           <div className="flex items-center gap-1 px-3 py-2 overflow-x-auto scrollbar-hide">
             {QUICK_REACTIONS.map((emoji) => (
               <button
@@ -428,7 +428,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             ))}
           </div>
           <div className="flex items-center gap-2 px-4 py-3">
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
+            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]">
               <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
             </div>
             <input
@@ -436,7 +436,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder={t('writeComment')}
-              className="flex-1 bg-surface-2 border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
+              className="flex-1 rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] px-4 py-2 text-sm font-semibold text-foreground backdrop-blur-xl transition-all placeholder:text-[#5b5b5b] focus:border-accent/50 focus:outline-none dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)] dark:placeholder:text-[#b8bac0]"
               onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
             />
             <button
