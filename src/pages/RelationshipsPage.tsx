@@ -22,8 +22,11 @@ import {
   Send,
   CheckCircle2,
   Bookmark,
-  Info
+  Info,
+  Pencil,
+  LogIn
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -165,9 +168,22 @@ interface ChatMessage {
   timestamp: string;
 }
 
+function calculateAge(birthDate?: string | null): number | null {
+  if (!birthDate) return null;
+  const dob = new Date(birthDate);
+  if (Number.isNaN(dob.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) age--;
+  return age;
+}
+
+const GENDER_DISPLAY: Record<string, string> = { masculino: 'Masculino', feminino: 'Feminino' };
+
 export function RelationshipsPage() {
   const { t, language } = useLanguage();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { addToast } = useToast();
 
   // Navigation State: 'discover' | 'my-profile' | 'messages'
@@ -187,37 +203,53 @@ export function RelationshipsPage() {
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
   const [newMessageText, setNewMessageText] = useState('');
 
-  // User's own Dating & Friendship Profile (Stored in LocalStorage for seamless fallback)
-  const [myProfile, setMyProfile] = useState({
+  // Identity fields (name, age, gender, origin, location, bio, photo) come straight from the
+  // user's account profile — no separate dating-profile form to keep in sync with it.
+  const accountProfile = React.useMemo(() => {
+    const currentLocation = [profile?.current_city, profile?.country].filter(Boolean).join(', ');
+    const origin = [profile?.origin_city, profile?.origin_country].filter(Boolean).join(', ');
+    return {
+      name: profile?.full_name || (language === 'pt' ? 'Seu Nome' : 'Your Name'),
+      age: calculateAge(profile?.birth_date),
+      gender: GENDER_DISPLAY[profile?.gender || ''] || '',
+      origin: origin || (language === 'pt' ? 'Não informado' : 'Not set'),
+      current_location: currentLocation || (language === 'pt' ? 'Não informado' : 'Not set'),
+      bio: profile?.bio || '',
+      avatar: profile?.avatar_url || ''
+    };
+  }, [profile, language]);
+
+  // Dating-specific fields that have no equivalent on the account profile — these still
+  // need their own local settings.
+  const [datingSettings, setDatingSettings] = useState({
     participating: true,
-    name: user?.user_metadata?.full_name || 'Seu Nome',
-    age: 28,
-    gender: 'Masculino',
-    origin: 'Brasil',
-    current_location: 'Lisboa, Portugal',
-    looking_for: 'both',
-    bio: 'Olá! Sou membro da comunidade diaspora e quero expandir minha rede de conexões.',
+    looking_for: 'both' as 'dating' | 'friendship' | 'both',
     interests: ['Viagens', 'Café', 'Conversas'],
     whatsapp: '',
-    instagram: '',
-    avatar: user?.user_metadata?.avatar_url || ''
+    instagram: ''
   });
 
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const myProfile = { ...accountProfile, ...datingSettings };
+
   const [newInterest, setNewInterest] = useState('');
 
   // Load from localStorage on mount
   useEffect(() => {
-    const savedProfile = localStorage.getItem('diaspora_relationship_profile');
-    if (savedProfile) {
+    const savedSettings = localStorage.getItem('diaspora_relationship_profile');
+    if (savedSettings) {
       try {
-        const parsed = JSON.parse(savedProfile);
-        if (parsed && parsed.gender !== 'Masculino' && parsed.gender !== 'Feminino') {
-          parsed.gender = 'Masculino';
-        }
-        setMyProfile(parsed);
+        // Picked field-by-field: entries saved before identity moved to the account
+        // profile also carry stale name/age/location keys that must not come back.
+        const { participating, looking_for, interests, whatsapp, instagram } = JSON.parse(savedSettings);
+        setDatingSettings(prev => ({
+          participating: participating ?? prev.participating,
+          looking_for: looking_for ?? prev.looking_for,
+          interests: interests ?? prev.interests,
+          whatsapp: whatsapp ?? prev.whatsapp,
+          instagram: instagram ?? prev.instagram
+        }));
       } catch (e) {
-        console.error('Error parsing relationship profile:', e);
+        console.error('Error parsing relationship settings:', e);
       }
     }
 
@@ -243,10 +275,10 @@ export function RelationshipsPage() {
     }
   }, []);
 
-  // Save profile to LocalStorage helper
-  const saveMyProfile = (updatedProfile: typeof myProfile) => {
-    setMyProfile(updatedProfile);
-    localStorage.setItem('diaspora_relationship_profile', JSON.stringify(updatedProfile));
+  // Save dating-specific settings to LocalStorage helper
+  const saveDatingSettings = (updated: typeof datingSettings) => {
+    setDatingSettings(updated);
+    localStorage.setItem('diaspora_relationship_profile', JSON.stringify(updated));
   };
 
   // Handle Like Action
@@ -389,33 +421,31 @@ export function RelationshipsPage() {
   // Calculate profile completeness %
   const calculateCompleteness = () => {
     let score = 0;
-    if (myProfile.name && myProfile.name !== 'Seu Nome') score += 20;
-    if (myProfile.age && myProfile.age > 0) score += 10;
-    if (myProfile.bio && myProfile.bio.length > 20) score += 25;
-    if (myProfile.interests && myProfile.interests.length > 0) score += 15;
-    if (myProfile.whatsapp || myProfile.instagram) score += 15;
-    if (myProfile.gender) score += 15;
+    if (profile?.full_name) score += 20;
+    if (accountProfile.age) score += 10;
+    if (profile?.bio && profile.bio.length > 20) score += 25;
+    if (datingSettings.interests && datingSettings.interests.length > 0) score += 15;
+    if (datingSettings.whatsapp || datingSettings.instagram) score += 15;
+    if (profile?.gender) score += 15;
     return score;
   };
 
   const handleAddInterest = () => {
     const trimmed = newInterest.trim();
-    if (trimmed && !myProfile.interests.includes(trimmed)) {
-      const updated = {
-        ...myProfile,
-        interests: [...myProfile.interests, trimmed]
-      };
-      saveMyProfile(updated);
+    if (trimmed && !datingSettings.interests.includes(trimmed)) {
+      saveDatingSettings({
+        ...datingSettings,
+        interests: [...datingSettings.interests, trimmed]
+      });
       setNewInterest('');
     }
   };
 
   const handleRemoveInterest = (tag: string) => {
-    const updated = {
-      ...myProfile,
-      interests: myProfile.interests.filter(i => i !== tag)
-    };
-    saveMyProfile(updated);
+    saveDatingSettings({
+      ...datingSettings,
+      interests: datingSettings.interests.filter(i => i !== tag)
+    });
   };
 
   return (
@@ -886,14 +916,14 @@ export function RelationshipsPage() {
                 {/* Toggle to participate */}
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-400 font-semibold">
-                    {myProfile.participating ? (language === 'pt' ? 'Visível' : 'Visible') : (language === 'pt' ? 'Invisível' : 'Invisible')}
+                    {datingSettings.participating ? (language === 'pt' ? 'Visível' : 'Visible') : (language === 'pt' ? 'Invisível' : 'Invisible')}
                   </span>
-                  <button 
+                  <button
                     onClick={() => {
-                      const updated = { ...myProfile, participating: !myProfile.participating };
-                      saveMyProfile(updated);
+                      const updated = { ...datingSettings, participating: !datingSettings.participating };
+                      saveDatingSettings(updated);
                       addToast(
-                        updated.participating 
+                        updated.participating
                           ? (language === 'pt' ? 'Seu perfil agora está visível na busca! 🟢' : 'Your profile is now visible in search! 🟢')
                           : (language === 'pt' ? 'Seu perfil foi ocultado com sucesso! 🔴' : 'Your profile was successfully hidden! 🔴'),
                         'info'
@@ -901,64 +931,82 @@ export function RelationshipsPage() {
                     }}
                     className={cn(
                       "w-11 h-6 rounded-full transition-all relative flex items-center px-1",
-                      myProfile.participating ? "bg-accent" : "bg-gray-700"
+                      datingSettings.participating ? "bg-accent" : "bg-gray-700"
                     )}
                   >
-                    <motion.div 
-                      layout 
+                    <motion.div
+                      layout
                       className="w-4 h-4 bg-white rounded-full"
-                      animate={{ x: myProfile.participating ? 20 : 0 }}
+                      animate={{ x: datingSettings.participating ? 20 : 0 }}
                     />
                   </button>
                 </div>
               </div>
 
-              {/* Form entries */}
+              {!user ? (
+                <div className="py-10 text-center">
+                  <LogIn size={32} className="mx-auto text-gray-600 mb-3" />
+                  <p className="text-gray-300 font-bold mb-1 text-xs">
+                    {language === 'pt' ? 'Faça login para configurar seu perfil' : 'Sign in to set up your profile'}
+                  </p>
+                  <p className="text-gray-500 text-sm mb-4">
+                    {language === 'pt' ? 'Seus dados de nome, foto e bio vêm da sua conta.' : 'Your name, photo, and bio come from your account.'}
+                  </p>
+                  <Link
+                    to="/auth"
+                    className="inline-flex px-4 py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-xs font-semibold transition-colors"
+                  >
+                    {language === 'pt' ? 'Entrar' : 'Sign In'}
+                  </Link>
+                </div>
+              ) : (
               <div className="space-y-4">
+                {/* Read-only identity block, sourced from the account profile */}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-gray-400">
+                    {language === 'pt' ? 'Dados do seu perfil' : 'Your profile details'}
+                  </span>
+                  <Link
+                    to="/settings"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:text-accent-hover transition-colors"
+                  >
+                    <Pencil size={11} />
+                    {language === 'pt' ? 'Editar no Perfil' : 'Edit in Profile'}
+                  </Link>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Name field */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('displayName') : 'Display Name'}</label>
-                    <input 
-                      type="text" 
-                      value={myProfile.name}
-                      onChange={(e) => saveMyProfile({ ...myProfile, name: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
+                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
+                      {accountProfile.name}
+                    </div>
                   </div>
 
-                  {/* Age field */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourAge') : 'Your Age'}</label>
-                    <input 
-                      type="number" 
-                      value={myProfile.age}
-                      onChange={(e) => saveMyProfile({ ...myProfile, age: parseInt(e.target.value) || 18 })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
+                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
+                      {accountProfile.age ?? (language === 'pt' ? 'Não informado' : 'Not set')}
+                    </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Gender field */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('gender') : 'Gender'}</label>
-                    <select 
-                      value={myProfile.gender}
-                      onChange={(e) => saveMyProfile({ ...myProfile, gender: e.target.value })}
-                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-                    >
-                      <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
-                      <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
-                    </select>
+                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
+                      {accountProfile.gender
+                        ? (language === 'pt' ? accountProfile.gender : (accountProfile.gender === 'Feminino' ? 'Female' : 'Male'))
+                        : (language === 'pt' ? 'Não informado' : 'Not set')}
+                    </div>
                   </div>
 
-                  {/* Looking for field */}
+                  {/* Looking for field — dating-specific, not part of the account profile */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'O que busca?' : 'Looking For?'}</label>
-                    <select 
-                      value={myProfile.looking_for}
-                      onChange={(e) => saveMyProfile({ ...myProfile, looking_for: e.target.value as any })}
+                    <select
+                      value={datingSettings.looking_for}
+                      onChange={(e) => saveDatingSettings({ ...datingSettings, looking_for: e.target.value as any })}
                       className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
                     >
                       <option value="both">{language === 'pt' ? 'Dating & Amigos' : 'Dating & Friends'}</option>
@@ -969,55 +1017,41 @@ export function RelationshipsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Origin field */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('originCountryLabel') : 'Country of Origin'}</label>
-                    <input 
-                      type="text" 
-                      value={myProfile.origin}
-                      placeholder={t('countryExamplesPlaceholder')}
-                      onChange={(e) => saveMyProfile({ ...myProfile, origin: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
+                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
+                      {accountProfile.origin}
+                    </div>
                   </div>
 
-                  {/* Destination field */}
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('currentLocationLabel') : 'Current Location'}</label>
-                    <input 
-                      type="text" 
-                      value={myProfile.current_location}
-                      placeholder={t('cityExamplesPlaceholder')}
-                      onChange={(e) => saveMyProfile({ ...myProfile, current_location: e.target.value })}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
+                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
+                      {accountProfile.current_location}
+                    </div>
                   </div>
                 </div>
 
-                {/* Bio text field */}
+                {/* Bio, read-only */}
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourBio') : 'Your Bio / Presentation'}</label>
-                  <textarea 
-                    rows={4}
-                    value={myProfile.bio}
-                    placeholder={language === 'pt' ? 'Fale um pouco sobre você, seu trabalho, o que gosta de fazer no final de semana e o tipo de pessoa que gostaria de encontrar...' : 'Tell us a bit about yourself, your work, what you like doing on weekends, and what kind of connections you would like to make...'}
-                    onChange={(e) => saveMyProfile({ ...myProfile, bio: e.target.value })}
-                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all resize-none leading-relaxed"
-                  />
+                  <div className="w-full min-h-[6rem] bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground whitespace-pre-wrap leading-relaxed">
+                    {accountProfile.bio || (language === 'pt' ? 'Adicione uma bio no seu Perfil para aparecer aqui.' : 'Add a bio in your Profile to have it show up here.')}
+                  </div>
                 </div>
 
-                {/* Social media connections */}
+                {/* Social media connections — dating-specific contact details */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
                       <Instagram size={12} className="text-accent" />
                       {t('instagramOptional')}
                     </label>
-                    <input 
-                      type="text" 
-                      value={myProfile.instagram}
+                    <input
+                      type="text"
+                      value={datingSettings.instagram}
                       placeholder={t('yourHandlePlaceholder')}
-                      onChange={(e) => saveMyProfile({ ...myProfile, instagram: e.target.value })}
+                      onChange={(e) => saveDatingSettings({ ...datingSettings, instagram: e.target.value })}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
@@ -1027,26 +1061,14 @@ export function RelationshipsPage() {
                       <Send size={12} className="text-accent rotate-45" />
                       {t('whatsappOptional')}
                     </label>
-                    <input 
-                      type="text" 
-                      value={myProfile.whatsapp}
+                    <input
+                      type="text"
+                      value={datingSettings.whatsapp}
                       placeholder="+55 11 99999-9999"
-                      onChange={(e) => saveMyProfile({ ...myProfile, whatsapp: e.target.value })}
+                      onChange={(e) => saveDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
-                </div>
-
-                {/* Photo URL selection (Simulated custom avatar) */}
-                <div className="space-y-1.5 pt-2">
-                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'URL da Imagem de Perfil' : 'Profile Image URL'}</label>
-                  <input 
-                    type="text" 
-                    value={myProfile.avatar}
-                    placeholder={t('unsplashLinkPlaceholder')}
-                    onChange={(e) => saveMyProfile({ ...myProfile, avatar: e.target.value })}
-                    className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                  />
                 </div>
 
                 {/* Interests Tag manager */}
@@ -1088,6 +1110,7 @@ export function RelationshipsPage() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Right Col: Interactive Live Preview Card */}
@@ -1150,7 +1173,8 @@ export function RelationshipsPage() {
                   <div className="p-4 space-y-2">
                     <div className="flex items-baseline justify-between">
                       <h4 className="font-semibold text-sm tracking-wide text-foreground">
-                        {myProfile.name}, <span className="font-medium text-gray-300 not-italic">{myProfile.age}</span>
+                        {myProfile.name}
+                        {myProfile.age && <span className="font-medium text-gray-300 not-italic">, {myProfile.age}</span>}
                       </h4>
                       <span className="text-gray-500 text-sm font-bold">{myProfile.gender}</span>
                     </div>
