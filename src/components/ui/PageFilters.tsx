@@ -107,7 +107,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
           triggerClassName,
         )}
       >
-        <Filter size={20} aria-hidden="true" />
+        <Filter size={18} aria-hidden="true" />
       </button>
 
       {typeof document !== 'undefined' && createPortal(
@@ -119,7 +119,7 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
           aria-expanded={open}
           className="fixed right-2.5 top-2 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
         >
-          <Filter size={20} aria-hidden="true" />
+          <Filter size={18} aria-hidden="true" />
         </button>,
         document.body,
       )}
