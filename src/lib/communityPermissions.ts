@@ -29,6 +29,7 @@ export const COMMUNITY_PERMISSIONS = [
   'community.events.read',
   'community.attendance.read',
   'community.contributions.read',
+  'community.contributions.manage',
   'community.communications.send',
   'community.incidents.read',
   'community.incidents.manage',
@@ -83,6 +84,7 @@ export const ROLE_PERMISSIONS: Record<CommunityRole, readonly Permission[]> = {
     'community.events.read',
     'community.attendance.read',
     'community.contributions.read',
+    'community.contributions.manage',
     'community.communications.send',
     'community.incidents.read',
     'community.incidents.manage',
@@ -99,6 +101,7 @@ export const ROLE_PERMISSIONS: Record<CommunityRole, readonly Permission[]> = {
     'community.events.read',
     'community.attendance.read',
     'community.contributions.read',
+    'community.contributions.manage',
     'community.communications.send',
     'community.incidents.read',
     'community.incidents.manage',
@@ -112,6 +115,7 @@ export const ROLE_PERMISSIONS: Record<CommunityRole, readonly Permission[]> = {
     'community.events.read',
     'community.attendance.read',
     'community.contributions.read',
+    'community.contributions.manage',
     'community.communications.send',
   ],
   member: [],
@@ -194,6 +198,7 @@ export const COMMUNITY_TABS = [
   'team',
   'cities',
   'events',
+  'contributions',
   'communications',
   'incidents',
   'reports',
@@ -208,6 +213,7 @@ const TAB_PERMISSION: Record<CommunityTab, Permission> = {
   team: 'community.team.read',
   cities: 'community.dashboard.read',
   events: 'community.events.read',
+  contributions: 'community.contributions.read',
   communications: 'community.communications.send',
   incidents: 'community.incidents.read',
   reports: 'community.reports.read',
@@ -218,7 +224,9 @@ const TAB_PERMISSION: Record<CommunityTab, Permission> = {
  *  ones — there is no country or city dimension to their access. */
 export function visibleTabs(context: CommunityContext | null | undefined): CommunityTab[] {
   if (!context) return [];
-  const organizerTabs: CommunityTab[] = ['overview', 'events'];
+  // An Organizer reviews the requests for their own events, so Contributions is
+  // one of the event-shaped tabs they get.
+  const organizerTabs: CommunityTab[] = ['overview', 'events', 'contributions'];
   return COMMUNITY_TABS.filter((tab) => {
     if (!context.permissions.includes(TAB_PERMISSION[tab])) return false;
     if (context.role === 'organizer') return organizerTabs.includes(tab);

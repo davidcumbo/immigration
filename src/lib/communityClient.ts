@@ -91,9 +91,12 @@ export interface CommunityOverview {
   /** Check-ins recorded by the existing QR attendance flow — physical presence. */
   qr_attendances: number;
   attendance_rate: number | null;
-  /** Null until the platform has a contribution store; never derived from the
-   *  two counters above, which measure different things. */
+  /** Number of confirmed contribution records — a count, never an amount. */
   confirmed_contributions: number | null;
+  /** The money, split per currency so nothing is summed across currencies. */
+  contribution_totals: ContributionCurrencyTotal[];
+  /** Participation requests still awaiting a decision. */
+  pending_requests: number;
   contributions_tracked: boolean;
   community_leaders: number;
   organizers: number;
@@ -164,7 +167,9 @@ export interface CommunityMemberDetail {
   confirmed_participations: number;
   qr_attendances: number;
   no_shows: number;
+  /** Null when the viewer holds members.read but not contributions.read. */
   confirmed_contributions: number | null;
+  contribution_totals: ContributionCurrencyTotal[] | null;
   contributions_tracked: boolean;
   last_community_activity: string | null;
   community_status: 'active' | 'suspended';
@@ -345,6 +350,135 @@ export function fetchEventParticipants(input: {
     p_status: input.status ?? null,
     p_limit: input.limit ?? 50,
     p_offset: input.offset ?? 0,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Contributions
+// ---------------------------------------------------------------------------
+
+/** Money is always reported per currency — an event fixes one currency, but a
+ *  country-wide view can legitimately span several, and those must never be
+ *  added together. */
+export interface ContributionCurrencyTotal {
+  currency: string;
+  total: number;
+  count: number;
+}
+
+export interface CommunityPendingRequestRow {
+  registration_id: string;
+  event_id: string;
+  event_title: string;
+  event_city: string;
+  event_date: string;
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  /** What the member pledged when requesting. Confirmed only on approval. */
+  declared_amount: number | null;
+  currency: string | null;
+  requested_at: string;
+  total_count: number;
+}
+
+export function fetchPendingParticipations(input: {
+  countryId: string | null;
+  city?: string | null;
+  eventId?: string | null;
+  limit?: number;
+  offset?: number;
+}) {
+  return rpc<CommunityPendingRequestRow[]>('community_pending_participations', {
+    p_country_id: input.countryId,
+    p_city: input.city ?? null,
+    p_event_id: input.eventId ?? null,
+    p_limit: input.limit ?? 25,
+    p_offset: input.offset ?? 0,
+  });
+}
+
+export interface CommunityContributionRow {
+  contribution_id: string;
+  event_id: string;
+  event_title: string;
+  event_city: string;
+  event_date: string;
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  amount: number;
+  currency: string;
+  status: 'confirmed' | 'voided';
+  confirmed_by_name: string | null;
+  confirmed_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+  note: string | null;
+  total_count: number;
+}
+
+export function fetchContributions(input: {
+  countryId: string | null;
+  city?: string | null;
+  eventId?: string | null;
+  status?: 'confirmed' | 'voided' | 'all';
+  limit?: number;
+  offset?: number;
+}) {
+  return rpc<CommunityContributionRow[]>('community_contributions_list', {
+    p_country_id: input.countryId,
+    p_city: input.city ?? null,
+    p_event_id: input.eventId ?? null,
+    p_status: input.status ?? 'confirmed',
+    p_limit: input.limit ?? 25,
+    p_offset: input.offset ?? 0,
+  });
+}
+
+export interface ContributionTotals {
+  totals: ContributionCurrencyTotal[];
+  contributors: number;
+  pending_requests: number;
+}
+
+export function fetchContributionTotals(input: {
+  countryId: string | null;
+  city?: string | null;
+  eventId?: string | null;
+}) {
+  return rpc<ContributionTotals>('community_contribution_totals', {
+    p_country_id: input.countryId,
+    p_city: input.city ?? null,
+    p_event_id: input.eventId ?? null,
+  });
+}
+
+/** Approving confirms the member's pledged amount into the ledger. The amount is
+ *  never sent from here — the server reads it from the stored request, so a
+ *  reviewer cannot alter what the member declared. */
+export function reviewParticipation(input: {
+  registrationId: string;
+  decision: 'approve' | 'reject';
+  note?: string | null;
+}) {
+  return rpc<{ ok: boolean; status: string; contribution_id: string | null }>(
+    'community_review_participation',
+    {
+      p_registration_id: input.registrationId,
+      p_decision: input.decision,
+      p_note: input.note ?? null,
+    },
+  );
+}
+
+/** Corrections are voids, never edits — the ledger keeps the whole history. */
+export function voidContribution(input: { contributionId: string; reason: string }) {
+  return rpc<{ ok: boolean }>('community_void_contribution', {
+    p_contribution_id: input.contributionId,
+    p_reason: input.reason,
   });
 }
 

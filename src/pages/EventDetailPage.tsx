@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
-import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown } from 'lucide-react';
+import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -20,6 +20,7 @@ export function EventDetailPage() {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [contributionInput, setContributionInput] = useState('');
 
   const fetchEvent = async () => {
     if (!id) return;
@@ -38,7 +39,7 @@ export function EventDetailPage() {
       // fails against the column-restricted grant.
       const { data: reg } = await supabase
         .from('event_participants')
-        .select('id, event_id, user_id, status, registered_at, checkin_at')
+        .select('id, event_id, user_id, status, registered_at, checkin_at, contribution_declared')
         .eq('event_id', id)
         .eq('user_id', profile.id)
         .maybeSingle();
@@ -67,11 +68,33 @@ export function EventDetailPage() {
 
   const handleParticipate = async () => {
     if (!id) return;
+
+    // Events that collect turn joining into a *request*: the member declares
+    // what they will contribute and a leader confirms it. The server enforces
+    // this too — it refuses a collecting event without a valid amount.
+    let contribution: number | null = null;
+    if (event?.contributions_enabled) {
+      const parsed = Number(contributionInput.replace(',', '.'));
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        addToast(t('evContributionInvalid'), 'error');
+        return;
+      }
+      contribution = parsed;
+    }
+
     try {
       setIsSubmitting(true);
-      const { error } = await supabase.rpc('register_for_event', { p_event_id: id });
+      const { data, error } = await supabase.rpc('register_for_event', {
+        p_event_id: id,
+        p_contribution: contribution,
+      });
       if (error) throw error;
-      addToast(t('registrationConfirmed'), 'success');
+      const result = data as { status?: string } | null;
+      addToast(
+        result?.status === 'pendente' ? t('evRequestPending') : t('registrationConfirmed'),
+        'success',
+      );
+      setContributionInput('');
       await fetchEvent();
     } catch (err: any) {
       console.error('Error registering for event:', err);
@@ -251,14 +274,69 @@ export function EventDetailPage() {
 
             <div className="mt-4">
               {!registration && (
-                <button
-                  onClick={handleParticipate}
-                  disabled={isSubmitting || isFull}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-                  {isFull ? t('eventFull') : t('participate')}
-                </button>
+                <div className="space-y-3">
+                  {event?.contributions_enabled && (
+                    <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
+                      <div className="flex items-center gap-2 text-sm font-bold text-accent">
+                        <Coins size={16} /> {t('evContributionRequired')}
+                      </div>
+                      <label className="block text-xs font-semibold text-muted-foreground">
+                        {t('evContributionAmount')}
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={contributionInput}
+                          onChange={(e) => setContributionInput(e.target.value)}
+                          className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/40"
+                          placeholder="0.00"
+                        />
+                        <span className="shrink-0 text-sm font-bold text-muted-foreground">
+                          {event.contribution_currency}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {t('evContributionExplain')}
+                      </p>
+                    </div>
+                  )}
+                  <button
+                    onClick={handleParticipate}
+                    disabled={isSubmitting || isFull}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                    {isFull ? t('eventFull')
+                      : event?.contributions_enabled ? t('evRequestParticipation')
+                      : t('participate')}
+                  </button>
+                </div>
+              )}
+
+              {registration?.status === 'pendente' && (
+                <div className="space-y-3 rounded-sm border border-border bg-surface p-4 text-center">
+                  <div className="flex items-center justify-center gap-2 text-sm font-bold text-foreground">
+                    <Clock size={16} /> {t('evRequestPending')}
+                  </div>
+                  {registration.contribution_declared !== null && (
+                    <p className="text-sm font-semibold text-accent">
+                      {t('evYourContribution')}: {registration.contribution_declared}{' '}
+                      {event?.contribution_currency}
+                    </p>
+                  )}
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t('evRequestPendingHint')}
+                  </p>
+                </div>
+              )}
+
+              {registration?.status === 'rejeitado' && (
+                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                  <p className="text-sm font-semibold text-muted-foreground">{t('evRequestRejected')}</p>
+                </div>
               )}
 
               {registration?.status === 'inscrito' && (

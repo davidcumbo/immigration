@@ -1803,6 +1803,96 @@ export type Database = {
         }
         Relationships: []
       }
+      community_contributions: {
+        Row: {
+          amount: number
+          city: string | null
+          city_key: string | null
+          confirmed_at: string
+          confirmed_by: string | null
+          country_id: string
+          created_at: string
+          currency: string
+          declared_at: string | null
+          event_id: string
+          id: string
+          note: string | null
+          registration_id: string | null
+          status: string
+          user_id: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        Insert: {
+          amount: number
+          city?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          country_id: string
+          created_at?: string
+          currency: string
+          declared_at?: string | null
+          event_id: string
+          id?: string
+          note?: string | null
+          registration_id?: string | null
+          status?: string
+          user_id: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount?: number
+          city?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          country_id?: string
+          created_at?: string
+          currency?: string
+          declared_at?: string | null
+          event_id?: string
+          id?: string
+          note?: string | null
+          registration_id?: string | null
+          status?: string
+          user_id?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_contributions_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "community_contributions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: false
+            referencedRelation: "event_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       community_incident_updates: {
         Row: {
           author_id: string | null
@@ -2626,6 +2716,7 @@ export type Database = {
         Row: {
           checkin_at: string | null
           checkin_by: string | null
+          contribution_declared: number | null
           event_id: string
           id: string
           qr_code: string
@@ -2636,6 +2727,7 @@ export type Database = {
         Insert: {
           checkin_at?: string | null
           checkin_by?: string | null
+          contribution_declared?: number | null
           event_id: string
           id?: string
           qr_code?: string
@@ -2646,6 +2738,7 @@ export type Database = {
         Update: {
           checkin_at?: string | null
           checkin_by?: string | null
+          contribution_declared?: number | null
           event_id?: string
           id?: string
           qr_code?: string
@@ -2696,6 +2789,8 @@ export type Database = {
           address: string | null
           category: string
           city: string
+          contribution_currency: string | null
+          contributions_enabled: boolean
           country_id: string
           created_at: string
           description: string | null
@@ -2713,6 +2808,8 @@ export type Database = {
           address?: string | null
           category: string
           city: string
+          contribution_currency: string | null
+          contributions_enabled: boolean
           country_id: string
           created_at?: string
           description?: string | null
@@ -2730,6 +2827,8 @@ export type Database = {
           address?: string | null
           category?: string
           city?: string
+          contribution_currency?: string | null
+          contributions_enabled?: boolean
           country_id?: string
           created_at?: string
           description?: string | null
@@ -6858,6 +6957,72 @@ export type Database = {
         }[]
       }
       community_context: { Args: never; Returns: Json }
+      community_contribution_totals: {
+        Args: { p_city?: string; p_country_id?: string; p_event_id?: string }
+        Returns: Json
+      }
+      community_contributions_list: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_limit?: number
+          p_offset?: number
+          p_status?: string
+        }
+        Returns: {
+          amount: number
+          avatar_url: string
+          confirmed_at: string
+          confirmed_by_name: string
+          contribution_id: string
+          currency: string
+          event_city: string
+          event_date: string
+          event_id: string
+          event_title: string
+          full_name: string
+          note: string
+          status: string
+          total_count: number
+          user_id: string
+          username: string
+          void_reason: string
+          voided_at: string
+        }[]
+      }
+      community_pending_participations: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          avatar_url: string
+          currency: string
+          declared_amount: number
+          event_city: string
+          event_date: string
+          event_id: string
+          event_title: string
+          full_name: string
+          registration_id: string
+          requested_at: string
+          total_count: number
+          user_id: string
+          username: string
+        }[]
+      }
+      community_review_participation: {
+        Args: { p_decision: string; p_note?: string; p_registration_id: string }
+        Returns: Json
+      }
+      community_void_contribution: {
+        Args: { p_contribution_id: string; p_reason: string }
+        Returns: Json
+      }
       community_create_incident: {
         Args: {
           p_category: string
@@ -7518,7 +7683,10 @@ export type Database = {
         Args: { p_reason?: string; p_usage_event_id: string }
         Returns: Json
       }
-      register_for_event: { Args: { p_event_id: string }; Returns: Json }
+      register_for_event: {
+        Args: { p_contribution?: number; p_event_id: string }
+        Returns: Json
+      }
       remove_coordinator: { Args: { p_user_id: string }; Returns: Json }
       remove_national_leader: { Args: { p_country_id: string }; Returns: Json }
       render_notification_email: {

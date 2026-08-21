@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert, Coins } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -22,6 +22,9 @@ export function CreateEventPage() {
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [noLimit, setNoLimit] = useState(true);
+  const [collectContributions, setCollectContributions] = useState(false);
+  const [contributionCurrency, setContributionCurrency] = useState('EUR');
+  const [currencies, setCurrencies] = useState<{ code: string; name: string }[]>([]);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -42,6 +45,13 @@ export function CreateEventPage() {
     const init = async () => {
       const { data: continentData } = await supabase.from('continents').select('*').order('name');
       setContinents(continentData || []);
+
+      const { data: currencyData } = await supabase
+        .from('financial_currencies')
+        .select('code, name')
+        .eq('is_active', true)
+        .order('code');
+      setCurrencies(currencyData || []);
 
       if (profile?.leadership_country_id) {
         const { data: countryRow } = await supabase
@@ -95,7 +105,11 @@ export function CreateEventPage() {
         event_date: formData.event_date,
         start_time: formData.start_time,
         end_time: formData.end_time || null,
-        max_participants: noLimit ? null : (formData.max_participants ? parseInt(formData.max_participants, 10) : null)
+        max_participants: noLimit ? null : (formData.max_participants ? parseInt(formData.max_participants, 10) : null),
+        contributions_enabled: collectContributions,
+        // A DB check constraint keeps these two consistent, so the currency must
+        // be cleared when the event does not collect.
+        contribution_currency: collectContributions ? contributionCurrency : null,
       }).select('id').single();
 
       if (error) throw error;
@@ -338,11 +352,60 @@ export function CreateEventPage() {
                     )}
                   </div>
 
+                  {/* Turning this on changes how people join: joining becomes a
+                      request carrying a declared amount, which a leader accepts
+                      before it counts as a contribution. */}
+                  <div className="pt-6 border-t border-border">
+                    <label className="text-sm font-bold text-muted-foreground mb-3 block">
+                      {t('evCollectContributions')}
+                    </label>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <button
+                        type="button"
+                        onClick={() => setCollectContributions(false)}
+                        className={`p-4 rounded-sm border text-sm font-semibold transition-all ${!collectContributions ? 'bg-accent/10 border-accent text-accent' : 'bg-background border-border text-muted-foreground'}`}
+                      >
+                        {t('evNoContributions')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCollectContributions(true)}
+                        className={`p-4 rounded-sm border text-sm font-semibold transition-all ${collectContributions ? 'bg-accent/10 border-accent text-accent' : 'bg-background border-border text-muted-foreground'}`}
+                      >
+                        {t('evCollectContributions')}
+                      </button>
+                    </div>
+                    {collectContributions && (
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold text-muted-foreground block">
+                          {t('evContributionCurrency')}
+                        </label>
+                        <select
+                          value={contributionCurrency}
+                          onChange={(e) => setContributionCurrency(e.target.value)}
+                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                        >
+                          {currencies.map((c) => (
+                            <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+                          ))}
+                        </select>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {t('evContributionCurrencyHint')}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="p-4 bg-surface-2 border border-border rounded-sm space-y-2 text-sm">
                     <p className="font-semibold text-foreground">{formData.title}</p>
                     <p className="text-muted-foreground flex items-center gap-2"><MapPin size={13} /> {formData.city}</p>
                     <p className="text-muted-foreground flex items-center gap-2"><Calendar size={13} /> {formData.event_date} · {formData.start_time}</p>
                     <p className="text-muted-foreground flex items-center gap-2"><Users size={13} /> {noLimit ? t('noParticipantLimit') : (formData.max_participants || '—')}</p>
+                    {collectContributions && (
+                      <p className="text-accent flex items-center gap-2 font-semibold">
+                        <Coins size={13} /> {t('evCollectContributions')} · {contributionCurrency}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex gap-4">

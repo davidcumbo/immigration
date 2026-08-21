@@ -13,6 +13,7 @@ import { CommunityMembersTab } from '../components/community/CommunityMembersTab
 import { CommunityTeamTab } from '../components/community/CommunityTeamTab';
 import { CommunityCitiesTab } from '../components/community/CommunityCitiesTab';
 import { CommunityEventsTab } from '../components/community/CommunityEventsTab';
+import { CommunityContributionsTab } from '../components/community/CommunityContributionsTab';
 import { CommunityCommunicationsTab } from '../components/community/CommunityCommunicationsTab';
 import { CommunityIncidentsTab } from '../components/community/CommunityIncidentsTab';
 import { CommunityReportsTab } from '../components/community/CommunityReportsTab';
@@ -101,6 +102,7 @@ export function CommunityManagementPage() {
     team: t('cmTabTeam'),
     cities: t('cmTabCities'),
     events: t('cmTabEvents'),
+    contributions: t('cmTabContributions'),
     communications: t('cmTabCommunications'),
     incidents: t('cmTabIncidents'),
     reports: t('cmTabReports'),
@@ -178,6 +180,7 @@ export function CommunityManagementPage() {
       {activeTab === 'team' && <CommunityTeamTab {...tabProps} />}
       {activeTab === 'cities' && <CommunityCitiesTab {...tabProps} />}
       {activeTab === 'events' && <CommunityEventsTab {...tabProps} />}
+      {activeTab === 'contributions' && <CommunityContributionsTab {...tabProps} />}
       {activeTab === 'communications' && <CommunityCommunicationsTab {...tabProps} />}
       {activeTab === 'incidents' && <CommunityIncidentsTab {...tabProps} />}
       {activeTab === 'reports' && <CommunityReportsTab {...tabProps} />}

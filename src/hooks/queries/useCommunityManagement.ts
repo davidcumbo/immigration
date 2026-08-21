@@ -90,6 +90,42 @@ export function useCommunityEventParticipants(eventId: string | null, status: st
   });
 }
 
+export function useCommunityPendingRequests(
+  input: Parameters<typeof api.fetchPendingParticipations>[0],
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'pending-requests', input],
+    queryFn: () => api.fetchPendingParticipations(input),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useCommunityContributions(
+  input: Parameters<typeof api.fetchContributions>[0],
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'contributions', input],
+    queryFn: () => api.fetchContributions(input),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useCommunityContributionTotals(
+  input: Parameters<typeof api.fetchContributionTotals>[0],
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'contribution-totals', input],
+    queryFn: () => api.fetchContributionTotals(input),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useCommunityIncidents(
   input: Parameters<typeof api.fetchIncidents>[0] | null,
   enabled = true,
@@ -155,3 +191,5 @@ export const useCreateIncident = () => useCommunityMutation(api.createIncident);
 export const useUpdateIncident = () => useCommunityMutation(api.updateIncident);
 export const useCreateReport = () => useCommunityMutation(api.createReport);
 export const useSendCommunication = () => useCommunityMutation(api.sendCommunication);
+export const useReviewParticipation = () => useCommunityMutation(api.reviewParticipation);
+export const useVoidContribution = () => useCommunityMutation(api.voidContribution);
