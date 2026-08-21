@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2 } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
@@ -1748,14 +1748,29 @@ export function AdminPage() {
                 <tab.icon size={16} className={isActive ? "text-foreground" : "text-muted-foreground group-hover:text-slate-300 transition-colors"} />
                 <span className="truncate">{tab.label}</span>
                 {isActive && (
-                  <motion.div 
-                    layoutId="activeTabIndicator" 
-                    className="ml-auto w-1.5 h-1.5 rounded-full bg-white" 
+                  <motion.div
+                    layoutId="activeTabIndicator"
+                    className="ml-auto w-1.5 h-1.5 rounded-full bg-white"
                   />
                 )}
               </button>
             );
           })}
+
+          {/* Community Management is its own route with its own tabs (Overview,
+              Members, Team...), not one more tab switched inside this panel — so
+              it's a Link, not a setActiveTab button. Platform admin only: workers
+              have no role in that RBAC model, and a leader/coordinator already
+              gets this from their own profile badge. */}
+          {access === 'admin' && (
+            <Link
+              to="/community-management"
+              className="w-full flex items-center gap-3 px-4 py-3 border rounded-sm transition-all text-left group text-xs font-semibold bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
+            >
+              <Users2 size={16} className="text-muted-foreground group-hover:text-slate-300 transition-colors" />
+              <span className="truncate">{t('communityManagement')}</span>
+            </Link>
+          )}
         </nav>
 
         {/* Footer with Sign Out */}
