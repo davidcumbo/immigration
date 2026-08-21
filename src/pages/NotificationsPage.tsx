@@ -38,7 +38,7 @@ export function NotificationsPage() {
   const { session } = useAuth();
   const userId = session?.user?.id;
   const navigate = useNavigate();
-  const labels = copy[language];
+  const labels = copy[language] ?? copy.pt;
 
   useEffect(() => {
     const close = (event: MouseEvent) => { if (!filterRef.current?.contains(event.target as Node)) setFilterOpen(false); };
@@ -130,11 +130,16 @@ export function NotificationsPage() {
 }
 
 function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
-  const Icon = notification.type.includes('document') ? FileText : notification.type.includes('reminder') ? Clock : notification.type.includes('rejected') ? AlertCircle : notification.type.includes('confirmed') || notification.type.includes('approved') ? CheckCircle : notification.type.includes('booking') || notification.type.includes('appointment') ? CalendarCheck : Bell;
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(notification.created_at));
+  const type = typeof notification.type === 'string' ? notification.type : '';
+  const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : Bell;
+  const createdAt = new Date(notification.created_at);
+  const hasValidDate = !Number.isNaN(createdAt.getTime());
+  const time = hasValidDate
+    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(createdAt)
+    : '';
   return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
     <div className={cn('relative grid size-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
-    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || notification.message}</span></p><time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time></div>
+    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || notification.message || ''}</span></p>{hasValidDate && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
     <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center"><button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={17} /></button>{notification.link_path && <ChevronRight size={18} className="text-muted-foreground sm:hidden" />}</div>
   </motion.article>;
 }
