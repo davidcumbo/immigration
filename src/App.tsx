@@ -30,7 +30,7 @@ const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.J
 const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ default: m.ServicesPage })));
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const CommunityManagementPage = lazy(() => import('./pages/CommunityManagementPage').then(m => ({ default: m.CommunityManagementPage })));
-// CreateEventPage isn't built yet, so it stays out — see the route block below.
+const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => ({ default: m.CreateEventPage })));
 const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
@@ -452,8 +452,10 @@ function AppContent() {
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/community-management" element={session ? <CommunityManagementPage /> : <Navigate to="/auth" replace />} />
-              {/* CreateEventPage isn't built yet — its own route stays out until
-                  that file exists, but the list/detail/manage pages are done. */}
+              {/* Creating an event is leader/coordinator/admin-only; CreateEventPage
+                  renders its own gate, and the session check here keeps logged-out
+                  visitors on /auth like the other protected routes. */}
+              <Route path="/eventos/criar" element={session ? <CreateEventPage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos" element={<EventsPage />} />
               <Route path="/eventos/:id/gerir" element={session ? <EventManagePage /> : <Navigate to="/auth" replace />} />
               <Route path="/eventos/:id" element={<EventDetailPage />} />
