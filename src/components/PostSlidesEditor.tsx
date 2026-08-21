@@ -159,12 +159,12 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   };
 
   return (
-    <div className={cn("flex flex-col md:flex-row gap-3 md:gap-4", className)}>
+    <div className={cn("flex flex-col md:flex-row gap-4 lg:gap-5", className)}>
       {/* ── Slide rail ─────────────────────────────────────────────────────
           Mobile-first: a horizontal strip of tabs above the editor, so the
           editing surface keeps the full width of a phone. From md up it
           becomes the vertical sidebar. */}
-      <div className="w-full md:w-56 shrink-0 md:bg-surface-2 md:border md:border-border md:rounded-sm md:p-2 md:self-start">
+      <div className="w-full md:w-60 shrink-0 md:bg-surface-2 md:border md:border-border md:rounded-md md:p-3 md:self-start">
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-bold text-muted-foreground">
             {t('slidesPlural') || 'Slides'}
@@ -182,7 +182,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             className={cn(
               "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm text-sm font-semibold transition-all border text-left",
               activeKey === COVER_KEY
-                ? "bg-accent/10 border-accent/40 text-accent"
+                ? "bg-accent border-accent text-black font-bold"
                 : "bg-surface border-border text-muted-foreground hover:bg-border"
             )}
           >
@@ -210,7 +210,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 className={cn(
                   "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm border transition-all",
                   isActive
-                    ? "bg-accent/10 border-accent/40"
+                    ? "bg-accent border-accent text-black"
                     : "bg-surface border-border hover:bg-border",
                   dragOverIndex === index && "border-accent"
                 )}
@@ -242,7 +242,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     onClick={() => onActiveKeyChange(slide.key)}
                     className={cn(
                       "flex-1 min-w-0 text-left text-sm font-semibold truncate max-w-[120px] md:max-w-none",
-                      isActive ? "text-accent" : "text-muted-foreground"
+                      isActive ? "text-black font-bold" : "text-muted-foreground"
                     )}
                   >
                     {label}
@@ -267,7 +267,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
         {/* Actions apply to the selected slide. Pulled out of the list so touch
             targets stay large and the rail stays readable on a phone. */}
         {activeSlide && (
-          <div className="flex items-center gap-1 mt-2 md:mt-3 md:pt-2 md:border-t md:border-border">
+          <div className="flex items-center gap-1 mt-2 md:mt-3 md:pt-3 md:border-t md:border-border">
             {[
               { icon: Pencil, label: t('rename') || 'Renomear', onClick: () => setRenamingKey(activeSlide.key), disabled: false },
               { icon: Copy, label: t('duplicate') || 'Duplicar', onClick: () => duplicateSlide(activeIndex), disabled: atLimit },
@@ -303,6 +303,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
       <div className="flex-1 min-w-0">
         {activeSlide ? (
           <>
+          <div className="flex items-center justify-between gap-3 mb-2 px-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+              {t('slideSingular') || 'Slide'} {activeIndex + 1}
+            </p>
+            <span className="text-[10px] font-bold tabular-nums text-muted-foreground">
+              {textLength}/{SLIDE_LENGTH_HINT}
+            </span>
+          </div>
           {/* One continuous slide surface: title and body share the background, so
               the pane is a true preview rather than a form above a preview. Fixed
               min-height + flex matches PostSlideView so verticalAlign has real
@@ -344,8 +352,11 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
           {/* Alignment — horizontal text-align and where the block sits in the
               slide (top/center/bottom). New slides always start centered. */}
-          <div className="flex items-center gap-3 mt-3 flex-wrap">
-            <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+          <div className="flex items-center gap-3 mt-3 flex-wrap p-2.5 bg-surface-2 border border-border rounded-md">
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground mr-auto sm:mr-1">
+              {t('editorAlignment')}
+            </span>
+            <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
               {([
                 ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
                 ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
@@ -359,14 +370,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   aria-label={t(`textAlign_${value}`) || value}
                   className={cn(
                     "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.textAlign === value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                    activeSlide.textAlign === value ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Icon size={14} />
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+            <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
               {([
                 ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
                 ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
@@ -380,7 +391,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   aria-label={t(`verticalAlign_${value}`) || value}
                   className={cn(
                     "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.verticalAlign === value ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                    activeSlide.verticalAlign === value ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Icon size={14} />
@@ -391,8 +402,11 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
           {/* Colour picker — the text colour follows automatically. Swatches scroll
               horizontally on a phone rather than wrapping into a tall block. */}
-          <div className="flex items-center gap-2 mt-3">
+          <div className="flex items-center gap-2 mt-3 p-2.5 bg-surface-2 border border-border rounded-md">
             <Palette size={14} className="text-muted-foreground shrink-0" />
+            <span className="hidden lg:block text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
+              {t('editorColors')}
+            </span>
 
             <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-0.5">
               {SLIDE_THEMES.map((theme) => {

@@ -19,10 +19,11 @@ import {
   Superscript as SuperscriptIcon,
   Trash2,
   X,
-  Plus
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface RichTextEditorProps {
@@ -46,137 +47,143 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const [showTableConfig, setShowTableConfig] = useState(false);
   const [tableRows, setTableRows] = useState(2);
   const [tableCols, setTableCols] = useState(2);
+  const [, refreshToolbar] = useState(0);
+  const tableMenuRef = useRef<HTMLDivElement>(null);
+
+  // Tiptap keeps the same Editor instance while the selection changes. Listen to
+  // its transactions so pressed/disabled states behave like a desktop ribbon.
+  useEffect(() => {
+    if (!editor) return;
+    const refresh = () => refreshToolbar((value) => value + 1);
+    editor.on('selectionUpdate', refresh);
+    editor.on('transaction', refresh);
+    return () => {
+      editor.off('selectionUpdate', refresh);
+      editor.off('transaction', refresh);
+    };
+  }, [editor]);
+
+  useEffect(() => {
+    if (!showTableConfig) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!tableMenuRef.current?.contains(event.target as Node)) setShowTableConfig(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [showTableConfig]);
 
   if (!editor) return null;
 
-  const insertTable = () => {
-    editor.chain().focus().insertTable({ rows: tableRows, cols: tableCols, withHeaderRow: true }).run();
+  const insertTable = (rows: number, cols: number) => {
+    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
     setShowTableConfig(false);
   };
 
-  return (
-    <div className="flex items-center gap-0.5 p-1 bg-surface-2 border border-border rounded-sm overflow-x-auto scrollbar-hide">
-      <button
-        onClick={() => editor.chain().focus().toggleBold().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('bold') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('bold')}
-      >
-        <Bold size={16} />
-      </button>
-      <button
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('italic') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('italic')}
-      >
-        <Italic size={16} />
-      </button>
-      
-      <div className="w-px h-4 bg-border mx-0.5" />
-      
-      <button
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('bulletList') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('bulletList')}
-      >
-        <List size={16} />
-      </button>
-      <button
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('orderedList') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('orderedList')}
-      >
-        <ListOrdered size={16} />
-      </button>
-      
-      <div className="w-px h-4 bg-border mx-0.5" />
-      
-      <button
-        onClick={() => editor.chain().focus().toggleSubscript().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('subscript') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('subscript')}
-      >
-        <SubscriptIcon size={16} />
-      </button>
+  const toolButtonClass = (active = false) => cn(
+    'w-8 h-8 flex items-center justify-center shrink-0 rounded-sm border transition-colors',
+    active
+      ? 'bg-accent border-accent text-black'
+      : 'bg-surface border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-border',
+  );
 
-      <button
-        onClick={() => editor.chain().focus().toggleSuperscript().run()}
-        className={cn(
-          "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-          editor.isActive('superscript') ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-        )}
-        title={t('superscript')}
-      >
-        <SuperscriptIcon size={16} />
-      </button>
-      
-      <div className="w-px h-4 bg-border mx-0.5" />
-      
-      <div className="relative">
-        <button
-          onClick={() => setShowTableConfig(!showTableConfig)}
-          className={cn(
-            "w-8 h-8 flex items-center justify-center shrink-0 rounded-sm transition-colors",
-            showTableConfig ? "bg-accent/15 text-accent" : "text-muted-foreground hover:bg-foreground/5"
-          )}
-          title={t('insertTable')}
-        >
+  const groupLabelClass = 'hidden sm:block px-1 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
+
+  return (
+    <div className="relative flex flex-wrap items-end gap-1.5 p-2 bg-surface-2 border border-border rounded-md">
+      <div className="space-y-1">
+        <span className={groupLabelClass}>{t('editorHistory')}</span>
+        <div className="flex items-center gap-0.5">
+          <button type="button" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().chain().focus().undo().run()} className={cn(toolButtonClass(), 'disabled:opacity-35 disabled:pointer-events-none')} title={t('undo')} aria-label={t('undo')}>
+            <Undo2 size={15} />
+          </button>
+          <button type="button" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().chain().focus().redo().run()} className={cn(toolButtonClass(), 'disabled:opacity-35 disabled:pointer-events-none')} title={t('redo')} aria-label={t('redo')}>
+            <Redo2 size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="h-8 w-px bg-border" />
+
+      <div className="space-y-1">
+        <span className={groupLabelClass}>{t('editorText')}</span>
+        <div className="flex items-center gap-0.5">
+          <button type="button" aria-pressed={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} className={toolButtonClass(editor.isActive('bold'))} title={t('bold')}>
+            <Bold size={16} />
+          </button>
+          <button type="button" aria-pressed={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} className={toolButtonClass(editor.isActive('italic'))} title={t('italic')}>
+            <Italic size={16} />
+          </button>
+          <button type="button" aria-pressed={editor.isActive('subscript')} onClick={() => editor.chain().focus().toggleSubscript().run()} className={toolButtonClass(editor.isActive('subscript'))} title={t('subscript')}>
+            <SubscriptIcon size={16} />
+          </button>
+          <button type="button" aria-pressed={editor.isActive('superscript')} onClick={() => editor.chain().focus().toggleSuperscript().run()} className={toolButtonClass(editor.isActive('superscript'))} title={t('superscript')}>
+            <SuperscriptIcon size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div className="h-8 w-px bg-border" />
+
+      <div className="space-y-1">
+        <span className={groupLabelClass}>{t('editorParagraph')}</span>
+        <div className="flex items-center gap-0.5">
+          <button type="button" aria-pressed={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} className={toolButtonClass(editor.isActive('bulletList'))} title={t('bulletList')}>
+            <List size={16} />
+          </button>
+          <button type="button" aria-pressed={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()} className={toolButtonClass(editor.isActive('orderedList'))} title={t('orderedList')}>
+            <ListOrdered size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div className="h-8 w-px bg-border" />
+
+      <div ref={tableMenuRef} className="relative space-y-1">
+        <span className={groupLabelClass}>{t('editorInsert')}</span>
+        <button type="button" aria-expanded={showTableConfig} onClick={() => setShowTableConfig((open) => !open)} className={toolButtonClass(showTableConfig)} title={t('insertTable')}>
           <TableIcon size={16} />
         </button>
 
         {showTableConfig && (
-          <div className="absolute top-full right-0 mt-2 p-3 bg-surface border border-border rounded-sm z-50 w-48">
-            <div className="space-y-3">
-              <div>
-                <label className="text-sm font-bold text-muted-foreground block mb-1">{t('columns')} (2-4)</label>
-                <input 
-                   type="range" min="2" max="4" value={tableCols} 
-                  onChange={(e) => setTableCols(parseInt(e.target.value))}
-                  className="w-full accent-[var(--theme-accent)]"
-                />
-                <div className="text-center text-xs text-foreground">{tableCols}</div>
-              </div>
-              <div>
-                <label className="text-sm font-bold text-muted-foreground block mb-1">{t('rows')} (2-20)</label>
-                <input 
-                  type="range" min="2" max="20" value={tableRows} 
-                  onChange={(e) => setTableRows(parseInt(e.target.value))}
-                  className="w-full accent-[var(--theme-accent)]"
-                />
-                <div className="text-center text-xs text-foreground">{tableRows}</div>
-              </div>
-              <button 
-                onClick={insertTable}
-                className="w-full py-1.5 bg-accent hover:opacity-90 text-accent-foreground text-xs font-bold rounded-sm transition-colors flex items-center justify-center gap-1"
-              >
-                <Plus size={14} /> {t('insert')}
-              </button>
+          <div className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 p-3 bg-surface border border-border rounded-md z-[120] w-56 shadow-xl shadow-black/30">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <p className="text-xs font-bold text-foreground">{t('insertTable')}</p>
+              <span className="text-xs font-bold tabular-nums text-accent">{tableRows} × {tableCols}</span>
             </div>
+            <div className="grid grid-cols-6 gap-1" role="grid" aria-label={t('tableSize')}>
+              {Array.from({ length: 36 }, (_, index) => {
+                const row = Math.floor(index / 6) + 1;
+                const col = (index % 6) + 1;
+                const selected = row <= tableRows && col <= tableCols;
+                return (
+                  <button
+                    key={`${row}-${col}`}
+                    type="button"
+                    onPointerEnter={() => { setTableRows(row); setTableCols(col); }}
+                    onFocus={() => { setTableRows(row); setTableCols(col); }}
+                    onClick={() => insertTable(row, col)}
+                    className={cn(
+                      'aspect-square rounded-[2px] border transition-colors',
+                      selected ? 'bg-accent border-accent' : 'bg-surface-2 border-border hover:border-accent',
+                    )}
+                    aria-label={`${row} × ${col}`}
+                  />
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[10px] text-muted-foreground">{t('tableSize')}</p>
           </div>
         )}
       </div>
 
-      <button
-        onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-        className="w-8 h-8 flex items-center justify-center shrink-0 rounded-sm hover:bg-foreground/5 text-muted-foreground transition-colors"
-        title={t('clearFormatting')}
-      >
-        <X size={16} />
-      </button>
+      <div className="h-8 w-px bg-border" />
+
+      <div className="space-y-1">
+        <span className={groupLabelClass}>{t('clearFormatting')}</span>
+        <button type="button" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()} className={toolButtonClass()} title={t('clearFormatting')}>
+          <X size={16} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -265,7 +272,7 @@ export function RichTextEditor({
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-accent text-accent-foreground p-1.5 rounded-sm hover:opacity-90 transition-opacity"
+          className="bg-accent text-black p-1.5 rounded-sm hover:bg-[#1a8cd8] transition-colors"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />

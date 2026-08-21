@@ -1580,21 +1580,31 @@ export function ProfilePage() {
       {showCreatePost && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-surface border-0 sm:border border-border sm:rounded-sm w-full max-w-3xl flex flex-col h-full sm:h-auto sm:max-h-[92vh] overflow-hidden"
+            initial={{ opacity: 0, scale: 0.98, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="bg-surface border-0 sm:border border-border sm:rounded-md w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
           >
-            {/* Sticky header: title row, then the single formatting toolbar. On a
-                phone they stack so neither gets squeezed. */}
-            <div className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-3 border-b border-border">
+            {/* Word-style composer header: identity and document state stay
+                separate from the ribbon, so every tool remains easy to scan. */}
+            <div className="shrink-0 px-4 sm:px-5 pt-4 pb-3 border-b border-border bg-surface">
               <div className="flex items-center justify-between gap-3 mb-3">
-                <h3 className="text-base font-semibold text-foreground truncate">
-                  {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
-                </h3>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
+                    <Avatar src={profile.avatar_url} className="w-full h-full" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-foreground truncate">
+                      {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
+                    </h3>
+                    <p className="hidden sm:block text-xs text-muted-foreground truncate">
+                      {t('postEditorHelper')}
+                    </p>
+                  </div>
+                </div>
                 <button
                   onClick={resetComposer}
                   aria-label={t('close') || 'Fechar'}
-                  className="w-9 h-9 shrink-0 flex items-center justify-center hover:bg-surface-2 rounded-sm transition-colors"
+                  className="w-9 h-9 shrink-0 flex items-center justify-center border border-transparent hover:border-border hover:bg-surface-2 rounded-sm transition-colors"
                 >
                   <X size={20} className="text-muted-foreground" />
                 </button>
@@ -1602,12 +1612,8 @@ export function ProfilePage() {
               <RichTextToolbar editor={editor} />
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-6">
-              <div className="flex gap-3 sm:gap-4">
-                <div className="hidden sm:flex w-12 h-12 rounded-full bg-surface-2 border border-border items-center justify-center text-foreground font-bold text-lg flex-shrink-0 overflow-hidden">
-                  <Avatar src={profile.avatar_url} className="w-full h-full" />
-                </div>
-                <div className="flex-1 min-w-0 space-y-3">
+            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-5">
+                <div className="min-w-0 space-y-4">
                   {/* Photo posts get their title on the cover itself (see
                       PostCoverEditor); only video posts still need a plain field. */}
                   {postType === 'video' && (
@@ -1658,7 +1664,7 @@ export function ProfilePage() {
                               className={cn(
                                 "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
                                 selectedGroupIds.includes(group.id) 
-                                  ? "bg-accent text-accent-foreground border-accent" 
+                                  ? "bg-accent text-black border-accent"
                                   : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
                               )}
                             >
@@ -1714,13 +1720,14 @@ export function ProfilePage() {
                     </PostSlidesEditor>
                   )}
                   
-                  {/* One footer bar: post type on the left, its one contextual
-                      control in the middle, publish on the right. */}
-                  <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center gap-3">
+                  {/* Sticky document status bar, mirroring a desktop editor: the
+                      content type, contextual media action and primary save live
+                      in one predictable place on desktop and mobile. */}
+                  <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-3 border-t border-border bg-surface/95 backdrop-blur-md flex flex-wrap items-center gap-3">
                     {/* Editing is image/slide-post only (see handleEditPost / the
                         loader effect), so switching to Video mid-edit isn't offered. */}
                     {editingPostId ? (
-                      <div className="px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-2 text-sm font-semibold">
+                      <div className="px-3 py-1.5 rounded-sm bg-accent text-black flex items-center gap-2 text-sm font-bold">
                         <ImageIcon size={16} />
                         {t('photo')}
                       </div>
@@ -1730,7 +1737,7 @@ export function ProfilePage() {
                           onClick={() => setPostType('image')}
                           className={cn(
                             "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                            postType === 'image' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                            postType === 'image' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <ImageIcon size={16} />
@@ -1740,7 +1747,7 @@ export function ProfilePage() {
                           onClick={() => setPostType('video')}
                           className={cn(
                             "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                            postType === 'video' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                            postType === 'video' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
                           <Video size={16} />
@@ -1778,7 +1785,7 @@ export function ProfilePage() {
                     <button
                       onClick={handleCreatePost}
                       disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newPostVideoUrl.trim())}
-                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
+                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-black border border-accent font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {createPostMutation.isPending
                         ? t('posting')
@@ -1786,7 +1793,6 @@ export function ProfilePage() {
                       <Send size={16} />
                     </button>
                   </div>
-                </div>
               </div>
             </div>
           </motion.div>

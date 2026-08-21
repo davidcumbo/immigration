@@ -173,6 +173,20 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
           {session ? (
             <>
+              {/* On the mobile feed, creation belongs in the header just like
+                  search and messaging. Internal pages keep their own compact
+                  back/title header, so the action is intentionally Home-only. */}
+              {isHome && (
+                <Link
+                  to="/profile?create=true"
+                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-full bg-accent text-black hover:bg-[#1a8cd8] transition-colors"
+                  title={t('createPost') || 'Criar Publicação'}
+                  aria-label={t('createPost') || 'Criar Publicação'}
+                >
+                  <PlusCircle size={20} strokeWidth={2.4} />
+                </Link>
+              )}
+
               {/* Create Post Button */}
               <Link
                 to="/profile?create=true"

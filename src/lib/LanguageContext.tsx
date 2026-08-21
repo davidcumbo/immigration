@@ -92,6 +92,7 @@ const translations = {
   mercadoAfro: { en: "Migrant Market", pt: "Mercado de Emigrantes", fr: "Marché des Émigrés", es: "Mercado de Migrantes" },
   verGanhos: { en: "View Earnings", pt: "Ver Ganhos", fr: "Voir les Gains", es: "Ver Ganancias" },
   createPost: { en: "Create Post", pt: "Criar Publicação", fr: "Créer un post", es: "Crear Publicación" },
+  postEditorHelper: { en: "Compose, format and preview your publication in one workspace.", pt: "Crie, formate e visualize a publicação num único espaço de trabalho.", fr: "Créez, mettez en forme et prévisualisez votre publication dans un seul espace.", es: "Crea, da formato y previsualiza tu publicación en un único espacio." },
   searchPlaceholder: { en: "Search on HIMMIH", pt: "Pesquisar no HIMMIH", fr: "Rechercher sur HIMMIH", es: "Buscar en HIMMIH" },
   
   // Education Sections
@@ -1123,6 +1124,15 @@ const translations = {
   italic: { en: "Italic", pt: "Itálico", fr: "Italique", es: "Cursiva" },
   bulletList: { en: "Bullet List", pt: "Lista com Marcadores", fr: "Liste à puces", es: "Lista con Viñetas" },
   orderedList: { en: "Numbered List", pt: "Lista Numerada", fr: "Liste numérotée", es: "Lista Numerada" },
+  editorHistory: { en: "History", pt: "Histórico", fr: "Historique", es: "Historial" },
+  editorText: { en: "Text", pt: "Texto", fr: "Texte", es: "Texto" },
+  editorParagraph: { en: "Paragraph", pt: "Parágrafo", fr: "Paragraphe", es: "Párrafo" },
+  editorInsert: { en: "Insert", pt: "Inserir", fr: "Insérer", es: "Insertar" },
+  editorAlignment: { en: "Alignment", pt: "Alinhamento", fr: "Alignement", es: "Alineación" },
+  editorColors: { en: "Background", pt: "Fundo", fr: "Arrière-plan", es: "Fondo" },
+  undo: { en: "Undo", pt: "Desfazer", fr: "Annuler", es: "Deshacer" },
+  redo: { en: "Redo", pt: "Refazer", fr: "Rétablir", es: "Rehacer" },
+  tableSize: { en: "Select the table size", pt: "Selecione o tamanho da tabela", fr: "Sélectionnez la taille du tableau", es: "Selecciona el tamaño de la tabla" },
   insertTable: { en: "Insert Table", pt: "Inserir Tabela", fr: "Insérer un tableau", es: "Insertar Tabla" },
   deleteTable: { en: "Delete Table", pt: "Apagar Tabela", fr: "Supprimer le tableau", es: "Eliminar Tabla" },
   columns: { en: "Columns", pt: "Colunas", fr: "Colonnes", es: "Columnas" },
