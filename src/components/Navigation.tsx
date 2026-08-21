@@ -361,6 +361,16 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const { addToast } = useToast();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    document.body.toggleAttribute('data-mobile-menu-open', Boolean(isOpen));
+
+    return () => {
+      document.body.removeAttribute('data-mobile-menu-open');
+    };
+  }, [isOpen]);
+
   const eduCategories = [
     { id: 'infantil', label: t('eduInfantil'), icon: Baby },
     { id: 'primaria', label: t('eduPrimaria'), icon: Book },

@@ -292,3 +292,9 @@ body.no-nav main {
 body.no-nav {
   overflow: hidden !important;
 }
+
+@media (max-width: 767px) {
+  body[data-mobile-menu-open] .mobile-filter-trigger {
+    display: none;
+  }
+}
