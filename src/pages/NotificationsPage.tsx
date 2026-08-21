@@ -1,247 +1,140 @@
-import React, { useState, useEffect } from 'react';
-import { Bell, Loader2, Trash2, CheckCircle, Clock, AlertCircle, ArrowLeft } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ArrowLeft, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Filter, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useNavigate } from 'react-router-dom';
+import { CardSkeleton } from '../components/ui/Skeleton';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
-import { motion, AnimatePresence } from 'motion/react';
-import { CardSkeleton } from '../components/ui/Skeleton';
-import { PageHeader } from '../components/ui/PageHeader';
+
+type Notification = { id: string; title: string | null; content: string | null; message?: string | null; type: string; created_at: string; is_read: boolean; link_path: string | null };
+type Period = 'today' | 'recent' | 'older';
+type FilterValue = 'all' | 'unread';
+
+const copy = {
+  en: { filter: 'Filter', all: 'All', unread: 'Unread', today: 'Today', recent: 'Last 7 days', older: 'Earlier', clear: 'Clear notifications', emptyFiltered: 'No unread notifications', back: 'Go back', remove: 'Delete notification' },
+  pt: { filter: 'Filtro', all: 'Todas', unread: 'Não lidas', today: 'Hoje', recent: 'Últimos 7 dias', older: 'Anteriores', clear: 'Limpar notificações', emptyFiltered: 'Sem notificações não lidas', back: 'Voltar', remove: 'Eliminar notificação' },
+  fr: { filter: 'Filtrer', all: 'Toutes', unread: 'Non lues', today: 'Aujourd’hui', recent: '7 derniers jours', older: 'Précédentes', clear: 'Effacer les notifications', emptyFiltered: 'Aucune notification non lue', back: 'Retour', remove: 'Supprimer la notification' },
+  es: { filter: 'Filtro', all: 'Todas', unread: 'No leídas', today: 'Hoy', recent: 'Últimos 7 días', older: 'Anteriores', clear: 'Borrar notificaciones', emptyFiltered: 'No hay notificaciones sin leer', back: 'Volver', remove: 'Eliminar notificación' },
+} as const;
+
+function getPeriod(createdAt: string): Period {
+  const now = new Date();
+  const date = new Date(createdAt);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const notificationDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const difference = Math.floor((today - notificationDay) / 86_400_000);
+  return difference <= 0 ? 'today' : difference < 7 ? 'recent' : 'older';
+}
 
 export function NotificationsPage() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
-  const { t } = useLanguage();
+  const [filter, setFilter] = useState<FilterValue>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+  const { t, language } = useLanguage();
   const { session } = useAuth();
   const userId = session?.user?.id;
   const navigate = useNavigate();
+  const labels = copy[language];
 
   useEffect(() => {
-    fetchNotifications();
+    const close = (event: MouseEvent) => { if (!filterRef.current?.contains(event.target as Node)) setFilterOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  useEffect(() => {
+    void fetchNotifications();
     if (!userId) return;
-
-    // INSERT only, and scoped to this user. Two reasons, both load-bearing:
-    // an unfiltered channel makes every user re-fetch on every other user's
-    // notification, and reacting to UPDATE would feed back on itself — the
-    // fetch below marks rows read, which is an UPDATE, which would re-trigger
-    // the fetch in a loop.
-    const subscription = supabase
-      .channel(`notifications_page_${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'notifications',
-        filter: `user_id=eq.${userId}`,
-      }, () => {
-        fetchNotifications();
-      })
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
+    const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
+    }, () => void fetchNotifications()).subscribe();
+    return () => { void subscription.unsubscribe(); };
   }, [userId]);
 
   const fetchNotifications = async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .order('created_at', { ascending: false });
-
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      if (!currentSession) return;
+      const { data, error } = await supabase.from('notifications').select('*').eq('user_id', currentSession.user.id).order('created_at', { ascending: false });
       if (error) throw error;
-      setNotifications(data || []);
-
-      // Mark all as read when opening the page
-      if (data && data.some(n => !n.is_read)) {
-        await supabase
-          .from('notifications')
-          .update({ is_read: true })
-          .eq('user_id', session.user.id)
-          .eq('is_read', false);
+      setNotifications((data || []) as Notification[]);
+      if (data?.some(item => !item.is_read)) {
+        await supabase.from('notifications').update({ is_read: true }).eq('user_id', currentSession.user.id).eq('is_read', false);
       }
-    } catch (err) {
-      console.error('Error fetching notifications:', err);
-    } finally {
-      setLoading(false);
-    }
+    } catch (error) { console.error('Error fetching notifications:', error); }
+    finally { setLoading(false); }
   };
 
   const deleteNotification = async (id: string) => {
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.from('notifications').delete().eq('id', id);
       if (error) throw error;
-      setNotifications(prev => prev.filter(n => n.id !== id));
-    } catch (err) {
-      console.error('Error deleting notification:', err);
-    }
+      setNotifications(previous => previous.filter(item => item.id !== id));
+    } catch (error) { console.error('Error deleting notification:', error); }
   };
 
   const clearAll = async () => {
-    if (!confirm(t('confirmClearAllNotifications') || 'Tem certeza que deseja limpar todas as notificações?')) return;
+    if (!confirm(t('confirmClearAllNotifications') || 'Limpar todas as notificações?') || !userId) return;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const { error } = await supabase
-        .from('notifications')
-        .delete()
-        .eq('user_id', session.user.id);
+      const { error } = await supabase.from('notifications').delete().eq('user_id', userId);
       if (error) throw error;
-      setNotifications([]);
-    } catch (err) {
-      console.error('Error clearing notifications:', err);
-    }
+      setNotifications([]); setFilterOpen(false);
+    } catch (error) { console.error('Error clearing notifications:', error); }
   };
 
-  const getIcon = (type: string) => {
-    switch (type) {
-      case 'booking_confirmed':
-        return <CheckCircle className="text-accent" size={20} />;
-      case 'booking_rejected':
-        return <AlertCircle className="text-accent" size={20} />;
-      case 'appointment_reminder':
-        return <Clock className="text-accent" size={20} />;
-      case 'booking_request':
-        return <Clock className="text-accent" size={20} />;
-      case 'journey_documents_reminder':
-        return <AlertCircle className="text-accent" size={20} />;
-      default:
-        return <Bell className="text-accent" size={20} />;
-    }
-  };
+  const grouped = useMemo(() => {
+    const visible = filter === 'unread' ? notifications.filter(item => !item.is_read) : notifications;
+    return visible.reduce<Record<Period, Notification[]>>((groups, item) => { groups[getPeriod(item.created_at)].push(item); return groups; }, { today: [], recent: [], older: [] });
+  }, [filter, notifications]);
+  const visibleCount = Object.values(grouped).flat().length;
+  const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language];
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background pt-24 pb-32">
-        <div className="max-w-2xl mx-auto px-1 sm:px-4 space-y-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <div className="min-h-screen bg-background pt-20 pb-32"><div className="mx-auto max-w-2xl space-y-3 px-4"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div></div>;
 
   return (
-    <div className="min-h-screen bg-background pb-20 md:pb-10">
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
-        <PageHeader
-          onBack={() => navigate(-1)}
-          icon={<Bell className="text-accent shrink-0" size={28} />}
-          title={t('notifications')}
-          subtitle={t('notificationsSubtitle')}
-          right={notifications.length > 0 ? (
-            <button onClick={clearAll} className="px-5 py-3 bg-accent hover:bg-accent-hover text-black font-bold text-sm rounded-sm transition-all active:scale-95 flex items-center gap-2">
-              <Trash2 size={14} /> {t('clearAll')}
-            </button>
-          ) : undefined}
-        />
-        {/* Header */}
-        <div className="hidden">
-          <div className="hidden md:flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => navigate(-1)}
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground"
-              >
-                <ArrowLeft size={24} />
-              </button>
-              <Bell className="text-accent shrink-0" size={28} />
-              <h1 className="text-base font-semibold text-foreground translate-y-[8px]">
-                {t('notifications')}
-              </h1>
-            </div>
-            <p className="text-muted-foreground text-sm font-semibold ml-11">
-              {t('notificationsSubtitle') || 'Central de Alertas e Notificações Importantes'}
-            </p>
+    <main className="min-h-screen bg-background pb-24 md:pb-12">
+      <div className="mx-auto w-full max-w-3xl">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-md sm:px-6 md:static md:mt-6 md:rounded-t-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" onClick={() => navigate(-1)} aria-label={labels.back} className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:bg-surface-2"><ArrowLeft size={24} /></button>
+            <h1 className="m-0 truncate text-xl font-bold leading-none text-foreground sm:text-2xl">{t('notifications')}</h1>
           </div>
-          {notifications.length > 0 && (
-            <button 
-              onClick={clearAll}
-              className="px-6 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-sm transition-all active:scale-95 flex items-center gap-2"
-            >
-              <Trash2 size={14} />
-              {t('clearAll') || 'Limpar Tudo'}
-            </button>
-          )}
-        </div>
+          <div ref={filterRef} className="relative">
+            <button type="button" onClick={() => setFilterOpen(open => !open)} aria-expanded={filterOpen} className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-accent transition-colors hover:bg-accent/10"><Filter size={17} /><span>{labels.filter}</span></button>
+            {filterOpen && <div className="absolute right-0 top-12 w-52 overflow-hidden rounded-sm border border-border bg-surface p-1 shadow-xl">
+              {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => { setFilter(value); setFilterOpen(false); }} className={cn('flex w-full items-center justify-between rounded-sm px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-surface-2', filter === value && 'text-accent')}>{labels[value]}{filter === value && <CheckCircle size={16} />}</button>)}
+              {notifications.length > 0 && <><div className="my-1 border-t border-border" /><button type="button" onClick={clearAll} className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><Trash2 size={16} />{labels.clear}</button></>}
+            </div>}
+          </div>
+        </header>
 
-        {/* Content Container (Constrained width for readability) */}
-        <div className="max-w-3xl mx-auto py-4">
-          {notifications.length === 0 ? (
-            <div className="text-center py-20 bg-surface border border-border rounded-sm">
-              <div className="w-20 h-20 bg-surface-2 border border-border rounded-sm flex items-center justify-center mx-auto mb-6 opacity-80">
-                <Bell size={40} className="text-muted-foreground" />
-              </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">{t('noNotifications') || 'Sem notificações'}</h3>
-              <p className="text-muted-foreground text-sm font-semibold opacity-75 max-w-xs mx-auto leading-relaxed">
-                {t('noNotificationsDesc') || 'Você não tem notificações no momento.'}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <AnimatePresence mode="popLayout">
-              {notifications.map((notification, index) => (
-                <motion.div
-                  key={notification.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  transition={{ delay: index * 0.05 }}
-                  onClick={() => {
-                    if (notification.link_path) navigate(notification.link_path);
-                  }}
-                  className={cn(
-                    "p-6 rounded-sm border transition-all flex gap-4 group",
-                    notification.link_path && "cursor-pointer hover:border-accent/50",
-                    notification.is_read
-                      ? "bg-surface border-border"
-                      : "bg-surface border-accent/40 ring-1 ring-accent/10"
-                  )}
-                >
-                  <div className="shrink-0 mt-1">
-                    {getIcon(notification.type)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    {notification.title && (
-                      <h4 className="text-sm font-semibold text-accent mb-2">{notification.title}</h4>
-                    )}
-                    <p className={cn(
-                      "text-sm font-semibold leading-relaxed mb-2",
-                      notification.is_read ? "text-muted-foreground" : "text-foreground"
-                    )}>
-                      {notification.content || notification.message}
-                    </p>
-                    <p className="text-xs text-muted-foreground tracking-[0.2em] font-semibold">
-                      {new Date(notification.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteNotification(notification.id);
-                    }}
-                    className="p-2 text-muted-foreground hover:text-accent opacity-0 group-hover:opacity-100 transition-all"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
-        </div>
+        {visibleCount === 0 ? <div className="px-6 py-24 text-center">
+          <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
+          <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
+          <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
+        </div> : <div className="px-4 sm:px-6">
+          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-7" aria-labelledby={`notifications-${period}`}>
+            <h2 id={`notifications-${period}`} className="mb-2 text-lg font-bold text-foreground">{labels[period]}</h2>
+            <div className="divide-y divide-border/70"><AnimatePresence initial={false} mode="popLayout">
+              {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
+            </AnimatePresence></div>
+          </section>)}
+        </div>}
       </div>
-    </div>
+    </main>
   );
+}
+
+function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
+  const Icon = notification.type.includes('document') ? FileText : notification.type.includes('reminder') ? Clock : notification.type.includes('rejected') ? AlertCircle : notification.type.includes('confirmed') || notification.type.includes('approved') ? CheckCircle : notification.type.includes('booking') || notification.type.includes('appointment') ? CalendarCheck : Bell;
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(notification.created_at));
+  return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
+    <div className={cn('relative grid size-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
+    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || notification.message}</span></p><time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time></div>
+    <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center"><button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={17} /></button>{notification.link_path && <ChevronRight size={18} className="text-muted-foreground sm:hidden" />}</div>
+  </motion.article>;
 }
