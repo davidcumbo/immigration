@@ -217,7 +217,7 @@ export async function cancelMyPurchaseRequest(): Promise<void> {
 export async function getPendingPurchaseRequests(): Promise<CreditPurchaseRequest[]> {
   const { data, error } = await supabase
     .from('ai_credit_purchase_requests')
-    .select('*, package:ai_credit_packages(name, price_cents, currency), user:profiles!ai_credit_purchase_requests_user_id_fkey(full_name, email, avatar_url)')
+    .select('*, package:ai_credit_packages(name, price_cents, currency), user:profiles_private!ai_credit_purchase_requests_user_id_fkey(full_name, email, avatar_url)')
     .eq('status', 'pending')
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);

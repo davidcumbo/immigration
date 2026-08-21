@@ -47,8 +47,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchProfile = async (userId: string) => {
     try {
+      // public.profiles is column-restricted for `authenticated` — it no longer
+      // exposes email, birth_date, gender or the moderation fields. The
+      // profiles_private view returns the full row for your OWN id (and for an
+      // admin), which is what the session profile needs: ComplianceGate and
+      // DeactivatedPage both read status/deactivated_until from it.
       const { data, error } = await supabase
-        .from('profiles')
+        .from('profiles_private')
         .select('*')
         .eq('id', userId)
         .single();

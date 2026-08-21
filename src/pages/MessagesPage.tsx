@@ -254,23 +254,26 @@ export function MessagesPage() {
   useEffect(() => {
     const init = async () => {
       if (user) {
-        await fetchAdminId();
-        await fetchConversations(user.id);
+        const supportId = await fetchAdminId();
+        await fetchConversations(user.id, supportId);
       }
     };
     init();
   }, [user]);
 
   const fetchAdminId = async () => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('email', 'edximmigration7@gmail.com')
-      .single();
-    if (data) setAdminId(data.id);
+    // Was a lookup by hardcoded email on profiles. profiles.email is admin-only
+    // now, and every user opening Messages ran this — so the support account id
+    // comes from an RPC that resolves it server-side instead.
+    const { data } = await supabase.rpc('support_contact_id');
+    const id = (data as string | null) ?? null;
+    if (id) setAdminId(id);
+    // Returned as well as stored: setAdminId only lands on the next render, and
+    // fetchConversations runs immediately after this in the same async flow.
+    return id;
   };
 
-  const fetchConversations = async (userId: string) => {
+  const fetchConversations = async (userId: string, supportId: string | null = adminId) => {
     try {
       setLoading(true);
       const convs: Conversation[] = [];
@@ -320,8 +323,8 @@ export function MessagesPage() {
       setUserToBusinessMap(businessMap);
 
       // Ensure admin is in the list
-      if (adminId && !userIds.has(adminId)) {
-        userIds.add(adminId);
+      if (supportId && !userIds.has(supportId)) {
+        userIds.add(supportId);
       }
 
       // Ensure target user from search params is in the list
@@ -335,7 +338,7 @@ export function MessagesPage() {
         const [profilesRes, businessByOwnerRes, businessByIdRes] = await Promise.all([
           supabase
             .from('profiles')
-            .select('id, full_name, email, avatar_url')
+            .select('id, full_name, avatar_url')
             .in('id', Array.from(userIds)),
           supabase
             .from('business_profiles')
@@ -384,7 +387,9 @@ export function MessagesPage() {
 
         profilesRes.data?.forEach(profile => {
           const lastMsg = lastMessagesMap.get(profile.id);
-          const isAdmin = profile.email === 'edximmigration7@gmail.com';
+          // Identified by id, not by a hardcoded email: profiles.email is no
+          // longer readable from a session.
+          const isAdmin = !!supportId && profile.id === supportId;
           
           // Improved Name/Avatar Logic
           let displayName = profile.full_name || t('userSingular');

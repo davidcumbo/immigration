@@ -90,7 +90,7 @@ export function Dashboard() {
     queryKey: ['profile', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('profiles')
+        .from('profiles_private')
         .select('*')
         .eq('id', user.id)
         .single();

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, Users2 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -143,7 +143,9 @@ export function ProfilePage() {
       if (!effectiveId) return null;
       const { data, error } = await supabase
         .from('profiles')
-        .select('*, leadership_country:countries!leadership_country_id(name)')
+        // Named columns, not `*`: profiles is column-restricted, and a public
+        // profile page has no business reading email or the moderation fields.
+        .select('id, username, full_name, created_at, role, avatar_url, continent, country, language, preferred_language, theme, gender, birth_date, bio, origin_continent, origin_country, origin_city, current_city, spoken_languages, profession, interests, platform_role, leadership_country_id, leadership_city, appointed_at, appointed_by, community_visas, leadership_country:countries!leadership_country_id(name)')
         .eq('id', effectiveId)
         .single();
       if (error) throw error;
@@ -998,6 +1000,29 @@ export function ProfilePage() {
                         >
                           <Send size={16} />
                           <span>{t('message')}</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Community Management — the leader's own entry point to the
+                        area they govern, shown on their profile rather than in
+                        the global menu. Visible on your own profile only, and
+                        only for the roles that have an area to govern; the page
+                        itself asks the server what this account may actually
+                        see, so this is presentation, not access control. */}
+                    {isOwnProfile && (
+                      profile.role === 'admin'
+                      || profile.platform_role === 'leader'
+                      || profile.platform_role === 'coordinator'
+                    ) && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => navigate('/community-management')}
+                          title={t('communityManagement')}
+                          className="flex w-full md:w-auto items-center justify-center gap-2 bg-accent text-accent-foreground px-3 sm:px-8 py-2 rounded-sm font-semibold text-xs hover:opacity-90 transition-all border border-accent/20"
+                        >
+                          <Users2 size={16} />
+                          <span>{t('communityManagement')}</span>
                         </button>
                       </div>
                     )}

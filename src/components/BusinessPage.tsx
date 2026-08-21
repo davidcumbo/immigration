@@ -364,7 +364,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       setCurrentUserId(user?.id || null);
       if (user?.id) {
         const { data: profileData } = await supabase
-          .from('profiles')
+          .from('profiles_private')
           .select('*')
           .eq('id', user.id)
           .single();

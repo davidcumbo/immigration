@@ -133,7 +133,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           { data: journeyRow },
           { data: workerRow },
         ] = await Promise.all([
-          supabase.from('profiles').select('*, leadership_country:countries!leadership_country_id(name)').eq('id', userId).maybeSingle(),
+          supabase.from('profiles_private').select('*, leadership_country:countries!leadership_country_id(name)').eq('id', userId).maybeSingle(),
           supabase
             .from('group_members')
             .select('id, role, joined_at, group:community_groups(id, name, flag, country_code, category, member_count, members_count)')

@@ -91,7 +91,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
           .select(`
             id, title, content, image_url, youtube_url, created_at, status,
             moderation_note, author_id, business_id,
-            author:profiles(full_name, email),
+            author:profiles_private!posts_author_id_fkey(full_name, email),
             business:business_profiles(id, business_name, logo_url),
             ${POST_SLIDES_SELECT}
           `)

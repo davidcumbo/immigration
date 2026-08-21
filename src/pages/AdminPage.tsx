@@ -914,7 +914,7 @@ export function AdminPage() {
     try {
       const { data, error } = await supabase
         .from('reviews')
-        .select('id, rating, comment, created_at, user:profiles(id, full_name, email, avatar_url)')
+        .select('id, rating, comment, created_at, user:profiles_private!reviews_user_id_fkey(id, full_name, email, avatar_url)')
         .eq('business_id', businessId)
         .lte('rating', 2)
         .order('created_at', { ascending: false });
@@ -1205,8 +1205,10 @@ export function AdminPage() {
         setContinents(conts || []);
         setGroups(commGroups || []);
       } else if (activeTab === 'users') {
+        // profiles_private, not profiles: the users tab shows email and the
+        // moderation fields, which the base table no longer grants to sessions.
         const { data, error } = await supabase
-          .from('profiles')
+          .from('profiles_private')
           .select('*')
           .order('created_at', { ascending: false });
         if (error) throw error;
@@ -1215,7 +1217,7 @@ export function AdminPage() {
       } else if (activeTab === 'businesses') {
         const { data, error } = await supabase
           .from('business_profiles')
-          .select('*, owner:profiles(id, full_name, email)')
+          .select('*, owner:profiles_private!business_profiles_owner_id_fkey(id, full_name, email)')
           .order('created_at', { ascending: false });
         if (error) throw error;
         setBusinesses(data || []);
@@ -1223,7 +1225,7 @@ export function AdminPage() {
       } else if (activeTab === 'activations') {
         const { data, error } = await supabase
           .from('activation_requests')
-          .select('*, user:profiles(id, full_name, email), business:business_profiles!activation_requests_business_id_fkey(business_name)')
+          .select('*, user:profiles_private!activation_requests_profiles_user_id_fkey(id, full_name, email), business:business_profiles!activation_requests_business_id_fkey(business_name)')
           .eq('status', 'pending')
           .order('created_at', { ascending: false });
         if (error) throw error;
@@ -1235,7 +1237,7 @@ export function AdminPage() {
 
         // Fetch users: either deactivated OR active for > 4 months
         const { data: userData, error: userError } = await supabase
-          .from('profiles')
+          .from('profiles_private')
           .select('*')
           .or(`status.eq.deactivated,and(status.eq.active,created_at.lt.${dateStr})`);
         
@@ -1245,7 +1247,7 @@ export function AdminPage() {
         // Fetch businesses: either deactivated OR active for > 4 months
         const { data: bizData, error: bizError } = await supabase
           .from('business_profiles')
-          .select('*, owner:profiles(id, full_name, email)')
+          .select('*, owner:profiles_private!business_profiles_owner_id_fkey(id, full_name, email)')
           .or(`status.eq.deactivated,and(status.eq.active,created_at.lt.${dateStr})`);
 
         if (bizError) throw bizError;
@@ -1270,7 +1272,7 @@ export function AdminPage() {
 
         if (userIds.size > 0) {
           const { data: profiles, error: profileError } = await supabase
-            .from('profiles')
+            .from('profiles_private')
             .select('*')
             .in('id', Array.from(userIds));
           
@@ -1327,8 +1329,8 @@ export function AdminPage() {
             message:messages(text, media_url, type),
             post:posts(id, title, content),
             pin:geo_pins(id, title, category),
-            reporter:profiles!reports_reporter_id_fkey(full_name, email),
-            reported_user:profiles!reports_reported_user_id_fkey(full_name, email, status)
+            reporter:profiles_private!reports_reporter_id_fkey(full_name, email),
+            reported_user:profiles_private!reports_reported_user_id_fkey(full_name, email, status)
           `)
           .order('created_at', { ascending: false });
         if (error) throw error;
@@ -1370,7 +1372,7 @@ export function AdminPage() {
         ] = await Promise.all([
           supabase
             .from('ai_credit_wallets')
-            .select('*, profile:profiles(id, full_name, email, avatar_url)')
+            .select('*, profile:profiles_private!ai_credit_wallets_id_fkey(id, full_name, email, avatar_url)')
             .order('balance', { ascending: false }),
           supabase.from('ai_credit_packages').select('*').order('sort_order', { ascending: true }),
           supabase.from('ai_credit_costs').select('*').order('feature_key', { ascending: true }),

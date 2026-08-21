@@ -58,7 +58,7 @@ export const AdminAccommodationApprovals: React.FC<AdminAccommodationApprovalsPr
       const [{ data, error }, { count }] = await Promise.all([
         supabase
           .from('accommodations')
-          .select('id, owner_id, title, description, price, currency, location_city, location_country, property_type, images, status, admin_message, created_at, owner:profiles(full_name, email)')
+          .select('id, owner_id, title, description, price, currency, location_city, location_country, property_type, images, status, admin_message, created_at, owner:profiles_private!accommodations_owner_id_fkey(full_name, email)')
           .eq('status', filter)
           .order('created_at', { ascending: filter === 'pending' })
           .limit(100),

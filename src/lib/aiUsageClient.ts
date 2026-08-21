@@ -186,7 +186,7 @@ export async function getAllPlansForAdmin(): Promise<AiPlan[]> {
 export async function getPendingSubscriptionRequests(): Promise<AiSubscriptionRequestRow[]> {
   const { data, error } = await supabase
     .from('ai_subscription_requests')
-    .select('*, plan:ai_plans(code, name, price_amount, currency, billing_interval), user:profiles!ai_subscription_requests_user_id_fkey(full_name, email, avatar_url)')
+    .select('*, plan:ai_plans(code, name, price_amount, currency, billing_interval), user:profiles_private!ai_subscription_requests_user_id_fkey(full_name, email, avatar_url)')
     .eq('status', 'pending')
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);
@@ -196,7 +196,7 @@ export async function getPendingSubscriptionRequests(): Promise<AiSubscriptionRe
 export async function getActiveSubscriptions(): Promise<AiSubscriptionRow[]> {
   const { data, error } = await supabase
     .from('ai_subscriptions')
-    .select('*, plan:ai_plans(code, name), user:profiles!ai_subscriptions_user_id_fkey(full_name, email, avatar_url)')
+    .select('*, plan:ai_plans(code, name), user:profiles_private!ai_subscriptions_user_id_fkey(full_name, email, avatar_url)')
     .eq('status', 'active')
     .order('current_period_end', { ascending: true });
   if (error) throw new Error(error.message);

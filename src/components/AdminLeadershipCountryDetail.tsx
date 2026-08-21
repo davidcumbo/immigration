@@ -42,7 +42,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
   const fetchDetail = async () => {
     setLoading(true);
     const [{ data: leaderRow }, { data: coordRows }] = await Promise.all([
-      supabase.from('profiles').select('id, full_name, email, appointed_at')
+      supabase.from('profiles_private').select('id, full_name, email, appointed_at')
         .eq('leadership_country_id', countryId).eq('platform_role', 'leader').maybeSingle(),
       supabase.from('profiles').select('id, full_name, leadership_city, appointed_at')
         .eq('leadership_country_id', countryId).eq('platform_role', 'coordinator').order('leadership_city'),

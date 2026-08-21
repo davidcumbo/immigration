@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3, Users2 } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -179,12 +179,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="md:hidden h-9 px-3 flex items-center justify-center gap-1.5 rounded-full bg-accent text-black hover:bg-[#1a8cd8] transition-colors shrink-0 font-bold"
+                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-full bg-surface-2 text-foreground hover:bg-border transition-colors shrink-0"
                   title={t('createPost') || 'Criar Publicação'}
                   aria-label={t('createPost') || 'Criar Publicação'}
                 >
-                  <PlusCircle size={18} strokeWidth={2.5} />
-                  <span className="text-xs leading-none">{(t('createPost') || 'Criar').split(' ')[0]}</span>
+                  <span aria-hidden="true" className="-translate-y-px text-2xl font-normal leading-none">+</span>
                 </Link>
               )}
 
@@ -708,12 +707,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
-                // Community leaders/admins only. Derived from the already-loaded
-                // profile so the menu costs no extra query; the page itself asks
-                // the server what this account may actually see.
-                ...(authProfile?.role === 'admin' || ['leader', 'coordinator'].includes(authProfile?.platform_role)
-                  ? [{ icon: Users2, label: t('communityManagement') || 'Gestão de Comunidade', path: '/community-management' }]
-                  : []),
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
                 { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries' },
                 { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog' },

@@ -260,7 +260,9 @@ export function SearchPage() {
         // Search Communities
         buildFilter(supabase.from('community_groups').select('*'), ['name', 'description']).limit(15),
         // Search Profiles
-        buildFilter(supabase.from('profiles').select('*'), ['full_name', 'username']).limit(15),
+        // Named columns on purpose: profiles is column-restricted, and people search
+        // has no business returning email or any other private field.
+        buildFilter(supabase.from('profiles').select('id, full_name, username, avatar_url'), ['full_name', 'username']).limit(15),
         // Search Businesses
         buildFilter(supabase.from('business_profiles').select('*'), ['business_name', 'category', 'bio', 'public_id']).limit(15),
         // Search Services

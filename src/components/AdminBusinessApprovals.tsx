@@ -63,7 +63,7 @@ export const AdminBusinessApprovals: React.FC<AdminBusinessApprovalsProps> = ({ 
       const [{ data, error }, { count }] = await Promise.all([
         supabase
           .from('business_profiles')
-          .select('id, owner_id, business_name, category, categories, bio, address, logo_url, status, admin_message, created_at, owner:profiles(full_name, email)')
+          .select('id, owner_id, business_name, category, categories, bio, address, logo_url, status, admin_message, created_at, owner:profiles_private!business_profiles_owner_id_fkey(full_name, email)')
           .eq('status', filter)
           .order('created_at', { ascending: filter === 'pending' })
           .limit(100),

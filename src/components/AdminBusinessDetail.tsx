@@ -56,7 +56,7 @@ export function AdminBusinessDetail({
         ] = await Promise.all([
           supabase
             .from('business_profiles')
-            .select('*, owner:profiles!business_profiles_owner_id_fkey(id, full_name, email, avatar_url)')
+            .select('*, owner:profiles_private!business_profiles_owner_id_fkey(id, full_name, email, avatar_url)')
             .eq('id', businessId)
             .maybeSingle(),
           supabase
@@ -92,7 +92,7 @@ export function AdminBusinessDetail({
             .order('created_at', { ascending: false }),
           supabase
             .from('business_followers')
-            .select('id, created_at, follower:profiles!business_followers_user_id_fkey(id, full_name, email, avatar_url)')
+            .select('id, created_at, follower:profiles_private!business_followers_user_id_fkey(id, full_name, email, avatar_url)')
             .eq('business_id', businessId)
             .order('created_at', { ascending: false }),
         ]);
@@ -118,7 +118,7 @@ export function AdminBusinessDetail({
 
         if (ids.length > 0) {
           const { data: people } = await supabase
-            .from('profiles')
+            .from('profiles_private')
             .select('id, full_name, email, avatar_url')
             .in('id', ids);
           if (!cancelled) setCustomers(people || []);

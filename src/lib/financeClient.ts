@@ -167,7 +167,7 @@ export async function searchUsers(query: string, limit = 8): Promise<UserSearchR
   const q = query.trim().replace(/[,()]/g, '');
   if (!q) return [];
   const { data, error } = await supabase
-    .from('profiles')
+    .from('profiles_private')
     .select('id, full_name, email, avatar_url')
     .or(`full_name.ilike.%${q}%,email.ilike.%${q}%`)
     .limit(limit);
@@ -340,7 +340,7 @@ export async function getMyPaymentClaims(): Promise<PaymentClaim[]> {
 export async function getPendingPaymentClaims(): Promise<(PaymentClaim & { user?: { full_name: string; email: string } })[]> {
   const { data, error } = await supabase
     .from('payment_claims')
-    .select('*, user:profiles!payment_claims_user_id_fkey(full_name, email)')
+    .select('*, user:profiles_private!payment_claims_user_id_fkey(full_name, email)')
     .eq('status', 'claimed')
     .order('created_at', { ascending: true });
   return unwrap(data as any, error) ?? [];

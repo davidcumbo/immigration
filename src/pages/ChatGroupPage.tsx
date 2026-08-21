@@ -498,7 +498,7 @@ export function ChatGroupPage() {
       
       if (user?.id) {
         const { data: profile } = await supabase
-          .from('profiles')
+          .from('profiles_private')
           .select('*')
           .eq('id', user.id)
           .single();
