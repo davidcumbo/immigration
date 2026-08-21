@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Users2 } from 'lucide-react';
+import {
+  CalendarDays,
+  FileText,
+  HandCoins,
+  LayoutDashboard,
+  MapPin,
+  MessageSquare,
+  ScrollText,
+  ShieldAlert,
+  UserCog,
+  Users,
+  Users2,
+} from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useCommunityContext } from '../hooks/queries/useCommunityManagement';
 import { visibleTabs, type CommunityTab } from '../lib/communityPermissions';
 import { PageHeader } from '../components/ui/PageHeader';
-import { Skeleton } from '../components/ui/Skeleton';
 import { filterSelectClassName } from '../components/ui/PageFilters';
 import { ForbiddenState, StatCardSkeleton } from '../components/community/CommunityShared';
 import { CommunityOverviewTab } from '../components/community/CommunityOverviewTab';
@@ -66,11 +77,13 @@ export function CommunityManagementPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 pb-24 bg-background min-h-screen text-foreground">
-        <div className="pt-12 pb-8 border-b border-border mb-8 space-y-2">
-          <Skeleton className="h-6 w-64" />
-          <Skeleton className="h-4 w-40" />
-        </div>
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
+        <PageHeader
+          backTo="/"
+          icon={<Users2 className="text-accent shrink-0" size={28} />}
+          title={t('communityManagement')}
+          subtitle={<span className="inline-block h-4 w-40 animate-pulse rounded-sm bg-surface-2" />}
+        />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => <StatCardSkeleton key={i} />)}
         </div>
@@ -109,6 +122,19 @@ export function CommunityManagementPage() {
     audit: t('cmTabAudit'),
   };
 
+  const tabIcons: Record<CommunityTab, React.ComponentType<{ size?: number; className?: string }>> = {
+    overview: LayoutDashboard,
+    members: Users,
+    team: UserCog,
+    cities: MapPin,
+    events: CalendarDays,
+    contributions: HandCoins,
+    communications: MessageSquare,
+    incidents: ShieldAlert,
+    reports: FileText,
+    audit: ScrollText,
+  };
+
   const selectTab = (tab: CommunityTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
@@ -128,13 +154,17 @@ export function CommunityManagementPage() {
     <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
       <PageHeader
         backTo="/"
-        showOnMobile
         icon={<Users2 className="text-accent shrink-0" size={28} />}
         title={t('communityManagement')}
         subtitle={
           <>
             <span>{t('cmViewingAs')}: {roleLabel}</span>
-            {scopeLabel && <span>· {scopeLabel}</span>}
+            {scopeLabel && (
+              <>
+                <span aria-hidden="true" className="text-accent">•</span>
+                <span>{scopeLabel}</span>
+              </>
+            )}
           </>
         }
         right={
@@ -156,23 +186,28 @@ export function CommunityManagementPage() {
 
       <nav
         aria-label={t('communityManagement')}
-        className="flex gap-2 overflow-x-auto pb-2 mb-8 -mx-1 px-1 sm:mx-0 sm:px-0"
+        className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8"
       >
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => selectTab(tab)}
-            aria-current={activeTab === tab ? 'page' : undefined}
-            className={`h-8 shrink-0 rounded-sm border px-3 text-xs font-semibold transition-colors ${
-              activeTab === tab
-                ? 'border-accent bg-accent/10 text-accent'
-                : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {tabLabels[tab]}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const TabIcon = tabIcons[tab];
+
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => selectTab(tab)}
+              aria-current={activeTab === tab ? 'page' : undefined}
+              className={`shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
+                activeTab === tab
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <TabIcon size={14} />
+              <span>{tabLabels[tab]}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {activeTab === 'overview' && <CommunityOverviewTab {...tabProps} />}
