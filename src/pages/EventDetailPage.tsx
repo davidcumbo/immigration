@@ -12,7 +12,7 @@ export function EventDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
 
   const [event, setEvent] = useState<any>(null);
@@ -115,109 +115,202 @@ export function EventDetailPage() {
 
   const isOrganizer = profile?.id === event.organizer_id;
   const canManage = isOrganizer || profile?.role === 'admin' || (['leader', 'coordinator'].includes(profile?.platform_role) && profile?.leadership_country_id === event.country_id);
+  const locale = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language] || 'en-GB';
+  const rawEventDate = event.event_date ? new Date(`${event.event_date}T00:00:00`) : null;
+  const eventDateLabel = rawEventDate && !Number.isNaN(rawEventDate.getTime())
+    ? new Intl.DateTimeFormat(locale, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(rawEventDate)
+    : '';
+  const locationLabel = [event.city, event.countries?.name].filter(Boolean).join(', ');
+  const participantCount = Number(event.participant_count) || 0;
+  const maxParticipants = Number(event.max_participants) || 0;
+  const hasCapacityLimit = maxParticipants > 0;
+  const isFull = hasCapacityLimit && participantCount >= maxParticipants;
+  const capacityPercentage = hasCapacityLimit
+    ? Math.min(100, Math.round((participantCount / maxParticipants) * 100))
+    : 0;
+  const timeLabel = [event.start_time?.slice(0, 5), event.end_time?.slice(0, 5)].filter(Boolean).join(' – ');
 
   return (
-    <div className="max-w-2xl mx-auto px-1 py-4 sm:px-4 md:p-6 pb-24">
-      <button onClick={() => navigate('/eventos')} className="flex items-center gap-3 mb-8 mt-4 group">
-        <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
-          <ArrowLeft size={24} />
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
+      <button
+        onClick={() => navigate('/eventos')}
+        className="group mb-5 hidden items-center gap-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground md:flex"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-transparent transition-colors group-hover:border-border group-hover:bg-surface-2">
+          <ArrowLeft size={20} />
         </span>
-        <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{t('events')}</span>
+        <span>{t('events')}</span>
       </button>
 
-      <div className="bg-surface border border-border rounded-sm overflow-hidden">
-        <div className="p-8 border-b border-border flex items-start justify-between gap-4">
-          <div>
-            <span className="inline-block px-2.5 py-1 bg-accent/10 text-accent border border-accent/20 rounded-sm text-xs font-semibold mb-4">
-              {t(`eventCategory_${event.category}`)}
-            </span>
-            <h1 className="text-xl font-semibold text-foreground mb-2">{event.title}</h1>
-            {event.description && <p className="text-sm text-muted-foreground leading-relaxed">{event.description}</p>}
-          </div>
-          <div className="w-14 h-14 shrink-0 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20">
-            <Calendar size={26} className="text-accent" />
-          </div>
-        </div>
-
-        <div className="p-8 grid grid-cols-1 sm:grid-cols-2 gap-4 border-b border-border">
-          <div className="flex items-center gap-2 text-sm text-foreground"><MapPin size={16} className="text-accent" /> {event.city}{event.countries?.name ? `, ${event.countries.name}` : ''}</div>
-          <div className="flex items-center gap-2 text-sm text-foreground"><Clock size={16} className="text-accent" /> {new Date(event.event_date).toLocaleDateString()} · {event.start_time?.slice(0, 5)}{event.end_time ? ` - ${event.end_time.slice(0, 5)}` : ''}</div>
-          <div className="flex items-center gap-2 text-sm text-foreground"><UserIcon size={16} className="text-accent" /> {event.organizer?.full_name || t('organizer')}</div>
-          <div className="flex items-center gap-2 text-sm text-foreground"><Users size={16} className="text-accent" /> {event.participant_count}{event.max_participants ? `/${event.max_participants}` : ` (${t('unlimited')})`}</div>
-        </div>
-
-        <div className="p-8">
-          {!registration && (
-            <button
-              onClick={handleParticipate}
-              disabled={isSubmitting || (event.max_participants && event.participant_count >= event.max_participants)}
-              className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm hover:opacity-90 transition-all disabled:opacity-40"
-            >
-              {event.max_participants && event.participant_count >= event.max_participants ? t('eventFull') : t('participate')}
-            </button>
-          )}
-
-          {registration?.status === 'inscrito' && (
-            <div className="text-center space-y-6">
-              <div className="flex items-center justify-center gap-2 text-accent font-semibold text-sm">
-                <CheckCircle2 size={18} /> {t('registrationConfirmed')}
+      <article className="overflow-hidden rounded-sm border border-border bg-surface">
+        <header className="border-b border-border p-5 sm:p-7">
+          <div className="flex items-start justify-between gap-4 sm:gap-6">
+            <div className="min-w-0">
+              <span className="mb-4 inline-flex rounded-sm border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent">
+                {t(`eventCategory_${event.category}`)}
+              </span>
+              <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{event.title}</h1>
+              <div className="mt-4 flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-5">
+                {eventDateLabel && (
+                  <span className="flex items-center gap-2 capitalize">
+                    <Calendar size={16} className="shrink-0 text-accent" /> {eventDateLabel}
+                  </span>
+                )}
+                {locationLabel && (
+                  <span className="flex items-center gap-2">
+                    <MapPin size={16} className="shrink-0 text-accent" /> {locationLabel}
+                  </span>
+                )}
               </div>
-              {qrDataUrl && (
-                <div>
-                  <img src={qrDataUrl} alt="QR Code" className="mx-auto rounded-sm border border-border" />
-                  <p className="text-xs text-muted-foreground mt-3">{t('oneTimeUseQr')}</p>
-                  <div className="flex items-center justify-center gap-3 mt-4">
-                    <button
-                      onClick={handleDownloadImage}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/30 transition-all"
-                    >
-                      <Download size={14} /> {t('downloadImage')}
-                    </button>
-                    <button
-                      onClick={handleDownloadPdf}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 border border-border rounded-sm text-xs font-semibold text-foreground hover:border-accent/30 transition-all"
-                    >
-                      <FileDown size={14} /> {t('downloadPdf')}
-                    </button>
+            </div>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 sm:h-14 sm:w-14">
+              <Calendar size={25} className="text-accent" />
+            </div>
+          </div>
+        </header>
+
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="p-5 sm:p-7">
+            <section aria-labelledby="event-details-heading">
+              <h2 id="event-details-heading" className="mb-4 text-base font-bold text-foreground">{t('detailsLabel')}</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                  <Calendar size={18} className="mt-0.5 shrink-0 text-accent" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('eventDate')}</p>
+                    <p className="mt-1 text-sm font-semibold capitalize text-foreground">{eventDateLabel || '—'}</p>
                   </div>
                 </div>
+                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                  <Clock size={18} className="mt-0.5 shrink-0 text-accent" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('time')}</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">{timeLabel || '—'}</p>
+                  </div>
+                </div>
+                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                  <MapPin size={18} className="mt-0.5 shrink-0 text-accent" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('location')}</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-foreground">{locationLabel || '—'}</p>
+                  </div>
+                </div>
+                <div className="flex min-w-0 items-start gap-3 rounded-sm border border-border bg-surface-2 p-4">
+                  <UserIcon size={18} className="mt-0.5 shrink-0 text-accent" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('organizer')}</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-foreground">{event.organizer?.full_name || t('organizer')}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {event.description && (
+              <section className="mt-6 border-t border-border pt-6" aria-labelledby="event-about-heading">
+                <h2 id="event-about-heading" className="mb-3 text-base font-bold text-foreground">{t('about')}</h2>
+                <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">{event.description}</p>
+              </section>
+            )}
+          </div>
+
+          <aside className="border-t border-border bg-surface-2 p-5 sm:p-7 lg:border-l lg:border-t-0" aria-label={t('participantsList')}>
+            <div className="rounded-sm border border-border bg-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t('participantsList')}</p>
+                  <p className="mt-1 text-lg font-bold text-foreground">
+                    {participantCount}{hasCapacityLimit ? ` / ${maxParticipants}` : ''}
+                  </p>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent/10">
+                  <Users size={18} className="text-accent" />
+                </div>
+              </div>
+              {hasCapacityLimit ? (
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-border" aria-label={`${capacityPercentage}%`}>
+                  <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${capacityPercentage}%` }} />
+                </div>
+              ) : (
+                <p className="mt-3 text-xs font-semibold text-accent">{t('unlimited')}</p>
               )}
-              <button
-                onClick={handleCancel}
-                disabled={isSubmitting}
-                className="text-sm text-danger font-semibold hover:underline"
-              >
-                {t('cancelRegistration')}
-              </button>
             </div>
-          )}
 
-          {registration?.status === 'presente' && (
-            <div className="flex items-center justify-center gap-2 text-accent font-semibold text-sm">
-              <CheckCircle2 size={18} /> {t('statusPresente')}
+            <div className="mt-4">
+              {!registration && (
+                <button
+                  onClick={handleParticipate}
+                  disabled={isSubmitting || isFull}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                  {isFull ? t('eventFull') : t('participate')}
+                </button>
+              )}
+
+              {registration?.status === 'inscrito' && (
+                <div className="space-y-5 rounded-sm border border-accent/20 bg-surface p-4 text-center">
+                  <div className="flex items-center justify-center gap-2 text-sm font-bold text-accent">
+                    <CheckCircle2 size={18} /> {t('registrationConfirmed')}
+                  </div>
+                  {qrDataUrl && (
+                    <div>
+                      <img src={qrDataUrl} alt="QR Code" className="mx-auto w-full max-w-[220px] rounded-sm border border-border bg-white" />
+                      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t('oneTimeUseQr')}</p>
+                      <div className="mt-4 grid grid-cols-2 gap-2">
+                        <button
+                          onClick={handleDownloadImage}
+                          className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-border bg-surface-2 px-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40"
+                        >
+                          <Download size={14} /> {t('downloadImage')}
+                        </button>
+                        <button
+                          onClick={handleDownloadPdf}
+                          className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-border bg-surface-2 px-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40"
+                        >
+                          <FileDown size={14} /> {t('downloadPdf')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    onClick={handleCancel}
+                    disabled={isSubmitting}
+                    className="h-10 w-full rounded-sm border border-border bg-surface-2 px-4 text-xs font-semibold text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-40"
+                  >
+                    {t('cancelRegistration')}
+                  </button>
+                </div>
+              )}
+
+              {registration?.status === 'presente' && (
+                <div className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-surface p-4 text-sm font-bold text-accent">
+                  <CheckCircle2 size={18} /> {t('statusPresente')}
+                </div>
+              )}
+
+              {registration?.status === 'cancelou' && (
+                <button
+                  onClick={handleParticipate}
+                  disabled={isSubmitting}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                >
+                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                  {t('participate')}
+                </button>
+              )}
+
+              {canManage && (
+                <button
+                  onClick={() => navigate(`/eventos/${id}/gerir`)}
+                  className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent/40"
+                >
+                  <Settings size={16} /> {t('manageEvent')}
+                </button>
+              )}
             </div>
-          )}
-
-          {registration?.status === 'cancelou' && (
-            <button
-              onClick={handleParticipate}
-              disabled={isSubmitting}
-              className="w-full py-4 bg-milk text-slate-900 font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
-            >
-              {t('participate')}
-            </button>
-          )}
-
-          {canManage && (
-            <button
-              onClick={() => navigate(`/eventos/${id}/gerir`)}
-              className="w-full mt-4 py-3 bg-surface-2 border border-border text-foreground font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:border-accent/30 transition-all"
-            >
-              <Settings size={16} /> {t('manageEvent')}
-            </button>
-          )}
+          </aside>
         </div>
-      </div>
+      </article>
     </div>
   );
 }

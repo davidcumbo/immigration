@@ -229,6 +229,21 @@
   scrollbar-width: none;
 }
 
+/* Mobile content uses the same near-edge gutter as feed post cards. This is
+   scoped by Layout so it applies consistently to page shells and their
+   constrained content wrappers without changing card padding or modal
+   content. Profile routes are intentionally excluded in App.tsx. */
+@media (max-width: 639px) {
+  .platform-mobile-card-gutter > [class*="px-"],
+  .platform-mobile-card-gutter > [class~="p-4"],
+  .platform-mobile-card-gutter > [class~="p-6"],
+  .platform-mobile-card-gutter > [class~="p-8"],
+  .platform-mobile-card-gutter :where([class*="max-w-"].mx-auto)[class*="px-"] {
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
+  }
+}
+
 /* Table styles for prose */
 .prose table {
   border-collapse: collapse !important;
