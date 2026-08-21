@@ -98,6 +98,7 @@ export function NotificationsPage() {
           title={t('notifications')}
           subtitle={t('notificationsSubtitle')}
           className="mx-4 sm:mx-6"
+          suppressMobileRightContainer
           right={<FilterDialog title={labels.filter} triggerLabel={labels.filter} triggerClassName="ml-auto">
             {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent text-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} />}</button>)}
             {notifications.length > 0 && <button type="button" onClick={clearAll} className="flex items-center gap-2 rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground"><Trash2 size={17} />{labels.clear}</button>}

@@ -12,9 +12,10 @@ interface PageHeaderProps {
   right?: React.ReactNode;
   className?: string;
   showOnMobile?: boolean;
+  suppressMobileRightContainer?: boolean;
 }
 
-export function PageHeader({ icon, title, subtitle, backTo, onBack, right, className, showOnMobile = false }: PageHeaderProps) {
+export function PageHeader({ icon, title, subtitle, backTo, onBack, right, className, showOnMobile = false, suppressMobileRightContainer = false }: PageHeaderProps) {
   const backButtonClassName = 'w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground';
 
   return (
@@ -44,7 +45,7 @@ export function PageHeader({ icon, title, subtitle, backTo, onBack, right, class
         </div>
         {right}
       </div>
-      {!showOnMobile && (
+      {!showOnMobile && !suppressMobileRightContainer && (
         <div className={cn('md:hidden pt-4', right && 'mb-8')} aria-hidden={!right || undefined}>
           {right}
         </div>

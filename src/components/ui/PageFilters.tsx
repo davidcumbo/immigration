@@ -102,13 +102,27 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          'ml-auto grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-accent transition-colors',
-          'hover:border-accent/60 hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+          'ml-auto hidden size-10 shrink-0 place-items-center rounded text-foreground transition-colors md:grid',
+          'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
           triggerClassName,
         )}
       >
-        <Filter size={19} aria-hidden="true" />
+        <Filter size={20} aria-hidden="true" />
       </button>
+
+      {typeof document !== 'undefined' && createPortal(
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={triggerLabel}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="fixed right-2.5 top-2 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
+        >
+          <Filter size={20} aria-hidden="true" />
+        </button>,
+        document.body,
+      )}
 
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-background/65 p-0 backdrop-blur-md sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
