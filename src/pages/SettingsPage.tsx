@@ -54,6 +54,13 @@ const INTEREST_OPTIONS = [
   'interestOther'
 ];
 
+// Field styling shared with the RelationshipsPage "Meu Perfil" card, so both
+// profile forms in the app look and feel identical.
+const FIELD_LABEL = "text-sm font-semibold text-gray-400";
+const FIELD_BOX = "w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all";
+const FIELD_SELECT = "w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer appearance-none disabled:opacity-50";
+const FIELD_ROW = "grid grid-cols-1 sm:grid-cols-2 gap-4";
+
 function MultiSelectGrid({ options, selected, onToggle, renderLabel }: {
   options: string[];
   selected: string[];
@@ -70,7 +77,7 @@ function MultiSelectGrid({ options, selected, onToggle, renderLabel }: {
             type="button"
             onClick={() => onToggle(value)}
             className={cn(
-              "flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-sm font-medium transition-all",
+              "flex items-center justify-between gap-2 px-3 py-2.5 rounded-sm border text-sm font-medium transition-all",
               isSelected
                 ? "bg-accent/10 border-accent text-accent"
                 : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
@@ -442,71 +449,62 @@ export function SettingsPage() {
                     {/* Informações Pessoais */}
                     <div>
                       <h3 className="text-sm font-semibold text-foreground mb-4">{t('personalInfo')}</h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('fullName')} *</label>
-                          <input
-                            type="text"
-                            value={editForm.full_name}
-                            onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
-                            placeholder={t('fullName')}
-                          />
-                        </div>
+                      <div className="space-y-4">
+                        <div className={FIELD_ROW}>
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('fullName')} *</label>
+                            <input
+                              type="text"
+                              value={editForm.full_name}
+                              onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                              className={FIELD_BOX}
+                              placeholder={t('fullName')}
+                            />
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('username')}</label>
-                          <input
-                            type="text"
-                            value={editForm.username}
-                            onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
-                            placeholder={t('username')}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('birthDate')}</label>
-                          <input
-                            type="date"
-                            value={editForm.birth_date}
-                            onChange={(e) => setEditForm({ ...editForm, birth_date: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
-                          />
-                        </div>
-
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('gender')} *</label>
-                          <div className="grid grid-cols-2 gap-4">
-                            {[
-                              { id: 'masculino', label: t('male') },
-                              { id: 'feminino', label: t('female') }
-                            ].map((option) => (
-                              <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => setEditForm({ ...editForm, gender: option.id })}
-                                className={cn(
-                                  "flex items-center gap-3 p-4 rounded-md border transition-all",
-                                  editForm.gender === option.id
-                                    ? "bg-accent/10 border-accent text-accent"
-                                    : "bg-surface-2 border-border text-muted-foreground hover:border-accent/40"
-                                )}
-                              >
-                                <span className="font-medium text-sm">{option.label}</span>
-                                {editForm.gender === option.id && <Check size={16} className="ml-auto" />}
-                              </button>
-                            ))}
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('username')}</label>
+                            <input
+                              type="text"
+                              value={editForm.username}
+                              onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                              className={FIELD_BOX}
+                              placeholder={t('username')}
+                            />
                           </div>
                         </div>
 
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('bio')}</label>
+                        <div className={FIELD_ROW}>
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('birthDate')}</label>
+                            <input
+                              type="date"
+                              value={editForm.birth_date}
+                              onChange={(e) => setEditForm({ ...editForm, birth_date: e.target.value })}
+                              className={FIELD_BOX}
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('gender')} *</label>
+                            <select
+                              value={editForm.gender}
+                              onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                              className={FIELD_SELECT}
+                            >
+                              <option value="masculino">{t('male')}</option>
+                              <option value="feminino">{t('female')}</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className={FIELD_LABEL}>{t('bio')}</label>
                           <textarea
-                            rows={3}
+                            rows={4}
                             value={editForm.bio}
                             onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all resize-none"
+                            className={cn(FIELD_BOX, "resize-none leading-relaxed")}
                             placeholder={t('bio')}
                           />
                         </div>
@@ -519,43 +517,45 @@ export function SettingsPage() {
                         <MapPin size={16} className="text-muted-foreground" />
                         {t('placeOfOrigin')}
                       </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
-                          <select
-                            value={editForm.origin_continent}
-                            onChange={handleOriginContinentChange}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
-                          >
-                            <option value="">{t('selectContinent')}</option>
-                            {originContinents.map(c => (
-                              <option key={c.id} value={c.name}>{c.name}</option>
-                            ))}
-                          </select>
+                      <div className="space-y-4">
+                        <div className={FIELD_ROW}>
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('continent')}</label>
+                            <select
+                              value={editForm.origin_continent}
+                              onChange={handleOriginContinentChange}
+                              className={FIELD_SELECT}
+                            >
+                              <option value="">{t('selectContinent')}</option>
+                              {originContinents.map(c => (
+                                <option key={c.id} value={c.name}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('originCountry')} *</label>
+                            <select
+                              value={editForm.origin_country}
+                              disabled={!editForm.origin_continent || loadingOriginLocations}
+                              onChange={(e) => setEditForm({ ...editForm, origin_country: e.target.value })}
+                              className={FIELD_SELECT}
+                            >
+                              <option value="">{t('selectCountry')}</option>
+                              {originCountries.map(c => (
+                                <option key={c.id} value={c.name}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('originCountry')} *</label>
-                          <select
-                            value={editForm.origin_country}
-                            disabled={!editForm.origin_continent || loadingOriginLocations}
-                            onChange={(e) => setEditForm({ ...editForm, origin_country: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
-                          >
-                            <option value="">{t('selectCountry')}</option>
-                            {originCountries.map(c => (
-                              <option key={c.id} value={c.name}>{c.name}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('originCity')}</label>
+                        <div className="space-y-1.5">
+                          <label className={FIELD_LABEL}>{t('originCity')}</label>
                           <input
                             type="text"
                             value={editForm.origin_city}
                             onChange={(e) => setEditForm({ ...editForm, origin_city: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            className={FIELD_BOX}
                             placeholder={t('originCity')}
                           />
                         </div>
@@ -568,43 +568,45 @@ export function SettingsPage() {
                         <Globe size={16} className="text-muted-foreground" />
                         {t('currentLocationLabel')}
                       </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('continent')}</label>
-                          <select
-                            value={editForm.continent}
-                            onChange={handleContinentChange}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none"
-                          >
-                            <option value="">{t('selectContinent')}</option>
-                            {continents.map(c => (
-                              <option key={c.id} value={c.name}>{c.name}</option>
-                            ))}
-                          </select>
+                      <div className="space-y-4">
+                        <div className={FIELD_ROW}>
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('continent')}</label>
+                            <select
+                              value={editForm.continent}
+                              onChange={handleContinentChange}
+                              className={FIELD_SELECT}
+                            >
+                              <option value="">{t('selectContinent')}</option>
+                              {continents.map(c => (
+                                <option key={c.id} value={c.name}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className={FIELD_LABEL}>{t('country')} *</label>
+                            <select
+                              value={editForm.country}
+                              disabled={!editForm.continent || loadingLocations}
+                              onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
+                              className={FIELD_SELECT}
+                            >
+                              <option value="">{t('selectCountry')}</option>
+                              {countries.map(c => (
+                                <option key={c.id} value={c.name}>{c.name}</option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('country')} *</label>
-                          <select
-                            value={editForm.country}
-                            disabled={!editForm.continent || loadingLocations}
-                            onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all appearance-none disabled:opacity-50"
-                          >
-                            <option value="">{t('selectCountry')}</option>
-                            {countries.map(c => (
-                              <option key={c.id} value={c.name}>{c.name}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-muted-foreground mb-2 block">{t('currentCity')} *</label>
+                        <div className="space-y-1.5">
+                          <label className={FIELD_LABEL}>{t('currentCity')} *</label>
                           <input
                             type="text"
                             value={editForm.current_city}
                             onChange={(e) => setEditForm({ ...editForm, current_city: e.target.value })}
-                            className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                            className={FIELD_BOX}
                             placeholder={t('currentCity')}
                           />
                         </div>
@@ -635,7 +637,7 @@ export function SettingsPage() {
                         type="text"
                         value={editForm.profession}
                         onChange={(e) => setEditForm({ ...editForm, profession: e.target.value })}
-                        className="w-full bg-surface-2 border border-border rounded-md p-4 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent/50 transition-all"
+                        className={FIELD_BOX}
                         placeholder={t('profession')}
                       />
                     </div>
