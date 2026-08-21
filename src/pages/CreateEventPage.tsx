@@ -35,6 +35,9 @@ export function CreateEventPage() {
   // Cities inside the leader's own country that already have an assigned city
   // leader — a Country Leader picks among these rather than free-typing a city.
   const [ledCities, setLedCities] = useState<string[]>([]);
+  // A Country Leader isn't limited to led cities — they can also name a new
+  // one (the DB only scopes them to their own country, never to a city).
+  const [customCity, setCustomCity] = useState(false);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -275,15 +278,39 @@ export function CreateEventPage() {
                         type="text" value={formData.city} disabled readOnly
                         className="w-full bg-background border border-border rounded-sm p-4 text-sm text-muted-foreground outline-none disabled:opacity-60"
                       />
-                    ) : isCountryLeader && ledCities.length > 0 ? (
+                    ) : isCountryLeader && ledCities.length > 0 && !customCity ? (
                       <select
                         value={formData.city}
-                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        onChange={(e) => {
+                          if (e.target.value === '__other__') {
+                            setCustomCity(true);
+                            setFormData({ ...formData, city: '' });
+                          } else {
+                            setFormData({ ...formData, city: e.target.value });
+                          }
+                        }}
                         className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all appearance-none"
                       >
                         <option value="">{t('selectCity')}</option>
                         {ledCities.map((city) => <option key={city} value={city}>{city}</option>)}
+                        <option value="__other__">{t('eventCityOther')}</option>
                       </select>
+                    ) : isCountryLeader && ledCities.length > 0 && customCity ? (
+                      <div className="space-y-2">
+                        <input
+                          type="text" value={formData.city} autoFocus
+                          onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                          className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                          placeholder={t('city')}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => { setCustomCity(false); setFormData({ ...formData, city: '' }); }}
+                          className="text-xs font-semibold text-accent hover:underline"
+                        >
+                          {t('eventCityBackToList')}
+                        </button>
+                      </div>
                     ) : (
                       <input
                         type="text" value={formData.city}
@@ -294,7 +321,7 @@ export function CreateEventPage() {
                     {isCityLeader && (
                       <p className="mt-1.5 text-xs text-muted-foreground">{t('eventLocationLocked')}</p>
                     )}
-                    {isCountryLeader && ledCities.length > 0 && (
+                    {isCountryLeader && ledCities.length > 0 && !customCity && (
                       <p className="mt-1.5 text-xs text-muted-foreground">{t('eventCityLedHint')}</p>
                     )}
                     {isCountryLeader && ledCities.length === 0 && (

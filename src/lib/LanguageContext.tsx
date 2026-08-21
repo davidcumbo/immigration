@@ -455,6 +455,8 @@ const translations = {
   eventLocationLocked: { en: "Set automatically from your leadership assignment.", pt: "Definido automaticamente pela sua atribuição de liderança.", fr: "Défini automatiquement par votre attribution de responsable.", es: "Definido automáticamente por su asignación de liderazgo." },
   eventCityLedHint: { en: "Only cities that already have a city leader assigned in this country.", pt: "Apenas cidades que já têm um líder de cidade atribuído neste país.", fr: "Seulement les villes qui ont déjà un responsable local dans ce pays.", es: "Solo ciudades que ya tienen un líder de ciudad asignado en este país." },
   eventNoLedCitiesHint: { en: "No city leaders assigned in this country yet — type the city freely.", pt: "Ainda não há líderes de cidade atribuídos neste país — escreva livremente.", fr: "Aucun responsable local dans ce pays pour l'instant — saisissez librement.", es: "Aún no hay líderes de ciudad asignados en este país — escriba libremente." },
+  eventCityOther: { en: "+ New city", pt: "+ Nova cidade", fr: "+ Nouvelle ville", es: "+ Nueva ciudad" },
+  eventCityBackToList: { en: "Choose from the list instead", pt: "Escolher da lista em vez disso", fr: "Choisir dans la liste à la place", es: "Elegir de la lista en su lugar" },
   businessAddressLabel: { en: "Address", pt: "Endereço", fr: "Adresse", es: "Dirección" },
   businessLogoLabel: { en: "Logo", pt: "Logótipo", fr: "Logo", es: "Logo" },
   businessCoverLabel: { en: "Cover Image", pt: "Imagem de Capa", fr: "Image de couverture", es: "Imagen de Portada" },
