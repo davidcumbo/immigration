@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Filter, Search, X, type LucideIcon } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { cn } from '../../lib/utils';
 
 type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
@@ -124,21 +125,40 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
         document.body,
       )}
 
-      {open && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-background/65 p-0 backdrop-blur-md sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-t-2xl border border-white/10 bg-surface/90 p-5 shadow-2xl backdrop-blur-2xl sm:rounded-2xl sm:p-6">
-            <header className="mb-5 flex items-center justify-between gap-4 border-b border-border/70 pb-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-black"><Filter size={17} /></div>
-                <h2 id={titleId} className="m-0 truncate text-lg font-bold text-foreground">{title || triggerLabel}</h2>
-              </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"><X size={20} /></button>
-            </header>
-            <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto pr-1 [&>*]:!w-full [&>*]:!max-w-none">
-              {children}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {open && (
+            <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={() => setOpen(false)}>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              />
+              <motion.section
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                onClick={(event) => event.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-lg sm:rounded-sm sm:border"
+                style={{ height: 'min(82vh, 720px)' }}
+              >
+                <header className="relative shrink-0 border-b border-border pb-3 pt-2">
+                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+                  <h2 id={titleId} className="m-0 text-center text-sm font-semibold text-foreground">{title || triggerLabel}</h2>
+                  <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><X size={18} /></button>
+                </header>
+                <div className="scrollbar-hide flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 [&>*]:!w-full [&>*]:!max-w-none">
+                  {children}
+                </div>
+              </motion.section>
             </div>
-          </section>
-        </div>,
+          )}
+        </AnimatePresence>,
         document.body,
       )}
     </>
