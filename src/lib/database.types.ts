@@ -1565,6 +1565,80 @@ export type Database = {
         }
         Relationships: []
       }
+      dating_likes: {
+        Row: {
+          created_at: string
+          liked_id: string
+          liker_id: string
+        }
+        Insert: {
+          created_at?: string
+          liked_id: string
+          liker_id: string
+        }
+        Update: {
+          created_at?: string
+          liked_id?: string
+          liker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dating_likes_liked_id_fkey"
+            columns: ["liked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dating_likes_liker_id_fkey"
+            columns: ["liker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dating_profiles: {
+        Row: {
+          created_at: string
+          instagram: string | null
+          interests: string[]
+          looking_for: string
+          participating: boolean
+          updated_at: string
+          user_id: string
+          whatsapp: string | null
+        }
+        Insert: {
+          created_at?: string
+          instagram?: string | null
+          interests?: string[]
+          looking_for?: string
+          participating?: boolean
+          updated_at?: string
+          user_id: string
+          whatsapp?: string | null
+        }
+        Update: {
+          created_at?: string
+          instagram?: string | null
+          interests?: string[]
+          looking_for?: string
+          participating?: boolean
+          updated_at?: string
+          user_id?: string
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dating_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       direct_messages: {
         Row: {
           accommodation_id: string | null

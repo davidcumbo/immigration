@@ -1,172 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Heart, 
-  Users, 
-  MapPin, 
-  Sparkles, 
-  Filter, 
-  MessageCircle, 
-  Check, 
-  Plus, 
-  Search, 
-  MessageSquare, 
-  Settings, 
-  User, 
-  X, 
-  UserPlus, 
-  HeartHandshake, 
-  Globe, 
-  Compass, 
-  Instagram, 
+import {
+  Heart,
+  Users,
+  MapPin,
+  Sparkles,
+  MessageCircle,
+  Plus,
+  MessageSquare,
+  User,
+  X,
+  Compass,
+  Instagram,
   Send,
-  CheckCircle2,
   Bookmark,
-  Info,
   Pencil,
-  LogIn
+  LogIn,
+  Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { Avatar } from '../components/Avatar';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
-
-// Pre-populated high-quality profiles to make the network feel alive instantly
-const DEFAULT_CANDIDATES = [
-  {
-    id: 'cand-1',
-    name: 'Mariana Silva',
-    age: 28,
-    origin: 'Brasil',
-    origin_code: 'BR',
-    current_location: 'Lisboa, Portugal',
-    current_country_code: 'PT',
-    looking_for: 'both', // 'dating' | 'friendship' | 'both'
-    bio: 'Brasileira em Lisboa há 2 anos! Sou fotógrafa freelancer e adoro explorar cafés escondidos e galerias de arte pela cidade. Busco fazer amizades para passear no fim de semana e também aberta a conexões mais românticas se houver química.',
-    interests: ['Cafés', 'Fotografia', 'Museus', 'Vinho', 'Viagens', 'Cultura'],
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=400',
-    gender: 'Feminino',
-    whatsapp: '+351 912 345 678',
-    instagram: '@mari_photo'
-  },
-  {
-    id: 'cand-2',
-    name: 'Pedro Gonçalves',
-    age: 32,
-    origin: 'Portugal',
-    origin_code: 'PT',
-    current_location: 'Londres, Reino Unido',
-    current_country_code: 'GB',
-    looking_for: 'friendship',
-    bio: 'Vivendo em Londres desde 2024. Trabalho com TI na City. Sinto falta de falar português e tomar uma cerveja descontraída ao fim do dia. Procuro malta para assistir aos jogos da Liga Portuguesa, correr no Hyde Park ou trocar ideias de negócios.',
-    interests: ['Futebol', 'Cerveja Artesanal', 'Tecnologia', 'Corrida', 'Pub Crawl', 'Networking'],
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400',
-    gender: 'Masculino',
-    instagram: '@pedro_london'
-  },
-  {
-    id: 'cand-3',
-    name: 'Ana Mendes',
-    age: 30,
-    origin: 'Angola',
-    origin_code: 'AO',
-    current_location: 'Porto, Portugal',
-    current_country_code: 'PT',
-    looking_for: 'dating',
-    bio: 'Angolana morando no Porto para fazer mestrado. Sou apaixonada por gastronomia africana e fusões culinárias. Procuro uma pessoa especial para um relacionamento sério, que valorize o respeito mútuo, boa conversa e passeios ao pôr do sol na Foz.',
-    interests: ['Culinária', 'Música', 'Ioga', 'Praia', 'Cinema', 'Espiritualidade'],
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400',
-    gender: 'Feminino',
-    whatsapp: '+351 923 888 777'
-  },
-  {
-    id: 'cand-4',
-    name: 'Lucas Souza',
-    age: 25,
-    origin: 'Brasil',
-    origin_code: 'BR',
-    current_location: 'Dublin, Irlanda',
-    current_country_code: 'IE',
-    looking_for: 'friendship',
-    bio: 'Intercambista em Dublin! Dividindo casa com mais 6 pessoas e tentando melhorar meu inglês dia após dia. Procuro galera pra fazer um som (toco violão), dar uns rolês pelos pubs clássicos ou viajar barato pela Europa.',
-    interests: ['Música', 'Violão', 'Pubs', 'Ciclismo', 'Cinema', 'Rock'],
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=400',
-    gender: 'Masculino',
-    instagram: '@lucas_dublin'
-  },
-  {
-    id: 'cand-5',
-    name: 'Camila Roche',
-    age: 27,
-    origin: 'França',
-    origin_code: 'FR',
-    current_location: 'Rio de Janeiro, Brasil',
-    current_country_code: 'BR',
-    looking_for: 'both',
-    bio: 'Expatriada francesa apaixonada pela Bossa Nova e pelo calor do povo carioca! Trabalho no consulado e quero praticar meu português com nativos. Aberta a ótimas amizades, companhias de praia ou algo a mais com quem ame cultura e música.',
-    interests: ['Praia', 'Samba', 'Aulas de Línguas', 'Dança', 'Trilhas', 'Bossa Nova'],
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=400',
-    gender: 'Feminino',
-    instagram: '@cami_rio'
-  },
-  {
-    id: 'cand-6',
-    name: 'João Almeida',
-    age: 35,
-    origin: 'Brasil',
-    origin_code: 'BR',
-    current_location: 'Boston, EUA',
-    current_country_code: 'US',
-    looking_for: 'both',
-    bio: 'Em Boston há 5 anos, trabalhando no ramo imobiliário. Adoro fazer um churrasco tradicional brasileiro nos finais de semana de verão e esquiar no inverno. Quero expandir minha rede de amizades brasileiras e americanas aqui na área de Massachusetts.',
-    interests: ['Churrasco', 'Esqui', 'Negócios', 'Viagens', 'Carros', 'Corrida'],
-    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=400',
-    gender: 'Masculino',
-    whatsapp: '+1 617 555 0199'
-  },
-  {
-    id: 'cand-7',
-    name: 'Gabriela Santos',
-    age: 31,
-    origin: 'Brasil',
-    origin_code: 'BR',
-    current_location: 'Toronto, Canadá',
-    current_country_code: 'CA',
-    looking_for: 'dating',
-    bio: 'Designer gráfica adaptando-se ao frio do Canadá! Amo literatura, concertos indie e noites de jogos de tabuleiro. Procuro um parceiro inteligente, divertido, que tope ir a shows indie comigo e fazer maratona de séries no inverno.',
-    interests: ['Livros', 'Jogos de Tabuleiro', 'Música Indie', 'Design', 'Café', 'Séries'],
-    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?q=80&w=400',
-    gender: 'Feminino',
-    instagram: '@gabi_toronto'
-  },
-  {
-    id: 'cand-8',
-    name: 'Ricardo Nogueira',
-    age: 29,
-    origin: 'Portugal',
-    origin_code: 'PT',
-    current_location: 'Zurique, Suíça',
-    current_country_code: 'CH',
-    looking_for: 'friendship',
-    bio: 'Engenheiro português em Zurique. Adoro montanhismo, snowboard e explorar os lagos suíços. Quero criar um grupo de amigos lusófonos para caminhadas nos Alpes e churrascos à beira do lago nos finais de semana.',
-    interests: ['Caminhadas', 'Snowboard', 'Alpes', 'Fotografia', 'Churrasco', 'Natureza'],
-    avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?q=80&w=400',
-    gender: 'Masculino',
-    instagram: '@ricardo_swiss'
-  }
-];
-
-interface ChatMessage {
-  id: string;
-  sender: 'me' | 'them';
-  text: string;
-  timestamp: string;
-}
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -180,6 +39,62 @@ function calculateAge(birthDate?: string | null): number | null {
 }
 
 const GENDER_DISPLAY: Record<string, string> = { masculino: 'Masculino', feminino: 'Feminino' };
+
+interface Candidate {
+  id: string;
+  name: string;
+  age: number | null;
+  gender: string;
+  origin: string;
+  current_location: string;
+  looking_for: 'dating' | 'friendship' | 'both';
+  bio: string;
+  interests: string[];
+  avatar: string;
+  whatsapp: string;
+  instagram: string;
+}
+
+interface ProfileRow {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  origin_city: string | null;
+  origin_country: string | null;
+  current_city: string | null;
+  country: string | null;
+}
+
+interface DatingRow {
+  looking_for?: string | null;
+  interests?: string[] | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+}
+
+// Turns a real profiles row (+ optional dating_profiles row) into the shape the
+// discover/connections UI renders. `language` only picks the fallback display name.
+function toCandidate(p: ProfileRow, dating: DatingRow | undefined, language: string): Candidate {
+  return {
+    id: p.id,
+    name: p.full_name || (language === 'pt' ? 'Usuário' : 'User'),
+    age: calculateAge(p.birth_date),
+    gender: GENDER_DISPLAY[p.gender || ''] || '',
+    origin: [p.origin_city, p.origin_country].filter(Boolean).join(', '),
+    current_location: [p.current_city, p.country].filter(Boolean).join(', '),
+    looking_for: (dating?.looking_for as Candidate['looking_for']) || 'both',
+    bio: p.bio || '',
+    interests: dating?.interests || [],
+    avatar: p.avatar_url || '',
+    whatsapp: dating?.whatsapp || '',
+    instagram: dating?.instagram || ''
+  };
+}
+
+const PROFILE_COLUMNS = 'id, full_name, avatar_url, bio, gender, birth_date, origin_city, origin_country, current_city, country';
 
 export function RelationshipsPage() {
   const { t, language } = useLanguage();
@@ -195,13 +110,12 @@ export function RelationshipsPage() {
   const [filterGender, setFilterGender] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  // Profiles and Matches States
-  const [candidates, setCandidates] = useState<any[]>(DEFAULT_CANDIDATES);
+  // Real people who opted into discovery (dating_profiles.participating), and the
+  // real like/match state derived from dating_likes. No more mock data.
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [likedIds, setLikedIds] = useState<string[]>([]);
-  const [matches, setMatches] = useState<any[]>([]);
-  const [activeChatCandidate, setActiveChatCandidate] = useState<any | null>(null);
-  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
-  const [newMessageText, setNewMessageText] = useState('');
+  const [matches, setMatches] = useState<Candidate[]>([]);
+  const [loadingCandidates, setLoadingCandidates] = useState(true);
 
   // Identity fields (name, age, gender, origin, location, bio, photo) come straight from the
   // user's account profile — no separate dating-profile form to keep in sync with it.
@@ -219,12 +133,13 @@ export function RelationshipsPage() {
     };
   }, [profile, language]);
 
-  // Dating-specific fields that have no equivalent on the account profile — these still
-  // need their own local settings.
+  // Dating-specific fields that have no equivalent on the account profile. Backed by
+  // dating_profiles: `participating` is the real discoverability switch — flipping it
+  // is what makes this user show up in other people's Descobrir tab.
   const [datingSettings, setDatingSettings] = useState({
-    participating: true,
+    participating: false,
     looking_for: 'both' as 'dating' | 'friendship' | 'both',
-    interests: ['Viagens', 'Café', 'Conversas'],
+    interests: [] as string[],
     whatsapp: '',
     instagram: ''
   });
@@ -233,56 +148,108 @@ export function RelationshipsPage() {
 
   const [newInterest, setNewInterest] = useState('');
 
-  // Load from localStorage on mount
-  useEffect(() => {
-    const savedSettings = localStorage.getItem('diaspora_relationship_profile');
-    if (savedSettings) {
-      try {
-        // Picked field-by-field: entries saved before identity moved to the account
-        // profile also carry stale name/age/location keys that must not come back.
-        const { participating, looking_for, interests, whatsapp, instagram } = JSON.parse(savedSettings);
-        setDatingSettings(prev => ({
-          participating: participating ?? prev.participating,
-          looking_for: looking_for ?? prev.looking_for,
-          interests: interests ?? prev.interests,
-          whatsapp: whatsapp ?? prev.whatsapp,
-          instagram: instagram ?? prev.instagram
-        }));
-      } catch (e) {
-        console.error('Error parsing relationship settings:', e);
+  // Load real discovery candidates, my own dating settings, and my likes/matches.
+  const loadDatingData = useCallback(async () => {
+    if (!user) {
+      setLoadingCandidates(false);
+      return;
+    }
+    setLoadingCandidates(true);
+    try {
+      const [mineRes, discoverRes, sentRes, receivedRes] = await Promise.all([
+        supabase.from('dating_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+        supabase
+          .from('dating_profiles')
+          .select(`user_id, looking_for, interests, whatsapp, instagram, profile:profiles(${PROFILE_COLUMNS})`)
+          .eq('participating', true)
+          .neq('user_id', user.id),
+        supabase.from('dating_likes').select('liked_id').eq('liker_id', user.id),
+        supabase.from('dating_likes').select('liker_id').eq('liked_id', user.id)
+      ]);
+
+      if (mineRes.data) {
+        setDatingSettings({
+          participating: mineRes.data.participating,
+          looking_for: mineRes.data.looking_for as any,
+          interests: mineRes.data.interests || [],
+          whatsapp: mineRes.data.whatsapp || '',
+          instagram: mineRes.data.instagram || ''
+        });
       }
-    }
 
-    const savedLikes = localStorage.getItem('diaspora_relationship_likes');
-    if (savedLikes) {
-      try {
-        setLikedIds(JSON.parse(savedLikes));
-      } catch (e) {}
-    }
+      if (discoverRes.error) throw discoverRes.error;
+      const discovered = (discoverRes.data || [])
+        .map((row: any) => (row.profile ? toCandidate(row.profile, row, language) : null))
+        .filter((c): c is Candidate => c !== null);
+      setCandidates(discovered);
 
-    const savedMatches = localStorage.getItem('diaspora_relationship_matches');
-    if (savedMatches) {
-      try {
-        setMatches(JSON.parse(savedMatches));
-      } catch (e) {}
-    }
+      const sentIds = (sentRes.data || []).map((l: any) => l.liked_id as string);
+      setLikedIds(sentIds);
 
-    const savedChats = localStorage.getItem('diaspora_relationship_chats');
-    if (savedChats) {
-      try {
-        setChatMessages(JSON.parse(savedChats));
-      } catch (e) {}
-    }
-  }, []);
+      const receivedFromIds = new Set((receivedRes.data || []).map((l: any) => l.liker_id as string));
+      const matchedIds = sentIds.filter((id) => receivedFromIds.has(id));
 
-  // Save dating-specific settings to LocalStorage helper
+      if (matchedIds.length === 0) {
+        setMatches([]);
+      } else {
+        const byId = new Map(discovered.map((c) => [c.id, c]));
+        const missingIds = matchedIds.filter((id) => !byId.has(id));
+
+        if (missingIds.length > 0) {
+          // A match may have since turned discovery off — their profile still counts
+          // as a connection, just without the dating_profiles extras (RLS hides those
+          // once participating=false).
+          const { data: extraProfiles } = await supabase.from('profiles').select(PROFILE_COLUMNS).in('id', missingIds);
+          (extraProfiles || []).forEach((p: any) => byId.set(p.id, toCandidate(p, undefined, language)));
+        }
+
+        setMatches(matchedIds.map((id) => byId.get(id)).filter((c): c is Candidate => !!c));
+      }
+    } catch (err) {
+      console.error('Error loading dating data:', err);
+      addToast(language === 'pt' ? 'Erro ao carregar perfis.' : 'Error loading profiles.', 'error');
+    } finally {
+      setLoadingCandidates(false);
+    }
+  }, [user, language]);
+
+  useEffect(() => {
+    loadDatingData();
+  }, [loadDatingData]);
+
+  // Updates the on-screen state immediately (snappy typing); does not hit the network.
+  const updateDatingSettings = (updated: typeof datingSettings) => setDatingSettings(updated);
+
+  // Persists to dating_profiles. Called right away for discrete actions (toggle,
+  // select, interest add/remove) and on blur for free-text fields, so free typing
+  // doesn't fire a request per keystroke.
+  const persistDatingSettings = async (updated: typeof datingSettings) => {
+    if (!user) return;
+    const { error } = await supabase.from('dating_profiles').upsert(
+      {
+        user_id: user.id,
+        participating: updated.participating,
+        looking_for: updated.looking_for,
+        interests: updated.interests,
+        whatsapp: updated.whatsapp || null,
+        instagram: updated.instagram || null
+      },
+      { onConflict: 'user_id' }
+    );
+    if (error) {
+      console.error('Error saving dating profile:', error);
+      addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
+    }
+  };
+
   const saveDatingSettings = (updated: typeof datingSettings) => {
-    setDatingSettings(updated);
-    localStorage.setItem('diaspora_relationship_profile', JSON.stringify(updated));
+    updateDatingSettings(updated);
+    persistDatingSettings(updated);
   };
 
   // Handle Like Action
-  const handleLike = (candidate: any) => {
+  const handleLike = async (candidate: Candidate) => {
+    if (!user) return;
     if (likedIds.includes(candidate.id)) {
       addToast(
         language === 'pt' ? `Você já enviou um interesse para ${candidate.name}.` : `You have already sent interest to ${candidate.name}.`,
@@ -291,103 +258,40 @@ export function RelationshipsPage() {
       return;
     }
 
-    const newLikes = [...likedIds, candidate.id];
-    setLikedIds(newLikes);
-    localStorage.setItem('diaspora_relationship_likes', JSON.stringify(newLikes));
+    // Optimistic update
+    setLikedIds((prev) => [...prev, candidate.id]);
+
+    const { error } = await supabase
+      .from('dating_likes')
+      .upsert({ liker_id: user.id, liked_id: candidate.id }, { onConflict: 'liker_id,liked_id', ignoreDuplicates: true });
+
+    if (error) {
+      console.error('Error sending interest:', error);
+      setLikedIds((prev) => prev.filter((id) => id !== candidate.id));
+      addToast(language === 'pt' ? 'Erro ao enviar interesse.' : 'Error sending interest.', 'error');
+      return;
+    }
 
     addToast(
-      language === 'pt' 
-        ? `Seu interesse foi enviado para ${candidate.name}! 💖` 
-        : `Your interest was sent to ${candidate.name}! 💖`,
+      language === 'pt' ? `Seu interesse foi enviado para ${candidate.name}! 💖` : `Your interest was sent to ${candidate.name}! 💖`,
       'success'
     );
 
-    // Simulate match with high likelihood (e.g. 70% chance of an instant match to make the UI interactive!)
-    setTimeout(() => {
-      if (Math.random() > 0.3) {
-        // Create match!
-        const newMatch = {
-          ...candidate,
-          matchedAt: new Date().toLocaleDateString()
-        };
-        const updatedMatches = [newMatch, ...matches.filter(m => m.id !== candidate.id)];
-        setMatches(updatedMatches);
-        localStorage.setItem('diaspora_relationship_matches', JSON.stringify(updatedMatches));
+    // A match is a mutual like — check whether they already liked us back.
+    const { data: reciprocal } = await supabase
+      .from('dating_likes')
+      .select('liker_id')
+      .eq('liker_id', candidate.id)
+      .eq('liked_id', user.id)
+      .maybeSingle();
 
-        // Create initial greeting in simulated chat
-        const initialGreeting: ChatMessage[] = [
-          {
-            id: `msg-welcome-${candidate.id}`,
-            sender: 'them',
-            text: language === 'pt' 
-              ? `Olá! Fiquei muito feliz que você demonstrou interesse! Que tal nos conhecermos melhor? Sou de ${candidate.origin} e estou morando em ${candidate.current_location}.` 
-              : `Hi! I'm so happy you showed interest! How about we get to know each other? I'm from ${candidate.origin} and currently living in ${candidate.current_location}.`,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          }
-        ];
-
-        setChatMessages(prev => {
-          const newChats = { ...prev, [candidate.id]: prev[candidate.id] || initialGreeting };
-          localStorage.setItem('diaspora_relationship_chats', JSON.stringify(newChats));
-          return newChats;
-        });
-
-        // Trigger gorgeous full screen Match Toast/Dialog
-        addToast(
-          language === 'pt'
-            ? `Conexão estabelecida com ${candidate.name}! 🎉❤️`
-            : `Connected with ${candidate.name}! 🎉❤️`,
-          'success'
-        );
-      }
-    }, 1200);
-  };
-
-  // Send Message in Active Chat
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessageText.trim() || !activeChatCandidate) return;
-
-    const candidateId = activeChatCandidate.id;
-    const myNewMessage: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      sender: 'me',
-      text: newMessageText.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    const updatedMessages = [...(chatMessages[candidateId] || []), myNewMessage];
-
-    setChatMessages(prev => {
-      const newChats = { ...prev, [candidateId]: updatedMessages };
-      localStorage.setItem('diaspora_relationship_chats', JSON.stringify(newChats));
-      return newChats;
-    });
-
-    setNewMessageText('');
-
-    // Simulate smart reply from AI match partner
-    setTimeout(() => {
-      let replyText = '';
-      if (language === 'pt') {
-        replyText = `Ah, que legal! Eu concordo plenamente. Que ótimo encontrar compatriotas com sintonia por aqui na diáspora. O que você mais gosta de fazer nos tempos livres em ${myProfile.current_location}?`;
-      } else {
-        replyText = `Oh, that's wonderful! I completely agree. It is so good to find compatible people here in the diaspora. What do you enjoy doing most during your free time in ${myProfile.current_location}?`;
-      }
-
-      const replyMessage: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: 'them',
-        text: replyText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-
-      setChatMessages(prev => {
-        const newChats = { ...prev, [candidateId]: [...(prev[candidateId] || []), replyMessage] };
-        localStorage.setItem('diaspora_relationship_chats', JSON.stringify(newChats));
-        return newChats;
-      });
-    }, 1500);
+    if (reciprocal) {
+      setMatches((prev) => (prev.some((m) => m.id === candidate.id) ? prev : [candidate, ...prev]));
+      addToast(
+        language === 'pt' ? `Conexão estabelecida com ${candidate.name}! 🎉❤️` : `Connected with ${candidate.name}! 🎉❤️`,
+        'success'
+      );
+    }
   };
 
   // Filter candidates
@@ -416,7 +320,7 @@ export function RelationshipsPage() {
   });
 
   // Unique list of origins for filtering
-  const originCountries = Array.from(new Set(candidates.map(c => c.origin)));
+  const originCountries = Array.from(new Set(candidates.map(c => c.origin).filter(Boolean)));
 
   // Calculate profile completeness %
   const calculateCompleteness = () => {
@@ -498,7 +402,7 @@ export function RelationshipsPage() {
           ] as { id: typeof activeTab; label: string; icon: typeof Compass; count?: number }[]).map((tab) => (
             <button
               key={tab.id}
-              onClick={() => { setActiveTab(tab.id); setActiveChatCandidate(null); }}
+              onClick={() => setActiveTab(tab.id)}
               className={cn(
                 "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
                 activeTab === tab.id
@@ -523,7 +427,7 @@ export function RelationshipsPage() {
         {/* Main Tab Rendering */}
         <AnimatePresence mode="wait">
           {activeTab === 'discover' && (
-            <motion.div 
+            <motion.div
               key="discover-tab"
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
@@ -531,7 +435,12 @@ export function RelationshipsPage() {
             transition={{ duration: 0.25 }}
             className="space-y-6"
           >
-            {/* Profile Feed Cards Grid */}
+            {loadingCandidates ? (
+              <div className="py-20 flex items-center justify-center">
+                <Loader2 size={28} className="animate-spin text-accent" />
+              </div>
+            ) : (
+            /* Profile Feed Cards Grid */
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1">
               {filteredCandidates.length > 0 ? (
                 filteredCandidates.map(cand => {
@@ -539,7 +448,7 @@ export function RelationshipsPage() {
                   const isMatched = matches.some(m => m.id === cand.id);
 
                   return (
-                    <motion.div 
+                    <motion.div
                       key={cand.id}
                       layout
                       initial={{ opacity: 0, scale: 0.95 }}
@@ -547,23 +456,33 @@ export function RelationshipsPage() {
                       className="group relative flex flex-col justify-between overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
                     >
                       {/* Avatar Image container */}
-                      <div className="relative aspect-[4/3] overflow-hidden">
-                        <img 
-                          src={cand.avatar} 
-                          alt={cand.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          referrerPolicy="no-referrer"
-                        />
+                      <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
+                        {cand.avatar ? (
+                          <img
+                            src={cand.avatar}
+                            alt={cand.name}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-gray-600">
+                            <User size={40} />
+                          </div>
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
 
                         {/* Top corner tags */}
                         <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-                          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
-                            <span className="text-xs">🌍</span> {cand.origin}
-                          </span>
-                          <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
-                            <MapPin size={9} /> {cand.current_location}
-                          </span>
+                          {cand.origin && (
+                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
+                              <span className="text-xs">🌍</span> {cand.origin}
+                            </span>
+                          )}
+                          {cand.current_location && (
+                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
+                              <MapPin size={9} /> {cand.current_location}
+                            </span>
+                          )}
                         </div>
 
                         {/* Looking for badge */}
@@ -594,7 +513,8 @@ export function RelationshipsPage() {
                         <div className="space-y-2">
                           <div className="flex items-baseline justify-between">
                             <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
-                              {cand.name}, <span className="text-gray-300 font-medium not-italic">{cand.age}</span>
+                              {cand.name}
+                              {cand.age && <span className="text-gray-300 font-medium not-italic">, {cand.age}</span>}
                             </h3>
                             <span className="text-gray-500 text-sm font-bold">{cand.gender}</span>
                           </div>
@@ -607,8 +527,8 @@ export function RelationshipsPage() {
                         {/* Interests Tags */}
                         <div className="mt-4 flex flex-wrap gap-1">
                           {cand.interests.slice(0, 4).map((tag: string) => (
-                            <span 
-                              key={tag} 
+                            <span
+                              key={tag}
                               className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
                             >
                               #{tag}
@@ -624,18 +544,15 @@ export function RelationshipsPage() {
                         {/* Actions buttons */}
                         <div className="mt-5 pt-3 border-t border-border flex gap-2">
                           {isMatched ? (
-                            <button 
-                              onClick={() => {
-                                setActiveChatCandidate(cand);
-                                setActiveTab('messages');
-                              }}
-                              className="w-full py-2 bg-accent hover:from-emerald-500 hover:to-teal-500 text-accent-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
+                            <Link
+                              to={`/messages?type=user&id=${cand.id}`}
+                              className="w-full py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
                             >
                               <MessageCircle size={12} />
                               {language === 'pt' ? 'Conversar' : 'Chat'}
-                            </button>
+                            </Link>
                           ) : (
-                            <button 
+                            <button
                               onClick={() => handleLike(cand)}
                               disabled={hasLiked}
                               className={cn(
@@ -646,10 +563,10 @@ export function RelationshipsPage() {
                               )}
                             >
                               <Heart size={12} className={cn(hasLiked ? "" : "fill-white animate-pulse")} />
-                              {hasLiked 
-                                ? (language === 'pt' ? 'Interessado(a)' : 'Interested') 
-                                : (cand.looking_for === 'dating' 
-                                  ? (language === 'pt' ? 'Dar Match' : 'Match') 
+                              {hasLiked
+                                ? (language === 'pt' ? 'Interessado(a)' : 'Interested')
+                                : (cand.looking_for === 'dating'
+                                  ? (language === 'pt' ? 'Dar Match' : 'Match')
                                   : (language === 'pt' ? 'Conectar' : 'Connect'))}
                             </button>
                           )}
@@ -665,145 +582,80 @@ export function RelationshipsPage() {
                     {language === 'pt' ? 'Nenhum resultado encontrado' : 'No matches found'}
                   </p>
                   <p className="text-gray-500 text-sm">
-                    {language === 'pt' ? 'Tente alterar os filtros ou a palavra buscada.' : 'Try changing filters or your search term.'}
+                    {language === 'pt'
+                      ? 'Ninguém disponível com esses filtros ainda. Ative "Visível" no seu perfil para aparecer para outras pessoas também.'
+                      : 'Nobody available with these filters yet. Turn on "Visible" on your profile to show up for others too.'}
                   </p>
                 </div>
               )}
             </div>
+            )}
           </motion.div>
         )}
 
-        {/* Tab Conexões / Chat */}
+        {/* Tab Conexões */}
         {activeTab === 'messages' && (
-          <motion.div 
+          <motion.div
             key="messages-tab"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
             transition={{ duration: 0.25 }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-surface border border-border rounded-sm overflow-hidden min-h-[600px]"
           >
-            {/* Left Column: Matches list */}
-            <div className="lg:col-span-4 border-r border-border flex flex-col bg-background">
-              <div className="p-4 border-b border-border bg-surface flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Heart size={14} className="text-accent fill-accent" />
-                  <span className="font-semibold text-xs text-foreground">
-                    {language === 'pt' ? 'Suas Conexões' : 'Your Connections'}
-                  </span>
-                </div>
-                <span className="bg-accent/10 text-accent border border-accent/20 text-xs font-semibold px-2 py-0.5 rounded-sm">
-                  {matches.length}
-                </span>
+            {loadingCandidates ? (
+              <div className="py-20 flex items-center justify-center">
+                <Loader2 size={28} className="animate-spin text-accent" />
               </div>
-
-              {/* Match list scroll container */}
-              <div className="flex-1 overflow-y-auto divide-y divide-border">
-                {matches.length > 0 ? (
-                  matches.map(cand => {
-                    const messages = chatMessages[cand.id] || [];
-                    const lastMsg = messages[messages.length - 1];
-                    const isSelected = activeChatCandidate?.id === cand.id;
-
-                    return (
-                      <button
-                        key={cand.id}
-                        onClick={() => setActiveChatCandidate(cand)}
-                        className={cn(
-                          "w-full p-4 flex items-center gap-3.5 text-left transition-all hover:bg-surface-2",
-                          isSelected ? "bg-surface-2 border-l-4 border-accent" : ""
-                        )}
-                      >
-                        <div className="relative">
-                          <img 
-                            src={cand.avatar} 
+            ) : matches.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {matches.map(cand => (
+                  <div key={cand.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="relative shrink-0">
+                        {cand.avatar ? (
+                          <img
+                            src={cand.avatar}
                             alt={cand.name}
-                            className="w-11 h-11 rounded-full object-cover border border-border"
+                            className="w-12 h-12 rounded-full object-cover border border-border"
                             referrerPolicy="no-referrer"
                           />
-                          <span className="absolute bottom-0 right-0 w-3 h-3 bg-accent rounded-full border-2 border-surface" />
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline justify-between mb-0.5">
-                            <span className="font-semibold text-xs tracking-wide text-foreground truncate">
-                              {cand.name}, <span className="font-medium text-gray-400 normal-case">{cand.age}</span>
-                            </span>
-                            <span className="text-xs text-gray-500 font-medium">
-                              {cand.looking_for === 'dating' ? '❤️' : '👥'}
-                            </span>
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-surface-2 border border-border flex items-center justify-center text-gray-600">
+                            <User size={20} />
                           </div>
-                          
-                          <p className="text-sm text-gray-400 truncate">
-                            {lastMsg ? lastMsg.text : cand.bio}
-                          </p>
+                        )}
+                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-accent rounded-full border-2 border-surface" />
+                      </div>
 
-                          <div className="flex items-center gap-1.5 mt-1">
-                            <span className="text-xs text-gray-500 flex items-center gap-1 font-bold">
-                              🌍 {cand.origin} ➔ {cand.current_location.split(',')[0]}
-                            </span>
-                          </div>
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-1">
+                          <span className="font-semibold text-xs tracking-wide text-foreground truncate">{cand.name}</span>
+                          {cand.age && <span className="text-xs text-gray-400 font-medium">, {cand.age}</span>}
                         </div>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <div className="p-8 text-center text-gray-500 text-xs flex flex-col items-center justify-center h-48">
-                    <Heart size={24} className="text-gray-700 mb-2" />
-                    <p className="font-semibold text-gray-400 mb-1 text-xs">
-                      {language === 'pt' ? 'Nenhuma conexão ativa' : 'No connections yet'}
-                    </p>
-                    <p className="text-sm max-w-[200px] mx-auto text-gray-500">
-                      {language === 'pt' 
-                        ? 'Explore a aba Descobrir e envie interesse. O amor na diáspora te espera!' 
-                        : 'Explore the Discover tab and send interest. Connection is just a tap away!'}
-                    </p>
-                    <button 
-                      onClick={() => setActiveTab('discover')}
-                      className="mt-4 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-colors"
-                    >
-                      {language === 'pt' ? 'Buscar Pessoas' : 'Find People'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column: Active Conversation area */}
-            <div className="lg:col-span-8 flex flex-col bg-background">
-              {activeChatCandidate ? (
-                <div className="flex flex-col h-full min-h-[500px]">
-                  {/* Chat header info */}
-                  <div className="p-4 border-b border-border bg-surface flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <img 
-                        src={activeChatCandidate.avatar} 
-                        alt={activeChatCandidate.name} 
-                        className="w-10 h-10 rounded-full object-cover border border-border"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-xs tracking-wide">
-                            {activeChatCandidate.name}, {activeChatCandidate.age}
+                        {(cand.origin || cand.current_location) && (
+                          <span className="text-xs text-gray-500 font-bold">
+                            🌍 {cand.origin}{cand.origin && cand.current_location ? ' ➔ ' : ''}{cand.current_location}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent/10 border border-accent/20 text-accent">
-                            {activeChatCandidate.looking_for === 'dating' ? (language === 'pt' ? 'Dating' : 'Dating') : (language === 'pt' ? 'Amizade' : 'Friendship')}
-                          </span>
-                        </div>
-                        <p className="text-sm text-gray-400 flex items-center gap-1 font-bold">
-                          <span>📍 {activeChatCandidate.current_location}</span>
-                          <span className="text-gray-600">•</span>
-                          <span>De: {activeChatCandidate.origin}</span>
-                        </p>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {activeChatCandidate.whatsapp && (
-                        <a 
-                          href={`https://wa.me/${activeChatCandidate.whatsapp.replace(/\s+/g, '')}`} 
-                          target="_blank" 
+                    <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 min-h-[2rem]">
+                      {cand.bio}
+                    </p>
+
+                    <div className="flex gap-2 pt-2 border-t border-border">
+                      <Link
+                        to={`/messages?type=user&id=${cand.id}`}
+                        className="flex-1 py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <MessageCircle size={12} />
+                        {language === 'pt' ? 'Conversar' : 'Chat'}
+                      </Link>
+                      {cand.whatsapp && (
+                        <a
+                          href={`https://wa.me/${cand.whatsapp.replace(/\s+/g, '')}`}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 bg-[#25d366]/10 hover:bg-[#25d366]/20 text-[#25d366] rounded-sm transition-all border border-[#25d366]/20 flex items-center justify-center"
                           title="WhatsApp"
@@ -811,10 +663,10 @@ export function RelationshipsPage() {
                           <Send size={14} className="rotate-45" />
                         </a>
                       )}
-                      {activeChatCandidate.instagram && (
-                        <a 
-                          href={`https://instagram.com/${activeChatCandidate.instagram.replace('@', '')}`} 
-                          target="_blank" 
+                      {cand.instagram && (
+                        <a
+                          href={`https://instagram.com/${cand.instagram.replace('@', '')}`}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm transition-all border border-accent/20 flex items-center justify-center"
                           title="Instagram"
@@ -822,78 +674,35 @@ export function RelationshipsPage() {
                           <Instagram size={14} />
                         </a>
                       )}
-                      <button 
-                        onClick={() => setActiveChatCandidate(null)}
-                        className="p-2 bg-surface-2 hover:bg-border text-gray-400 rounded-sm transition-colors flex items-center justify-center"
-                      >
-                        <X size={14} />
-                      </button>
                     </div>
                   </div>
-
-                  {/* Message stream container */}
-                  <div className="flex-1 p-4 overflow-y-auto space-y-3.5 bg-background min-h-[350px]">
-                    {(chatMessages[activeChatCandidate.id] || []).map(msg => {
-                      const isMe = msg.sender === 'me';
-                      return (
-                        <div 
-                          key={msg.id} 
-                          className={cn(
-                            "flex flex-col max-w-[80%] rounded-sm p-3 text-xs leading-relaxed",
-                            isMe 
-                              ? "bg-accent text-accent-foreground ml-auto" 
-                              : "bg-surface-2 text-foreground mr-auto border border-border"
-                          )}
-                        >
-                          <p>{msg.text}</p>
-                          <span className={cn(
-                            "text-xs mt-1.5 select-none self-end font-mono",
-                            isMe ? "text-blue-100/70" : "text-gray-500"
-                          )}>
-                            {msg.timestamp}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Message input bar */}
-                  <form onSubmit={handleSendMessage} className="p-3 border-t border-border bg-surface flex gap-2">
-                    <input 
-                      type="text" 
-                      placeholder={language === 'pt' ? 'Envie uma mensagem...' : 'Send a message...'}
-                      value={newMessageText}
-                      onChange={(e) => setNewMessageText(e.target.value)}
-                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all placeholder:text-gray-500"
-                    />
-                    <button 
-                      type="submit" 
-                      className="p-2.5 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm transition-all active:scale-95 flex items-center justify-center"
-                    >
-                      <Send size={15} />
-                    </button>
-                  </form>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center flex-1 p-8 text-center text-gray-500 h-full min-h-[400px]">
-                  <MessageSquare size={36} className="text-gray-700 animate-bounce mb-3" />
-                  <h3 className="font-semibold text-gray-300 text-xs mb-1">
-                    {language === 'pt' ? 'Mantenha a chama acesa' : 'Keep the spark alive'}
-                  </h3>
-                  <p className="text-sm text-gray-500 max-w-sm">
-                    {language === 'pt' 
-                      ? 'Selecione uma de suas conexões na barra lateral para abrir a conversa, trocar ideias e agendar um café presencial!' 
-                      : 'Select one of your connections on the sidebar to open the chat, exchange experiences, and schedule a coffee meetup!'}
-                  </p>
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-8 text-center text-gray-500 text-xs flex flex-col items-center justify-center h-64 bg-surface border border-border rounded-sm">
+                <Heart size={24} className="text-gray-700 mb-2" />
+                <p className="font-semibold text-gray-400 mb-1 text-xs">
+                  {language === 'pt' ? 'Nenhuma conexão ativa' : 'No connections yet'}
+                </p>
+                <p className="text-sm max-w-[220px] mx-auto text-gray-500">
+                  {language === 'pt'
+                    ? 'Explore a aba Descobrir e envie interesse. O amor na diáspora te espera!'
+                    : 'Explore the Discover tab and send interest. Connection is just a tap away!'}
+                </p>
+                <button
+                  onClick={() => setActiveTab('discover')}
+                  className="mt-4 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-colors"
+                >
+                  {language === 'pt' ? 'Buscar Pessoas' : 'Find People'}
+                </button>
+              </div>
+            )}
           </motion.div>
         )}
 
         {/* Tab Meu Perfil */}
         {activeTab === 'my-profile' && (
-          <motion.div 
+          <motion.div
             key="profile-tab"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -913,7 +722,7 @@ export function RelationshipsPage() {
                   </p>
                 </div>
 
-                {/* Toggle to participate */}
+                {/* Toggle to participate — the real discoverability switch */}
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-400 font-semibold">
                     {datingSettings.participating ? (language === 'pt' ? 'Visível' : 'Visible') : (language === 'pt' ? 'Invisível' : 'Invisible')}
@@ -1051,7 +860,8 @@ export function RelationshipsPage() {
                       type="text"
                       value={datingSettings.instagram}
                       placeholder={t('yourHandlePlaceholder')}
-                      onChange={(e) => saveDatingSettings({ ...datingSettings, instagram: e.target.value })}
+                      onChange={(e) => updateDatingSettings({ ...datingSettings, instagram: e.target.value })}
+                      onBlur={() => persistDatingSettings(datingSettings)}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
@@ -1065,7 +875,8 @@ export function RelationshipsPage() {
                       type="text"
                       value={datingSettings.whatsapp}
                       placeholder="+55 11 99999-9999"
-                      onChange={(e) => saveDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
+                      onChange={(e) => updateDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
+                      onBlur={() => persistDatingSettings(datingSettings)}
                       className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
                     />
                   </div>
@@ -1078,8 +889,8 @@ export function RelationshipsPage() {
                   </label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {myProfile.interests.map(tag => (
-                      <span 
-                        key={tag} 
+                      <span
+                        key={tag}
                         className="text-xs bg-accent/10 border border-accent/20 text-accent px-3 py-1 rounded-sm flex items-center gap-1 font-semibold"
                       >
                         #{tag}
@@ -1091,16 +902,16 @@ export function RelationshipsPage() {
                   </div>
 
                   <div className="flex gap-2">
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       placeholder={language === 'pt' ? 'Adicionar interesse (ex: Futebol, Café, Livros)' : 'Add interest...'}
                       value={newInterest}
                       onChange={(e) => setNewInterest(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddInterest(); } }}
                       className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3 py-1.5 text-foreground transition-all"
                     />
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={handleAddInterest}
                       className="px-4 py-1.5 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-sm font-semibold transition-colors flex items-center gap-1"
                     >
@@ -1124,9 +935,9 @@ export function RelationshipsPage() {
                 <div className="bg-background border border-border rounded-sm overflow-hidden flex flex-col justify-between">
                   <div className="relative aspect-[4/3] bg-surface-2">
                     {myProfile.avatar ? (
-                      <img 
-                        src={myProfile.avatar} 
-                        alt={myProfile.name} 
+                      <img
+                        src={myProfile.avatar}
+                        alt={myProfile.name}
                         className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"
                       />
@@ -1136,7 +947,7 @@ export function RelationshipsPage() {
                         <span className="text-xs">{language === 'pt' ? t('noPhotoUploaded') : 'No photo uploaded'}</span>
                       </div>
                     )}
-                    
+
                     <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-black/35" />
 
                     <div className="absolute top-3 left-3 flex flex-col gap-1.5">
@@ -1219,17 +1030,17 @@ export function RelationshipsPage() {
                   <div className="relative w-16 h-16 flex items-center justify-center">
                     {/* SVG Circle progress */}
                     <svg className="w-full h-full -rotate-90">
-                      <circle 
-                        cx="32" 
-                        cy="32" 
-                        r="28" 
-                        className="stroke-white/5 fill-transparent stroke-2" 
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="28"
+                        className="stroke-white/5 fill-transparent stroke-2"
                       />
-                      <circle 
-                        cx="32" 
-                        cy="32" 
-                        r="28" 
-                        className="stroke-accent fill-transparent stroke-2 transition-all duration-500" 
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="28"
+                        className="stroke-accent fill-transparent stroke-2 transition-all duration-500"
                         strokeDasharray={175.9}
                         strokeDashoffset={175.9 - (175.9 * calculateCompleteness()) / 100}
                       />
@@ -1241,13 +1052,13 @@ export function RelationshipsPage() {
 
                   <div className="space-y-1">
                     <h4 className="text-xs font-semibold text-foreground">
-                      {calculateCompleteness() === 100 
+                      {calculateCompleteness() === 100
                         ? (language === 'pt' ? 'Perfil 100% Irresistível! ✨' : '100% Irresistible Profile! ✨')
                         : (language === 'pt' ? 'Melhore sua visibilidade!' : 'Increase your visibility!')}
                     </h4>
                     <p className="text-sm text-gray-400 leading-relaxed">
-                      {language === 'pt' 
-                        ? 'Perfis com bio detalhada, foto e pelo menos 3 interesses aumentam as chances de matches em até 300%.' 
+                      {language === 'pt'
+                        ? 'Perfis com bio detalhada, foto e pelo menos 3 interesses aumentam as chances de matches em até 300%.'
                         : 'Profiles with a detailed bio, photo, and at least 3 interests boost match chances by up to 300%.'}
                     </p>
                   </div>
