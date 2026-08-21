@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Filter, Trash2 } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Filter, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { CardSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
@@ -98,19 +99,20 @@ export function NotificationsPage() {
   return (
     <main className="min-h-screen bg-background pb-24 md:pb-12">
       <div className="mx-auto w-full max-w-3xl">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-md sm:px-6 md:static md:mt-6 md:rounded-t-sm">
-          <div className="flex min-w-0 items-center gap-3">
-            <button type="button" onClick={() => navigate(-1)} aria-label={labels.back} className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full text-foreground transition-colors hover:bg-surface-2"><ArrowLeft size={24} /></button>
-            <h1 className="m-0 truncate text-xl font-bold leading-none text-foreground sm:text-2xl">{t('notifications')}</h1>
-          </div>
-          <div ref={filterRef} className="relative">
+        <PageHeader
+          onBack={() => navigate(-1)}
+          icon={<Bell className="shrink-0 text-accent" size={28} />}
+          title={t('notifications')}
+          subtitle={t('notificationsSubtitle')}
+          className="mx-4 sm:mx-6"
+          right={<div ref={filterRef} className="relative">
             <button type="button" onClick={() => setFilterOpen(open => !open)} aria-expanded={filterOpen} className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-accent transition-colors hover:bg-accent/10"><Filter size={17} /><span>{labels.filter}</span></button>
             {filterOpen && <div className="absolute right-0 top-12 w-52 overflow-hidden rounded-sm border border-border bg-surface p-1 shadow-xl">
               {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => { setFilter(value); setFilterOpen(false); }} className={cn('flex w-full items-center justify-between rounded-sm px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-surface-2', filter === value && 'text-accent')}>{labels[value]}{filter === value && <CheckCircle size={16} />}</button>)}
               {notifications.length > 0 && <><div className="my-1 border-t border-border" /><button type="button" onClick={clearAll} className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><Trash2 size={16} />{labels.clear}</button></>}
             </div>}
-          </div>
-        </header>
+          </div>}
+        />
 
         {visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
