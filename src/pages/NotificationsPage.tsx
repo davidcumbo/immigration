@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Filter, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { FilterDialog } from '../components/ui/PageFilters';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
@@ -33,19 +34,11 @@ export function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterValue>('all');
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
   const { t, language } = useLanguage();
   const { session } = useAuth();
   const userId = session?.user?.id;
   const navigate = useNavigate();
   const labels = copy[language] ?? copy.pt;
-
-  useEffect(() => {
-    const close = (event: MouseEvent) => { if (!filterRef.current?.contains(event.target as Node)) setFilterOpen(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
 
   useEffect(() => {
     void fetchNotifications();
@@ -83,7 +76,7 @@ export function NotificationsPage() {
     try {
       const { error } = await supabase.from('notifications').delete().eq('user_id', userId);
       if (error) throw error;
-      setNotifications([]); setFilterOpen(false);
+      setNotifications([]);
     } catch (error) { console.error('Error clearing notifications:', error); }
   };
 
@@ -105,13 +98,10 @@ export function NotificationsPage() {
           title={t('notifications')}
           subtitle={t('notificationsSubtitle')}
           className="mx-4 sm:mx-6"
-          right={<div ref={filterRef} className="relative ml-auto w-fit">
-            <button type="button" onClick={() => setFilterOpen(open => !open)} aria-expanded={filterOpen} className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-accent transition-colors hover:bg-accent/10"><Filter size={17} /><span>{labels.filter}</span></button>
-            {filterOpen && <div className="absolute right-0 top-12 w-52 overflow-hidden rounded-sm border border-border bg-surface p-1 shadow-xl">
-              {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => { setFilter(value); setFilterOpen(false); }} className={cn('flex w-full items-center justify-between rounded-sm px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-surface-2', filter === value && 'text-accent')}>{labels[value]}{filter === value && <CheckCircle size={16} />}</button>)}
-              {notifications.length > 0 && <><div className="my-1 border-t border-border" /><button type="button" onClick={clearAll} className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"><Trash2 size={16} />{labels.clear}</button></>}
-            </div>}
-          </div>}
+          right={<FilterDialog title={labels.filter} triggerLabel={labels.filter} triggerClassName="ml-auto">
+            {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent text-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} />}</button>)}
+            {notifications.length > 0 && <button type="button" onClick={clearAll} className="flex items-center gap-2 rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground"><Trash2 size={17} />{labels.clear}</button>}
+          </FilterDialog>}
         />
 
         {visibleCount === 0 ? <div className="px-6 py-24 text-center">

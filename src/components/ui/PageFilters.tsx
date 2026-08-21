@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Filter, Search, X, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -67,6 +68,69 @@ type PageFilterBarProps = {
   className?: string;
 };
 
+type FilterDialogProps = {
+  title?: React.ReactNode;
+  children: React.ReactNode;
+  triggerLabel?: string;
+  triggerClassName?: string;
+};
+
+export function FilterDialog({ title, children, triggerLabel = 'Filtros', triggerClassName }: FilterDialogProps) {
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={triggerLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={cn(
+          'ml-auto grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-accent transition-colors',
+          'hover:border-accent/60 hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+          triggerClassName,
+        )}
+      >
+        <Filter size={19} aria-hidden="true" />
+      </button>
+
+      {open && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-background/65 p-0 backdrop-blur-md sm:items-center sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-t-2xl border border-white/10 bg-surface/90 p-5 shadow-2xl backdrop-blur-2xl sm:rounded-2xl sm:p-6">
+            <header className="mb-5 flex items-center justify-between gap-4 border-b border-border/70 pb-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-black"><Filter size={17} /></div>
+                <h2 id={titleId} className="m-0 truncate text-lg font-bold text-foreground">{title || triggerLabel}</h2>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"><X size={20} /></button>
+            </header>
+            <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto pr-1 [&>*]:!w-full [&>*]:!max-w-none">
+              {children}
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 export function PageFilterBar({
   label,
   children,
@@ -81,7 +145,7 @@ export function PageFilterBar({
   searchActionLabel,
   className,
 }: PageFilterBarProps) {
-  const hasFilters = Boolean(label || children);
+  const hasFilters = React.Children.count(children) > 0;
 
   return (
     <section
@@ -92,19 +156,7 @@ export function PageFilterBar({
         className,
       )}
     >
-      {hasFilters && (
-        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
-          {label && (
-            <span className="flex h-8 shrink-0 items-center gap-1.5 rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-muted-foreground">
-              <Filter size={13} className="text-accent" aria-hidden="true" />
-              {label}
-            </span>
-          )}
-          {children}
-        </div>
-      )}
-
-      <div className={cn('flex w-full items-center gap-2 md:w-auto', !hasFilters && !onSearchSubmit && 'md:w-96')}>
+      <div className={cn('flex w-full items-center gap-2', !hasFilters && !onSearchSubmit && 'md:w-96', hasFilters && 'md:flex-1')}>
         <SearchField
           value={searchValue}
           onValueChange={onSearchChange}
@@ -120,6 +172,11 @@ export function PageFilterBar({
           </SearchButton>
         )}
       </div>
+      {hasFilters && (
+        <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>
+          {children}
+        </FilterDialog>
+      )}
     </section>
   );
 }
