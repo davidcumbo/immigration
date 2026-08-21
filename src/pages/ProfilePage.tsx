@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
@@ -19,6 +19,15 @@ import { CoverPicker } from '../components/CoverPicker';
 import { PostCoverEditor } from '../components/PostCoverEditor';
 import { PostCarousel } from '../components/PostCarousel';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
+
+/** Short "25 Aug" style label for a cover event. Falls back to the raw value
+ *  rather than rendering "Invalid Date" if the column is ever malformed. */
+function formatCoverEventDate(value: string | null | undefined): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+}
 
 export function ProfilePage() {
   const { id: profileId } = useParams();
@@ -52,6 +61,10 @@ export function ProfilePage() {
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
   const [ads, setAds] = useState<any[]>([]);
+  // Upcoming events in this member's own country, shown in the cover rotation
+  // alongside sponsored slides so the community's calendar reaches them where
+  // they already look. Read-only and public — events_select is USING (true).
+  const [coverEvents, setCoverEvents] = useState<any[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
 
@@ -198,19 +211,63 @@ export function ProfilePage() {
         }
       };
       fetchAds();
+
+      const fetchCoverEvents = async () => {
+        if (!profile.country) return;
+        try {
+          // Match the member's country by name via the countries table, then take
+          // the soonest upcoming events there. Columns are listed explicitly —
+          // select('*') is refused for anon by the column-level grant.
+          const { data: countryRow } = await supabase
+            .from('countries')
+            .select('id')
+            .eq('name', profile.country)
+            .maybeSingle();
+          if (!countryRow) return;
+
+          const today = new Date().toISOString().slice(0, 10);
+          const { data: eventRows } = await supabase
+            .from('events')
+            .select('id, title, city, venue_name, event_date, start_time, category')
+            .eq('country_id', countryRow.id)
+            .gte('event_date', today)
+            .order('event_date', { ascending: true })
+            .limit(5);
+          setCoverEvents(eventRows || []);
+        } catch (error) {
+          console.error('Error fetching cover events:', error);
+        }
+      };
+      fetchCoverEvents();
     }
   }, [profile]);
 
   // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
   // control has focus) so it can't slide out from under someone mid-interaction.
+  // Sponsored slides first, then the soonest upcoming events in this member's
+  // country. One rotation, so the cover never shows two competing carousels.
+  const coverSlides = useMemo(
+    () => [
+      ...ads.map((ad: any) => ({ kind: 'ad' as const, key: `ad-${ad.id}`, data: ad })),
+      ...coverEvents.map((event: any) => ({ kind: 'event' as const, key: `event-${event.id}`, data: event })),
+    ],
+    [ads, coverEvents],
+  );
+
+  // An index left over from a longer list would point past the end after the
+  // slides change, so clamp it whenever the list shrinks.
   useEffect(() => {
-    if (ads.length > 1 && !isAdPaused) {
+    if (currentAdIndex >= coverSlides.length) setCurrentAdIndex(0);
+  }, [coverSlides.length, currentAdIndex]);
+
+  useEffect(() => {
+    if (coverSlides.length > 1 && !isAdPaused) {
       const timer = setInterval(() => {
-        setCurrentAdIndex((prev) => (prev + 1) % ads.length);
+        setCurrentAdIndex((prev) => (prev + 1) % coverSlides.length);
       }, 6000);
       return () => clearInterval(timer);
     }
-  }, [ads, isAdPaused]);
+  }, [coverSlides.length, isAdPaused]);
 
   const { data: businessProfile } = useQuery({
     queryKey: ['business-profile', effectiveId],
@@ -877,40 +934,68 @@ export function ProfilePage() {
               onFocusCapture={() => setIsAdPaused(true)}
               onBlurCapture={() => setIsAdPaused(false)}
             >
-              {ads.length > 0 && (
+              {coverSlides.length > 0 && (
                 <PostCarousel
                   activeIndex={currentAdIndex}
                   onIndexChange={setCurrentAdIndex}
-                  showIndicator={ads.length > 1}
-                  showProgress={ads.length > 1}
-                  enableKeyboard={ads.length > 1}
+                  showIndicator={coverSlides.length > 1}
+                  showProgress={coverSlides.length > 1}
+                  enableKeyboard={coverSlides.length > 1}
                   staticHeight
                   className="h-full"
                   ariaLabel={t('sponsored')}
                 >
-                  {ads.map((ad: any) => (
-                    <div key={ad.id} className="w-full h-full relative">
-                      {ad.type === 'image' ? (
-                        <img
-                          src={ad.image_url}
-                          alt={t('adAlt')}
-                          className="w-full h-full object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
-                          <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
-                          <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
+                  {coverSlides.map((slide) => {
+                    if (slide.kind === 'ad') {
+                      const ad: any = slide.data;
+                      return (
+                        <div key={slide.key} className="w-full h-full relative">
+                          {ad.type === 'image' ? (
+                            <img
+                              src={ad.image_url}
+                              alt={t('adAlt')}
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
+                              <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
+                              <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))}
+                      );
+                    }
+
+                    const event: any = slide.data;
+                    return (
+                      <Link
+                        key={slide.key}
+                        to={`/eventos/${event.id}`}
+                        className="w-full h-full relative flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4 group/event"
+                      >
+                        <span className="mb-2 inline-flex items-center gap-1.5 rounded-sm border border-white/20 bg-black/40 px-2 py-0.5 text-xs font-bold text-white/80 backdrop-blur-md">
+                          <Calendar size={11} />
+                          {formatCoverEventDate(event.event_date)}
+                          {event.start_time ? ` · ${String(event.start_time).slice(0, 5)}` : ''}
+                        </span>
+                        <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1 group-hover/event:underline">
+                          {event.title}
+                        </h2>
+                        <p className="max-w-2xl text-white/80 text-xs font-medium leading-relaxed line-clamp-1">
+                          {[event.venue_name, event.city].filter(Boolean).join(', ')}
+                        </p>
+                      </Link>
+                    );
+                  })}
                 </PostCarousel>
               )}
 
-              {ads.length > 0 && (
+              {/* Labels the CURRENT slide, so an event slide is never mislabelled
+                  as sponsored content. */}
+              {coverSlides[currentAdIndex] && (
                 <div className="absolute top-2 right-2 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/70 px-2 py-0.5 rounded-sm border border-white/10 z-30 pointer-events-none">
-                  {t('sponsored')}
+                  {coverSlides[currentAdIndex].kind === 'ad' ? t('sponsored') : t('events')}
                 </div>
               )}
 
