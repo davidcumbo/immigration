@@ -105,7 +105,7 @@ export function NotificationsPage() {
           title={t('notifications')}
           subtitle={t('notificationsSubtitle')}
           className="mx-4 sm:mx-6"
-          right={<div ref={filterRef} className="relative">
+          right={<div ref={filterRef} className="relative ml-auto w-fit">
             <button type="button" onClick={() => setFilterOpen(open => !open)} aria-expanded={filterOpen} className="flex items-center gap-2 rounded-full px-3 py-2 font-semibold text-accent transition-colors hover:bg-accent/10"><Filter size={17} /><span>{labels.filter}</span></button>
             {filterOpen && <div className="absolute right-0 top-12 w-52 overflow-hidden rounded-sm border border-border bg-surface p-1 shadow-xl">
               {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => { setFilter(value); setFilterOpen(false); }} className={cn('flex w-full items-center justify-between rounded-sm px-3 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-surface-2', filter === value && 'text-accent')}>{labels[value]}{filter === value && <CheckCircle size={16} />}</button>)}
