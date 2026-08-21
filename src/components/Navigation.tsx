@@ -179,11 +179,12 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-full bg-accent text-black hover:bg-[#1a8cd8] transition-colors"
+                  className="md:hidden h-9 px-3 flex items-center justify-center gap-1.5 rounded-full bg-accent text-black hover:bg-[#1a8cd8] transition-colors shrink-0 font-bold"
                   title={t('createPost') || 'Criar Publicação'}
                   aria-label={t('createPost') || 'Criar Publicação'}
                 >
-                  <PlusCircle size={20} strokeWidth={2.4} />
+                  <PlusCircle size={18} strokeWidth={2.5} />
+                  <span className="text-xs leading-none">{(t('createPost') || 'Criar').split(' ')[0]}</span>
                 </Link>
               )}
 
