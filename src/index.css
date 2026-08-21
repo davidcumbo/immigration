@@ -15,6 +15,7 @@
   --color-background: var(--theme-background);
   --color-surface: var(--theme-surface);
   --color-surface-2: var(--theme-surface-2);
+  --color-input: var(--theme-input);
   --color-border: var(--theme-border);
   --color-foreground: var(--theme-foreground);
   --color-muted-foreground: var(--theme-muted-foreground);
@@ -33,6 +34,7 @@
   --theme-background: #0A0A0B;
   --theme-surface: #18181A;
   --theme-surface-2: #242527;
+  --theme-input: #050506;
   --theme-border: #34353A;
   --theme-foreground: #E7E8EC;
   --theme-muted-foreground: #9A9CA3;
@@ -51,6 +53,7 @@
   --theme-background: #F7F5EF;
   --theme-surface: #FFFFFF;
   --theme-surface-2: #F0EEE6;
+  --theme-input: #FFFFFF;
   --theme-border: #E4E1D7;
   --theme-foreground: #21201C;
   --theme-muted-foreground: #6B6960;
@@ -127,6 +130,19 @@
     @apply text-base;
   }
 
+  /* Keep every text-entry surface consistent across the platform. Native
+     controls with their own visual language are deliberately left untouched. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
+  textarea,
+  select {
+    background-color: var(--color-input) !important;
+  }
+
+  select option {
+    background-color: var(--color-input);
+    color: var(--color-foreground);
+  }
+
   /* Chrome paints its own background on autofilled fields (a light blue in light
      mode, a slate blue in dark mode) and it cannot be overridden with
      background-color. The only way to hide it is to cover it with an opaque
@@ -138,8 +154,8 @@
   input:-webkit-autofill:active,
   textarea:-webkit-autofill,
   select:-webkit-autofill {
-    -webkit-box-shadow: 0 0 0 1000px var(--color-background) inset !important;
-    box-shadow: 0 0 0 1000px var(--color-background) inset !important;
+    -webkit-box-shadow: 0 0 0 1000px var(--color-input) inset !important;
+    box-shadow: 0 0 0 1000px var(--color-input) inset !important;
     -webkit-text-fill-color: var(--color-foreground) !important;
     caret-color: var(--color-foreground);
     transition: background-color 9999s ease-in-out 0s !important;

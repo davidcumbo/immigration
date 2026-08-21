@@ -33,10 +33,6 @@ interface CommentSectionProps {
   onCommentCountChange?: (delta: number) => void;
 }
 
-// Beyond this, deeper replies stop indenting further and render flush with
-// this level instead of continuing to eat into the sheet's width.
-const MAX_INDENT_DEPTH = 4;
-
 const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
 
 // Total node count of a reply subtree — parent_id cascades ON DELETE, so
@@ -44,6 +40,13 @@ const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮
 // decrement handed up to the post card must match that.
 function countCommentTree(nodes: Comment[]): number {
   return nodes.reduce((sum, n) => sum + 1 + countCommentTree(n.replies || []), 0);
+}
+
+// Instagram keeps a conversation visually shallow even when people reply to
+// another reply. Preserve the real parent_id relationships in the database,
+// but present every descendant in one tidy reply rail under the root comment.
+function flattenCommentTree(nodes: Comment[]): Comment[] {
+  return nodes.flatMap((node) => [node, ...flattenCommentTree(node.replies || [])]);
 }
 
 // Removes `id` from the (possibly nested) comment tree without mutating it,
@@ -254,14 +257,20 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     else setNewComment((prev) => prev + emoji);
   };
 
-  const CommentItem: React.FC<{ comment: Comment; depth?: number }> = ({ comment, depth = 0 }) => {
-    const replyCount = comment.replies?.length || 0;
+  const CommentItem: React.FC<{ comment: Comment; isReply?: boolean }> = ({ comment, isReply = false }) => {
+    const flattenedReplies = isReply ? [] : flattenCommentTree(comment.replies || []);
+    const replyCount = flattenedReplies.length;
     const expanded = expandedReplies.has(comment.id);
 
     return (
-      <div className={cn("py-3", depth > 0 && depth <= MAX_INDENT_DEPTH && "ml-9 border-l border-black/25 pl-3 dark:border-black/80")}>
-        <div className="flex gap-3">
-          <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]">
+      <div className={cn(isReply ? "py-2" : "py-3.5")}>
+        <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
+          <div
+            className={cn(
+              "shrink-0 overflow-hidden rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] backdrop-blur-md dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)]",
+              isReply ? "h-7 w-7" : "h-8 w-8"
+            )}
+          >
             <Avatar src={comment.author.avatar_url} className="w-full h-full" />
           </div>
           {/* min-w-0: without it, a flex child won't shrink below its content's
@@ -272,7 +281,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               <span className="font-semibold mr-1.5">{comment.author.full_name}</span>
               {comment.content}
             </p>
-            <div className="flex items-center gap-3 mt-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-xs font-bold text-[#272729] dark:text-[#d7dadc]">
                 {formatRelativeTime(comment.created_at, language)}
               </span>
@@ -305,64 +314,68 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={t('writeReply')}
-                  className="flex-1 rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] px-4 py-1.5 text-xs font-semibold text-foreground backdrop-blur-xl transition-all placeholder:text-[#5b5b5b] focus:border-accent/50 focus:outline-none dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)] dark:placeholder:text-[#b8bac0]"
+                  className="min-w-0 flex-1 rounded-sm border border-border bg-surface-2 px-3 py-2 text-xs font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent"
                   onKeyDown={(e) => e.key === 'Enter' && handleSubmit(comment.id, replyText)}
                   autoFocus
                 />
                 <button
                   onClick={() => handleSubmit(comment.id, replyText)}
                   disabled={!replyText.trim()}
-                  className="p-2 bg-accent text-accent-foreground border border-accent rounded-full hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-accent bg-accent text-black transition-all hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send size={14} />
                 </button>
                 <button
                   onClick={() => { setReplyingTo(null); setReplyText(''); }}
-                  className="shrink-0 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                  className="h-8 shrink-0 rounded-sm border border-border bg-surface-2 px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-border"
                 >
                   {t('cancel')}
                 </button>
               </div>
             )}
 
-            {replyCount > 0 && !expanded && (
-              <button
-                onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
-                className="mt-2.5 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
-              >
-                <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
-                {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
-              </button>
-            )}
-
-            {replyCount > 0 && expanded && (
-              <>
-                <div className="mt-1">
-                  {comment.replies!.map((reply) => (
-                    <CommentItem key={reply.id} comment={reply} depth={depth + 1} />
-                  ))}
-                </div>
-                <button
-                  onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
-                  className="flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
-                >
-                  <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
-                  {t('hideReplies')}
-                </button>
-              </>
-            )}
           </div>
 
           <button
             onClick={() => handleToggleLike(comment)}
-            className="shrink-0 flex flex-col items-center gap-1 pt-0.5 w-6"
+            className="flex w-7 shrink-0 flex-col items-center gap-1 rounded-sm border border-transparent p-1 pt-0.5 transition-colors hover:border-border hover:bg-surface-2"
           >
-            <Heart size={13} className={cn("transition-colors", comment.isLiked ? "fill-accent text-accent" : "text-muted-foreground")} />
+            <Heart size={13} className={cn("transition-colors", comment.isLiked ? "fill-accent text-accent" : "text-[#272729]/70 dark:text-[#d7dadc]/70")} />
             {comment.likes_count > 0 && (
               <span className="text-[11px] font-bold text-[#272729] dark:text-[#d7dadc]">{comment.likes_count}</span>
             )}
           </button>
         </div>
+
+        {!isReply && replyCount > 0 && !expanded && (
+          <button
+            onClick={() => setExpandedReplies((prev) => new Set(prev).add(comment.id))}
+            className="ml-11 mt-2 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+          >
+            <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
+            {t('viewMoreReplies')} {replyCount} {replyCount === 1 ? t('replySingular') : t('repliesPlural')}
+          </button>
+        )}
+
+        {!isReply && replyCount > 0 && expanded && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="ml-10 mt-1"
+          >
+            {flattenedReplies.map((reply) => (
+              <CommentItem key={reply.id} comment={reply} isReply />
+            ))}
+            <button
+              onClick={() => setExpandedReplies((prev) => { const next = new Set(prev); next.delete(comment.id); return next; })}
+              className="ml-9 mt-1 flex items-center gap-2 text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+            >
+              <span className="h-px w-6 bg-black/25 dark:bg-black/80" />
+              {t('hideReplies')}
+            </button>
+          </motion.div>
+        )}
       </div>
     );
   };
@@ -391,7 +404,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
           <h3 className="text-sm font-semibold text-foreground text-center">{t('comments')}</h3>
           <button
             onClick={onClose}
-            className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
+            className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
           >
             <X size={18} />
           </button>
@@ -421,7 +434,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               <button
                 key={emoji}
                 onClick={() => insertEmoji(emoji)}
-                className="shrink-0 text-lg p-1.5 hover:scale-125 transition-transform"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-transparent text-lg transition-all hover:border-border hover:bg-surface-2 active:scale-95"
               >
                 {emoji}
               </button>
@@ -436,13 +449,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder={t('writeComment')}
-              className="flex-1 rounded-full border border-black/40 bg-[rgba(255,255,255,0.28)] px-4 py-2 text-sm font-semibold text-foreground backdrop-blur-xl transition-all placeholder:text-[#5b5b5b] focus:border-accent/50 focus:outline-none dark:border-black/90 dark:bg-[rgba(0,0,0,0.30)] dark:placeholder:text-[#b8bac0]"
+              className="min-w-0 flex-1 rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-accent"
               onKeyDown={(e) => e.key === 'Enter' && handleSubmit(null, newComment)}
             />
             <button
               onClick={() => handleSubmit(null, newComment)}
               disabled={!newComment.trim()}
-              className="p-2 bg-accent text-accent-foreground border border-accent rounded-full hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-accent bg-accent text-black transition-all hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={18} />
             </button>
