@@ -179,11 +179,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="md:hidden w-9 h-9 flex items-center justify-center rounded-full bg-surface-2 text-foreground hover:bg-border transition-colors shrink-0"
+                  className="md:hidden p-2 flex items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors shrink-0"
                   title={t('createPost') || 'Criar Publicação'}
                   aria-label={t('createPost') || 'Criar Publicação'}
                 >
-                  <span aria-hidden="true" className="-translate-y-px text-2xl font-normal leading-none">+</span>
+                  <PlusCircle size={20} className="text-accent" />
                 </Link>
               )}
 
@@ -356,6 +356,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [eduSectionExpanded, setEduSectionExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<any>(null);
+  const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -392,6 +393,28 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       window.removeEventListener('pinned_topics_updated', handleStorageChange);
     };
   }, []);
+
+  // "Namoro & Amizade" only belongs in the menu once the user has actually
+  // opted into being discoverable there (see SettingsPage's Relationship Mode
+  // toggle and RelationshipsPage's own "Visível" switch — both write the same
+  // dating_profiles.participating row and dispatch this event on success).
+  useEffect(() => {
+    const fetchDatingParticipating = async () => {
+      if (!session) {
+        setDatingParticipating(null);
+        return;
+      }
+      const { data } = await supabase
+        .from('dating_profiles')
+        .select('participating')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      setDatingParticipating(data?.participating ?? false);
+    };
+    fetchDatingParticipating();
+    window.addEventListener('dating_participating_updated', fetchDatingParticipating);
+    return () => window.removeEventListener('dating_participating_updated', fetchDatingParticipating);
+  }, [session]);
 
   const handleSendSupport = () => {
     if (!supportMessage || !supportEmail || !supportFullName) return;
@@ -522,7 +545,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   type MoreItem = { icon: any; label: string; path?: string; onClick?: () => void; isNew?: boolean; color: string; count?: boolean };
 
   const connectionItems: MoreItem[] = [
-    { icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' },
+    ...(datingParticipating
+      ? [{ icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' }]
+      : []),
     { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
     { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-sky-400 group-hover:text-sky-300' },
   ];

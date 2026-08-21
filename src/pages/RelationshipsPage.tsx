@@ -239,7 +239,11 @@ export function RelationshipsPage() {
     if (error) {
       console.error('Error saving dating profile:', error);
       addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
+      return;
     }
+    // Tells the Sidebar (see Navigation.tsx) to re-check whether "Namoro & Amizade"
+    // belongs in the menu now — it's only shown once participating is true.
+    window.dispatchEvent(new Event('dating_participating_updated'));
   };
 
   const saveDatingSettings = (updated: typeof datingSettings) => {

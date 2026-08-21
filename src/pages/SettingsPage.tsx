@@ -174,6 +174,7 @@ export function SettingsPage() {
       addToast(t('errorSavingProfile'), 'error');
       return;
     }
+    window.dispatchEvent(new Event('dating_participating_updated'));
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
   };
 
