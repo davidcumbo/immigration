@@ -300,8 +300,12 @@ T('DENY city leader suspending a country leader', A.city_leader,
   `select public.community_set_member_status('${A.country_leader}'::uuid, 'suspended', 'x', '${CITY_COUNTRY}'::uuid);`,
   'error');
 T('DENY country leader writing profiles.is_banned directly', A.country_leader,
-  `update public.profiles set is_banned = true where id = '${A.member}';
-   select is_banned as b from public.profiles where id = '${A.member}';`, 'ok', r => r[0].b === false);
+  // RLS silently filters the UPDATE to 0 rows rather than raising — verified by
+  // RETURNING, not by re-reading is_banned afterwards: that column is private
+  // now (see profile_privacy.mjs) and a country leader has no principal that
+  // grants them a read on it.
+  `update public.profiles set is_banned = true where id = '${A.member}' returning id;`,
+  'ok', r => r.length === 0);
 
 // --- global admin reach -----------------------------------------------------
 T('ALLOW admin reading any country', A.admin, `select public.community_overview('${OWN}'::uuid) as o;`, 'ok');
