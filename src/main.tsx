@@ -32,6 +32,12 @@ window.addEventListener('vite:preloadError', () => {
 // instead of falling straight through to the error boundary.
 window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
 
+// Reaching this line at all proves the entry bundle loaded, so public/boot-recovery.js can
+// release its own guard for this tab. That guard covers the one failure this file cannot:
+// a stale index.html whose entry chunk no longer exists, which Pages answers with HTML and a
+// 200 — the browser then refuses to run it as a module and nothing in this bundle ever starts.
+(window as any).__clearBootRecovery?.();
+
 // Set the theme attribute before the first paint to avoid a flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
 

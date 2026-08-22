@@ -82,3 +82,10 @@
 # exists to remove.
 /covers/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The recovery script is the one file that must never be stale: it is what
+# reloads a browser holding an out-of-date index.html, so caching it alongside
+# that same stale HTML would defeat it. Its filename is deliberately unhashed
+# (an old index.html has to be able to reference it), hence an explicit rule.
+/boot-recovery.js
+  Cache-Control: public, max-age=0, must-revalidate

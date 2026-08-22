@@ -11,6 +11,11 @@
     <meta name="author" content="HIMMIH" />
     <link rel="canonical" href="https://immitrip.com/" />
 
+    <!-- Must load before the module entry below, and from a filename that never
+         changes: it is what reloads the page when a stale cached index.html asks
+         for an entry chunk that no longer exists. See public/boot-recovery.js. -->
+    <script src="/boot-recovery.js"></script>
+
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <meta name="theme-color" content="#0f172a" />
