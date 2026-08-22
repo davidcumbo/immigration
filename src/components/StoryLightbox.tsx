@@ -101,14 +101,13 @@ export function StoryLightbox({
     [index, stories, onActiveIdChange]
   );
 
-  // Hides the app's bottom navigation while a full-screen surface is open —
-  // the same class every other viewer in the app toggles.
-  useEffect(() => {
-    if (!story) return;
-    document.body.classList.add('no-nav');
-    return () => document.body.classList.remove('no-nav');
-  }, [!!story]);
-
+  // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this
+  // panel is dressed to match. That class forces `main`'s left rail padding to
+  // 0 and hides the fixed sidebar/nav (see index.css), a layout recalculation
+  // across the whole page that on desktop (a 392px rail collapsing, a sticky
+  // sidebar disappearing) is heavy enough, underneath an animating
+  // backdrop-blur overlay, to read as a flash. The panel is only ~460px wide;
+  // it never needed the header gone to make room for itself.
   useEffect(() => {
     if (!story) return;
     const onKey = (e: KeyboardEvent) => {
