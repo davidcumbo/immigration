@@ -130,6 +130,7 @@ export function CreditsPage() {
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
+  const [activeSection, setActiveSection] = useState<'plans' | 'credits' | 'costs' | 'usage' | 'purchases'>('plans');
 
   const loadAll = useCallback(async () => {
     const [w, tx, p, pkgs, c, u, pl, pr] = await Promise.all([
@@ -373,8 +374,34 @@ export function CreditsPage() {
           </div>
         )}
 
+        <nav aria-label={t('aiCredits')} className="mb-6 flex items-center gap-1 overflow-x-auto border-b border-border scrollbar-hide">
+          {([
+            { id: 'plans', label: t('aiPlansSectionTitle'), icon: Zap },
+            { id: 'credits', label: t('buyCredits'), icon: Wallet },
+            { id: 'costs', label: t('creditsCosts'), icon: FileText },
+            { id: 'usage', label: t('usageHistory'), icon: Activity },
+            { id: 'purchases', label: t('purchaseHistory'), icon: Clock },
+          ] as { id: typeof activeSection; label: string; icon: typeof Zap }[]).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSection(tab.id)}
+              aria-current={activeSection === tab.id ? 'page' : undefined}
+              className={cn(
+                'mb-[-1px] flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold transition-colors',
+                activeSection === tab.id
+                  ? 'border-accent text-accent'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <tab.icon size={14} />
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
         {/* Plans — monthly allowance, paid manually via the support chat */}
-        <div className="mb-16">
+        {activeSection === 'plans' && <div className="pb-32">
           <div className="mb-6 px-1">
             <h2 className="m-0 text-xl font-bold text-foreground">{t('aiPlansSectionTitle')}</h2>
             <p className="m-0 mt-1 text-sm font-semibold text-muted-foreground">{t('aiPlansSectionSubtitle')}</p>
@@ -488,10 +515,10 @@ export function CreditsPage() {
               })}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Buy Credits — manual, paid via the support chat (same flow as the plans above) */}
-        <div className="mb-16">
+        {activeSection === 'credits' && <div className="pb-32">
           <div className="mb-5 px-1 sm:flex sm:items-end sm:justify-between sm:gap-6">
             <div>
               <h2 className="m-0 text-xl font-bold text-foreground">{t('buyCredits')}</h2>
@@ -584,11 +611,11 @@ export function CreditsPage() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Cost per action */}
-        {(loading || costs.length > 0) && (
-          <div className="mb-20">
+        {activeSection === 'costs' && (loading || costs.length > 0) && (
+          <div className="pb-32">
             <div className="flex items-center gap-2 mb-6 px-1">
               <h2 className="text-sm font-semibold text-foreground">{t('creditsCosts')}</h2>
             </div>
@@ -620,7 +647,7 @@ export function CreditsPage() {
         )}
 
         {/* Usage history */}
-        <div className="mb-20">
+        {activeSection === 'usage' && <div className="pb-32">
           <div className="flex items-center gap-2 mb-6 px-1">
             <h2 className="text-sm font-semibold text-foreground">{t('usageHistory')}</h2>
           </div>
@@ -659,10 +686,10 @@ export function CreditsPage() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Purchase history */}
-        <div className="pb-32">
+        {activeSection === 'purchases' && <div className="pb-32">
           <div className="flex items-center gap-2 mb-6 px-1">
             <h2 className="text-sm font-semibold text-foreground">{t('purchaseHistory')}</h2>
           </div>
@@ -707,7 +734,7 @@ export function CreditsPage() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );
