@@ -231,7 +231,9 @@ export function CreditsPage() {
     }
   };
 
-  const balance = wallet?.balance ?? 0;
+  const purchasedCredits = wallet?.lifetime_purchased ?? 0;
+  const usedCredits = wallet?.lifetime_used ?? 0;
+  const balance = Math.max(0, purchasedCredits - usedCredits);
   const activeSubscription = usage?.subscription?.status === 'active' ? usage.subscription : null;
   const sessionRemainingPercent = usage?.session.limit
     ? (usage.session.remaining / usage.session.limit) * 100
@@ -332,11 +334,11 @@ export function CreditsPage() {
                 <Wallet size={15} className="hidden shrink-0 text-accent sm:block" />
               </div>
               <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
-                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{wallet?.lifetime_purchased ?? 0}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalPurchased')}</p></div>
+                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{purchasedCredits}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalPurchased')}</p></div>
                 <TrendingUp size={15} className="hidden shrink-0 text-accent sm:block" />
               </div>
               <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
-                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{wallet?.lifetime_used ?? 0}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalUsed')}</p></div>
+                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{usedCredits}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalUsed')}</p></div>
                 <Activity size={15} className="hidden shrink-0 text-muted-foreground sm:block" />
               </div>
             </>}
