@@ -153,6 +153,17 @@ export function EventDetailPage() {
         addToast(t('evContributionInvalid'), 'error');
         return;
       }
+      // Checked here only so the member gets a localized message naming the
+      // floor. register_for_event() re-checks and refuses regardless, which is
+      // what actually enforces it.
+      const minimum = event.contribution_minimum;
+      if (minimum != null && parsed < Number(minimum)) {
+        addToast(
+          `${t('evContributionBelowMinimum')} ${Number(minimum).toFixed(2)} ${event.contribution_currency ?? ''}`.trim(),
+          'error',
+        );
+        return;
+      }
       contribution = parsed;
     }
 
@@ -368,7 +379,7 @@ export function EventDetailPage() {
                       <div className="flex items-center gap-2">
                         <input
                           type="number"
-                          min="0.01"
+                          min={event.contribution_minimum ?? 0.01}
                           step="0.01"
                           inputMode="decimal"
                           value={contributionInput}
@@ -380,6 +391,11 @@ export function EventDetailPage() {
                           {event.contribution_currency}
                         </span>
                       </div>
+                      {event.contribution_minimum != null && (
+                        <p className="text-xs font-semibold text-accent">
+                          {t('evContributionMinimumIs')} {Number(event.contribution_minimum).toFixed(2)} {event.contribution_currency}
+                        </p>
+                      )}
                       <p className="text-xs leading-relaxed text-muted-foreground">
                         {t('evContributionExplain')}
                       </p>

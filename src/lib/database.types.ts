@@ -2790,6 +2790,7 @@ export type Database = {
           category: string
           city: string
           contribution_currency: string | null
+          contribution_minimum: number | null
           contributions_enabled: boolean
           country_id: string
           created_at: string
@@ -2809,8 +2810,9 @@ export type Database = {
           address?: string | null
           category: string
           city: string
-          contribution_currency: string | null
-          contributions_enabled: boolean
+          contribution_currency?: string | null
+          contribution_minimum?: number | null
+          contributions_enabled?: boolean
           country_id: string
           created_at?: string
           description?: string | null
@@ -2830,6 +2832,7 @@ export type Database = {
           category?: string
           city?: string
           contribution_currency?: string | null
+          contribution_minimum?: number | null
           contributions_enabled?: boolean
           country_id?: string
           created_at?: string

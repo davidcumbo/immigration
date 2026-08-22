@@ -31,6 +31,8 @@ export function CreateEventPage() {
   const [noLimit, setNoLimit] = useState(true);
   const [collectContributions, setCollectContributions] = useState(false);
   const [contributionCurrency, setContributionCurrency] = useState('EUR');
+  // Optional floor. Empty means no minimum; the server enforces it either way.
+  const [contributionMinimum, setContributionMinimum] = useState('');
   const [currencies, setCurrencies] = useState<{ code: string; name: string }[]>([]);
   // The event's wall-clock time is stored with this zone, so calendar exports
   // and the day-before reminder resolve to the right real-world instant.
@@ -154,6 +156,11 @@ export function CreateEventPage() {
         // A DB check constraint keeps these two consistent, so the currency must
         // be cleared when the event does not collect.
         contribution_currency: collectContributions ? contributionCurrency : null,
+        // A DB check keeps the floor tied to a collecting event, so it must be
+        // cleared alongside the currency when contributions are off.
+        contribution_minimum: collectContributions && contributionMinimum.trim() !== ''
+          ? Number(contributionMinimum.replace(',', '.'))
+          : null,
         timezone: timezone || null,
       }).select('id').single();
 
@@ -502,6 +509,26 @@ export function CreateEventPage() {
                         </select>
                         <p className="text-xs leading-relaxed text-muted-foreground">
                           {t('evContributionCurrencyHint')}
+                        </p>
+
+                        <label className="mt-4 block text-xs font-bold text-muted-foreground">
+                          {t('evContributionMinimum')}
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={contributionMinimum}
+                            onChange={(e) => setContributionMinimum(e.target.value)}
+                            placeholder={t('evContributionNoMinimum')}
+                            className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                          />
+                          <span className="shrink-0 text-sm font-bold text-muted-foreground">{contributionCurrency}</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {t('evContributionMinimumHint')}
                         </p>
                       </div>
                     )}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck, Pencil, Save, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -16,7 +16,7 @@ const EVENT_CACHE_TTL = 5 * 60 * 1000;
 function readCachedEvent(eventId?: string) {
   if (!eventId || typeof window === 'undefined') return null;
   try {
-    const cached = JSON.parse(sessionStorage.getItem(`event-management:${eventId}`) || 'null');
+    const cached = JSON.parse(sessionStorage.getItem(`event-management:v2:${eventId}`) || 'null');
     return cached?.expiresAt > Date.now() ? cached.event : null;
   } catch {
     return null;
@@ -37,6 +37,24 @@ export function EventManagePage() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'inscrito' | 'presente' | 'cancelou' | 'nao_compareceu'>('all');
   const [isCoOrganizer, setIsCoOrganizer] = useState(false);
+
+  // Editing is deliberately limited to what an organizer can change without
+  // moving the event out of the scope it belongs to: country is fixed, and a
+  // DB trigger (20260822130000) refuses it even if this form were bypassed.
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    description: '',
+    city: '',
+    venue_name: '',
+    address: '',
+    event_date: '',
+    start_time: '',
+    end_time: '',
+    max_participants: '',
+    contribution_minimum: '',
+  });
 
   const canManage = Boolean(event && (
     profile?.id === event.organizer_id
@@ -74,7 +92,7 @@ export function EventManagePage() {
       const [eventResult, organizerResult] = await Promise.all([
         supabase
           .from('events')
-          .select('id, title, organizer_id, country_id, city')
+          .select('id, title, description, organizer_id, country_id, city, venue_name, address, event_date, start_time, end_time, timezone, max_participants, contributions_enabled, contribution_currency, contribution_minimum')
           .eq('id', id)
           .maybeSingle(),
         supabase.rpc('community_is_organizer_of', { p_event_id: id }),
@@ -82,7 +100,7 @@ export function EventManagePage() {
       setEvent(eventResult.data);
       setIsCoOrganizer(organizerResult.data === true);
       if (eventResult.data) {
-        sessionStorage.setItem(`event-management:${id}`, JSON.stringify({
+        sessionStorage.setItem(`event-management:v2:${id}`, JSON.stringify({
           event: eventResult.data,
           expiresAt: Date.now() + EVENT_CACHE_TTL,
         }));
@@ -153,6 +171,72 @@ export function EventManagePage() {
     (contributionsQuery.data ?? []).map((contribution) => [contribution.user_id, contribution]),
   );
 
+  const startEditing = () => {
+    setEditForm({
+      title: event.title ?? '',
+      description: event.description ?? '',
+      city: event.city ?? '',
+      venue_name: event.venue_name ?? '',
+      address: event.address ?? '',
+      event_date: event.event_date ?? '',
+      start_time: (event.start_time ?? '').slice(0, 5),
+      end_time: (event.end_time ?? '').slice(0, 5),
+      max_participants: event.max_participants == null ? '' : String(event.max_participants),
+      contribution_minimum: event.contribution_minimum == null ? '' : String(event.contribution_minimum),
+    });
+    setIsEditing(true);
+  };
+
+  const handleSaveEvent = async () => {
+    if (!id) return;
+    if (!editForm.title.trim() || !editForm.city.trim() || !editForm.event_date || !editForm.start_time) {
+      addToast(t('fillAllRequiredFields'), 'error');
+      return;
+    }
+
+    const minimumRaw = editForm.contribution_minimum.replace(',', '.').trim();
+    const minimum = minimumRaw === '' ? null : Number(minimumRaw);
+    if (minimum !== null && (!Number.isFinite(minimum) || minimum <= 0)) {
+      addToast(t('evContributionInvalid'), 'error');
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      // country_id is deliberately absent: moving an event between countries
+      // is not an organizer's call, and the DB refuses it regardless.
+      const { error } = await supabase
+        .from('events')
+        .update({
+          title: editForm.title.trim(),
+          description: editForm.description.trim() || null,
+          city: editForm.city.trim(),
+          venue_name: editForm.venue_name.trim() || null,
+          address: editForm.address.trim() || null,
+          event_date: editForm.event_date,
+          start_time: editForm.start_time,
+          end_time: editForm.end_time || null,
+          max_participants: editForm.max_participants === '' ? null : Number(editForm.max_participants),
+          // Only meaningful on a collecting event; a DB check keeps the two
+          // consistent, so it is cleared rather than sent for the others.
+          contribution_minimum: event.contributions_enabled ? minimum : null,
+        })
+        .eq('id', id);
+      if (error) throw error;
+
+      addToast(t('changesSaved'), 'success');
+      setIsEditing(false);
+      await fetchData();
+    } catch (err: any) {
+      console.error('Error updating event:', err);
+      // The scope guard raises a readable, already-localized message; anything
+      // else falls back to the generic save error.
+      addToast(err?.message?.startsWith('Não é possível') ? err.message : t('errorSavingProfile'), 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const statusLabel = (status: string) => {
     if (status === 'inscrito') return t('statusInscrito');
     if (status === 'presente') return t('statusPresente');
@@ -168,6 +252,98 @@ export function EventManagePage() {
         </span>
         <span className="text-sm font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{event.title}</span>
       </button>
+
+      <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface">
+        <div className="flex items-center justify-between gap-3 border-b border-border p-4">
+          <div className="flex items-center gap-2">
+            <Pencil size={16} className="text-accent" />
+            <h2 className="text-sm font-bold text-foreground">{t('editEvent')}</h2>
+          </div>
+          {!isEditing && (
+            <button
+              type="button"
+              onClick={startEditing}
+              className="flex h-9 items-center gap-2 rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors hover:border-accent hover:text-accent"
+            >
+              <Pencil size={14} /> {t('editEvent')}
+            </button>
+          )}
+        </div>
+
+        {isEditing && (
+          <div className="space-y-4 p-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('title')} *</label>
+              <input type="text" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('description')}</label>
+              <textarea rows={3} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30 resize-none" />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventDate')} *</label>
+                <input type="date" value={editForm.event_date} onChange={(e) => setEditForm({ ...editForm, event_date: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('city')} *</label>
+                <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventStartTime')} *</label>
+                <input type="time" value={editForm.start_time} onChange={(e) => setEditForm({ ...editForm, start_time: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventEndTime')}</label>
+                <input type="time" value={editForm.end_time} onChange={(e) => setEditForm({ ...editForm, end_time: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventVenue')}</label>
+                <input type="text" value={editForm.venue_name} onChange={(e) => setEditForm({ ...editForm, venue_name: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventAddress')}</label>
+                <input type="text" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('maxParticipants')}</label>
+                <input type="number" min={1} value={editForm.max_participants} onChange={(e) => setEditForm({ ...editForm, max_participants: e.target.value })} placeholder={t('noParticipantLimit')} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+              </div>
+              {event.contributions_enabled && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('evContributionMinimum')}</label>
+                  <div className="flex items-center gap-2">
+                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={editForm.contribution_minimum} onChange={(e) => setEditForm({ ...editForm, contribution_minimum: e.target.value })} placeholder={t('evContributionNoMinimum')} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
+                    <span className="shrink-0 text-sm font-bold text-muted-foreground">{event.contribution_currency}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <p className="text-xs text-muted-foreground">{t('eventCountryLocked')}</p>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                disabled={isSaving}
+                className="flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 px-4 text-sm font-semibold text-foreground transition-colors disabled:opacity-40"
+              >
+                <X size={16} /> {t('cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEvent}
+                disabled={isSaving}
+                className="flex h-10 flex-[2] items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-accent-foreground transition-colors disabled:opacity-40"
+              >
+                {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                {t('saveChanges')}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface" aria-label={t('participantsList')}>
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
