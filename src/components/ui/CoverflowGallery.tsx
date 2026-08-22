@@ -41,8 +41,14 @@ export interface CoverflowGalleryProps {
   activeIndex?: number;
   /** Fires whenever the centred slide changes, by click, swipe, key or autoplay. */
   onIndexChange?: (index: number) => void;
-  /** Fires when the centre card is clicked. Without it, that click advances instead. */
-  onSelect?: (slide: CoverflowSlide, index: number) => void;
+  /**
+   * Fires when the centre card is clicked. Without it, that click advances instead.
+   *
+   * `originRect` is where that card sits on screen at the moment of the click,
+   * so a caller opening a viewer can grow it out of the card the reader tapped
+   * rather than fading it in from nowhere.
+   */
+  onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
   /** Extra content drawn inside each card, above the image and below the scrim. */
   renderOverlay?: (slide: CoverflowSlide, isActive: boolean) => React.ReactNode;
   className?: string;
@@ -164,10 +170,15 @@ export function CoverflowGallery({
     commit((((active + dir) % n) + n) % n);
   }, [active, commit, n]);
 
+  // Where each card currently sits on screen, so `onSelect` can hand its caller
+  // an origin to grow a viewer out of.
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const rectOf = (i: number) => cardRefs.current[i]?.getBoundingClientRect() ?? null;
+
   const handleCardClick = useCallback((i: number) => {
     if (lockRef.current) return;
     if (i !== active) { commit(i); return; }
-    if (onSelect) { onSelect(slides[i], i); return; }
+    if (onSelect) { onSelect(slides[i], i, rectOf(i)); return; }
     step(1);
   }, [active, commit, onSelect, slides, step]);
 
@@ -187,7 +198,7 @@ export function CoverflowGallery({
     // without it, arrow keys can reach a slide that can never be opened.
     else if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      onSelect(slides[active], active);
+      onSelect(slides[active], active, rectOf(active));
     }
   }, [step, onSelect, slides, active]);
 
@@ -253,6 +264,7 @@ export function CoverflowGallery({
           return (
             <div
               key={slide.id}
+              ref={(el) => { cardRefs.current[i] = el; }}
               onClick={() => {
                 if (swipedRef.current) { swipedRef.current = false; return; }
                 handleCardClick(i);

@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
-import { Camera, ChevronRight, Globe, Heart, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Camera, Heart, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { getReelsFromCache } from '../lib/reelsCache';
@@ -9,19 +9,10 @@ import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { Avatar } from './Avatar';
 import { Skeleton } from './ui/Skeleton';
 import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
+import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
-interface TurismoStoryRow {
-  id: string;
-  user_id: string;
-  media_url: string;
-  description: string | null;
-  created_at: string;
-  reactions_count: number | null;
-  views_count: number | null;
-  full_name: string | null;
-  avatar_url: string | null;
-}
+type TurismoStoryRow = LightboxStory;
 
 /** Enough to fill the coverflow several swipes deep without paging it. */
 const STRIP_LIMIT = 12;
@@ -31,8 +22,8 @@ const STRIP_LIMIT = 12;
  * as a 3D coverflow, flush under the header and spanning the full content width.
  *
  * It reads the same `turismo_posts` story system as /turismo — no separate
- * feed-only story concept — and hands a tapped story straight to that page's
- * existing viewer via `?post=`, the same link the story pins on the map use.
+ * feed-only story concept — and opens a tapped story in place, growing the
+ * lightbox out of the card that was tapped rather than leaving the feed.
  *
  * The strip keeps its height while loading and while empty on purpose: the feed
  * column below is pulled up over its bottom edge with a negative margin, so a
@@ -40,7 +31,8 @@ const STRIP_LIMIT = 12;
  */
 export function StoriesCoverflow() {
   const { t } = useLanguage();
-  const navigate = useNavigate();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [originRect, setOriginRect] = useState<DOMRect | null>(null);
 
   // Painted from the same localStorage cache /turismo warms, so the strip has
   // content on first frame; `initialDataUpdatedAt: 0` marks it stale straight
@@ -67,6 +59,13 @@ export function StoriesCoverflow() {
     // false declines to revalidate it, so a phone whose snapshot predates a
     // story can never show that story, and reloading restores the same snapshot.
     ...FEED_FRESHNESS,
+    // On top of those event-driven refetches, poll: the strip sits open on the
+    // home screen for long stretches without any of those events firing, and a
+    // story posted meanwhile should walk into it on its own. One 10-row RPC a
+    // minute, and only while the tab is actually visible — refetchInterval does
+    // not run in the background unless refetchIntervalInBackground is set, which
+    // it deliberately is not (this instance is small; see the DB capacity note).
+    refetchInterval: 60000,
   });
 
   const slides: CoverflowSlide[] = useMemo(
@@ -87,6 +86,19 @@ export function StoriesCoverflow() {
     [stories]
   );
 
+  // The newest story is the one the strip features. The RPC already returns
+  // created_at DESC, so that is slide 0 — and whenever a genuinely newer story
+  // arrives on a poll, the coverflow swings back to it instead of leaving the
+  // reader parked on whatever index they had happened to stop at.
+  const [activeIndex, setActiveIndex] = useState(0);
+  const newestId = slides[0]?.id;
+  const lastNewestId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!newestId || lastNewestId.current === newestId) return;
+    lastNewestId.current = newestId;
+    setActiveIndex(0);
+  }, [newestId]);
+
   return (
     <div className="relative w-full h-[280px] sm:h-[320px]">
       {/* The band, painted as its own layer so it can reach further left than
@@ -99,7 +111,7 @@ export function StoriesCoverflow() {
           leftwards only: in a left-to-right document, overflow past the inline
           start is not scrollable, so this adds no horizontal scrollbar, whereas
           the mirror-image trick on the right would. */}
-      <div aria-hidden className="absolute inset-y-0 right-0 -left-[100vw] bg-background border-b border-border" />
+      <div aria-hidden className="absolute inset-y-0 right-0 -left-[100vw] bg-black border-b border-border" />
 
       {/* Contents sit in the very same box as the feed column below — the
           wrapper, the 12-column grid and the col-span-8 are copied verbatim
@@ -109,49 +121,26 @@ export function StoriesCoverflow() {
           the three class strings in step with Feed.tsx if that grid changes. */}
       <div className="relative max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
-          <div className="lg:col-span-8 w-full h-full relative pt-10 pb-12">
-            {/* Header. The column's padding is what keeps the cards clear of it:
-                `pt-10` holds them below this row, and `pb-12` reserves the bottom edge
-                for the feed column, which is pulled up over the strip by a negative
-                margin. */}
-            <div className="absolute top-3 left-0 right-0 z-10 flex items-center justify-between gap-2 pointer-events-none">
-              <span className="pointer-events-auto flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                <Globe size={12} className="text-accent" />
-                <span className="text-xs font-bold text-accent">{t('storiesTab')}</span>
-              </span>
-
-              <div className="flex items-center gap-2 pointer-events-auto">
-                <Link
-                  to="/turismo?tab=stories&compose=1"
-                  aria-label={t('newPostBtn')}
-                  className="w-8 h-8 flex items-center justify-center bg-surface border border-border rounded-sm text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <Plus size={14} />
-                </Link>
-                <Link
-                  to="/turismo?tab=stories"
-                  className="flex items-center gap-0.5 text-xs font-semibold text-accent hover:underline"
-                >
-                  {t('viewAllFem')} <ChevronRight size={12} />
-                </Link>
-              </div>
-            </div>
-
+          {/* `pb-12` reserves the band's bottom edge for the feed column, which
+              is pulled up over it by a negative margin. The band carries no
+              controls of its own: posting a story is the `+` between the two
+              tabs of the feed's mode bar, directly below. */}
+          <div className="lg:col-span-8 w-full h-full relative pt-4 pb-12">
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
-                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
-                <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px]" />
-                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
+                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px] bg-white/10" />
+                <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px] bg-white/10" />
+                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px] bg-white/10" />
               </div>
             ) : slides.length === 0 ? (
               // Stories expire two days after they are posted, so an empty strip is a
               // normal state rather than an error — it asks for the next one instead
               // of just reporting that there is nothing.
               <div className="w-full h-full flex flex-col items-center justify-center gap-3">
-                <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <div className="w-16 h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
                   <Camera size={24} />
                 </div>
-                <p className="text-sm text-muted-foreground font-semibold">{t('noStoriesYet')}</p>
+                <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
                 <Link
                   to="/turismo?tab=stories&compose=1"
                   className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
@@ -167,7 +156,15 @@ export function StoriesCoverflow() {
                 fitHeight
                 fitInset={8}
                 showTitle
-                onSelect={(slide) => navigate(`/turismo?post=${slide.id}`)}
+                activeIndex={activeIndex}
+                onIndexChange={setActiveIndex}
+                // Pure black behind a card too, so a photo still decoding never
+                // flashes a pale panel against the band.
+                cardClassName="bg-black"
+                onSelect={(slide, _index, rect) => {
+                  setOriginRect(rect);
+                  setOpenId(slide.id);
+                }}
                 renderOverlay={(slide, isActive) => {
                   const story = byId.get(slide.id);
                   if (!story) return null;
@@ -194,6 +191,14 @@ export function StoriesCoverflow() {
           </div>
         </div>
       </div>
+
+      <StoryLightbox
+        stories={stories}
+        activeId={openId}
+        originRect={originRect}
+        onActiveIdChange={setOpenId}
+        onClose={() => setOpenId(null)}
+      />
     </div>
   );
 }

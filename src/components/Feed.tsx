@@ -566,21 +566,35 @@ export function Feed() {
               {([
                 { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
                 { mode: 'video' as const, icon: Video, label: t('feedTabVideos') || 'Vídeos' },
-              ]).map(({ mode, icon: Icon, label }) => (
-                <button
-                  key={mode}
-                  onClick={() => setFeedMode(mode)}
-                  aria-pressed={feedMode === mode}
-                  className={cn(
-                    "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
-                    feedMode === mode
-                      ? "bg-accent text-accent-foreground border-accent"
-                      : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
+              ]).map(({ mode, icon: Icon, label }, i) => (
+                <React.Fragment key={mode}>
+                  {/* Posting a story sits between the two tabs — Texto — + —
+                      Vídeos — rather than on the stories band above, which
+                      carries no controls of its own. Square and in the inactive
+                      tab's colours so it reads as an action, not a third tab. */}
+                  {i === 1 && (
+                    <Link
+                      to="/turismo?tab=stories&compose=1"
+                      aria-label={t('newPostBtn')}
+                      className="h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                    >
+                      <Plus size={16} />
+                    </Link>
                   )}
-                >
-                  <Icon size={14} className="shrink-0" />
-                  {label}
-                </button>
+                  <button
+                    onClick={() => setFeedMode(mode)}
+                    aria-pressed={feedMode === mode}
+                    className={cn(
+                      "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
+                      feedMode === mode
+                        ? "bg-accent text-accent-foreground border-accent"
+                        : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
+                    )}
+                  >
+                    <Icon size={14} className="shrink-0" />
+                    {label}
+                  </button>
+                </React.Fragment>
               ))}
             </div>
 
