@@ -37,6 +37,8 @@ import {
 } from '../lib/aiUsageClient';
 
 const LOW_BALANCE_THRESHOLD = 10;
+const LOW_PLAN_REMAINING_PERCENT = 10;
+const PLAN_ENDING_NOTICE_DAYS = 7;
 
 const FEATURE_LABEL_KEYS: Record<string, string> = {
   glm_chat: 'featureGlmChat',
@@ -230,7 +232,28 @@ export function CreditsPage() {
   };
 
   const balance = wallet?.balance ?? 0;
-  const isLow = !loading && balance < LOW_BALANCE_THRESHOLD;
+  const activeSubscription = usage?.subscription?.status === 'active' ? usage.subscription : null;
+  const sessionRemainingPercent = usage?.session.limit
+    ? (usage.session.remaining / usage.session.limit) * 100
+    : 0;
+  const weekRemainingPercent = usage?.week.limit
+    ? (usage.week.remaining / usage.week.limit) * 100
+    : 0;
+  const planAllowanceIsLow = !!activeSubscription && (
+    sessionRemainingPercent <= LOW_PLAN_REMAINING_PERCENT
+    || weekRemainingPercent <= LOW_PLAN_REMAINING_PERCENT
+  );
+  const isLow = !loading
+    && balance < LOW_BALANCE_THRESHOLD
+    && (!activeSubscription || planAllowanceIsLow);
+  const planEndDate = activeSubscription ? new Date(activeSubscription.current_period_end) : null;
+  const planDaysRemaining = planEndDate
+    ? Math.ceil((planEndDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+    : null;
+  const isPlanEndingSoon = !loading
+    && planDaysRemaining !== null
+    && planDaysRemaining >= 0
+    && planDaysRemaining <= PLAN_ENDING_NOTICE_DAYS;
   const currentPlanId = usage?.subscription?.status === 'active' ? usage.plan?.id : usage?.plan?.is_default ? usage.plan.id : null;
   const pendingRequest = usage?.pending_request ?? null;
   const usageChartData = useMemo(() => {
@@ -261,14 +284,18 @@ export function CreditsPage() {
           subtitle={t('creditsPageSubtitle')}
         />
 
-        {isLow && (
+        {(isLow || isPlanEndingSoon) && (
           <div className="flex items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm mb-8">
             <AlertTriangle className="text-accent shrink-0" size={18} />
-            <p className="text-sm font-semibold text-foreground">{t('lowBalanceWarning')}</p>
+            <p className="m-0 text-sm font-semibold text-foreground">
+              {isLow
+                ? t('lowBalanceWarning')
+                : `${t('aiPlanEndingSoonWarning')} ${planEndDate?.toLocaleDateString(language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US')}.`}
+            </p>
           </div>
         )}
 
-        <section className="mb-12 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.75fr)]">
+        <section className="mb-12 space-y-3">
           <div className="min-w-0 rounded-sm border border-border bg-surface p-5 sm:p-6">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
@@ -298,17 +325,19 @@ export function CreditsPage() {
               </div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-            {loading ? [1, 2, 3].map((i) => <Skeleton key={i} className={cn('min-h-28 w-full', i === 1 && 'col-span-2 lg:col-span-1')} />) : <>
-              <div className="col-span-2 flex min-h-28 items-center justify-between rounded-sm border border-accent/30 bg-surface p-5 lg:col-span-1">
-                <div><p className="m-0 text-3xl font-black text-accent">{balance}</p><p className="m-0 mt-1 text-sm font-bold text-foreground">{t('currentBalanceLabel')}</p></div>
-                <div className="rounded-sm border border-accent/20 bg-accent/10 p-3"><Wallet size={22} className="text-accent" /></div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {loading ? [1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />) : <>
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-accent/30 bg-surface px-3 py-2.5">
+                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-accent">{balance}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('currentBalanceLabel')}</p></div>
+                <Wallet size={15} className="hidden shrink-0 text-accent sm:block" />
               </div>
-              <div className="flex min-h-24 items-center justify-between rounded-sm border border-border bg-surface p-5">
-                <div><p className="m-0 text-2xl font-black text-foreground">{wallet?.lifetime_purchased ?? 0}</p><p className="m-0 mt-1 text-xs font-bold text-muted-foreground">{t('totalPurchased')}</p></div><TrendingUp size={19} className="text-accent" />
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
+                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{wallet?.lifetime_purchased ?? 0}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalPurchased')}</p></div>
+                <TrendingUp size={15} className="hidden shrink-0 text-accent sm:block" />
               </div>
-              <div className="flex min-h-24 items-center justify-between rounded-sm border border-border bg-surface p-5">
-                <div><p className="m-0 text-2xl font-black text-foreground">{wallet?.lifetime_used ?? 0}</p><p className="m-0 mt-1 text-xs font-bold text-muted-foreground">{t('totalUsed')}</p></div><Activity size={19} className="text-muted-foreground" />
+              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
+                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{wallet?.lifetime_used ?? 0}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalUsed')}</p></div>
+                <Activity size={15} className="hidden shrink-0 text-muted-foreground sm:block" />
               </div>
             </>}
           </div>

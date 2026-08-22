@@ -717,6 +717,7 @@ const translations = {
   aiUsageChartTitle: { en: "Usage overview", pt: "Visão geral do uso", fr: "Aperçu de l'utilisation", es: "Resumen de uso" },
   aiUsageChartSubtitle: { en: "Credits consumed over the last 7 days", pt: "Créditos consumidos nos últimos 7 dias", fr: "Crédits consommés au cours des 7 derniers jours", es: "Créditos consumidos en los últimos 7 días" },
   aiCreditOptionsLabel: { en: "options", pt: "opções", fr: "options", es: "opciones" },
+  aiPlanEndingSoonWarning: { en: "Your AI plan is ending soon, on", pt: "O teu plano de IA termina em breve, a", fr: "Votre forfait IA se termine bientôt, le", es: "Tu plan de IA termina pronto, el" },
   aiCredits: { en: "AI Credits", pt: "Créditos de IA", fr: "Crédits IA", es: "Créditos de IA" },
   creditsPageSubtitle: { en: "Manage your balance, buy credits and track your AI usage.", pt: "Gere o teu saldo, compra créditos e acompanha o teu uso de IA.", fr: "Gérez votre solde, achetez des crédits et suivez votre utilisation de l'IA.", es: "Gestiona tu saldo, compra créditos y controla tu uso de IA." },
   currentBalanceLabel: { en: "Current balance", pt: "Saldo atual", fr: "Solde actuel", es: "Saldo actual" },
