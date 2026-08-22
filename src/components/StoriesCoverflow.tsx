@@ -1,0 +1,166 @@
+import React, { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import { Camera, ChevronRight, Globe, Heart, Plus } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useLanguage } from '../lib/LanguageContext';
+import { getReelsFromCache } from '../lib/reelsCache';
+import { Avatar } from './Avatar';
+import { Skeleton } from './ui/Skeleton';
+import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
+
+/** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
+interface TurismoStoryRow {
+  id: string;
+  user_id: string;
+  media_url: string;
+  description: string | null;
+  created_at: string;
+  reactions_count: number | null;
+  views_count: number | null;
+  full_name: string | null;
+  avatar_url: string | null;
+}
+
+/** Enough to fill the coverflow several swipes deep without paging it. */
+const STRIP_LIMIT = 12;
+
+/**
+ * The stories gallery docked into the feed: the newest platform stories shown
+ * as a 3D coverflow, flush under the header and spanning the full content width.
+ *
+ * It reads the same `turismo_posts` story system as /turismo — no separate
+ * feed-only story concept — and hands a tapped story straight to that page's
+ * existing viewer via `?post=`, the same link the story pins on the map use.
+ *
+ * The strip keeps its height while loading and while empty on purpose: the feed
+ * column below is pulled up over its bottom edge with a negative margin, so a
+ * strip that collapsed to nothing would drag the whole feed under the header.
+ */
+export function StoriesCoverflow() {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+
+  // Painted from the same localStorage cache /turismo warms, so the strip has
+  // content on first frame; `initialDataUpdatedAt: 0` marks it stale straight
+  // away, so a fresh page is fetched in the background regardless.
+  const cached = getReelsFromCache() as TurismoStoryRow[] | null;
+
+  const { data: stories = [], isLoading } = useQuery({
+    queryKey: ['turismo-stories-strip'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_paginated_turismo_posts', {
+        p_cursor: null,
+        p_limit: STRIP_LIMIT,
+      });
+      if (error) throw error;
+      return (data ?? []) as TurismoStoryRow[];
+    },
+    initialData: cached && cached.length > 0 ? cached : undefined,
+    initialDataUpdatedAt: 0,
+    staleTime: 60000,
+  });
+
+  const slides: CoverflowSlide[] = useMemo(
+    () =>
+      stories
+        .filter((story) => !!story.media_url)
+        .map((story) => ({
+          id: story.id,
+          src: story.media_url,
+          alt: t('storyAlt'),
+          title: story.description || story.full_name || t('user'),
+        })),
+    [stories, t]
+  );
+
+  const byId = useMemo(
+    () => new Map(stories.map((story) => [story.id, story])),
+    [stories]
+  );
+
+  return (
+    <div className="relative w-full h-[280px] sm:h-[320px] pt-10 pb-12 bg-background border-b border-border">
+      {/* Header. The strip's padding is what keeps the cards clear of it: `pt-10`
+          holds them below this row, and `pb-12` reserves the bottom edge for the
+          feed column, which is pulled up over the strip by a negative margin. */}
+      <div className="absolute top-3 left-4 right-4 z-10 flex items-center justify-between gap-2 pointer-events-none">
+        <span className="pointer-events-auto flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+          <Globe size={12} className="text-accent" />
+          <span className="text-xs font-bold text-accent">{t('storiesTab')}</span>
+        </span>
+
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <Link
+            to="/turismo?tab=stories&compose=1"
+            aria-label={t('newPostBtn')}
+            className="w-8 h-8 flex items-center justify-center bg-surface border border-border rounded-sm text-foreground hover:bg-surface-2 transition-colors"
+          >
+            <Plus size={14} />
+          </Link>
+          <Link
+            to="/turismo?tab=stories"
+            className="flex items-center gap-0.5 text-xs font-semibold text-accent hover:underline"
+          >
+            {t('viewAllFem')} <ChevronRight size={12} />
+          </Link>
+        </div>
+      </div>
+
+      {isLoading && slides.length === 0 ? (
+        <div className="w-full h-full flex items-center justify-center gap-3">
+          <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
+          <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px]" />
+          <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
+        </div>
+      ) : slides.length === 0 ? (
+        // Stories expire two days after they are posted, so an empty strip is a
+        // normal state rather than an error — it asks for the next one instead
+        // of just reporting that there is nothing.
+        <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+          <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+            <Camera size={24} />
+          </div>
+          <p className="text-sm text-muted-foreground font-semibold">{t('noStoriesYet')}</p>
+          <Link
+            to="/turismo?tab=stories&compose=1"
+            className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+          >
+            <Plus size={14} /> {t('newPostBtn')}
+          </Link>
+        </div>
+      ) : (
+        <CoverflowGallery
+          className="w-full h-full"
+          ariaLabel={t('storiesTab')}
+          slides={slides}
+          fitHeight
+          fitInset={8}
+          showTitle
+          onSelect={(slide) => navigate(`/turismo?post=${slide.id}`)}
+          renderOverlay={(slide, isActive) => {
+            const story = byId.get(slide.id);
+            if (!story) return null;
+            // Both chips live along the top edge: the gallery draws the story's
+            // caption along the bottom one, and a reaction count sitting there
+            // too would land on top of it.
+            return (
+              <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
+                <Avatar
+                  src={story.avatar_url}
+                  className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden"
+                />
+                {isActive && (story.reactions_count ?? 0) > 0 && (
+                  <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 rounded-sm text-xs font-bold text-white">
+                    <Heart size={10} className="fill-white" />
+                    {story.reactions_count}
+                  </span>
+                )}
+              </div>
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -9,7 +9,7 @@ import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
-import { PinCameraStrip } from './spatial/PinCameraStrip';
+import { StoriesCoverflow } from './StoriesCoverflow';
 
 interface PublicityScreen {
   id: string;
@@ -129,6 +129,11 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
   };
 
   useEffect(() => {
+    // Publicity is the admin full-page manager's data only — the feed renders
+    // the stories gallery below and never reads any of it, so fetching it (and
+    // asking every visitor for their location) there was pure waste.
+    if (!isFullPage) return;
+
     fetchPublicity(0);
 
     // Geolocation
@@ -314,11 +319,12 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
     return distA - distB;
   });
 
-  // The feed strip is the live embedded camera (PinCameraStrip), not the
-  // publicity carousel below — that carousel now only renders for the admin
-  // full-page publicity manager (isFullPage).
+  // The feed strip is the stories coverflow (the newest platform stories), not
+  // the publicity carousel below — that carousel now only renders for the admin
+  // full-page publicity manager (isFullPage). It replaced the map/camera strip
+  // (PinCameraStrip), which lives on at /pins/map and /pins/camera.
   if (!isFullPage) {
-    return <PinCameraStrip />;
+    return <StoriesCoverflow />;
   }
 
   return (

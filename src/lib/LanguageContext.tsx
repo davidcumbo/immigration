@@ -2462,6 +2462,7 @@ const translations = {
   tourismExperiencesTitle: { en: "Tourism & Interactive Experiences", pt: "Turismo & Experiências Interativas", fr: "Tourisme et expériences interactives", es: "Turismo y Experiencias Interactivas" },
   journeysTab: { en: "Journeys", pt: "Jornadas", fr: "Parcours", es: "Viajes" },
   storiesTab: { en: "Stories", pt: "Histórias", fr: "Stories", es: "Historias" },
+  noStoriesYet: { en: "No stories yet.", pt: "Ainda não há histórias.", fr: "Pas encore de stories.", es: "Aún no hay historias." },
   newPostBtn: { en: "New Post", pt: "Novo Post", fr: "Nouvelle publication", es: "Nueva Publicación" },
   autoSaveConnected: { en: "Auto-save connected", pt: "Gravação automática ligada", fr: "Sauvegarde automatique connectée", es: "Autoguardado conectado" },
   somethingWentWrong: { en: "Something went wrong.", pt: "Algo correu mal.", fr: "Une erreur est survenue.", es: "Algo salió mal." },

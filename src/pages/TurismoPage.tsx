@@ -10,13 +10,18 @@ import { PageHeader } from '../components/ui/PageHeader';
 
 export function TurismoPage() {
   const { t } = useLanguage();
-  const [isPosting, setIsPosting] = React.useState(false);
   const [searchParams] = useSearchParams();
+  // `?compose=1` opens the story composer straight away — the "+" on the feed's
+  // stories gallery, which has nowhere of its own to post from.
+  const [isPosting, setIsPosting] = React.useState(searchParams.get('compose') === '1');
   // A `?post=` link points at one specific story — arriving from a story pin on
-  // the map, or from a share link. Landing on Journeys would leave that link
-  // doing nothing, since TurismoStories isn't even mounted on that tab.
+  // the map, from the feed's stories gallery, or from a share link. Landing on
+  // Journeys would leave that link doing nothing, since TurismoStories isn't
+  // even mounted on that tab; `?tab=stories` asks for the same tab outright.
   const [activeTab, setActiveTab] = React.useState<'journeys' | 'stories'>(
-    searchParams.get('post') ? 'stories' : 'journeys'
+    searchParams.get('post') || searchParams.get('tab') === 'stories' || searchParams.get('compose') === '1'
+      ? 'stories'
+      : 'journeys'
   );
   const [hasActiveJourney, setHasActiveJourney] = React.useState(false);
   const [activeJourney, setActiveJourney] = React.useState<TurismoJourney | null>(null);
