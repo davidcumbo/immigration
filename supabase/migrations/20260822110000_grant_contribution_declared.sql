@@ -1,0 +1,22 @@
+-- Let a member read the amount they pledged.
+--
+-- event_participants is column-restricted: `authenticated` holds SELECT on
+-- named columns only, which is what keeps qr_code (the attendance credential)
+-- unreadable. contribution_declared was added in 20260821190000 without a
+-- grant, so it stayed outside that list.
+--
+-- The consequence was not a missing field but a failing query. EventDetailPage
+-- asks for the member's own registration including contribution_declared, and
+-- Postgres refuses the WHOLE statement with 42501 when any requested column is
+-- ungranted. The page ignores the error, so `registration` came back null and
+-- the page concluded the member had never registered — showing the "Pedir
+-- participação" button and the amount field again to someone whose request was
+-- already pending, which is exactly what was reported. Verified against the
+-- live database: the same query without this column returns the row, with it
+-- returns 42501.
+--
+-- Granting the column does not widen row access. event_participants_select
+-- still decides WHICH rows are visible — your own, plus the event's organizer
+-- and the leaders who already read these amounts in the Contributions tab.
+-- qr_code deliberately remains ungranted.
+grant select (contribution_declared) on public.event_participants to authenticated;

@@ -94,6 +94,15 @@ export function EventDetailPage() {
         setEvent(null);
       }
 
+      // Surfaced deliberately: this lookup decides whether the page offers to
+      // register or shows the existing request, so a silent failure makes the
+      // page invite someone to request a place they already asked for. That is
+      // exactly what an ungranted column did here once (contribution_declared,
+      // fixed in 20260822110000) — Postgres refuses the whole statement, and
+      // discarding the error made it look like there was simply no registration.
+      if (registrationResult.error) {
+        console.error('Could not load your registration for this event:', registrationResult.error);
+      }
       const reg = registrationResult.data;
       setRegistration(reg);
       if (reg?.status === 'inscrito' && profile?.id) {
