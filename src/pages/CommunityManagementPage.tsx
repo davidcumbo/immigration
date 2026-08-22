@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   FileText,
@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   MapPin,
   MessageSquare,
-  PlusCircle,
   ScrollText,
   ShieldAlert,
   UserCog,
@@ -19,7 +18,7 @@ import { useCommunityContext } from '../hooks/queries/useCommunityManagement';
 import { visibleTabs, type CommunityTab } from '../lib/communityPermissions';
 import { PageHeader } from '../components/ui/PageHeader';
 import { filterSelectClassName } from '../components/ui/PageFilters';
-import { ForbiddenState, StatCardSkeleton, primaryButtonClass } from '../components/community/CommunityShared';
+import { ForbiddenState, StatCardSkeleton } from '../components/community/CommunityShared';
 import { CommunityOverviewTab } from '../components/community/CommunityOverviewTab';
 import { CommunityMembersTab } from '../components/community/CommunityMembersTab';
 import { CommunityTeamTab } from '../components/community/CommunityTeamTab';
@@ -110,13 +109,6 @@ export function CommunityManagementPage() {
 
   const scopeLabel = [scope.city, scope.countryName].filter(Boolean).join(', ');
 
-  // Mirrors CreateEventPage's own gate (admin / leader / coordinator). It is UX
-  // only — the page re-checks, and the events RLS policies decide for real.
-  const canCreateEvent =
-    context.role === 'global_admin' ||
-    context.role === 'country_leader' ||
-    context.role === 'city_leader';
-
   const tabLabels: Record<CommunityTab, string> = {
     overview: t('cmTabOverview'),
     members: t('cmTabMembers'),
@@ -189,16 +181,6 @@ export function CommunityManagementPage() {
                 <option key={country.id} value={country.id}>{country.name}</option>
               ))}
             </select>
-            )}
-            {/* Creating an event is a leadership action, so it belongs with the
-                rest of Community Management. Organizers run events they are
-                assigned to but do not create them — same rule CreateEventPage
-                and the events RLS policies enforce server-side. */}
-            {canCreateEvent && (
-              <Link to="/eventos/criar" className={primaryButtonClass}>
-                <PlusCircle size={14} />
-                {t('createEvent')}
-              </Link>
             )}
           </div>
         }

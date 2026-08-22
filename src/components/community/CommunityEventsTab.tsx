@@ -1,32 +1,30 @@
 import React, { useState } from 'react';
-import { Calendar, QrCode } from 'lucide-react';
+import { ArrowRight, Calendar, CalendarDays, MapPin, PlusCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
-import {
-  useCommunityEventParticipants,
-  useCommunityEvents,
-} from '../../hooks/queries/useCommunityManagement';
+import { useCommunityEvents } from '../../hooks/queries/useCommunityManagement';
 import { PageFilterBar, filterToggleClassName } from '../ui/PageFilters';
 import { Skeleton } from '../ui/Skeleton';
-import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
-  Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard,
-  displayName, formatDate, formatDateTime, secondaryButtonClass,
+  EmptyState, Pagination, SectionCard, formatDate, primaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
 
 export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
   const { t } = useLanguage();
-  const [timeframe, setTimeframe] = useState<'upcoming' | 'past'>('upcoming');
+  const [timeframe, setTimeframe] = useState<'all' | 'upcoming' | 'past'>('all');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const [openEvent, setOpenEvent] = useState<{ id: string; title: string } | null>(null);
 
   // An Organizer has no country scope at all — the RPC ignores these filters and
   // returns exactly the events they are assigned to.
   const isOrganizer = context.role === 'organizer';
+  const canCreateEvent =
+    context.role === 'global_admin' ||
+    context.role === 'country_leader' ||
+    context.role === 'city_leader';
 
   const { data, isLoading, error } = useCommunityEvents(
     {
@@ -47,21 +45,34 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
 
   return (
     <div className="space-y-6">
+      {canCreateEvent && (
+        <div className="flex justify-end">
+          <Link to="/eventos/criar" className={primaryButtonClass}>
+            <PlusCircle size={14} />
+            {t('createEvent')}
+          </Link>
+        </div>
+      )}
+
       <PageFilterBar
         label={t('cmTabEvents')}
         searchValue={search}
         onSearchChange={(value) => { setSearch(value); setOffset(0); }}
         searchPlaceholder={t('search')}
-        className="mb-0"
+        className="mb-6"
       >
-        {(['upcoming', 'past'] as const).map((value) => (
+        {(['all', 'upcoming', 'past'] as const).map((value) => (
           <button
             key={value}
             type="button"
             onClick={() => { setTimeframe(value); setOffset(0); }}
             className={filterToggleClassName(timeframe === value)}
           >
-            {value === 'upcoming' ? t('cmTimeframeUpcoming') : t('cmTimeframePast')}
+            {value === 'all'
+              ? t('all')
+              : value === 'upcoming'
+                ? t('cmTimeframeUpcoming')
+                : t('cmTimeframePast')}
           </button>
         ))}
       </PageFilterBar>
@@ -77,67 +88,31 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
           <EmptyState message={t('cmNoEvents')} />
         ) : (
           <>
-            <ResponsiveTable
-              head={
-                <>
-                  <th className="px-6 py-3">{t('title')}</th>
-                  <th className="px-6 py-3">{t('city')}</th>
-                  <th className="px-6 py-3">{t('date') || t('cmPeriod')}</th>
-                  <th className="px-6 py-3">{t('cmOrganizerLabel')}</th>
-                  <th className="px-6 py-3 text-right">{t('cmConfirmedParticipants')}</th>
-                  <th className="px-6 py-3 text-right">{t('cmQrAttendances')}</th>
-                  <th className="px-6 py-3 text-right">{t('cmAttendanceRate')}</th>
-                  <th className="px-6 py-3 text-right">&nbsp;</th>
-                </>
-              }
-            >
+            <div className="space-y-2 p-1 sm:p-4">
               {rows.map((row) => (
-                <tr key={row.event_id}>
-                  <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                    <Link to={`/eventos/${row.event_id}`} className="hover:text-accent transition-colors">
-                      {row.title}
-                    </Link>
-                  </td>
-                  <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">{row.city}</td>
-                  <td className="px-6 py-4 text-xs font-bold text-muted-foreground">{formatDate(row.event_date)}</td>
-                  <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">{row.organizer_name || '—'}</td>
-                  <td className="px-6 py-4 text-sm font-semibold text-foreground text-right">{row.confirmed_participants}</td>
-                  <td className="px-6 py-4 text-sm font-semibold text-accent text-right">{row.qr_attendances}</td>
-                  <td className="px-6 py-4 text-sm font-semibold text-foreground text-right">
-                    {row.attendance_rate === null ? '—' : `${row.attendance_rate}%`}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setOpenEvent({ id: row.event_id, title: row.title })}
-                      className={secondaryButtonClass}
-                    >
-                      {t('cmViewParticipants')}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </ResponsiveTable>
-
-            <MobileList>
-              {rows.map((row) => (
-                <button
+                <Link
                   key={row.event_id}
-                  type="button"
-                  onClick={() => setOpenEvent({ id: row.event_id, title: row.title })}
-                  className="w-full text-left p-4 space-y-1.5 active:bg-foreground/[0.03] transition-colors"
+                  to={`/eventos/${row.event_id}`}
+                  className="group flex min-w-0 items-center gap-3 rounded-sm border border-border bg-surface-2/30 p-3 transition-colors hover:border-accent sm:p-4"
                 >
-                  <p className="text-sm font-semibold text-foreground truncate">{row.title}</p>
-                  <p className="text-xs font-bold text-muted-foreground">
-                    {row.city} · {formatDate(row.event_date)}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge tone="muted">{t('cmConfirmedParticipants')}: {row.confirmed_participants}</Badge>
-                    <Badge tone="accent"><QrCode size={11} /> {row.qr_attendances}</Badge>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-accent/25 bg-accent/10 text-accent">
+                    <CalendarDays size={19} />
                   </div>
-                </button>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-accent sm:text-base">
+                      {row.title}
+                    </h3>
+                    <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                      <MapPin size={12} className="shrink-0 text-accent" />
+                      <span className="truncate">{row.city}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{formatDate(row.event_date)}</span>
+                    </p>
+                  </div>
+                  <ArrowRight size={17} className="shrink-0 text-muted-foreground transition-colors group-hover:text-accent" />
+                </Link>
               ))}
-            </MobileList>
+            </div>
 
             <Pagination
               offset={offset}
@@ -154,80 +129,6 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
         )}
       </SectionCard>
 
-      {openEvent && (
-        <ParticipantsModal
-          eventId={openEvent.id}
-          title={openEvent.title}
-          onClose={() => setOpenEvent(null)}
-        />
-      )}
     </div>
-  );
-}
-
-function ParticipantsModal({
-  eventId,
-  title,
-  onClose,
-}: {
-  eventId: string;
-  title: string;
-  onClose: () => void;
-}) {
-  const { t } = useLanguage();
-  const [status, setStatus] = useState<string>('');
-  const { data, isLoading, error } = useCommunityEventParticipants(eventId, status || null);
-  const rows = data ?? [];
-
-  const statusLabel = (value: string) =>
-    value === 'inscrito' ? t('statusInscrito') :
-    value === 'presente' ? t('statusPresente') :
-    value === 'cancelou' ? t('statusCancelou') : t('statusNaoCompareceu');
-
-  return (
-    <CommunityModal title={title} onClose={onClose} wide>
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          {['', 'inscrito', 'presente', 'nao_compareceu', 'cancelou'].map((value) => (
-            <button
-              key={value || 'all'}
-              type="button"
-              onClick={() => setStatus(value)}
-              className={filterToggleClassName(status === value)}
-            >
-              {value ? statusLabel(value) : t('all')}
-            </button>
-          ))}
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : error ? (
-          <EmptyState message={t('cmForbidden')} />
-        ) : rows.length === 0 ? (
-          <EmptyState message={t('noResultsForFilter')} />
-        ) : (
-          <div className="border border-border rounded-sm divide-y divide-border">
-            {/* The RPC behind this list never returns the QR secret — only the
-                attendance state the existing check-in flow already recorded. */}
-            {rows.map((row) => (
-              <div key={row.registration_id} className="p-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                  <p className="text-xs font-bold text-muted-foreground">
-                    {row.checkin_at ? formatDateTime(row.checkin_at) : formatDateTime(row.registered_at)}
-                  </p>
-                </div>
-                <Badge tone={row.status === 'presente' ? 'accent' : 'muted'}>
-                  {statusLabel(row.status)}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </CommunityModal>
   );
 }

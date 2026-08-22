@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Coins, Check, X, Ban, Clock } from 'lucide-react';
+import { Coins, Check, X, Ban, Clock, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -18,11 +18,19 @@ import type { CommunityTabProps } from './types';
 import type { ContributionCurrencyTotal } from '../../lib/communityClient';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard, StatCard,
-  StatCardSkeleton, dangerButtonClass, displayName, errorMessage, fieldClass, formatDate,
+  StatCardSkeleton, displayName, errorMessage, fieldClass, formatDate,
   formatDateTime, formatMoney, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
+const compactPrimaryActionClass =
+  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-accent ' +
+  'bg-accent px-3 py-2 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover ' +
+  'disabled:pointer-events-none disabled:opacity-40';
+const compactSecondaryActionClass =
+  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-border ' +
+  'bg-surface-2 px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-accent hover:text-accent ' +
+  'disabled:pointer-events-none disabled:opacity-40';
 
 function TotalsRow({ totals, locale }: { totals: ContributionCurrencyTotal[]; locale?: string }) {
   const { t } = useLanguage();
@@ -200,14 +208,21 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
                     </td>
                     <td className="px-6 py-4 text-right">
                       {canManage ? (
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <Link
+                            to={`/messages?type=user&id=${row.user_id}`}
+                            className={compactSecondaryActionClass}
+                            aria-label={`${t('messages')}: ${displayName(row)}`}
+                          >
+                            <MessageCircle size={13} /> {t('messages')}
+                          </Link>
                           <button
                             type="button"
                             disabled={review.isPending}
                             onClick={() => decide(row.registration_id, 'approve')}
-                            className={primaryButtonClass}
+                            className={compactPrimaryActionClass}
                           >
-                            <Check size={12} /> {t('cmContribApprove')}
+                            <Check size={13} /> {t('cmContribApprove')}
                           </button>
                           <button
                             type="button"
@@ -218,9 +233,9 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
                               amount: row.declared_amount !== null && row.currency
                                 ? formatMoney(row.declared_amount, row.currency, language) : '—',
                             })}
-                            className={dangerButtonClass}
+                            className={compactSecondaryActionClass}
                           >
-                            <X size={12} /> {t('cmContribReject')}
+                            <X size={13} /> {t('cmContribReject')}
                           </button>
                         </div>
                       ) : (
@@ -244,14 +259,21 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
                         : '—'}
                     </Badge>
                     {canManage && (
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <Link
+                          to={`/messages?type=user&id=${row.user_id}`}
+                          className={compactSecondaryActionClass}
+                          aria-label={`${t('messages')}: ${displayName(row)}`}
+                        >
+                          <MessageCircle size={13} /> {t('messages')}
+                        </Link>
                         <button
                           type="button"
                           disabled={review.isPending}
                           onClick={() => decide(row.registration_id, 'approve')}
-                          className={`${primaryButtonClass} flex-1`}
+                          className={compactPrimaryActionClass}
                         >
-                          <Check size={12} /> {t('cmContribApprove')}
+                          <Check size={13} /> {t('cmContribApprove')}
                         </button>
                         <button
                           type="button"
@@ -262,9 +284,9 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
                             amount: row.declared_amount !== null && row.currency
                               ? formatMoney(row.declared_amount, row.currency, language) : '—',
                           })}
-                          className={`${dangerButtonClass} flex-1`}
+                          className={compactSecondaryActionClass}
                         >
-                          <X size={12} /> {t('cmContribReject')}
+                          <X size={13} /> {t('cmContribReject')}
                         </button>
                       </div>
                     )}

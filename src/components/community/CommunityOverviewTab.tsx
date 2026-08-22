@@ -1,36 +1,63 @@
 import React from 'react';
 import {
-  Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { BarChart3, Info } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityOverview } from '../../hooks/queries/useCommunityManagement';
 import type { CommunityScopeState } from './types';
-import { StatCard, StatCardSkeleton, SectionCard, formatMoney } from './CommunityShared';
+import { SectionCard, formatMoney } from './CommunityShared';
 
 // Chart tokens: the Tailwind v4 @theme block only compiles the `--color-*`
 // namespace (bg-accent, text-accent, ...) — there is no bare `--accent`, so
 // SVG attributes here read the fully-qualified custom property directly.
-const CHART_ACCENT = 'var(--color-accent)';
 const CHART_BORDER = 'var(--color-border)';
 const CHART_MUTED = 'var(--color-muted-foreground)';
 const CHART_SURFACE = 'var(--color-surface)';
 const CHART_FOREGROUND = 'var(--color-foreground)';
+const CHART_COLORS = ['#1d9bf0', '#8b5cf6', '#22d3ee'] as const;
 
-/** Single ratio against a 100% limit — a meter, not a two-slice pie (the
- *  dataviz skill is explicit that a share/rate belongs on a track, not a
- *  donut). Matches the capacity bar on EventDetailPage: h-1.5, rounded-full,
- *  bg-border track, bg-accent fill. */
-function Meter({ label, value, displayValue }: { label: string; value: number | null; displayValue: string }) {
+/** Compact percentage indicator with a neutral track and a flat brand color. */
+function RateRing({
+  label,
+  value,
+  displayValue,
+  color,
+}: {
+  label: string;
+  value: number | null;
+  displayValue: string;
+  color: string;
+}) {
   const pct = value === null ? 0 : Math.max(0, Math.min(100, value));
+  const circumference = 2 * Math.PI * 38;
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-semibold text-muted-foreground">{label}</span>
-        <span className="text-sm font-semibold text-foreground">{displayValue}</span>
+    <div className="flex min-w-0 items-center gap-4 rounded-sm border border-border bg-surface-2/45 p-4">
+      <div className="relative h-24 w-24 shrink-0" aria-label={`${label}: ${displayValue}`}>
+        <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" aria-hidden="true">
+          <circle cx="48" cy="48" r="38" fill="none" stroke={CHART_BORDER} strokeWidth="9" />
+          <circle
+            cx="48"
+            cy="48"
+            r="38"
+            fill="none"
+            stroke={color}
+            strokeWidth="9"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - pct / 100)}
+            className="transition-[stroke-dashoffset] duration-700 ease-out"
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-lg font-black text-foreground">
+          {displayValue}
+        </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border" aria-label={displayValue}>
-        <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+      <div className="min-w-0">
+        <span className="mb-2 block h-1 w-8 rounded-full" style={{ backgroundColor: color }} />
+        <p className="text-sm font-bold leading-snug text-foreground">{label}</p>
+        <p className="mt-1 text-xs font-semibold text-muted-foreground">0–100%</p>
       </div>
     </div>
   );
@@ -42,9 +69,20 @@ export function CommunityOverviewTab({ scope }: { scope: CommunityScopeState }) 
 
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {Array.from({ length: 8 }).map((_, i) => <StatCardSkeleton key={i} />)}
-      </div>
+      <SectionCard
+        title={t('cmVisualSummary')}
+        icon={<BarChart3 size={16} className="text-accent shrink-0" />}
+      >
+        <div className="h-64 animate-pulse bg-surface-2/40" />
+        <div className="grid grid-cols-2 gap-px border-t border-border bg-border lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="bg-surface p-5 sm:p-6">
+              <div className="mb-3 h-8 w-12 animate-pulse rounded-sm bg-surface-2" />
+              <div className="h-4 w-24 animate-pulse rounded-sm bg-surface-2" />
+            </div>
+          ))}
+        </div>
+      </SectionCard>
     );
   }
 
@@ -61,32 +99,29 @@ export function CommunityOverviewTab({ scope }: { scope: CommunityScopeState }) 
     ? Math.round((data.active_members / data.total_members) * 100)
     : null;
   const activeShareLabel = activeSharePct === null ? '—' : `${activeSharePct}%`;
+  const summaryStats = [
+    { label: t('cmTotalMembers'), value: data.total_members },
+    { label: t('cmActiveMembers'), value: data.active_members },
+    { label: t('cmNewThisMonth'), value: data.new_members_this_month },
+    { label: t('cmCitiesCount'), value: data.cities },
+    { label: t('cmUpcomingEvents'), value: data.upcoming_events },
+    { label: t('cmPastEvents'), value: data.past_events },
+    { label: t('cmCommunityLeaders'), value: data.community_leaders },
+    { label: t('cmOrganizersCount'), value: data.organizers },
+  ];
 
-  // The community's journey, low → high, one accent hue: everyone who belongs,
-  // those who confirmed they'd show up, those the QR scanner actually saw.
-  // A single series needs no legend — the section title already says what's
-  // plotted (dataviz skill, marks-and-anatomy.md).
+  // The community journey: everyone who belongs, those who confirmed, and
+  // those whose attendance was recorded by the QR scanner.
   const numberFormatter = new Intl.NumberFormat(language);
   const journeyData = [
-    { key: 'members', label: t('cmTotalMembers'), value: data.total_members },
-    { key: 'confirmed', label: t('cmConfirmedParticipants'), value: data.confirmed_participants },
-    { key: 'attended', label: t('cmQrAttendances'), value: data.qr_attendances },
+    { key: 'members', label: t('cmTotalMembers'), value: data.total_members, color: CHART_COLORS[0] },
+    { key: 'confirmed', label: t('cmConfirmedParticipants'), value: data.confirmed_participants, color: CHART_COLORS[1] },
+    { key: 'attended', label: t('cmQrAttendances'), value: data.qr_attendances, color: CHART_COLORS[2] },
   ];
   const hasJourneyData = journeyData.some((row) => row.value > 0);
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label={t('cmTotalMembers')} value={data.total_members} />
-        <StatCard label={t('cmActiveMembers')} value={data.active_members} />
-        <StatCard label={t('cmNewThisMonth')} value={data.new_members_this_month} />
-        <StatCard label={t('cmCitiesCount')} value={data.cities} />
-        <StatCard label={t('cmUpcomingEvents')} value={data.upcoming_events} />
-        <StatCard label={t('cmPastEvents')} value={data.past_events} />
-        <StatCard label={t('cmCommunityLeaders')} value={data.community_leaders} />
-        <StatCard label={t('cmOrganizersCount')} value={data.organizers} />
-      </div>
-
       <SectionCard
         title={t('cmVisualSummary')}
         icon={<BarChart3 size={16} className="text-accent shrink-0" />}
@@ -96,33 +131,43 @@ export function CommunityOverviewTab({ scope }: { scope: CommunityScopeState }) 
             {t('cmNoDataYet')}
           </p>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 p-4 sm:p-6">
-            <div className="lg:col-span-3">
-              <p className="text-xs font-bold text-muted-foreground mb-3">
-                {t('cmParticipationJourney')}
-              </p>
-              <div className="h-44">
+          <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-5 lg:gap-8">
+            <div className="min-w-0 lg:col-span-3">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-black uppercase tracking-[0.12em] text-foreground">
+                  {t('cmParticipationJourney')}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {journeyData.map((item) => (
+                    <span key={item.key} className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                      <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: item.color }} />
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="h-64 rounded-sm border border-border bg-surface-2/25 px-2 pb-2 pt-5 sm:px-4">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart
                     data={journeyData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 40, bottom: 4, left: 4 }}
-                    barCategoryGap="28%"
+                    margin={{ top: 18, right: 10, bottom: 6, left: -12 }}
+                    barCategoryGap="38%"
                   >
-                    <CartesianGrid stroke={CHART_BORDER} horizontal={false} />
+                    <CartesianGrid stroke={CHART_BORDER} vertical={false} strokeDasharray="4 6" />
                     <XAxis
-                      type="number"
-                      allowDecimals={false}
-                      tick={{ fontSize: 11, fill: CHART_MUTED }}
+                      type="category"
+                      dataKey="label"
+                      interval={0}
+                      tick={{ fontSize: 10, fill: CHART_MUTED, fontWeight: 600 }}
                       axisLine={{ stroke: CHART_BORDER }}
                       tickLine={false}
                     />
                     <YAxis
-                      type="category"
-                      dataKey="label"
-                      width={168}
-                      tick={{ fontSize: 11, fill: CHART_MUTED }}
-                      axisLine={{ stroke: CHART_BORDER }}
+                      type="number"
+                      allowDecimals={false}
+                      width={40}
+                      tick={{ fontSize: 10, fill: CHART_MUTED }}
+                      axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
@@ -132,12 +177,13 @@ export function CommunityOverviewTab({ scope }: { scope: CommunityScopeState }) 
                       itemStyle={{ color: CHART_MUTED }}
                       formatter={(value: number) => [numberFormatter.format(value), t('cmVisualSummary')]}
                     />
-                    <Bar dataKey="value" fill={CHART_ACCENT} radius={[0, 4, 4, 0]} barSize={18}>
+                    <Bar dataKey="value" radius={[7, 7, 0, 0]} maxBarSize={58} animationDuration={700}>
+                      {journeyData.map((item) => <Cell key={item.key} fill={item.color} />)}
                       <LabelList
                         dataKey="value"
-                        position="right"
+                        position="top"
                         formatter={(value: number) => numberFormatter.format(value)}
-                        style={{ fill: CHART_FOREGROUND, fontSize: 12, fontWeight: 600 }}
+                        style={{ fill: CHART_FOREGROUND, fontSize: 12, fontWeight: 800 }}
                       />
                     </Bar>
                   </BarChart>
@@ -145,12 +191,35 @@ export function CommunityOverviewTab({ scope }: { scope: CommunityScopeState }) 
               </div>
             </div>
 
-            <div className="lg:col-span-2 flex flex-col justify-center gap-6 lg:border-l lg:border-border lg:pl-8">
-              <Meter label={t('cmAttendanceRate')} value={data.attendance_rate} displayValue={rate} />
-              <Meter label={t('cmActiveShare')} value={activeSharePct} displayValue={activeShareLabel} />
+            <div className="flex flex-col justify-center gap-3 lg:col-span-2 lg:border-l lg:border-border lg:pl-8">
+              <RateRing
+                label={t('cmAttendanceRate')}
+                value={data.attendance_rate}
+                displayValue={rate}
+                color={CHART_COLORS[2]}
+              />
+              <RateRing
+                label={t('cmActiveShare')}
+                value={activeSharePct}
+                displayValue={activeShareLabel}
+                color={CHART_COLORS[1]}
+              />
             </div>
           </div>
         )}
+
+        <div className="grid grid-cols-2 gap-px border-t border-border bg-border lg:grid-cols-4">
+          {summaryStats.map((stat) => (
+            <div key={stat.label} className="min-w-0 bg-surface p-5 sm:p-6">
+              <div className="mb-1 text-3xl font-semibold leading-none text-foreground">
+                {numberFormatter.format(stat.value)}
+              </div>
+              <div className="text-sm font-semibold leading-snug text-muted-foreground">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </div>
       </SectionCard>
 
       <SectionCard

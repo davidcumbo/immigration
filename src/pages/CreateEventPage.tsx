@@ -231,7 +231,7 @@ export function CreateEventPage() {
                   <button
                     onClick={nextStep}
                     disabled={!formData.title || !formData.category}
-                    className="w-full py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                    className="w-full min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -345,13 +345,13 @@ export function CreateEventPage() {
                     />
                   </div>
                   <div className="flex gap-4">
-                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                    <button onClick={prevStep} className="flex-1 min-h-10 px-4 py-2.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
                       <ArrowLeft size={16} /> {t('back')}
                     </button>
                     <button
                       onClick={nextStep}
                       disabled={!formData.country_id || !formData.city}
-                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -388,13 +388,13 @@ export function CreateEventPage() {
                     </div>
                   </div>
                   <div className="flex gap-4">
-                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                    <button onClick={prevStep} className="flex-1 min-h-10 px-4 py-2.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
                       <ArrowLeft size={16} /> {t('back')}
                     </button>
                     <button
                       onClick={nextStep}
                       disabled={!formData.event_date || !formData.start_time}
-                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -488,13 +488,13 @@ export function CreateEventPage() {
                   </div>
 
                   <div className="flex gap-4">
-                    <button onClick={prevStep} className="flex-1 py-4.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
+                    <button onClick={prevStep} className="flex-1 min-h-10 px-4 py-2.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
                       <ArrowLeft size={16} /> {t('back')}
                     </button>
                     <button
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] py-4.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {loading ? t('saving') : t('createEvent')}
                     </button>
