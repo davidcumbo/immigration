@@ -2801,6 +2801,7 @@ export type Database = {
           organizer_id: string
           participant_count: number
           start_time: string
+          timezone: string | null
           title: string
           venue_name: string | null
         }
@@ -2820,6 +2821,7 @@ export type Database = {
           organizer_id: string
           participant_count?: number
           start_time: string
+          timezone?: string | null
           title: string
           venue_name?: string | null
         }
@@ -2839,6 +2841,7 @@ export type Database = {
           organizer_id?: string
           participant_count?: number
           start_time?: string
+          timezone?: string | null
           title?: string
           venue_name?: string | null
         }

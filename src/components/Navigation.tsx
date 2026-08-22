@@ -535,7 +535,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     try {
       const { data, error } = await supabase
         .from('event_participants')
-        .select('id, status, event_id, events(id, title, description, city, venue_name, address, event_date, start_time, end_time, category)')
+        .select('id, status, event_id, events(id, title, description, city, venue_name, address, event_date, start_time, end_time, timezone, category)')
         .eq('user_id', userId)
         .neq('status', 'cancelou')
         .order('registered_at', { ascending: false });

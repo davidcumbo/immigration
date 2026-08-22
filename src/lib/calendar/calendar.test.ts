@@ -393,6 +393,27 @@ describe('toCalendarEvent', () => {
     const event = toCalendarEvent({ ...row, start_time: null, end_time: null });
     expect(event.start.allDay).toBe(true);
   });
+
+  // events.timezone landed in 20260822100000. Rows created before it still have
+  // no zone, so both paths have to keep working side by side.
+  it('carries a recorded timezone through to both generators', () => {
+    const event = toCalendarEvent({ ...row, timezone: 'Africa/Luanda' });
+    expect(event.start.timezone).toBe('Africa/Luanda');
+    expect(event.end?.timezone).toBe('Africa/Luanda');
+
+    expect(buildIcs(event, new Date('2026-08-01T10:30:00Z')))
+      .toContain('DTSTART;TZID=Africa/Luanda:20260905T180000');
+    expect(new URL(buildGoogleCalendarUrl(event)).searchParams.get('ctz'))
+      .toBe('Africa/Luanda');
+  });
+
+  it('stays floating for a row with no timezone', () => {
+    const event = toCalendarEvent(row);
+    expect(event.start.timezone).toBeNull();
+    expect(buildIcs(event, new Date('2026-08-01T10:30:00Z')))
+      .toContain('DTSTART:20260905T180000');
+    expect(new URL(buildGoogleCalendarUrl(event)).searchParams.get('ctz')).toBeNull();
+  });
 });
 
 describe('toBookingCalendarEvent', () => {

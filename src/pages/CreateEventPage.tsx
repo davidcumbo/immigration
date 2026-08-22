@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert, Coins } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,6 +32,26 @@ export function CreateEventPage() {
   const [collectContributions, setCollectContributions] = useState(false);
   const [contributionCurrency, setContributionCurrency] = useState('EUR');
   const [currencies, setCurrencies] = useState<{ code: string; name: string }[]>([]);
+  // The event's wall-clock time is stored with this zone, so calendar exports
+  // and the day-before reminder resolve to the right real-world instant.
+  // Defaults to the organizer's own zone, which is where they are creating it.
+  const [timezone, setTimezone] = useState(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  });
+  const timezoneOptions = useMemo(() => {
+    // Intl.supportedValuesOf is unavailable on older Safari; the detected zone
+    // alone is a correct, if short, list in that case.
+    try {
+      const all = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] })
+        .supportedValuesOf?.('timeZone');
+      if (all?.length) return all;
+    } catch { /* fall through */ }
+    return Array.from(new Set([timezone, 'UTC'].filter(Boolean)));
+  }, [timezone]);
   // Cities inside the leader's own country that already have an assigned city
   // leader — a Country Leader picks among these rather than free-typing a city.
   const [ledCities, setLedCities] = useState<string[]>([]);
@@ -134,6 +154,7 @@ export function CreateEventPage() {
         // A DB check constraint keeps these two consistent, so the currency must
         // be cleared when the event does not collect.
         contribution_currency: collectContributions ? contributionCurrency : null,
+        timezone: timezone || null,
       }).select('id').single();
 
       if (error) throw error;
@@ -387,13 +408,24 @@ export function CreateEventPage() {
                       />
                     </div>
                   </div>
+                  <div>
+                    <label className="text-sm font-bold text-muted-foreground mb-2 block">{t('eventTimezone')} *</label>
+                    <select
+                      value={timezone}
+                      onChange={(e) => setTimezone(e.target.value)}
+                      className="w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all"
+                    >
+                      {timezoneOptions.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+                    </select>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t('eventTimezoneHint')}</p>
+                  </div>
                   <div className="flex gap-4">
                     <button onClick={prevStep} className="flex-1 min-h-10 px-4 py-2.5 bg-surface-2 border border-border text-foreground font-semibold rounded-sm flex items-center justify-center gap-2 transition-all">
                       <ArrowLeft size={16} /> {t('back')}
                     </button>
                     <button
                       onClick={nextStep}
-                      disabled={!formData.event_date || !formData.start_time}
+                      disabled={!formData.event_date || !formData.start_time || !timezone}
                       className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {t('next')} <ArrowRight size={16} />
