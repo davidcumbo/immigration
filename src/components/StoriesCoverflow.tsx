@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Camera, Heart, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
@@ -10,6 +9,7 @@ import { Avatar } from './Avatar';
 import { Skeleton } from './ui/Skeleton';
 import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
+import { StoryComposer } from './StoryComposer';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -33,6 +33,10 @@ export function StoriesCoverflow() {
   const { t } = useLanguage();
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  // Its own composer rather than the feed's: this button only ever appears when
+  // the strip is empty, and reaching the feed's state from here would mean
+  // threading a callback through Stories.tsx for a mutually exclusive case.
+  const [composing, setComposing] = useState(false);
 
   // Painted from the same localStorage cache /turismo warms, so the strip has
   // content on first frame; `initialDataUpdatedAt: 0` marks it stale straight
@@ -94,10 +98,21 @@ export function StoriesCoverflow() {
   const newestId = slides[0]?.id;
   const lastNewestId = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!newestId || lastNewestId.current === newestId) return;
+    // Not while someone is reading: swinging the strip underneath an open
+    // lightbox would leave the close animation shrinking onto a different photo.
+    if (openId || !newestId || lastNewestId.current === newestId) return;
     lastNewestId.current = newestId;
     setActiveIndex(0);
-  }, [newestId]);
+  }, [newestId, openId]);
+
+  // Turning a page inside the lightbox turns the strip with it. The centre card
+  // never moves on screen, so the captured origin stays correct and closing
+  // always shrinks back onto the photo that was being read.
+  const showStory = (id: string) => {
+    setOpenId(id);
+    const i = slides.findIndex((slide) => slide.id === id);
+    if (i >= 0) setActiveIndex(i);
+  };
 
   return (
     <div className="relative w-full h-[280px] sm:h-[320px]">
@@ -122,9 +137,10 @@ export function StoriesCoverflow() {
       <div className="relative max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
           {/* `pb-12` reserves the band's bottom edge for the feed column, which
-              is pulled up over it by a negative margin. The band carries no
-              controls of its own: posting a story is the `+` between the two
-              tabs of the feed's mode bar, directly below. */}
+              is pulled up over it by a negative margin. Posting a story is
+              normally the `+` between the two tabs of the feed's mode bar,
+              directly below — the band's own composer button only appears
+              inline in its empty state, when that bar has nothing to post yet. */}
           <div className="lg:col-span-8 w-full h-full relative pt-4 pb-12">
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
@@ -141,12 +157,12 @@ export function StoriesCoverflow() {
                   <Camera size={24} />
                 </div>
                 <p className="text-sm text-white/70 font-semibold">{t('noStoriesYet')}</p>
-                <Link
-                  to="/turismo?tab=stories&compose=1"
+                <button
+                  onClick={() => setComposing(true)}
                   className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                 >
                   <Plus size={14} /> {t('newPostBtn')}
-                </Link>
+                </button>
               </div>
             ) : (
               <CoverflowGallery
@@ -196,9 +212,11 @@ export function StoriesCoverflow() {
         stories={stories}
         activeId={openId}
         originRect={originRect}
-        onActiveIdChange={setOpenId}
+        onActiveIdChange={showStory}
         onClose={() => setOpenId(null)}
       />
+
+      <StoryComposer open={composing} onClose={() => setComposing(false)} />
     </div>
   );
 }

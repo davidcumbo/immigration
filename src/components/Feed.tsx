@@ -9,6 +9,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useBooking } from '../lib/BookingContext';
 import { PostCard, PostProps } from './PostCard';
 import { Stories } from './Stories';
+import { StoryComposer } from './StoryComposer';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
@@ -83,6 +84,9 @@ export function Feed() {
   // Text is the feed's main mode: videos are kept out of it entirely and only
   // shown when the reader switches to the video tab.
   const [feedMode, setFeedMode] = useState<FeedMode>('text');
+  // The story composer opens over the feed, from the + in the mode bar below —
+  // posting a story never leaves the page for /turismo.
+  const [isComposingStory, setIsComposingStory] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -573,13 +577,13 @@ export function Feed() {
                       carries no controls of its own. Square and in the inactive
                       tab's colours so it reads as an action, not a third tab. */}
                   {i === 1 && (
-                    <Link
-                      to="/turismo?tab=stories&compose=1"
+                    <button
+                      onClick={() => setIsComposingStory(true)}
                       aria-label={t('newPostBtn')}
                       className="h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
                     >
                       <Plus size={16} />
-                    </Link>
+                    </button>
                   )}
                   <button
                     onClick={() => setFeedMode(mode)}
@@ -919,6 +923,8 @@ export function Feed() {
 
       </div>
       </div>
+
+      <StoryComposer open={isComposingStory} onClose={() => setIsComposingStory(false)} />
     </>
   );
 }

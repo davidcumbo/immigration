@@ -140,33 +140,49 @@ export function StoryLightbox({
     }
   };
 
-  // The transform that puts the panel exactly where the thumbnail is. Scaling
-  // about the centre means only the centres have to be matched up.
+  // The transform that lays the panel exactly over the thumbnail. Scaling about
+  // the centre means only the two centres have to be matched up.
+  //
+  // Opacity stays at 1 throughout: the panel grows out of the card and shrinks
+  // back onto it at full strength, so it reads as the photo itself moving rather
+  // than as one image cross-fading into another.
   const from = originRect
     ? {
-        opacity: 0.4,
+        opacity: 1,
         scale: originRect.width / panel.width,
         x: originRect.left + originRect.width / 2 - (panel.left + panel.width / 2),
         y: originRect.top + originRect.height / 2 - (panel.top + panel.height / 2),
       }
     : { opacity: 0, scale: 0.92, x: 0, y: 0 };
 
+  // Same easing the coverflow itself moves on, so opening a card and turning one
+  // feel like the same object. A tween rather than a spring because the backdrop
+  // has to fade on exactly the same clock — a spring's settle time is not a
+  // number you can hand to a duration.
+  const MOVE = { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const };
+
   const body = (
     <AnimatePresence>
       {story && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          onClick={onClose}
-          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm"
-        >
+        <div key="story-lightbox" className="fixed inset-0 z-[100]">
+          {/* The backdrop is a sibling of the panel, not its parent. As a parent
+              its exit fade multiplied into the panel underneath, so the shrink
+              was running invisibly behind an already-transparent layer and the
+              close read as a plain fade. */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={MOVE}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/60 backdrop-blur-md"
+          />
+
           <motion.div
             initial={from}
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={from}
-            transition={{ type: 'spring', stiffness: 260, damping: 30, mass: 0.8 }}
+            transition={MOVE}
             onClick={(e) => e.stopPropagation()}
             style={{
               position: 'fixed',
@@ -175,7 +191,7 @@ export function StoryLightbox({
               width: panel.width,
               height: panel.height,
             }}
-            className="overflow-hidden rounded-sm bg-black border border-white/10"
+            className="overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
           >
             <img
               src={story.media_url}
@@ -184,50 +200,55 @@ export function StoryLightbox({
               className="absolute inset-0 w-full h-full object-contain"
             />
 
-            <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/85 pointer-events-none" />
+            {/* From here down the panel is dressed exactly like a card in the
+                strip: the same scrim, the same accent-ringed avatar, the same
+                black/40 chips, the caption in the same white type. No frame
+                around the panel and no surfaces of its own — everything simply
+                sits on the photo, so growing one into the other is continuous. */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80 pointer-events-none" />
 
-            {/* Author */}
-            <div className="absolute top-3 left-3 flex items-center gap-2">
-              <Avatar
-                src={story.avatar_url}
-                className="w-8 h-8 rounded-full border-2 border-accent overflow-hidden"
-              />
-              <span className="text-xs font-bold text-white">
-                {story.full_name || t('anonymous')}
-              </span>
+            <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Avatar
+                  src={story.avatar_url}
+                  className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
+                />
+                <span className="text-sm font-bold text-white truncate">
+                  {story.full_name || t('anonymous')}
+                </span>
+              </div>
+
+              <button
+                onClick={onClose}
+                aria-label={t('close')}
+                className="shrink-0 w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+              >
+                <X size={14} />
+              </button>
             </div>
-
-            <button
-              onClick={onClose}
-              aria-label={t('close')}
-              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center bg-white/10 border border-white/20 rounded-sm text-white hover:bg-white/20 transition-colors"
-            >
-              <X size={14} />
-            </button>
 
             {stories.length > 1 && (
               <>
                 <button
                   onClick={() => go(-1)}
                   aria-label={t('previous')}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center bg-black/40 border border-white/20 rounded-full text-white hover:bg-black/60 transition-colors"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
                 >
                   <ChevronLeft size={18} />
                 </button>
                 <button
                   onClick={() => go(1)}
                   aria-label={t('next')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center bg-black/40 border border-white/20 rounded-full text-white hover:bg-black/60 transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-full text-white transition-colors hover:bg-black/60"
                 >
                   <ChevronRight size={18} />
                 </button>
               </>
             )}
 
-            {/* Caption + counters */}
-            <div className="absolute bottom-0 left-0 right-0 p-3 flex flex-col gap-2">
+            <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
               {story.description && (
-                <p className="text-xs font-semibold text-white leading-relaxed max-h-24 overflow-y-auto scrollbar-hide">
+                <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
                   {story.description}
                 </p>
               )}
@@ -236,23 +257,23 @@ export function StoryLightbox({
                   onClick={react}
                   aria-pressed={!!reacted[story.id]}
                   className={
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border text-xs font-bold transition-all active:scale-95 ' +
+                    'flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs font-bold transition-all active:scale-95 ' +
                     (reacted[story.id]
-                      ? 'bg-accent text-accent-foreground border-accent'
-                      : 'bg-white/10 text-white border-white/20 hover:bg-white/20')
+                      ? 'bg-accent text-accent-foreground'
+                      : 'bg-black/40 backdrop-blur-md text-white hover:bg-black/60')
                   }
                 >
-                  <Heart size={12} className={reacted[story.id] ? 'fill-current' : ''} />
+                  <Heart size={10} className={reacted[story.id] ? 'fill-current' : 'fill-white'} />
                   {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
                 </button>
-                <span className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/10 border border-white/20 rounded-sm text-xs font-bold text-white">
-                  <Eye size={12} />
+                <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white">
+                  <Eye size={10} />
                   {story.views_count ?? 0}
                 </span>
               </div>
             </div>
           </motion.div>
-        </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );

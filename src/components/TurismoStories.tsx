@@ -1,17 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
-import { uploadToR2 } from '../lib/storage';
-import { captureStoryPosition } from '../lib/turismoStoriesClient';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
 import { TurismoGridSkeleton } from './ui/Skeleton';
+import { StoryComposer } from './StoryComposer';
 
 interface TurismoPost {
   id: string;
@@ -35,10 +34,6 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   const [searchParams, setSearchParams] = useSearchParams();
   const postIdFromUrl = searchParams.get('post');
   const hasInitializedFromUrl = useRef(false);
-
-  const [newMedia, setNewMedia] = useState<string | null>(null);
-  const [newFile, setNewFile] = useState<File | null>(null);
-  const [newDescription, setNewDescription] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [flyingHearts, setFlyingHearts] = useState<{ id: number; x: number; y: number; scale: number; delay: number }[]>([]);
   const [customAlert, setCustomAlert] = useState<{ message: string; type: 'info' | 'error' | 'confirm'; onConfirm?: () => void } | null>(null);
@@ -141,44 +136,6 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-    }
-  });
-
-  const uploadMutation = useMutation({
-    mutationFn: async ({ file, description }: { file: File, description: string }) => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Not authenticated');
-
-      const { url: publicUrl } = await uploadToR2('publicity-screens', file);
-
-      // Tags the story so it can surface as an avatar pin on the HIMMIH map.
-      // Resolves to null when location is refused or unavailable — the story is
-      // still published, it just never appears on the map.
-      const position = await captureStoryPosition();
-
-      const { error: insertError } = await supabase
-        .from('turismo_posts')
-        .insert({
-          user_id: user.id,
-          media_url: publicUrl,
-          description: description,
-          latitude: position?.latitude ?? null,
-          longitude: position?.longitude ?? null
-        });
-
-      if (insertError) throw insertError;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-      if (onClosePosting) onClosePosting();
-      else setIsPostingInternal(false);
-      setNewMedia(null);
-      setNewFile(null);
-      setNewDescription('');
-    },
-    onError: (error) => {
-      console.error('Error posting tourism photo:', error);
-      setCustomAlert({ message: t('errorPostingTourismPhoto'), type: 'error' });
     }
   });
 
@@ -303,23 +260,6 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     }, 1500);
 
     reactionMutation.mutate(selectedPost.id);
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setNewFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setNewMedia(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handlePost = () => {
-    if (!newMedia || !newFile) return;
-    uploadMutation.mutate({ file: newFile, description: newDescription });
   };
 
   const handleDelete = (id: string, e?: React.MouseEvent) => {
@@ -639,87 +579,17 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         )}
       </AnimatePresence>
 
-      {/* Post Modal - iPhone Gallery Style */}
-      <AnimatePresence>
-        {isPosting && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-surface border border-border w-full max-w-md rounded-sm overflow-hidden flex flex-col text-left"
-            >
-              <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <button 
-                  onClick={() => {
-                    if (onClosePosting) onClosePosting();
-                    else setIsPostingInternal(false);
-                    setNewMedia(null);
-                  }} 
-                  className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {t('cancel')}
-                </button>
-                <h3 className="text-sm font-semibold text-foreground">{t('postOnTurismo')}</h3>
-                <button 
-                  onClick={handlePost}
-                  disabled={!newMedia || uploadMutation.isPending}
-                  className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
-                >
-                  {uploadMutation.isPending ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
-                </button>
-              </div>
-              
-              <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-foreground">
-                {newMedia ? (
-                  <div className="space-y-4">
-                    <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border">
-                      <img src={newMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
-                      <button 
-                        onClick={() => setNewMedia(null)}
-                        className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
-                      <textarea 
-                        placeholder={t('whereIsThisPlace')}
-                        className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none"
-                        value={newDescription}
-                        onChange={(e) => setNewDescription(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center p-6 py-10 gap-6 text-center">
-                    <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                      <Camera size={24} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-foreground mb-2">{t('shareYourMoment')}</h4>
-                      <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
-                    </div>
-                    <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
-                      <Plus size={12} />
-                      <span>{t('selectPhoto')}</span>
-                      <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
-                    </label>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* The composer now lives in StoryComposer, shared with the feed's + so
+          there is one implementation of "post a story", not two. `onError` keeps
+          this page's own alert popup rather than switching it to a toast. */}
+      <StoryComposer
+        open={isPosting}
+        onClose={() => {
+          if (onClosePosting) onClosePosting();
+          else setIsPostingInternal(false);
+        }}
+        onError={(message) => setCustomAlert({ message, type: 'error' })}
+      />
 
       {/* Custom Glass Alert Popup */}
       <AnimatePresence>
