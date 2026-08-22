@@ -1,32 +1,52 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-// Custom storage adapter using sessionStorage (cleared on tab close, survives refresh)
-// This prevents XSS from stealing long-lived refresh tokens from localStorage.
-const sessionStorageAdapter = {
+const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
+
+// Mobile browsers routinely discard background tabs and their sessionStorage.
+// Persisting the Supabase session in localStorage lets autoRefreshToken restore
+// and rotate it after the browser is reopened. Existing sessionStorage sessions
+// are migrated once so this release does not sign currently connected users out.
+const persistentStorageAdapter = {
   getItem: (key: string) => {
     if (typeof window === 'undefined') return null;
     try {
-      return sessionStorage.getItem(key);
+      const persisted = localStorage.getItem(key);
+      if (persisted) return persisted;
+
+      const legacySession = sessionStorage.getItem(key);
+      if (legacySession) {
+        localStorage.setItem(key, legacySession);
+        sessionStorage.removeItem(key);
+      }
+      return legacySession;
     } catch {
-      return null; // Private browsing / storage full
+      // Some privacy modes block persistent storage. Preserve the previous
+      // session-scoped fallback instead of breaking authentication entirely.
+      try {
+        return sessionStorage.getItem(key);
+      } catch {
+        return null;
+      }
     }
   },
   setItem: (key: string, value: string) => {
     if (typeof window === 'undefined') return;
     try {
-      sessionStorage.setItem(key, value);
+      localStorage.setItem(key, value);
+      sessionStorage.removeItem(key);
     } catch {
-      // Ignore quota exceeded / private browsing
+      try {
+        sessionStorage.setItem(key, value);
+      } catch {
+        // Storage unavailable: Supabase keeps the in-memory session for this page.
+      }
     }
   },
   removeItem: (key: string) => {
     if (typeof window === 'undefined') return;
-    try {
-      sessionStorage.removeItem(key);
-    } catch {
-      // Ignore
-    }
+    try { localStorage.removeItem(key); } catch { /* Ignore */ }
+    try { sessionStorage.removeItem(key); } catch { /* Ignore */ }
   },
 };
 
@@ -38,13 +58,8 @@ export const supabase = createClient<Database>(
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storageKey: 'edx-immigration-auth-token',
-      storage: sessionStorageAdapter,
-      // Custom lock implementation to avoid "stolen lock" errors in some environments
-      // We pass it directly as a function to match the expected type (name, timeout, callback)
-      lock: async (_name: string, _acquireTimeout: number, callback: () => Promise<any>) => {
-        return await callback();
-      }
+      storageKey: AUTH_STORAGE_KEY,
+      storage: persistentStorageAdapter,
     }
   }
 )

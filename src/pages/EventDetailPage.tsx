@@ -8,6 +8,31 @@ import { useToast } from '../lib/ToastContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { toCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
 
+const EVENT_DETAIL_CACHE_TTL = 5 * 60 * 1000;
+
+function readCachedEventDetail(eventId?: string) {
+  if (!eventId || typeof window === 'undefined') return null;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(`event-detail:${eventId}`) || 'null');
+    return cached?.expiresAt > Date.now() ? cached.event : null;
+  } catch {
+    return null;
+  }
+}
+
+function cacheEventDetail(eventId: string, event: any) {
+  try {
+    // Only public event metadata is cached. Registration, QR credentials and
+    // management permissions always come from fresh, protected server calls.
+    sessionStorage.setItem(`event-detail:${eventId}`, JSON.stringify({
+      event,
+      expiresAt: Date.now() + EVENT_DETAIL_CACHE_TTL,
+    }));
+  } catch {
+    // Storage can be unavailable in private browsing; the network path remains valid.
+  }
+}
+
 export function EventDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -15,10 +40,11 @@ export function EventDetailPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
 
-  const [event, setEvent] = useState<any>(null);
+  const [event, setEvent] = useState<any>(() => readCachedEventDetail(id));
   const [registration, setRegistration] = useState<any>(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !readCachedEventDetail(id));
+  const [isRegistrationLoading, setIsRegistrationLoading] = useState(() => Boolean(profile?.id));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [contributionInput, setContributionInput] = useState('');
 
@@ -37,50 +63,73 @@ export function EventDetailPage() {
     }
   }, [event, isConfirmed]);
 
-  const fetchEvent = async () => {
+  const fetchEvent = async (showPageLoader = false) => {
     if (!id) return;
-    setIsLoading(true);
-    const { data } = await supabase
-      .from('events')
-      .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name)')
-      .eq('id', id)
-      .maybeSingle();
-    setEvent(data);
+    const cachedEvent = readCachedEventDetail(id);
+    if (cachedEvent) setEvent(cachedEvent);
+    if (showPageLoader && !cachedEvent) setIsLoading(true);
+    setIsRegistrationLoading(Boolean(profile?.id));
+    setQrDataUrl('');
 
-    if (profile?.id) {
-      // qr_code is no longer a readable column on event_participants — it is the
-      // attendance credential, so only the registrant can reach it, through
-      // my_event_qr(). Columns are named explicitly because `select('*')` now
-      // fails against the column-restricted grant.
-      const { data: reg } = await supabase
-        .from('event_participants')
-        .select('id, event_id, user_id, status, registered_at, checkin_at, contribution_declared')
-        .eq('event_id', id)
-        .eq('user_id', profile.id)
+    try {
+      const eventRequest = supabase
+        .from('events')
+        .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name)')
+        .eq('id', id)
         .maybeSingle();
+      const registrationRequest = profile?.id
+        ? supabase
+          .from('event_participants')
+          .select('id, event_id, user_id, status, registered_at, checkin_at, contribution_declared')
+          .eq('event_id', id)
+          .eq('user_id', profile.id)
+          .maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+
+      const [eventResult, registrationResult] = await Promise.all([eventRequest, registrationRequest]);
+      if (eventResult.data) {
+        setEvent(eventResult.data);
+        cacheEventDetail(id, eventResult.data);
+      } else if (!cachedEvent) {
+        setEvent(null);
+      }
+
+      const reg = registrationResult.data;
       setRegistration(reg);
-      if (reg && reg.status === 'inscrito') {
-        const { data } = await supabase.rpc('my_event_qr', { p_event_id: id });
-        // The RPC returns jsonb, which the generated types widen to Json.
-        const qr = data as { registration_id: string; code: string } | null;
-        if (qr?.code) {
+      if (reg?.status === 'inscrito' && profile?.id) {
+        void (async () => {
+          const { data } = await supabase.rpc('my_event_qr', { p_event_id: id });
+          const qr = data as { registration_id: string; code: string } | null;
+          if (!qr?.code) return;
           const payload = JSON.stringify({
             event_id: id,
             user_id: profile.id,
             registration_id: qr.registration_id,
             code: qr.code,
           });
-          import('qrcode')
-            .then(({ default: QRCode }) => QRCode.toDataURL(payload, { margin: 1, width: 320, color: { dark: '#000000', light: '#ffffff' } }))
-            .then(setQrDataUrl)
-            .catch(() => setQrDataUrl(''));
-        }
+          const { default: QRCode } = await import('qrcode');
+          const dataUrl = await QRCode.toDataURL(payload, {
+            margin: 1,
+            width: 320,
+            color: { dark: '#000000', light: '#ffffff' },
+          });
+          setQrDataUrl(dataUrl);
+        })().catch(() => setQrDataUrl(''));
       }
+    } finally {
+      setIsLoading(false);
+      setIsRegistrationLoading(false);
     }
-    setIsLoading(false);
   };
 
-  useEffect(() => { fetchEvent(); }, [id, profile?.id]);
+  useEffect(() => {
+    const cachedEvent = readCachedEventDetail(id);
+    if (cachedEvent) {
+      setEvent(cachedEvent);
+      setIsLoading(false);
+    }
+    void fetchEvent(!cachedEvent);
+  }, [id, profile?.id]);
 
   const handleParticipate = async () => {
     if (!id) return;
@@ -290,6 +339,13 @@ export function EventDetailPage() {
             </div>
 
             <div className="mt-4">
+              {isRegistrationLoading ? (
+                <div className="flex h-11 items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-xs font-semibold text-muted-foreground">
+                  <Loader2 size={15} className="animate-spin text-accent" />
+                  {t('loading')}
+                </div>
+              ) : (
+                <>
               {!registration && (
                 <div className="space-y-3">
                   {event?.contributions_enabled && (
@@ -406,6 +462,8 @@ export function EventDetailPage() {
                   {isSubmitting && <Loader2 size={16} className="animate-spin" />}
                   {t('participate')}
                 </button>
+              )}
+                </>
               )}
 
               {/* Only shown once isConfirmed above is true — calendarEvent is null
