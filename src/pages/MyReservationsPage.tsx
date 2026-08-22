@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, Clock, MessageCircle, ExternalLink, Trash2 as CancelIcon, Loader2, ArrowLeft, Search, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { Calendar, Clock, MapPin, Ticket, MessageCircle, ExternalLink, Trash2 as CancelIcon, Loader2, ArrowLeft, Search, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -66,6 +66,28 @@ export function MyReservationsPage() {
     enabled: !!businessProfile?.id
   });
 
+  // Fetch the user's OWN event reservations — separate from the block above,
+  // which is the business side (a specialist managing requests made TO them).
+  // This is the customer side: events this account registered to attend.
+  const { data: eventRegistrations = [], isLoading: loadingEventRegistrations } = useQuery({
+    queryKey: ['my-event-reservations', session?.user?.id],
+    queryFn: async () => {
+      if (!session?.user?.id) return [];
+      const { data, error } = await supabase
+        .from('event_participants')
+        .select(`
+          id, event_id, status, registered_at,
+          event:events(id, title, event_date, start_time, city, countries(name))
+        `)
+        .eq('user_id', session.user.id)
+        .order('registered_at', { ascending: false });
+
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!session?.user?.id
+  });
+
   // Mutation: Update Status
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string, status: 'approved' | 'rejected' }) => {
@@ -114,12 +136,29 @@ export function MyReservationsPage() {
 
   const filteredBookings = businessBookings
     .filter((booking: any) => booking.status === activeTab)
-    .filter((booking: any) => 
+    .filter((booking: any) =>
       booking.user?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       booking.service?.title?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-  if (loading) {
+  // Maps an event_participants status onto this page's two tabs. 'rejeitado'/
+  // 'cancelou'/'nao_compareceu' map to neither and are left out of both — the
+  // same gap the specialist bookings above already have for 'rejected', which
+  // never shows on this page either.
+  const EVENT_STATUS_TAB: Record<string, 'approved' | 'pending'> = {
+    inscrito: 'approved',
+    presente: 'approved',
+    pendente: 'pending',
+  };
+
+  const filteredEventRegistrations = eventRegistrations
+    .filter((reg: any) => EVENT_STATUS_TAB[reg.status] === activeTab)
+    .filter((reg: any) =>
+      reg.event?.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      reg.event?.city?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+  if (loading || loadingEventRegistrations) {
     return (
       <div className="min-h-screen bg-background px-4 py-8 text-foreground flex items-center justify-center">
         <Loader2 className="animate-spin text-accent" size={32} />
@@ -146,7 +185,12 @@ export function MyReservationsPage() {
             className="mb-4"
           />
 
-          {businessProfile && (
+          {/* Previously gated on `businessProfile` alone — fine while this page
+              only showed a specialist's own bookings, but event reservations
+              apply to any signed-in user, business or not. Without this, a
+              regular user had no way to switch to the Pedidos tab short of
+              typing ?tab=pending in the URL by hand. */}
+          {(businessProfile || eventRegistrations.length > 0) && (
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
               {([
                 { id: 'approved', label: t('confirmedBookings'), icon: CheckCircle },
@@ -175,7 +219,7 @@ export function MyReservationsPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-1 sm:px-4 py-8">
-        {filteredBookings.length === 0 ? (
+        {filteredBookings.length === 0 && filteredEventRegistrations.length === 0 ? (
           <div className="text-center py-20 bg-surface border border-border rounded-sm">
             <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
               <Calendar size={28} className="text-accent" />
@@ -184,18 +228,26 @@ export function MyReservationsPage() {
               {activeTab === 'approved' ? t('noBookings') : t('noRequests')}
             </h3>
             <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
-              {activeTab === 'approved' 
-                ? t('noConfirmedBookingsDesc') 
+              {activeTab === 'approved'
+                ? t('noConfirmedBookingsDesc')
                 : t('noPendingRequestsDesc')}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
+            {filteredEventRegistrations.map((registration: any, index: number) => (
+              <EventReservationCard
+                key={registration.id}
+                registration={registration}
+                index={index}
+                t={t}
+              />
+            ))}
             {filteredBookings.map((booking: any, index: number) => (
-              <BookingCard 
-                key={booking.id} 
-                booking={booking} 
-                index={index} 
+              <BookingCard
+                key={booking.id}
+                booking={booking}
+                index={filteredEventRegistrations.length + index}
                 activeTab="business"
                 onUpdateStatus={handleUpdateStatus}
                 onCancel={handleCancelBooking}
@@ -350,6 +402,77 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
           </button>
         </div>
       )}
+    </motion.div>
+  );
+}
+
+/**
+ * A signed-in user's own event reservation. Deliberately does not reimplement
+ * the QR code here — EventDetailPage already generates it (the `my_event_qr`
+ * RPC + the `qrcode` package) the moment `registration.status === 'inscrito'`,
+ * so "View reservation" links straight to `/eventos/:id`, where all of that —
+ * date, venue, contribution, calendar export, and the QR itself — already
+ * renders. Forking a second QR renderer here would just be two places to keep
+ * in sync with the check-in flow in EventManagePage.
+ */
+function EventReservationCard({ registration, index, t }: any) {
+  const event = registration.event;
+  const statusLabel =
+    registration.status === 'presente' ? t('statusPresente')
+    : registration.status === 'inscrito' ? t('statusInscrito')
+    : t('evRequestPending');
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+      className="bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all group p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+    >
+      <div className="flex items-center gap-4 min-w-0">
+        <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
+          <Ticket size={22} className="text-accent" />
+        </div>
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+            {event?.title || t('eventReservation')}
+          </h4>
+          {event?.city && (
+            <p className="text-xs font-semibold text-muted-foreground mt-1 flex items-center gap-1">
+              <MapPin size={11} className="shrink-0" />
+              {event.city}{event.countries?.name ? `, ${event.countries.name}` : ''}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3 mt-2">
+            <span className="text-xs px-2.5 py-1 rounded-sm font-semibold border bg-accent/10 text-accent border-accent/20">
+              {statusLabel}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col md:items-end gap-4">
+        {event && (
+          <div className="flex items-center gap-4 bg-surface-2/30 px-4 py-2.5 rounded-sm border border-border">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Calendar size={14} className="text-accent" />
+              <span>{event.event_date}</span>
+            </div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Clock size={14} className="text-accent" />
+              <span>{event.start_time}</span>
+            </div>
+          </div>
+        )}
+
+        <Link
+          to={`/eventos/${registration.event_id}`}
+          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
+        >
+          <ExternalLink size={12} />
+          {t('viewEventReservation')}
+        </Link>
+      </div>
     </motion.div>
   );
 }

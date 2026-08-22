@@ -1369,6 +1369,8 @@ const translations = {
   errorCancellingBooking: { en: "Error cancelling booking", pt: "Erro ao cancelar a reserva", fr: "Erreur lors de l'annulation", es: "Error al cancelar la reserva" },
   deleteBookingBtn: { en: "Delete Booking", pt: "Apagar Reserva", fr: "Supprimer la réservation", es: "Eliminar Reserva" },
   manageYourBookings: { en: "Manage your bookings", pt: "Faça a gestão das suas reservas", fr: "Gérez vos réservations", es: "Gestiona tus reservas" },
+  eventReservation: { en: "Event reservation", pt: "Reserva de evento", fr: "Réservation d'événement", es: "Reserva de evento" },
+  viewEventReservation: { en: "View reservation", pt: "Ver reserva", fr: "Voir la réservation", es: "Ver reserva" },
   manageAppointments: { en: "Manage Appointments", pt: "Gerir Agendamentos", fr: "Gérer les rendez-vous", es: "Gestionar Citas" },
   contactClient: { en: "Contact Client", pt: "Contactar Cliente", fr: "Contacter le client", es: "Contactar al Cliente" },
   startSearching: { en: "Start searching", pt: "Comece a pesquisar", fr: "Commencez votre recherche", es: "Empieza a buscar" },
