@@ -170,6 +170,14 @@ export interface CommunityMemberDetail {
   /** Null when the viewer holds members.read but not contributions.read. */
   confirmed_contributions: number | null;
   contribution_totals: ContributionCurrencyTotal[] | null;
+  /** Same gate as contribution_totals: null under members.read alone. Newest first, capped at 20. */
+  recent_contributions: {
+    event_id: string;
+    title: string;
+    amount: number;
+    currency: string;
+    confirmed_at: string;
+  }[] | null;
   contributions_tracked: boolean;
   last_community_activity: string | null;
   community_status: 'active' | 'suspended';

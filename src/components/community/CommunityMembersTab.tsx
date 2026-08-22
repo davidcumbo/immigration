@@ -281,6 +281,32 @@ function MemberDetailModal({
             />
           </div>
 
+          {/* Same gate as the Contribuições confirmadas field above: absent
+              entirely (not just empty) when the viewer holds members.read but
+              not contributions.read, same as data.contribution_totals. */}
+          {data.contributions_tracked && (
+            <div>
+              <h4 className="text-sm font-semibold text-foreground mb-3">{t('cmContributionHistory')}</h4>
+              {data.recent_contributions && data.recent_contributions.length > 0 ? (
+                <div className="border border-border rounded-sm divide-y divide-border">
+                  {data.recent_contributions.map((contribution) => (
+                    <div key={contribution.event_id + contribution.confirmed_at} className="flex items-center justify-between gap-3 p-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">{contribution.title}</p>
+                        <p className="text-xs font-bold text-muted-foreground">{formatDate(contribution.confirmed_at)}</p>
+                      </div>
+                      <span className="text-sm font-semibold text-accent shrink-0">
+                        {Number(contribution.amount).toFixed(2)} {contribution.currency}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs font-bold text-muted-foreground">{t('cmNoContributions')}</p>
+              )}
+            </div>
+          )}
+
           {data.recent_events.length > 0 && (
             <div>
               <h4 className="text-sm font-semibold text-foreground mb-3">{t('cmRecentEvents')}</h4>

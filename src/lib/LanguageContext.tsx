@@ -3174,6 +3174,8 @@ const translations = {
   cmOrganizersCount: { en: "Organizers", pt: "Organizadores", fr: "Organisateurs", es: "Organizadores" },
   cmContributions: { en: "Confirmed contributions", pt: "Contribuições confirmadas", fr: "Contributions confirmées", es: "Contribuciones confirmadas" },
   cmContributionsUnavailable: { en: "Not tracked on this platform yet", pt: "Ainda não registado nesta plataforma", fr: "Pas encore suivi sur cette plateforme", es: "Aún no registrado en esta plataforma" },
+  cmContributionHistory: { en: "Contribution history", pt: "Histórico de contribuições", fr: "Historique des contributions", es: "Historial de contribuciones" },
+  cmNoContributions: { en: "No confirmed contributions yet.", pt: "Ainda não há contribuições confirmadas.", fr: "Aucune contribution confirmée pour l'instant.", es: "Aún no hay contribuciones confirmadas." },
 
   // Contributions tab
   cmContribTotal: { en: "Confirmed total", pt: "Total confirmado", fr: "Total confirmé", es: "Total confirmado" },
