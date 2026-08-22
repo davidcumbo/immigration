@@ -181,8 +181,18 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 // builds it from the request's origin at upload time, not a stable one). Viewed
 // from any other domain (immitrip.com, a preview deploy, etc.), 'self' no longer
 // covers those, so the old domain is allowlisted explicitly here rather than
-// re-uploading years of historical avatars/logos/publicity media. picsum.photos
-// is an external placeholder-avatar seed source used the same way as Unsplash.
+// re-uploading years of historical avatars/logos/publicity media.
+//
+// The live domain has the same problem with itself: immitrip.com and
+// www.immitrip.com BOTH serve the site, with no redirect between them, so
+// whichever one the uploader was on is the one baked into the stored URL. Both
+// are therefore named — otherwise media uploaded from www is refused by 'self'
+// for every visitor on the apex, and vice versa. The image 200s over the
+// network and the browser still refuses to paint it, so the only symptom is a
+// device-dependent blank where a photo should be.
+//
+// picsum.photos is an external placeholder-avatar seed source used the same way
+// as Unsplash.
 //
 // fonts.googleapis.com/fonts.gstatic.com are required because src/index.css opens
 // with an `@import url(https://fonts.googleapis.com/...)` that Vite leaves intact
@@ -211,11 +221,11 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self' https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
+  "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev",
+  "media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com",
-  "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev",
+  "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

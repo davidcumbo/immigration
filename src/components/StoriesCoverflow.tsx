@@ -5,6 +5,7 @@ import { Camera, ChevronRight, Globe, Heart, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { getReelsFromCache } from '../lib/reelsCache';
+import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { Avatar } from './Avatar';
 import { Skeleton } from './ui/Skeleton';
 import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
@@ -58,7 +59,14 @@ export function StoriesCoverflow() {
     },
     initialData: cached && cached.length > 0 ? cached : undefined,
     initialDataUpdatedAt: 0,
-    staleTime: 60000,
+    // Same overrides, for the same reason, as the feed's own query — see the
+    // header comment in feedQuery.ts. The global defaults switch every automatic
+    // refetch off and the client persists to localStorage, so without these the
+    // strip would render one snapshot per device, forever: the restored (or
+    // initialData) snapshot satisfies the observer on mount and refetchOnMount:
+    // false declines to revalidate it, so a phone whose snapshot predates a
+    // story can never show that story, and reloading restores the same snapshot.
+    ...FEED_FRESHNESS,
   });
 
   const slides: CoverflowSlide[] = useMemo(
@@ -80,15 +88,26 @@ export function StoriesCoverflow() {
   );
 
   return (
-    <div className="relative w-full h-[280px] sm:h-[320px] bg-background border-b border-border">
-      {/* The band itself stays full-bleed, but its contents sit in the very same
-          box as the feed column below — the wrapper, the 12-column grid and the
-          col-span-8 are copied verbatim from Feed.tsx. Centring inside a
-          full-width strip instead would put the cards on the viewport's centre
-          line, which is well right of the Texto/Videos bar once the left nav
-          and the right sidebar are accounted for. Keep the three class strings
-          in step with Feed.tsx if that grid ever changes. */}
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
+    <div className="relative w-full h-[280px] sm:h-[320px]">
+      {/* The band, painted as its own layer so it can reach further left than
+          this component sits. <main> pads its content clear of the fixed left
+          rail (md:pl-[296px] lg:pl-[392px], see Layout in App.tsx), which left
+          the band starting at the rail's inner edge while its right end ran to
+          the viewport's — so the right sidebar overlapped it and the left rail
+          stood beside it. Stretching one layer left instead puts the rail over
+          the band exactly as the sidebar already is. It deliberately overflows
+          leftwards only: in a left-to-right document, overflow past the inline
+          start is not scrollable, so this adds no horizontal scrollbar, whereas
+          the mirror-image trick on the right would. */}
+      <div aria-hidden className="absolute inset-y-0 right-0 -left-[100vw] bg-background border-b border-border" />
+
+      {/* Contents sit in the very same box as the feed column below — the
+          wrapper, the 12-column grid and the col-span-8 are copied verbatim
+          from Feed.tsx. Centring them in the band instead would put the cards
+          on the viewport's centre line, which is well right of the Texto/Videos
+          bar once the left rail and the right sidebar are accounted for. Keep
+          the three class strings in step with Feed.tsx if that grid changes. */}
+      <div className="relative max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
           <div className="lg:col-span-8 w-full h-full relative pt-10 pb-12">
             {/* Header. The column's padding is what keeps the cards clear of it:
