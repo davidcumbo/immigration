@@ -183,7 +183,13 @@ export function CoverflowGallery({
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-  }, [step]);
+    // Enter/Space is the keyboard equivalent of clicking the centre card —
+    // without it, arrow keys can reach a slide that can never be opened.
+    else if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      onSelect(slides[active], active);
+    }
+  }, [step, onSelect, slides, active]);
 
   // Touch swipe. The stage keeps `touch-action: pan-y` so a vertical drag still
   // scrolls the page — only a gesture that is clearly horizontal moves a card,
