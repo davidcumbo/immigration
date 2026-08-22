@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { jsPDF } from 'jspdf';
@@ -8,6 +8,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
+import { toCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -22,6 +23,21 @@ export function EventDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [contributionInput, setContributionInput] = useState('');
+
+  // Only appears once the registration is actually confirmed — not for a
+  // pending request or one that was refused. Calendar export is otherwise
+  // fully independent of participation: this gate is the only place the two
+  // touch.
+  const isConfirmed = registration?.status === 'inscrito' || registration?.status === 'presente';
+  const calendarEvent: CalendarEvent | null = useMemo(() => {
+    if (!event || !isConfirmed) return null;
+    try {
+      return toCalendarEvent(event);
+    } catch (err) {
+      if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
+      return null;
+    }
+  }, [event, isConfirmed]);
 
   const fetchEvent = async () => {
     if (!id) return;
@@ -343,7 +359,7 @@ export function EventDetailPage() {
               {registration?.status === 'inscrito' && (
                 <div className="space-y-5 rounded-sm border border-accent/20 bg-surface p-4 text-center">
                   <div className="flex items-center justify-center gap-2 text-sm font-bold text-accent">
-                    <CheckCircle2 size={18} /> {t('registrationConfirmed')}
+                    <CheckCircle2 size={18} /> {t('evAlreadyParticipant')}
                   </div>
                   {qrDataUrl && (
                     <div>
@@ -392,10 +408,10 @@ export function EventDetailPage() {
                 </button>
               )}
 
-              {/* Calendar export is independent of participation: it never marks
-                  anyone as attending, and is offered whatever the RSVP state is
-                  so someone can save the date before deciding. */}
-              <AddToCalendarButton event={event} className="mt-3" />
+              {/* Only shown once isConfirmed above is true — calendarEvent is null
+                  otherwise, and the button renders nothing for a null event.
+                  Never marks anyone as attending; it is purely an export. */}
+              <AddToCalendarButton event={calendarEvent} className="mt-3" />
 
               {canManage && (
                 <button

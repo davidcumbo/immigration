@@ -1,67 +1,42 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { CalendarPlus, Apple, Calendar as CalendarIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import {
-  buildGoogleCalendarUrl,
-  downloadIcs,
-  toCalendarEvent,
-  type EventRowForCalendar,
-} from '../lib/calendar';
+import { Modal } from './ui/Modal';
+import { buildGoogleCalendarUrl, downloadIcs, type CalendarEvent } from '../lib/calendar';
 
 /**
- * "Add to calendar" for a single event.
+ * "Add to calendar" for one confirmed event or booking.
  *
- * Purely an export: it never touches participation, contributions, QR
- * attendance or check-in, and adding an event to a calendar does not mark
- * anyone as attending. The event data is whatever the page already loaded —
- * this issues no query of its own, so it adds no request and no new data
- * exposure. Everything provider-specific lives in src/lib/calendar.
+ * Takes an already-normalized CalendarEvent — callers build it with
+ * toCalendarEvent()/toBookingCalendarEvent() from whatever they already
+ * loaded, so this component stays content-agnostic and issues no query of
+ * its own. It is purely an export: it never touches participation,
+ * contributions, QR attendance, check-in or booking status, and using it
+ * does not mark anyone as attending.
+ *
+ * Callers decide WHEN to render this — it is meant to appear only once a
+ * registration/booking is actually confirmed, not while still pending.
  */
 export function AddToCalendarButton({
   event,
   className,
+  compact,
 }: {
-  event: EventRowForCalendar | null | undefined;
+  event: CalendarEvent | null | undefined;
   className?: string;
+  /** Smaller inline trigger, for use inside a list row instead of a full-width button. */
+  compact?: boolean;
 }) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-
-  // Close on outside click and on Escape, and return focus to the trigger so
-  // keyboard users are not dropped at the top of the document.
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('touchstart', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('touchstart', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
 
   if (!event) return null;
 
   const handleGoogle = () => {
     try {
-      const url = buildGoogleCalendarUrl(toCalendarEvent(event));
+      const url = buildGoogleCalendarUrl(event);
       // noopener/noreferrer: the new tab must not get a handle on this window.
       window.open(url, '_blank', 'noopener,noreferrer');
       setOpen(false);
@@ -73,7 +48,7 @@ export function AddToCalendarButton({
 
   const handleApple = () => {
     try {
-      downloadIcs(toCalendarEvent(event));
+      downloadIcs(event);
       setOpen(false);
     } catch (error) {
       console.error('ICS generation failed:', error);
@@ -82,41 +57,39 @@ export function AddToCalendarButton({
   };
 
   const itemClass =
-    'flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold text-foreground ' +
-    'transition-colors hover:bg-surface-2 focus:bg-surface-2 focus:outline-none min-h-11';
+    'flex w-full items-center gap-3 rounded-sm border border-border bg-background px-4 py-3.5 text-left text-sm font-semibold text-foreground ' +
+    'transition-colors hover:border-accent/40 hover:bg-surface-2 focus:outline-none focus:ring-1 focus:ring-accent min-h-12';
 
   return (
-    <div ref={containerRef} className={`relative ${className || ''}`}>
+    <>
       <button
-        ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent/40 focus:outline-none focus:ring-1 focus:ring-accent"
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
+        className={
+          className ||
+          (compact
+            ? 'inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 focus:outline-none focus:ring-1 focus:ring-accent'
+            : 'flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent/40 focus:outline-none focus:ring-1 focus:ring-accent')
+        }
       >
-        <CalendarPlus size={16} />
+        <CalendarPlus size={compact ? 14 : 16} />
         {t('addToCalendar')}
       </button>
 
       {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label={t('addToCalendar')}
-          className="absolute left-0 right-0 z-40 mt-2 overflow-hidden rounded-sm border border-border bg-surface"
-        >
-          <button type="button" role="menuitem" onClick={handleGoogle} className={itemClass}>
-            <CalendarIcon size={16} className="shrink-0 text-accent" />
-            {t('googleCalendar')}
-          </button>
-          <button type="button" role="menuitem" onClick={handleApple} className={`${itemClass} border-t border-border`}>
-            <Apple size={16} className="shrink-0 text-accent" />
-            {t('appleCalendar')}
-          </button>
-        </div>
+        <Modal title={t('addToCalendar')} onClose={() => setOpen(false)}>
+          <div className="space-y-3">
+            <button type="button" onClick={handleGoogle} className={itemClass}>
+              <CalendarIcon size={18} className="shrink-0 text-accent" />
+              {t('googleCalendar')}
+            </button>
+            <button type="button" onClick={handleApple} className={itemClass}>
+              <Apple size={18} className="shrink-0 text-accent" />
+              {t('appleCalendar')}
+            </button>
+          </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

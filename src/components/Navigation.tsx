@@ -13,6 +13,29 @@ import { AnimatePresence, motion } from 'motion/react';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
+import { AddToCalendarButton } from './AddToCalendarButton';
+import { toCalendarEvent, toBookingCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
+
+// Best-effort normalizers for the "Minhas Reservas" list: a malformed or
+// incomplete row (missing date, no service/business name) must not crash the
+// drawer — it just means no calendar button renders for that one row.
+function safeEventCalendarEvent(row: any): CalendarEvent | null {
+  try {
+    return toCalendarEvent(row);
+  } catch (err) {
+    if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
+    return null;
+  }
+}
+
+function safeBookingCalendarEvent(row: any): CalendarEvent | null {
+  try {
+    return toBookingCalendarEvent(row);
+  } catch (err) {
+    if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
+    return null;
+  }
+}
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
@@ -492,7 +515,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         .from('bookings')
         .select(`
           *,
-          business:business_profiles(id, business_name, logo_url, owner_id),
+          business:business_profiles(id, business_name, logo_url, owner_id, address),
           service:services(title)
         `)
         .eq('user_id', userId)
@@ -512,7 +535,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     try {
       const { data, error } = await supabase
         .from('event_participants')
-        .select('id, status, event_id, events(id, title, city, event_date, start_time, category)')
+        .select('id, status, event_id, events(id, title, description, city, venue_name, address, event_date, start_time, end_time, category)')
         .eq('user_id', userId)
         .neq('status', 'cancelou')
         .order('registered_at', { ascending: false });
@@ -1334,7 +1357,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           <QrCode size={16} className="text-accent" /> {t('events')}
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {eventRegistrations.map((reg) => (
+                          {eventRegistrations.map((reg) => {
+                            const isConfirmed = reg.status === 'inscrito' || reg.status === 'presente';
+                            const calendarEvent = isConfirmed && reg.events ? safeEventCalendarEvent(reg.events) : null;
+                            return (
                             <Link
                               key={reg.id}
                               to={`/eventos/${reg.event_id}`}
@@ -1344,7 +1370,11 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                               <div className="flex items-start justify-between gap-3">
                                 <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">{reg.events?.title}</h4>
                                 <span className="text-xs px-2.5 py-1 rounded-sm font-semibold border shrink-0 bg-accent/10 text-accent border-accent/20">
-                                  {reg.status === 'presente' ? t('statusPresente') : reg.status === 'nao_compareceu' ? t('statusNaoCompareceu') : t('statusInscrito')}
+                                  {reg.status === 'presente' ? t('statusPresente')
+                                    : reg.status === 'nao_compareceu' ? t('statusNaoCompareceu')
+                                    : reg.status === 'pendente' ? t('statusPendente')
+                                    : reg.status === 'rejeitado' ? t('statusRejeitado')
+                                    : t('statusInscrito')}
                                 </span>
                               </div>
                               <div className="flex items-center gap-4 text-sm font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
@@ -1357,11 +1387,17 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                                   <span className="truncate">{reg.events?.city}</span>
                                 </div>
                               </div>
-                              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-                                <QrCode size={14} /> {t('yourQrCode')}
-                              </span>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
+                                  <QrCode size={14} /> {isConfirmed ? t('yourQrCode') : t('viewDetails')}
+                                </span>
+                                {/* Only for an accepted registration — never for a pending
+                                    request, and never marks anyone as attending. */}
+                                {calendarEvent && <AddToCalendarButton event={calendarEvent} compact />}
+                              </div>
                             </Link>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -1436,6 +1472,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                               </button>
                             ) : null}
                           </div>
+
+                          {/* Only for an approved booking — never marks anyone as
+                              attending, and using it never changes the booking status. */}
+                          {booking.status === 'approved' && (
+                            <AddToCalendarButton event={safeBookingCalendarEvent(booking)} compact />
+                          )}
 
                           {booking.status === 'rejected' && (
                             <div className="space-y-2 pt-2 border-t border-border">

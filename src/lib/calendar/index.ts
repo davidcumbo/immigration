@@ -12,7 +12,14 @@ export type {
 } from './types';
 export { CalendarError } from './types';
 
-export { toCalendarEvent, buildEventUrl, type EventRowForCalendar } from './normalize';
+export {
+  toCalendarEvent,
+  toBookingCalendarEvent,
+  buildEventUrl,
+  buildBookingUrl,
+  type EventRowForCalendar,
+  type BookingRowForCalendar,
+} from './normalize';
 export { buildGoogleCalendarUrl } from './google';
 export { buildIcs, buildIcsFilename, escapeIcsText, foldLine, buildUid } from './ics';
 export { sanitizeText, safeHttpUrl, buildDescription, DEFAULT_DURATION_MINUTES } from './describe';

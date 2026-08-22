@@ -11,6 +11,7 @@ import {
   parseDateAndTime,
   safeHttpUrl,
   sanitizeText,
+  toBookingCalendarEvent,
   toCalendarEvent,
   type CalendarEvent,
 } from './index';
@@ -391,5 +392,62 @@ describe('toCalendarEvent', () => {
   it('treats a row with no start time as all-day', () => {
     const event = toCalendarEvent({ ...row, start_time: null, end_time: null });
     expect(event.start.allDay).toBe(true);
+  });
+});
+
+describe('toBookingCalendarEvent', () => {
+  const bookingRow = {
+    id: 'bk-1',
+    booking_date: '2026-09-10',
+    booking_time: '15:00:00',
+    service: { title: 'Consulta de Vistos' },
+    business: { id: 'biz-1', business_name: 'IMMIH Legal', address: 'Rua A, 12, Lisboa' },
+  };
+
+  it('normalizes a confirmed booking into a calendar event', () => {
+    const event = toBookingCalendarEvent(bookingRow, { origin: 'https://immitrip.com' });
+    expect(event.title).toBe('Consulta de Vistos — IMMIH Legal');
+    expect(event.location).toBe('Rua A, 12, Lisboa');
+    expect(event.url).toBe('https://immitrip.com/specialists/biz-1');
+    expect(event.organizer).toBe('IMMIH Legal');
+    expect(event.start).toMatchObject({ year: 2026, month: 9, day: 10, hour: 15, minute: 0 });
+    expect(event.end).toBeNull();
+  });
+
+  it('falls back to whichever of service/business name is present', () => {
+    expect(toBookingCalendarEvent({ ...bookingRow, business: null }).title).toBe('Consulta de Vistos');
+    expect(toBookingCalendarEvent({ ...bookingRow, service: null }).title).toBe('IMMIH Legal');
+  });
+
+  it('carries no field beyond the allowed set — no owner id, no payment data', () => {
+    const event = toBookingCalendarEvent({
+      ...bookingRow,
+      // @ts-expect-error deliberately passing fields the type does not declare
+      status: 'approved',
+      user_id: 'user-secret',
+    });
+    expect(Object.keys(event).sort()).toEqual(
+      ['description', 'end', 'id', 'location', 'organizer', 'start', 'title', 'url'],
+    );
+    expect(JSON.stringify(event)).not.toContain('user-secret');
+  });
+
+  it('omits the URL when the business has no id', () => {
+    expect(toBookingCalendarEvent({ ...bookingRow, business: { business_name: 'IMMIH Legal' } }).url).toBeNull();
+  });
+
+  it('throws when neither a service nor a business name is available', () => {
+    expect(() => toBookingCalendarEvent({ ...bookingRow, service: null, business: null }))
+      .toThrow(CalendarError);
+  });
+
+  it('throws when the booking date is unusable', () => {
+    expect(() => toBookingCalendarEvent({ ...bookingRow, booking_date: 'soon' })).toThrow(CalendarError);
+  });
+
+  it('produces a floating time, matching the wall-clock-only bookings schema', () => {
+    const url = new URL(buildGoogleCalendarUrl(toBookingCalendarEvent(bookingRow)));
+    expect(url.searchParams.get('ctz')).toBeNull();
+    expect(url.searchParams.get('dates')).toBe('20260910T150000/20260910T170000');
   });
 });
