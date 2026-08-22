@@ -84,8 +84,9 @@ export function useCommunityEvents(
 export function useCommunityEventParticipants(eventId: string | null, status: string | null) {
   return useQuery({
     queryKey: [KEY, 'participants', eventId, status],
-    queryFn: () => api.fetchEventParticipants({ eventId: eventId as string, status }),
+    queryFn: () => api.fetchEventParticipants({ eventId: eventId as string, status, limit: 200 }),
     enabled: !!eventId,
+    staleTime: 30_000,
     retry: false,
   });
 }
@@ -110,6 +111,7 @@ export function useCommunityContributions(
     queryKey: [KEY, 'contributions', input],
     queryFn: () => api.fetchContributions(input),
     enabled,
+    staleTime: 30_000,
     retry: false,
   });
 }

@@ -5,10 +5,23 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { QrScanner } from '../components/QrScanner';
 import { cityKey } from '../lib/communityPermissions';
-import { useCommunityContributions } from '../hooks/queries/useCommunityManagement';
+import { useCommunityContributions, useCommunityEventParticipants } from '../hooks/queries/useCommunityManagement';
 import { formatMoney } from '../components/community/CommunityShared';
+
+const QrScanner = React.lazy(() => import('../components/QrScanner').then((module) => ({ default: module.QrScanner })));
+
+const EVENT_CACHE_TTL = 5 * 60 * 1000;
+
+function readCachedEvent(eventId?: string) {
+  if (!eventId || typeof window === 'undefined') return null;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(`event-management:${eventId}`) || 'null');
+    return cached?.expiresAt > Date.now() ? cached.event : null;
+  } catch {
+    return null;
+  }
+}
 
 export function EventManagePage() {
   const { id } = useParams();
@@ -17,9 +30,9 @@ export function EventManagePage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
 
-  const [event, setEvent] = useState<any>(null);
-  const [participants, setParticipants] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [event, setEvent] = useState<any>(() => readCachedEvent(id));
+  const [isLoading, setIsLoading] = useState(() => !readCachedEvent(id));
+  const [isAuthorizationLoading, setIsAuthorizationLoading] = useState(true);
   const [showScanner, setShowScanner] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'inscrito' | 'presente' | 'cancelou' | 'nao_compareceu'>('all');
@@ -41,33 +54,43 @@ export function EventManagePage() {
     limit: 200,
     offset: 0,
   }, canManage && Boolean(id));
+  const participantsQuery = useCommunityEventParticipants(canManage && id ? id : null, null);
+  const participants = (participantsQuery.data ?? []).map((participant) => ({
+    ...participant,
+    id: participant.registration_id,
+    profiles: {
+      full_name: participant.full_name,
+      username: participant.username,
+      avatar_url: participant.avatar_url,
+    },
+  }));
 
   const fetchData = async () => {
     if (!id) return;
-    setIsLoading(true);
-    const { data: eventData } = await supabase.from('events').select('*').eq('id', id).maybeSingle();
-    setEvent(eventData);
-
-    // Co-organizers are assigned through Community Management rather than
-    // events.organizer_id, so the flag has to come from the server.
-    const { data: coOrganizer } = await supabase.rpc('community_is_organizer_of', { p_event_id: id });
-    setIsCoOrganizer(coOrganizer === true);
-
-    // event_participants has two FKs to profiles (user_id, checkin_by) — the
-    // embed must name which one, or PostgREST rejects it as ambiguous.
-    //
-    // Columns are listed explicitly rather than `*`: qr_code is no longer
-    // granted to authenticated sessions (it is the attendance credential), so a
-    // star-select would fail outright. The profile embed asks for username
-    // instead of email — an organizer has no operational need for the address.
-    const { data: participantsData, error: participantsError } = await supabase
-      .from('event_participants')
-      .select('id, event_id, user_id, status, registered_at, checkin_at, checkin_by, contribution_declared, profiles!event_participants_user_id_fkey(full_name, username, avatar_url)')
-      .eq('event_id', id)
-      .order('registered_at', { ascending: true });
-    if (participantsError) console.error('Error fetching participants:', participantsError);
-    setParticipants(participantsData || []);
-    setIsLoading(false);
+    const cachedEvent = readCachedEvent(id);
+    if (cachedEvent) setEvent(cachedEvent);
+    setIsLoading(!cachedEvent);
+    try {
+      const [eventResult, organizerResult] = await Promise.all([
+        supabase
+          .from('events')
+          .select('id, title, organizer_id, country_id, city')
+          .eq('id', id)
+          .maybeSingle(),
+        supabase.rpc('community_is_organizer_of', { p_event_id: id }),
+      ]);
+      setEvent(eventResult.data);
+      setIsCoOrganizer(organizerResult.data === true);
+      if (eventResult.data) {
+        sessionStorage.setItem(`event-management:${id}`, JSON.stringify({
+          event: eventResult.data,
+          expiresAt: Date.now() + EVENT_CACHE_TTL,
+        }));
+      }
+    } finally {
+      setIsLoading(false);
+      setIsAuthorizationLoading(false);
+    }
   };
 
   useEffect(() => { fetchData(); }, [id]);
@@ -82,7 +105,7 @@ export function EventManagePage() {
       if (error) throw error;
       const participantName = participants.find((p) => p.id === registrationId)?.profiles?.full_name;
       addToast(participantName ? `${participantName} — ${t('statusPresente')}` : t('statusPresente'), 'success');
-      await fetchData();
+      await Promise.all([participantsQuery.refetch(), contributionsQuery.refetch()]);
     } catch (err: any) {
       console.error('Error checking in participant:', err);
       addToast(err?.message || t('errorSavingProfile'), 'error');
@@ -102,7 +125,7 @@ export function EventManagePage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || (!canManage && isAuthorizationLoading)) {
     return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-muted-foreground" size={28} /></div>;
   }
 
@@ -123,6 +146,7 @@ export function EventManagePage() {
   const presentCount = participants.filter((p) => p.status === 'presente').length;
   const cancelledCount = participants.filter((p) => p.status === 'cancelou').length;
   const noShowCount = participants.filter((p) => p.status === 'nao_compareceu').length;
+  const participantsLoading = participantsQuery.isLoading;
 
   const filteredParticipants = statusFilter === 'all' ? participants : participants.filter((p) => p.status === statusFilter);
   const contributionByUser = new Map(
@@ -166,7 +190,7 @@ export function EventManagePage() {
             [noShowCount, t('statusNaoCompareceu'), false],
           ].map(([value, label, accent], index) => (
             <div key={String(label)} className={`p-4 text-center ${index === 2 ? 'sm:border-l-0' : ''}`}>
-              <div className={`text-xl font-bold ${accent ? 'text-accent' : 'text-foreground'}`}>{value}</div>
+              <div className={`text-xl font-bold ${accent ? 'text-accent' : 'text-foreground'}`}>{participantsLoading ? '—' : value}</div>
               <div className="mt-1 text-[11px] font-semibold text-muted-foreground">{label}</div>
             </div>
           ))}
@@ -203,16 +227,26 @@ export function EventManagePage() {
           </div>
         </div>
         <div className="divide-y divide-border">
-          {filteredParticipants.length === 0 ? (
+          {participantsQuery.isLoading ? (
+            <div className="flex items-center justify-center gap-2 p-10 text-sm font-semibold text-muted-foreground">
+              <Loader2 size={18} className="animate-spin text-accent" />
+              {t('loading')}
+            </div>
+          ) : participantsQuery.isError ? (
+            <div className="p-8 text-center">
+              <p className="text-sm font-semibold text-muted-foreground">{t('noResultsForFilter')}</p>
+              <button onClick={() => participantsQuery.refetch()} className="mt-3 h-9 rounded-sm border border-border bg-surface-2 px-4 text-xs font-bold text-foreground hover:border-accent/40">
+                {t('tryAgain')}
+              </button>
+            </div>
+          ) : filteredParticipants.length === 0 ? (
             <p className="p-6 text-sm text-muted-foreground text-center">{t('noResultsForFilter')}</p>
           ) : (
             filteredParticipants.map((p) => {
               const contribution = contributionByUser.get(p.user_id);
               const contributedAmount = contribution
                 ? formatMoney(contribution.amount, contribution.currency, language)
-                : p.contribution_declared != null && event.contributions_enabled
-                  ? formatMoney(p.contribution_declared, event.contribution_currency, language)
-                  : '—';
+                : '—';
               return (
               <div key={p.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 sm:gap-4 sm:px-5">
                 <Link to={`/profile/${p.user_id}`} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
@@ -230,14 +264,12 @@ export function EventManagePage() {
                   <div className="mt-2 flex items-center gap-1.5 sm:hidden">
                     <Coins size={13} className="text-accent" />
                     <span className="text-xs font-bold text-foreground">{contributedAmount}</span>
-                    {!contribution && p.contribution_declared != null && <span className="text-[10px] text-muted-foreground">({t('evRequestPending')})</span>}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="hidden min-w-[110px] text-right sm:block">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t('cmContribAmount')}</p>
                     <p className="mt-1 text-sm font-bold text-foreground">{contributedAmount}</p>
-                    {!contribution && p.contribution_declared != null && <p className="text-[10px] text-muted-foreground">{t('evRequestPending')}</p>}
                   </div>
                   {p.status === 'inscrito' && (
                   <button
@@ -257,7 +289,9 @@ export function EventManagePage() {
       </div>
 
       {showScanner && (
-        <QrScanner onDecode={handleScanDecode} onClose={() => setShowScanner(false)} />
+        <React.Suspense fallback={<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80"><Loader2 size={28} className="animate-spin text-accent" /></div>}>
+          <QrScanner onDecode={handleScanDecode} onClose={() => setShowScanner(false)} />
+        </React.Suspense>
       )}
     </div>
   );

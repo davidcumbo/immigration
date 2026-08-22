@@ -1,6 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
 import { Feed } from './components/Feed';
@@ -66,9 +65,8 @@ import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
-import { BookingProvider } from './lib/BookingContext';
+import { BookingProvider, useBooking } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
-import { BookingModal } from './components/BookingModal';
 import { RedditNavigationManager } from './components/RedditNavigation';
 import { ComplianceGate } from './components/ComplianceGate';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
@@ -77,6 +75,19 @@ import { getPageTitleKey } from './lib/pageTitles';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
+
+const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
+
+function BookingModalSlot() {
+  const { isOpen } = useBooking();
+  if (!isOpen) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <BookingModal />
+    </Suspense>
+  );
+}
 
 // Wrapper for BusinessPage to provide real data from Supabase
 function BusinessPageWrapper() {
@@ -315,23 +326,9 @@ function Layout({ children }: { children: React.ReactNode }) {
           (isChatOpenOnMobile || hideNavbar) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={location.pathname}
-                className={cn(!location.pathname.startsWith('/profile') && "platform-mobile-card-gutter")}
-                initial={{ opacity: 0, scale: 0.97, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97, y: -10 }}
-                transition={{ 
-                  type: "spring", 
-                  stiffness: 260, 
-                  damping: 20,
-                  mass: 0.5
-                }}
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
+            <div className={cn(!location.pathname.startsWith('/profile') && "platform-mobile-card-gutter")}>
+              {children}
+            </div>
           </div>
         </main>
         {!isAuthPage && location.pathname !== '/admin' && (
@@ -484,7 +481,7 @@ function AppContent() {
             </Suspense>
             </RouteErrorBoundary>
           </Layout>
-        <BookingModal />
+        <BookingModalSlot />
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>

@@ -19,7 +19,10 @@ import { PostSlideView } from './PostSlideView';
 import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePosition, setSlidePosition, isBlankHtml } from '../lib/postSlides';
 import { PostCoverView } from './PostCoverView';
 import { isPickedCover } from '../lib/postCovers';
-import { PostEditModal } from './PostEditModal';
+
+// Interaction panels are sizeable and closed for almost every feed render.
+// Download each one only after its action is selected.
+const PostEditModal = React.lazy(() => import('./PostEditModal').then(m => ({ default: m.PostEditModal })));
 
 export interface PostProps {
   id: string;
@@ -1098,11 +1101,13 @@ export const PostCard: React.FC<{
       {createPortal(
         <AnimatePresence>
           {showEditPost && session && (
-            <PostEditModal
-              post={post}
-              session={session}
-              onClose={() => setShowEditPost(false)}
-            />
+            <React.Suspense fallback={null}>
+              <PostEditModal
+                post={post}
+                session={session}
+                onClose={() => setShowEditPost(false)}
+              />
+            </React.Suspense>
           )}
         </AnimatePresence>,
         document.body

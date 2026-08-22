@@ -1,7 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import QRCode from 'qrcode';
-import { jsPDF } from 'jspdf';
 import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -72,7 +70,8 @@ export function EventDetailPage() {
             registration_id: qr.registration_id,
             code: qr.code,
           });
-          QRCode.toDataURL(payload, { margin: 1, width: 320, color: { dark: '#000000', light: '#ffffff' } })
+          import('qrcode')
+            .then(({ default: QRCode }) => QRCode.toDataURL(payload, { margin: 1, width: 320, color: { dark: '#000000', light: '#ffffff' } }))
             .then(setQrDataUrl)
             .catch(() => setQrDataUrl(''));
         }
@@ -131,8 +130,9 @@ export function EventDetailPage() {
     a.click();
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!qrDataUrl || !event) return;
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     doc.setFontSize(16);
     doc.text(event.title, 15, 20);

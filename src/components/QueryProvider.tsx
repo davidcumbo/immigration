@@ -1,8 +1,15 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { queryClient, localStoragePersister } from '../lib/queryClient';
+
+// Development tooling must never increase the production download. Keeping the
+// import behind DEV also prevents Vite from wiring this chunk into production.
+const ReactQueryDevtools = import.meta.env.DEV
+  ? lazy(() => import('@tanstack/react-query-devtools').then(module => ({
+      default: module.ReactQueryDevtools,
+    })))
+  : null;
 
 // Query keys whose results must never be written to localStorage. The persisted
 // cache is plain text on the visitor's disk and readable by any script on the
@@ -29,7 +36,11 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      <ReactQueryDevtools initialIsOpen={false} />
+      {ReactQueryDevtools && (
+        <Suspense fallback={null}>
+          <ReactQueryDevtools initialIsOpen={false} />
+        </Suspense>
+      )}
     </PersistQueryClientProvider>
   );
 }

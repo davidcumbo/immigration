@@ -53,7 +53,6 @@ import {
   Minimize2,
   Star
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
@@ -2057,8 +2056,9 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     }
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     if (!generatedDoc) return;
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     const splitText = doc.splitTextToSize(generatedDoc, 180);
     doc.text(splitText, 15, 20);

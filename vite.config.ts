@@ -34,24 +34,11 @@ export default defineConfig(({mode}) => {
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
         output: {
-          // Split heavy third-party libraries into separate, cacheable chunks so the
-          // main app bundle is smaller and vendor code caches across deploys.
+          // Keep only libraries that are part of the shell in explicit chunks.
+          // Editor, charts and PDF libraries belong to lazy routes/actions; forcing
+          // them into named manual chunks made Vite preload them on every visit.
           manualChunks: {
             'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-            'editor': [
-              '@tiptap/react',
-              '@tiptap/starter-kit',
-              '@tiptap/extension-placeholder',
-              '@tiptap/extension-table',
-              '@tiptap/extension-table-row',
-              '@tiptap/extension-table-cell',
-              '@tiptap/extension-table-header',
-              '@tiptap/extension-bubble-menu',
-              '@tiptap/extension-subscript',
-              '@tiptap/extension-superscript',
-            ],
-            'charts': ['recharts'],
-            'pdf': ['jspdf', 'html2canvas', 'qrcode'],
             'motion': ['framer-motion', 'motion'],
           },
         },

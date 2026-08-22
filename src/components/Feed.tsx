@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -13,9 +12,6 @@ import { Stories } from './Stories';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
-import { CommentSection } from './CommentSection';
-import { ShareMenu } from './ShareMenu';
-import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import {
   FEED_QUERY_KEY,
@@ -24,16 +20,38 @@ import {
   normalizeFeedPageParam,
   type FeedPageParam,
 } from '../lib/feedQuery';
-import type { Editor } from '@tiptap/react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
-import { DEFAULT_BLOG_POSTS, DEFAULT_NEWS_POSTS } from '../pages/BlogPage';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
 type FeedMode = 'text' | 'video';
+
+// Keep the home feed independent from BlogPage. Importing the page's complete
+// article catalogue here used to pull the entire blog route into the first
+// download and defeated route-level code splitting.
+const SIDEBAR_NEWS_FALLBACK = [
+  {
+    id: 'news-fallback-1',
+    title: 'Atualizacoes importantes para a comunidade migrante',
+    slug: 'atualizacoes-comunidade-migrante',
+    category: 'Noticias',
+    urgency: 'normal',
+  },
+];
+
+const SIDEBAR_BLOG_FALLBACK = [
+  {
+    id: 'blog-fallback-1',
+    title: 'Mercado de Trabalho no Canada: Areas em Alta',
+    slug: 'mercado-de-trabalho-canada-areas-alta-demanda-2026',
+    category: 'Trabalho',
+    cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=600',
+    read_time: 5,
+  },
+];
 
 /**
  * Is this feed item a video post?
@@ -72,15 +90,35 @@ export function Feed() {
       try {
         setLoadingSidebar(true);
 
-        // 1. Fetch News & Blog Articles from blog_posts table
-        const { data: dbPosts } = await supabase
-          .from('blog_posts')
-          .select('*')
-          .eq('is_published', true)
-          .order('created_at', { ascending: false });
+        // These panels are independent. Fetch them concurrently and only ask
+        // Supabase for fields rendered by this sidebar.
+        const [blogResult, jobsResult, accommodationsResult, specialistsResult] = await Promise.all([
+          supabase
+            .from('blog_posts')
+            .select('id,title,slug,category,cover_image,read_time')
+            .eq('is_published', true)
+            .order('created_at', { ascending: false })
+            .limit(8),
+          supabase
+            .from('jobs')
+            .select('id,title,location,country,author:profiles(full_name,avatar_url)')
+            .order('created_at', { ascending: false })
+            .limit(3),
+          supabase
+            .from('accommodations')
+            .select('id,title,price,currency,location_city,location_country,property_type,images')
+            .eq('status', 'active')
+            .order('created_at', { ascending: false })
+            .limit(3),
+          supabase
+            .from('business_profiles')
+            .select('id,business_name,categories,logo_url,is_verified')
+            .limit(3),
+        ]);
 
-        let newsList = DEFAULT_NEWS_POSTS;
-        let blogList = DEFAULT_BLOG_POSTS;
+        const dbPosts = blogResult.data;
+        let newsList: any[] = SIDEBAR_NEWS_FALLBACK;
+        let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
 
         if (dbPosts && dbPosts.length > 0) {
           const fetchedNews = dbPosts.filter(post => post.id.startsWith('news-') || post.category === 'Notícias');
@@ -88,29 +126,21 @@ export function Feed() {
           
           if (fetchedNews.length > 0) {
             const uniqueNews = fetchedNews.filter(
-              dbNews => !DEFAULT_NEWS_POSTS.some(defNews => defNews.slug === dbNews.slug)
+              dbNews => !SIDEBAR_NEWS_FALLBACK.some(defNews => defNews.slug === dbNews.slug)
             );
-            newsList = [...uniqueNews, ...DEFAULT_NEWS_POSTS];
+            newsList = [...uniqueNews, ...SIDEBAR_NEWS_FALLBACK];
           }
           if (fetchedBlog.length > 0) {
             const uniqueBlog = fetchedBlog.filter(
-              dbBlog => !DEFAULT_BLOG_POSTS.some(defBlog => defBlog.slug === dbBlog.slug)
+              dbBlog => !SIDEBAR_BLOG_FALLBACK.some(defBlog => defBlog.slug === dbBlog.slug)
             );
-            blogList = [...uniqueBlog, ...DEFAULT_BLOG_POSTS];
+            blogList = [...uniqueBlog, ...SIDEBAR_BLOG_FALLBACK];
           }
         }
         setSidebarNews(newsList.slice(0, 3));
         setSidebarArticles(blogList.slice(0, 3));
 
-        // 2. Fetch Jobs
-        const { data: jobsData } = await supabase
-          .from('jobs')
-          .select(`
-            *,
-            author:profiles(full_name, avatar_url)
-          `)
-          .order('created_at', { ascending: false })
-          .limit(3);
+        const jobsData = jobsResult.data;
 
         const fallbackJobs = [
           {
@@ -139,16 +169,7 @@ export function Feed() {
 
         setSidebarJobs(jobsData && jobsData.length > 0 ? jobsData : fallbackJobs);
 
-        // 3. Fetch Accommodations
-        const { data: accData } = await supabase
-          .from('accommodations')
-          .select(`
-            *,
-            profiles:owner_id(full_name, avatar_url)
-          `)
-          .eq('status', 'active')
-          .order('created_at', { ascending: false })
-          .limit(3);
+        const accData = accommodationsResult.data;
 
         const fallbackAccommodations = [
           {
@@ -181,11 +202,7 @@ export function Feed() {
 
         setSidebarAccommodations(accData && accData.length > 0 ? accData : fallbackAccommodations);
 
-        // 4. Fetch Specialists
-        const { data: specsData } = await supabase
-          .from('business_profiles')
-          .select('*')
-          .limit(3);
+        const specsData = specialistsResult.data;
 
         const fallbackSpecialists = [
           {
