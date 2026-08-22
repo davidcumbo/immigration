@@ -155,7 +155,7 @@ describe('assignableBy()', () => {
 describe('visibleTabs()', () => {
   it('shows the Global Admin every tab', () => {
     expect(visibleTabs(context('global_admin'))).toEqual([
-      'overview', 'members', 'team', 'cities', 'events',
+      'overview', 'members', 'team', 'cities', 'events', 'contributions',
       'communications', 'incidents', 'reports', 'audit',
     ]);
   });
@@ -166,7 +166,11 @@ describe('visibleTabs()', () => {
   });
 
   it('limits an Organizer to the event-shaped tabs', () => {
-    expect(visibleTabs(context('organizer'))).toEqual(['overview', 'events']);
+    // Contributions is event-shaped too: an Organizer reviews the participation
+    // requests for their own events. Still no country/city-level tabs.
+    expect(visibleTabs(context('organizer'))).toEqual(['overview', 'events', 'contributions']);
+    expect(visibleTabs(context('organizer'))).not.toContain('cities');
+    expect(visibleTabs(context('organizer'))).not.toContain('audit');
   });
 
   it('gives members and anonymous visitors no tabs, so the page renders a refusal', () => {

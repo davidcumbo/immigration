@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { AddToCalendarButton } from '../components/AddToCalendarButton';
 
 export function EventDetailPage() {
   const { id } = useParams();
@@ -390,6 +391,11 @@ export function EventDetailPage() {
                   {t('participate')}
                 </button>
               )}
+
+              {/* Calendar export is independent of participation: it never marks
+                  anyone as attending, and is offered whatever the RSVP state is
+                  so someone can save the date before deciding. */}
+              <AddToCalendarButton event={event} className="mt-3" />
 
               {canManage && (
                 <button
