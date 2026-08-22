@@ -80,87 +80,101 @@ export function StoriesCoverflow() {
   );
 
   return (
-    <div className="relative w-full h-[280px] sm:h-[320px] pt-10 pb-12 bg-background border-b border-border">
-      {/* Header. The strip's padding is what keeps the cards clear of it: `pt-10`
-          holds them below this row, and `pb-12` reserves the bottom edge for the
-          feed column, which is pulled up over the strip by a negative margin. */}
-      <div className="absolute top-3 left-4 right-4 z-10 flex items-center justify-between gap-2 pointer-events-none">
-        <span className="pointer-events-auto flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-          <Globe size={12} className="text-accent" />
-          <span className="text-xs font-bold text-accent">{t('storiesTab')}</span>
-        </span>
+    <div className="relative w-full h-[280px] sm:h-[320px] bg-background border-b border-border">
+      {/* The band itself stays full-bleed, but its contents sit in the very same
+          box as the feed column below — the wrapper, the 12-column grid and the
+          col-span-8 are copied verbatim from Feed.tsx. Centring inside a
+          full-width strip instead would put the cards on the viewport's centre
+          line, which is well right of the Texto/Videos bar once the left nav
+          and the right sidebar are accounted for. Keep the three class strings
+          in step with Feed.tsx if that grid ever changes. */}
+      <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+          <div className="lg:col-span-8 w-full h-full relative pt-10 pb-12">
+            {/* Header. The column's padding is what keeps the cards clear of it:
+                `pt-10` holds them below this row, and `pb-12` reserves the bottom edge
+                for the feed column, which is pulled up over the strip by a negative
+                margin. */}
+            <div className="absolute top-3 left-0 right-0 z-10 flex items-center justify-between gap-2 pointer-events-none">
+              <span className="pointer-events-auto flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
+                <Globe size={12} className="text-accent" />
+                <span className="text-xs font-bold text-accent">{t('storiesTab')}</span>
+              </span>
 
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <Link
-            to="/turismo?tab=stories&compose=1"
-            aria-label={t('newPostBtn')}
-            className="w-8 h-8 flex items-center justify-center bg-surface border border-border rounded-sm text-foreground hover:bg-surface-2 transition-colors"
-          >
-            <Plus size={14} />
-          </Link>
-          <Link
-            to="/turismo?tab=stories"
-            className="flex items-center gap-0.5 text-xs font-semibold text-accent hover:underline"
-          >
-            {t('viewAllFem')} <ChevronRight size={12} />
-          </Link>
+              <div className="flex items-center gap-2 pointer-events-auto">
+                <Link
+                  to="/turismo?tab=stories&compose=1"
+                  aria-label={t('newPostBtn')}
+                  className="w-8 h-8 flex items-center justify-center bg-surface border border-border rounded-sm text-foreground hover:bg-surface-2 transition-colors"
+                >
+                  <Plus size={14} />
+                </Link>
+                <Link
+                  to="/turismo?tab=stories"
+                  className="flex items-center gap-0.5 text-xs font-semibold text-accent hover:underline"
+                >
+                  {t('viewAllFem')} <ChevronRight size={12} />
+                </Link>
+              </div>
+            </div>
+
+            {isLoading && slides.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center gap-3">
+                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
+                <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px]" />
+                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
+              </div>
+            ) : slides.length === 0 ? (
+              // Stories expire two days after they are posted, so an empty strip is a
+              // normal state rather than an error — it asks for the next one instead
+              // of just reporting that there is nothing.
+              <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                  <Camera size={24} />
+                </div>
+                <p className="text-sm text-muted-foreground font-semibold">{t('noStoriesYet')}</p>
+                <Link
+                  to="/turismo?tab=stories&compose=1"
+                  className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                >
+                  <Plus size={14} /> {t('newPostBtn')}
+                </Link>
+              </div>
+            ) : (
+              <CoverflowGallery
+                className="w-full h-full"
+                ariaLabel={t('storiesTab')}
+                slides={slides}
+                fitHeight
+                fitInset={8}
+                showTitle
+                onSelect={(slide) => navigate(`/turismo?post=${slide.id}`)}
+                renderOverlay={(slide, isActive) => {
+                  const story = byId.get(slide.id);
+                  if (!story) return null;
+                  // Both chips live along the top edge: the gallery draws the story's
+                  // caption along the bottom one, and a reaction count sitting there
+                  // too would land on top of it.
+                  return (
+                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
+                      <Avatar
+                        src={story.avatar_url}
+                        className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden"
+                      />
+                      {isActive && (story.reactions_count ?? 0) > 0 && (
+                        <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 rounded-sm text-xs font-bold text-white">
+                          <Heart size={10} className="fill-white" />
+                          {story.reactions_count}
+                        </span>
+                      )}
+                    </div>
+                  );
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
-
-      {isLoading && slides.length === 0 ? (
-        <div className="w-full h-full flex items-center justify-center gap-3">
-          <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
-          <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px]" />
-          <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px]" />
-        </div>
-      ) : slides.length === 0 ? (
-        // Stories expire two days after they are posted, so an empty strip is a
-        // normal state rather than an error — it asks for the next one instead
-        // of just reporting that there is nothing.
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3">
-          <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-            <Camera size={24} />
-          </div>
-          <p className="text-sm text-muted-foreground font-semibold">{t('noStoriesYet')}</p>
-          <Link
-            to="/turismo?tab=stories&compose=1"
-            className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
-          >
-            <Plus size={14} /> {t('newPostBtn')}
-          </Link>
-        </div>
-      ) : (
-        <CoverflowGallery
-          className="w-full h-full"
-          ariaLabel={t('storiesTab')}
-          slides={slides}
-          fitHeight
-          fitInset={8}
-          showTitle
-          onSelect={(slide) => navigate(`/turismo?post=${slide.id}`)}
-          renderOverlay={(slide, isActive) => {
-            const story = byId.get(slide.id);
-            if (!story) return null;
-            // Both chips live along the top edge: the gallery draws the story's
-            // caption along the bottom one, and a reaction count sitting there
-            // too would land on top of it.
-            return (
-              <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
-                <Avatar
-                  src={story.avatar_url}
-                  className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden"
-                />
-                {isActive && (story.reactions_count ?? 0) > 0 && (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 rounded-sm text-xs font-bold text-white">
-                    <Heart size={10} className="fill-white" />
-                    {story.reactions_count}
-                  </span>
-                )}
-              </div>
-            );
-          }}
-        />
-      )}
     </div>
   );
 }
