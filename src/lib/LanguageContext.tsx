@@ -679,6 +679,8 @@ const translations = {
   },
 
   // My Journey Page
+  journeyWithPanfilo: { en: "Complete guidance with Panfilo.ai", pt: "Orientação completa com a Panfilo.ai", fr: "Accompagnement complet avec Panfilo.ai", es: "Orientación completa con Panfilo.ai" },
+  journeyPanfiloDescription: { en: "Prepare your entire travel process with Panfilo.ai, trained to guide you step by step, including the analysis and validation of official documents.", pt: "Prepare todo o seu processo de viagem com a Panfilo.ai, treinada para orientar cada etapa, incluindo a análise e validação de documentos oficiais.", fr: "Préparez tout votre projet de voyage avec Panfilo.ai, entraînée pour vous guider à chaque étape, y compris l’analyse et la validation des documents officiels.", es: "Prepara todo tu proceso de viaje con Panfilo.ai, entrenada para orientarte en cada etapa, incluido el análisis y la validación de documentos oficiales." },
   myJourney: { en: "My Journey", pt: "Minha Jornada", fr: "Mon parcours", es: "Mi Viaje" },
   myPurpose: { en: "My Purpose", pt: "Meu Propósito", fr: "Mon but", es: "Mi Propósito" },
   visionMotivation: { en: "Your Vision & Motivation", pt: "Sua Visão e Motivação", fr: "Votre vision et motivation", es: "Tu Visión y Motivación" },

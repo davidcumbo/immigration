@@ -1287,28 +1287,35 @@ export function ProfilePage() {
                     className="space-y-6"
                   >
                     {isOwnProfile && (
-                      <div className="bg-surface border border-border rounded-sm p-10 text-center relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity text-accent">
-                          <Sparkles size={120} className="-rotate-12" />
+                      <div className="group relative overflow-hidden rounded-sm border border-border bg-surface p-5 sm:p-6">
+                        <div className="absolute right-0 top-0 p-3 text-accent opacity-[0.07] transition-opacity group-hover:opacity-10">
+                          <Sparkles size={84} className="-rotate-12" />
                         </div>
                         
                         <div className="relative z-10">
-                          <div className="w-16 h-16 bg-background rounded-sm flex items-center justify-center mx-auto mb-8 border border-border group-hover:border-accent/30 transition-all">
-                            <MapPin className="text-accent" size={28} />
+                          <div className="flex items-start gap-4 text-left">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-border bg-background transition-colors group-hover:border-accent/30">
+                              <MapPin className="text-accent" size={22} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="mb-2 flex w-fit items-center gap-1.5 rounded-sm border border-accent/20 bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
+                                <Sparkles size={11} />
+                                {t('journeyWithPanfilo')}
+                              </div>
+                              <div className="flex flex-wrap items-baseline gap-x-2">
+                                <h3 className="m-0 text-base font-bold text-foreground">{t('myJourney')}</h3>
+                                <span className="text-xs font-bold text-muted-foreground">{t('roadmapRelocation')}</span>
+                              </div>
+                              <p className="m-0 mt-2 max-w-2xl text-xs font-semibold leading-relaxed text-muted-foreground sm:text-sm">
+                                {t('journeyPanfiloDescription')}
+                              </p>
+                            </div>
                           </div>
-                          
-                          <h3 className="text-xs font-semibold text-foreground mb-2">
-                            {t('myJourney')}
-                          </h3>
-                          
-                          <p className="text-muted-foreground text-xs mb-10 max-w-sm mx-auto font-semibold leading-relaxed">
-                            {t('roadmapRelocation')}
-                          </p>
-                          
-                          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+
+                          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <button 
                               onClick={() => navigate('/my-journey')}
-                              className="w-full sm:w-auto px-8 py-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all flex items-center justify-center gap-2.5"
+                              className="flex w-full items-center justify-center gap-2 rounded-sm border border-accent bg-accent px-4 py-2.5 text-xs font-black text-accent-foreground transition-colors hover:bg-accent-hover"
                             >
                               <Zap size={14} />
                               {t('manageJourney')}
@@ -1316,7 +1323,7 @@ export function ProfilePage() {
                             
                             <button 
                               onClick={() => navigate('/process')}
-                              className="w-full sm:w-auto px-8 py-3 bg-background border border-border text-foreground rounded-sm font-semibold text-xs hover:opacity-85 transition-all flex items-center justify-center gap-2.5"
+                              className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-background px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:border-accent/30 hover:bg-surface-2"
                             >
                               <BookOpen size={14} />
                               {t('viewGuide')}
