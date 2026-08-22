@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText } from 'lucide-react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -58,8 +59,21 @@ const BILLING_INTERVAL_LABEL_KEYS: Record<string, string> = {
   annual: 'aiBillingIntervalAnnual',
 };
 
+const CHART_DAYS = 7;
+
+const UsageChartTooltip = ({ active, payload, label, unit }: any) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-sm border border-border bg-surface px-3 py-2 shadow-xl">
+      <p className="mb-1 text-xs font-bold text-muted-foreground">{label}</p>
+      <p className="m-0 text-sm font-bold text-foreground">{payload[0].value} {unit}</p>
+    </div>
+  );
+};
+
 /** A single session/week/advanced allowance bar — used three times in the usage overview. */
 const UsageMeter: React.FC<{
+  icon: React.ReactNode;
   label: string;
   used: number;
   limit: number;
@@ -67,35 +81,32 @@ const UsageMeter: React.FC<{
   resetLabel: string;
   language: string;
   unlimitedNoteWhenNoLimit?: string;
-}> = ({ label, used, limit, resetsAt, resetLabel, language, unlimitedNoteWhenNoLimit }) => {
+}> = ({ icon, label, used, limit, resetsAt, resetLabel, language, unlimitedNoteWhenNoLimit }) => {
   const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const hot = limit > 0 && percent >= 80;
   return (
-    <div className="bg-surface border border-border rounded-sm p-6">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-semibold text-foreground">{label}</span>
-        {limit > 0 ? (
-          <span className={cn('text-xs font-bold', hot ? 'text-accent' : 'text-muted-foreground')}>
-            {used}/{limit}
-          </span>
-        ) : (
-          <span className="text-xs font-bold text-muted-foreground">{unlimitedNoteWhenNoLimit}</span>
-        )}
+    <div className="group rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/35">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent">{icon}</span>
+          <div className="min-w-0">
+            <p className="m-0 truncate text-sm font-bold text-foreground">{label}</p>
+            {limit > 0 && resetsAt && (
+              <p className="m-0 mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                <Clock size={10} /> {resetLabel} {formatResetClock(resetsAt, language)}
+              </p>
+            )}
+          </div>
+        </div>
+        {limit > 0 ? <div className="shrink-0 text-right">
+          <p className={cn('m-0 text-sm font-black', hot ? 'text-accent' : 'text-foreground')}>{used}<span className="text-muted-foreground">/{limit}</span></p>
+          <p className="m-0 text-[10px] font-bold text-muted-foreground">{percent}%</p>
+        </div> : <span className="max-w-24 text-right text-[10px] font-bold leading-tight text-muted-foreground">{unlimitedNoteWhenNoLimit}</span>}
       </div>
       {limit > 0 && (
-        <>
-          <div className="h-1.5 bg-surface-2 rounded-sm overflow-hidden mb-2">
-            <div
-              className={cn('h-full rounded-sm transition-all', hot ? 'bg-accent' : 'bg-accent/60')}
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-          {resetsAt && (
-            <p className="text-xs text-muted-foreground font-semibold">
-              {resetLabel} {formatResetClock(resetsAt, language)}
-            </p>
-          )}
-        </>
+        <div className="h-1 overflow-hidden rounded-sm bg-surface-2">
+          <div className="h-full rounded-sm bg-accent transition-all" style={{ width: `${percent}%` }} />
+        </div>
       )}
     </div>
   );
@@ -221,6 +232,22 @@ export function CreditsPage() {
   const isLow = !loading && balance < LOW_BALANCE_THRESHOLD;
   const currentPlanId = usage?.subscription?.status === 'active' ? usage.plan?.id : usage?.plan?.is_default ? usage.plan.id : null;
   const pendingRequest = usage?.pending_request ?? null;
+  const usageChartData = useMemo(() => {
+    const locale = language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US';
+    return Array.from({ length: CHART_DAYS }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (CHART_DAYS - 1 - index));
+      const nextDate = new Date(date);
+      nextDate.setDate(date.getDate() + 1);
+      const used = transactions.reduce((total, tx) => {
+        const createdAt = new Date(tx.created_at);
+        return createdAt >= date && createdAt < nextDate && tx.amount < 0 ? total + Math.abs(tx.amount) : total;
+      }, 0);
+      return { date: date.toLocaleDateString(locale, { day: '2-digit', month: 'short' }), used };
+    });
+  }, [transactions, language]);
+  const sevenDayUsage = usageChartData.reduce((total, day) => total + day.used, 0);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -240,14 +267,60 @@ export function CreditsPage() {
           </div>
         )}
 
+        <section className="mb-12 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.75fr)]">
+          <div className="min-w-0 rounded-sm border border-border bg-surface p-5 sm:p-6">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <div className="mb-1 flex items-center gap-2">
+                  <BarChart3 size={17} className="text-accent" />
+                  <h2 className="m-0 text-base font-bold text-foreground">{t('aiUsageChartTitle')}</h2>
+                </div>
+                <p className="m-0 text-xs font-semibold text-muted-foreground">{t('aiUsageChartSubtitle')}</p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="m-0 text-2xl font-black text-foreground">{sevenDayUsage}</p>
+                <p className="m-0 text-xs font-bold text-muted-foreground">{t('aiUsage7Days')}</p>
+              </div>
+            </div>
+            {loading ? <Skeleton className="h-56 w-full" /> : (
+              <div className="h-56 w-full" aria-label={t('aiUsageChartTitle')}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={usageChartData} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>
+                    <defs><linearGradient id="aiUsageFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1d9bf0" stopOpacity={0.28} /><stop offset="100%" stopColor="#1d9bf0" stopOpacity={0.02} /></linearGradient></defs>
+                    <CartesianGrid stroke="var(--theme-border)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 11, fontWeight: 600 }} />
+                    <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 11 }} />
+                    <Tooltip content={<UsageChartTooltip unit={t('creditsUnit')} />} cursor={{ stroke: '#1d9bf0', strokeOpacity: 0.35 }} />
+                    <Area type="monotone" dataKey="used" stroke="#1d9bf0" strokeWidth={2.5} fill="url(#aiUsageFill)" activeDot={{ r: 4, fill: '#1d9bf0', stroke: '#1a1a1b', strokeWidth: 2 }} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+            {loading ? [1, 2, 3].map((i) => <Skeleton key={i} className={cn('min-h-28 w-full', i === 1 && 'col-span-2 lg:col-span-1')} />) : <>
+              <div className="col-span-2 flex min-h-28 items-center justify-between rounded-sm border border-accent/30 bg-surface p-5 lg:col-span-1">
+                <div><p className="m-0 text-3xl font-black text-accent">{balance}</p><p className="m-0 mt-1 text-sm font-bold text-foreground">{t('currentBalanceLabel')}</p></div>
+                <div className="rounded-sm border border-accent/20 bg-accent/10 p-3"><Wallet size={22} className="text-accent" /></div>
+              </div>
+              <div className="flex min-h-24 items-center justify-between rounded-sm border border-border bg-surface p-5">
+                <div><p className="m-0 text-2xl font-black text-foreground">{wallet?.lifetime_purchased ?? 0}</p><p className="m-0 mt-1 text-xs font-bold text-muted-foreground">{t('totalPurchased')}</p></div><TrendingUp size={19} className="text-accent" />
+              </div>
+              <div className="flex min-h-24 items-center justify-between rounded-sm border border-border bg-surface p-5">
+                <div><p className="m-0 text-2xl font-black text-foreground">{wallet?.lifetime_used ?? 0}</p><p className="m-0 mt-1 text-xs font-bold text-muted-foreground">{t('totalUsed')}</p></div><Activity size={19} className="text-muted-foreground" />
+              </div>
+            </>}
+          </div>
+        </section>
+
         {/* Usage overview: session / week / advanced allowances, Claude-Code style — only
             meaningful for users on an actual plan. Without one (the default, since there's no
             free plan tier), usage is pay-as-you-go against the credit balance shown below, so
             these meters would just be three empty bars and are skipped entirely. */}
         {(loading || usage?.plan) && (
-          <div className="mb-20">
-            <div className="flex items-center justify-between mb-6 px-1">
-              <h2 className="text-sm font-semibold text-foreground">{t('aiUsageSectionTitle')}</h2>
+          <div className="mb-12">
+            <div className="mb-4 flex items-center justify-between px-1">
+              <h2 className="m-0 text-base font-bold text-foreground">{t('aiUsageSectionTitle')}</h2>
               {usage?.plan && (
                 <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
                   <span className="text-xs font-bold text-muted-foreground">{t('aiCurrentPlanLabel')}</span>
@@ -256,9 +329,9 @@ export function CreditsPage() {
               )}
             </div>
             {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="bg-surface border border-border rounded-sm p-6 space-y-3">
+                  <div key={i} className="space-y-3 rounded-sm border border-border bg-surface p-4">
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-1.5 w-full" />
                     <Skeleton className="h-3 w-20" />
@@ -266,8 +339,9 @@ export function CreditsPage() {
                 ))}
               </div>
             ) : usage ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <UsageMeter
+                  icon={<Zap size={15} />}
                   label={t('aiSessionUsageLabel')}
                   used={usage.session.used}
                   limit={usage.session.limit}
@@ -276,6 +350,7 @@ export function CreditsPage() {
                   language={language}
                 />
                 <UsageMeter
+                  icon={<Activity size={15} />}
                   label={t('aiWeekUsageLabel')}
                   used={usage.week.used}
                   limit={usage.week.limit}
@@ -284,6 +359,7 @@ export function CreditsPage() {
                   language={language}
                 />
                 <UsageMeter
+                  icon={<FileText size={15} />}
                   label={t('aiAdvancedUsageLabel')}
                   used={usage.advanced.used}
                   limit={usage.advanced.limit}
@@ -297,40 +373,11 @@ export function CreditsPage() {
           </div>
         )}
 
-        {/* Balance Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-20">
-          {loading ? (
-            <>
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-surface border border-border rounded-sm p-8">
-                  <Skeleton className="h-9 w-16 mb-1" />
-                  <Skeleton className="h-4 w-24" />
-                </div>
-              ))}
-            </>
-          ) : (
-            <>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
-                <div className="text-3xl font-semibold mb-1 text-accent group-hover:scale-105 transition-transform">{balance}</div>
-                <div className="text-muted-foreground text-sm font-semibold">{t('currentBalanceLabel')}</div>
-              </div>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
-                <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_purchased ?? 0}</div>
-                <div className="text-muted-foreground text-sm font-semibold">{t('totalPurchased')}</div>
-              </div>
-              <div className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group">
-                <div className="text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform">{wallet?.lifetime_used ?? 0}</div>
-                <div className="text-muted-foreground text-sm font-semibold">{t('totalUsed')}</div>
-              </div>
-            </>
-          )}
-        </div>
-
         {/* Plans — monthly allowance, paid manually via the support chat */}
-        <div className="mb-20">
-          <div className="flex items-center justify-between mb-6 px-1">
-            <h2 className="text-sm font-semibold text-foreground">{t('aiPlansSectionTitle')}</h2>
-            <span className="text-muted-foreground text-sm font-semibold opacity-90">{t('aiPlansSectionSubtitle')}</span>
+        <div className="mb-16">
+          <div className="mb-6 px-1">
+            <h2 className="m-0 text-xl font-bold text-foreground">{t('aiPlansSectionTitle')}</h2>
+            <p className="m-0 mt-1 text-sm font-semibold text-muted-foreground">{t('aiPlansSectionSubtitle')}</p>
           </div>
 
           {pendingRequest && (
@@ -362,7 +409,7 @@ export function CreditsPage() {
           )}
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
                   <Skeleton className="h-5 w-24" />
@@ -372,7 +419,7 @@ export function CreditsPage() {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {plans.map((plan) => {
                 const isCurrent = currentPlanId === plan.id;
                 const isFree = plan.is_default || plan.price_amount <= 0;
@@ -444,10 +491,16 @@ export function CreditsPage() {
         </div>
 
         {/* Buy Credits — manual, paid via the support chat (same flow as the plans above) */}
-        <div className="mb-20">
-          <div className="flex items-center justify-between mb-6 px-1">
-            <h2 className="text-sm font-semibold text-foreground">{t('buyCredits')}</h2>
-            <span className="text-muted-foreground text-sm font-semibold opacity-90">{t('buyCreditsDesc')}</span>
+        <div className="mb-16">
+          <div className="mb-5 px-1 sm:flex sm:items-end sm:justify-between sm:gap-6">
+            <div>
+              <h2 className="m-0 text-xl font-bold text-foreground">{t('buyCredits')}</h2>
+              <p className="m-0 mt-1 text-sm font-semibold text-muted-foreground">{t('buyCreditsDesc')}</p>
+            </div>
+            <span className="mt-3 inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 py-1 text-xs font-bold text-muted-foreground sm:mt-0">
+              <Zap size={12} className="text-accent" />
+              {packages.length} {t('aiCreditOptionsLabel')}
+            </span>
           </div>
 
           {pendingPurchaseRequest && (
@@ -479,12 +532,12 @@ export function CreditsPage() {
           )}
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
-                  <Skeleton className="h-5 w-24" />
-                  <Skeleton className="h-8 w-20" />
-                  <Skeleton className="h-10 w-full rounded-sm" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="space-y-3 rounded-sm border border-border bg-surface p-4">
+                  <Skeleton className="h-4 w-16" />
+                  <Skeleton className="h-7 w-20" />
+                  <Skeleton className="h-9 w-full rounded-sm" />
                 </div>
               ))}
             </div>
@@ -493,30 +546,37 @@ export function CreditsPage() {
               <p className="text-muted-foreground text-sm font-semibold">{t('noPackagesAvailable')}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {packages.map((pkg) => (
                 <div
                   key={pkg.id}
-                  className="group bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
+                  className="group flex min-w-0 flex-col rounded-sm border border-border bg-surface p-4 transition-all hover:border-accent/40"
                 >
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm w-fit mb-4">
-                    <Zap size={10} className="fill-accent text-accent" />
-                    <span className="text-sm font-semibold text-foreground">{pkg.credits_amount}</span>
-                    <span className="text-xs font-bold text-muted-foreground ml-1">{t('creditsUnit')}</span>
+                  <div className="mb-3 flex items-center gap-1.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10">
+                      <Zap size={13} className="text-accent" />
+                    </span>
+                    <span className="truncate text-xs font-bold text-muted-foreground">{pkg.name}</span>
                   </div>
 
-                  <h3 className="text-base font-semibold text-foreground mb-1">{pkg.name}</h3>
-                  <p className="text-muted-foreground text-sm font-semibold mb-8">{formatPrice(pkg.price_cents, pkg.currency)}</p>
+                  <div className="mb-4">
+                    <p className="m-0 text-2xl font-black leading-none text-foreground">{pkg.credits_amount}</p>
+                    <p className="m-0 mt-1 text-[11px] font-bold text-muted-foreground">{t('creditsUnit')}</p>
+                  </div>
+
+                  <div className="mb-3 mt-auto border-t border-border pt-3">
+                    <p className="m-0 text-sm font-black text-foreground">{formatPrice(pkg.price_cents, pkg.currency)}</p>
+                  </div>
 
                   <button
                     onClick={() => handleRequestPurchase(pkg)}
                     disabled={requestingPackageId !== null}
-                    className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-accent bg-accent px-2 py-2 text-xs font-black text-accent-foreground transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
                   >
                     {requestingPackageId === pkg.id ? (
-                      <Loader2 className="animate-spin" size={14} />
+                      <Loader2 className="animate-spin" size={13} />
                     ) : (
-                      <MessageSquare size={14} />
+                      <Plus size={13} strokeWidth={3} />
                     )}
                     {t('buyNow')}
                   </button>

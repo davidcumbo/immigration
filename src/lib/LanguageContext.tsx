@@ -714,6 +714,9 @@ const translations = {
   documentsMissing: { en: "Missing Documents", pt: "Documentos em falta", fr: "Documents manquants", es: "Documentos Faltantes" },
 
   // --- AI credits ---
+  aiUsageChartTitle: { en: "Usage overview", pt: "Visão geral do uso", fr: "Aperçu de l'utilisation", es: "Resumen de uso" },
+  aiUsageChartSubtitle: { en: "Credits consumed over the last 7 days", pt: "Créditos consumidos nos últimos 7 dias", fr: "Crédits consommés au cours des 7 derniers jours", es: "Créditos consumidos en los últimos 7 días" },
+  aiCreditOptionsLabel: { en: "options", pt: "opções", fr: "options", es: "opciones" },
   aiCredits: { en: "AI Credits", pt: "Créditos de IA", fr: "Crédits IA", es: "Créditos de IA" },
   creditsPageSubtitle: { en: "Manage your balance, buy credits and track your AI usage.", pt: "Gere o teu saldo, compra créditos e acompanha o teu uso de IA.", fr: "Gérez votre solde, achetez des crédits et suivez votre utilisation de l'IA.", es: "Gestiona tu saldo, compra créditos y controla tu uso de IA." },
   currentBalanceLabel: { en: "Current balance", pt: "Saldo atual", fr: "Solde actuel", es: "Saldo actual" },
