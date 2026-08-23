@@ -141,12 +141,12 @@ export function StoriesCoverflow() {
               normally the `+` between the two tabs of the feed's mode bar,
               directly below — the band's own composer button only appears
               inline in its empty state, when that bar has nothing to post yet. */}
-          <div className="lg:col-span-8 w-full h-full relative pt-4 pb-12">
+          <div className="lg:col-span-8 w-full h-full relative pt-1 pb-12">
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
-                <Skeleton className="w-[75px] h-[104px] sm:w-[99px] sm:h-[138px] bg-white/10" />
-                <Skeleton className="w-[89px] h-[124px] sm:w-[118px] sm:h-[164px] bg-white/10" />
-                <Skeleton className="w-[75px] h-[104px] sm:w-[99px] sm:h-[138px] bg-white/10" />
+                <Skeleton className="w-[92px] h-[128px] sm:w-[116px] sm:h-[161px] bg-white/10" />
+                <Skeleton className="w-[109px] h-[152px] sm:w-[138px] sm:h-[192px] bg-white/10" />
+                <Skeleton className="w-[92px] h-[128px] sm:w-[116px] sm:h-[161px] bg-white/10" />
               </div>
             ) : slides.length === 0 ? (
               // Stories expire two days after they are posted, so an empty strip is a
@@ -170,7 +170,7 @@ export function StoriesCoverflow() {
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight
-                fitInset={16}
+                fitInset={8}
                 showTitle
                 activeIndex={activeIndex}
                 onIndexChange={setActiveIndex}
