@@ -115,7 +115,7 @@ export function StoriesCoverflow() {
   };
 
   return (
-    <div className="relative w-full h-[280px] sm:h-[320px]">
+    <div className="relative w-full h-[220px] sm:h-[260px]">
       {/* The band, painted as its own layer so it can reach further left than
           this component sits. <main> pads its content clear of the fixed left
           rail (md:pl-[296px] lg:pl-[392px], see Layout in App.tsx), which left
@@ -144,9 +144,9 @@ export function StoriesCoverflow() {
           <div className="lg:col-span-8 w-full h-full relative pt-4 pb-12">
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
-                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px] bg-white/10" />
-                <Skeleton className="w-[127px] h-[176px] sm:w-[156px] sm:h-[216px] bg-white/10" />
-                <Skeleton className="w-[107px] h-[148px] sm:w-[131px] sm:h-[181px] bg-white/10" />
+                <Skeleton className="w-[75px] h-[104px] sm:w-[99px] sm:h-[138px] bg-white/10" />
+                <Skeleton className="w-[89px] h-[124px] sm:w-[118px] sm:h-[164px] bg-white/10" />
+                <Skeleton className="w-[75px] h-[104px] sm:w-[99px] sm:h-[138px] bg-white/10" />
               </div>
             ) : slides.length === 0 ? (
               // Stories expire two days after they are posted, so an empty strip is a
@@ -170,7 +170,7 @@ export function StoriesCoverflow() {
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight
-                fitInset={8}
+                fitInset={16}
                 showTitle
                 activeIndex={activeIndex}
                 onIndexChange={setActiveIndex}
