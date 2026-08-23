@@ -110,7 +110,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-black border-b border-white/10 z-50 flex items-center px-4 gap-4">
+    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-black z-50 flex items-center px-4 gap-4">
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
