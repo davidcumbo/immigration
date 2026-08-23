@@ -3,8 +3,10 @@ import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 're
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
 import { Feed } from './components/Feed';
-// DeactivatedPage is rendered outside <Routes> (before the Suspense boundary), so keep it eager.
+// DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before
+// the Suspense boundary), so keep both eager.
 import { DeactivatedPage } from './pages/DeactivatedPage';
+import { CompleteProfilePage } from './pages/CompleteProfilePage';
 
 // Route pages are code-split (React.lazy) so the initial bundle stays small; each page
 // downloads on first navigation. Rendered inside a <Suspense> boundary (see AppContent).
@@ -403,6 +405,22 @@ function AppContent() {
   if (session && profile?.is_active === false) {
     return (
       <DeactivatedPage profile={profile} onActivateRequest={() => refreshProfile()} />
+    );
+  }
+
+  // Google sign-in never collects continent/country (the email/password signup
+  // form does, via signUp options.data — see AuthPage.tsx), so handle_new_user()
+  // leaves them null for a Google account. Scoped to provider === 'google' only:
+  // pre-existing email accounts with the same gap (legacy data, unrelated to this
+  // feature) must not suddenly get locked out of the app they already use.
+  if (
+    session &&
+    profile &&
+    session.user.app_metadata?.provider === 'google' &&
+    (!profile.continent || !profile.country)
+  ) {
+    return (
+      <CompleteProfilePage userId={session.user.id} onComplete={() => refreshProfile()} />
     );
   }
 
