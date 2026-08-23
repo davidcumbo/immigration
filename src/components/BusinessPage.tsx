@@ -1743,14 +1743,31 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <ArrowLeft size={14} />
                   <span>{t('back')}</span>
                 </button>
+
+                {/* Edit Profile — top-right corner of the banner, mirroring the
+                    back control and the same placement used on the user
+                    profile. Desktop-only, same as there: on mobile it's kept
+                    in the actions row below instead, since this route (unlike
+                    /profile) isn't wired into the global page header's edit
+                    slot (see Navigation.tsx). */}
+                {isOwner && (
+                  <button
+                    onClick={handleEdit}
+                    title={t('editProfile') || 'Editar Perfil'}
+                    className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-20 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                  >
+                    <Edit3 size={14} />
+                    <span>{t('editProfile')}</span>
+                  </button>
+                )}
               </div>
 
               {/* Profile Info & Tabs Container */}
               <div className="bg-transparent mt-4">
                 {/* Profile Identity — same arrangement as the user profile:
-                    avatar and name stack on a phone, then sit side by side and
-                    bottom-aligned from md: up. */}
-                <div className="relative flex flex-col md:flex-row md:items-end gap-4 md:gap-6 pb-5 px-4 mt-[-40px]">
+                    avatar sits beside the name even on a phone, bottom-aligned
+                    from md: up. */}
+                <div className="relative flex flex-row items-center md:items-end gap-4 md:gap-6 pb-6 mt-[-40px]">
                   {/* Avatar */}
                   <div className="relative flex-shrink-0">
                     <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
@@ -1782,7 +1799,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 {/* Actions — centred and wrapping, so they stay balanced from a
                     360px phone up to desktop instead of hugging the left edge. */}
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pb-6 px-4">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pb-6">
                   {!isOwner ? (
                     <>
                       <button
@@ -1810,9 +1827,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         <LayoutDashboard size={16} />
                         {t('professionalPanelLower')}
                       </button>
+                      {/* Mobile-only here — desktop gets the corner button on
+                          the banner instead, matching the user profile. */}
                       <button
                         onClick={handleEdit}
-                        className="px-5 md:px-8 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
+                        className="md:hidden px-5 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
                       >
                         {t('editProfile')}
                       </button>
@@ -1837,10 +1856,24 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </button>
                 </div>
 
+                {/* Bio — same placement as the user profile: centred text
+                    below the identity/actions block, above the tabs. Was only
+                    shown in the sidebar Intro card before; now that's this
+                    page's single source for it too, so it's been dropped
+                    there to avoid repeating it. */}
+                {profile.bio && (
+                  <p className="text-sm text-foreground font-medium leading-relaxed mb-6 text-center">
+                    {profile.bio}
+                  </p>
+                )}
+
                 {/* Navigation Tabs */}
                 <div className="border-t border-border">
                   {/* Scrolls from the left on a phone (centring would clip the
-                      first tab when they overflow); centred once they fit. */}
+                      first tab when they overflow); centred once they fit —
+                      same rule as the user profile, kept phone-safe here since
+                      an owner can have up to five tabs against that page's six
+                      but narrower ones. */}
                   <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide md:justify-center">
                     {(['posts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
@@ -2240,12 +2273,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           {/* Intro/About Card */}
           <div className="bg-surface border border-border rounded-sm p-6">
             <h3 className="text-sm font-semibold mb-4 text-foreground">{t('intro') || 'Intro'}</h3>
-            
-            {profile.bio && (
-              <p className="text-sm text-foreground leading-relaxed mb-6 whitespace-pre-wrap border-l-2 border-accent/20 pl-4 py-1 font-medium">
-                {profile.bio}
-              </p>
-            )}
 
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3 text-sm text-foreground">
