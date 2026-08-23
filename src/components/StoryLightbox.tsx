@@ -303,9 +303,14 @@ export function StoryLightbox({
                   src={story.avatar_url}
                   className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
                 />
-                <span className="text-sm font-bold text-white truncate">
-                  {story.full_name || t('anonymous')}
-                </span>
+                <div className="min-w-0 flex items-baseline gap-1.5">
+                  <span className="text-sm font-bold text-white truncate">
+                    {story.full_name || t('anonymous')}
+                  </span>
+                  <span className="text-xs font-semibold text-white/60 shrink-0">
+                    {formatRelativeTime(story.created_at, language)}
+                  </span>
+                </div>
               </div>
 
               <button
