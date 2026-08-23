@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { matchDestinationCountry } from '../lib/communityGeo';
 import { AdminLeadershipCountryDetail } from './AdminLeadershipCountryDetail';
+import { CommunityOverviewTab } from './community/CommunityOverviewTab';
 
 interface CountryRow {
   id: string;
@@ -72,6 +73,12 @@ export function AdminLeadershipTab() {
 
   return (
     <div className="space-y-6">
+      {/* Platform-wide, not per-country: community_overview(null, null) is a
+          real branch of that RPC (see its own null-scope path), not a country
+          silently substituted in — a global admin gets a genuine aggregate
+          across every country, not one country's numbers mislabelled. */}
+      <CommunityOverviewTab scope={{ countryId: null, countryName: null, city: null }} />
+
       <div className="relative max-w-sm">
         <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
