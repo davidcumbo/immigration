@@ -77,6 +77,7 @@ const translations = {
   messages: { en: "Messages", pt: "Mensagens", fr: "Messages", es: "Mensajes" },
   more: { en: "More", pt: "Mais", fr: "Plus", es: "Más" },
   postOptions: { en: "Post options", pt: "Opções da publicação", fr: "Options de la publication", es: "Opciones de la publicación" },
+  storyOptions: { en: "Story options", pt: "Opções do story", fr: "Options de la story", es: "Opciones de la historia" },
   programs: { en: "Programs", pt: "Programas", fr: "Programmes", es: "Programas" },
   menu: { en: "Menu", pt: "Menu", fr: "Menu", es: "Menú" },
   feed: { en: "Feed", pt: "Feed", fr: "Fil d'actualité", es: "Feed" },

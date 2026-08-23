@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -97,6 +97,7 @@ export function StoryLightbox({
   const [bumps, setBumps] = useState<Record<string, number>>({});
 
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -107,14 +108,18 @@ export function StoryLightbox({
   const story = index >= 0 ? stories[index] : null;
   const isOwner = !!user && !!story && user.id === story.user_id;
 
-  // Both panels are keyed to whichever story was open when they were opened —
-  // turning the page underneath them (arrow keys, swipe) would otherwise show
-  // the new story's photo behind the previous one's viewer list.
+  // All keyed to whichever story was open when they were shown — turning the
+  // page underneath them (arrow keys, swipe) would otherwise leave a stale
+  // panel open over the new story's photo.
   useEffect(() => {
     setViewersOpen(false);
+    setShowMenu(false);
     setConfirmDelete(false);
   }, [story?.id]);
 
+  // Loaded as soon as the owner opens their own story, not on demand — the
+  // first few avatars sit directly on the photo (see the viewers chip below)
+  // so they need to already be there before anyone taps anything.
   const { data: viewers, isLoading: viewersLoading } = useQuery({
     queryKey: ['turismo-post-viewers', story?.id],
     queryFn: async () => {
@@ -124,7 +129,7 @@ export function StoryLightbox({
       if (error) throw error;
       return (data ?? []) as StoryViewer[];
     },
-    enabled: viewersOpen && isOwner && !!story,
+    enabled: isOwner && !!story,
   });
 
   const deleteStory = async () => {
@@ -189,6 +194,21 @@ export function StoryLightbox({
   // through several stories at once.
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const wheelLocked = useRef(false);
+
+  // A swipe up on the viewers chip opens the full list, same gesture as
+  // dismissing pulls a sheet down elsewhere in the app. A plain tap still
+  // works too (onClick fires normally when the pointer barely moves).
+  const viewersDragStart = useRef<number | null>(null);
+  const onViewersPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    viewersDragStart.current = e.clientY;
+  };
+  const onViewersPointerUp = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    const start = viewersDragStart.current;
+    viewersDragStart.current = null;
+    if (start !== null && start - e.clientY > 20) setViewersOpen(true);
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragStart.current = { x: e.clientX, y: e.clientY };
@@ -313,13 +333,24 @@ export function StoryLightbox({
                 </div>
               </div>
 
-              <button
-                onClick={onClose}
-                aria-label={t('close')}
-                className="shrink-0 w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
-              >
-                <X size={14} />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isOwner && (
+                  <button
+                    onClick={() => setShowMenu(true)}
+                    aria-label={t('more')}
+                    className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                  >
+                    <MoreHorizontal size={14} />
+                  </button>
+                )}
+                <button
+                  onClick={onClose}
+                  aria-label={t('close')}
+                  className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                >
+                  <X size={14} />
+                </button>
+              </div>
             </div>
 
             {stories.length > 1 && (
@@ -362,11 +393,28 @@ export function StoryLightbox({
                   {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
                 </button>
                 {isOwner ? (
+                  // Always visible, no tap needed — a swipe up (or a plain
+                  // tap) on the chip itself opens the full list.
                   <button
                     onClick={() => setViewersOpen(true)}
-                    className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white transition-colors hover:bg-black/60"
+                    onPointerDown={onViewersPointerDown}
+                    onPointerUp={onViewersPointerUp}
+                    onPointerCancel={() => { viewersDragStart.current = null; }}
+                    className="flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white transition-colors hover:bg-black/60"
                   >
-                    <Eye size={10} />
+                    {viewers && viewers.length > 0 ? (
+                      <span className="flex -space-x-1.5">
+                        {viewers.slice(0, 3).map((v) => (
+                          <Avatar
+                            key={v.viewer_id}
+                            src={v.avatar_url}
+                            className="w-4 h-4 rounded-full border border-black overflow-hidden"
+                          />
+                        ))}
+                      </span>
+                    ) : (
+                      <Eye size={10} />
+                    )}
                     {story.views_count ?? 0}
                   </button>
                 ) : (
@@ -377,28 +425,42 @@ export function StoryLightbox({
                 )}
               </div>
             </div>
-          </motion.div>
 
-          {/* Owner-only: who viewed this story, with the delete action tucked
-              in its footer per the same request — deleting reads more like
-              "managing my story's audience" than a lightbox chrome button. */}
+          {/* Owner-only: who viewed this story. Slides up over the photo
+              itself (not a separate centred dialog) since the chip that
+              opens it already sits on the photo too — swiping it down, or
+              tapping the scrim above it, closes it the same way it opened. */}
           <AnimatePresence>
             {viewersOpen && isOwner && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setViewersOpen(false)}
-                className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-              >
+              <>
                 <motion.div
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setViewersOpen(false)}
+                  className="absolute inset-0 z-20 bg-black/40"
+                />
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 30, stiffness: 320 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="bg-background border border-border rounded-sm w-full max-w-sm max-h-[70vh] flex flex-col"
+                  className="absolute inset-x-0 bottom-0 z-30 max-h-[75%] flex flex-col bg-background rounded-t-sm border-t border-border overflow-hidden"
                 >
-                  <div className="flex items-center justify-between gap-4 p-4 border-b border-border shrink-0">
+                  <div
+                    onPointerDown={(e) => { viewersDragStart.current = e.clientY; }}
+                    onPointerUp={(e) => {
+                      const start = viewersDragStart.current;
+                      viewersDragStart.current = null;
+                      if (start !== null && e.clientY - start > 40) setViewersOpen(false);
+                    }}
+                    className="flex justify-center pt-2 pb-1 shrink-0 cursor-grab active:cursor-grabbing"
+                  >
+                    <div className="w-9 h-1 rounded-full bg-border" />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 px-4 pb-2 shrink-0">
                     <h3 className="text-sm font-semibold text-foreground">
                       {t('storyViewers')} · {story.views_count ?? 0}
                     </h3>
@@ -411,7 +473,7 @@ export function StoryLightbox({
                     </button>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto custom-scrollbar p-2">
+                  <div className="flex-1 overflow-y-auto custom-scrollbar px-2 pb-2">
                     {viewersLoading ? (
                       <div className="flex items-center justify-center py-10 text-muted-foreground">
                         <Loader2 size={20} className="animate-spin" />
@@ -442,17 +504,62 @@ export function StoryLightbox({
                       </div>
                     )}
                   </div>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+          </motion.div>
 
-                  <div className="p-3 border-t border-border shrink-0">
+          {/* Story options — just delete today, same "..." menu shape as
+              PostCard's post-options sheet. */}
+          <AnimatePresence>
+            {showMenu && (
+              <div
+                className="fixed inset-0 z-[105] flex flex-col justify-end sm:items-center sm:justify-center"
+                onClick={() => setShowMenu(false)}
+              >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+                />
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={t('storyOptions')}
+                  onClick={(e) => e.stopPropagation()}
+                  className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-t border-border bg-surface sm:max-w-sm sm:rounded-sm sm:border"
+                >
+                  <div className="relative shrink-0 border-b border-border pb-3 pt-2">
+                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" />
+                    <h3 className="text-center text-sm font-semibold text-foreground">{t('storyOptions')}</h3>
                     <button
-                      onClick={() => setConfirmDelete(true)}
-                      className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-danger/10 border border-danger/20 text-danger font-semibold text-xs rounded-sm transition-all active:scale-95 hover:bg-danger/20"
+                      onClick={() => setShowMenu(false)}
+                      className="absolute right-3 top-2 rounded-sm p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                      aria-label={t('close')}
                     >
-                      <Trash2 size={14} /> {t('deleteStory')}
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div className="p-2">
+                    <button
+                      onClick={() => { setShowMenu(false); setConfirmDelete(true); }}
+                      className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                        <Trash2 size={17} />
+                      </span>
+                      <span className="text-sm font-bold text-foreground">{t('deleteStory')}</span>
                     </button>
                   </div>
                 </motion.div>
-              </motion.div>
+              </div>
             )}
           </AnimatePresence>
 
