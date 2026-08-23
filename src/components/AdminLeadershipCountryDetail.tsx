@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Crown, MapPin, Mail, Calendar, UserPlus, Repeat, Trash2, Pencil, Loader2, X, Check } from 'lucide-react';
+import { ArrowLeft, Crown, MapPin, Mail, Calendar, UserPlus, Repeat, Trash2, Pencil, Loader2, X, Check, Users2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { LeadershipAssignModal } from './LeadershipAssignModal';
+import { CommunityManagementPanel } from './community/CommunityManagementPanel';
 
 interface LeaderRow {
   id: string;
@@ -214,6 +215,29 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
                 </table>
               </div>
             )}
+          </div>
+
+          {/* Community Management, scoped to this country. `forcedCountryId`
+              pins CommunityManagementPanel here — it never shows its own
+              global/country picker inside a page that already IS one country's
+              detail view. `useUrlState={false}` keeps its internal tab/country
+              selection in local state rather than the URL's `?tab=` param,
+              which AdminPage's own sidebar already owns (it would otherwise
+              silently navigate the sidebar away from Leadership the moment a
+              community sub-tab were opened here). */}
+          <div className="bg-background border border-border rounded-sm overflow-hidden">
+            <div className="p-6 border-b border-border flex items-center gap-3">
+              <Users2 size={16} className="text-accent" />
+              <h3 className="text-sm font-semibold text-foreground">{t('communityManagement')}</h3>
+            </div>
+            <div className="p-6">
+              <CommunityManagementPanel
+                embedded
+                useUrlState={false}
+                forcedCountryId={countryId}
+                forcedCountryName={countryName}
+              />
+            </div>
           </div>
         </>
       )}
