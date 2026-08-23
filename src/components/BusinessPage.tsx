@@ -1787,9 +1787,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     </h1>
                     {/* Wraps instead of overflowing on a narrow phone. */}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-                      <p className="text-xs font-bold text-muted-foreground">
-                        s/{profile.public_id || profile.name.toLowerCase().replace(/\s+/g, '')}
-                      </p>
                       <span className="text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-surface-2 border border-border rounded-sm">
                         {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
                       </span>
