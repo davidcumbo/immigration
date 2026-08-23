@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ChevronRight, Eye, Heart, X } from 'lucide-react';
@@ -126,6 +126,38 @@ export function StoryLightbox({
     supabase.rpc('increment_turismo_views', { post_id: story.id }).then(undefined, () => {});
   }, [story?.id]);
 
+  // Swipe (touch/mouse drag) and scroll (wheel) both advance the same way the
+  // coverflow strip itself does — horizontal drag left/right, or a vertical
+  // wheel tick, since that's the far more common desktop input and "scroll to
+  // advance" is the literal ask. One step per gesture: a swipe fires on
+  // release past the distance threshold, and a wheel tick locks out further
+  // ticks for a short cooldown so one continuous trackpad scroll doesn't fire
+  // through several stories at once.
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const wheelLocked = useRef(false);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    dragStart.current = { x: e.clientX, y: e.clientY };
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const start = dragStart.current;
+    dragStart.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  };
+
+  const onWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    if (wheelLocked.current) return;
+    const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (Math.abs(delta) < 24) return;
+    wheelLocked.current = true;
+    go(delta > 0 ? 1 : -1);
+    window.setTimeout(() => { wheelLocked.current = false; }, 420);
+  };
+
   const react = async () => {
     if (!story) return;
     if (!user) { addToast(t('needLoginToReact'), 'info'); return; }
@@ -183,12 +215,17 @@ export function StoryLightbox({
             exit={from}
             transition={MOVE}
             onClick={(e) => e.stopPropagation()}
+            onPointerDown={stories.length > 1 ? onPointerDown : undefined}
+            onPointerUp={stories.length > 1 ? onPointerUp : undefined}
+            onPointerCancel={() => { dragStart.current = null; }}
+            onWheel={stories.length > 1 ? onWheel : undefined}
             style={{
               position: 'fixed',
               left: panel.left,
               top: panel.top,
               width: panel.width,
               height: panel.height,
+              touchAction: 'pan-y',
             }}
             className="overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
           >
