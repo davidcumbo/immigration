@@ -60,7 +60,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI, streamChat, ChatMessage, AiLimitError } from '../lib/aiClient';
+import { generateAI, streamChat, ChatMessage, AiLimitError, getAiLanguageName } from '../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
@@ -792,7 +792,8 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
   }, [discoveryMessages]);
 
   const discoverySystemPrompt = (catalog: PlatformCatalog | null) => {
-    const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : language === 'es' ? 'Spanish' : 'Português';
+    const langName = getAiLanguageName(language);
+    const langInstruction = `Começa sempre a responder em ${langName}, que é o idioma da conta do utilizador. Se, a qualquer momento da conversa, o utilizador escrever numa língua diferente, muda a partir daí a responder nessa língua que ele está a usar.`;
     const currentDocumentsSnapshot = documents.map(d => ({ title: d.title, level: d.level, status: d.status }));
     const currentProfileSnapshot = Object.fromEntries(
       DISCOVERY_UPDATABLE_FIELDS
@@ -831,7 +832,7 @@ REGRAS DE CONVERSA (só entram em jogo DEPOIS de concluído o passo acima):
 9. NUNCA IGNORES O CONTEXTO ANTERIOR. Usa sempre as informações que o utilizador já deu — não voltes a perguntar o que ele já respondeu.
 10. NÃO FORCES UM CAMINHO RÍGIDO. Deixa o utilizador conduzir o ritmo, mas orienta-o com clareza para que avance no processo.
 11. Nunca inventes requisitos legais específicos nem prazos oficiais. Fala em termos gerais e recomenda confirmar com a fonte oficial ou com um especialista da plataforma.
-12. Responde sempre em ${langName}, de forma natural e fluida.
+12. ${langInstruction}
 
 TOM E POSTURA:
 - Humano, paciente, organizado e encorajador. Nunca robótico nem excessivamente formal.
@@ -938,7 +939,9 @@ QUANDO TIVERES INFORMAÇÃO SUFICIENTE, entrega um RESUMO FINAL com:
 3. Uma lista clara "O teu perfil até agora" mostrando cada campo já preenchido (usa os valores reais) e, em separado, quais campos do perfil de emigração ainda estão em falta.
 4. Pergunta diretamente se o utilizador gostaria de preencher agora os campos que ainda faltam — e, se ele aceitar, volta a pedi-los um de cada vez com o marcador [FIELD_REQUEST].
 5. PRÓXIMOS PASSOS concretos e numerados que ele pode começar a fazer esta semana.
-MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial do utilizador — a plataforma guarda-o e mostra-o também na aba "Planejamento" da Jornada. Por isso, envolve TODO o conteúdo desta mensagem (do ponto 1 ao 5, incluindo qualquer texto de introdução) entre os marcadores [FINAL_PLAN] e [/FINAL_PLAN] — um no início absoluto da mensagem, outro no fim absoluto. O marcador é invisível: o texto lá dentro continua a aparecer normalmente na conversa, só as tags em si é que desaparecem. Sempre que este plano for atualizado mais tarde (o utilizador mudou de país, de tipo de visto, preencheu mais campos, etc.), volta a entregar a versão atualizada do resumo completo, também envolvida em [FINAL_PLAN][/FINAL_PLAN], para a aba Planejamento refletir sempre a versão mais recente.`;
+MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial do utilizador — a plataforma guarda-o e mostra-o também na aba "Planejamento" da Jornada. Por isso, envolve TODO o conteúdo desta mensagem (do ponto 1 ao 5, incluindo qualquer texto de introdução) entre os marcadores [FINAL_PLAN] e [/FINAL_PLAN] — um no início absoluto da mensagem, outro no fim absoluto. O marcador é invisível: o texto lá dentro continua a aparecer normalmente na conversa, só as tags em si é que desaparecem. Sempre que este plano for atualizado mais tarde (o utilizador mudou de país, de tipo de visto, preencheu mais campos, etc.), volta a entregar a versão atualizada do resumo completo, também envolvida em [FINAL_PLAN][/FINAL_PLAN], para a aba Planejamento refletir sempre a versão mais recente.
+
+LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): ${langInstruction}`;
   };
 
   // Appends one message row to journey_discovery_messages — a durable, queryable record
@@ -1899,7 +1902,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
         });
       }
 
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+      const langName = getAiLanguageName(language);
       const ai = getAiInstance();
       const model = ai.models.generateContent({
         model: "gemini-3.5-flash",
@@ -2019,7 +2022,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     if (!profile || !user) return;
     setIsGenerating(true);
     try {
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+      const langName = getAiLanguageName(language);
       const response = await generateAI({
         model: 'gemini-3.5-flash',
         contents: `Você é o Panfilo.ai, Assistente de Viagem humano e altamente especializado. Gere um documento formal e bem estruturado.
@@ -2075,7 +2078,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     if (!profile) return;
     setIsPreparingInterview(true);
     try {
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+      const langName = getAiLanguageName(language);
 
       const profileData = `
         DADOS DO PERFIL DE IMIGRAÇÃO:
@@ -2250,7 +2253,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
 
     setIsAnalyzingSituation(true);
     try {
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+      const langName = getAiLanguageName(language);
       const dataSummary = {
         profile,
         documents: documents.map(d => ({ title: d.title, completed: d.is_completed })),
@@ -2421,7 +2424,7 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
     if (!profile || !user) return;
     setIsAutoListing(true);
     try {
-      const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+      const langName = getAiLanguageName(language);
       const prompt = `
         Você é o Panfilo.ai, Assistente de Viagem especializado da nossa plataforma, fundada pelo CEO D.C.
 

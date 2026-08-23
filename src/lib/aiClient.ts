@@ -1,5 +1,21 @@
 import { supabase } from './supabase';
 import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
+import type { Language } from './LanguageContext';
+
+const AI_LANGUAGE_NAMES: Record<Language, string> = {
+  en: 'English',
+  pt: 'Português',
+  fr: 'French',
+  es: 'Spanish',
+};
+
+// Human-readable language name for embedding in a Panfilo system prompt, from the
+// account's current app language. Centralized so every prompt stays in sync —
+// duplicated inline ternaries had drifted and silently dropped the 'es' branch,
+// falling Spanish-language accounts back to Português.
+export function getAiLanguageName(language: Language): string {
+  return AI_LANGUAGE_NAMES[language] || AI_LANGUAGE_NAMES.en;
+}
 
 export interface GenerateParams {
   model?: string;

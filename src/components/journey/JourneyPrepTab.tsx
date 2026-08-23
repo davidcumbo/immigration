@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
-import { streamChat, generateAI, AiLimitError } from '../../lib/aiClient';
+import { streamChat, generateAI, AiLimitError, getAiLanguageName } from '../../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
@@ -463,7 +463,8 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // (generateAI) below, so both talk to the candidate as the exact same
   // officer persona instead of the vision call improvising a fresh one.
   const getSystemInstruction = (mode: 'interview' | 'doubts', role: ChatRole) => {
-    const langName = language === 'en' ? 'English' : language === 'fr' ? 'French' : 'Português';
+    const langName = getAiLanguageName(language);
+    const langInstruction = `Começa sempre a responder em ${langName}, que é o idioma da conta do utilizador. Se, a qualquer momento da conversa, o utilizador escrever numa língua diferente, muda a partir daí a responder nessa língua que ele está a usar.`;
 
     const correctBlock = language === 'en'
       ? `[CORRECT_ANSWER]
@@ -502,7 +503,7 @@ REGRAS CRUCIAIS:
    - País de origem: ${profile?.origin_country || 'Não informado'}
    - País onde pede proteção: ${profile?.destination_country || 'Não informado'}
    - História/motivo do pedido relatado pelo candidato: ${profile?.purpose || 'Não informado'}
-8. Responda em ${langName} (de forma natural e fluida).
+8. ${langInstruction}
 9. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
    - Se e somente se o candidato respondeu de forma vaga, contraditória, inconsistente com um relato de perseguição credível, ou prejudicial ao próprio caso, você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
    ${correctBlock}
@@ -520,7 +521,7 @@ REGRAS CRUCIAIS:
    - País de origem: ${profile?.origin_country || 'Não informado'}
    - País onde pede proteção: ${profile?.destination_country || 'Não informado'}
    - História/motivo do pedido relatado pelo candidato: ${profile?.purpose || 'Não informado'}
-5. Responda em ${langName} de forma profissional e encorajadora.`;
+5. ${langInstruction}`;
     }
 
     return mode === 'interview'
@@ -538,7 +539,7 @@ REGRAS CRUCIAIS:
    - Objetivo: ${profile?.goal_type || 'Não informado'}
    - Propósito detalhado: ${profile?.purpose || 'Não informado'}
    - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
-6. Responda em ${langName} (de forma natural e fluida).
+6. ${langInstruction}
 7. RECORREÇÃO E FEEDBACK DA PERGUNTA ANTERIOR (ESSENCIAL):
    - Se e somente se o usuário respondeu muito mal ou erradamente à pergunta anterior (por exemplo, declarou que quer trabalhar sendo que tem visto de estudante, demonstrou insegurança grave, mentiu, foi rude ou contradisse o perfil do visto), você deve OBRIGATORIAMENTE incluir no FINAL do seu texto de resposta (como um bloco separado) as orientações corretas para a pergunta que ele errou, formatado exatamente assim (com uma linha em branco entre os parágrafos para melhor organização):
    ${correctBlock}
@@ -559,7 +560,7 @@ REGRAS CRUCIAIS:
    - Objetivo: ${profile?.goal_type || 'Não informado'}
    - Propósito detalhado: ${profile?.purpose || 'Não informado'}
    - Orçamento: ${profile?.initial_budget || '0'} ${profile?.budget_currency || 'USD'}
-5. Responda em ${langName} de forma profissional e encorajadora.`;
+5. ${langInstruction}`;
   };
 
   // Sync state with localStorage
