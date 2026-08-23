@@ -6131,6 +6131,49 @@ export type Database = {
           },
         ]
       }
+      turismo_post_views: {
+        Row: {
+          id: string
+          post_id: string
+          viewed_at: string
+          viewer_id: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          viewed_at?: string
+          viewer_id: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          viewed_at?: string
+          viewer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_post_views_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_post_views_viewer_id_fkey"
+            columns: ["viewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_post_views_viewer_id_fkey"
+            columns: ["viewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turismo_posts: {
         Row: {
           created_at: string | null
@@ -7644,6 +7687,15 @@ export type Database = {
           reactions_count: number
           user_id: string
           views_count: number
+        }[]
+      }
+      get_turismo_post_viewers: {
+        Args: { p_post_id: string }
+        Returns: {
+          avatar_url: string
+          full_name: string
+          viewed_at: string
+          viewer_id: string
         }[]
       }
       get_user_stats: { Args: { p_user_id: string }; Returns: Json }
