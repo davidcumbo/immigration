@@ -62,7 +62,14 @@ export interface CoverflowGalleryProps {
 // fall back behind it on their own.
 const PERSPECTIVE = 1600;
 const SCALE_STEP = 0.16;
-const MAX_VISIBLE = 2;
+// How many cards render on each side of centre — 2*MAX_VISIBLE+1 shown at once
+// (always odd, symmetric around the centre card). A short list already caps
+// this on its own: `ax` (steps from centre) can't exceed floor(n/2) once the
+// circular wraparound picks the shortest path both ways, so raising this only
+// changes anything once there are enough slides to reach it — e.g. a 30-story
+// strip now shows 9 at a time in the stack instead of 5, with the rest still
+// reachable by swiping/clicking through.
+const MAX_VISIBLE = 4;
 const DEPTH = 240;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** Horizontal travel, in px, before a drag counts as a swipe instead of a tap. */
@@ -260,6 +267,14 @@ export function CoverflowGallery({
           const visible = ax <= MAX_VISIBLE;
           const isActive = rel === 0;
           const scale = Math.max(0.4, 1 - ax * SCALE_STEP);
+          // The immediate neighbours darken by the configured `dim`, same as
+          // before; cards further out (only reachable now that MAX_VISIBLE > 2)
+          // ramp on past that, down to almost fully shadowed at the outermost
+          // step — a soft falloff toward the edges instead of one flat dim
+          // level for every off-centre card regardless of distance.
+          const cardDim = isActive
+            ? 0
+            : Math.min(0.92, dim + (ax - 1) * ((0.92 - dim) / Math.max(1, MAX_VISIBLE - 1)));
 
           return (
             <div
@@ -316,7 +331,7 @@ export function CoverflowGallery({
               <div
                 className="absolute inset-0 bg-black pointer-events-none"
                 style={{
-                  opacity: isActive ? 0 : dim,
+                  opacity: cardDim,
                   transition: reduceMotion ? 'none' : `opacity ${duration}s ${EASE}`,
                 }}
               />
