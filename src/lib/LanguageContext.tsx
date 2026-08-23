@@ -4,6 +4,25 @@ import { supabase } from './supabase';
 
 // Extracted translations from translations_recovered.json
 export type Language = 'en' | 'pt' | 'fr' | 'es';
+export const SUPPORTED_LANGUAGES: Language[] = ['en', 'pt', 'fr', 'es'];
+
+// Picks a default language for a visitor who hasn't chosen one yet, from the
+// browser/device locale (navigator.language, e.g. "pt-BR" -> "pt"). Falls back to
+// English when the visitor's language isn't one of the four offered here.
+export function detectBrowserLanguage(): Language {
+  if (typeof navigator === 'undefined') return 'en';
+  const candidates = navigator.languages && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const primary = candidate.split('-')[0].toLowerCase();
+    if (SUPPORTED_LANGUAGES.includes(primary as Language)) {
+      return primary as Language;
+    }
+  }
+  return 'en';
+}
 
 const translations = {
   expand: { en: "Expand", pt: "Expandir", fr: "Développer", es: "Expandir" },
@@ -3395,36 +3414,40 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | null>(null);
 
 export const LanguageProvider = ({ children }: { children: React.ReactNode }) => {
-  // English (en) is the principal language of the platform
+  // Default to the visitor's browser/device language if no preference is stored yet
   const [language, setLanguage] = useState<Language>(() => {
     const stored = localStorage.getItem('language') as Language | null;
-    // Always default to English if no preference is set
-    return stored && ['en', 'pt', 'fr', 'es'].includes(stored) ? stored : 'en';
+    return stored && SUPPORTED_LANGUAGES.includes(stored) ? stored : detectBrowserLanguage();
   });
 
   useEffect(() => {
     localStorage.setItem('language', language);
+    document.documentElement.lang = language;
   }, [language]);
 
-  // Load language preference from database when user logs in (default to English)
+  // Load language preference from database when user logs in
   useEffect(() => {
     const loadUserLanguagePreference = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('preferred_language')
-            .eq('id', user.id)
-            .single();
+        if (!user) return;
 
-          // Always use English unless user has explicitly selected another language
-          const prefLang = profile?.preferred_language || 'en';
-          if (['en', 'pt', 'fr', 'es'].includes(prefLang)) {
-            setLanguage(prefLang as Language);
-          } else {
-            setLanguage('en'); // Fallback to English for any invalid values
-          }
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('preferred_language')
+          .eq('id', user.id)
+          .single();
+
+        const prefLang = profile?.preferred_language;
+        if (prefLang && SUPPORTED_LANGUAGES.includes(prefLang as Language)) {
+          // Explicit preference on the account (set previously via setLanguage) wins.
+          setLanguage(prefLang as Language);
+        } else {
+          // No explicit preference yet — e.g. right after signup. Keep the
+          // browser-detected language already applied for this visitor and save
+          // it to the profile so it carries over to logins from other devices.
+          const detected = (localStorage.getItem('language') as Language | null) || 'en';
+          await supabase.from('profiles').update({ preferred_language: detected }).eq('id', user.id);
         }
       } catch (err) {
         console.debug('Could not load user language preference');

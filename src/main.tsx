@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SUPPORTED_LANGUAGES, detectBrowserLanguage, type Language } from './lib/LanguageContext';
 import './index.css';
 
 // Note: no QueryClientProvider here. App.tsx wraps its entire tree in
@@ -41,10 +42,12 @@ window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
 // Set the theme attribute before the first paint to avoid a flash of the wrong theme.
 document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
 
-// English is the principal language — ensure it's set before render
+// First-ever visit (no stored preference yet): default to the visitor's browser/
+// device language, falling back to English when it isn't one we support. Ensure
+// it's set before render so the very first paint is already in the right language.
 const storedLanguage = localStorage.getItem('language');
-if (!storedLanguage || !['en', 'pt', 'fr', 'es'].includes(storedLanguage)) {
-  localStorage.setItem('language', 'en');
+if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)) {
+  localStorage.setItem('language', detectBrowserLanguage());
 }
 
 createRoot(document.getElementById('root')!).render(
