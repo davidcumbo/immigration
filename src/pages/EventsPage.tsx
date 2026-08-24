@@ -77,7 +77,7 @@ export function EventsPage() {
   }, [events, searchQuery, selectedCountry, selectedCategory, cityFilter, timeframe, onlyMine, profile?.id]);
 
   return (
-    <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
+    <div className="mx-auto min-h-screen max-w-6xl bg-background px-4 pb-24 text-foreground sm:px-6 lg:px-8">
       <PageHeader
         backTo="/"
         icon={<Calendar className="text-accent shrink-0" size={28} />}
@@ -142,7 +142,7 @@ export function EventsPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {isLoading ? (
           Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)
         ) : filtered.length === 0 ? (

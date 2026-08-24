@@ -84,7 +84,7 @@ export function CompleteProfilePage({ userId, onComplete }: { userId: string; on
           <span className="font-semibold text-lg text-foreground">HIMMIH</span>
         </div>
 
-        <h1 className="text-xl sm:text-2xl font-semibold text-foreground mb-2 text-center">
+        <h1 className="mb-2 text-center text-2xl font-bold tracking-tight text-foreground">
           {t('completeProfileTitle')}
         </h1>
         <p className="text-xs sm:text-sm font-semibold text-muted-foreground mb-6 text-center leading-relaxed">

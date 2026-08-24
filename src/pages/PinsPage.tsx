@@ -20,7 +20,7 @@ export function PinsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground px-1 sm:px-4 pb-20">
+    <div className="min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto">
         <PageHeader
           backTo="/"

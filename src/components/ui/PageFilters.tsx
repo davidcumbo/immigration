@@ -22,7 +22,7 @@ export function SearchField({
   ...inputProps
 }: SearchFieldProps) {
   return (
-    <div className={cn('relative w-full md:w-72 shrink-0', wrapperClassName)}>
+    <div className={cn('relative w-full shrink-0 md:w-80', wrapperClassName)}>
       <Icon
         size={14}
         aria-hidden="true"
@@ -34,7 +34,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'h-8 w-full rounded-sm border border-border bg-background pl-9 pr-8 text-xs font-semibold text-foreground outline-none transition-colors',
+          'h-11 w-full rounded-lg border border-border bg-background pl-10 pr-9 text-sm font-medium text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           className,
@@ -103,27 +103,13 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          'ml-auto hidden size-10 shrink-0 place-items-center rounded text-foreground transition-colors md:grid',
+          'ml-auto grid size-10 shrink-0 place-items-center rounded-lg border border-border text-foreground transition-colors md:hidden',
           'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
           triggerClassName,
         )}
       >
         <Filter size={18} aria-hidden="true" />
       </button>
-
-      {typeof document !== 'undefined' && createPortal(
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={triggerLabel}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className="mobile-filter-trigger fixed right-2.5 top-2 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
-        >
-          <Filter size={18} aria-hidden="true" />
-        </button>,
-        document.body,
-      )}
 
       {typeof document !== 'undefined' && createPortal(
         <AnimatePresence>
@@ -185,8 +171,8 @@ export function PageFilterBar({
     <section
       aria-label={typeof label === 'string' ? label : 'Search and filters'}
       className={cn(
-        'mb-12 flex flex-col gap-3 rounded-sm border border-border bg-surface p-3',
-        'md:flex-row md:items-center md:justify-between',
+        'flex flex-col gap-3 bg-surface p-4',
+        'md:flex-row md:items-center md:justify-between md:p-5',
         className,
       )}
     >
@@ -206,27 +192,24 @@ export function PageFilterBar({
           </SearchButton>
         )}
       </div>
-      {hasFilters && (
-        <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>
-          {children}
-        </FilterDialog>
-      )}
+      {hasFilters && <div className="hidden min-w-0 flex-wrap items-center justify-end gap-2 md:flex [&>*]:min-w-[150px]">{children}</div>}
+      {hasFilters && <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>{children}</FilterDialog>}
     </section>
   );
 }
 
 export const filterSelectClassName = cn(
-  'h-8 min-w-0 max-w-full rounded-sm border border-border bg-background px-2.5 text-xs font-semibold text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground outline-none transition-colors',
   'hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40 cursor-pointer',
 );
 
 export const filterInputClassName = cn(
-  'h-8 min-w-0 max-w-full rounded-sm border border-border bg-background px-2.5 text-xs font-semibold text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground outline-none transition-colors',
   'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
 );
 
 export const filterToggleClassName = (active: boolean) => cn(
-  'flex h-8 items-center justify-center rounded-sm border px-3 text-xs font-semibold transition-colors',
+  'flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition-colors',
   active
     ? 'border-accent bg-accent text-black font-bold'
     : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground',
@@ -240,7 +223,7 @@ export function SearchButton({ className, children, ...props }: SearchButtonProp
       type="button"
       {...props}
       className={cn(
-        'h-8 shrink-0 rounded-sm border border-accent bg-accent px-4 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
+        'h-11 shrink-0 rounded-lg border border-accent bg-accent px-5 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >

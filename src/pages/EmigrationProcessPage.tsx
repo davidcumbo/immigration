@@ -69,7 +69,7 @@ export function EmigrationProcessPage() {
   };
 
   return (
-    <div className="px-1 sm:px-6 md:px-10 pb-20 bg-background min-h-screen text-foreground">
+    <div className="min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-10">
       {/* Header */}
       <div className="max-w-7xl mx-auto">
         <PageHeader

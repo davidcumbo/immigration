@@ -354,7 +354,7 @@ function Metric({ icon, value, label }: { icon: React.ReactNode; value: number; 
 
 function JourneyDetailSkeleton() {
   return (
-    <div className="mx-auto min-h-screen max-w-7xl space-y-5 px-1 pb-28 pt-4 sm:px-4 md:px-8 md:pt-12">
+    <div className="mx-auto min-h-screen max-w-7xl space-y-5 px-4 pb-28 pt-4 sm:px-6 lg:px-8 md:pt-12">
       <Skeleton className="hidden h-20 w-full rounded-sm md:block" />
       <div className="grid overflow-hidden rounded-sm border border-border bg-surface lg:grid-cols-2">
         <Skeleton className="h-[280px] rounded-none sm:h-[360px] lg:h-[440px]" />

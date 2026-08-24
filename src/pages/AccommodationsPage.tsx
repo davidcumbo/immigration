@@ -222,9 +222,9 @@ export function AccommodationsPage() {
         </PageFilterBar>
       </div>
 
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20">
+      <div className="relative z-20 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <AccommodationCardSkeleton key={i} />
             ))}
@@ -238,7 +238,7 @@ export function AccommodationsPage() {
             <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredAccommodations.map((acc, index) => (
               <motion.div 
                 key={acc.id}

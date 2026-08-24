@@ -706,7 +706,7 @@ export function MarketPage() {
   const totalUserSalesValue = salesRecords.reduce((acc, curr) => acc + curr.price, 0);
 
   return (
-    <div className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] bg-background text-foreground min-h-screen">
+    <div className="mx-auto min-h-screen max-w-7xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
       {/* Header */}
       <PageHeader
         backTo="/"

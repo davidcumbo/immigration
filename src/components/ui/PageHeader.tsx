@@ -16,35 +16,35 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ icon, title, subtitle, backTo, onBack, right, className, showOnMobile = false, suppressMobileRightContainer = false }: PageHeaderProps) {
-  const backButtonClassName = 'w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 hover:text-foreground';
+  const backButtonClassName = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50';
 
   return (
     <>
-      <div className={cn(showOnMobile ? 'flex' : 'hidden md:flex', 'flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8 border-b border-border pt-12 pb-8', className)}>
-        <div className="min-w-0 flex flex-col gap-2">
-          <div className="flex items-center gap-3">
+      <header className={cn(showOnMobile ? 'flex' : 'hidden md:flex', 'mb-8 flex-col items-start justify-between gap-5 border-b border-border pb-7 pt-10 md:flex-row md:items-center', className)}>
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <div className="flex items-center gap-3.5">
             {backTo ? (
               <Link to={backTo} className={backButtonClassName}>
-                <ArrowLeft size={24} />
+                <ArrowLeft size={20} />
               </Link>
             ) : (
               <button type="button" onClick={onBack} className={backButtonClassName}>
-                <ArrowLeft size={24} />
+                <ArrowLeft size={20} />
               </button>
             )}
             {icon}
-            <h1 className="text-base font-semibold text-foreground leading-8">
+            <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight text-foreground">
               {title}
             </h1>
           </div>
           {subtitle && (
-            <p className="text-muted-foreground text-sm font-semibold leading-relaxed flex flex-wrap items-center gap-x-3 gap-y-1 ml-11">
+            <p className="m-0 ml-[3.375rem] flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal leading-6 text-muted-foreground">
               {subtitle}
             </p>
           )}
         </div>
         {right}
-      </div>
+      </header>
       {!showOnMobile && !suppressMobileRightContainer && (
         <div className={cn('md:hidden pt-4', right && 'mb-8')} aria-hidden={!right || undefined}>
           {right}

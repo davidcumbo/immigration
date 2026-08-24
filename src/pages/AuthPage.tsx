@@ -250,7 +250,7 @@ export function AuthPage() {
         
         {/* Left Form & CTA Column */}
         <div className="flex flex-col justify-center max-w-md w-full mx-auto lg:mx-0">
-          <h1 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
+          <h1 className="mb-2 text-2xl font-bold tracking-tight text-foreground">
             {language === 'pt' ? 'Acontecendo agora.' : language === 'fr' ? 'Ça se passe maintenant.' : 'Happening now.'}
           </h1>
 

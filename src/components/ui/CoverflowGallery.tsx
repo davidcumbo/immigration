@@ -50,7 +50,7 @@ export interface CoverflowGalleryProps {
    */
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
   /** Extra content drawn inside each card, above the image and below the scrim. */
-  renderOverlay?: (slide: CoverflowSlide, isActive: boolean) => React.ReactNode;
+  renderOverlay?: (slide: CoverflowSlide, isActive: boolean, distanceFromCenter: number) => React.ReactNode;
   className?: string;
   cardClassName?: string;
   ariaLabel?: string;
@@ -244,7 +244,7 @@ export function CoverflowGallery({
   return (
     <div
       ref={rootRef}
-      className={cn('relative flex items-center justify-center overflow-hidden outline-none', className)}
+      className={cn('relative flex items-center justify-center overflow-visible outline-none', className)}
       style={{ perspective: `${PERSPECTIVE}px`, touchAction: 'pan-y' }}
       tabIndex={0}
       role="group"
@@ -287,7 +287,7 @@ export function CoverflowGallery({
               aria-hidden={!visible}
               aria-label={slide.title}
               className={cn(
-                'absolute left-1/2 top-1/2 overflow-hidden rounded-sm bg-surface-2',
+                'absolute left-1/2 top-1/2 overflow-visible rounded-sm bg-surface-2',
                 !isActive && 'cursor-pointer',
                 isActive && onSelect && 'cursor-pointer',
                 cardClassName
@@ -301,6 +301,9 @@ export function CoverflowGallery({
                 transition: transitionCss,
                 opacity: visible ? 1 : 0,
                 pointerEvents: visible ? 'auto' : 'none',
+                zIndex: visible ? MAX_VISIBLE + 1 - ax : 0,
+                backfaceVisibility: 'hidden',
+                willChange: reduceMotion ? undefined : 'transform, opacity',
               }}
             >
               {slide.src && (
@@ -309,19 +312,19 @@ export function CoverflowGallery({
                   alt={slide.alt ?? slide.title ?? ''}
                   draggable={false}
                   referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover select-none"
+                  className="absolute inset-0 h-full w-full select-none rounded-sm object-cover"
                 />
               )}
 
               {(showTitle || renderOverlay) && (
-                <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80 pointer-events-none" />
+                <div className="pointer-events-none absolute inset-0 rounded-sm bg-gradient-to-b from-black/30 via-transparent to-black/80" />
               )}
 
-              {renderOverlay?.(slide, isActive)}
+              {renderOverlay?.(slide, isActive, ax)}
 
               {showTitle && slide.title && (
                 <div className="absolute bottom-3 left-3 right-3 pointer-events-none">
-                  <p className="text-sm font-bold text-white leading-tight line-clamp-2 whitespace-pre-line">
+                  <p className="m-0 line-clamp-2 text-center text-xs font-semibold leading-tight text-white drop-shadow-md whitespace-pre-line">
                     {slide.title}
                   </p>
                 </div>
@@ -329,7 +332,7 @@ export function CoverflowGallery({
 
               {/* Darkens everything but the centre card, the effect's own focus cue. */}
               <div
-                className="absolute inset-0 bg-black pointer-events-none"
+                className="pointer-events-none absolute inset-0 rounded-sm bg-black"
                 style={{
                   opacity: cardDim,
                   transition: reduceMotion ? 'none' : `opacity ${duration}s ${EASE}`,

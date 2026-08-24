@@ -1563,7 +1563,7 @@ export function ProfilePage() {
             </div>
 
             {/* Marketplace Card */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="p-3 border-b border-border flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
                 <Link to="/market" className="text-sm font-semibold text-accent hover:underline transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
@@ -1594,7 +1594,7 @@ export function ProfilePage() {
             </div>
 
             {/* My Groups Card */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="p-3 border-b border-border flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <Users size={12} className="text-accent" />
@@ -1630,7 +1630,7 @@ export function ProfilePage() {
             </div>
 
             {/* My Hired Services (Bookings) */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden font-[Inter]">
+            <div className="bg-surface border border-border rounded-sm overflow-hidden">
               <div className="p-3 border-b border-border flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <Briefcase size={12} className="text-accent" />
@@ -1675,7 +1675,7 @@ export function ProfilePage() {
             </div>
 
             {/* Intro/About Card */}
-            <div className="bg-surface border border-border rounded-sm p-4 font-[Inter]">
+            <div className="bg-surface border border-border rounded-sm p-4">
                <h3 className="text-sm font-semibold text-muted-foreground mb-4">{t('aboutTheCitizen')}</h3>
                <div className="space-y-4">
                  <div className="flex items-center gap-3">

@@ -505,7 +505,7 @@ export function BlogPage() {
 
   if (activeReadingPost) {
     return (
-      <div id="blog-reader-view" className="max-w-4xl mx-auto px-4 py-8 animate-in fade-in duration-300 font-[Inter] mb-12">
+      <div id="blog-reader-view" className="mx-auto mb-12 max-w-4xl animate-in px-4 py-8 fade-in duration-300 sm:px-6 lg:px-8">
         {/* Back Button */}
         <button
           id="btn-back-to-blog"
@@ -596,7 +596,7 @@ export function BlogPage() {
   }
 
   return (
-    <div id="blog-container" className="max-w-7xl mx-auto px-1 sm:px-4 font-[Inter] mb-12">
+    <div id="blog-container" className="mx-auto mb-12 max-w-7xl px-4 sm:px-6 lg:px-8">
       {/* Header Panel */}
       <PageHeader
         backTo="/"
@@ -716,7 +716,7 @@ export function BlogPage() {
               )}
 
               {/* Grid of Remaining Posts */}
-              <div id="blog-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+              <div id="blog-grid" className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {(selectedCategory === 'Todos' && !searchQuery ? remainingPosts : filteredPosts).map((post) => (
                   <div 
                     key={post.id}
@@ -837,7 +837,7 @@ export function BlogPage() {
               )}
 
               {/* Grid of Remaining News */}
-              <div id="news-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+              <div id="news-grid" className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {(newsCategory === 'Todos' && !searchQuery ? remainingNews : filteredNews).map((post) => (
                   <div 
                     key={post.id}

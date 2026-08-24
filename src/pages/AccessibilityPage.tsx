@@ -194,7 +194,7 @@ export function AccessibilityPage() {
               <Accessibility size={13} />
               <span>{isPt ? t('digitalInclusion') : isFr ? 'Inclusion Numérique' : 'Digital Inclusion'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {isPt ? 'Acessibilidade Universal' : isFr ? 'Accessibilité Universelle' : 'Universal Accessibility'}
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">

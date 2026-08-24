@@ -279,7 +279,7 @@ export function CountriesPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <PageHeader
           backTo="/"
@@ -320,7 +320,7 @@ export function CountriesPage() {
       </div>
 
       {/* Stats Grid */}
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-20 grid grid-cols-2 md:grid-cols-4 gap-4 mb-20">
+      <div className="relative z-20 mx-auto mb-20 grid max-w-7xl grid-cols-2 gap-4 px-4 sm:px-6 md:grid-cols-4 lg:px-8">
         {STATS.map((stat, index) => (
           <motion.div
             key={stat.label}
@@ -335,7 +335,7 @@ export function CountriesPage() {
         ))}
       </div>
 
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-32 space-y-10">
+      <div className="mx-auto max-w-7xl space-y-10 px-4 pb-32 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-2 px-4">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
@@ -344,7 +344,7 @@ export function CountriesPage() {
         </div>
 
         {/* Country Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         {filteredCountries.map((country, index) => (
           <motion.div
             layout

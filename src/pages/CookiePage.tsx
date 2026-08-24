@@ -149,7 +149,7 @@ export function CookiePage() {
               <Cookie size={13} />
               <span>{isPt ? t('cookiePolicy') : isFr ? 'Politique des Cookies' : 'Cookie Policy'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {isPt ? 'Uso de Cookies' : isFr ? 'Utilisation des Cookies' : 'Cookie Use'}
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">

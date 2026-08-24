@@ -79,7 +79,7 @@ export function ScholarshipsPage() {
 
   return (
     <div className="min-h-screen bg-background" data-loading={loading}>
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <PageHeader
           backTo="/"
@@ -102,15 +102,15 @@ export function ScholarshipsPage() {
         </PageFilterBar>
       </div>
 
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <ScholarshipCardSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {filteredScholarships.length === 0 ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 flex items-center justify-center text-muted-foreground mb-8 border border-border opacity-40">

@@ -22,11 +22,16 @@ export function Modal({
   wide?: boolean;
 }) {
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [onClose]);
 
   return (
@@ -37,7 +42,7 @@ export function Modal({
     // a row with its own onClick) from also triggering that row's own handler,
     // since React re-bubbles through the component tree even out of a portal.
     <div
-      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-6"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6"
       onClick={(e) => e.stopPropagation()}
     >
       <motion.div
@@ -54,21 +59,21 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`relative w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[90vh] flex flex-col bg-surface border border-border rounded-t-sm sm:rounded-sm`}
+        className={`relative flex max-h-[94vh] w-full flex-col overflow-hidden border border-border bg-surface shadow-2xl sm:max-h-[90vh] ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'} rounded-t-xl sm:rounded-xl`}
       >
-        <div className="flex items-center justify-between gap-4 p-5 border-b border-border shrink-0">
-          <h3 className="text-base font-semibold text-foreground truncate">{title}</h3>
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6 sm:py-5">
+          <h3 className="m-0 truncate text-lg font-bold text-foreground">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-muted-foreground hover:text-foreground"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <X size={18} />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto grow">{children}</div>
-        {footer && <div className="p-5 border-t border-border shrink-0 flex gap-3">{footer}</div>}
+        <div className="custom-scrollbar grow overflow-y-auto p-5 sm:p-6">{children}</div>
+        {footer && <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-border p-5 sm:flex-row sm:justify-end sm:p-6">{footer}</div>}
       </motion.div>
     </div>
   );

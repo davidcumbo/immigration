@@ -186,7 +186,7 @@ export function TermsPage() {
               <Scale size={13} />
               <span>{isPt ? t('termsOfUse') : isFr ? 'Conditions d\'Utilisation' : 'Terms & Conditions'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {isPt ? 'Termos de Serviço' : isFr ? 'Conditions d\'Utilisation' : 'Terms of Service'}
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">

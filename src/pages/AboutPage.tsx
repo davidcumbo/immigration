@@ -163,7 +163,7 @@ export function AboutPage() {
               <span>{isPt ? t('aboutImmiWay') : isFr ? 'À Propos d\'HIMMIH' : 'About HIMMIH'}</span>
             </div>
             
-            <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-foreground leading-tight">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground leading-tight">
               {isPt ? 'Transformando a ' : isFr ? 'Transformer la ' : 'Transforming '}
               <span className="text-accent">{isPt ? 'Mobilidade Humana Global' : isFr ? 'Mobilité Mondiale' : 'Global Mobility'}</span>
             </h1>

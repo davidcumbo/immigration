@@ -450,26 +450,26 @@ export function Feed() {
       // Sort DESC by timestamp to ensure newer items appear at the top
       mergedItems.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-      // Interleave Turismo Post Group (Historias) every 5 items
-      let interleaved: any[] = [];
-      let tIdx = 0;
+      // Recommended experiences are intentionally editorial rather than a
+      // mechanical ad slot. A stable daily seed decides both whether the card
+      // appears and where it sits, so it never jumps around during refetches.
+      // It is considered only on the first feed page, therefore it can appear
+      // at most once in the complete feed (and on some days not at all).
       const tData = turismoData || [];
+      const interleaved: any[] = [...mergedItems];
+      const dailyKey = `${new Date().toISOString().slice(0, 10)}:${session?.user?.id || 'visitor'}`;
+      const dailyHash = Array.from(dailyKey).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 2166136261);
+      const shouldShowExperiences = page === 0 && tData.length > 0 && dailyHash % 100 >= 35;
 
-      for (let i = 0; i < mergedItems.length; i++) {
-        interleaved.push(mergedItems[i]);
-
-        // Interleave Turismo Post Group (Historias) every 5 items
-        if ((interleaved.length % 5 === 0) && tIdx < tData.length) {
-          const chunk = tData.slice(tIdx, tIdx + 3);
-          if (chunk.length > 0) {
-            interleaved.push({
-              id: `turismo-group-${page}-${tIdx}`,
-              type: 'turismo_group',
-              posts: chunk
-            });
-            tIdx += chunk.length;
-          }
-        }
+      if (shouldShowExperiences) {
+        const insertionIndex = interleaved.length > 1
+          ? 1 + ((dailyHash >>> 8) % (interleaved.length - 1))
+          : interleaved.length;
+        interleaved.splice(insertionIndex, 0, {
+          id: `turismo-group-${dailyKey}`,
+          type: 'turismo_group',
+          posts: tData,
+        });
       }
 
       return {

@@ -80,7 +80,7 @@ export function StoriesCoverflow() {
           id: story.id,
           src: story.media_url,
           alt: t('storyAlt'),
-          title: story.description || story.full_name || t('user'),
+          title: story.full_name || t('user'),
         })),
     [stories, t]
   );
@@ -142,6 +142,10 @@ export function StoriesCoverflow() {
               directly below — the band's own composer button only appears
               inline in its empty state, when that bar has nothing to post yet. */}
           <div className="lg:col-span-8 w-full h-full relative pt-1 pb-12">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-7 left-1/2 z-0 h-14 w-[min(72%,520px)] -translate-x-1/2 rounded-full bg-black opacity-95 blur-2xl"
+            />
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
                 <Skeleton className="w-[92px] h-[128px] sm:w-[116px] sm:h-[161px] bg-white/10" />
@@ -166,11 +170,12 @@ export function StoriesCoverflow() {
               </div>
             ) : (
               <CoverflowGallery
-                className="w-full h-full"
+                className="z-10 h-full w-full"
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight
                 fitInset={8}
+                duration={0.65}
                 showTitle
                 activeIndex={activeIndex}
                 onIndexChange={setActiveIndex}
@@ -181,20 +186,23 @@ export function StoriesCoverflow() {
                   setOriginRect(rect);
                   setOpenId(slide.id);
                 }}
-                renderOverlay={(slide, isActive) => {
+                renderOverlay={(slide, isActive, distanceFromCenter) => {
                   const story = byId.get(slide.id);
                   if (!story) return null;
+                  const showAvatar = distanceFromCenter <= 1;
                   // Both chips live along the top edge: the gallery draws the story's
                   // caption along the bottom one, and a reaction count sitting there
                   // too would land on top of it.
                   return (
-                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2 pointer-events-none">
-                      <Avatar
-                        src={story.avatar_url}
-                        className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden"
-                      />
+                    <div className="pointer-events-none absolute inset-x-3 top-0 flex -translate-y-1/2 items-start justify-center">
+                      {showAvatar && (
+                        <Avatar
+                          src={story.avatar_url}
+                          className="h-8 w-8 overflow-hidden rounded-full border-2 border-accent bg-surface shadow-md"
+                        />
+                      )}
                       {isActive && (story.reactions_count ?? 0) > 0 && (
-                        <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 rounded-sm text-xs font-bold text-white">
+                        <span className="absolute right-0 top-0 flex items-center gap-1 rounded-sm bg-black/40 px-1.5 py-0.5 text-xs font-bold text-white">
                           <Heart size={10} className="fill-white" />
                           {story.reactions_count}
                         </span>

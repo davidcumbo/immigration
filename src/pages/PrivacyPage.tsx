@@ -174,7 +174,7 @@ export function PrivacyPage() {
               <Shield size={13} />
               <span>{isPt ? t('dataProtection') : isFr ? 'Protection des Données' : 'Data Protection'}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {isPt ? 'Política de Privacidade' : isFr ? 'Politique de Confidentialité' : 'Privacy Policy'}
             </h1>
             <p className="text-sm sm:text-xs text-muted-foreground font-semibold leading-relaxed">

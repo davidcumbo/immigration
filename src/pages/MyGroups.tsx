@@ -194,7 +194,7 @@ export default function MyGroups() {
 
         {/* Groups Grid */}
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {[1, 2, 3, 4].map(i => (
               <CardSkeleton key={i} />
             ))}
@@ -219,7 +219,7 @@ export default function MyGroups() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {sortedGroups.map((group, index) => {
               const isPinned = pinnedIds.includes(group.id);
               return (

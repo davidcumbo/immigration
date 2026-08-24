@@ -2756,7 +2756,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
         />
       </div>
 
-      <main className="max-w-7xl mx-auto px-1 py-4 sm:px-4 md:p-6 lg:p-8">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 md:p-6 lg:p-8">
         {/* Navigation Tabs - Elegant Reddit Style */}
         <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-surface p-1 rounded-sm border border-border">
           {[

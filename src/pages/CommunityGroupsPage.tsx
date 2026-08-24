@@ -83,7 +83,7 @@ export function CommunityGroupsPage() {
   });
 
   return (
-    <div className="px-1 sm:px-6 md:px-12 pb-20 bg-background min-h-screen text-foreground">
+    <div className="min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-10">
       <div className="max-w-7xl mx-auto">
         <PageHeader
           backTo="/"
@@ -104,13 +104,13 @@ export function CommunityGroupsPage() {
         />
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <CommunityGroupSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-1">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredGroups.map((group, index) => (
               <motion.div
                 key={group.id}
