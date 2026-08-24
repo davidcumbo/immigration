@@ -328,6 +328,7 @@ export function ChatGroupPage() {
 
   const [groupName, setGroupName] = useState<string>((location.state as { name?: string })?.name || "Comunidade");
   const [groupFlag, setGroupFlag] = useState<string>('');
+  const [groupCountryCode, setGroupCountryCode] = useState<string>('');
   const [activeMessageMenuId, setActiveMessageMenuId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -388,15 +389,15 @@ export function ChatGroupPage() {
       if (error) throw error;
       if (data) {
         const destination = matchDestinationCountry(data.name || '');
-        const displayName = destination
-          ? getNationalityLabel(data.country_code)
-          : (data.name || "Comunidade");
+        const nationalityLabel = getNationalityLabel(data.country_code);
+        const displayName = nationalityLabel || data.name || "Comunidade";
         setGroupName(displayName);
         // Every community_groups row carries its own flag (country flag for
         // nation-based groups, a themed emoji like 🤝/🌍/💻 for the rest) —
         // independent of whether the name-matching above recognized a country,
         // so this doesn't gate on `destination` the way the label above does.
         setGroupFlag(data.flag || destination?.flag || '');
+        setGroupCountryCode(data.country_code || destination?.key || '');
         setGroupColor(data.color || '#0079d3');
         setGroupBannerUrl(data.banner_url || '');
         setGroupDescription(data.description || '');
@@ -1303,7 +1304,7 @@ export function ChatGroupPage() {
                 style={{ backgroundColor: groupColor || '#0079d3' }}
               >
                 {(() => {
-                  const code = flagEmojiToCountryCode(groupFlag);
+                  const code = groupCountryCode.toLowerCase() || flagEmojiToCountryCode(groupFlag);
                   return code ? (
                     <img
                       src={`https://flagcdn.com/w160/${code}.png`}
