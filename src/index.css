@@ -245,15 +245,15 @@
   scrollbar-width: none;
 }
 
-/* Maintain a deliberate mobile content gutter across platform pages. */
+/* Mobile cards sit nearly flush with the platform edges, matching the feed. */
 @media (max-width: 639px) {
   .platform-mobile-card-gutter > [class*="px-"],
   .platform-mobile-card-gutter > [class~="p-4"],
   .platform-mobile-card-gutter > [class~="p-6"],
   .platform-mobile-card-gutter > [class~="p-8"],
   .platform-mobile-card-gutter :where([class*="max-w-"].mx-auto)[class*="px-"] {
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
+    padding-left: 0.25rem !important;
+    padding-right: 0.25rem !important;
   }
 }
 
