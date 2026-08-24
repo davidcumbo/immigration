@@ -10,6 +10,7 @@ import {
 //
 // Checked longest-prefix-first, same convention as pageTitles.ts.
 export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
+  ['/profile/community', Users],
   ['/profile', User],
   ['/pins', MapPinned],
   ['/credits', Zap],

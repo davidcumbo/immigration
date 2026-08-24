@@ -3255,6 +3255,10 @@ const translations = {
   cmContributionsUnavailable: { en: "Not tracked on this platform yet", pt: "Ainda não registado nesta plataforma", fr: "Pas encore suivi sur cette plateforme", es: "Aún no registrado en esta plataforma" },
   cmContributionHistory: { en: "Contribution history", pt: "Histórico de contribuições", fr: "Historique des contributions", es: "Historial de contribuciones" },
   cmNoContributions: { en: "No confirmed contributions yet.", pt: "Ainda não há contribuições confirmadas.", fr: "Aucune contribution confirmée pour l'instant.", es: "Aún no hay contribuciones confirmadas." },
+  communityParticipationChart: { en: "Event participation", pt: "Participação nos eventos", fr: "Participation aux événements", es: "Participación en eventos" },
+  communityMemberSummary: { en: "Member summary", pt: "Resumo do membro", fr: "Résumé du membre", es: "Resumen del miembro" },
+  lastSixMonths: { en: "Last 6 months", pt: "Últimos 6 meses", fr: "6 derniers mois", es: "Últimos 6 meses" },
+  communityList: { en: "Your in-person communities", pt: "Suas comunidades presenciais", fr: "Vos communautés en présentiel", es: "Tus comunidades presenciales" },
 
   // Contributions tab
   cmContribTotal: { en: "Confirmed total", pt: "Total confirmado", fr: "Total confirmé", es: "Total confirmado" },

@@ -1119,32 +1119,71 @@ export function ProfilePage() {
 
               {/* Comunidade Presencial */}
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
-                <div className="bg-surface border border-border rounded-sm p-6 mb-6">
-                  <h3 className="text-sm font-semibold text-foreground mb-4">{t('inPersonCommunity')}</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-                    <div>
-                      <div className="text-lg font-semibold text-accent">🛂 {profile.community_visas || 0}</div>
-                      <div className="text-xs text-muted-foreground font-semibold mt-1">{t('communityVisas')}</div>
+                <div
+                  role={isOwnProfile ? 'link' : undefined}
+                  tabIndex={isOwnProfile ? 0 : undefined}
+                  onClick={() => isOwnProfile && navigate('/profile/community')}
+                  onKeyDown={(event) => {
+                    if (isOwnProfile && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      navigate('/profile/community');
+                    }
+                  }}
+                  className={cn(
+                    'mb-6 overflow-hidden rounded-sm border border-border bg-surface transition-colors',
+                    isOwnProfile && 'cursor-pointer hover:border-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/40'
+                  )}
+                >
+                  <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10">
+                      <Users size={17} className="text-accent" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="m-0 text-sm font-bold text-foreground">{t('inPersonCommunity')}</h3>
+                      <p className="m-0 mt-0.5 text-[11px] font-semibold text-muted-foreground">{t('communityPresenceSummary')}</p>
                     </div>
-                    <div>
-                      <div className="text-lg font-semibold text-accent">{communityStats?.eventsAttended || 0}</div>
-                      <div className="text-xs text-muted-foreground font-semibold mt-1">{t('eventsAttended')}</div>
-                    </div>
-                    {communityStats?.lastEventTitle && (
-                      <div>
-                        <div className="text-sm font-semibold text-foreground truncate">
-                          {communityStats.lastEventTitle}{communityStats.lastEventCity ? ` — ${communityStats.lastEventCity}` : ''}
-                        </div>
-                        <div className="text-xs text-muted-foreground font-semibold mt-1">{t('lastEvent')} · {t('lastCity')}</div>
-                      </div>
-                    )}
-                    {communityStats?.lastParticipationAt && (
-                      <div>
-                        <div className="text-sm font-semibold text-foreground">{new Date(communityStats.lastParticipationAt).toLocaleDateString()}</div>
-                        <div className="text-xs text-muted-foreground font-semibold mt-1">{t('lastParticipation')}</div>
-                      </div>
-                    )}
+                    {isOwnProfile && <ArrowLeft size={16} className="ml-auto rotate-180 text-muted-foreground" />}
                   </div>
+
+                  <div className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4">
+                    <div className="flex min-w-0 items-center gap-3 rounded-sm border border-border bg-background px-3 py-2.5">
+                      <Shield size={16} className="shrink-0 text-accent" />
+                      <div className="min-w-0">
+                        <p className="m-0 text-lg font-black leading-none text-foreground">{profile.community_visas || 0}</p>
+                        <p className="m-0 mt-1 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('communityVisas')}</p>
+                      </div>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-3 rounded-sm border border-border bg-background px-3 py-2.5">
+                      <Calendar size={16} className="shrink-0 text-accent" />
+                      <div className="min-w-0">
+                        <p className="m-0 text-lg font-black leading-none text-foreground">{communityStats?.eventsAttended || 0}</p>
+                        <p className="m-0 mt-1 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('eventsAttended')}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {(communityStats?.lastEventTitle || communityStats?.lastParticipationAt) && (
+                    <div className="mx-3 mb-3 grid gap-3 border-t border-border pt-3 sm:mx-4 sm:mb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                      {communityStats?.lastEventTitle && (
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <MapPin size={14} className="shrink-0 text-accent" />
+                          <div className="min-w-0">
+                            <p className="m-0 truncate text-xs font-bold text-foreground">{communityStats.lastEventTitle}{communityStats.lastEventCity ? ` — ${communityStats.lastEventCity}` : ''}</p>
+                            <p className="m-0 mt-0.5 text-[10px] font-semibold text-muted-foreground">{t('lastEvent')}</p>
+                          </div>
+                        </div>
+                      )}
+                      {communityStats?.lastParticipationAt && (
+                        <div className="flex items-center gap-2.5 sm:text-right">
+                          <Clock size={14} className="shrink-0 text-muted-foreground" />
+                          <div>
+                            <p className="m-0 text-xs font-bold text-foreground">{new Date(communityStats.lastParticipationAt).toLocaleDateString()}</p>
+                            <p className="m-0 mt-0.5 text-[10px] font-semibold text-muted-foreground">{t('lastParticipation')}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
