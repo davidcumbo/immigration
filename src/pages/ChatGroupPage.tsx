@@ -1333,15 +1333,15 @@ export function ChatGroupPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <button className="p-2.5 bg-surface-2 hover:bg-foreground/10 rounded-full transition-all text-foreground border border-border">
-                    <Share2 size={18} />
+                <div className="flex items-center gap-2">
+                  <button className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10">
+                    <Share2 size={15} />
                   </button>
                   <button 
                     onClick={handleJoinGroup}
                     disabled={isJoining || isMember === true}
                     className={cn(
-                      "px-8 py-2 md:py-2.5 rounded-full font-semibold text-sm md:text-xs transition-all active:scale-95 border",
+                      "flex h-8 items-center justify-center rounded-full border px-4 text-xs font-semibold transition-all active:scale-95",
                       isMember === true 
                         ? "bg-white border-slate-200 text-slate-400 dark:bg-white/5 dark:border-white/10 dark:text-foreground/40 cursor-default" 
                         : "text-foreground hover:opacity-90"
