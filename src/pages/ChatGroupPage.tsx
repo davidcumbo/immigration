@@ -1324,14 +1324,6 @@ export function ChatGroupPage() {
                   <h1 className="text-base font-semibold tracking-tighter text-foreground">
                     {groupName}
                   </h1>
-                  <div className="flex items-center gap-2 mt-1">
-                    <p className="text-sm md:text-xs font-bold text-slate-500">
-                      g/{groupName?.toLowerCase().replace(/\s+/g, '')}
-                    </p>
-                    <span className="text-sm md:text-xs font-semibold text-blue-500 px-2 py-0.5 bg-blue-500/10 rounded-md">
-                      {groupCategory || 'COMUNIDADE'}
-                    </span>
-                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
