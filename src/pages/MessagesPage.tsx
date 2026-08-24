@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   MessageSquare, 
   Shield, 
@@ -15,7 +16,8 @@ import {
   Clock,
   X,
   Calendar,
-  Landmark
+  Landmark,
+  CheckCheck
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { PaymentModal } from '../components/PaymentModal';
@@ -84,6 +86,99 @@ const AccommodationPreview = ({ id }: { id: string }) => {
   );
 };
 
+function AppointmentsModal({
+  open,
+  onClose,
+  loading,
+  bookings,
+  t,
+}: {
+  open: boolean;
+  onClose: () => void;
+  loading: boolean;
+  bookings: any[];
+  t: (key: string) => string;
+}) {
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center" onClick={onClose}>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+          />
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('bookedServices')}
+            onClick={(event) => event.stopPropagation()}
+            className="relative flex w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
+            style={{ height: 'min(82vh, 720px)' }}
+          >
+            <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
+              <h3 className="text-center text-sm font-semibold text-foreground">{t('bookedServices')}</h3>
+              <button
+                type="button"
+                onClick={onClose}
+                className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+                aria-label={t('close')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4">
+              {loading ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="animate-spin text-accent" size={24} />
+                </div>
+              ) : bookings.length === 0 ? (
+                <div className="py-16 text-center">
+                  <Calendar size={28} className="mx-auto mb-4 text-muted-foreground" />
+                  <p className="text-sm font-semibold text-muted-foreground">{t('noServiceScheduledBetween')}</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-black/20 dark:divide-black/70">
+                  {bookings.map((booking) => (
+                    <div key={booking.id} className="py-4 text-left">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <h4 className="min-w-0 truncate text-sm font-bold text-foreground">
+                          {booking.service?.title || t('customServiceLabel')}
+                        </h4>
+                        <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-2 py-1 text-[10px] font-bold text-accent">
+                          {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-muted-foreground">
+                        <span className="flex items-center gap-1.5"><Calendar size={12} className="text-accent" />{new Date(booking.booking_date).toLocaleDateString()}</span>
+                        <span className="flex items-center gap-1.5"><Clock size={12} className="text-accent" />{booking.booking_time}</span>
+                        <span className="ml-auto text-[10px]">#{booking.id.slice(0, 6).toUpperCase()}</span>
+                      </div>
+                      {booking.service?.price && (
+                        <p className="mt-3 text-sm font-black text-accent">{booking.service.price} {booking.service.currency}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
 export function MessagesPage() {
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -95,6 +190,8 @@ export function MessagesPage() {
   const [userToBusinessMap, setUserToBusinessMap] = useState<Map<string, string>>(new Map());
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
+  const [conversationSearch, setConversationSearch] = useState('');
+  const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -693,32 +790,46 @@ export function MessagesPage() {
     }
 
   return (
-    <div className="flex h-[calc(100vh-48px)] bg-background overflow-hidden">
+    <div className="mx-auto flex h-[calc(100vh-48px)] w-full max-w-[1440px] overflow-hidden border-x border-border bg-background">
       {/* Sidebar */}
       <div className={cn(
-        "w-full md:w-[360px] border-r border-border flex flex-col bg-surface relative z-20",
+        "relative z-20 flex w-full flex-col border-r border-border bg-background md:w-[360px] lg:w-[390px]",
         selectedConv && "hidden md:flex"
       )}>
-        <div className="p-4 border-b border-border bg-surface shrink-0">
-          <div className="hidden md:flex items-center justify-between mb-4">
-             <h1 className="text-sm font-semibold text-foreground">{t('messages')}</h1>
+        <div className="shrink-0 border-b border-border bg-background px-4 pb-3 pt-4 sm:px-5">
+          <div className="mb-4 hidden items-center justify-between md:flex">
+             <h1 className="text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
+             <span className="text-[11px] font-bold text-muted-foreground">{conversations.length}</span>
           </div>
           <div className="relative group">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
             <input 
               type="text" 
               placeholder={t('search')}
-              className="w-full pl-10 pr-4 py-3 bg-surface border border-border rounded-sm text-xs focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold"
+              value={conversationSearch}
+              onChange={(event) => setConversationSearch(event.target.value)}
+              className="w-full rounded-lg border-0 bg-surface-2 py-2.5 pl-10 pr-4 text-xs font-semibold text-foreground outline-none ring-1 ring-transparent transition-all placeholder:text-muted-foreground/70 focus:ring-border"
             />
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+        <div className="custom-scrollbar flex-1 overflow-y-auto py-2">
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
               <ConversationSkeleton key={i} />
             ))
+          ) : conversations.filter((conv) => {
+              const query = conversationSearch.trim().toLowerCase();
+              return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
+            }).length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <Search size={24} className="mx-auto mb-3 text-muted-foreground" />
+              <p className="text-xs font-semibold text-muted-foreground">{t('noResultsForFilter')}</p>
+            </div>
           ) : (
-            conversations.map((conv) => (
+            conversations.filter((conv) => {
+              const query = conversationSearch.trim().toLowerCase();
+              return !query || conv.name.toLowerCase().includes(query) || (conv.lastMessage || '').toLowerCase().includes(query);
+            }).map((conv) => (
               <button
                 key={conv.id}
                 onClick={() => {
@@ -731,41 +842,41 @@ export function MessagesPage() {
                   setSearchParams({ id: conv.id, type: conv.type }, { replace: true });
                 }}
                 className={cn(
-                  "w-full px-4 py-3.5 flex items-center gap-3.5 rounded-sm border transition-all text-left relative group",
+                  "group relative flex w-full items-center gap-3.5 border-l-2 px-4 py-3 text-left transition-colors sm:px-5",
                   selectedConv?.id === conv.id 
-                    ? "bg-surface-2 border-accent/20" 
-                    : "bg-transparent border-transparent hover:bg-surface-2/40 hover:border-border"
+                    ? "border-l-accent bg-surface-2"
+                    : "border-l-transparent bg-transparent hover:bg-surface-2/60"
                 )}
               >
                 <div className="relative shrink-0">
-                  <div className="w-12 h-12 rounded-sm overflow-hidden bg-surface-2 border border-border">
+                  <div className="h-12 w-12 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
                     <Avatar src={conv.avatar} className="w-full h-full object-cover" />
                   </div>
-                  <div className="absolute bottom-[-2px] right-[-2px] w-3 h-3 bg-accent border-2 border-surface rounded-full" />
+                  <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-background bg-accent" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <div className={cn(
-                      "text-sm font-semibold text-foreground truncate",
-                      conv.unreadCount && "text-accent"
+                      "truncate text-sm font-bold text-foreground",
+                      conv.unreadCount && "font-black"
                     )}>
                       {conv.name}
                     </div>
                     {conv.lastMessageTime && (
-                      <span className="text-xs font-semibold text-muted-foreground shrink-0">
+                      <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">
                         {new Date(conv.lastMessageTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-1">
+                  <div className="mt-1 flex items-center justify-between gap-2">
                     <p className={cn(
-                      "text-sm font-semibold text-muted-foreground truncate opacity-90",
-                      conv.unreadCount && "text-foreground font-semibold"
+                      "truncate text-xs font-medium text-muted-foreground",
+                      conv.unreadCount && "font-bold text-foreground"
                     )}>
                       {conv.lastMessage || 'Nenhuma mensagem'}
                     </p>
                     {conv.unreadCount ? (
-                      <div className="w-2.5 h-2.5 bg-accent rounded-full shrink-0" />
+                      <div className="h-2 w-2 shrink-0 rounded-full bg-accent" />
                     ) : null}
                   </div>
                 </div>
@@ -777,7 +888,7 @@ export function MessagesPage() {
 
       {/* Main Chat Area */}
       <div className={cn(
-        "flex-1 flex flex-col bg-background relative h-full",
+        "relative flex h-full flex-1 flex-col bg-background",
         selectedConv && "fixed inset-0 z-[9999] h-[100dvh] md:relative md:inset-auto md:z-auto md:h-full",
         !selectedConv && "hidden md:flex"
       )}>
@@ -791,18 +902,18 @@ export function MessagesPage() {
                className="flex-1 flex flex-col min-h-0 h-full overflow-hidden text-left"
             >
                {/* Header */}
-              <header className="p-3.5 md:p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <div className="flex items-center gap-3">
+              <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-border bg-background px-3 sm:px-5">
+                <div className="flex min-w-0 items-center gap-3">
                   <button onClick={() => {
                     setSelectedConv(null);
                     setSearchParams({}, { replace: true });
-                  }} className="md:hidden p-2 hover:bg-surface-2 border border-border rounded-sm transition-all text-accent">
-                    <ArrowLeft size={16} />
+                  }} className="rounded-full p-2 text-foreground transition-colors hover:bg-surface-2 md:hidden">
+                    <ArrowLeft size={20} />
                   </button>
                   <div 
                     className={cn(
-                      "w-10 h-10 md:w-11 md:h-11 rounded-sm overflow-hidden shrink-0 border border-border",
-                      selectedConv.businessId && "cursor-pointer hover:border-accent transition-colors"
+                      "h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-border md:h-11 md:w-11",
+                      selectedConv.businessId && "cursor-pointer hover:ring-accent transition-colors"
                     )}
                     onClick={() => {
                       if (selectedConv.businessId) {
@@ -824,19 +935,18 @@ export function MessagesPage() {
                     }}
                   >
                     <h2 className={cn(
-                      "text-sm font-semibold text-foreground leading-tight truncate",
+                      "truncate text-sm font-black leading-tight text-foreground",
                       selectedConv.businessId && "hover:text-accent transition-colors"
                     )}>
                       {selectedConv.name}
                     </h2>
-                    <span className="text-xs font-semibold text-accent opacity-90 mt-0.5">{t('activeNow')}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {selectedConv.type === 'admin' && paymentAssistanceActive && (
                     <button
                       onClick={() => setShowPaymentModal(true)}
-                      className="px-3 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                      className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-black text-black transition-opacity hover:opacity-90"
                     >
                       <Landmark size={15} />
                       <span className="hidden sm:inline">{t('finPay') || 'Pagar'}</span>
@@ -846,16 +956,16 @@ export function MessagesPage() {
                     <button
                       onClick={() => setShowServices(!showServices)}
                       className={cn(
-                        "p-2.5 bg-surface border rounded-sm text-muted-foreground transition-all relative",
+                        "relative flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors",
                         showServices 
-                          ? "bg-accent/15 text-accent border-accent/30" 
-                          : "border-border hover:bg-surface-2 hover:text-foreground"
+                          ? "bg-accent/15 text-accent"
+                          : "hover:bg-surface-2 hover:text-foreground"
                       )}
                       title={t('appointments')}
                     >
                       <Calendar size={15} />
                       {bookings.length > 0 && !showServices && (
-                        <span className="absolute -top-1 -right-1 w-4 h-4 bg-accent rounded-sm text-xs flex items-center justify-center font-bold text-accent-foreground border border-surface">
+                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-accent text-[9px] font-black text-black">
                           {bookings.length}
                         </span>
                       )}
@@ -863,7 +973,8 @@ export function MessagesPage() {
                   )}
                   <button 
                     onClick={() => deleteConversation(selectedConv.id)}
-                    className="p-2.5 bg-surface border border-border text-muted-foreground hover:bg-accent/10 hover:border-accent/20 hover:text-accent rounded-sm transition-all"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                    title={t('delete')}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -872,62 +983,92 @@ export function MessagesPage() {
 
               <div className="flex-1 flex min-h-0 relative bg-background">
                 {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar bg-background min-h-0">
+                <div
+                  className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-background px-3 py-4 sm:px-6 lg:px-10"
+                  onClick={() => setActiveMessageActionsId(null)}
+                >
                   {loadingMessages ? (
                     <MessageSkeleton />
                   ) : (
                     <>
-                      <div className="py-16 flex flex-col items-center justify-center text-center max-w-sm mx-auto">
-                         <div className="w-20 h-20 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center text-accent mb-6">
-                            <Avatar src={selectedConv.avatar} className="w-full h-full rounded-sm object-cover" />
+                      <div className="mx-auto flex max-w-sm flex-col items-center justify-center py-10 text-center">
+                         <div className="mb-4 h-20 w-20 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
+                            <Avatar src={selectedConv.avatar} className="h-full w-full object-cover" />
                          </div>
-                         <h3 className="text-sm font-semibold text-foreground mb-2">{selectedConv.name}</h3>
-                         <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
+                         <h3 className="mb-1 text-sm font-black text-foreground">{selectedConv.name}</h3>
+                         <p className="text-xs font-medium leading-relaxed text-muted-foreground">
                            {t('secureConversationStart')}
                          </p>
                       </div>
                       {messages.map((msg, idx) => {
                         const isMe = msg.sender_id === user?.id;
                         const showDate = idx === 0 || new Date(msg.created_at).toDateString() !== new Date(messages[idx-1].created_at).toDateString();
+                        const nextMessage = messages[idx + 1];
+                        const isLastInGroup = !nextMessage
+                          || nextMessage.sender_id !== msg.sender_id
+                          || new Date(nextMessage.created_at).toDateString() !== new Date(msg.created_at).toDateString();
+                        const hasText = Boolean(msg.message?.trim());
                         
                         return (
-                          <div key={msg.id} className="space-y-2">
+                          <div key={msg.id}>
                             {showDate && (
-                              <div className="flex justify-center py-4">
-                                <span className="text-xs text-muted-foreground font-semibold">
+                              <div className="flex items-center gap-3 py-5">
+                                <span className="h-px flex-1 bg-border/70" />
+                                <span className="text-[10px] font-bold text-muted-foreground">
                                   {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
                                 </span>
+                                <span className="h-px flex-1 bg-border/70" />
                               </div>
                             )}
-                            <div className={cn("flex flex-col", isMe ? "items-end" : "items-start")}>
+                            <div className={cn(
+                              "flex items-end gap-2",
+                              isMe ? "justify-end" : "justify-start",
+                              isLastInGroup ? "mb-3" : "mb-1"
+                            )}>
+                              {!isMe && (
+                                <div className="h-7 w-7 shrink-0">
+                                  {isLastInGroup && (
+                                    <div className="h-7 w-7 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
+                                      <Avatar src={selectedConv.avatar} className="h-full w-full object-cover" />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                               <div className={cn(
-                                "max-w-[85%] md:max-w-[70%] group relative flex flex-col",
+                                "group relative flex max-w-[70%] flex-col sm:max-w-[68%] lg:max-w-[62%]",
                                 isMe ? "items-end" : "items-start"
                               )}>
                                 {msg.reply_to_id && (
-                                  <div className="mb-[-4px] pb-2 opacity-70 px-2 scale-95 origin-right">
-                                     <div className="p-2.5 bg-surface rounded-sm border-l-2 border-accent text-xs font-semibold text-muted-foreground">
+                                  <div className={cn("mb-1 max-w-full px-2 opacity-80", isMe ? "text-right" : "text-left")}>
+                                     <div className="truncate rounded-xl bg-surface-2 px-3 py-2 text-[11px] font-semibold text-muted-foreground">
                                         Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
                                      </div>
                                    </div>
                                 )}
                                 <div className={cn(
-                                  "px-4 py-3 rounded-sm relative transition-all group-hover:translate-y-[-1px] text-xs border leading-relaxed",
+                                  "relative cursor-pointer text-sm leading-5",
+                                  hasText ? "px-3.5 py-2.5" : "p-0",
                                   isMe 
-                                    ? "bg-accent border-accent/20 text-accent-foreground font-medium" 
-                                    : "bg-surface border-border text-foreground font-medium"
-                                )}>
+                                    ? "rounded-[18px] rounded-br-md bg-accent font-medium text-black"
+                                    : "rounded-[18px] rounded-bl-md bg-surface-2 font-medium text-foreground"
+                                )}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setActiveMessageActionsId((current) => current === msg.id ? null : msg.id);
+                                  }}
+                                >
                                   {msg.image_url && (
-                                    <div className="rounded-sm overflow-hidden mb-2 border border-border">
-                                      <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full cursor-pointer hover:opacity-90 transition-opacity" onClick={() => window.open(msg.image_url, '_blank')} />
+                                    <div className={cn("overflow-hidden rounded-2xl", hasText && "mb-2")}>
+                                      <img src={msg.image_url} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); window.open(msg.image_url, '_blank'); }} />
                                     </div>
                                   )}
-                                  <p className="whitespace-pre-wrap select-text">
+                                  {hasText && <p className="select-text whitespace-pre-wrap break-words">
                                     {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) => 
                                       part.match(/EDXIMMIG-USR-[A-Z0-9]+/) ? (
                                         <button 
                                           key={i} 
-                                          onClick={async () => {
+                                          onClick={async (event) => {
+                                            event.stopPropagation();
                                             const { data } = await supabase
                                               .from('business_profiles')
                                               .select('id')
@@ -935,41 +1076,65 @@ export function MessagesPage() {
                                               .maybeSingle();
                                             if (data) navigate(`/specialists/${data.id}`);
                                           }}
-                                          className="text-foreground hover:text-accent font-semibold underline transition-colors"
+                                          className={cn("font-bold underline transition-colors", isMe ? "text-black" : "text-accent")}
                                         >
                                           {part}
                                         </button>
                                       ) : part
                                     )}
-                                  </p>
+                                  </p>}
 
-                                  {/* Hover Actions */}
-                                  <div className={cn(
-                                    "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 bg-surface p-1.5 rounded-sm border border-border z-20",
-                                    isMe ? "-left-20" : "-right-20"
-                                  )}>
-                                    <button 
-                                      onClick={() => setReplyingTo(msg)} 
-                                      className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-accent transition-all" 
-                                      title={t('replyTitle')}
+                                  {activeMessageActionsId !== msg.id && (
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        setActiveMessageActionsId(msg.id);
+                                      }}
+                                      className={cn(
+                                        "absolute top-1/2 z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:flex",
+                                        isMe ? "-left-9" : "-right-9"
+                                      )}
+                                      title={t('moreOptions')}
+                                      aria-label={t('moreOptions')}
                                     >
-                                      <MessageSquare size={12} />
+                                      <MoreVertical size={15} />
                                     </button>
-                                    <button 
-                                      onClick={() => handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct')} 
-                                      className={cn("p-1.5 hover:bg-surface-2 rounded-sm transition-all", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")} 
-                                      title={t('save')}
+                                  )}
+
+                                  {activeMessageActionsId === msg.id && (
+                                    <motion.div
+                                      initial={{ opacity: 0, scale: 0.92 }}
+                                      animate={{ opacity: 1, scale: 1 }}
+                                      className={cn(
+                                        "absolute top-1/2 z-20 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-surface px-1 py-0.5 ring-1 ring-border",
+                                        isMe ? "-left-[72px]" : "-right-[72px]"
+                                      )}
+                                      onClick={(event) => event.stopPropagation()}
                                     >
-                                      <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
-                                    </button>
-                                  </div>
+                                      <button
+                                        onClick={() => { setReplyingTo(msg); setActiveMessageActionsId(null); }}
+                                        className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
+                                        title={t('replyTitle')}
+                                      >
+                                        <MessageSquare size={12} />
+                                      </button>
+                                      <button
+                                        onClick={() => { handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct'); setActiveMessageActionsId(null); }}
+                                        className={cn("rounded-full p-1.5 transition-colors hover:bg-surface-2", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")}
+                                        title={t('save')}
+                                      >
+                                        <Bookmark size={12} fill={savedMessageIds.has(msg.id) ? "currentColor" : "none"} />
+                                      </button>
+                                    </motion.div>
+                                  )}
                                 </div>
-                                <div className="flex items-center gap-1.5 mt-1 px-1">
-                                  <span className="text-xs font-semibold text-muted-foreground">
+                                {isLastInGroup && <div className="mt-1 flex items-center gap-1 px-1">
+                                  <span className="text-[9px] font-semibold text-muted-foreground">
                                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </span>
-                                  {isMe && <span className="text-accent text-xs font-semibold">✓</span>}
-                                </div>
+                                  {isMe && <CheckCheck size={11} className="text-accent" />}
+                                </div>}
                               </div>
                             </div>
                           </div>
@@ -980,105 +1145,34 @@ export function MessagesPage() {
                   )}
                 </div>
 
-                {/* Services Sidebar */}
-                <AnimatePresence>
-                  {showServices && (
-                    <motion.div
-                      initial={{ width: 0, opacity: 0 }}
-                      animate={{ width: 320, opacity: 1 }}
-                      exit={{ width: 0, opacity: 0 }}
-                      className="absolute right-0 top-0 bottom-0 bg-surface border-l border-border overflow-hidden z-30 flex flex-col"
-                    >
-                      <div className="p-4 border-b border-border flex items-center justify-between bg-surface">
-                        <div className="flex items-center gap-2">
-                          <Calendar size={15} className="text-accent" />
-                          <h4 className="text-xs font-semibold text-foreground">{t('bookedServices')}</h4>
-                        </div>
-                        <button 
-                          onClick={() => setShowServices(false)} 
-                          className="p-1.5 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          <X size={12} />
-                        </button>
-                      </div>
-                      <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar bg-background">
-                        {loadingBookings ? (
-                          <div className="flex justify-center py-12">
-                            <Loader2 className="animate-spin text-accent" size={24} />
-                          </div>
-                        ) : bookings.length === 0 ? (
-                          <div className="text-center py-12">
-                            <Calendar size={28} className="mx-auto mb-4 text-muted-foreground opacity-50" />
-                            <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('noServiceScheduledBetween')}</p>
-                          </div>
-                        ) : (
-                          bookings.map((booking) => (
-                            <div key={booking.id} className="bg-surface p-4 rounded-sm border border-border hover:border-accent/30 transition-all space-y-2.5 text-left">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className={cn(
-                                  "text-xs font-semibold px-2 py-0.5 border rounded-sm",
-                                  booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
-                                  booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
-                                  booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
-                                )}>
-                                  {booking.status === 'approved' ? t('confirmed') : 
-                                   booking.status === 'rejected' ? t('rejected') : t('pending')}
-                                </span>
-                                <span className="text-xs font-semibold text-muted-foreground">#{booking.id.slice(0, 6).toUpperCase()}</span>
-                              </div>
-                              <h5 className="font-semibold text-foreground text-xs flex items-center justify-between gap-2">
-                                <span className="truncate">{booking.service?.title || t('customServiceLabel')}</span>
-                                {booking.service?.price && (
-                                  <span className="text-accent font-semibold text-xs ml-1 shrink-0">
-                                    {booking.service.price} {booking.service.currency}
-                                  </span>
-                                )}
-                              </h5>
-                              <div className="flex items-center gap-3 text-xs font-semibold text-muted-foreground pt-1 border-t border-border/50">
-                                <div className="flex items-center gap-1.5">
-                                  <Calendar size={11} className="text-accent" />
-                                  <span>{new Date(booking.booking_date).toLocaleDateString()}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <Clock size={11} className="text-accent" />
-                                  <span>{booking.booking_time}</span>
-                                </div>
-                              </div>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
 
               {/* Input Area */}
-              <footer className="p-4 bg-background border-t border-border shrink-0">
+              <footer className="shrink-0 border-t border-border bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
                 <AnimatePresence>
                   {replyingTo && (
                     <motion.div 
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      className="mb-2.5 p-3 bg-surface border border-border rounded-sm flex items-center justify-between border-l-2 border-l-accent"
+                      className="mb-2.5 flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5"
                     >
-                      <div className="min-w-0 px-2 text-sm font-semibold">
+                      <div className="min-w-0 px-1 text-xs font-semibold">
                         <p className="text-accent">{t('replyingLabel')}</p>
-                        <p className="text-muted-foreground truncate opacity-90 mt-0.5">"{replyingTo.message}"</p>
+                        <p className="mt-0.5 truncate text-muted-foreground">"{replyingTo.message}"</p>
                       </div>
                       <button 
                         onClick={() => setReplyingTo(null)} 
-                        className="p-1 hover:bg-surface-2 rounded-sm text-muted-foreground"
+                        className="rounded-full p-1.5 text-muted-foreground hover:bg-background"
                       >
                         <X size={14} />
                       </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 relative flex items-center bg-surface border border-border rounded-sm px-3.5 py-2 min-h-[46px]">
-                    <label className="p-2 hover:bg-surface-2 rounded-sm cursor-pointer transition-colors text-muted-foreground hover:text-accent">
+                <div className="flex items-end gap-2.5">
+                  <div className="relative flex min-h-[46px] flex-1 items-end rounded-[24px] bg-surface-2 px-2 py-1.5 ring-1 ring-border focus-within:ring-muted-foreground/60">
+                    <label className="mb-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-accent">
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
                       {uploadingImage ? <Loader2 className="animate-spin text-accent" size={16} /> : <ImageIcon size={16} />}
                     </label>
@@ -1095,7 +1189,7 @@ export function MessagesPage() {
                           handleSendMessage();
                         }
                       }}
-                      className="flex-1 bg-transparent border-none text-foreground text-sm leading-relaxed select-text focus:outline-none px-2 resize-none max-h-32 placeholder-muted-foreground/60"
+                      className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-0 focus:outline-none focus:ring-0"
                       rows={1}
                       placeholder={t('writeAMessagePlaceholder')}
                     />
@@ -1103,10 +1197,10 @@ export function MessagesPage() {
                   <button 
                     onClick={() => handleSendMessage()} 
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className="px-6 py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-black transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-5"
                   >
-                    <span>{t('send')}</span>
-                    <Send size={11} />
+                    <span className="hidden text-xs font-black sm:inline">{t('send')}</span>
+                    <Send size={16} className="sm:ml-2" />
                   </button>
                 </div>
               </footer>
@@ -1124,6 +1218,13 @@ export function MessagesPage() {
           )}
         </AnimatePresence>
       </div>
+      <AppointmentsModal
+        open={showServices}
+        onClose={() => setShowServices(false)}
+        loading={loadingBookings}
+        bookings={bookings}
+        t={t}
+      />
       <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
     </div>
   );
