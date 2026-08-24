@@ -944,6 +944,74 @@ MARCADOR DO PLANO (ESSENCIAL): esta mensagem de resumo final é O PLANO oficial 
 LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): ${langInstruction}`;
   };
 
+  // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
+  // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
+  // while the most important marker/profile rules at the end were silently truncated.
+  const discoveryFastSystemPrompt = (catalog: PlatformCatalog | null, conversation: ChatMessage[]) => {
+    const langName = getAiLanguageName(language);
+    const initialCheckIndex = conversation.findIndex(
+      message => message.role === 'assistant' && /\[YESNO_CHECK\]/i.test(message.content)
+    );
+    const understandingConfirmed = initialCheckIndex >= 0 && conversation
+      .slice(initialCheckIndex + 1)
+      .some(message => message.role === 'user' && DISCOVERY_YES_ANSWERS.has(message.content.trim().toLowerCase()));
+    const assistantTurnCount = conversation.filter(message => message.role === 'assistant').length;
+    const currentProfileSnapshot = Object.fromEntries(
+      DISCOVERY_UPDATABLE_FIELDS
+        .map(field => [field, (profile as any)?.[field]])
+        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    );
+    const currentDocumentsSnapshot = documents.map(document => ({
+      title: document.title,
+      level: document.level,
+      status: document.status,
+    }));
+    const compactCatalog = catalog ? {
+      groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
+      specialists: catalog.specialists.slice(0, 6).map(item => ({ id: item.id, name: item.name, categories: item.categories })),
+      scholarships: catalog.scholarships.slice(0, 4),
+      jobs: catalog.jobs.slice(0, 6),
+    } : null;
+    const brainInstructions = getBrainInstructions('discovery_chat').replace(/\s+/g, ' ').trim().slice(0, 1200);
+
+    return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
+
+REGRAS PRIORITÁRIAS
+- Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
+- Sê humano, claro e direto. Em conversa normal usa 2 a 5 frases e faz apenas a próxima pergunta útil. Só escreve uma resposta longa quando o utilizador pedir uma explicação ou quando entregares documentos/plano final.
+- Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
+- Não menciones redes sociais. Prioriza recursos reais da HIMMIH; na falta deles, recomenda apenas fontes oficiais.
+- Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
+
+VERIFICAÇÃO INICIAL
+- Se ainda não existe uma mensagem com [YESNO_CHECK], reconhece brevemente a motivação e pergunta apenas se ele compreende, mesmo em teoria, como funciona emigrar. Termina com [YESNO_CHECK][/YESNO_CHECK]. Não faças outra pergunta nem uses outro marcador nessa mensagem.
+- Se respondeu não, explica o processo de forma clara e suficiente e volta a confirmar com [YESNO_CHECK][/YESNO_CHECK].
+- Depois de confirmar sim, nunca mais uses [YESNO_CHECK]. Pergunta naturalmente nacionalidade, motivação, preferências, finanças, idiomas, profissão, destino e prazo, sem transformar tudo num questionário.
+
+CAMPOS REAIS DO PERFIL
+- Só podes criar um input usando [FIELD_REQUEST]{"field":"nome_exato"}[/FIELD_REQUEST]. Nomes permitidos: ${DISCOVERY_UPDATABLE_FIELDS.join(', ')}.
+- O texto antes do marcador deve pedir explicitamente para preencher o campo abaixo. Normalmente pede um campo por vez; não inventes campos.
+- Entre a 3.ª e a 5.ª resposta, podes apresentar de uma vez os campos ainda vazios, exceto purpose, explicando que o preenchimento é opcional. Pede purpose apenas quando o plano já estiver compreendido.
+- Países devem ser países soberanos reais; corrige cidades/províncias ou erros antes de aceitar.
+
+DOCUMENTOS E PLANO
+- Só adiciona documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Explicação","level":1}][/DOCUMENT_REQUEST], sendo level 1 origem e level 2 destino. Diz para fazer upload na aba Documentos e que haverá análise automática.
+- Depois de o utilizador escolher país e via/visto, apresenta os documentos necessários por origem/destino e cria os ausentes com esse marcador.
+- Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
+
+LINKS HIMMIH
+Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
+Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
+
+ESTADO ATUAL (usa como contexto, não o repitas mecanicamente)
+Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
+Respostas do assistente até agora: ${assistantTurnCount}.
+Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
+Documentos existentes: ${JSON.stringify(currentDocumentsSnapshot)}.
+Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'a carregar; usa apenas links gerais e não inventes itens'}.
+Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
+  };
+
   // Appends one message row to journey_discovery_messages — a durable, queryable record
   // of the conversation, one row per finished message (never per streamed token).
   const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
@@ -975,13 +1043,24 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
     setDiscoveryNeedsRetry(false);
     setDiscoveryLimitError(null);
 
-    // Guarantee the assistant always has the real platform content before it answers —
-    // without this it falls back to inventing group and specialist names.
-    const catalog = platformCatalogRef.current ?? await loadPlatformCatalog();
+    // Catalog hydration must never block the model request. If it is not warm yet, this turn
+    // uses safe generic links while the four catalog queries finish in the background.
+    const catalog = platformCatalogRef.current;
+    if (!catalog) void loadPlatformCatalog();
+
+    // Keep enough recent turns for continuity without repeatedly sending the entire interview.
+    // Very long messages retain both their opening and ending (where hidden markers live).
+    const fastConversation = conversation.slice(-12).map(message => ({
+      ...message,
+      content: message.content.length <= 2400
+        ? message.content
+        : `${message.content.slice(0, 1200)}\n…\n${message.content.slice(-1200)}`,
+    }));
+    const fastSystemPrompt = discoveryFastSystemPrompt(catalog, conversation);
 
     const controller = new AbortController();
     discoveryAbortRef.current = controller;
-    const MAX_ATTEMPTS = 3;
+    const MAX_ATTEMPTS = 2;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       let assistantContent = '';
@@ -989,26 +1068,45 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
       // Fresh per attempt — a retry after a transient failure is a new message,
       // not a continuation of the failed one.
       const assistantMessageId = crypto.randomUUID();
+      let renderFrame: number | null = null;
+      const paintAssistantMessage = () => {
+        renderFrame = null;
+        setDiscoveryMessages(prev => {
+          const existingIndex = prev.findIndex(message => message.id === assistantMessageId);
+          if (existingIndex === -1) {
+            return [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }];
+          }
+          const copy = [...prev];
+          copy[existingIndex] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
+          return copy;
+        });
+      };
       try {
         await streamChat(
-          conversation,
+          fastConversation,
           (token) => {
             assistantContent += token;
             if (!started) {
               started = true;
               setDiscoveryAwaitingFirstToken(false);
-              setDiscoveryMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }]);
-            } else {
-              setDiscoveryMessages(prev => {
-                const copy = [...prev];
-                copy[copy.length - 1] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
-                return copy;
-              });
+              paintAssistantMessage();
+            } else if (renderFrame === null) {
+              // One React update per animation frame avoids re-rendering the entire journey
+              // card for every tiny SSE token while preserving an immediate first token.
+              renderFrame = window.requestAnimationFrame(paintAssistantMessage);
             }
           },
-          { signal: controller.signal, system: discoverySystemPrompt(catalog), maxTokens: 4096, onUsage: setDiscoveryAiUsage }
+          {
+            signal: controller.signal,
+            system: fastSystemPrompt,
+            maxTokens: 2048,
+            reasoningEffort: 'low',
+            onUsage: setDiscoveryAiUsage,
+          }
         );
         if (!started) throw new Error('Sem resposta válida do assistente.');
+        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+        paintAssistantMessage();
         await persistDiscoveryMessage('assistant', assistantContent);
 
         // Panfilo.ai may have asked for documents — create them in the Documents tab now.
@@ -1047,6 +1145,7 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
         discoveryAbortRef.current = null;
         return;
       } catch (err: any) {
+        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
         if (err?.name === 'AbortError') {
           setIsDiscoverySending(false);
           setDiscoveryAwaitingFirstToken(false);
@@ -1064,7 +1163,10 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
           return;
         }
         if (attempt < MAX_ATTEMPTS) {
-          await new Promise(resolve => setTimeout(resolve, 800 * attempt));
+          if (started) {
+            setDiscoveryMessages(prev => prev.filter(message => message.id !== assistantMessageId));
+          }
+          await new Promise(resolve => setTimeout(resolve, 250));
           continue;
         }
         console.error('Discovery chat failed after retries:', err);

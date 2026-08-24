@@ -454,10 +454,14 @@ async function startServer() {
         typeof req.body?.clientDateTime === "string" ? req.body.clientDateTime.slice(0, 100) : null;
       const clientTimeZone =
         typeof req.body?.clientTimeZone === "string" ? req.body.clientTimeZone.slice(0, 100) : null;
-      const dateContext = `\n\nCurrent date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
+      const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
         clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
-      }. Always treat this as "now". Recalculate any relative date (today, tomorrow, next week, a deadline N days out) from this value — never from memory or training data.`;
-      const system = baseSystem + dateContext;
+      }. Treat this as "now" and calculate relative dates from it.]`;
+      const datedMessages = messages.map((message, index) =>
+        index === messages.length - 1 && message.role === "user"
+          ? { ...message, content: message.content + dateContext }
+          : message
+      );
       const url = gatewayId
         ? `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat/chat/completions`
         : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
@@ -469,10 +473,11 @@ async function startServer() {
           Authorization: `Bearer ${apiToken}`,
           "Content-Type": "application/json",
           ...(gatewayId && gatewayToken ? { "cf-aig-authorization": `Bearer ${gatewayToken}` } : {}),
+          "x-session-affinity": `himmih-${userData.user.id}`,
         },
         body: JSON.stringify({
           model: glmModel,
-          messages: [{ role: "system", content: system }, ...messages],
+          messages: [{ role: "system", content: baseSystem }, ...datedMessages],
           stream: true,
           // GLM-4.7-Flash bills its internal reasoning pass against max_tokens, so a low
           // cap can exhaust the budget before any final content is emitted.
@@ -480,6 +485,9 @@ async function startServer() {
             ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(req.body.max_tokens))) : 3072,
           temperature: typeof req.body?.temperature === "number" && Number.isFinite(req.body.temperature)
             ? Math.min(2, Math.max(0, req.body.temperature)) : 0.7,
+          ...(req.body?.reasoning_effort === "low" || req.body?.reasoning_effort === "medium" || req.body?.reasoning_effort === "high"
+            ? { reasoning_effort: req.body.reasoning_effort }
+            : {}),
         }),
       });
 

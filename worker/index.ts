@@ -580,7 +580,12 @@ export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
 async function callWorkersAI(
   conversation: Array<{ role: string; content: string }>,
   env: Env,
-  opts: { temperature?: number; max_tokens?: number } = {}
+  opts: {
+    temperature?: number;
+    max_tokens?: number;
+    reasoning_effort?: "low" | "medium" | "high";
+    session_affinity?: string;
+  } = {}
 ): Promise<Response> {
   // With an AI Gateway configured, use its universal ("compat") OpenAI endpoint, where the
   // model must carry the provider prefix (`workers-ai/@cf/...`). Without a gateway, call the
@@ -600,6 +605,7 @@ async function callWorkersAI(
       ...(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN
         ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` }
         : {}),
+      ...(opts.session_affinity ? { "x-session-affinity": opts.session_affinity.slice(0, 128) } : {}),
     },
     body: JSON.stringify({
       model,
@@ -612,6 +618,7 @@ async function callWorkersAI(
       // an explicit, even higher max_tokens.
       max_tokens: opts.max_tokens ?? 3072,
       temperature: opts.temperature ?? 0.7,
+      ...(opts.reasoning_effort ? { reasoning_effort: opts.reasoning_effort } : {}),
     }),
     // Bounds only "never got a response at all" — once bytes start streaming,
     // AbortSignal.timeout still fires at this wall-clock mark regardless of
@@ -631,6 +638,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     system?: unknown;
     temperature?: unknown;
     max_tokens?: unknown;
+    reasoning_effort?: unknown;
     clientDateTime?: unknown;
     clientTimeZone?: unknown;
   };
@@ -670,20 +678,30 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   // clock, not the server's; falls back to the server's own clock if the client didn't send one.
   const clientDateTime = typeof body.clientDateTime === "string" ? body.clientDateTime.slice(0, 100) : null;
   const clientTimeZone = typeof body.clientTimeZone === "string" ? body.clientTimeZone.slice(0, 100) : null;
-  const dateContext = `\n\nCurrent date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
+  const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
     clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
-  }. Always treat this as "now". Recalculate any relative date (today, tomorrow, next week, a deadline N days out) from this value — never from memory or training data.`;
-  const system = baseSystem + dateContext;
-  const conversation = [{ role: "system", content: system }, ...messages];
+  }. Treat this as "now" and calculate relative dates from it.]`;
+  // Keep the system prefix stable so Workers AI can reuse its prompt cache. A timestamp in
+  // the first message invalidated the entire prefix on every turn and increased TTFT.
+  const datedMessages = messages.map((message, index) =>
+    index === messages.length - 1 && message.role === "user"
+      ? { ...message, content: message.content + dateContext }
+      : message
+  );
+  const conversation = [{ role: "system", content: baseSystem }, ...datedMessages];
   const temperature = typeof body.temperature === "number" && Number.isFinite(body.temperature)
     ? Math.min(2, Math.max(0, body.temperature)) : undefined;
   const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens)
     ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(body.max_tokens))) : undefined;
+  const reasoningEffort = body.reasoning_effort === "low" || body.reasoning_effort === "medium" || body.reasoning_effort === "high"
+    ? body.reasoning_effort : undefined;
 
   try {
     const upstream = await callWorkersAI(conversation, env, {
       temperature,
       max_tokens: maxTokens,
+      reasoning_effort: reasoningEffort,
+      session_affinity: `himmih-${userId}`,
     });
 
     if (!upstream.ok) {

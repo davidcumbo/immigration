@@ -153,6 +153,8 @@ export interface ChatRequestOptions {
   system?: string;
   temperature?: number;
   maxTokens?: number;
+  /** Keeps simple conversational turns from spending seconds on hidden reasoning. */
+  reasoningEffort?: 'low' | 'medium' | 'high';
   signal?: AbortSignal;
   /** Called with the fresh usage snapshot as soon as the stream starts, if the server sent one. */
   onUsage?: (usage: AiUsageStatus) => void;
@@ -200,6 +202,7 @@ export async function streamChat(
       stream: true,
       temperature: options.temperature,
       max_tokens: options.maxTokens,
+      reasoning_effort: options.reasoningEffort,
       // The model has no built-in notion of "today" — the server appends this
       // to the system prompt so relative dates (today, in 3 weeks, a deadline)
       // resolve against the user's own clock instead of training-data guesses.
