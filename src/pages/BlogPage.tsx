@@ -1,30 +1,32 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import { 
-  BookOpen, 
-  User, 
-  Calendar, 
-  Clock, 
-  ArrowLeft, 
-  ChevronRight, 
-  Share2, 
-  Bookmark, 
-  Check, 
-  TrendingUp, 
+import {
+  BookOpen,
+  User,
+  Calendar,
+  Clock,
+  ArrowLeft,
+  ChevronRight,
+  Share2,
+  Bookmark,
+  Check,
+  TrendingUp,
   FileText,
   Search,
   CheckCircle2,
   Sparkles,
   Newspaper,
   Rss,
-  AlertTriangle
+  AlertTriangle,
+  Languages
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -129,7 +131,7 @@ function NewsTicker() {
 }
 
 export function BlogPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -207,6 +209,16 @@ export function BlogPage() {
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 2000);
     });
+  };
+
+  // Mirrors PostCard.tsx's handleTranslate — same Google Translate hand-off pattern
+  // used across the platform, targeting the reader's selected app language.
+  const handleTranslate = (post: BlogPostItem) => {
+    const cleanText = post.content.replace(/<[^>]*>/g, '');
+    const organizedText = post.title ? `${post.title}\n\n${cleanText}` : cleanText;
+    const encodedText = encodeURIComponent(organizedText);
+    const url = `https://translate.google.com/?sl=auto&tl=${language}&text=${encodedText}&op=translate`;
+    openSafeExternalUrl(url);
   };
 
   const toggleSavePost = (id: string) => {
@@ -305,20 +317,29 @@ export function BlogPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button 
+            <button
               id="btn-save-post"
               onClick={() => toggleSavePost(activeReadingPost.id)}
               className={cn(
                 "p-2 rounded-sm border transition-colors",
-                savedPosts.includes(activeReadingPost.id) 
-                  ? "bg-accent/10 text-accent border-accent/30" 
+                savedPosts.includes(activeReadingPost.id)
+                  ? "bg-accent/10 text-accent border-accent/30"
                   : "bg-surface text-muted-foreground border-border hover:text-foreground"
               )}
               title={t('saveArticleTitle')}
             >
               <Bookmark size={16} />
             </button>
-            <button 
+            <button
+              id="btn-translate-post"
+              onClick={() => handleTranslate(activeReadingPost)}
+              className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors"
+              title={t('translate')}
+              aria-label={t('translate')}
+            >
+              <Languages size={16} />
+            </button>
+            <button
               id="btn-share-post"
               onClick={() => handleShare(activeReadingPost)}
               className="p-2 bg-surface border border-border text-muted-foreground hover:text-foreground rounded-sm transition-colors flex items-center gap-2 text-sm font-semibold"
