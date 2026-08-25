@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { 
   MessageSquare, 
@@ -1059,7 +1060,7 @@ export function MessagesPage() {
                                 >
                                   {msg.image_url && (
                                     <div className={cn("overflow-hidden rounded-2xl", hasText && "mb-2")}>
-                                      <img src={msg.image_url} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); window.open(msg.image_url, '_blank'); }} />
+                                      <img src={msg.image_url} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
                                     </div>
                                   )}
                                   {hasText && <p className="select-text whitespace-pre-wrap break-words">

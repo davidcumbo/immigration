@@ -17,7 +17,7 @@ describe('normalizeContents (Gemini payload translation)', () => {
 
   it('passes a contents array through unchanged', () => {
     const arr = [{ role: 'user', parts: [{ text: 'x' }] }];
-    expect(normalizeContents(arr)).toBe(arr);
+    expect(normalizeContents(arr)).toStrictEqual(arr);
   });
 
   it('wraps a { parts } object as a user turn', () => {

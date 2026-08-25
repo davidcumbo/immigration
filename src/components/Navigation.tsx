@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3 } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -462,7 +463,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     );
     
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=edximmigration7@gmail.com&su=${subject}&body=${body}`;
-    window.open(gmailUrl, '_blank');
+    openSafeExternalUrl(gmailUrl);
     
     setSupportMessage('');
     setSupportEmail('');

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { safeExternalHref } from '../lib/safeUrl';
 import { Plus, X, ChevronLeft, ChevronRight, Camera, Video, MapPin, Globe, User, MessageSquare, Check, Copy, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
@@ -503,7 +504,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                          <div className="flex flex-col gap-3">
                             {item.link && (
                               <a 
-                                href={item.link} 
+                                href={safeExternalHref(item.link)}
                                 target="_blank" 
                                 rel="noopener noreferrer"
                                 className="flex items-center justify-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:opacity-90 transition-all p-4 rounded-sm"

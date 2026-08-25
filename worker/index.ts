@@ -52,6 +52,8 @@
  *   Workers AI / Google directly when unset).
  */
 
+import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
+
 export interface Env {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
@@ -573,7 +575,7 @@ export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
         typeof m.content === "string" &&
         m.content.trim().length > 0
     )
-    .map((m) => ({ role: m.role, content: m.content.slice(0, CHAT_MAX_CHARS) }))
+    .map((m) => ({ role: m.role, content: normalizeUserText(m.content, CHAT_MAX_CHARS) }))
     .slice(-CHAT_MAX_MESSAGES);
 }
 
@@ -670,14 +672,14 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
   if (!usage.ok) return usageErrorResponse(usage);
 
   const baseSystem =
-    typeof body.system === "string" && body.system.trim() ? body.system.slice(0, 8000) : DEFAULT_CHAT_SYSTEM_PROMPT;
+    typeof body.system === "string" && body.system.trim() ? normalizeUserText(body.system, TEXT_LIMITS.aiSystem) : DEFAULT_CHAT_SYSTEM_PROMPT;
   // The model's training data has no notion of "today" — without this, it can (and does) answer
   // relative-date questions ("what's the deadline in 3 weeks?", "is that visa still valid?") from
   // whatever date happened to be salient in training, not the real one. clientDateTime/clientTimeZone
   // come from the browser (Date/Intl on the caller's machine), so "now" matches the user's own
   // clock, not the server's; falls back to the server's own clock if the client didn't send one.
-  const clientDateTime = typeof body.clientDateTime === "string" ? body.clientDateTime.slice(0, 100) : null;
-  const clientTimeZone = typeof body.clientTimeZone === "string" ? body.clientTimeZone.slice(0, 100) : null;
+  const clientDateTime = typeof body.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
+  const clientTimeZone = typeof body.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
   const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
     clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
   }. Treat this as "now" and calculate relative dates from it.]`;
@@ -740,12 +742,8 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
 
 // --- Gemini payload translation (SDK-shaped request → REST v1beta) ---
 export function normalizeContents(contents: any): any[] {
-  if (typeof contents === "string") return [{ role: "user", parts: [{ text: contents }] }];
-  if (Array.isArray(contents)) return contents;
-  if (contents && contents.parts) return [{ role: "user", parts: contents.parts }];
-  return [contents];
+  return sanitizeAiContents(contents);
 }
-
 export function buildRestBody(contents: any, config: any): any {
   const body: any = { contents: normalizeContents(contents) };
   const gc: any = {};

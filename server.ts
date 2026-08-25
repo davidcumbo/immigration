@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
+import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from "./src/lib/textSecurity";
 
 dotenv.config();
 
@@ -101,7 +102,7 @@ function sanitizeChatMessages(messages: unknown): { role: "user" | "assistant"; 
     .filter(
       (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim()
     )
-    .map((m) => ({ role: m.role, content: String(m.content).slice(0, CHAT_MAX_CHARS) }))
+    .map((m) => ({ role: m.role, content: normalizeUserText(String(m.content), CHAT_MAX_CHARS) }))
     .slice(-CHAT_MAX_MESSAGES);
 }
 
@@ -288,6 +289,8 @@ async function startServer() {
       }
 
       const { model, contents, config } = req.body;
+      const safeContents = sanitizeAiContents(contents);
+      if (safeContents.length === 0) return res.status(400).json({ error: "No valid AI content provided." });
       if (model !== undefined && (typeof model !== "string" || !ALLOWED_GEMINI_MODELS.has(model))) {
         return res.status(400).json({ error: "Unsupported AI model." });
       }
@@ -298,7 +301,7 @@ async function startServer() {
       }
 
       // --- AI usage: consume plan allowance / credits BEFORE calling Gemini ---
-      const usage = await consumeUsage(token, isVisionRequest(contents) ? "gemini_vision" : "gemini_generate");
+      const usage = await consumeUsage(token, isVisionRequest(safeContents) ? "gemini_vision" : "gemini_generate");
       if (!usage.ok) {
         if (usage.limit?.resetsAt) {
           const retryAfter = Math.max(1, Math.ceil((new Date(usage.limit.resetsAt).getTime() - Date.now()) / 1000));
@@ -348,8 +351,8 @@ async function startServer() {
               ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : {}),
             ...(config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain"
               ? { responseMimeType: config.responseMimeType } : {}),
-            ...(typeof config?.systemInstruction === "string"
-              ? { systemInstruction: config.systemInstruction.slice(0, 8000) } : {}),
+            ...(sanitizeAiSystemInstruction(config?.systemInstruction)
+              ? { systemInstruction: sanitizeAiSystemInstruction(config.systemInstruction) } : {}),
           }
           });
           return res.json({ text: response.text, usage: usage.usageStatus });
@@ -449,13 +452,13 @@ async function startServer() {
 
       const baseSystem =
         typeof req.body?.system === "string" && req.body.system.trim()
-          ? req.body.system.slice(0, 8000)
+          ? normalizeUserText(req.body.system, TEXT_LIMITS.aiSystem)
           : DEFAULT_CHAT_SYSTEM_PROMPT;
       // Mirrors worker/index.ts's handleChat — see the comment there for why.
       const clientDateTime =
-        typeof req.body?.clientDateTime === "string" ? req.body.clientDateTime.slice(0, 100) : null;
+        typeof req.body?.clientDateTime === "string" ? normalizeUserText(req.body.clientDateTime, 100) : null;
       const clientTimeZone =
-        typeof req.body?.clientTimeZone === "string" ? req.body.clientTimeZone.slice(0, 100) : null;
+        typeof req.body?.clientTimeZone === "string" ? normalizeUserText(req.body.clientTimeZone, 100) : null;
       const dateContext = `\n\n[Current date and time (user's local time): ${clientDateTime ?? new Date().toISOString()}${
         clientTimeZone ? ` (timezone: ${clientTimeZone})` : ""
       }. Treat this as "now" and calculate relative dates from it.]`;

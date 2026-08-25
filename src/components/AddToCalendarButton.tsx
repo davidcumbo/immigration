@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { CalendarPlus, Apple, Calendar as CalendarIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -38,7 +39,7 @@ export function AddToCalendarButton({
     try {
       const url = buildGoogleCalendarUrl(event);
       // noopener/noreferrer: the new tab must not get a handle on this window.
-      window.open(url, '_blank', 'noopener,noreferrer');
+      openSafeExternalUrl(url);
       setOpen(false);
     } catch (error) {
       console.error('Google Calendar export failed:', error);

@@ -53,6 +53,7 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
   const [layoutVersion, setLayoutVersion] = React.useState(0);
   const frameRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const resizeFrameRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     if (!clamp) setFontSize(initialFontSize);
@@ -61,19 +62,31 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
   React.useEffect(() => {
     if (!clamp || !frameRef.current) return;
 
+    const scheduleFit = () => {
+      if (resizeFrameRef.current !== null) return;
+      resizeFrameRef.current = window.requestAnimationFrame(() => {
+        resizeFrameRef.current = null;
+        setLayoutVersion((version) => version + 1);
+      });
+    };
+
     const observer = new ResizeObserver(() => {
-      // Re-run the maximising fit whenever the card width or height changes.
-      setLayoutVersion((version) => version + 1);
+      // At most one fit per animation frame, even during resize storms.
+      scheduleFit();
     });
     observer.observe(frameRef.current);
 
     let cancelled = false;
     document.fonts?.ready.then(() => {
-      if (!cancelled) setLayoutVersion((version) => version + 1);
+      if (!cancelled) scheduleFit();
     });
     return () => {
       cancelled = true;
       observer.disconnect();
+      if (resizeFrameRef.current !== null) {
+        window.cancelAnimationFrame(resizeFrameRef.current);
+        resizeFrameRef.current = null;
+      }
     };
   }, [clamp]);
 
@@ -87,26 +100,37 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
     const available = frame?.clientHeight || 0;
     if (!frame || !content || available <= 0) return;
 
-    // Try every quarter-pixel from largest to smallest and keep the first size
-    // whose real rendered height fits. This maximises the occupied slide area.
-    let fitted = MIN_FITTED_FONT_SIZE;
-    for (
-      let candidate = MAX_FITTED_FONT_SIZE;
-      candidate >= MIN_FITTED_FONT_SIZE;
-      candidate -= FITTED_FONT_STEP
-    ) {
+    const applyCandidate = (candidate: number) => {
       if (body) {
         body.style.setProperty('--slide-font-size', candidate + 'px');
         body.style.setProperty('--slide-line-height', String(fittedLineHeight(candidate)));
       }
       if (title) title.style.fontSize = fittedTitleSize(candidate) + 'px';
+    };
 
+    // Binary search over quarter-pixel candidates: at most seven forced layout
+    // reads instead of 85. Hostile maximum-length posts cannot turn fitting
+    // into a client-side denial of service.
+    const candidateCount = Math.round(
+      (MAX_FITTED_FONT_SIZE - MIN_FITTED_FONT_SIZE) / FITTED_FONT_STEP,
+    );
+    let low = 0;
+    let high = candidateCount;
+    let best = 0;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const candidate = MIN_FITTED_FONT_SIZE + middle * FITTED_FONT_STEP;
+      applyCandidate(candidate);
       if (content.scrollHeight <= available + 1) {
-        fitted = candidate;
-        break;
+        best = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
       }
     }
 
+    const fitted = MIN_FITTED_FONT_SIZE + best * FITTED_FONT_STEP;
+    applyCandidate(fitted);
     setFontSize((current) => (current === fitted ? current : fitted));
   }, [clamp, html, layoutVersion, slide.title]);
   // These must be set on the element that carries `.prose`, not on an ancestor:

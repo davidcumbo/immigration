@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, AlertCircle, Calendar, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2 } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -141,7 +142,7 @@ export const PostCard: React.FC<{
     const encodedText = encodeURIComponent(organizedText);
     const targetLang = language; // Target language is the user's selected language
     const url = `https://translate.google.com/?sl=auto&tl=${targetLang}&text=${encodedText}&op=translate`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    openSafeExternalUrl(url);
   };
 
   const displayContent = post.content;

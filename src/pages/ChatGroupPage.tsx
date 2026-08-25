@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { safeExternalHref } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
@@ -1270,7 +1271,7 @@ export function ChatGroupPage() {
                         )}
                         {ads[currentAdIndex].link_url && (
                           <a 
-                            href={ads[currentAdIndex].link_url} 
+                            href={safeExternalHref(ads[currentAdIndex].link_url)}
                             target="_blank" 
                             rel="noopener noreferrer"
                             className="bg-accent text-accent-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-accent-hover transition-all border border-accent"

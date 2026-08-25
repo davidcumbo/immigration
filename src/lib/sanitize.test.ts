@@ -21,7 +21,7 @@
  *     account takeover, not a defacement.
  */
 import { describe, it, expect } from 'vitest';
-import { sanitizeHtml, sanitizeHtmlWithPublicIds } from './sanitize';
+import { MAX_RICH_TEXT_INPUT_LENGTH, sanitizeHtml, sanitizeHtmlWithPublicIds } from './sanitize';
 
 describe('sanitizeHtml — script execution vectors', () => {
   it('keeps text wrapped in divs inside list items', () => {
@@ -41,6 +41,12 @@ describe('sanitizeHtml — script execution vectors', () => {
     expect(out).toContain('<p>hi</p>');
   });
 
+  it('strips attacker-controlled classes and inline presentation', () => {
+    const out = sanitizeHtml(
+      '<p class="fixed inset-0 z-[99999] opacity-0" style="position:fixed">text</p>'
+    );
+    expect(out).toBe('<p>text</p>');
+  });
   it('strips inline event handlers', () => {
     for (const attr of ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onanimationstart']) {
       const out = sanitizeHtml(`<p ${attr}="alert(1)">text</p>`);
@@ -70,6 +76,27 @@ describe('sanitizeHtml — script execution vectors', () => {
     }
   });
 
+  it('removes credentials, controls and oversized values from user links', () => {
+    const hrefs = [
+      'https://admin:secret@example.com/path',
+      'java' + String.fromCharCode(0x202e) + 'script:alert(1)',
+      'https://example.com/' + 'a'.repeat(2050),
+      '//evil.example/path',
+    ];
+    for (const href of hrefs) {
+      const html = '<a href="' + href + '">click</a>';
+      const doc = new DOMParser().parseFromString(sanitizeHtml(html), 'text/html');
+      expect(doc.querySelector('a')?.hasAttribute('href')).toBe(false);
+    }
+  });
+
+  it('bounds hostile text size before parsing', () => {
+    const input = '<p>' + 'a'.repeat(MAX_RICH_TEXT_INPUT_LENGTH * 2) + '</p><script>alert(1)</script>';
+    const out = sanitizeHtml(input);
+    expect(out.length).toBeLessThanOrEqual(MAX_RICH_TEXT_INPUT_LENGTH + 20);
+    expect(out).not.toContain('<script');
+    expect(out).not.toContain('alert(1)');
+  });
   it('strips <svg>, <iframe>, <object>, <embed>, <form>, <style> and <base>', () => {
     for (const tag of ['svg', 'iframe', 'object', 'embed', 'form', 'style', 'base']) {
       const out = sanitizeHtml(`<${tag}>payload</${tag}>`);
@@ -115,12 +142,14 @@ describe('sanitizeHtml — legitimate editor output survives', () => {
   });
 
   it('keeps safe links and the class/data-public-id hooks the UI relies on', () => {
-    const out = sanitizeHtml(
+    const out = sanitizeHtmlWithPublicIds(
       '<a href="https://example.com" target="_blank" rel="noopener">x</a>' +
         '<strong class="public-id-link" data-public-id="EDXIMMIG-USR-A1B2">EDXIMMIG-USR-A1B2</strong>'
     );
     expect(out).toContain('href="https://example.com"');
-    expect(out).toContain('class="public-id-link"');
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain('rel="nofollow ugc noopener noreferrer"');
+    expect(out).toContain('class="public-id-link ');
     expect(out).toContain('data-public-id="EDXIMMIG-USR-A1B2"');
   });
 
@@ -158,7 +187,9 @@ describe('sanitizeHtmlWithPublicIds — public ID chips', () => {
     expect(anchor.getAttribute('href')).toBe('https://x.test/EDXIMMIG-USR-A1');
     // No chip was injected into the attribute, and no stray attributes appeared.
     expect(anchor.querySelector('.public-id-link')).toBeNull();
-    expect(anchor.getAttributeNames().sort()).toEqual(['href']);
+    expect(anchor.getAttributeNames().sort()).toEqual(['href', 'rel', 'target']);
+    expect(anchor.getAttribute('rel')).toBe('nofollow ugc noopener noreferrer');
+    expect(anchor.getAttribute('target')).toBe('_blank');
     expect(anchor.textContent).toBe('link');
   });
 
@@ -167,14 +198,12 @@ describe('sanitizeHtmlWithPublicIds — public ID chips', () => {
       '<a href="a EDXIMMIG-USR-A x onmouseover=alert(1) y EDXIMMIG-USR-B z">t</a>'
     );
     const anchor = parse(out).querySelector('a')!;
-    // `onmouseover=alert(1)` stays inert *inside* the href value — what matters is that
-    // it never becomes a real attribute, and that no chip was injected mid-attribute to
-    // split it into one (which is exactly what the old string .replace() did).
-    expect(anchor.getAttributeNames().map((n) => n.toLowerCase())).toEqual(['href']);
-    expect(anchor.getAttribute('href')).toBe('a EDXIMMIG-USR-A x onmouseover=alert(1) y EDXIMMIG-USR-B z');
+    // The malformed href is removed entirely, and its attacker-controlled text
+    // never becomes a real attribute or a public-ID chip.
+    expect(anchor.getAttributeNames()).toEqual([]);
+    expect(anchor.getAttribute('href')).toBeNull();
     expect(anchor.querySelector('.public-id-link')).toBeNull();
   });
-
   it('still strips scripts when a public ID is present', () => {
     const out = sanitizeHtmlWithPublicIds('<p>EDXIMMIG-USR-A1</p><script>alert(1)</script>');
     expect(out).not.toContain('<script');

@@ -26,5 +26,5 @@
   },
   // `worker` and `functions` run on the Cloudflare runtime, not in the browser —
   // they're typed against @cloudflare/workers-types, not this config's DOM lib.
-  "exclude": ["dist", "worker", "scripts", "functions"]
+  "exclude": ["dist", "worker", "scripts", "functions", "worker_full.ts"]
 }

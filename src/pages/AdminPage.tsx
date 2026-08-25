@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
 import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2 } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
@@ -2582,7 +2583,7 @@ export function AdminPage() {
 
                             {msg.image_url && (
                               <div className="relative group/img overflow-hidden rounded-sm border border-border bg-black/20">
-                                <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-sm cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                                <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-sm cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
                                 <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-all" />
                               </div>
                             )}
@@ -2824,7 +2825,7 @@ export function AdminPage() {
                               <p className="text-accent truncate">{t(scholarship.funding_type === 'total' ? 'totalFunded' : 'partiallyFunded')}</p>
                             </div>
                             <div className="p-3 bg-accent/10 rounded-sm border border-accent/10 flex items-center justify-center">
-                              <a href={scholarship.link} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline font-semibold">{t('viewDetails')}</a>
+                              <a href={safeExternalHref(scholarship.link)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline font-semibold">{t('viewDetails')}</a>
                             </div>
                           </div>
                         </div>
@@ -4961,7 +4962,7 @@ export function AdminPage() {
                             </p>
                           {msg.image_url && (
                              <div className="rounded-xl overflow-hidden border border-border mb-2 bg-foreground/5">
-                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}

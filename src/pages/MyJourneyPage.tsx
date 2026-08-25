@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { safeExternalHref, safeHref } from '../lib/safeUrl';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plane,
@@ -173,13 +174,15 @@ interface JourneyDocument {
 // client-side router links (no full page reload); anything external opens in a new tab.
 const discoveryMarkdownComponents = {
   a: ({ href, children, ...props }: any) => {
-    const isInternal = typeof href === 'string' && href.startsWith('/');
+    const validatedHref = safeHref(href, { allowRelative: true });
+    const isInternal = validatedHref?.startsWith('/');
     const className = 'text-accent font-semibold underline underline-offset-2 hover:opacity-80 transition-opacity';
+    if (!validatedHref) return <span className={className}>{children}</span>;
     if (isInternal) {
-      return <Link to={href} className={className}>{children}</Link>;
+      return <Link to={validatedHref} className={className}>{children}</Link>;
     }
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className} {...props}>
+      <a href={validatedHref} target="_blank" rel="noopener noreferrer" className={className} {...props}>
         {children}
       </a>
     );
@@ -5107,7 +5110,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </div>
                 <div className="flex items-center gap-2.5">
                   <a 
-                    href={viewingDocument.image_url!} 
+                    href={safeExternalHref(viewingDocument.image_url)}
                     download 
                     target="_blank"
                     rel="noopener noreferrer"
@@ -5146,11 +5149,25 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         if (parent) {
                           const errorMsg = document.createElement('div');
                           errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm';
-                          errorMsg.innerHTML = `
-                            <p class="text-accent font-semibold text-sm mb-2">{t('sessionExpiredNetworkError')}</p>
-                            <p class="text-xs text-muted-foreground mb-4 font-semibold leading-relaxed">{t('couldNotLoadFile')}</p>
-                            <a href="${viewingDocument.image_url}" target="_blank" class="text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold">{t('tryOpenNewTab')}</a>
-                          `;
+                          if (parent.querySelector('[data-document-load-error]')) return;
+                          errorMsg.dataset.documentLoadError = 'true';
+                          const heading = document.createElement('p');
+                          heading.className = 'text-accent font-semibold text-sm mb-2';
+                          heading.textContent = t('sessionExpiredNetworkError');
+                          const detail = document.createElement('p');
+                          detail.className = 'text-xs text-muted-foreground mb-4 font-semibold leading-relaxed';
+                          detail.textContent = t('couldNotLoadFile');
+                          errorMsg.append(heading, detail);
+                          const documentHref = safeExternalHref(viewingDocument.image_url);
+                          if (documentHref) {
+                            const retryLink = document.createElement('a');
+                            retryLink.href = documentHref;
+                            retryLink.target = '_blank';
+                            retryLink.rel = 'noopener noreferrer';
+                            retryLink.className = 'text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold';
+                            retryLink.textContent = t('tryOpenNewTab');
+                            errorMsg.appendChild(retryLink);
+                          }
                           parent.appendChild(errorMsg);
                         }
                       }}

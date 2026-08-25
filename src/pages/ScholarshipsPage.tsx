@@ -3,6 +3,7 @@ import { GraduationCap, MapPin, Calendar, Search, Filter, ChevronRight, External
 import { motion, AnimatePresence } from 'motion/react';
 import { useParams } from 'react-router-dom';
 import { cn } from '../lib/utils';
+import { safeExternalHref } from '../lib/safeUrl';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { ScholarshipCardSkeleton } from '../components/ui/Skeleton';
@@ -179,7 +180,7 @@ export function ScholarshipsPage() {
                          {scholarship.education_level}
                        </span>
                        <a
-                         href={scholarship.link}
+                         href={safeExternalHref(scholarship.link)}
                          target="_blank"
                          rel="noopener noreferrer"
                          className="flex items-center gap-2 text-xs font-semibold text-slate-900 bg-milk hover:opacity-90 px-4 py-2 rounded-sm transition-all active:scale-95"
@@ -251,7 +252,7 @@ export function ScholarshipsPage() {
                         {t('close')}
                       </button>
                       <a
-                        href={selectedScholarship.link}
+                        href={safeExternalHref(selectedScholarship.link)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex-[2] bg-milk hover:opacity-90 text-slate-900 font-semibold text-sm py-6 rounded-sm transition-all flex items-center justify-center gap-3 active:scale-95"

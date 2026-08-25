@@ -24,6 +24,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { safeInstagramHref, safeWhatsAppHref } from '../lib/safeUrl';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
@@ -658,7 +659,7 @@ export function RelationshipsPage() {
                       </Link>
                       {cand.whatsapp && (
                         <a
-                          href={`https://wa.me/${cand.whatsapp.replace(/\s+/g, '')}`}
+                          href={safeWhatsAppHref(cand.whatsapp)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 bg-[#25d366]/10 hover:bg-[#25d366]/20 text-[#25d366] rounded-sm transition-all border border-[#25d366]/20 flex items-center justify-center"
@@ -669,7 +670,7 @@ export function RelationshipsPage() {
                       )}
                       {cand.instagram && (
                         <a
-                          href={`https://instagram.com/${cand.instagram.replace('@', '')}`}
+                          href={safeInstagramHref(cand.instagram)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm transition-all border border-accent/20 flex items-center justify-center"

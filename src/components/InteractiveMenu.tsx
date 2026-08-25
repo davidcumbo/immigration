@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { safeExternalHref } from '../lib/safeUrl';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Check, 
@@ -828,7 +829,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                     {data.immigrationFeatures.embassyLinks.map((link, i) => (
                       <a 
                         key={i}
-                        href={link.url}
+                        href={safeExternalHref(link.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:border-black transition-all group"

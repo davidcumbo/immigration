@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { safeHttpsHref } from './safeUrl';
 
 // --- AI credits client -------------------------------------------------------------------
 // Reads go straight to Supabase (the ai_credit_* tables are already RLS-scoped to the caller,
@@ -153,8 +154,9 @@ export async function startCheckout(packageId: string): Promise<void> {
   }
 
   const { url } = (await response.json()) as { url?: string };
-  if (!url) throw new Error('Não foi possível iniciar o pagamento.');
-  window.location.href = url;
+  const checkoutUrl = safeHttpsHref(url);
+  if (!checkoutUrl) throw new Error('Invalid payment provider URL.');
+  window.location.assign(checkoutUrl);
 }
 
 /**

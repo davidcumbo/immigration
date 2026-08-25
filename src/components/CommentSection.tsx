@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
@@ -247,7 +248,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
 
   const handleTranslateComment = (text: string) => {
     const encoded = encodeURIComponent(text.replace(/<[^>]*>/g, ''));
-    window.open(`https://translate.google.com/?sl=auto&tl=${language}&text=${encoded}&op=translate`, '_blank', 'noopener,noreferrer');
+    openSafeExternalUrl(`https://translate.google.com/?sl=auto&tl=${language}&text=${encoded}&op=translate`);
   };
 
   // Emoji goes into whichever box is active: the open reply row if replying,

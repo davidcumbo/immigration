@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeExternalHref } from '../lib/safeUrl';
 import { Facebook, Instagram, MessageCircle, Linkedin, Copy, X, Share2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
@@ -103,7 +104,7 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
           {shareLinks.map((link) => (
             <a 
               key={link.name}
-              href={link.url}
+              href={safeExternalHref(link.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex flex-col items-center gap-2 group"

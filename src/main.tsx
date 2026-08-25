@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SUPPORTED_LANGUAGES, detectBrowserLanguage, type Language } from './lib/LanguageContext';
+import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import './index.css';
 
 // Note: no QueryClientProvider here. App.tsx wraps its entire tree in
@@ -53,6 +54,8 @@ const storedLanguage = localStorage.getItem('language');
 if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)) {
   localStorage.setItem('language', detectBrowserLanguage());
 }
+
+installTextInputSecurity();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

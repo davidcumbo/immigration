@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { openSafeExternalUrl } from '../lib/safeUrl';
 import { LayoutDashboard, Briefcase, Calendar, MessageSquare, Settings, LogOut, Plus, ChevronRight, Clock, CheckCircle2, AlertCircle, Send, Image as ImageIcon, Loader2, XCircle, Shield, Video, Check, X, PlusCircle, Zap, Package, FileText, BarChart2, Star, Building2, Trash2, Edit3, User } from 'lucide-react';
 import { InteractiveMenuEditor } from '../components/InteractiveMenuEditor';
 import { InteractiveMenuData, toImmigrationFeatures } from '../components/InteractiveMenu';
@@ -1155,7 +1156,7 @@ export function Dashboard() {
                           )}
                           {msg.image_url && (
                              <div className="rounded-lg overflow-hidden border border-border mb-2 bg-foreground/5">
-                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => window.open(msg.image_url, '_blank')} />
+                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}

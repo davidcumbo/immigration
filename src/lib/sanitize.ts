@@ -1,5 +1,10 @@
 import DOMPurify from 'dompurify';
 
+/** Mirrors the database constraint and bounds sanitizer/layout work for hostile input. */
+export const MAX_RICH_TEXT_INPUT_LENGTH = 20_000;
+
+const INVISIBLE_SPOOFING_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
+
 // This file is imported by client components (PostCard.tsx) and must run in a
 // real browser — DOMPurify's default export already binds to the browser's own
 // global `window`/`document`, so no JSDOM instance is needed or wanted here.
@@ -27,7 +32,7 @@ const ALLOWED_TAGS = [
   'a', 'span', 'sub', 'sup',
 ];
 
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'class', 'data-public-id', 'colspan', 'rowspan'];
+const ALLOWED_ATTR = ['href', 'colspan', 'rowspan'];
 
 // Tags that are NEVER allowed, even if they appear in ALLOWED_TAGS (defense in depth)
 const FORBID_TAGS = [
@@ -40,34 +45,84 @@ const FORBID_TAGS = [
 const FORBID_ATTR = [
   'on*', 'style', 'xmlns*', 'formaction', 'formmethod', 'formtarget',
   'formenctype', 'formnovalidate', 'accesskey', 'contenteditable',
-  'spellcheck', 'translate', 'data-*',  // data-* blocked except explicit allowlist
+  'spellcheck', 'translate'
 ];
 
+function hardenUserLinks(html: string): string {
+  if (!html.includes('<a') && !html.includes('public-id-link')) return html;
+
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const anchor of doc.querySelectorAll('a')) {
+    const rawHref = anchor.getAttribute('href')?.trim() || '';
+    const hasControls = rawHref.search(INVISIBLE_SPOOFING_CONTROLS) !== -1;
+    INVISIBLE_SPOOFING_CONTROLS.lastIndex = 0;
+    let safe = !hasControls && rawHref.length > 0 && rawHref.length <= 2048;
+    let external = false;
+
+    if (safe && /^(?:https?):/i.test(rawHref)) {
+      try {
+        const url = new URL(rawHref);
+        safe = !url.username
+          && !url.password
+          && (url.protocol === 'http:' || url.protocol === 'https:');
+        external = safe;
+      } catch {
+        safe = false;
+      }
+    } else if (safe && /^(?:mailto:|tel:)/i.test(rawHref)) {
+      safe = true;
+    } else if (safe) {
+      safe = (rawHref.startsWith('/') && !rawHref.startsWith('//'))
+        || rawHref.startsWith('./')
+        || rawHref.startsWith('../')
+        || rawHref.startsWith('#')
+        || rawHref.startsWith('?');
+    }
+
+    if (!safe) {
+      anchor.removeAttribute('href');
+      anchor.removeAttribute('target');
+      anchor.removeAttribute('rel');
+      continue;
+    }
+
+    anchor.setAttribute('rel', 'nofollow ugc noopener noreferrer');
+    if (external) anchor.setAttribute('target', '_blank');
+    else anchor.removeAttribute('target');
+  }
+
+  return doc.body.innerHTML;
+}
 /**
  * Sanitizes HTML using DOMPurify with a strict allowlist and URI filtering.
  * Blocks javascript:, data:, vbscript: and other dangerous URI schemes.
  */
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
-  
-  return DOMPurify.sanitize(html, {
+
+  // Bound work before parsing and remove control characters used for visual URL
+  // spoofing. DOMPurify remains the primary XSS boundary below.
+  const bounded = html
+    .slice(0, MAX_RICH_TEXT_INPUT_LENGTH)
+    .replace(INVISIBLE_SPOOFING_CONTROLS, '');
+
+  const sanitized = DOMPurify.sanitize(bounded, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,           // We explicitly allow data-public-id via ALLOWED_ATTR
+    ALLOW_DATA_ATTR: false,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
     FORBID_TAGS,
     FORBID_ATTR,
-    // Only allow http:, https:, mailto:, tel: — block javascript:, data:, vbscript:, etc.
+    SANITIZE_DOM: true,
+    SANITIZE_NAMED_PROPS: true,
+    // Only allow http:, https:, mailto:, tel: and safe relative URL shapes.
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|$)/i,
-    // Strip forbidden tags entirely, don't leave their text content
-
-    // Return string, not DOM nodes
     RETURN_DOM: false,
     RETURN_DOM_FRAGMENT: false,
-    // Enforce attribute values are safe
+  }) as string;
 
-  });
+  return hardenUserLinks(sanitized);
 }
-
 // Public IDs (EDXIMMIG-USR-XXXX) are rendered as clickable chips. PostCard's click
 // handler finds them by the `.public-id-link` class and reads `data-public-id`.
 const PUBLIC_ID_MARKER = 'EDXIMMIG-USR-';
