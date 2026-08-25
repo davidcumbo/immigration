@@ -1636,6 +1636,14 @@ export function ProfilePage() {
                   <Briefcase size={12} className="text-accent" />
                   {t('services')}
                 </h3>
+                {userBookings.length > 0 && (
+                  <button
+                    onClick={() => setActiveTab('reservations' as any)}
+                    className="text-xs font-semibold text-accent hover:underline transition-colors"
+                  >
+                    {t('viewAllPlural')}
+                  </button>
+                )}
               </div>
               <div className="p-2 space-y-1.5">
                 {!userBookings || userBookings.length === 0 ? (

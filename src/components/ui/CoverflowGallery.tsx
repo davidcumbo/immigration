@@ -256,7 +256,11 @@ export function CoverflowGallery({
     <div
       ref={rootRef}
       className={cn('relative flex items-center justify-center overflow-visible outline-none', className)}
-      style={{ perspective: `${PERSPECTIVE}px`, touchAction: 'pan-y' }}
+      style={{
+        perspective: `${PERSPECTIVE}px`,
+        touchAction: 'pan-y',
+        visibility: fitHeight && measured === null ? 'hidden' : 'visible',
+      }}
       tabIndex={0}
       role="group"
       aria-roledescription="carousel"

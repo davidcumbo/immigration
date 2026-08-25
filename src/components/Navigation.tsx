@@ -117,7 +117,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     )}>
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
-      <div className={cn("relative z-10 items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
+      <div className={cn("relative z-10 items-center gap-2", isHome ? "flex -translate-y-1" : "hidden md:flex")}>
         <Link to="/" className="flex items-center gap-3 pr-2">
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-accent-hover">
             <span className="font-black text-black text-sm">I</span>
@@ -167,7 +167,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       )}
 
       {/* Search Bar (Reddit Style) */}
-      <div className="relative z-10 flex-1 hidden md:flex justify-center max-w-[690px]">
+      <div className={cn("relative z-10 flex-1 hidden md:flex justify-center max-w-[690px]", isHome && "-translate-y-1")}>
         <form onSubmit={handleSearch} className="w-full">
           <div className="relative group">
             <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
@@ -185,7 +185,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       </div>
 
       {/* Right: User Stats & Actions */}
-      <div className="relative z-10 flex items-center gap-4 ml-auto">
+      <div className={cn("relative z-10 flex items-center gap-4 ml-auto", isHome && "-translate-y-1")}>
         <div className="flex items-center gap-2">
           {/* Search Button (Mobile Only, Home only — internal pages use the back+title header instead) */}
           {isHome && (
@@ -267,7 +267,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {isHome && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-[60px] w-full -translate-x-1/2 translate-y-8 rounded-t-[50%] border-t border-border bg-black"
+          className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-8 w-full -translate-x-1/2 translate-y-4 rounded-t-[50%] border-t border-border bg-black"
         />
       )}
     </nav>

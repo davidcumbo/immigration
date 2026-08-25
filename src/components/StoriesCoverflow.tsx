@@ -173,11 +173,12 @@ export function StoriesCoverflow() {
               </div>
             ) : (
               <CoverflowGallery
-                className="z-10 h-full w-full"
+                className="z-[60] h-full w-full"
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight
                 fitInset={8}
+                sideTilt={2.5}
                 duration={0.65}
                 showTitle
                 activeIndex={activeIndex}

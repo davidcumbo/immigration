@@ -130,6 +130,8 @@ export function StoryLightbox({
       return (data ?? []) as StoryViewer[];
     },
     enabled: isOwner && !!story,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const deleteStory = async () => {
