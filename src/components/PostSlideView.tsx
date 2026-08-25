@@ -106,7 +106,7 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
         "w-full h-full flex flex-col px-5 py-6 md:px-7 md:py-7 min-h-[300px] md:min-h-[360px]",
         // In the fixed-height feed card, content past the box edge must clip,
         // never push the card taller.
-        clamp && "overflow-hidden pt-16 pb-14 md:pt-16 md:pb-14",
+        clamp && "overflow-hidden pt-[92px] pb-[108px]",
         onClick && "cursor-pointer",
         className
       )}

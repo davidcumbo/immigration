@@ -560,7 +560,7 @@ export const PostCard: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("h-[488px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("h-[600px] md:h-[640px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>
@@ -762,9 +762,17 @@ export const PostCard: React.FC<{
             it below the carousel's own z-20 progress bar, so slide progress
             stays visible through it; everything else here has no z-index, so
             z-10 alone is enough to paint above the media. */}
-        <div className="absolute inset-x-0 top-0 z-10 pointer-events-none">
-          <div className="h-24 bg-black/55" />
-        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10"
+          style={{
+            backgroundColor: 'rgba(0, 0, 0, 0.06)',
+            boxShadow: [
+              'inset 0 92px 58px -46px rgba(0, 0, 0, 0.92)',
+              'inset 0 -108px 66px -50px rgba(0, 0, 0, 0.94)',
+            ].join(', '),
+          }}
+        />
         <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <div className="relative shrink-0">
@@ -884,7 +892,7 @@ export const PostCard: React.FC<{
         {/* One compact social bar over the media. The dark scrim keeps every
              control readable on photos and authored slide colours without
              separating the actions from the visual card. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-black/70" />
+
         <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
           <button
             type="button"
