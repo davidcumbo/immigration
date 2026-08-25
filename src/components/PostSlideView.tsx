@@ -4,6 +4,18 @@ import { sanitizeHtml } from '../lib/sanitize';
 import { getSlidePalette } from '../lib/slideThemes';
 import { getAdaptiveSlideFontSize, textAlignClass, verticalAlignClass, type PostSlide } from '../lib/postSlides';
 
+const MAX_FITTED_FONT_SIZE = 25;
+const MIN_FITTED_FONT_SIZE = 4;
+const FITTED_FONT_STEP = 0.25;
+
+function fittedLineHeight(size: number): number {
+  return size <= 8 ? 1.18 : size <= 12 ? 1.26 : 1.38;
+}
+
+function fittedTitleSize(size: number): number {
+  return Math.min(size * 1.22 + 1, 30);
+}
+
 interface PostSlideViewProps {
   slide: PostSlide;
   /** Feed cards clamp long slides; the full post view doesn't. */
@@ -35,46 +47,68 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
     () => getAdaptiveSlideFontSize(slide.title, slide.content),
     [slide.title, slide.content],
   );
-  const [fontSize, setFontSize] = React.useState(initialFontSize);
+  const [fontSize, setFontSize] = React.useState(
+    clamp ? MAX_FITTED_FONT_SIZE : initialFontSize,
+  );
   const [layoutVersion, setLayoutVersion] = React.useState(0);
   const frameRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    setFontSize(initialFontSize);
-  }, [initialFontSize]);
+    if (!clamp) setFontSize(initialFontSize);
+  }, [clamp, initialFontSize]);
 
   React.useEffect(() => {
     if (!clamp || !frameRef.current) return;
 
     const observer = new ResizeObserver(() => {
-      // A wider/taller slide may support a larger font again. Start from the
-      // content-based size and let the fitting pass reduce only as necessary.
-      setFontSize(initialFontSize);
+      // Re-run the maximising fit whenever the card width or height changes.
       setLayoutVersion((version) => version + 1);
     });
     observer.observe(frameRef.current);
 
-    const fonts = document.fonts;
-    fonts?.ready.then(() => setLayoutVersion((version) => version + 1));
-    return () => observer.disconnect();
-  }, [clamp, initialFontSize]);
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) setLayoutVersion((version) => version + 1);
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [clamp]);
 
   React.useLayoutEffect(() => {
     if (!clamp) return;
-    const frame = window.requestAnimationFrame(() => {
-      const available = frameRef.current?.clientHeight || 0;
-      const required = contentRef.current?.scrollHeight || 0;
-      if (available > 0 && required > available + 1 && fontSize > 4) {
-        // Reduce proportionally first, then remeasure. Repeated measurement
-        // accounts for the new line wrapping produced by the smaller font.
-        const proportional = Math.floor(fontSize * (available / required) * 0.97);
-        setFontSize((current) => Math.max(4, Math.min(current - 1, proportional)));
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [clamp, fontSize, html, layoutVersion, slide.title]);
 
+    const frame = frameRef.current;
+    const content = contentRef.current;
+    const body = content?.querySelector<HTMLElement>('.post-slide-rich-text');
+    const title = content?.querySelector<HTMLElement>('[data-slide-title]');
+    const available = frame?.clientHeight || 0;
+    if (!frame || !content || available <= 0) return;
+
+    // Try every quarter-pixel from largest to smallest and keep the first size
+    // whose real rendered height fits. This maximises the occupied slide area.
+    let fitted = MIN_FITTED_FONT_SIZE;
+    for (
+      let candidate = MAX_FITTED_FONT_SIZE;
+      candidate >= MIN_FITTED_FONT_SIZE;
+      candidate -= FITTED_FONT_STEP
+    ) {
+      if (body) {
+        body.style.setProperty('--slide-font-size', candidate + 'px');
+        body.style.setProperty('--slide-line-height', String(fittedLineHeight(candidate)));
+      }
+      if (title) title.style.fontSize = fittedTitleSize(candidate) + 'px';
+
+      if (content.scrollHeight <= available + 1) {
+        fitted = candidate;
+        break;
+      }
+    }
+
+    setFontSize((current) => (current === fitted ? current : fitted));
+  }, [clamp, html, layoutVersion, slide.title]);
   // These must be set on the element that carries `.prose`, not on an ancestor:
   // Tailwind Typography redeclares every --tw-prose-* variable on `.prose` itself,
   // and a value declared on the element beats an inherited one — so putting them
@@ -121,8 +155,9 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
         <div ref={contentRef}>
         {slide.title && (
           <h3
+            data-slide-title
             className="font-bold tracking-tight mb-[0.65em]"
-            style={{ color: palette.text, fontFamily: 'Newsreader, Georgia, serif', fontSize: Math.min(fontSize * 1.22 + 1, 30) + 'px', lineHeight: 1.15 }}
+            style={{ color: palette.text, fontFamily: 'Newsreader, Georgia, serif', fontSize: fittedTitleSize(fontSize) + 'px', lineHeight: 1.15 }}
           >
             {slide.title}
           </h3>
@@ -130,7 +165,7 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
 
         {html && (
           <div
-            style={{ ...proseVars, fontFamily: 'Newsreader, Georgia, serif', ['--slide-font-size' as string]: fontSize + 'px', ['--slide-line-height' as string]: fontSize <= 8 ? 1.18 : fontSize <= 12 ? 1.26 : 1.38 }}
+            style={{ ...proseVars, fontFamily: 'Newsreader, Georgia, serif', ['--slide-font-size' as string]: fontSize + 'px', ['--slide-line-height' as string]: fittedLineHeight(fontSize) }}
             className={cn(
               "post-slide-rich-text max-w-none font-normal",
               "prose-headings:font-semibold prose-headings:tracking-tight prose-headings:mb-3",
