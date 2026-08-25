@@ -117,7 +117,7 @@ const markdownComponents = {
   li: ({ node, ...props }: any) => <li className="mb-1" {...props} />
 };
 
-// UI Component for the red expandable correct-answer bar
+// Compact, expandable coaching note shown below an interviewer response.
 const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => {
   const [isOpen, setIsOpen] = useState(false);
   const { language } = useLanguage();
@@ -129,10 +129,10 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
     : `Resposta Correta Sugerida (Clique para ${isOpen ? 'recolher' : 'expandir'})`;
 
   return (
-    <div className="-mx-3 -mb-3 mt-3 border-t border-accent/20 bg-red-950/10 rounded-b-[2px] overflow-hidden transition-all duration-300">
+    <div className="mt-4 border-l-2 border-accent pl-3 transition-all duration-300">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-3 py-1 flex items-center justify-between text-xs font-semibold text-accent hover:bg-accent/10 transition-colors select-none text-left cursor-pointer border-none"
+        className="flex w-full cursor-pointer select-none items-center justify-between border-none py-1 text-left text-xs font-semibold text-accent transition-colors hover:text-[#1a8cd8]"
       >
         <span className="flex items-center gap-1.5">
           <span className="w-1 h-1 rounded-full bg-accent animate-pulse" />
@@ -142,8 +142,8 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
       </button>
       
       {isOpen && (
-        <div className="px-3 pb-3 pt-2 border-t border-accent/10 text-sm text-muted-foreground bg-surface-2">
-          <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed">
+        <div className="pt-3 text-sm text-muted-foreground">
+          <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed prose-p:text-foreground prose-li:text-foreground">
             <Markdown components={markdownComponents}>{correctAnswer}</Markdown>
           </div>
         </div>
@@ -919,14 +919,14 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed inset-0 z-[90] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[100dvh] md:h-[calc(100vh-48px)] bg-surface p-1"
-              : "bg-surface border border-border rounded-sm p-1 mt-10"
+              ? "fixed inset-0 z-[90] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-48px)] bg-background"
+              : "mt-10 overflow-hidden rounded-xl border border-border bg-background"
             }
           >
             {/* Header com os seletores de Personagem e Modo — kept as tight as
                 possible (minimal padding/gaps) so the message list below gets
                 the most vertical room. */}
-            <div className="px-2 py-1.5 border-b border-border bg-background/30 rounded-t-sm flex flex-col gap-1 shrink-0">
+            <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-background px-4 py-3">
               {/* Identity and the action buttons always share this one row —
                   they used to only line up from xl: up, stacking under the
                   name on every narrower width. */}
@@ -947,10 +947,10 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   {/* Filtra a conversa para mostrar só as mensagens marcadas com estrela */}
                   <button
                     onClick={() => setShowStarredOnly((v) => !v)}
-                    className={`p-1 border transition-all rounded-sm flex items-center justify-center h-6 w-6 ${
+                    className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
                       showStarredOnly
-                        ? 'bg-accent/10 border-accent/40 text-accent'
-                        : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
+                        ? 'bg-accent/10 text-accent'
+                        : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
                     }`}
                     title={showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
                   >
@@ -960,7 +960,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   {/* Botão de Expandir */}
                   <button
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-1 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-6 w-6"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                     title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
                   >
                     {isExpanded ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
@@ -982,7 +982,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                       clearStarredMessages();
                       addToast(t('toastSimulationRestarted'), 'info');
                     }}
-                    className="p-1 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-6 w-6"
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                     title={t('restartSimulationShort')}
                   >
                     <RotateCcw size={11} />
@@ -995,7 +995,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   in a modal instead, on its own row below identity/actions. */}
               <button
                 onClick={() => setShowConversationSettings(true)}
-                className="flex items-center justify-between gap-2 px-1.5 py-0.5 bg-background border border-border rounded-sm text-[11px] font-semibold text-foreground hover:border-accent/40 transition-all w-full sm:w-auto sm:self-start leading-tight"
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold leading-tight text-foreground transition-colors hover:bg-surface-2 sm:w-auto sm:self-start"
               >
                 <span className="flex items-center gap-1 text-muted-foreground shrink-0">
                   <Sparkles size={10} />
@@ -1134,7 +1134,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
             </AnimatePresence>
 
             {/* Balões da Conversa */}
-            <div className={`p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar ${
+            <div className={`flex flex-col gap-6 overflow-y-auto bg-background px-4 py-6 sm:px-7 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
               {showStarredOnly && messages.filter((m) => starredIds.has(m.id)).length === 0 && (
@@ -1158,43 +1158,41 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 return (
                   <div
                     key={msg.id}
-                    className={`max-w-full ${
-                      isUser ? 'self-end' : 'self-start'
-                    }`}
+                    className={`w-full ${isUser ? 'flex justify-end' : ''}`}
                   >
-                    {/* Corpo do balão */}
                     <div
-                      className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
+                      className={`${
                         isUser
-                          ? 'bg-accent/10 border-accent/20 text-accent'
-                          : 'bg-surface border-border text-muted-foreground'
+                          ? 'max-w-[88%] sm:max-w-[76%] rounded-2xl rounded-br-md bg-surface-2 px-4 py-3 text-foreground'
+                          : 'group relative mx-auto w-full max-w-3xl text-foreground'
                       }`}
                     >
-                      {/* Nome / papel — assistant messages get a star toggle
-                          alongside it (real DB row, not local-only). */}
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="block text-xs font-semibold text-muted-foreground">
-                          {isUser
-                            ? 'Você (Candidato)'
-                            : chatMode === 'interview'
+                      {!isUser && (
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
+                            <span className="truncate text-xs font-bold text-foreground">
+                              {chatMode === 'interview'
                             ? chatRole === 'emigration_agent'
                               ? 'Agente de Imigração'
                               : chatRole === 'embassy_agent'
                                 ? 'Agente Consular'
                                 : 'Oficial de Asilo'
-                            : 'Panfilo (Especialista)'}
-                        </span>
-                        {!isUser && (
+                              : 'Panfilo.ai'}
+                            </span>
+                          </div>
                           <button
                             onClick={() => handleToggleStar(msg.id)}
                             title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
-                            className="shrink-0 p-0.5 text-muted-foreground hover:text-accent transition-colors"
+                            className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-surface-2 hover:text-accent focus:opacity-100 group-hover:opacity-100"
                           >
                             <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
                           </button>
-                        )}
-                      </div>
-                      <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
+                        </div>
+                      )}
+                      <div className={`prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground ${
+                        isUser ? 'text-sm leading-6 text-foreground' : 'text-sm leading-7 text-foreground sm:text-[15px]'
+                      }`}>
                         <Markdown components={markdownComponents}>{cleanContent}</Markdown>
                       </div>
 
@@ -1242,8 +1240,9 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               })}
 
               {isSendingDocument && (
-                <div className="max-w-full self-start animate-pulse">
-                  <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
+                <div className="mx-auto flex w-full max-w-3xl animate-pulse items-center gap-3 py-2 text-xs text-muted-foreground">
+                  <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
+                  <div className="flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>{t('analyzingDocumentEllipsis')}</span>
                   </div>
@@ -1251,8 +1250,9 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               )}
 
               {awaitingFirstToken && (
-                <div className="max-w-full self-start animate-pulse">
-                  <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
+                <div className="mx-auto flex w-full max-w-3xl animate-pulse items-center gap-3 py-2 text-xs text-muted-foreground">
+                  <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
+                  <div className="flex items-center gap-2">
                     <RefreshCw size={12} className="animate-spin" />
                     <span>{t('panfiloIsResponding')}</span>
                   </div>
@@ -1269,9 +1269,10 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
 
             {/* Input e envio de mensagens */}
             <div
-              className="p-4 border-t border-border bg-background/30 flex items-center gap-3 shrink-0"
+              className="shrink-0 border-t border-border/70 bg-background px-3 py-3 sm:px-6"
               style={isExpanded ? { paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}
             >
+              <div className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2 transition-colors focus-within:border-accent">
               <input
                 type="text"
                 value={inputMessage}
@@ -1288,17 +1289,17 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                     ? 'Escreva a sua resposta à pergunta do agente...'
                     : 'Escreva a sua pergunta ou dúvida sobre o processo...'
                 }
-                className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
+                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
               />
               <button
                 onClick={handleSendMessage}
                 disabled={isSendingMessage || !inputMessage.trim()}
                 title={t('send')}
-                className="px-3 sm:px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
               >
-                <span className="hidden sm:inline">{t('send')}</span>
                 <Send size={14} />
               </button>
+              </div>
             </div>
           </motion.div>
         </>

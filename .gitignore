@@ -15,5 +15,9 @@ coverage/
 # Claude Code local overrides
 .claude/settings.local.json
 
+# Local editor/assistant configuration and scratch Worker snapshots
+.continue/
+worker_full.ts
+
 # Supabase CLI temp
 supabase/.temp/

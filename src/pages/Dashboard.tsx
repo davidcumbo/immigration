@@ -800,7 +800,7 @@ export function Dashboard() {
         <>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 pb-6 border-b border-border max-w-6xl mx-auto">
         <div>
-          <h1 className="text-base font-semibold text-foreground mb-1">DASHBOARD</h1>
+          <h1 className="text-base font-semibold text-foreground mb-1">Dashboard</h1>
           <p className="text-muted-foreground text-sm font-semibold opacity-85">{t('manageJourney')}</p>
         </div>
         <div className="flex items-center gap-3">

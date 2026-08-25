@@ -729,24 +729,30 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
   // message — one or more documents Panfilo.ai decided the user needs. The marker is
   // never shown; the documents it lists are created straight into the Documents tab.
   const extractDocumentRequest = (content: string): { cleanContent: string; docs: { title: string; description: string; level: number }[] | null } => {
-    const regex = /\[DOCUMENT_REQUEST\]([\s\S]*?)\[\/DOCUMENT_REQUEST\]/i;
-    const match = content.match(regex);
-    if (!match) return { cleanContent: content, docs: null };
-    const cleanContent = content.replace(regex, '').trim();
-    try {
-      const parsed = JSON.parse(match[1].trim());
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      const docs = list
-        .filter((d: any) => d && typeof d.title === 'string' && d.title.trim())
-        .map((d: any) => ({
-          title: String(d.title).trim(),
-          description: typeof d.description === 'string' ? d.description.trim() : '',
-          level: d.level === 2 ? 2 : 1,
-        }));
-      return { cleanContent, docs: docs.length > 0 ? docs : null };
-    } catch {
-      return { cleanContent, docs: null };
-    }
+    const regex = /\[DOCUMENT_REQUEST\]([\s\S]*?)\[\/DOCUMENT_REQUEST\]/gi;
+    const docs: { title: string; description: string; level: number }[] = [];
+    const seenTitles = new Set<string>();
+    const cleanContent = content.replace(regex, (_, body) => {
+      try {
+        const parsed = JSON.parse(String(body).trim());
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        list.forEach((document: any) => {
+          const title = typeof document?.title === 'string' ? document.title.trim() : '';
+          const normalizedTitle = title.toLowerCase();
+          if (!title || seenTitles.has(normalizedTitle)) return;
+          seenTitles.add(normalizedTitle);
+          docs.push({
+            title,
+            description: typeof document.description === 'string' ? document.description.trim() : '',
+            level: document.level === 2 ? 2 : 1,
+          });
+        });
+      } catch {
+        // Strip malformed internal metadata from the visible conversation.
+      }
+      return '';
+    }).trim();
+    return { cleanContent, docs: docs.length > 0 ? docs : null };
   };
 
   // Pulls a [YESNO_CHECK][/YESNO_CHECK] marker out of an assistant message — a plain
@@ -965,6 +971,10 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
       title: document.title,
       level: document.level,
       status: document.status,
+      uploaded: !!document.image_url,
+      completed: document.is_completed,
+      analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
+      corrections: document.ai_suggestions?.slice(0, 3),
     }));
     const compactCatalog = catalog ? {
       groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
@@ -995,8 +1005,10 @@ CAMPOS REAIS DO PERFIL
 - Países devem ser países soberanos reais; corrige cidades/províncias ou erros antes de aceitar.
 
 DOCUMENTOS E PLANO
-- Só adiciona documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Explicação","level":1}][/DOCUMENT_REQUEST], sendo level 1 origem e level 2 destino. Diz para fazer upload na aba Documentos e que haverá análise automática.
-- Depois de o utilizador escolher país e via/visto, apresenta os documentos necessários por origem/destino e cria os ausentes com esse marcador.
+- Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
+- Na mesma resposta, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Nunca mostres nem expliques o marcador interno.
+- Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
+- Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
 - Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
 
 LINKS HIMMIH
@@ -1384,10 +1396,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   };
 
-  const handleFinishProfileWizard = async () => {
-    await handleUpdateProfile(editProfileData);
-    setIsProfileWizardOpen(false);
-  };
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalyzingSituation, setIsAnalyzingSituation] = useState(false);
   const [situationAnalysis, setSituationAnalysis] = useState<string | null>(() => {
@@ -2317,47 +2325,15 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   };
 
-  const handleAnalyzeSituation = async () => {
-    if (!profile || !user) return;
-
-    if (documents.length > 0) {
-      const confirmDelete = window.confirm('Você já possui documentos listados. Para uma análise precisa e atualização da lista de documentos, é recomendado apagar os atuais. Documentos FIXADOS não serão apagados. Deseja continuar e apagar os documentos não fixados?');
-      if (confirmDelete) {
-        // Direct deletion logic without double confirmation
-        try {
-          const docsToDelete = documents.filter(d => !d.is_pinned);
-          
-          if (docsToDelete && docsToDelete.length > 0) {
-            const keysToDelete = docsToDelete
-              .map(doc => {
-                if (doc.storage_path) return doc.storage_path;
-                if (doc.image_url && !doc.image_url.startsWith('http')) return doc.image_url;
-                if (doc.image_url && doc.image_url.includes('/private/')) {
-                  return decodeURIComponent(doc.image_url.split('/private/')[1].split('?')[0]);
-                }
-                return null;
-              })
-              .filter((k): k is string => k !== null);
-
-            if (keysToDelete.length > 0) {
-              await Promise.all(keysToDelete.map(k => deleteFromR2(k).catch(() => {})));
-            }
-
-            const idsToDelete = docsToDelete.map(d => d.id);
-            await supabase.from('journey_documents').delete().in('id', idsToDelete);
-            setDocuments(documents.filter(d => d.is_pinned));
-          }
-        } catch (err) {
-          console.error('Error clearing documents for analysis:', err);
-        }
-      }
-    }
+  const handleAnalyzeSituation = async (profileOverride?: JourneyProfile) => {
+    const analysisProfile = profileOverride || profile;
+    if (!analysisProfile || !user) return;
 
     setIsAnalyzingSituation(true);
     try {
       const langName = getAiLanguageName(language);
       const dataSummary = {
-        profile,
+        profile: analysisProfile,
         documents: documents.map(d => ({ title: d.title, completed: d.is_completed })),
         expenses: expenses.map(e => ({ desc: e.description, amount: e.amount })),
         income: income.map(i => ({ desc: i.description, amount: i.amount })),
@@ -2374,49 +2350,49 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         Analise a situação atual de ${user.user_metadata.full_name || t('userSingular')} para o seu processo de emigração.
         
         DADOS DO PERFIL (MUITO IMPORTANTE - USE ESTES DADOS NA SUA RESPOSTA):
-        - Nome Completo: ${profile.full_name || 'Não informado'}
-        - Origem: ${profile.origin_country}
-        - Destino: ${profile.destination_country}
-        - Tipo de Visto: ${profile.visa_type}
-        - Situação Atual: ${profile.current_status}
-        - Objetivo Principal: ${profile.goal_type || 'Não informado'}
-        - Expectativa de Tempo: ${profile.timeline || 'Não informado'}
+        - Nome Completo: ${analysisProfile.full_name || 'Não informado'}
+        - Origem: ${analysisProfile.origin_country}
+        - Destino: ${analysisProfile.destination_country}
+        - Tipo de Visto: ${analysisProfile.visa_type}
+        - Situação Atual: ${analysisProfile.current_status}
+        - Objetivo Principal: ${analysisProfile.goal_type || 'Não informado'}
+        - Expectativa de Tempo: ${analysisProfile.timeline || 'Não informado'}
         
         DADOS PESSOAIS:
-        - Data de Nascimento: ${profile.date_of_birth || 'Não informado'}
-        - Nacionalidade: ${profile.nationality || 'Não informado'}
-        - Estado Civil: ${profile.marital_status || 'Não informado'}
-        - Dependentes: ${profile.number_of_dependents || 0}
+        - Data de Nascimento: ${analysisProfile.date_of_birth || 'Não informado'}
+        - Nacionalidade: ${analysisProfile.nationality || 'Não informado'}
+        - Estado Civil: ${analysisProfile.marital_status || 'Não informado'}
+        - Dependentes: ${analysisProfile.number_of_dependents || 0}
         
         LOCALIZAÇÃO ATUAL:
-        - País: ${profile.current_country || 'Não informado'}
-        - Cidade: ${profile.current_city || 'Não informado'}
-        - Status Legal: ${profile.legal_status || 'Não informado'}
-        - Já esteve no destino: ${profile.has_been_in_destination_country ? 'Sim' : 'Não'}
+        - País: ${analysisProfile.current_country || 'Não informado'}
+        - Cidade: ${analysisProfile.current_city || 'Não informado'}
+        - Status Legal: ${analysisProfile.legal_status || 'Não informado'}
+        - Já esteve no destino: ${analysisProfile.has_been_in_destination_country ? 'Sim' : 'Não'}
         
         EDUCAÇÃO:
-        - Nível: ${profile.education_level || 'Não informado'}
-        - Área: ${profile.field_of_study || 'Não informado'}
-        - Instituição: ${profile.institution_name || 'Não informado'}
+        - Nível: ${analysisProfile.education_level || 'Não informado'}
+        - Área: ${analysisProfile.field_of_study || 'Não informado'}
+        - Instituição: ${analysisProfile.institution_name || 'Não informado'}
         
         EXPERIÊNCIA PROFISSIONAL:
-        - Cargo: ${profile.current_job_title || 'Não informado'}
-        - Anos Exp: ${profile.years_of_experience || 0}
-        - Área: ${profile.professional_field || 'Não informado'}
-        - Oferta de Emprego no Destino: ${profile.has_job_offer_in_destination ? 'Sim' : 'Não'}
+        - Cargo: ${analysisProfile.current_job_title || 'Não informado'}
+        - Anos Exp: ${analysisProfile.years_of_experience || 0}
+        - Área: ${analysisProfile.professional_field || 'Não informado'}
+        - Oferta de Emprego no Destino: ${analysisProfile.has_job_offer_in_destination ? 'Sim' : 'Não'}
         
         SITUAÇÃO FINANCEIRA:
-        - Renda Mensal: ${profile.monthly_income_range || 'Não informado'}
-        - Poupança: ${profile.savings_range || 'Não informado'}
-        - Tem Patrocinador: ${profile.has_sponsor ? 'Sim' : 'Não'}
-        - Orçamento Inicial: ${profile.initial_budget} ${profile.budget_currency}
-        - Saldo Atual: ${currentBalance} ${profile.budget_currency}
+        - Renda Mensal: ${analysisProfile.monthly_income_range || 'Não informado'}
+        - Poupança: ${analysisProfile.savings_range || 'Não informado'}
+        - Tem Patrocinador: ${analysisProfile.has_sponsor ? 'Sim' : 'Não'}
+        - Orçamento Inicial: ${analysisProfile.initial_budget} ${analysisProfile.budget_currency}
+        - Saldo Atual: ${currentBalance} ${analysisProfile.budget_currency}
         
         HISTÓRICO DE IMIGRAÇÃO:
-        - Visto Recusado: ${profile.previous_visa_refusal ? 'Sim' : 'Não'}
-        - Deportação: ${profile.previous_deportation ? 'Sim' : 'Não'}
-        - Entrada Ilegal: ${profile.previous_illegal_entry ? 'Sim' : 'Não'}
-        - Visto Válido: ${profile.has_valid_visa ? 'Sim' : 'Não'}
+        - Visto Recusado: ${analysisProfile.previous_visa_refusal ? 'Sim' : 'Não'}
+        - Deportação: ${analysisProfile.previous_deportation ? 'Sim' : 'Não'}
+        - Entrada Ilegal: ${analysisProfile.previous_illegal_entry ? 'Sim' : 'Não'}
+        - Visto Válido: ${analysisProfile.has_valid_visa ? 'Sim' : 'Não'}
         
         DADOS COMPLEMENTARES: ${JSON.stringify({
           documents: documents.map(d => ({ title: d.title, status: d.status, completed: d.is_completed })),
@@ -2439,7 +2415,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         5. PLANO DE AÇÃO: Explique detalhadamente o plano de ação passo a passo.
         6. EXTENSÃO: Pode escrever muito, seja extremamente detalhado, volumoso e amplo na sua análise.
         7. Sugira cursos específicos para ele se preparar (idiomas, técnicos, etc).
-        8. Identifique as áreas que mais empregam no país de destino (${profile.destination_country}) relacionadas ao perfil dele.
+        8. Identifique as áreas que mais empregam no país de destino (${analysisProfile.destination_country}) relacionadas ao perfil dele.
         9. Sugira cursos profissionais extras que seriam benéficos no país de destino.
         10. Analise se os valores financeiros são compatíveis com o destino e visto.
         
@@ -2464,7 +2440,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
       setSituationAnalysis(response.text);
       
       // Automatically trigger document listing after analysis
-      handleAutoListDocuments();
+      void handleAutoListDocuments({ profileOverride: analysisProfile, skipConfirmation: true });
 
       // Analyze all unanalyzed documents that have an image
       const unanalyzedDocs = documents.filter(d => d.image_url && !d.analysis_result);
@@ -2477,6 +2453,15 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     } finally {
       setIsAnalyzingSituation(false);
     }
+  };
+
+  const handleFinishProfileAndAnalyze = async () => {
+    if (!profile) return;
+    const completedProfile = { ...profile, ...editProfileData } as JourneyProfile;
+    await handleUpdateProfile(editProfileData);
+    await handleAnalyzeSituation(completedProfile);
+    setIsProfileWizardOpen(false);
+    setActiveTab('planning');
   };
 
   const handleDeleteAllDocuments = async () => {
@@ -2522,8 +2507,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   };
 
-  const handleAutoListDocuments = async () => {
-    if (!profile || !user) return;
+  const handleAutoListDocuments = async (options?: { profileOverride?: JourneyProfile; skipConfirmation?: boolean }) => {
+    const activeProfile = options?.profileOverride || profile;
+    if (!activeProfile || !user) return;
+    const replaceableDocuments = documents.filter(document => !document.is_pinned && !document.image_url);
+    if (!options?.skipConfirmation && replaceableDocuments.length > 0 && !window.confirm(
+      'A lista pendente será atualizada de acordo com o teu perfil atual. Documentos fixados ou com ficheiros enviados serão preservados. Desejas continuar?'
+    )) return;
     setIsAutoListing(true);
     try {
       const langName = getAiLanguageName(language);
@@ -2534,20 +2524,22 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
         Analise o perfil completo do usuário para listar os documentos necessários:
         - Nome: ${user.user_metadata.full_name || t('userSingular')}
-        - Origem: ${profile.origin_country}
-        - Destino: ${profile.destination_country}
-        - Tipo de Visto: ${profile.visa_type}
-        - Capacidade Financeira: ${profile.financial_capacity} ${profile.budget_currency}
-        - Orçamento Inicial: ${profile.initial_budget} ${profile.budget_currency}
-        - Data da Viagem: ${profile.travel_date || 'Não definida'}
-        - Objetivo: ${profile.purpose || 'Não definido'}
+        - Origem: ${activeProfile.origin_country}
+        - Destino: ${activeProfile.destination_country}
+        - Tipo de Visto: ${activeProfile.visa_type}
+        - Capacidade Financeira: ${activeProfile.financial_capacity} ${activeProfile.budget_currency}
+        - Orçamento Inicial: ${activeProfile.initial_budget} ${activeProfile.budget_currency}
+        - Data da Viagem: ${activeProfile.travel_date || 'Não definida'}
+        - Objetivo: ${activeProfile.purpose || 'Não definido'}
         
-        Com base nestes dados específicos (especialmente a origem, destino, tipo de visto e recursos financeiros), liste TODOS os documentos ESSENCIAIS e COMPLEMENTARES que ele deve tratar e fazer upload.
+        Com base nestes dados específicos (especialmente origem, destino, nacionalidade, objetivo, tipo de visto e recursos financeiros), cria uma checklist documental COMPLETA, prática e sem duplicados. Ordena os itens pela dependência e urgência: primeiro os que normalmente demoram mais ou exigem marcação, tradução, reconhecimento, autenticação, legalização ou apostila.
         
-        Nível 1: Documentos a tratar no país de origem (${profile.origin_country}) antes da viagem.
-        Nível 2: Documentos a tratar no país de destino (${profile.destination_country}) após a chegada.
+        Nível 1: documentos a obter/preparar no país de origem (${activeProfile.origin_country}) antes da candidatura e da viagem.
+        Nível 2: documentos, registos e comprovativos a tratar no país de destino (${activeProfile.destination_country}) após a chegada.
         
-        Considere que o tipo de visto e a capacidade financeira podem exigir documentos específicos (ex: extratos bancários, cartas de suporte, comprovativos de alojamento, etc).
+        Analisa, quando aplicável ao caso: identidade e registo civil; candidatura, formulários, taxas, agendamento e biometria; prova do objetivo da viagem; alojamento, itinerário e seguros; meios financeiros ou patrocinador; antecedentes e saúde; diplomas, reconhecimento profissional e idiomas; cônjuge, filhos e dependentes; traduções certificadas, autenticação, legalização e apostila; e, após a chegada, residência, morada, identificação fiscal, segurança social, saúde, banco e escola.
+
+        Não apresentes como universal um requisito que dependa da nacionalidade, consulado, programa ou situação pessoal. Nesses casos, começa a descrição com "Se aplicável" e indica que deve ser confirmado no portal oficial, embaixada, consulado ou autoridade competente. Não inventes formulários, taxas, prazos ou autoridades. Cada descrição deve dizer brevemente para que serve, onde normalmente se obtém e qual validação especial pode ser necessária.
         
         Retorne os títulos e descrições dos documentos ("title" e "description" no JSON) inteiramente traduzidos na língua: ${langName}.
         
@@ -2556,7 +2548,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           "level1": [{"title": "Nome do Doc", "description": "Explicação curta"}],
           "level2": [{"title": "Nome do Doc", "description": "Explicação curta"}]
         }
-        Seja preciso e baseado na realidade oficial.
+        Seja preciso, conservador e baseado na realidade oficial. Evita documentos vagos e não repitas o mesmo documento com nomes diferentes.
       `;
 
       const response = await generateAI({
@@ -2568,9 +2560,37 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         ? response.text.replace(/```json/gi, '').replace(/```/g, '').trim()
         : response.text.trim();
       const result = JSON.parse(cleanedText);
-      
-      // Delete existing documents EXCEPT pinned ones to ensure the list matches the new profile/visa/destination
-      const docsToDelete = documents.filter(d => !d.is_pinned);
+      const levelOne = Array.isArray(result?.level1) ? result.level1 : [];
+      const levelTwo = Array.isArray(result?.level2) ? result.level2 : [];
+      if (levelOne.length === 0 && levelTwo.length === 0) {
+        throw new Error('O assistente não devolveu uma lista documental válida. Tenta novamente.');
+      }
+
+      // Uploaded and pinned documents are user work: updating the checklist must preserve them.
+      const preservedDocuments = documents.filter(document => document.is_pinned || !!document.image_url);
+      const preservedTitles = new Set(preservedDocuments.map(document => document.title.trim().toLowerCase()));
+      const generatedTitles = new Set<string>();
+      const normalizeGeneratedDocument = (document: any, level: 1 | 2) => {
+        const title = typeof document?.title === 'string' ? document.title.trim() : '';
+        const normalizedTitle = title.toLowerCase();
+        if (!title || preservedTitles.has(normalizedTitle) || generatedTitles.has(normalizedTitle)) return null;
+        generatedTitles.add(normalizedTitle);
+        return {
+          user_id: user.id,
+          title,
+          description: typeof document?.description === 'string' ? document.description.trim() : '',
+          level,
+          is_completed: false,
+          status: 'pending',
+        };
+      };
+      const newDocs = [
+        ...levelOne.map((document: any) => normalizeGeneratedDocument(document, 1)),
+        ...levelTwo.map((document: any) => normalizeGeneratedDocument(document, 2)),
+      ].filter((document): document is NonNullable<typeof document> => document !== null);
+
+      // Replace only pending placeholders; never delete a file the user has uploaded.
+      const docsToDelete = documents.filter(document => !document.is_pinned && !document.image_url);
       if (docsToDelete.length > 0) {
         const idsToDelete = docsToDelete.map(d => d.id);
         const { error: deleteError } = await supabase
@@ -2581,17 +2601,16 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         if (deleteError) throw deleteError;
       }
 
-      const pinnedDocs = documents.filter(d => d.is_pinned);
-
-      const newDocs = [
-        ...result.level1.map((d: any) => ({ ...d, level: 1, user_id: user.id, is_completed: false, status: 'pending' })),
-        ...result.level2.map((d: any) => ({ ...d, level: 2, user_id: user.id, is_completed: false, status: 'pending' }))
-      ];
-
-      const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
-      if (error) throw error;
+      let insertedDocuments: JourneyDocument[] = [];
+      if (newDocs.length > 0) {
+        const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
+        if (error) throw error;
+        insertedDocuments = (data || []).map(toJourneyDocument);
+      }
       
-      setDocuments([...pinnedDocs, ...(data || []).map(toJourneyDocument)]);
+      setDocuments([...preservedDocuments, ...insertedDocuments]);
+      invalidateJourneyCache(user.id);
+      addToast(`Lista documental atualizada (${insertedDocuments.length} novos itens).`, 'success');
     } catch (err: any) {
       console.error('Error auto-listing documents:', err);
       addToast(err?.message || 'Erro ao listar os documentos necessários.', 'error');
@@ -2785,6 +2804,99 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   };
 
+  // One guided route through the whole product. Every percentage below is derived from
+  // real user data, so the dashboard always answers the two questions that matter most:
+  // "where am I?" and "what should I do next?".
+  const documentApprovalProgress = documents.length > 0
+    ? Math.round((documents.filter(d => d.status === 'approved' || d.is_completed).length / documents.length) * 100)
+    : 0;
+  const financialProgress = profile?.initial_budget || profile?.savings_range ? 100 : expenses.length > 0 ? 60 : 0;
+  const logisticsItems = packingList.length + arrivalChecklist.length;
+  const logisticsDone = packingList.filter(item => item.is_packed).length + arrivalChecklist.filter(item => item.is_completed).length;
+  const logisticsProgress = logisticsItems > 0 ? Math.round((logisticsDone / logisticsItems) * 100) : 0;
+  const planSignals = [profile?.origin_country, profile?.destination_country, profile?.goal_type || profile?.purpose, profile?.visa_type];
+  const planProgress = Math.round((planSignals.filter(Boolean).length / planSignals.length) * 100);
+  const applicationProgress = profile?.has_valid_visa
+    ? 100
+    : profile?.current_status === 'Visto Aplicado'
+      ? 65
+      : interviewContent
+        ? 35
+        : 0;
+
+  const journeyPhases = [
+    { id: 'plan', label: 'Definir o plano', description: 'Objetivo, origem, destino e via legal', progress: planProgress, tab: 'overview', icon: Compass },
+    { id: 'profile', label: 'Completar o perfil', description: 'Dados pessoais, profissionais e histórico', progress: completionPercentage, tab: 'overview', icon: User },
+    { id: 'documents', label: 'Preparar documentos', description: 'Recolha, upload, análise e correções', progress: documentApprovalProgress, tab: 'documents', icon: FileText },
+    { id: 'financial', label: 'Organizar o orçamento', description: 'Fundos, taxas, reservas e despesas', progress: financialProgress, tab: 'financial', icon: Wallet },
+    { id: 'application', label: 'Preparar o pedido', description: 'Formulários, entrevista e decisão', progress: applicationProgress, tab: 'prep', icon: Shield },
+    { id: 'travel', label: 'Preparar a viagem', description: 'Logística, bagagem, chegada e instalação', progress: logisticsProgress, tab: 'logistics', icon: Plane },
+  ] as const;
+  const journeyOverallProgress = Math.round(
+    journeyPhases.reduce((total, phase) => total + phase.progress, 0) / journeyPhases.length
+  );
+  const firstIncompleteJourneyPhase = journeyPhases.findIndex(phase => phase.progress < 100);
+  const currentJourneyPhaseIndex = firstIncompleteJourneyPhase === -1
+    ? journeyPhases.length - 1
+    : firstIncompleteJourneyPhase;
+  const currentJourneyPhase = journeyPhases[currentJourneyPhaseIndex];
+  const nextRequiredDocument =
+    documents.find(document => document.status === 'rejected' || document.status === 'needs_correction')
+    || documents.find(document => !document.image_url)
+    || documents.find(document => document.status !== 'approved' && !document.is_completed)
+    || null;
+
+  const journeyNextAction = !profile?.planning_stage
+    ? { title: 'Começar pelo princípio', description: 'Diz-nos se já tens um plano ou se queres construí-lo com o Panfilo.ai.', kind: 'start' as const }
+    : profile.planning_stage === 'exploring' && (!profile.destination_country || !profile.visa_type)
+      ? { title: 'Continuar a construir o teu plano', description: 'O Panfilo.ai vai transformar as tuas preferências num caminho de emigração concreto.', kind: 'discover' as const }
+      : planProgress < 100 || completionPercentage < 80
+        ? { title: 'Completar o perfil de emigração', description: 'Precisamos destes dados para personalizar vistos, documentos, custos e próximos passos.', kind: 'profile' as const }
+        : documents.length === 0
+          ? { title: 'Criar a lista personalizada de documentos', description: 'Geraremos a checklist adequada à tua origem, destino e tipo de processo.', kind: 'generate-docs' as const }
+          : nextRequiredDocument
+            ? { title: `Tratar: ${nextRequiredDocument.title}`, description: nextRequiredDocument.image_url ? 'Consulta a análise e corrige o que estiver em falta.' : 'Faz o upload para análise automática antes de avançar.', kind: 'documents' as const }
+            : financialProgress < 100
+              ? { title: 'Definir o orçamento da jornada', description: 'Regista fundos disponíveis, taxas previstas e uma margem de segurança.', kind: 'financial' as const }
+              : applicationProgress < 100
+                ? { title: 'Preparar o pedido e a entrevista', description: 'Treina as perguntas reais e confirma que o processo está pronto para submissão.', kind: 'prep' as const }
+                : { title: 'Preparar viagem e chegada', description: 'Organiza reservas, bagagem e os primeiros passos no destino.', kind: 'logistics' as const };
+
+  const handlePrimaryJourneyAction = () => {
+    switch (journeyNextAction.kind) {
+      case 'start':
+        setActiveTab('overview');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        break;
+      case 'discover':
+        setActiveTab('overview');
+        if (discoveryMessages.length === 0) handleStartDiscoveryChat();
+        setIsDiscoveryChatOpen(true);
+        break;
+      case 'profile':
+        handleOpenProfileWizard();
+        break;
+      case 'generate-docs':
+        setActiveTab('documents');
+        void handleAutoListDocuments();
+        break;
+      case 'documents':
+        setDocLevel(nextRequiredDocument?.level === 2 ? 2 : 1);
+        setIsDocGeneratorActive(false);
+        setActiveTab('documents');
+        break;
+      case 'financial':
+        setActiveTab('financial');
+        break;
+      case 'prep':
+        setActiveTab('prep');
+        break;
+      case 'logistics':
+        setActiveTab('logistics');
+        break;
+    }
+  };
+
   if (loading) {
     return <JourneySkeleton />;
   }
@@ -2796,15 +2908,17 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         <PageHeader
           backTo="/"
           icon={
-            <div className="w-7 h-7 shrink-0 rounded-sm bg-accent flex items-center justify-center text-sm font-semibold text-accent-foreground">
-              {user?.user_metadata.full_name?.[0] || 'U'}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-black">
+              <Compass size={16} />
             </div>
           }
-          title={user?.user_metadata.full_name || t('mockUserName')}
+          title={t('myJourney')}
           subtitle={
             <>
-              <span className="flex items-center gap-2">
-                <Flag size={11} className="text-accent" /> {profile?.origin_country || '---'} <ArrowRight size={8} /> {profile?.destination_country || '---'}
+              <span className="flex items-center gap-2 text-muted-foreground">
+                <span className="font-semibold text-foreground">{user?.user_metadata.full_name || t('mockUserName')}</span>
+                <span className="text-border">•</span>
+                <Flag size={11} className="text-accent" /> {profile?.origin_country || 'Origem por definir'} <ArrowRight size={8} /> {profile?.destination_country || 'Destino por definir'}
               </span>
               <button
                 onClick={() => setIsResetConfirmOpen(true)}
@@ -2814,60 +2928,64 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               </button>
             </>
           }
-          right={
-            <div className="flex flex-col sm:flex-row items-center gap-6 w-full lg:w-auto">
-              <button
-                onClick={handleAnalyzeSituation}
-                disabled={isAnalyzingSituation}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35 active:scale-95 whitespace-nowrap"
-              >
-                {isAnalyzingSituation ? <Loader2 className="animate-spin" size={13} /> : <Sparkles size={13} />}
-                {isAnalyzingSituation ? t('analyzingSituation') : t('analyzeSituation')}
-              </button>
-
-              <div className="flex flex-col gap-2.5 w-full sm:w-72">
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold text-muted-foreground">
-                    <span>{t('level1Progress') || 'NÍVEL 1 - ORIGEM'}</span>
-                    <span className="text-accent">{calculateProgress(1)}%</span>
-                  </div>
-                  <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${calculateProgress(1)}%` }}
-                      className="h-full bg-accent"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold text-muted-foreground">
-                    <span>{t('level2Progress') || 'NÍVEL 2 - DESTINO'}</span>
-                    <span className="text-accent">{calculateProgress(2)}%</span>
-                  </div>
-                  <div className="h-1.5 bg-background border border-border rounded-sm overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${calculateProgress(2)}%` }}
-                      className="h-full bg-accent"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          }
         />
       </div>
 
       <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 md:p-6 lg:p-8">
-        {/* Navigation Tabs - Elegant Reddit Style */}
-        <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar bg-surface p-1 rounded-sm border border-border">
+        {/* One guided command centre for the entire emigration process. */}
+        <section className="mb-4 overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="p-4 sm:p-5">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
+                  Etapa {currentJourneyPhaseIndex + 1}/{journeyPhases.length}
+                </span>
+                <span className="truncate text-xs font-semibold text-muted-foreground">{currentJourneyPhase.label}</span>
+              </div>
+              <span className="shrink-0 text-xs font-bold text-accent">{journeyOverallProgress}% concluído</span>
+            </div>
+
+            <h1 className="mt-3 text-base font-bold tracking-tight text-foreground sm:text-lg">
+              O teu processo, orientado do início à chegada
+            </h1>
+            <p className="mt-1 hidden text-sm text-muted-foreground md:block">
+              Uma etapa de cada vez, com plano, documentos e ações adaptados aos teus dados.
+            </p>
+
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background" aria-label="Progresso geral da jornada">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${journeyOverallProgress}%` }}
+                className="h-full rounded-full bg-accent"
+              />
+            </div>
+
+            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Próxima ação</p>
+                <h2 className="mt-1 truncate text-sm font-bold text-foreground sm:text-base">{journeyNextAction.title}</h2>
+                <p className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block">{journeyNextAction.description}</p>
+              </div>
+              <button
+                onClick={handlePrimaryJourneyAction}
+                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-accent px-4 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] sm:self-auto"
+              >
+                Continuar <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+
+        </section>
+
+        {/* Clear, labelled navigation on every screen size. */}
+        <div className="mb-8 grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1 sm:grid-cols-4 lg:grid-cols-8">
           {[
             { id: 'overview', label: t('home'), icon: Globe },
             { id: 'planning', label: t('stagePlanning'), icon: Compass },
             { id: 'documents', label: t('documents'), icon: FileText },
+            { id: 'financial', label: t('financialControl'), icon: DollarSign },
             { id: 'prep', label: t('interviewPrep'), icon: Mic },
             { id: 'logistics', label: t('logistics'), icon: Briefcase },
-            { id: 'financial', label: t('financialControl'), icon: DollarSign },
             { id: 'programs', label: t('programs') || 'Programas', icon: Award },
             { id: 'extra', label: t('more'), icon: Plus },
           ].map((tab) => (
@@ -2875,14 +2993,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
               className={cn(
-                "flex-1 flex items-center justify-center gap-2 px-4 py-3 font-semibold text-sm transition-all whitespace-nowrap rounded-sm",
+                "flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-3 text-xs font-semibold transition-colors sm:text-sm",
                 activeTab === tab.id 
-                  ? "bg-background text-accent border border-border" 
-                  : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
+                  ? "bg-background text-accent"
+                  : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
               )}
             >
               <tab.icon size={13} />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           ))}
         </div>
@@ -2898,24 +3016,31 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             >
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
-                <section className="bg-surface border border-border rounded-sm p-8 text-center">
-                  <h2 className="text-base font-semibold text-foreground mb-2">{t('processPreparation')}</h2>
-                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8">
-                    {t('howIsYourMomentNow')}
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-4 justify-center max-w-2xl mx-auto">
+                <section className="rounded-xl border border-border bg-surface p-5 sm:p-7">
+                  <div className="mx-auto max-w-4xl">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-black">1</span>
+                      <div>
+                        <h2 className="text-base font-bold text-foreground">Começa pela tua situação atual</h2>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
+                      </div>
+                    </div>
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     <button
                       onClick={() => handleUpdateProfile({ planning_stage: 'exploring' })}
-                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-surface-2 border border-border hover:border-accent/40 text-foreground font-semibold text-xs rounded-sm transition-all active:scale-95"
+                      className="group flex items-start gap-3 rounded-xl bg-accent p-5 text-left text-black transition-colors hover:bg-[#1a8cd8]"
                     >
-                      <Compass size={14} className="text-accent" /> {t('noIdeaYet')}
+                      <Compass size={18} className="mt-0.5 shrink-0" />
+                      <span><strong className="block text-sm font-black">Ainda não tenho uma ideia</strong><span className="mt-1 block text-xs font-semibold leading-5">Converso com o Panfilo.ai para descobrir destinos, opções legais e criar o plano do zero.</span></span>
                     </button>
                     <button
                       onClick={handleChooseHasPlans}
-                      className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="group flex items-start gap-3 rounded-xl border border-border bg-background p-5 text-left text-foreground transition-colors hover:border-accent/50 hover:bg-surface-2"
                     >
-                      <Check size={14} /> {t('alreadyHavePlans')}
+                      <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
+                      <span><strong className="block text-sm font-bold">Já tenho destino ou plano</strong><span className="mt-1 block text-xs font-medium leading-5 text-muted-foreground">Preencho os dados que já conheço e recebo a checklist completa para continuar.</span></span>
                     </button>
+                  </div>
                   </div>
                 </section>
               )}
@@ -2978,11 +3103,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
-                    ? "fixed inset-0 z-[90] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 rounded-none border-t border-border md:border-l flex flex-col h-[100dvh] md:h-[calc(100vh-48px)] bg-surface p-1"
-                    : "bg-surface border border-border rounded-sm p-1"
+                    ? "fixed inset-0 z-[90] md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-48px)] bg-background"
+                    : "bg-background border border-border rounded-xl overflow-hidden"
                   }
                 >
-                  <div className="p-4 sm:p-5 border-b border-border bg-background/30 rounded-t-sm flex items-center justify-between gap-4 shrink-0">
+                  <div className="px-4 py-3.5 sm:px-5 border-b border-border/70 bg-background flex items-center justify-between gap-4 shrink-0">
                     <div className="flex items-center gap-3 min-w-0">
                       <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
                       <span className="text-sm font-semibold text-foreground truncate">Panfilo.ai</span>
@@ -2991,10 +3116,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <AiUsagePill usage={discoveryAiUsage} />
                       <button
                         onClick={() => setShowDiscoveryStarredOnly((v) => !v)}
-                        className={`p-2 border transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 ${
+                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 ${
                           showDiscoveryStarredOnly
-                            ? 'bg-accent/10 border-accent/40 text-accent'
-                            : 'bg-background border-border text-muted-foreground hover:text-foreground hover:border-accent/40'
+                            ? 'bg-accent/10 text-accent'
+                            : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
                         }`}
                         title={showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
                       >
@@ -3002,21 +3127,21 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       </button>
                       <button
                         onClick={() => setIsDiscoveryExpanded(v => !v)}
-                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
                         title={isDiscoveryExpanded ? t('minimize') : t('expand')}
                       >
                         {isDiscoveryExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                       </button>
                       <button
                         onClick={handleResetDiscoveryChat}
-                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
                         title={t('restartConversation')}
                       >
                         <RotateCcw size={14} />
                       </button>
                       <button
                         onClick={() => { setIsDiscoveryChatOpen(false); setIsDiscoveryExpanded(false); }}
-                        className="p-2 bg-background border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all rounded-sm flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
                         title={t('close')}
                       >
                         <X size={14} />
@@ -3027,7 +3152,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div
                     ref={discoveryMessagesRef}
                     className={cn(
-                    "p-3 sm:p-4 bg-background mx-1 my-3 sm:mx-3 rounded-sm border border-border/50 overflow-y-auto flex flex-col gap-4 no-scrollbar",
+                    "px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
                     isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
                   )}>
                     {showDiscoveryStarredOnly && discoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
@@ -3059,27 +3184,40 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         && !discoveryUnderstandingConfirmed;
 
                       return (
-                        <div key={msg.id || index} className={`max-w-full ${isUser ? 'self-end' : 'self-start'}`}>
+                        <div
+                          key={msg.id || index}
+                          className={cn("w-full", isUser && "flex justify-end")}
+                        >
                           <div
-                            className={`p-3 rounded-sm border text-xs leading-relaxed w-full ${
-                              isUser ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface border-border text-muted-foreground'
-                            }`}
+                            className={cn(
+                              isUser
+                                ? "max-w-[88%] sm:max-w-[76%] rounded-2xl rounded-br-md bg-surface-2 px-4 py-3 text-foreground"
+                                : "group relative mx-auto w-full max-w-3xl text-foreground"
+                            )}
                           >
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="block text-xs font-semibold text-muted-foreground">
-                                {isUser ? t('you') : 'Panfilo.ai'}
-                              </span>
+                            {!isUser && (
+                              <div className="mb-3 flex items-center justify-between gap-3">
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
+                                  <span className="truncate text-xs font-bold text-foreground">Panfilo.ai</span>
+                                </div>
                               {!isUser && msg.id && (
                                 <button
                                   onClick={() => handleToggleDiscoveryStar(msg.id!)}
                                   title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
-                                  className="shrink-0 p-0.5 text-muted-foreground hover:text-accent transition-colors"
+                                  className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-surface-2 hover:text-accent focus:opacity-100 group-hover:opacity-100"
                                 >
                                   <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
                                 </button>
                               )}
-                            </div>
-                            <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
+                              </div>
+                            )}
+                            <div className={cn(
+                              "prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground",
+                              isUser
+                                ? "text-sm leading-6 text-foreground"
+                                : "text-sm leading-7 text-foreground sm:text-[15px]"
+                            )}>
                               <Markdown components={discoveryMarkdownComponents}>{displayContent}</Markdown>
                             </div>
 
@@ -3282,8 +3420,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     })}
 
                     {discoveryAwaitingFirstToken && (
-                      <div className="max-w-full self-start">
-                        <div className="p-3 rounded-sm border bg-surface border-border text-xs text-muted-foreground flex items-center gap-2">
+                      <div className="mx-auto flex w-full max-w-3xl items-center gap-3 py-2 text-xs text-muted-foreground">
+                        <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
+                        <div className="flex items-center gap-2">
                           <RefreshCw size={12} className="animate-spin" />
                           <span className="animate-pulse">{t(DISCOVERY_LOADING_VERB_KEYS[discoveryLoadingVerbIndex])}</span>
                         </div>
@@ -3293,15 +3432,15 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {/* The last message never got a reply, even after automatic retries —
                         a persistent affordance to try again (never just a toast that fades). */}
                     {discoveryNeedsRetry && !isDiscoverySending && (
-                      <div className="flex gap-3 max-w-[94%] self-start">
-                        <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-muted-foreground">
+                      <div className="mx-auto flex w-full max-w-3xl items-center gap-3 py-2">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
                           <AlertCircle size={14} />
                         </div>
-                        <div className="p-3 rounded-sm border border-accent/30 bg-accent/5 text-xs text-foreground flex items-center gap-3">
+                        <div className="flex flex-1 items-center gap-3 text-xs text-foreground">
                           <span className="font-semibold">{t('discoveryReplyFailed')}</span>
                           <button
                             onClick={handleRetryDiscoveryReply}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 shrink-0"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
                           >
                             <RotateCcw size={11} /> {t('retry')}
                           </button>
@@ -3320,9 +3459,10 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   />
 
                   <div
-                    className="p-4 border-t border-border bg-background/30 flex items-center gap-3 shrink-0"
+                    className="shrink-0 border-t border-border/70 bg-background px-3 py-3 sm:px-6"
                     style={isDiscoveryExpanded ? { paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}
                   >
+                    <div className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2 transition-colors focus-within:border-accent">
                     <input
                       type="text"
                       value={discoveryInput}
@@ -3335,17 +3475,17 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       }}
                       disabled={isDiscoverySending}
                       placeholder={t('writeYourAnswer')}
-                      className="flex-1 bg-surface border border-border rounded-sm py-3 px-4 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-accent transition-all disabled:opacity-50 font-medium"
+                      className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
                     />
                     <button
                       onClick={() => handleSendDiscoveryMessage()}
                       disabled={isDiscoverySending || !discoveryInput.trim()}
                       title={t('send')}
-                      className="px-3 sm:px-5 py-3 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:bg-opacity-90 disabled:opacity-35 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
                     >
-                      <span className="hidden sm:inline">{t('send')}</span>
                       <Send size={14} />
                     </button>
+                    </div>
                   </div>
                 </motion.div>
               )}
@@ -3872,6 +4012,17 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {/* Step: Histórico de Imigração */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'history' && (
                       <div className="space-y-3">
+                        <div className="mb-4 flex gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-black">
+                            <Sparkles size={14} />
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-foreground">Última etapa: gerar a tua análise</p>
+                            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                              Confirma o teu histórico abaixo. Ao continuar, o perfil será guardado e o Panfilo.ai criará o plano, os próximos passos e a checklist de documentos adequada à tua situação.
+                            </p>
+                          </div>
+                        </div>
                         {[
                           { id: 'previous_visa_refusal', label: t('visaRefusedBefore') },
                           { id: 'previous_deportation', label: t('alreadyDeported') },
@@ -3910,10 +4061,12 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       </button>
                     ) : (
                       <button
-                        onClick={handleFinishProfileWizard}
-                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                        onClick={handleFinishProfileAndAnalyze}
+                        disabled={isAnalyzingSituation}
+                        className="flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-wait disabled:opacity-50"
                       >
-                        {t('finish')}
+                        {isAnalyzingSituation ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                        {isAnalyzingSituation ? t('analyzingSituation') : 'Guardar e analisar a minha situação'}
                       </button>
                     )}
                   </div>
@@ -3982,13 +4135,95 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               exit={{ opacity: 0, x: -20 }}
               className="space-y-8"
             >
+              <section className="overflow-hidden rounded-xl border border-border bg-surface">
+                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
+                  <div>
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                        <FileText size={19} />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-accent">Centro de documentação</p>
+                        <h2 className="mt-1 text-lg font-bold text-foreground">Todos os documentos, pela ordem certa</h2>
+                        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+                          A lista é personalizada conforme país de origem, destino e via de imigração. Faz o upload de cada documento para receber análise, correções e confirmação antes da submissão.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 grid gap-0 overflow-hidden rounded-lg border border-border sm:grid-cols-4">
+                      {[
+                        { number: '1', title: 'Gerar checklist', text: 'Com base no teu perfil' },
+                        { number: '2', title: 'Recolher', text: 'Originais e certidões' },
+                        { number: '3', title: 'Enviar e analisar', text: 'Upload e validação por IA' },
+                        { number: '4', title: 'Corrigir e aprovar', text: 'Pronto para submissão' },
+                      ].map((step, index) => (
+                        <div key={step.number} className={cn("flex gap-3 p-4", index > 0 && "border-t border-border sm:border-l sm:border-t-0")}>
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-black">{step.number}</span>
+                          <div>
+                            <p className="text-xs font-bold text-foreground">{step.title}</p>
+                            <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.text}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-5 grid gap-4 text-xs leading-5 text-muted-foreground sm:grid-cols-2">
+                      <div className="border-l-2 border-accent pl-3">
+                        <p className="font-bold text-foreground">Antes da viagem — país de origem</p>
+                        <p>Identidade, estado civil, qualificações, provas financeiras, formulários e documentos exigidos para o visto escolhido.</p>
+                      </div>
+                      <div className="border-l-2 border-border pl-3">
+                        <p className="font-bold text-foreground">Depois da chegada — país de destino</p>
+                        <p>Registo local, residência, identificação fiscal, saúde, segurança social e outros passos aplicáveis ao destino.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Estado da documentação</p>
+                    <div className="mt-4 space-y-3">
+                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Total listado</span><strong className="text-foreground">{documents.length}</strong></div>
+                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Aprovados</span><strong className="text-accent">{documents.filter(d => d.status === 'approved' || d.is_completed).length}</strong></div>
+                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Sem upload</span><strong className="text-foreground">{documents.filter(d => !d.image_url).length}</strong></div>
+                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">A corrigir</span><strong className="text-foreground">{documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length}</strong></div>
+                    </div>
+                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-background">
+                      <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${documentApprovalProgress}%` }} />
+                    </div>
+                    <p className="mt-2 text-right text-xs font-bold text-accent">{documentApprovalProgress}% preparado</p>
+
+                    {(!profile?.destination_country || !profile?.visa_type) ? (
+                      <button
+                        onClick={handleOpenProfileWizard}
+                        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
+                      >
+                        <User size={14} /> Completar perfil primeiro
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => void handleAutoListDocuments()}
+                        disabled={isAutoListing}
+                        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                      >
+                        {isAutoListing ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                        {documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}
+                      </button>
+                    )}
+                    <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                      Os requisitos oficiais podem mudar. Confirma sempre a versão final junto da embaixada, consulado ou autoridade competente.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
               {/* Document Tabs - Elegant Dark style */}
-              <div className="flex bg-surface p-1 rounded-sm border border-border">
+              <div className="grid grid-cols-3 rounded-xl border border-border bg-surface p-1">
                 <button 
                   onClick={() => { setDocLevel(1); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm",
-                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
+                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
+                    (docLevel === 1 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                   )}
                 >
                   {t('levelOne')}: {t('origin')}
@@ -3996,8 +4231,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button
                   onClick={() => { setDocLevel(2); setIsDocGeneratorActive(false); }}
                   className={cn(
-                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm",
-                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
+                    "min-w-0 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
+                    (docLevel === 2 && !isDocGeneratorActive) ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                   )}
                 >
                   {t('levelTwo')}: {t('destination')}
@@ -4005,8 +4240,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button 
                   onClick={() => setIsDocGeneratorActive(true)}
                   className={cn(
-                    "flex-1 px-6 py-3 text-sm font-semibold transition-all rounded-sm flex items-center justify-center gap-2",
-                    isDocGeneratorActive ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
+                    "flex min-w-0 items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-semibold transition-colors sm:px-6 sm:text-sm",
+                    isDocGeneratorActive ? "bg-background text-accent" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                   )}
                 >
                   <FilePlus size={12} /> {t('generate')}
@@ -4124,23 +4359,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </section>
               ) : (
                 <>
-                  {documents.length === 0 && (
-                <div className="bg-surface border border-border rounded-sm p-8 text-center">
-                  <Sparkles className="mx-auto text-accent mb-4" size={24} />
-                  <h3 className="text-xs font-semibold text-foreground mb-2">{t('letPanfiloListDocs')}</h3>
-                  <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto font-semibold leading-relaxed">
-                    {t('panfiloCanListDocsDesc')}
-                  </p>
-                  <button 
-                    onClick={handleAutoListDocuments}
-                    disabled={isAutoListing}
-                    className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-35"
-                  >
-                    {isAutoListing ? 'Listando...' : 'Listar Automaticamente'}
-                  </button>
-                </div>
-              )}
-
               {docLevel === 1 && (
                 <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
@@ -4171,7 +4389,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
-                            onClick={handleAutoListDocuments}
+                            onClick={() => void handleAutoListDocuments()}
                             disabled={isAutoListing}
                             className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
                           >
@@ -4441,7 +4659,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                             <Trash2 size={12} /> {t('deleteAll') || 'Deletar Tudo'}
                           </button>
                           <button 
-                            onClick={handleAutoListDocuments}
+                            onClick={() => void handleAutoListDocuments()}
                             disabled={isAutoListing}
                             className="flex items-center gap-2 px-4 py-2 bg-background border border-border text-accent text-xs font-semibold hover:opacity-85 transition-all rounded-sm"
                           >

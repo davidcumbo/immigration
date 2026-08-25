@@ -1986,8 +1986,8 @@ const translations = {
   communityPurposeDesc: { en: "A space for migrants to share experiences, questions and achievements. Together we are stronger!", pt: "Espaço dedicado para emigrantes compartilharem experiências, dúvidas e conquistas. Juntos somos mais fortes!", fr: "Un espace dédié aux émigrés pour partager expériences, questions et réussites. Ensemble, nous sommes plus forts !", es: "Un espacio para que los migrantes compartan experiencias, dudas y logros. ¡Juntos somos más fuertes!" },
 
   // --- ChatGroup & Market ---
-  discussionTopicsHeader: { en: "DISCUSSION TOPICS", pt: "TEMAS DE DISCUSSÃO", fr: "SUJETS DE DISCUSSION", es: "TEMAS DE DISCUSIÓN" },
-  contentHeader: { en: "CONTENT", pt: "CONTEÚDO", fr: "CONTENU", es: "CONTENIDO" },
+  discussionTopicsHeader: { en: "Discussion topics", pt: "Temas de discussão", fr: "Sujets de discussion", es: "Temas de discusión" },
+  contentHeader: { en: "Content", pt: "Conteúdo", fr: "Contenu", es: "Contenido" },
   noTopicOpenYet: { en: "No topic opened yet", pt: "Nenhum tema aberto ainda", fr: "Aucun sujet ouvert pour l'instant", es: "Ningún tema abierto todavía" },
   watch: { en: "Watch", pt: "Assistir", fr: "Regarder", es: "Ver" },
   createdOnLabel: { en: "Created on:", pt: "Criado em:", fr: "Créé le :", es: "Creado el:" },
@@ -2558,7 +2558,7 @@ const translations = {
   consultancyNamePlaceholder: { en: "e.g. Edx Consultancy", pt: "Ex: Consultoria Edx", fr: "ex : Cabinet Edx", es: "ej: Consultoría Edx" },
   errorLoadingUsers: { en: "Error loading users.", pt: "Erro ao carregar utilizadores.", fr: "Erreur lors du chargement des utilisateurs.", es: "Error al cargar los usuarios." },
   newUser: { en: "New User", pt: "Novo Utilizador", fr: "Nouvel utilisateur", es: "Nuevo Usuario" },
-  searchMembersPlaceholder: { en: "SEARCH MEMBERS...", pt: "PESQUISAR MEMBROS...", fr: "RECHERCHER DES MEMBRES...", es: "BUSCAR MIEMBROS..." },
+  searchMembersPlaceholder: { en: "Search members...", pt: "Pesquisar membros...", fr: "Rechercher des membres...", es: "Buscar miembros..." },
 
   // --- Cleanup sweep ---
   statusColumnLabel: { en: "Status", pt: "Estado", fr: "Statut", es: "Estado" },
@@ -2676,7 +2676,7 @@ const translations = {
   toastGiveAdjustmentReason: { en: "Give a reason for the adjustment.", pt: "Indica um motivo para o ajuste.", fr: "Indiquez un motif pour l'ajustement.", es: "Indica un motivo para el ajuste." },
   toastNoDocsToDelete: { en: "No documents to delete (all are pinned or the list is empty).", pt: "Nenhum documento para apagar (todos estão fixados ou a lista está vazia).", fr: "Aucun document à supprimer (tous sont épinglés ou la liste est vide).", es: "No hay documentos que eliminar (todos están fijados o la lista está vacía)." },
   toastCostMinOneCredit: { en: "The cost must be at least 1 credit.", pt: "O custo tem de ser pelo menos 1 crédito.", fr: "Le coût doit être d'au moins 1 crédit.", es: "El costo debe ser de al menos 1 crédito." },
-  toastTypeEliminateToConfirm: { en: "Please type ELIMINATE (or ELIMINAR / DELETE) to confirm.", pt: "Por favor digite ELIMINATE (ou ELIMINAR / DELETE) para confirmar.", fr: "Veuillez saisir ELIMINATE (ou ELIMINAR / DELETE) pour confirmer.", es: "Escribe ELIMINATE (o ELIMINAR / DELETE) para confirmar." },
+  toastTypeEliminateToConfirm: { en: "Please type Eliminate (or Eliminar / Delete) to confirm.", pt: "Por favor, digite Eliminar para confirmar.", fr: "Veuillez saisir Supprimer pour confirmer.", es: "Escribe Eliminar para confirmar." },
   toastEnterValidDescription: { en: "Please enter a valid description.", pt: "Por favor, digite uma descrição válida.", fr: "Veuillez saisir une description valide.", es: "Introduce una descripción válida." },
   toastLoginToBuy: { en: "Please log in to buy items.", pt: "Por favor, faça login para adquirir itens.", fr: "Connectez-vous pour acheter des articles.", es: "Inicia sesión para comprar artículos." },
   toastLoginToCreateAds: { en: "Please log in to create listings.", pt: "Por favor, faça login para criar anúncios.", fr: "Connectez-vous pour créer des annonces.", es: "Inicia sesión para crear anuncios." },

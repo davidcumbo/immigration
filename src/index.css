@@ -245,6 +245,93 @@
   scrollbar-width: none;
 }
 
+/* Platform card contour: mirrors PostCard without affecting circular avatars,
+   form controls, action buttons or modal shells. Individual pages may still
+   control spacing and content layout, but card edges stay visually identical. */
+.platform-mobile-card-gutter :where(article, section, div)[class~="bg-surface"][class*="border-border"]:not([class*="rounded-full"]):not([role="dialog"]) {
+  border-radius: 0.125rem !important;
+  border-color: var(--color-border) !important;
+}
+
+/* Compact action scale. This normalizes legacy oversized utility combinations
+   while leaving full-height tabs and media controls under their own layouts. */
+#root button[class~="h-14"],
+#root button[class~="h-12"],
+#root button[class~="h-11"] {
+  height: 2.5rem !important;
+}
+
+#root button[class~="py-4"],
+#root button[class~="py-3.5"],
+#root button[class~="py-3"] {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+
+#root button[class~="py-2.5"] {
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+}
+
+/* Unified platform typography. Utility classes may control colour and layout,
+   while the semantic element determines the stable type scale. */
+#root :where(button, input, textarea, select) {
+  font-family: var(--font-sans) !important;
+}
+
+/* The group-chat composer provides the input surface itself. Keep the native
+   input transparent so the global form background does not create a dark bar. */
+#root input.chat-message-input,
+#root input.chat-message-input:hover,
+#root input.chat-message-input:focus,
+#root input.chat-message-input:active,
+#root input.chat-message-input:-webkit-autofill {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: 0 !important;
+}
+
+#root button {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+#root h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+#root h2 {
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+#root h3 {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+#root h4,
+#root h5,
+#root h6 {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+/* Regular interface labels use sentence case. Brand names and technical
+   abbreviations remain untouched because they do not rely on this utility. */
+#root .uppercase {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
 /* Mobile cards sit nearly flush with the platform edges, matching the feed. */
 @media (max-width: 639px) {
   .platform-mobile-card-gutter > [class*="px-"],

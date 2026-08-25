@@ -1015,7 +1015,7 @@ export function MessagesPage() {
                               <div className="flex items-center gap-3 py-5">
                                 <span className="h-px flex-1 bg-border/70" />
                                 <span className="text-[10px] font-bold text-muted-foreground">
-                                  {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
+                                  {new Date(msg.created_at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
                                 </span>
                                 <span className="h-px flex-1 bg-border/70" />
                               </div>

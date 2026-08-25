@@ -181,7 +181,7 @@ export function MyReservationsPage() {
           <PageFilterBar
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
-            searchPlaceholder={t('search')?.toUpperCase() || 'PESQUISAR'}
+            searchPlaceholder={t('search') || 'Pesquisar'}
             className="mb-4"
           />
 

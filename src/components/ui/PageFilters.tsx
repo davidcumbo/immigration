@@ -78,7 +78,12 @@ type FilterDialogProps = {
 
 export function FilterDialog({ title, children, triggerLabel = 'Filtros', triggerClassName }: FilterDialogProps) {
   const [open, setOpen] = useState(false);
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
   const titleId = useId();
+
+  useEffect(() => {
+    setHeaderTarget(document.getElementById('page-header-filter-actions'));
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -96,20 +101,38 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={triggerLabel}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={cn(
-          'ml-auto grid size-10 shrink-0 place-items-center rounded-lg border border-border text-foreground transition-colors md:hidden',
-          'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-          triggerClassName,
-        )}
-      >
-        <Filter size={18} aria-hidden="true" />
-      </button>
+      {headerTarget && createPortal(
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={triggerLabel}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className={cn(
+            'hidden h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground transition-colors md:flex',
+            'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+            triggerClassName,
+          )}
+        >
+          <Filter size={17} aria-hidden="true" />
+          <span>{triggerLabel}</span>
+        </button>,
+        headerTarget,
+      )}
+
+      {typeof document !== 'undefined' && createPortal(
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={triggerLabel}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="mobile-filter-trigger fixed right-2.5 top-2 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
+        >
+          <Filter size={18} aria-hidden="true" />
+        </button>,
+        document.body,
+      )}
 
       {typeof document !== 'undefined' && createPortal(
         <AnimatePresence>

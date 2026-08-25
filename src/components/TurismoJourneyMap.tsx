@@ -961,7 +961,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span className="text-xs text-accent font-extrabold">REC</span>
+                      <span className="text-xs text-accent font-extrabold">Recomendado</span>
                     </div>
 
                     {/* Format Watermark */}
@@ -980,7 +980,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span className="text-xs text-accent font-extrabold">REC</span>
+                      <span className="text-xs text-accent font-extrabold">Recomendado</span>
                     </div>
                   </div>
                 )}

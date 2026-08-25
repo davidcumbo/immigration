@@ -464,8 +464,8 @@ export function ChatGroupPage() {
   };
 
   const handleDeleteChat = async () => {
-    const allowedWords = ['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'];
-    if (!allowedWords.includes(deleteConfirmInput.trim().toUpperCase())) {
+    const allowedWords = ['eliminate', 'eliminar', 'supprimer', 'delete'];
+    if (!allowedWords.includes(deleteConfirmInput.trim().toLowerCase())) {
       addToast(t('toastTypeEliminateToConfirm'), 'warning');
       return;
     }
@@ -903,8 +903,8 @@ export function ChatGroupPage() {
 
   const handleConfirmDeleteTopic = async () => {
     if (!topicToDelete || topicToDelete.id === 'general') return;
-    const allowedWords = ['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'];
-    if (!allowedWords.includes(deleteTopicConfirmInput.trim().toUpperCase())) {
+    const allowedWords = ['eliminate', 'eliminar', 'supprimer', 'delete'];
+    if (!allowedWords.includes(deleteTopicConfirmInput.trim().toLowerCase())) {
       addToast(t('toastTypeEliminateToConfirm'), 'warning');
       return;
     }
@@ -1175,28 +1175,41 @@ export function ChatGroupPage() {
     }
   };
   const handleReaction = (messageId: string, emoji: string) => {
-    setMessages(messages.map(m => {
+    setMessages(currentMessages => currentMessages.map(m => {
       if (m.id === messageId) {
         const reactions = m.reactions || [];
         const existing = reactions.find(r => r.emoji === emoji);
+
         if (existing) {
           if (existing.users.includes('me')) {
             return {
               ...m,
               reactions: reactions.map(r => r.emoji === emoji ? { ...r, count: r.count - 1, users: r.users.filter(u => u !== 'me') } : r).filter(r => r.count > 0)
             };
-          } else {
-            return {
-              ...m,
-              reactions: reactions.map(r => r.emoji === emoji ? { ...r, count: r.count + 1, users: [...r.users, 'me'] } : r)
-            };
           }
-        } else {
-          return {
-            ...m,
-            reactions: [...reactions, { emoji, count: 1, users: ['me'] }]
-          };
         }
+
+        const selectedByMe = reactions.filter(r => r.users.includes('me'));
+        let nextReactions = reactions;
+
+        if (selectedByMe.length >= 2) {
+          const oldestEmoji = selectedByMe[0].emoji;
+          nextReactions = nextReactions
+            .map(r => r.emoji === oldestEmoji
+              ? { ...r, count: r.count - 1, users: r.users.filter(u => u !== 'me') }
+              : r)
+            .filter(r => r.count > 0);
+        }
+
+        const targetReaction = nextReactions.find(r => r.emoji === emoji);
+        return {
+          ...m,
+          reactions: targetReaction
+            ? nextReactions.map(r => r.emoji === emoji
+              ? { ...r, count: r.count + 1, users: [...r.users, 'me'] }
+              : r)
+            : [...nextReactions, { emoji, count: 1, users: ['me'] }]
+        };
       }
       return m;
     }));
@@ -1627,35 +1640,58 @@ export function ChatGroupPage() {
                           <Search size={20} />
                         </button>
                         <div className="relative">
-                          <button 
+                          <button
+                            type="button"
                             onClick={(e) => {
+                              e.preventDefault();
                               e.stopPropagation();
-                              setShowChatHeaderMenu(!showChatHeaderMenu);
+                              setActiveMessageMenuId(null);
+                              setShowChatHeaderMenu((open) => !open);
                             }}
-                            className="p-2 hover:bg-foreground/10 rounded-full text-foreground transition-all active:scale-95"
+                            className="relative z-10 p-2 hover:bg-foreground/10 rounded-full text-foreground transition-all active:scale-95"
                             title={t('moreOptions')}
                           >
                             <MoreVertical size={20} />
                           </button>
-                          <AnimatePresence>
-                            {showChatHeaderMenu && (
-                              <>
-                                <div 
-                                  className="fixed inset-0 z-40" 
-                                  onClick={() => setShowChatHeaderMenu(false)} 
+                          {showChatHeaderMenu && createPortal((
+                              <div
+                                className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+                                onClick={() => setShowChatHeaderMenu(false)}
+                              >
+                                <motion.div
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
                                 />
                                 <motion.div 
-                                  initial={{ opacity: 0, scale: 0.95, y: -5 }}
-                                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                                  exit={{ opacity: 0, scale: 0.95, y: -5 }}
-                                  className="absolute right-0 top-11 z-50 w-72 md:w-80 bg-surface border border-border rounded-xl py-2 text-foreground overflow-hidden backdrop-blur-md"
+                                  initial={{ y: '100%' }}
+                                  animate={{ y: 0 }}
+                                  exit={{ y: '100%' }}
+                                  transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                                  role="dialog"
+                                  aria-modal="true"
+                                  aria-label={t('moreOptions')}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="relative flex max-h-[82vh] w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
                                 >
-                                  <div className="px-3.5 py-2.5 border-b border-border">
-                                    <div className="flex items-center gap-1.5 text-sm font-semibold text-accent mb-2 truncate">
-                                      <Info size={13} className="shrink-0" />
-                                      <span>{t('topicInfoHash')}{activeTopic.name}</span>
-                                    </div>
+                                  <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
+                                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
+                                    <h3 className="flex items-center justify-center gap-2 px-12 text-center text-sm font-semibold text-foreground">
+                                        <Info size={15} className="shrink-0" />
+                                        <span className="truncate">{t('topicInfoHash')}{activeTopic.name}</span>
+                                    </h3>
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowChatHeaderMenu(false)}
+                                      className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+                                      aria-label={t('close')}
+                                    >
+                                      <X size={18} />
+                                    </button>
+                                  </div>
 
+                                  <div className="border-b border-black/20 px-4 py-3 dark:border-black/70">
                                     <div className="space-y-1.5 text-xs">
                                       <div className="flex items-center justify-between gap-2 text-slate-300">
                                         <span className="text-sm text-slate-400 flex items-center gap-1 shrink-0">
@@ -1786,9 +1822,8 @@ export function ChatGroupPage() {
                                     </>
                                   )}
                                 </motion.div>
-                              </>
-                            )}
-                          </AnimatePresence>
+                              </div>
+                          ), document.body)}
                         </div>
                       </div>
                     </>
@@ -1797,10 +1832,11 @@ export function ChatGroupPage() {
 
                 {/* Messages Area (Moved from below) */}
                 <div 
-                  className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar relative bg-[#0a0a0a]"
-                  style={{ 
-                    backgroundImage: currentTopicColor ? `linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.85)), linear-gradient(${currentTopicColor}, ${currentTopicColor})` : 'none',
-                    backgroundBlendMode: 'overlay'
+                  className="flex-1 overflow-y-auto px-3 py-4 sm:px-4 space-y-2.5 custom-scrollbar relative"
+                  style={{
+                    backgroundColor: currentTopicColor
+                      ? `color-mix(in srgb, ${currentTopicColor} 12%, #050607)`
+                      : '#050607'
                   }}
                   ref={scrollRef}
                 >
@@ -1826,12 +1862,13 @@ export function ChatGroupPage() {
                         <div 
                           key={msg.id} 
                           className={cn(
-                            "flex flex-col max-w-[90%] transition-all group/msg relative",
-                            msg.isMe ? "ml-auto items-end" : "mr-auto items-start"
+                            "flex flex-col max-w-[82%] sm:max-w-[72%] transition-all group/msg relative",
+                            msg.isMe ? "ml-auto items-end" : "mr-auto items-start",
+                            msg.reactions && msg.reactions.length > 0 && "mb-2.5"
                           )}
                         >
                           {!msg.isMe && (
-                            <span className="text-sm font-semibold text-slate-500 mb-1 ml-1 flex items-center gap-1">
+                            <span className="mb-1 ml-2 flex items-center gap-1 text-[11px] leading-4 font-medium text-muted-foreground">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1841,7 +1878,7 @@ export function ChatGroupPage() {
                                   }
                                 }}
                                 className={cn(
-                                  "transition-colors text-left font-bold",
+                                  "transition-colors text-left font-semibold",
                                   !msg.isAnonymous && msg.senderId
                                     ? "hover:text-accent hover:underline cursor-pointer"
                                     : "cursor-default"
@@ -1875,10 +1912,12 @@ export function ChatGroupPage() {
                             <div 
                               onClick={() => setActiveMessageMenuId(isMenuOpen ? null : msg.id)}
                               className={cn(
-                                "p-3 rounded-2xl text-sm relative break-words border cursor-pointer transition-all max-w-full",
-                                msg.isMe 
-                                  ? "bg-accent text-accent-foreground border-accent/20 rounded-tr-none font-medium hover:brightness-105" 
-                                  : "bg-surface text-foreground border-border rounded-tl-none hover:border-accent/40"
+                                "relative max-w-full cursor-pointer break-words text-sm leading-5 transition-colors",
+                                msg.mediaUrl && msg.type !== 'audio'
+                                  ? "bg-transparent p-0"
+                                  : msg.isMe
+                                    ? "rounded-[18px] rounded-br-md bg-accent px-3.5 py-2 text-black font-medium"
+                                    : "rounded-[18px] rounded-bl-md bg-[#262626] px-3.5 py-2 text-white"
                               )}
                             >
                               {/* Quoted Replying Preview inside bubble */}
@@ -1906,7 +1945,7 @@ export function ChatGroupPage() {
                                   {msg.text && <p className="mt-1">{msg.text}</p>}
                                 </div>
                               ) : msg.mediaUrl ? (
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                   <img 
                                     src={msg.mediaUrl} 
                                     alt={t('mediaAlt')} 
@@ -1914,38 +1953,47 @@ export function ChatGroupPage() {
                                       e.stopPropagation();
                                       setModalImage(msg.mediaUrl || null);
                                     }}
-                                    className="max-w-xs rounded-lg object-cover max-h-60 cursor-pointer hover:opacity-90 transition-opacity" 
+                                    className="block max-h-72 max-w-full cursor-pointer rounded-xl border-0 object-cover shadow-none transition-opacity hover:opacity-90"
                                   />
-                                  {msg.text && <p>{msg.text}</p>}
+                                  {msg.text && (
+                                    <p className={cn(
+                                      "w-fit max-w-full rounded-[18px] px-3.5 py-2",
+                                      msg.isMe
+                                        ? "ml-auto rounded-br-md bg-accent text-black font-medium"
+                                        : "rounded-bl-md bg-[#262626] text-white"
+                                    )}>{msg.text}</p>
+                                  )}
                                 </div>
                               ) : (
                                 msg.text
                               )}
 
-                              {/* Reactions rendered below message text */}
-                              {msg.reactions && msg.reactions.length > 0 && (
-                                <div className="flex flex-wrap gap-1 mt-2 pt-1 border-t border-black/10">
-                                  {msg.reactions.map((r, idx) => (
-                                    <button
-                                      key={idx}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleReaction(msg.id, r.emoji);
-                                      }}
-                                      className={cn(
-                                        "inline-flex items-center gap-1 text-sm px-1.5 py-0.5 rounded-full border transition-all",
-                                        r.users.includes('me') 
-                                          ? "bg-white/20 border-white/40 font-bold" 
-                                          : "bg-black/20 border-white/10 opacity-80 hover:opacity-100"
-                                      )}
-                                    >
-                                      <span>{r.emoji}</span>
-                                      <span>{r.count}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
                             </div>
+
+                            {/* Reactions sit outside the message bubble, like Instagram DMs. */}
+                            {msg.reactions && msg.reactions.length > 0 && (
+                              <div className={cn(
+                                "absolute -bottom-3 z-10 flex h-6 items-center gap-0.5 rounded-full bg-[#262626] px-1.5 shadow-sm",
+                                msg.isMe ? "right-2" : "left-2"
+                              )}>
+                                {msg.reactions.map((r, idx) => (
+                                  <button
+                                    key={idx}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleReaction(msg.id, r.emoji);
+                                    }}
+                                    className={cn(
+                                      "inline-flex h-5 items-center gap-0.5 rounded-full border-0 bg-transparent px-0.5 text-[13px] leading-none shadow-none transition-transform hover:scale-105 active:scale-95",
+                                      r.users.includes('me') ? "font-semibold text-white" : "text-white/90"
+                                    )}
+                                  >
+                                    <span>{r.emoji}</span>
+                                    <span className="text-[11px] font-semibold text-white/80">{r.count}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
 
                             {/* Option button on right for other people's messages */}
                             {!msg.isMe && (
@@ -1962,17 +2010,43 @@ export function ChatGroupPage() {
                               </button>
                             )}
 
-                            {/* Floating Options Menu */}
-                            {isMenuOpen && (
-                              <div 
-                                onClick={(e) => e.stopPropagation()}
-                                className={cn(
-                                  "absolute z-50 bottom-full mb-1 bg-surface border border-border rounded-xl p-2 w-52 flex flex-col gap-1 text-xs text-foreground animate-in fade-in zoom-in-95 duration-150",
-                                  msg.isMe ? "right-0" : "left-0"
-                                )}
+                            {/* Message options use the same responsive sheet as post comments. */}
+                            {isMenuOpen && createPortal(
+                              <div
+                                className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
+                                onClick={() => setActiveMessageMenuId(null)}
                               >
+                                <motion.div
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
+                                />
+                                <motion.div
+                                  initial={{ y: '100%' }}
+                                  animate={{ y: 0 }}
+                                  transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                                  role="dialog"
+                                  aria-modal="true"
+                                  aria-label={t('messageOptions')}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="message-bubble relative flex w-full flex-col overflow-hidden rounded-t-sm border-2 border-white bg-[rgba(255,255,255,0.42)] text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-[28px] dark:border-black/95 dark:bg-[rgba(26,26,27,0.70)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.80)] sm:max-w-lg sm:rounded-sm"
+                                >
+                                  <div className="relative shrink-0 border-b border-black/25 bg-[rgba(255,255,255,0.16)] pb-3 pt-2 backdrop-blur-xl dark:border-black/90 dark:bg-[rgba(0,0,0,0.10)]">
+                                    <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/25 dark:bg-white/20 sm:hidden" />
+                                    <h3 className="text-center text-sm font-semibold text-foreground">{t('messageOptions')}</h3>
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveMessageMenuId(null)}
+                                      className="absolute right-3 top-2 rounded-sm border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-border hover:bg-surface-2 hover:text-foreground"
+                                      aria-label={t('close')}
+                                    >
+                                      <X size={18} />
+                                    </button>
+                                  </div>
+
+                                  <div className="p-2 text-sm">
                                 {/* Quick Emoji Reactions */}
-                                <div className="flex items-center justify-between gap-1 p-1 bg-surface-2 rounded-lg mb-1">
+                                <div className="mb-2 flex items-center justify-around gap-1 rounded-sm bg-surface-2 p-2">
                                   {['👍', '❤️', '😂', '🔥', '😮', '🙏'].map((emoji) => (
                                     <button
                                       key={emoji}
@@ -1980,7 +2054,7 @@ export function ChatGroupPage() {
                                         handleReaction(msg.id, emoji);
                                         setActiveMessageMenuId(null);
                                       }}
-                                      className="p-1 hover:bg-foreground/20 rounded text-base transition-transform active:scale-125"
+                                      className="rounded-sm p-2 text-lg transition-transform hover:bg-foreground/20 active:scale-125"
                                     >
                                       {emoji}
                                     </button>
@@ -1993,7 +2067,7 @@ export function ChatGroupPage() {
                                     setReplyingTo(msg);
                                     setActiveMessageMenuId(null);
                                   }}
-                                  className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium transition-colors text-left"
+                                  className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
                                 >
                                   <Reply size={15} className="text-accent" />
                                   <span>{t('reply')}</span>
@@ -2007,7 +2081,7 @@ export function ChatGroupPage() {
                                       addToast('Texto copiado!', 'info');
                                       setActiveMessageMenuId(null);
                                     }}
-                                    className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium transition-colors text-left"
+                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium transition-colors hover:bg-surface-2"
                                   >
                                     <Copy size={15} className="text-slate-300" />
                                     <span>{t('copyText')}</span>
@@ -2021,7 +2095,7 @@ export function ChatGroupPage() {
                                       handleReportMessage(msg);
                                       setActiveMessageMenuId(null);
                                     }}
-                                    className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium text-amber-400 hover:text-amber-300 transition-colors text-left"
+                                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                                   >
                                     <AlertTriangle size={15} />
                                     <span>{t('report')}</span>
@@ -2035,13 +2109,16 @@ export function ChatGroupPage() {
                                       handleDeleteMessage(msg.id);
                                       setActiveMessageMenuId(null);
                                     }}
-                                    className="w-full px-2.5 py-2 hover:bg-foreground/10 rounded-lg flex items-center gap-2 font-medium text-red-400 hover:text-red-300 transition-colors text-left border-t border-border pt-2"
+                                    className="flex w-full items-center gap-3 rounded-sm border-t border-border px-3 py-2.5 text-left font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                                   >
                                     <Trash2 size={15} />
                                     <span>{t('deleteMessage')}</span>
                                   </button>
                                 )}
-                              </div>
+                                  </div>
+                                </motion.div>
+                              </div>,
+                              document.body
                             )}
                           </div>
                         </div>
@@ -2052,8 +2129,12 @@ export function ChatGroupPage() {
 
                 {/* Input Area (Integrated) */}
                 <div 
-                  className="p-3 border-t border-white/10"
-                  style={{ backgroundColor: currentTopicColor || '#0079d3' }}
+                  className="border-t border-white/10 p-2.5 sm:p-3"
+                  style={{
+                    backgroundColor: currentTopicColor
+                      ? `color-mix(in srgb, ${currentTopicColor} 16%, #090a0b)`
+                      : '#090a0b'
+                  }}
                 >
                   {/* Replying-To preview banner */}
                   {replyingTo && (
@@ -2081,7 +2162,7 @@ export function ChatGroupPage() {
                       <img 
                         src={URL.createObjectURL(selectedImage)} 
                         alt={t('previewAlt')} 
-                        className="w-16 h-16 object-cover rounded-lg border border-white/20"
+                        className="h-16 w-16 rounded-lg border-0 object-cover shadow-none"
                       />
                       <button 
                         onClick={() => setSelectedImage(null)}
@@ -2167,7 +2248,10 @@ export function ChatGroupPage() {
                     </div>
                   ) : (
                     /* Standard Input Bar with Mic button */
-                    <div className="relative flex items-center gap-2 bg-black/20 rounded-xl px-3 py-2 border border-white/10 focus-within:border-blue-500/50 transition-all">
+                    <div
+                      className="relative flex items-center gap-2 rounded-full px-3 py-1.5 ring-1 ring-white/10 transition-colors focus-within:ring-white/20"
+                      style={{ backgroundColor: '#050506' }}
+                    >
                       <input 
                         type="file" 
                         ref={fileInputRef} 
@@ -2188,7 +2272,8 @@ export function ChatGroupPage() {
                       <input 
                         type="text" 
                         placeholder={t('commentPlaceholder')}
-                        className="flex-1 bg-transparent border-none outline-none text-sm placeholder:text-slate-500 text-foreground"
+                        className="chat-message-input min-w-0 flex-1 appearance-none border-0 p-0 text-sm text-foreground outline-none placeholder:text-slate-500 focus:border-0 focus:outline-none focus:ring-0"
+                        style={{ background: 'transparent', boxShadow: 'none' }}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
@@ -2702,13 +2787,13 @@ export function ChatGroupPage() {
 
               <div className="bg-surface-2 border border-border rounded-xl p-3.5 mb-5 space-y-2">
                 <label className="block text-sm font-bold text-slate-300">
-                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">ELIMINATE</span> ({t('orWord')} <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
+                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">Eliminate</span> ({t('orWord')} <span className="text-red-400 font-semibold">Eliminar</span> / <span className="text-red-400 font-semibold">Delete</span>):
                 </label>
                 <input
                   type="text"
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                  placeholder="ELIMINATE"
+                  placeholder="Eliminar"
                   className="w-full px-3 py-2 bg-[#101011] border border-border rounded-lg text-sm text-foreground font-mono focus:outline-none focus:border-red-500 transition-colors"
                   autoFocus
                 />
@@ -2724,7 +2809,7 @@ export function ChatGroupPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={!['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'].includes(deleteConfirmInput.trim().toUpperCase()) || isDeletingChat}
+                  disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteConfirmInput.trim().toLowerCase()) || isDeletingChat}
                   onClick={handleDeleteChat}
                   className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
                 >
@@ -2789,13 +2874,13 @@ export function ChatGroupPage() {
 
               <div className="bg-surface-2 border border-border rounded-xl p-3.5 mb-5 space-y-2">
                 <label className="block text-sm font-bold text-slate-300">
-                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">ELIMINATE</span> ({t('orWord')} <span className="text-red-400 font-semibold">ELIMINAR</span> / <span className="text-red-400 font-semibold">DELETE</span>):
+                  {t('toConfirmDeletionType')} <span className="text-red-400 font-semibold">Eliminate</span> ({t('orWord')} <span className="text-red-400 font-semibold">Eliminar</span> / <span className="text-red-400 font-semibold">Delete</span>):
                 </label>
                 <input
                   type="text"
                   value={deleteTopicConfirmInput}
                   onChange={(e) => setDeleteTopicConfirmInput(e.target.value)}
-                  placeholder="ELIMINATE"
+                  placeholder="Eliminar"
                   className="w-full px-3 py-2 bg-[#101011] border border-border rounded-lg text-sm text-foreground font-mono focus:outline-none focus:border-red-500 transition-colors"
                   autoFocus
                 />
@@ -2814,7 +2899,7 @@ export function ChatGroupPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={!['ELIMINATE', 'ELIMINAR', 'SUPPRIMER', 'DELETE'].includes(deleteTopicConfirmInput.trim().toUpperCase()) || isDeletingTopic}
+                  disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteTopicConfirmInput.trim().toLowerCase()) || isDeletingTopic}
                   onClick={handleConfirmDeleteTopic}
                   className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-foreground text-xs font-semibold flex items-center gap-2 transition-all active:scale-95"
                 >

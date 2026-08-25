@@ -162,7 +162,7 @@ export function CommunityGroupsPage() {
                   </div>
                   
                   <div className="flex items-center gap-2 text-accent group/btn transition-all">
-                    <span className="text-xs font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'ENTRAR NO GRUPO'}</span>
+                    <span className="text-xs font-semibold group-hover/btn:mr-2 transition-all">{t('joinGroup') || 'Entrar no grupo'}</span>
                     <MessageSquare size={16} />
                   </div>
                 </div>

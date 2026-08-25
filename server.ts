@@ -238,7 +238,9 @@ function isVisionRequest(contents: any): boolean {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  // Keep the integrated Vite + API development server on the address used by the
+  // project's local preview links. PORT can still override this when necessary.
+  const PORT = Number(process.env.PORT || 5173);
 
   // Baseline security headers (non-breaking; edge/CSP hardening handled by Cloudflare).
   app.use((_req, res, next) => {

@@ -43,7 +43,10 @@ export function PageHeader({ icon, title, subtitle, backTo, onBack, right, class
             </p>
           )}
         </div>
-        {right}
+        <div className="flex shrink-0 items-center gap-2">
+          {right}
+          <div id="page-header-filter-actions" className="flex items-center" />
+        </div>
       </header>
       {!showOnMobile && !suppressMobileRightContainer && (
         <div className={cn('md:hidden pt-4', right && 'mb-8')} aria-hidden={!right || undefined}>

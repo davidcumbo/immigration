@@ -2399,7 +2399,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div key={idx} className="bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">RECOMENDADO</span>
+                        <span className="text-xs font-semibold text-accent bg-accent/10 px-1.5 py-0.5 rounded-sm">Recomendado</span>
                         <span className="text-xs font-semibold text-muted-foreground">{service.duration}</span>
                       </div>
                       <h4 className="text-sm font-semibold text-foreground tracking-tight line-clamp-1">{service.title}</h4>
