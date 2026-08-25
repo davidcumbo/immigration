@@ -1,6 +1,7 @@
 import React from 'react';
 import { cn } from '../lib/utils';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
+import { TiledCoverImage } from './TiledCoverImage';
 
 /**
  * Deliberately tight — near the font's own line box, almost touching. Cover copy
@@ -68,12 +69,9 @@ export const PostCoverView: React.FC<{
       className
     )}
   >
-    <img
-      src={image}
-      alt=""
-      className="absolute inset-0 w-full h-full object-cover"
-      referrerPolicy="no-referrer"
-    />
+    <div className="absolute inset-0">
+      <TiledCoverImage src={image} alt="" />
+    </div>
     <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 
     {(title || contentHtml) && (

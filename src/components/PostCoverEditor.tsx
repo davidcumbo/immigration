@@ -14,6 +14,7 @@ import { RichTextEditor } from './RichTextEditor';
 import type { Editor } from '@tiptap/react';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
 import { COVER_TEXT_LINE_HEIGHT, coverScrimClass } from './PostCoverView';
+import { TiledCoverImage } from './TiledCoverImage';
 
 /**
  * The cover, written on directly.
@@ -95,7 +96,9 @@ export const PostCoverEditor: React.FC<{
 
   return (
     <div className="relative w-full aspect-[3/2] rounded-sm overflow-hidden border border-border">
-      <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+      <div className="absolute inset-0">
+        <TiledCoverImage src={image} alt="" />
+      </div>
       <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 
       {/* Copy sits wherever verticalAlign packs it — `min-h-0` plus the inner

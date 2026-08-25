@@ -311,7 +311,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                            location.pathname.startsWith('/chat-group');
 
   return (
-    <div className="min-h-screen bg-background relative">
+    <div className="min-h-screen bg-background relative overflow-x-clip">
       <div className="relative z-10 flex flex-col min-h-screen">
         {!hideNavbar && (
           <div className={cn(isChatOpenOnMobile ? "hidden md:block" : "block")}>

@@ -19,6 +19,7 @@ import { PostCarousel } from './PostCarousel';
 import { PostSlideView } from './PostSlideView';
 import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePosition, setSlidePosition, isBlankHtml } from '../lib/postSlides';
 import { PostCoverView } from './PostCoverView';
+import { TiledCoverImage } from './TiledCoverImage';
 import { isPickedCover } from '../lib/postCovers';
 
 // Interaction panels are sizeable and closed for almost every feed render.
@@ -199,19 +200,22 @@ export const PostCard: React.FC<{
         )}
       >
         {post.image && (
-          <img
-            src={post.image}
-            alt={t('postAlt')}
+          <div
             className={cn(
-              "w-full",
+              "w-full overflow-hidden bg-black",
               fillHeight
-                ? `${hasText ? 'h-1/2 shrink-0' : 'h-full'} object-cover`
-                : 'max-h-[600px] object-contain'
+                ? 'h-full min-h-0 flex-1'
+                : 'aspect-[3/2] max-h-[600px]'
             )}
-            referrerPolicy="no-referrer"
-          />
+          >
+            <TiledCoverImage
+              src={post.image}
+              alt={t('postAlt')}
+              referrerPolicy="no-referrer"
+            />
+          </div>
         )}
-        {hasText && (
+        {hasText && !fillHeight && (
           <div className={cn("px-3", post.image ? "py-3" : "py-1", fillHeight && "flex-1 min-h-0 overflow-hidden")}>
             <div
               className={cn(
@@ -222,7 +226,7 @@ export const PostCard: React.FC<{
             />
           </div>
         )}
-        {hasSlides && <div className="h-8 shrink-0" aria-hidden />}
+        {hasSlides && !fillHeight && <div className="h-8 shrink-0" aria-hidden />}
       </div>
     );
   };
@@ -561,7 +565,7 @@ export const PostCard: React.FC<{
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("h-[600px] md:h-[640px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("h-[560px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>

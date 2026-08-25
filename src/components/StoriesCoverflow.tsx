@@ -126,7 +126,10 @@ export function StoriesCoverflow() {
           leftwards only: in a left-to-right document, overflow past the inline
           start is not scrollable, so this adds no horizontal scrollbar, whereas
           the mirror-image trick on the right would. */}
-      <div aria-hidden className="absolute inset-y-0 right-0 -left-[100vw] bg-black border-b border-border" />
+      <div
+        aria-hidden
+        className="absolute inset-y-0 right-0 left-0 md:-left-[296px] lg:-left-[392px] bg-black border-b border-border"
+      />
 
       {/* Contents sit in the very same box as the feed column below — the
           wrapper, the 12-column grid and the col-span-8 are copied verbatim
