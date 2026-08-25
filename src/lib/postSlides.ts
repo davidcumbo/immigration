@@ -94,6 +94,22 @@ export function slideTextLength(html: string | null | undefined): number {
   return html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().length;
 }
 
+/** Starting size for a slide; the feed renderer measures and reduces further. */
+export function getAdaptiveSlideFontSize(
+  title: string | null | undefined,
+  html: string | null | undefined,
+): number {
+  const length = slideTextLength(html) + (title?.trim().length || 0) * 1.5;
+  if (length <= 120) return 25;
+  if (length <= 240) return 22;
+  if (length <= 400) return 18;
+  if (length <= 600) return 14;
+  if (length <= 850) return 10;
+  if (length <= 1100) return 8;
+  if (length <= 1500) return 7;
+  return 6;
+}
+
 /** Above this many characters a single slide stops being comfortable to read. */
 export const SLIDE_LENGTH_HINT = 850;
 

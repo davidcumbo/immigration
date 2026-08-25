@@ -318,8 +318,8 @@ export function CreditsPage() {
                   <AreaChart data={usageChartData} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>
                     <defs><linearGradient id="aiUsageFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1d9bf0" stopOpacity={0.28} /><stop offset="100%" stopColor="#1d9bf0" stopOpacity={0.02} /></linearGradient></defs>
                     <CartesianGrid stroke="var(--theme-border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 11, fontWeight: 600 }} />
-                    <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 11 }} />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12, fontWeight: 600 }} />
+                    <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12 }} />
                     <Tooltip content={<UsageChartTooltip unit={t('creditsUnit')} />} cursor={{ stroke: '#1d9bf0', strokeOpacity: 0.35 }} />
                     <Area type="monotone" dataKey="used" stroke="#1d9bf0" strokeWidth={2.5} fill="url(#aiUsageFill)" activeDot={{ r: 4, fill: '#1d9bf0', stroke: '#1a1a1b', strokeWidth: 2 }} />
                   </AreaChart>

@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '../lib/utils';
 import { sanitizeHtml } from '../lib/sanitize';
 import { getSlidePalette } from '../lib/slideThemes';
-import { textAlignClass, verticalAlignClass, type PostSlide } from '../lib/postSlides';
+import { getAdaptiveSlideFontSize, textAlignClass, verticalAlignClass, type PostSlide } from '../lib/postSlides';
 
 interface PostSlideViewProps {
   slide: PostSlide;
@@ -31,6 +31,49 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
 }) => {
   const palette = getSlidePalette(slide.backgroundColor);
   const html = React.useMemo(() => sanitizeHtml(slide.content || ''), [slide.content]);
+  const initialFontSize = React.useMemo(
+    () => getAdaptiveSlideFontSize(slide.title, slide.content),
+    [slide.title, slide.content],
+  );
+  const [fontSize, setFontSize] = React.useState(initialFontSize);
+  const [layoutVersion, setLayoutVersion] = React.useState(0);
+  const frameRef = React.useRef<HTMLDivElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    setFontSize(initialFontSize);
+  }, [initialFontSize]);
+
+  React.useEffect(() => {
+    if (!clamp || !frameRef.current) return;
+
+    const observer = new ResizeObserver(() => {
+      // A wider/taller slide may support a larger font again. Start from the
+      // content-based size and let the fitting pass reduce only as necessary.
+      setFontSize(initialFontSize);
+      setLayoutVersion((version) => version + 1);
+    });
+    observer.observe(frameRef.current);
+
+    const fonts = document.fonts;
+    fonts?.ready.then(() => setLayoutVersion((version) => version + 1));
+    return () => observer.disconnect();
+  }, [clamp, initialFontSize]);
+
+  React.useLayoutEffect(() => {
+    if (!clamp) return;
+    const frame = window.requestAnimationFrame(() => {
+      const available = frameRef.current?.clientHeight || 0;
+      const required = contentRef.current?.scrollHeight || 0;
+      if (available > 0 && required > available + 1 && fontSize > 4) {
+        // Reduce proportionally first, then remeasure. Repeated measurement
+        // accounts for the new line wrapping produced by the smaller font.
+        const proportional = Math.floor(fontSize * (available / required) * 0.97);
+        setFontSize((current) => Math.max(4, Math.min(current - 1, proportional)));
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [clamp, fontSize, html, layoutVersion, slide.title]);
 
   // These must be set on the element that carries `.prose`, not on an ancestor:
   // Tailwind Typography redeclares every --tw-prose-* variable on `.prose` itself,
@@ -53,16 +96,17 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
     ['--tw-prose-pre-bg' as string]: palette.fill,
     ['--tw-prose-th-borders' as string]: palette.border,
     ['--tw-prose-td-borders' as string]: palette.border,
+    ['--slide-text-color' as string]: palette.text,
   } as React.CSSProperties;
 
   return (
     <div
       onClick={onClick}
       className={cn(
-        "w-full h-full flex flex-col px-6 py-8 md:px-10 md:py-12 min-h-[300px] md:min-h-[360px]",
+        "w-full h-full flex flex-col px-5 py-6 md:px-7 md:py-7 min-h-[300px] md:min-h-[360px]",
         // In the fixed-height feed card, content past the box edge must clip,
         // never push the card taller.
-        clamp && "overflow-hidden",
+        clamp && "overflow-hidden pt-16 pb-14 md:pt-16 md:pb-14",
         onClick && "cursor-pointer",
         className
       )}
@@ -73,11 +117,12 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
     >
       {/* verticalAlign positions this whole block within the remaining space;
           textAlign applies to the title and content it wraps. */}
-      <div className={cn("flex-1 min-h-0 flex flex-col", verticalAlignClass(slide.verticalAlign), textAlignClass(slide.textAlign))}>
+      <div ref={frameRef} className={cn("flex-1 min-h-0 flex flex-col", verticalAlignClass(slide.verticalAlign), textAlignClass(slide.textAlign))}>
+        <div ref={contentRef}>
         {slide.title && (
           <h3
-            className="text-2xl md:text-3xl font-bold leading-tight tracking-tight mb-5"
-            style={{ color: palette.text }}
+            className="font-bold tracking-tight mb-[0.65em]"
+            style={{ color: palette.text, fontFamily: 'Newsreader, Georgia, serif', fontSize: Math.min(fontSize * 1.22 + 1, 30) + 'px', lineHeight: 1.15 }}
           >
             {slide.title}
           </h3>
@@ -85,24 +130,23 @@ export const PostSlideView: React.FC<PostSlideViewProps> = ({
 
         {html && (
           <div
-            style={proseVars}
+            style={{ ...proseVars, fontFamily: 'Newsreader, Georgia, serif', ['--slide-font-size' as string]: fontSize + 'px', ['--slide-line-height' as string]: fontSize <= 8 ? 1.18 : fontSize <= 12 ? 1.26 : 1.38 }}
             className={cn(
-              "prose max-w-none text-base md:text-lg leading-[1.75] font-normal",
+              "post-slide-rich-text max-w-none font-normal",
               "prose-headings:font-semibold prose-headings:tracking-tight prose-headings:mb-3",
-              "prose-p:mb-4 prose-li:my-1 prose-strong:font-semibold",
+              "prose-p:my-[0.45em] first:prose-p:mt-0 last:prose-p:mb-0 prose-li:my-0 prose-strong:font-bold",
               "prose-table:text-sm prose-th:font-semibold",
-              "[&_img]:hidden",
-              // Matches the cover's own clamp (line-clamp-6) so cover and slides
-              // read consistently at the fixed feed-card height.
-              clamp && "line-clamp-6"
+              "[&_img]:hidden"
             )}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         )}
+        </div>
       </div>
 
-      {/* Room for the carousel indicator pill so it never covers the last line. */}
-      <div className="h-8 shrink-0" aria-hidden />
+      {/* Full-page slides retain their own indicator clearance. Feed slides
+          reserve the overlaid header/action bars through their padding above. */}
+      {!clamp && <div className="h-6 shrink-0" aria-hidden />}
     </div>
   );
 };

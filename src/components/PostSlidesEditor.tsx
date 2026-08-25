@@ -28,6 +28,7 @@ import {
   MAX_SLIDES_PER_POST,
   SLIDE_LENGTH_HINT,
   slideTextLength,
+  getAdaptiveSlideFontSize,
   TextAlign,
   VerticalAlign,
   textAlignClass,
@@ -136,6 +137,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
   const garish = activeSlide ? isGarishColor(activeSlide.backgroundColor) : false;
   const textLength = activeSlide ? slideTextLength(activeSlide.content) : 0;
   const tooLong = textLength > SLIDE_LENGTH_HINT;
+  const previewFontSize = activeSlide ? getAdaptiveSlideFontSize(activeSlide.title, activeSlide.content) : 16;
 
   // The editor sits inside the slide surface, so it stays transparent and inherits
   // the slide's colours — including the Typography tokens, which otherwise fall
@@ -144,6 +146,10 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
     backgroundColor: 'transparent',
     borderColor: 'transparent',
     color: palette.text,
+    fontFamily: 'Newsreader, Georgia, serif',
+    fontSize: previewFontSize + 'px',
+    ['--slide-font-size' as string]: previewFontSize + 'px',
+    lineHeight: 1.65,
     ['--tw-prose-body' as string]: palette.text,
     ['--tw-prose-headings' as string]: palette.text,
     ['--tw-prose-bold' as string]: palette.text,
@@ -316,7 +322,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
               min-height + flex matches PostSlideView so verticalAlign has real
               room to show top/center/bottom, not just a no-op on a shrink-wrapped box. */}
           <div
-            className="rounded-sm border border-border overflow-hidden flex flex-col min-h-[300px] md:min-h-[360px] px-5 md:px-6 py-5 md:py-6"
+            className="rounded-sm border border-border overflow-hidden flex flex-col h-[360px] px-5 md:px-6 py-5 md:py-6"
             style={{ backgroundColor: palette.background }}
           >
             <div className={cn("flex-1 min-h-0 flex flex-col", verticalAlignClass(activeSlide.verticalAlign), textAlignClass(activeSlide.textAlign))}>
@@ -326,8 +332,8 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 onChange={(e) => updateSlide(activeSlide.key, { title: e.target.value })}
                 placeholder={`${t('slideTitlePlaceholder') || 'Título do slide'} ${activeIndex + 1}`}
                 maxLength={200}
-                style={{ color: palette.text, textAlign: activeSlide.textAlign }}
-                className="w-full bg-transparent border-0 text-xl md:text-2xl font-bold leading-tight tracking-tight pb-2 outline-none placeholder:opacity-50"
+                style={{ color: palette.text, textAlign: activeSlide.textAlign, fontFamily: 'Newsreader, Georgia, serif', fontSize: Math.min(previewFontSize + 5, 30) + 'px', lineHeight: 1.2, backgroundColor: 'transparent' }}
+                className="w-full bg-transparent border-0 font-bold tracking-tight pb-2 outline-none placeholder:opacity-50"
               />
 
               {/* The platform's existing editor, painted as the slide itself — the
@@ -345,7 +351,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 // Alignment lives on the wrapper, not here — Tiptap only rebuilds
                 // this class when the useEditor deps change, so a per-click class
                 // would go stale. `text-align` inherits into the paragraphs anyway.
-                editorClassName="min-h-0 px-0 py-0 text-base leading-[1.75]"
+                editorClassName="post-slide-editor-text min-h-0 px-0 py-0"
               />
             </div>
           </div>

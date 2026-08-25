@@ -1913,11 +1913,11 @@ export function AdminPage() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          itemStyle={{ fontSize: '11px', fontWeight: 'bold', color: '#white' }}
+                          itemStyle={{ fontSize: '12px', fontWeight: 'bold', color: '#white' }}
                         />
                         <Area type="monotone" dataKey="count" stroke="#1d9bf0" strokeWidth={2} fillOpacity={1} fill="url(#colorUser)" />
                       </AreaChart>
@@ -1941,11 +1941,11 @@ export function AdminPage() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          itemStyle={{ fontSize: '11px', fontWeight: 'bold', color: '#white' }}
+                          itemStyle={{ fontSize: '12px', fontWeight: 'bold', color: '#white' }}
                         />
                         <Area type="monotone" dataKey="count" stroke="#1d9bf0" strokeWidth={2} fillOpacity={1} fill="url(#colorPosts)" />
                       </AreaChart>
@@ -1963,8 +1963,8 @@ export function AdminPage() {
                     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <BarChart data={analyticsData.businessCreations}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
                           cursor={{ fill: 'rgba(255,255,255,0.05)' }}
@@ -1985,8 +1985,8 @@ export function AdminPage() {
                     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <LineChart data={analyticsData.serviceReservations}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
                         />
@@ -2012,7 +2012,7 @@ export function AdminPage() {
                       <BarChart data={analyticsData.communityInsights} layout="vertical">
                         <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.05)" />
                         <XAxis type="number" hide />
-                        <YAxis dataKey="name" type="category" stroke="#818384" fontSize={9} width={80} tickLine={false} axisLine={false} />
+                        <YAxis dataKey="name" type="category" stroke="#818384" fontSize={12} width={80} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
                           cursor={{ fill: 'rgba(255,255,255,0.05)' }}
@@ -2081,8 +2081,8 @@ export function AdminPage() {
                     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                       <LineChart data={analyticsData.messageExchanges}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
+                        <XAxis dataKey="name" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
+                        <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#18191a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
                         />
@@ -3220,9 +3220,9 @@ export function AdminPage() {
                       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <BarChart data={usageByInstruction} layout="vertical" margin={{ left: 0, right: 12 }}>
                           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.05)" />
-                          <XAxis type="number" allowDecimals={false} stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                          <YAxis type="category" dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} width={140} />
-                          <Tooltip contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }} itemStyle={{ fontSize: '11px', fontWeight: 'bold' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                          <XAxis type="number" allowDecimals={false} stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                          <YAxis type="category" dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} width={140} />
+                          <Tooltip contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }} itemStyle={{ fontSize: '12px', fontWeight: 'bold' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
                           <Bar dataKey="count" fill="#1d9bf0" radius={[0, 2, 2, 0]} barSize={14} />
                         </BarChart>
                       </ResponsiveContainer>
@@ -3244,9 +3244,9 @@ export function AdminPage() {
                       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                         <BarChart data={usageByFeature}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                          <XAxis dataKey="name" stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                          <YAxis allowDecimals={false} stroke="#818384" fontSize={9} tickLine={false} axisLine={false} />
-                          <Tooltip contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }} itemStyle={{ fontSize: '11px', fontWeight: 'bold' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                          <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                          <YAxis allowDecimals={false} stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
+                          <Tooltip contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }} itemStyle={{ fontSize: '12px', fontWeight: 'bold' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
                           <Bar dataKey="count" fill="#1d9bf0" radius={[2, 2, 0, 0]} barSize={20} />
                         </BarChart>
                       </ResponsiveContainer>

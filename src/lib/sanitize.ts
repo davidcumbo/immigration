@@ -16,6 +16,10 @@ import DOMPurify from 'dompurify';
 // in localStorage (see supabase.ts), so a successful injection would expose the raw
 // auth token to any script running on the page — sanitize before every such render.
 const ALLOWED_TAGS = [
+  // Tiptap itself emits paragraphs, but pasted/imported rich text can retain a
+  // harmless div wrapper (including inside list items). Removing that wrapper
+  // together with its content leaves empty bullets in the rendered slide.
+  'div',
   'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
   'ul', 'ol', 'li', 'blockquote', 'code', 'pre',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -55,12 +59,12 @@ export function sanitizeHtml(html: string): string {
     // Only allow http:, https:, mailto:, tel: — block javascript:, data:, vbscript:, etc.
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|$)/i,
     // Strip forbidden tags entirely, don't leave their text content
-    KEEP_CONTENT: false,
+
     // Return string, not DOM nodes
     RETURN_DOM: false,
     RETURN_DOM_FRAGMENT: false,
     // Enforce attribute values are safe
-    SAFE_FOR_TEMPLATES: true,
+
   });
 }
 

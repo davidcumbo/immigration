@@ -270,15 +270,15 @@ export function InPersonCommunityPage() {
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={chartData} barGap={3} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="rgba(129,131,132,0.18)" strokeDasharray="3 3" />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#818384', fontSize: 11, fontWeight: 700 }} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#818384', fontSize: 11, fontWeight: 700 }} />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#818384', fontSize: 12, fontWeight: 700 }} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#818384', fontSize: 12, fontWeight: 700 }} />
                 <Tooltip
                   cursor={{ fill: 'rgba(129,131,132,0.08)' }}
                   contentStyle={{ background: '#1a1a1b', border: '1px solid #343536', borderRadius: 2, fontSize: 12 }}
                   labelStyle={{ color: '#ffffff', fontWeight: 800 }}
                   itemStyle={{ fontWeight: 700 }}
                 />
-                <Legend iconType="square" iconSize={8} wrapperStyle={{ color: '#818384', fontSize: 11, fontWeight: 700, paddingTop: 12 }} />
+                <Legend iconType="square" iconSize={8} wrapperStyle={{ color: '#818384', fontSize: 12, fontWeight: 700, paddingTop: 12 }} />
                 <Bar name={t('cmEventsJoined')} dataKey="inscricoes" fill="#818384" radius={[2, 2, 0, 0]} maxBarSize={24} />
                 <Bar name={t('cmQrAttendances')} dataKey="presencas" fill="#1d9bf0" radius={[2, 2, 0, 0]} maxBarSize={24} />
                 <Bar name={t('cmNoShows')} dataKey="faltas" fill="#d7dadc" radius={[2, 2, 0, 0]} maxBarSize={24} />

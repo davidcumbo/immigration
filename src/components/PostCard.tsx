@@ -769,7 +769,7 @@ export const PostCard: React.FC<{
           <div className="flex items-center gap-2 min-w-0">
             <div className="relative shrink-0">
               <div
-                className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2"
+                className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2 shadow-[0_2px_8px_rgba(0,0,0,0.75)]"
                 onClick={handleAuthorClick}
               >
                 <Avatar
@@ -786,13 +786,13 @@ export const PostCard: React.FC<{
             </div>
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span
-                className="font-bold text-sm text-white hover:underline cursor-pointer truncate"
+                className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
               </span>
               <span className="text-white/70 text-sm shrink-0">•</span>
-              <span className="text-sm text-white/70 shrink-0">
+              <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
                 {formatTime(post.timestamp)}
               </span>
             </div>
@@ -805,7 +805,7 @@ export const PostCard: React.FC<{
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
+                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
               >
                 <Calendar size={14} className="shrink-0 text-accent-foreground" />
                 <span className="hidden md:inline">{t('bookNow')}</span>
@@ -818,7 +818,7 @@ export const PostCard: React.FC<{
                 onClick={handleTranslate}
                 title={t('translate')}
                 aria-label={t('translate')}
-                className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+                className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
               >
                 <Languages size={17} aria-hidden="true" />
               </button>
@@ -827,7 +827,7 @@ export const PostCard: React.FC<{
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
-              className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
               title={t('more') || 'Mais'}
               aria-haspopup="dialog"
               aria-expanded={showAuthorMenu}
@@ -891,7 +891,7 @@ export const PostCard: React.FC<{
             onClick={handleStamp}
             title={t('like') || 'Gostar'}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2",
+              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
               isStamped && "text-accent"
             )}
           >
@@ -903,7 +903,7 @@ export const PostCard: React.FC<{
             type="button"
             onClick={() => setShowComments(true)}
             title={t('comments') || 'Comentários'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2"
+            className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
           >
             <MessageCircle size={18} />
             <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
@@ -914,7 +914,7 @@ export const PostCard: React.FC<{
             onClick={handleRepost}
             title={t('repost') || 'Repostar'}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2",
+              "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
               isReposted && "text-accent"
             )}
           >
@@ -957,7 +957,7 @@ export const PostCard: React.FC<{
               type="button"
               onClick={() => setShowShareMenu(true)}
               title={t('share') || 'Partilhar'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
             >
               <Share2 size={18} />
             </button>
@@ -967,7 +967,7 @@ export const PostCard: React.FC<{
               onClick={handleToggleSave}
               title={t('save') || 'Guardar'}
               className={cn(
-                "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white",
+                "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
                 isSaved && "text-accent"
               )}
             >

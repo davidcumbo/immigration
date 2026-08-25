@@ -24,6 +24,16 @@ import { describe, it, expect } from 'vitest';
 import { sanitizeHtml, sanitizeHtmlWithPublicIds } from './sanitize';
 
 describe('sanitizeHtml — script execution vectors', () => {
+  it('keeps text wrapped in divs inside list items', () => {
+    const out = sanitizeHtml(
+      '<ul><li><div>Primeiro texto do slide</div></li><li><div><strong>Segundo texto</strong></div></li></ul>'
+    );
+
+    const doc = new DOMParser().parseFromString(out, 'text/html');
+    expect(doc.querySelectorAll('li')).toHaveLength(2);
+    expect(doc.body.textContent).toContain('Primeiro texto do slide');
+    expect(doc.body.textContent).toContain('Segundo texto');
+  });
   it('strips <script> tags entirely', () => {
     const out = sanitizeHtml('<p>hi</p><script>alert(1)</script>');
     expect(out).not.toContain('<script');
