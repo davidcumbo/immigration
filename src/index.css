@@ -96,6 +96,19 @@
     font-family: "Newsreader", ui-serif, Georgia, serif;
   }
 
+  /* Prevent accidental text highlighting while interacting with the app.
+     Selection remains enabled wherever the user can type or edit content. */
+  #root,
+  #root * {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  #root :where(input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   /* Heading hierarchy: sans-serif, bold, with decreasing sizes */
   h1 {
     @apply font-sans font-bold text-3xl leading-tight mb-4;
