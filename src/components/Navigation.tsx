@@ -773,6 +773,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 { icon: Award, label: t('services') || 'Serviços', path: '/services' },
                 { icon: Building2, label: t('accommodations') || 'Alojamentos', path: '/accommodations' },
                 { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
+                { icon: Star, label: t('scholarships') || 'Bolsas de Estudo', path: '/statistics' },
                 { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
                 { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
                 { icon: Pin, label: t('himmihPins') || '📍 HIMMIH Pins', path: '/pins' },

@@ -11,7 +11,6 @@ import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skelet
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/react';
-import { PostCard } from '../components/PostCard';
 import { RichTextEditor, RichTextToolbar } from '../components/RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
@@ -908,6 +907,46 @@ export function ProfilePage() {
     </>
   );
 
+  const renderProfilePostGrid = (posts: any[]) => (
+    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+      {posts.map((post: any) => {
+        const coverImage = post.image || post.cover_image || '';
+        const plainText = String(post.title || post.content || 'Publicação')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return (
+          <Link
+            key={post.id}
+            to={`/post/${post.id}`}
+            aria-label={plainText || 'Abrir publicação'}
+            className="group relative aspect-square min-w-0 overflow-hidden bg-surface-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent"
+          >
+            {coverImage ? (
+              <img src={coverImage} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" referrerPolicy="no-referrer" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center p-3 text-center">
+                <span className="line-clamp-5 text-[11px] font-bold leading-relaxed text-foreground sm:text-sm">
+                  {plainText || 'Publicação'}
+                </span>
+              </div>
+            )}
+
+            {(post.youtube_url || (post.slides?.length || 0) > 1) && (
+              <span className="absolute right-2 top-2 rounded-sm bg-black/70 p-1.5 text-white">
+                {post.youtube_url ? <Video size={14} /> : <Grid size={14} />}
+              </span>
+            )}
+
+            <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-3 py-2 text-xs font-bold text-white transition-transform duration-200 group-hover:translate-y-0 group-focus:translate-y-0">
+              <span className="line-clamp-1">{plainText || 'Publicação'}</span>
+            </span>
+          </Link>
+        );
+      })}
+    </div>
+  );
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -915,12 +954,12 @@ export function ProfilePage() {
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className="min-h-screen bg-background text-foreground overflow-y-auto overflow-x-hidden"
     >
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
+      <div className="max-w-5xl mx-auto px-0 sm:px-4 lg:px-8 pt-4">
         {/* Main Content (Split Layout starting from top) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
           
           {/* Left Column (Banner, Profile Info, Navigation Tabs, and Dynamic Content) */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-12 space-y-6">
             
             {/* Cover publicity slideshow. Driven by the platform's own
                 PostCarousel rather than a bespoke fader, so it inherits swipe,
@@ -1009,22 +1048,6 @@ export function ProfilePage() {
                 <span>{t('back')}</span>
               </button>
 
-              {/* Edit Profile — top-right corner of the header, mirroring the
-                  back control's own top-left placement. Desktop-only, same as
-                  the back button: on mobile this now lives in the global page
-                  header instead (Navigation.tsx), not floating over the cover
-                  photo, which is short and often busy at that width. */}
-              {isOwnProfile && (
-                <button
-                  onClick={() => navigate('/settings')}
-                  title={t('editProfile') || 'Editar Perfil'}
-                  className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/80 backdrop-blur-md rounded-sm border border-border text-foreground hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
-                >
-                  <Edit3 size={14} />
-                  <span>{t('editProfile') || 'Editar Perfil'}</span>
-                </button>
-              )}
-
               {/* Leader/coordinator designation — centered over the bottom of
                   the cover. Solid red on purpose (not the usual tinted-accent
                   badge style): this is a rank marker, meant to stand out. On
@@ -1057,140 +1080,108 @@ export function ProfilePage() {
 
             {/* Profile Info & Tabs Container */}
             <div className="bg-transparent">
-              {/* Profile Identity Section — avatar sits beside the name on
-                  mobile too now (was flex-col, stacking them), not just from
-                  md: up. items-center keeps the taller avatar vertically
-                  centered against the name/handle stack at that width; the
-                  desktop bottom-alignment (items-end) is unchanged. */}
-              <div className="relative flex flex-row items-center md:items-end gap-4 md:gap-6 pb-6 mt-[-40px]">
-                {/* Avatar */}
-                <div className="relative flex-shrink-0">
-                  <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
-                    <Avatar src={profile.avatar_url} className="w-full h-full object-cover" />
-                  </div>
-                  {profile.role === 'admin' && (
-                    <div className="absolute bottom-0 right-0 bg-accent rounded-full p-1 border-2 border-surface">
-                      <CheckCircle2 size={12} className="text-foreground fill-accent" />
+              {/* Instagram-inspired identity: avatar, real profile metrics, bio and actions. */}
+              <section className="relative -mt-11 px-3 pb-6 sm:px-10">
+                <div className="flex items-end gap-5 sm:gap-10">
+                  <div className="relative shrink-0">
+                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-32 sm:w-32">
+                      <Avatar src={profile.avatar_url} className="h-full w-full object-cover" />
                     </div>
-                  )}
-                </div>
-
-                {/* Name and Actions. No padding here on purpose — with the row's
-                    own items-center (items-end from md:), any asymmetric
-                    padding on this block throws off alignment against the
-                    avatar's true center/baseline. */}
-                <div className="flex-1">
-                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div className="space-y-2">
-                      <h1 className="text-base font-semibold text-foreground">
-                        {profile.full_name || 'DAVID CUMBO'}
-                      </h1>
-                    </div>
-
-                    {/* Editing is a corner control on the banner now (see
-                        above); "Mensagem" for another profile follows the same
-                        split — desktop-only here, mobile gets it in the global
-                        page header instead (Navigation.tsx), same slot as Edit
-                        Profile there. */}
-                    {!isOwnProfile && (
-                      <div className="hidden md:flex items-center gap-2">
-                        <button
-                          onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                          title={t('message')}
-                          className="flex items-center justify-center gap-2 bg-accent text-accent-foreground px-3 sm:px-8 py-2 rounded-sm font-semibold text-xs hover:opacity-90 transition-all border border-accent/20"
-                        >
-                          <Send size={16} />
-                          <span>{t('message')}</span>
-                        </button>
+                    {profile.role === 'admin' && (
+                      <div className="absolute bottom-1 right-1 rounded-full border-2 border-background bg-accent p-1">
+                        <CheckCircle2 size={13} className="fill-accent text-black" />
                       </div>
                     )}
                   </div>
+
+                  <div className="min-w-0 flex-1 pb-1 sm:pb-3">
+                    <div className="grid grid-cols-3 gap-2 text-center sm:max-w-md">
+                      <button type="button" onClick={() => setActiveTab('posts')} className="group rounded-sm px-1 py-2 hover:bg-surface">
+                        <strong className="block text-base font-black leading-none text-foreground sm:text-lg">{userPosts?.length || 0}</strong>
+                        <span className="mt-1 block truncate text-[10px] font-semibold text-muted-foreground sm:text-xs">{t('posts') || 'Publicações'}</span>
+                      </button>
+                      <button type="button" onClick={() => setActiveTab('journey')} className="group rounded-sm px-1 py-2 hover:bg-surface">
+                        <strong className="block text-base font-black leading-none text-foreground sm:text-lg">{filteredJourneys.length}</strong>
+                        <span className="mt-1 block truncate text-[10px] font-semibold text-muted-foreground sm:text-xs">{t('journey') || 'Jornadas'}</span>
+                      </button>
+                      <button type="button" onClick={() => setActiveTab('reposts')} className="group rounded-sm px-1 py-2 hover:bg-surface">
+                        <strong className="block text-base font-black leading-none text-foreground sm:text-lg">{userReposts?.length || 0}</strong>
+                        <span className="mt-1 block truncate text-[10px] font-semibold text-muted-foreground sm:text-xs">{t('reposts') || 'Reposts'}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              {/* Bio — the only About field shown here rather than in the About
-                  card/tab below; everything else about the profile (profession,
-                  location, languages, interests) lives there instead. */}
-              {profile.bio && (
-                <p className="text-sm text-foreground font-medium leading-relaxed mb-6 text-center">
-                  {profile.bio}
-                </p>
-              )}
+                <div className="mt-4 sm:ml-[168px] sm:mt-[-34px]">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h1 className="truncate text-base font-bold text-foreground sm:text-lg">
+                      {profile.full_name || 'Utilizador'}
+                    </h1>
+                    {profile.role === 'admin' && <CheckCircle size={15} className="shrink-0 text-accent" aria-label="Perfil verificado" />}
+                  </div>
 
-              {/* Comunidade Presencial */}
+                  {profile.bio && (
+                    <p className="mt-1 max-w-xl whitespace-pre-line text-sm font-medium leading-relaxed text-foreground">
+                      {profile.bio}
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {isOwnProfile ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShowCreatePost(true)}
+                          className="min-w-[140px] flex-1 rounded-sm border border-accent bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
+                        >
+                          Nova publicação
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/settings')}
+                          className="min-w-[140px] flex-1 rounded-sm border border-border bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-surface sm:flex-none"
+                        >
+                          {t('editProfile') || 'Editar perfil'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
+                        className="min-w-[160px] rounded-sm border border-accent bg-accent px-5 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                      >
+                        {t('message') || 'Mensagem'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+              {/* Compact community summary, kept secondary to the profile identity. */}
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
-                <div
-                  role={isOwnProfile ? 'link' : undefined}
-                  tabIndex={isOwnProfile ? 0 : undefined}
+                <button
+                  type="button"
                   onClick={() => isOwnProfile && navigate('/profile/community')}
-                  onKeyDown={(event) => {
-                    if (isOwnProfile && (event.key === 'Enter' || event.key === ' ')) {
-                      event.preventDefault();
-                      navigate('/profile/community');
-                    }
-                  }}
-                  className={cn(
-                    'mb-6 overflow-hidden rounded-sm border border-border bg-surface transition-colors',
-                    isOwnProfile && 'cursor-pointer hover:border-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/40'
-                  )}
+                  disabled={!isOwnProfile}
+                  className="mb-5 grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 border-y border-border bg-transparent px-3 py-3 text-left transition-colors enabled:hover:bg-surface sm:px-10"
                 >
-                  <div className="flex items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10">
-                      <Users size={17} className="text-accent" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="m-0 text-sm font-bold text-foreground">{t('inPersonCommunity')}</h3>
-                      <p className="m-0 mt-0.5 text-[11px] font-semibold text-muted-foreground">{t('communityPresenceSummary')}</p>
-                    </div>
-                    {isOwnProfile && <ArrowLeft size={16} className="ml-auto rotate-180 text-muted-foreground" />}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 p-3 sm:gap-3 sm:p-4">
-                    <div className="flex min-w-0 items-center gap-3 rounded-sm border border-border bg-background px-3 py-2.5">
-                      <Shield size={16} className="shrink-0 text-accent" />
-                      <div className="min-w-0">
-                        <p className="m-0 text-lg font-black leading-none text-foreground">{profile.community_visas || 0}</p>
-                        <p className="m-0 mt-1 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('communityVisas')}</p>
-                      </div>
-                    </div>
-                    <div className="flex min-w-0 items-center gap-3 rounded-sm border border-border bg-background px-3 py-2.5">
-                      <Calendar size={16} className="shrink-0 text-accent" />
-                      <div className="min-w-0">
-                        <p className="m-0 text-lg font-black leading-none text-foreground">{communityStats?.eventsAttended || 0}</p>
-                        <p className="m-0 mt-1 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('eventsAttended')}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {(communityStats?.lastEventTitle || communityStats?.lastParticipationAt) && (
-                    <div className="mx-3 mb-3 grid gap-3 border-t border-border pt-3 sm:mx-4 sm:mb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                      {communityStats?.lastEventTitle && (
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <MapPin size={14} className="shrink-0 text-accent" />
-                          <div className="min-w-0">
-                            <p className="m-0 truncate text-xs font-bold text-foreground">{communityStats.lastEventTitle}{communityStats.lastEventCity ? ` — ${communityStats.lastEventCity}` : ''}</p>
-                            <p className="m-0 mt-0.5 text-[10px] font-semibold text-muted-foreground">{t('lastEvent')}</p>
-                          </div>
-                        </div>
-                      )}
-                      {communityStats?.lastParticipationAt && (
-                        <div className="flex items-center gap-2.5 sm:text-right">
-                          <Clock size={14} className="shrink-0 text-muted-foreground" />
-                          <div>
-                            <p className="m-0 text-xs font-bold text-foreground">{new Date(communityStats.lastParticipationAt).toLocaleDateString()}</p>
-                            <p className="m-0 mt-0.5 text-[10px] font-semibold text-muted-foreground">{t('lastParticipation')}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-xs font-bold text-foreground">{t('inPersonCommunity')}</strong>
+                    <span className="mt-0.5 block truncate text-[10px] font-semibold text-muted-foreground">{t('communityPresenceSummary')}</span>
+                  </span>
+                  <span className="text-center">
+                    <strong className="block text-sm font-black text-foreground">{profile.community_visas || 0}</strong>
+                    <span className="block text-[10px] font-semibold text-muted-foreground">{t('communityVisas')}</span>
+                  </span>
+                  <span className="text-center">
+                    <strong className="block text-sm font-black text-foreground">{communityStats?.eventsAttended || 0}</strong>
+                    <span className="block text-[10px] font-semibold text-muted-foreground">{t('eventsAttended')}</span>
+                  </span>
+                </button>
               )}
-
               {/* Navigation Tabs — icon-only on mobile (not enough width for five
                   full labels side by side), icon+label from sm: up. */}
               <div className="border-t border-border">
-                <div className="flex items-center justify-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide">
+                <div className="flex items-center justify-center gap-3 overflow-x-auto scrollbar-hide">
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
                     // Desktop already shows this in the sidebar card — the tab
@@ -1206,19 +1197,19 @@ export function ProfilePage() {
                       onClick={() => setActiveTab(tab.id as any)}
                       title={tab.label}
                       className={cn(
-                        "px-3 sm:px-4 py-4 text-sm font-semibold sm:tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2",
+                        "relative flex min-w-12 items-center justify-center px-3 py-3.5 text-sm font-semibold transition-colors",
                         tab.hideOnDesktop && "lg:hidden",
                         activeTab === tab.id
-                          ? "text-foreground bg-surface-2 rounded-t-sm"
+                          ? "text-foreground"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <tab.icon size={18} className="shrink-0" />
-                      <span className="hidden sm:inline">{tab.label}</span>
+                      <span className="sr-only">{tab.label}</span>
                       {activeTab === tab.id && (
                         <motion.div
                           layoutId="activeTabProfile"
-                          className="absolute bottom-0 left-0 right-0 h-1 bg-accent"
+                          className="absolute bottom-0 left-1 right-1 h-0.5 bg-accent"
                         />
                       )}
                     </button>
@@ -1228,7 +1219,7 @@ export function ProfilePage() {
             </div>
 
             {/* Active Content Body */}
-            <div className="mt-6">
+            <div className={cn(activeTab === 'posts' || activeTab === 'reposts' ? 'mt-0' : 'mt-5')}>
               <AnimatePresence mode="wait">
                 {activeTab === 'posts' && (
                   <motion.div 
@@ -1238,31 +1229,13 @@ export function ProfilePage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="space-y-6"
                   >
-                    {isOwnProfile && (
-                      <div className="bg-surface border border-border rounded-sm p-3">
-                         <button 
-                          onClick={() => setShowCreatePost(true)}
-                          className="w-full p-2 bg-surface-2 hover:bg-border border border-border rounded-sm flex items-center gap-3 transition-colors group"
-                        >
-                          <div className="w-8 h-8 rounded-full bg-surface border border-border flex items-center justify-center overflow-hidden">
-                             <Avatar src={profile.avatar_url} className="w-full h-full" />
-                          </div>
-                          <span className="text-slate-500 text-xs font-medium">{t('createAPostPlaceholder')}</span>
-                        </button>
-                      </div>
-                    )}
-
                     {loadingPosts ? (
                       <div className="space-y-6">
                         <PostSkeleton />
                         <PostSkeleton />
                       </div>
                     ) : userPosts && userPosts.length > 0 ? (
-                      <div className="flex flex-col gap-1 sm:gap-[10px]">
-                        {userPosts.map((post: any) => (
-                          <PostCard key={post.id} post={post} session={session} className="mb-0" />
-                        ))}
-                      </div>
+                      renderProfilePostGrid(userPosts)
                     ) : (
                       <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
                         {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
@@ -1303,11 +1276,7 @@ export function ProfilePage() {
                         <PostSkeleton />
                       </div>
                     ) : userReposts && userReposts.length > 0 ? (
-                      <div className="flex flex-col gap-1 sm:gap-[10px]">
-                        {userReposts.map((post: any) => (
-                          <PostCard key={post.id} post={post} session={session} className="mb-0" />
-                        ))}
-                      </div>
+                      renderProfilePostGrid(userReposts)
                     ) : (
                       <div className="text-center py-20 bg-surface border border-border rounded-sm text-muted-foreground">
                         {t('noReposts') || 'Ainda não há reposts.'}
@@ -1326,58 +1295,33 @@ export function ProfilePage() {
                     className="space-y-6"
                   >
                     {isOwnProfile && (
-                      <div className="group relative overflow-hidden rounded-sm border border-border bg-surface p-5 sm:p-6">
-                        <div className="absolute right-0 top-0 p-3 text-accent opacity-[0.07] transition-opacity group-hover:opacity-10">
-                          <Sparkles size={84} className="-rotate-12" />
+                      <div className="rounded-sm border border-border bg-surface p-5 sm:p-6">
+                        <p className="m-0 text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
+                          {t('journeyWithPanfilo')}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                          <h3 className="m-0 text-base font-bold text-foreground">{t('myJourney')}</h3>
+                          <span className="text-xs font-semibold text-muted-foreground">{t('roadmapRelocation')}</span>
                         </div>
-                        
-                        <div className="relative z-10">
-                          <div className="flex items-start gap-4 text-left">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-border bg-background transition-colors group-hover:border-accent/30">
-                              <MapPin className="text-accent" size={22} />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="mb-2 flex w-fit items-center gap-1.5 rounded-sm border border-accent/20 bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
-                                <Sparkles size={11} />
-                                {t('journeyWithPanfilo')}
-                              </div>
-                              <div className="flex flex-wrap items-baseline gap-x-2">
-                                <h3 className="m-0 text-base font-bold text-foreground">{t('myJourney')}</h3>
-                                <span className="text-xs font-bold text-muted-foreground">{t('roadmapRelocation')}</span>
-                              </div>
-                              <p className="m-0 mt-2 max-w-2xl text-xs font-semibold leading-relaxed text-muted-foreground sm:text-sm">
-                                {t('journeyPanfiloDescription')}
-                              </p>
-                            </div>
-                          </div>
+                        <p className="m-0 mt-2 max-w-2xl text-xs font-medium leading-relaxed text-muted-foreground sm:text-sm">
+                          {t('journeyPanfiloDescription')}
+                        </p>
 
-                          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <button 
-                              onClick={() => navigate('/my-journey')}
-                              className="flex w-full items-center justify-center gap-2 rounded-sm border border-accent bg-accent px-4 py-2.5 text-xs font-black text-accent-foreground transition-colors hover:bg-accent-hover"
-                            >
-                              <Zap size={14} />
-                              {t('manageJourney')}
-                            </button>
-                            
-                            <button 
-                              onClick={() => navigate('/process')}
-                              className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-background px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:border-accent/30 hover:bg-surface-2"
-                            >
-                              <BookOpen size={14} />
-                              {t('viewGuide')}
-                            </button>
-                          </div>
+                        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <button type="button" onClick={() => navigate('/my-journey')} className="w-full rounded-sm border border-accent bg-accent px-4 py-2.5 text-xs font-black text-black transition-colors hover:bg-accent-hover">
+                            {t('manageJourney')}
+                          </button>
+                          <button type="button" onClick={() => navigate('/process')} className="w-full rounded-sm border border-border bg-background px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:bg-surface-2">
+                            {t('viewGuide')}
+                          </button>
                         </div>
                       </div>
                     )}
-
                     {/* Journeys List */}
                     <div className="space-y-4">
                       <div className="flex items-center justify-between border-b border-border pb-3">
-                        <h3 className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
-                          <Compass size={14} className="text-accent" />
-                          {isOwnProfile ? 'As Minhas Teias Interativas' : 'Teias Interativas / Experiências'}
+                        <h3 className="text-sm font-bold text-foreground">
+                          {isOwnProfile ? 'As Minhas Jornadas Interativas' : 'Jornadas Interativas / Experiências'}
                         </h3>
                         <span className="text-sm text-muted-foreground font-bold">
                           {filteredJourneys.length} {filteredJourneys.length === 1 ? 'Jornada' : 'Jornadas'}
@@ -1546,7 +1490,7 @@ export function ProfilePage() {
 
           {/* Right Sidebar — same card-to-card gap as the feed's post cards
               (Feed.tsx), not the wider space-y-6 default. */}
-          <div className="lg:col-span-4 flex flex-col gap-1 sm:gap-[10px]">
+          <div className="hidden lg:col-span-4 flex-col gap-1 sm:gap-[10px]">
             {/* About Card — desktop-only (hidden lg:block); below lg the
                 sidebar isn't shown at all, so the "Sobre" tab carries this
                 same content instead (see aboutInfoRows above). Replaces what
@@ -1637,12 +1581,12 @@ export function ProfilePage() {
                   {t('services')}
                 </h3>
                 {userBookings.length > 0 && (
-                  <button
-                    onClick={() => setActiveTab('reservations' as any)}
+                  <Link
+                    to="/services"
                     className="text-xs font-semibold text-accent hover:underline transition-colors"
                   >
                     {t('viewAllPlural')}
-                  </button>
+                  </Link>
                 )}
               </div>
               <div className="p-2 space-y-1.5">
