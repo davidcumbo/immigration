@@ -126,6 +126,7 @@ export function CoverflowGallery({
   const rootRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(controlledIndex ?? 0);
   const [measured, setMeasured] = useState<number | null>(null);
+  const [layoutReady, setLayoutReady] = useState(!fitHeight);
   const reduceMotion = usePrefersReducedMotion();
 
   const n = slides.length;
@@ -153,6 +154,16 @@ export function CoverflowGallery({
     observer.observe(el);
     return () => observer.disconnect();
   }, [fitHeight]);
+
+  // `fitHeight` learns its real card dimensions only after mounting. Enabling
+  // transitions before that measurement made the stories fly from the default
+  // geometry into place whenever the feed opened. Paint the measured layout
+  // once without motion, then animate only subsequent user navigation.
+  useEffect(() => {
+    if (!fitHeight || measured === null || layoutReady) return;
+    const frame = window.requestAnimationFrame(() => setLayoutReady(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitHeight, layoutReady, measured]);
 
   const height = fitHeight && measured ? Math.max(120, measured - fitInset * 2) : cardHeight;
   const width = cardWidth ?? Math.round(height * aspectRatio);
@@ -232,7 +243,7 @@ export function CoverflowGallery({
     }
   };
 
-  const transitionCss = reduceMotion
+  const transitionCss = reduceMotion || !layoutReady
     ? 'none'
     : `transform ${duration}s ${EASE}, opacity ${duration}s ${EASE}`;
   // 100% = the off-centre cards stay fully visible, 0% = they disappear. The
@@ -335,7 +346,7 @@ export function CoverflowGallery({
                 className="pointer-events-none absolute inset-0 rounded-sm bg-black"
                 style={{
                   opacity: cardDim,
-                  transition: reduceMotion ? 'none' : `opacity ${duration}s ${EASE}`,
+                  transition: reduceMotion || !layoutReady ? 'none' : `opacity ${duration}s ${EASE}`,
                 }}
               />
             </div>
