@@ -4136,67 +4136,78 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               className="space-y-8"
             >
               <section className="overflow-hidden rounded-xl border border-border bg-surface">
-                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.25fr_0.75fr] lg:p-7">
-                  <div>
+                <div className="grid gap-4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
+                  <div className="min-w-0">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
-                        <FileText size={19} />
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                        <FileText size={16} />
                       </div>
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-accent">Centro de documentação</p>
-                        <h2 className="mt-1 text-lg font-bold text-foreground">Todos os documentos, pela ordem certa</h2>
-                        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                          A lista é personalizada conforme país de origem, destino e via de imigração. Faz o upload de cada documento para receber análise, correções e confirmação antes da submissão.
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-accent">Centro de documentação</p>
+                        <h2 className="mt-0.5 text-base font-bold text-foreground">Documentos pela ordem certa</h2>
+                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                          Checklist personalizada para recolher, enviar e validar cada documento antes da submissão.
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-6 grid gap-0 overflow-hidden rounded-lg border border-border sm:grid-cols-4">
+                    <div className="mt-4 grid grid-cols-2 gap-0 overflow-hidden rounded-lg border border-border sm:grid-cols-4">
                       {[
-                        { number: '1', title: 'Gerar checklist', text: 'Com base no teu perfil' },
-                        { number: '2', title: 'Recolher', text: 'Originais e certidões' },
-                        { number: '3', title: 'Enviar e analisar', text: 'Upload e validação por IA' },
-                        { number: '4', title: 'Corrigir e aprovar', text: 'Pronto para submissão' },
+                        { number: '1', title: 'Gerar lista' },
+                        { number: '2', title: 'Recolher' },
+                        { number: '3', title: 'Enviar' },
+                        { number: '4', title: 'Corrigir' },
                       ].map((step, index) => (
-                        <div key={step.number} className={cn("flex gap-3 p-4", index > 0 && "border-t border-border sm:border-l sm:border-t-0")}>
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-black">{step.number}</span>
-                          <div>
-                            <p className="text-xs font-bold text-foreground">{step.title}</p>
-                            <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.text}</p>
-                          </div>
+                        <div key={step.number} className={cn(
+                          "flex items-center gap-2 px-2.5 py-2.5",
+                          index % 2 === 1 && "border-l border-border",
+                          index > 0 && "sm:border-l sm:border-border",
+                          index > 1 && "border-t border-border sm:border-t-0"
+                        )}>
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-black text-black">{step.number}</span>
+                          <p className="truncate text-[11px] font-bold text-foreground">{step.title}</p>
                         </div>
                       ))}
                     </div>
 
-                    <div className="mt-5 grid gap-4 text-xs leading-5 text-muted-foreground sm:grid-cols-2">
-                      <div className="border-l-2 border-accent pl-3">
-                        <p className="font-bold text-foreground">Antes da viagem — país de origem</p>
-                        <p>Identidade, estado civil, qualificações, provas financeiras, formulários e documentos exigidos para o visto escolhido.</p>
+                    <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+                      <div className="rounded-lg border border-border border-l-2 border-l-accent px-3 py-2.5">
+                        <p className="font-bold text-foreground">Antes da viagem · origem</p>
+                        <p className="mt-1 hidden line-clamp-2 leading-4 sm:block">Identidade, qualificações, finanças e documentos do visto.</p>
                       </div>
-                      <div className="border-l-2 border-border pl-3">
-                        <p className="font-bold text-foreground">Depois da chegada — país de destino</p>
-                        <p>Registo local, residência, identificação fiscal, saúde, segurança social e outros passos aplicáveis ao destino.</p>
+                      <div className="rounded-lg border border-border px-3 py-2.5">
+                        <p className="font-bold text-foreground">Depois da chegada · destino</p>
+                        <p className="mt-1 hidden line-clamp-2 leading-4 sm:block">Residência, identificação fiscal, saúde e registos locais.</p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Estado da documentação</p>
-                    <div className="mt-4 space-y-3">
-                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Total listado</span><strong className="text-foreground">{documents.length}</strong></div>
-                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Aprovados</span><strong className="text-accent">{documents.filter(d => d.status === 'approved' || d.is_completed).length}</strong></div>
-                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Sem upload</span><strong className="text-foreground">{documents.filter(d => !d.image_url).length}</strong></div>
-                      <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">A corrigir</span><strong className="text-foreground">{documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length}</strong></div>
+                  <div className="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Estado</p>
+                      <span className="text-xs font-bold text-accent">{documentApprovalProgress}% preparado</span>
                     </div>
-                    <div className="mt-4 h-2 overflow-hidden rounded-full bg-background">
+                    <div className="mt-3 grid grid-cols-4 gap-2 md:grid-cols-2">
+                      {[
+                        { label: 'Total', value: documents.length, accent: false },
+                        { label: 'Aprovados', value: documents.filter(d => d.status === 'approved' || d.is_completed).length, accent: true },
+                        { label: 'Sem upload', value: documents.filter(d => !d.image_url).length, accent: false },
+                        { label: 'A corrigir', value: documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length, accent: false },
+                      ].map(metric => (
+                        <div key={metric.label} className="min-w-0 rounded-lg bg-background px-2.5 py-2">
+                          <p className="truncate text-[10px] text-muted-foreground">{metric.label}</p>
+                          <strong className={cn("mt-0.5 block text-sm", metric.accent ? "text-accent" : "text-foreground")}>{metric.value}</strong>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background">
                       <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${documentApprovalProgress}%` }} />
                     </div>
-                    <p className="mt-2 text-right text-xs font-bold text-accent">{documentApprovalProgress}% preparado</p>
 
                     {(!profile?.destination_country || !profile?.visa_type) ? (
                       <button
                         onClick={handleOpenProfileWizard}
-                        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
                       >
                         <User size={14} /> Completar perfil primeiro
                       </button>
@@ -4204,14 +4215,14 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <button
                         onClick={() => void handleAutoListDocuments()}
                         disabled={isAutoListing}
-                        className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
                       >
                         {isAutoListing ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
                         {documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}
                       </button>
                     )}
-                    <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                      Os requisitos oficiais podem mudar. Confirma sempre a versão final junto da embaixada, consulado ou autoridade competente.
+                    <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-muted-foreground">
+                      Confirma sempre os requisitos finais na embaixada, consulado ou autoridade competente.
                     </p>
                   </div>
                 </div>
