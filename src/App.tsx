@@ -194,7 +194,7 @@ function BusinessPageWrapper() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center text-white">
+      <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
         <p>{t('profileNotFound')}</p>
       </div>
     );
@@ -247,7 +247,7 @@ function PublicProfileRedirect() {
   }, [publicId, navigate]);
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center">
+    <div className="min-h-screen bg-background flex items-center justify-center">
       <Skeleton className="w-10 h-10 rounded-full" />
     </div>
   );
@@ -311,7 +311,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                            location.pathname.startsWith('/chat-group');
 
   return (
-    <div className="min-h-screen bg-background relative dark">
+    <div className="min-h-screen bg-background relative">
       <div className="relative z-10 flex flex-col min-h-screen">
         {!hideNavbar && (
           <div className={cn(isChatOpenOnMobile ? "hidden md:block" : "block")}>

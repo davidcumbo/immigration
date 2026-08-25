@@ -110,15 +110,15 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-black z-50 flex items-center px-4 gap-4">
+    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface border-b border-border z-50 flex items-center px-4 gap-4">
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
         <Link to="/" className="flex items-center gap-3 pr-2">
-          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-white/10">
-            <span className="font-bold text-white text-sm">I</span>
+          <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-accent-hover">
+            <span className="font-black text-black text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-white text-base">HIMMIH</span>
+          <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH</span>
         </Link>
       </div>
 
@@ -130,12 +130,12 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             type="button"
             onClick={handleBack}
             aria-label={t('back') || 'Voltar'}
-            className="p-1.5 -ml-1.5 text-white hover:bg-white/10 rounded transition-all shrink-0"
+            className="p-1.5 -ml-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
           >
             <ArrowLeft size={20} />
           </button>
           {MobilePageIcon && <MobilePageIcon size={18} className="text-accent shrink-0" />}
-          <span className="font-bold text-white text-base truncate">{mobilePageTitle}</span>
+          <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
 
           {/* Same corner slot, two different actions: editing your own
               profile, or messaging someone else's. Lives here instead of
@@ -145,7 +145,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             <Link
               to="/settings"
               aria-label={t('editProfile') || 'Editar Perfil'}
-              className="ml-auto p-1.5 -mr-1.5 text-white hover:bg-white/10 rounded transition-all shrink-0"
+              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
             >
               <Edit3 size={20} />
             </Link>
@@ -154,7 +154,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             <Link
               to={`/messages?type=user&id=${otherProfileId}`}
               aria-label={t('message') || 'Mensagem'}
-              className="ml-auto p-1.5 -mr-1.5 text-white hover:bg-white/10 rounded transition-all shrink-0"
+              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
             >
               <Send size={20} />
             </Link>
@@ -166,7 +166,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       <div className="flex-1 hidden md:flex justify-center max-w-[690px]">
         <form onSubmit={handleSearch} className="w-full">
           <div className="relative group">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 group-focus-within:text-white">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
               <Search size={18} />
             </div>
             <input
@@ -174,7 +174,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
-              className="w-full bg-white/10 border border-white/10 hover:border-white/30 hover:bg-white/15 focus:bg-white/15 focus:border-white/30 rounded-md py-1.5 pl-10 pr-4 text-base text-white placeholder-white/40 outline-none transition-all"
+              className="w-full bg-input border border-border hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
@@ -187,7 +187,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           {isHome && (
             <Link
               to="/search"
-              className="p-2 text-white hover:bg-white/10 rounded transition-all md:hidden"
+              className="p-2 text-foreground hover:bg-surface-2 rounded transition-all md:hidden"
               title={t('search') || 'Pesquisar'}
             >
               <Search size={20} />
@@ -202,7 +202,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="md:hidden p-2 flex items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors shrink-0"
+                  className="md:hidden p-2 flex items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors shrink-0"
                   title={t('createPost') || 'Criar Publicação'}
                   aria-label={t('createPost') || 'Criar Publicação'}
                 >
@@ -213,7 +213,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {/* Create Post Button */}
               <Link
                 to="/profile?create=true"
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white hover:text-white border border-white/10 rounded-full transition-all text-xs font-bold"
+                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-background text-foreground border border-border rounded-full transition-all text-xs font-bold"
                 title={t('createPost') || 'Criar Publicação'}
               >
                 <PlusCircle size={14} className="text-accent" />
@@ -223,36 +223,36 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {/* Messages Button — mobile-visible on Home only; always visible on desktop */}
               <Link
                 to="/messages"
-                className={cn("p-2 text-white hover:bg-white/10 rounded transition-all relative", !isHome && "max-md:hidden")}
+                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
                 title={t('messages') || 'Mensagens'}
               >
                 <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
                 {hasNewMessages && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-black" />
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
                 )}
               </Link>
 
               {/* Notifications Button — mobile-visible on Home only; always visible on desktop */}
               <Link
                 to="/notifications"
-                className={cn("p-2 text-white hover:bg-white/10 rounded transition-all relative", !isHome && "max-md:hidden")}
+                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
                 title={t('notifications') || 'Notificações'}
               >
-                <Bell size={20} className={cn(hasNewNotifications && "fill-white")} />
+                <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
                 {hasNewNotifications && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-black" />
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
                 )}
               </Link>
 
               {/* User Profile Avatar — mobile-visible on Home only; always visible on desktop */}
-              <Link to="/profile" className={cn("w-8 h-8 rounded-full overflow-hidden border border-white/10 hover:brightness-110 transition-all", !isHome && "max-md:hidden")}>
+              <Link to="/profile" className={cn("w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all", !isHome && "max-md:hidden")}>
                 <Avatar src={profile?.avatar_url} className="w-full h-full" />
               </Link>
             </>
           ) : (
             <Link
               to="/auth"
-              className={cn("px-6 py-1.5 bg-white text-black rounded-full hover:opacity-90 transition-opacity text-sm font-bold", !isHome && "max-md:hidden")}
+              className={cn("px-6 py-1.5 bg-accent text-black rounded-full hover:bg-accent-hover transition-colors text-sm font-black", !isHome && "max-md:hidden")}
             >
               {t('logIn') || 'Log In'}
             </Link>
@@ -312,7 +312,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
         transition={{ type: "spring", damping: 28, stiffness: 300 }}
         className={cn(
-          "h-14 w-full max-w-sm bg-surface/50 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
+          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
@@ -340,7 +340,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
                 "flex flex-col items-center justify-center transition-all p-2.5 rounded-sm active:scale-90 relative",
                 isActive
                   ? "text-accent bg-accent/10"
-                  : (isHeart ? "text-rose-400 hover:bg-foreground/5" : "text-muted-foreground hover:bg-foreground/5")
+                  : "text-muted-foreground hover:bg-foreground/5"
               )}
             >
               <item.icon
@@ -579,15 +579,15 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
   const connectionItems: MoreItem[] = [
     ...(datingParticipating
-      ? [{ icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-rose-400 group-hover:text-rose-300' }]
+      ? [{ icon: Heart, label: t('relationships') || 'Namoro & Amizade', path: '/relationships', isNew: true, color: 'text-accent group-hover:text-foreground' }]
       : []),
     { icon: MessageSquare, label: t('messages') || 'Mensagens', path: '/messages', count: hasNewMessages, color: 'text-accent group-hover:text-foreground' },
-    { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-sky-400 group-hover:text-sky-300' },
+    { icon: Bell, label: t('notifications') || 'Notificações', path: '/notifications', count: hasNewNotifications, color: 'text-accent group-hover:text-foreground' },
   ];
 
   const shortcutItems: MoreItem[] = [
-    { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-amber-400 group-hover:text-amber-300' },
-    { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-emerald-400 group-hover:text-emerald-300' },
+    { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-accent group-hover:text-foreground' },
+    { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-accent group-hover:text-foreground' },
     { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' },
   ];
 

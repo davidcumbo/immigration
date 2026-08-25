@@ -4083,47 +4083,79 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               animate={{ opacity: 1, x: 0 }}
               className="space-y-6"
             >
-            {/* Full Width AI Analysis Card - Facebook Dark Mode Polish */}
-            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden group">
-              <div className="absolute top-4 right-4 z-20">
-                <button
-                  onClick={handleCopyAnalysis}
-                  className="flex items-center gap-3 px-5 py-2.5 bg-background hover:opacity-85 border border-border rounded-sm text-xs font-semibold transition-all text-foreground intense-glow"
-                >
-                  {copied ? <Check size={12} className="text-accent" /> : <Copy size={12} />}
-                  {copied ? 'Copiado' : 'Copiar Análise'}
-                </button>
-              </div>
+              <section className="rounded-xl border border-border bg-surface-2 p-3 dark:bg-[#111113] sm:p-6 lg:p-8">
+                <article className="mx-auto min-h-[70vh] max-w-4xl overflow-hidden rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
+                  <header className="border-b border-[var(--paper-border)] px-5 py-6 sm:px-10 sm:py-8">
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <PanfiloAvatar className="h-11 w-11 shrink-0 border border-[var(--paper-border)]" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1a8cd8]">HIMMIH · Panfilo.ai</p>
+                          <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
+                            Plano Estratégico de Emigração
+                          </h1>
+                          <p className="mt-1 text-xs font-medium text-[var(--paper-muted)]">
+                            {discoveryPlan ? 'Plano acordado e personalizado' : 'Análise profunda da jornada'}
+                          </p>
+                        </div>
+                      </div>
 
-              <div className="relative z-10">
-                <div className="flex items-center gap-4 mb-8">
-                  <PanfiloAvatar className="w-12 h-12 border border-accent/20" />
-                  <div>
-                    <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                    <p className="text-xs text-muted-foreground font-semibold mt-1">
-                      {discoveryPlan ? t('yourAgreedPlan') : t('deepJourneyAnalysis')}
-                    </p>
+                      <button
+                        onClick={handleCopyAnalysis}
+                        className="flex shrink-0 items-center justify-center gap-2 self-start rounded-md border border-[var(--paper-border)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--paper-ink)] transition-colors hover:bg-[var(--paper-soft)]"
+                      >
+                        {copied ? <Check size={13} className="text-[#1d9bf0]" /> : <Copy size={13} />}
+                        {copied ? 'Documento copiado' : 'Copiar documento'}
+                      </button>
+                    </div>
+
+                    <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--paper-border)] pt-5 text-xs sm:grid-cols-4">
+                      {[
+                        { label: 'Titular', value: profile?.full_name || user?.user_metadata.full_name || 'Por definir' },
+                        { label: 'Origem', value: profile?.origin_country || 'Por definir' },
+                        { label: 'Destino', value: profile?.destination_country || 'Por definir' },
+                        { label: 'Via de imigração', value: profile?.visa_type || profile?.goal_type || 'Em avaliação' },
+                      ].map(item => (
+                        <div key={item.label} className="min-w-0">
+                          <dt className="text-[9px] font-black uppercase tracking-[0.14em] text-[var(--paper-muted)]">{item.label}</dt>
+                          <dd className="mt-1 truncate font-bold text-[var(--paper-ink)]">{item.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </header>
+
+                  <div className="px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
+                    <div className="mb-8 flex items-center justify-between gap-4 border-b border-[var(--paper-border)] pb-3">
+                      <p className="font-serif text-sm font-bold uppercase tracking-[0.08em] text-[var(--paper-ink)]">Relatório de orientação</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--paper-muted)]">
+                        Emitido em {new Date().toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div className="prose prose-sm max-w-none font-serif text-[var(--paper-ink)] prose-headings:font-serif prose-headings:font-bold prose-headings:text-[var(--paper-ink-strong)] prose-h1:text-2xl prose-h2:mt-10 prose-h2:border-b prose-h2:border-[var(--paper-border)] prose-h2:pb-2 prose-h2:text-xl prose-h3:mt-7 prose-h3:text-base prose-p:my-4 prose-p:leading-7 prose-p:text-[var(--paper-ink)] prose-a:font-semibold prose-a:text-[#087fc4] prose-strong:font-bold prose-strong:text-[var(--paper-ink-strong)] prose-li:my-1 prose-li:leading-7 prose-li:text-[var(--paper-ink)] prose-hr:border-[var(--paper-border)]">
+                      <Markdown components={discoveryMarkdownComponents}>
+                        {discoveryPlan || situationAnalysis || 'A análise ainda não foi gerada. Completa o perfil e seleciona “Guardar e analisar a minha situação” para criar este documento.'}
+                      </Markdown>
+                    </div>
                   </div>
-                </div>
 
-                <div className="prose dark:prose-invert max-w-none">
-                  <div className="text-xs leading-relaxed text-muted-foreground font-medium whitespace-pre-wrap markdown-body bg-background p-8 rounded-sm border border-border mb-8">
-                    <Markdown>
-                      {discoveryPlan || situationAnalysis}
-                    </Markdown>
-                  </div>
-                </div>
+                  <footer className="border-t border-[var(--paper-border)] bg-[var(--paper-canvas)] px-5 py-4 sm:px-10">
+                    <div className="flex flex-col gap-2 text-[10px] leading-4 text-[var(--paper-muted)] sm:flex-row sm:items-center sm:justify-between">
+                      <p className="font-semibold">Documento personalizado de orientação · HIMMIH</p>
+                      <p>Confirma requisitos legais finais nas autoridades oficiais competentes.</p>
+                    </div>
+                  </footer>
+                </article>
 
-                <div className="flex items-center gap-4 border-t border-border pt-6">
+                <div className="mx-auto mt-4 flex max-w-4xl items-center gap-3 px-1">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-accent" />
-                    <p className="text-xs text-muted-foreground font-semibold">{t('aiAssistantActive')}</p>
+                    <div className="h-2 w-2 rounded-full bg-accent" />
+                    <p className="text-xs font-semibold text-muted-foreground">{t('aiAssistantActive')}</p>
                   </div>
-                  <div className="w-1 h-1 rounded-full bg-border" />
-                  <p className="text-xs text-muted-foreground font-semibold">{t('realTimeProcessing')}</p>
+                  <div className="h-1 w-1 rounded-full bg-border" />
+                  <p className="text-xs font-semibold text-muted-foreground">{t('realTimeProcessing')}</p>
                 </div>
-              </div>
-            </div>
+              </section>
             </motion.div>
           )}
 

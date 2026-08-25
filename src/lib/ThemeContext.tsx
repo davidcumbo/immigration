@@ -24,6 +24,8 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     // Add transition class before changing theme for smooth animation
     document.documentElement.classList.add('theme-transitioning');
     document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#1A1A1B');
     // Remove transition class after animation completes to avoid transition on initial load
     const timer = setTimeout(() => {
       document.documentElement.classList.remove('theme-transitioning');

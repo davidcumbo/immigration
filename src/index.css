@@ -30,41 +30,52 @@
 }
 
 :root {
+  /* Shared editorial palette. The light UI and printable-looking documents use
+     the same paper, ink and divider values, so they cannot visually drift. */
+  --paper-canvas: #EEEEEB;
+  --paper-sheet: #F5F5F2;
+  --paper-soft: #E9E9E6;
+  --paper-border: #D4D4D0;
+  --paper-ink: #242426;
+  --paper-ink-strong: #111113;
+  --paper-muted: #66666A;
+
   color-scheme: dark;
   --theme-background: #0A0A0B;
-  --theme-surface: #18181A;
-  --theme-surface-2: #242527;
-  --theme-input: #050506;
+  --theme-surface: #1A1A1B;
+  --theme-surface-2: #272729;
+  --theme-input: #111113;
   --theme-border: #34353A;
-  --theme-foreground: #E7E8EC;
+  --theme-foreground: #FFFFFF;
   --theme-muted-foreground: #9A9CA3;
 
   --theme-accent: #1d9bf0;
   --theme-accent-hover: #1a8cd8;
   --theme-accent-foreground: #000000;
 
-  --theme-success: #10b981;
-  --theme-danger: #ef4444;
-  --theme-progress: #8b5cf6;
+  --theme-success: #1d9bf0;
+  --theme-danger: #818384;
+  --theme-progress: #1d9bf0;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --theme-background: #F7F5EF;
-  --theme-surface: #FFFFFF;
-  --theme-surface-2: #F0EEE6;
+  /* Formal paper palette shared with the journey planning document. */
+  --theme-background: var(--paper-canvas);
+  --theme-surface: var(--paper-sheet);
+  --theme-surface-2: var(--paper-soft);
   --theme-input: #FFFFFF;
-  --theme-border: #E4E1D7;
-  --theme-foreground: #21201C;
-  --theme-muted-foreground: #6B6960;
+  --theme-border: var(--paper-border);
+  --theme-foreground: var(--paper-ink);
+  --theme-muted-foreground: var(--paper-muted);
 
-  --theme-accent: #2E6194;
-  --theme-accent-hover: #254E79;
-  --theme-accent-foreground: #FFFFFF;
+  --theme-accent: #1d9bf0;
+  --theme-accent-hover: #1a8cd8;
+  --theme-accent-foreground: #000000;
 
-  --theme-success: #10b981;
-  --theme-danger: #ef4444;
-  --theme-progress: #8b5cf6;
+  --theme-success: #1d9bf0;
+  --theme-danger: #818384;
+  --theme-progress: #1d9bf0;
 }
 
 /* Smooth theme transition: applied only for the brief window while switching
@@ -192,7 +203,7 @@
   .text-4xl { @apply text-[40px]; }
 }
 
-/* Custom scrollbar for dark theme */
+/* Theme-aware compact scrollbar. */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }
@@ -200,11 +211,11 @@
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-border);
   border-radius: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--color-muted-foreground);
   border-radius: 10px;
 }
 
@@ -277,6 +288,44 @@
    while the semantic element determines the stable type scale. */
 #root :where(button, input, textarea, select) {
   font-family: var(--font-sans) !important;
+}
+
+/* Document-led typography. Reading content adopts the same editorial face and
+   rhythm as the planning sheet. Navigation and interactive controls remain in
+   Hanken Grotesk, keeping both themes professional and easy to operate. */
+#root main {
+  font-family: var(--font-serif);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+#root main :where(
+  nav,
+  button,
+  input,
+  textarea,
+  select,
+  label,
+  [role="button"],
+  [role="tab"],
+  [role="menu"],
+  [role="menuitem"],
+  code,
+  pre,
+  time
+) {
+  font-family: var(--font-sans) !important;
+}
+
+#root main :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-serif) !important;
+  color: var(--color-foreground);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+#root main :where(p, li, blockquote, .prose) {
+  text-wrap: pretty;
 }
 
 /* The group-chat composer provides the input surface itself. Keep the native

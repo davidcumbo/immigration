@@ -668,7 +668,7 @@ export const PostCard: React.FC<{
                 <button
                   onClick={confirmReportPost}
                   disabled={isReporting || !canSubmitReport}
-                  className="flex-1 py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm border border-accent hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 py-3 bg-accent text-accent-foreground font-bold text-sm rounded-sm border border-accent hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
                 </button>
@@ -696,8 +696,8 @@ export const PostCard: React.FC<{
               className="relative w-full max-w-sm bg-surface rounded-sm p-6 border border-border overflow-hidden"
             >
               <div className="text-center">
-                <div className="w-16 h-16 bg-danger/10 rounded-sm border border-danger/20 flex items-center justify-center mx-auto mb-4">
-                  <Trash2 className="text-danger" size={28} />
+                <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-4">
+                  <Trash2 className="text-foreground" size={28} />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mb-2 tracking-tighter">{t('deletePost') || 'Apagar publicação'}</h3>
                 <p className="text-muted-foreground text-sm leading-relaxed mb-6 font-semibold">
@@ -714,7 +714,7 @@ export const PostCard: React.FC<{
                   <button
                     onClick={confirmDeletePost}
                     disabled={isDeleting}
-                    className="flex-1 py-3 bg-danger text-white font-semibold text-sm rounded-sm border border-danger hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="flex-1 py-3 bg-foreground text-background font-bold text-sm rounded-sm border border-foreground hover:opacity-85 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isDeleting ? <Loader2 size={16} className="animate-spin" /> : t('delete') || 'Eliminar'}
                   </button>
@@ -763,7 +763,7 @@ export const PostCard: React.FC<{
             stays visible through it; everything else here has no z-index, so
             z-10 alone is enough to paint above the media. */}
         <div className="absolute inset-x-0 top-0 z-10 pointer-events-none">
-          <div className="h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+          <div className="h-24 bg-black/55" />
         </div>
         <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
@@ -786,13 +786,13 @@ export const PostCard: React.FC<{
             </div>
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span
-                className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
+                className="font-bold text-sm text-white hover:underline cursor-pointer truncate"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
               </span>
-              <span className="text-white/70 text-sm shrink-0 drop-shadow-sm">•</span>
-              <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
+              <span className="text-white/70 text-sm shrink-0">•</span>
+              <span className="text-sm text-white/70 shrink-0">
                 {formatTime(post.timestamp)}
               </span>
             </div>
@@ -805,9 +805,9 @@ export const PostCard: React.FC<{
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-surface font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
+                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all"
               >
-                <Calendar size={14} className="shrink-0 text-surface" />
+                <Calendar size={14} className="shrink-0 text-accent-foreground" />
                 <span className="hidden md:inline">{t('bookNow')}</span>
               </button>
             )}
@@ -848,7 +848,7 @@ export const PostCard: React.FC<{
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
             />
-            <div className="absolute inset-0 bg-black/30 group-hover/video:bg-foreground/10 transition-colors flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/30 group-hover/video:bg-black/15 transition-colors flex items-center justify-center">
               <div className="w-14 h-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover/video:scale-110 transition-transform">
                 <Play size={22} fill="currentColor" className="ml-1" />
               </div>
@@ -881,10 +881,10 @@ export const PostCard: React.FC<{
           renderCover(true, true)
         )}
 
-        {/* One compact social bar over the media. The dark fade keeps every
-            control readable on photos and authored slide colours without
-            separating the actions from the visual card. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        {/* One compact social bar over the media. The dark scrim keeps every
+             control readable on photos and authored slide colours without
+             separating the actions from the visual card. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-black/70" />
         <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
           <button
             type="button"
@@ -989,7 +989,7 @@ export const PostCard: React.FC<{
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl bg-surface rounded-sm overflow-hidden relative"
+              className="w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden relative"
               onClick={(e) => e.stopPropagation()}
             >
               <button

@@ -958,9 +958,9 @@ export function ProfilePage() {
                               referrerPolicy="no-referrer"
                             />
                           ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4">
-                              <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
-                              <p className="max-w-2xl text-white/80 text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-surface-2/95 text-center p-4">
+                              <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1">{ad.title}</h2>
+                              <p className="max-w-2xl text-muted-foreground text-xs font-medium mb-2 leading-relaxed line-clamp-1 md:line-clamp-2">{ad.content}</p>
                             </div>
                           )}
                         </div>
@@ -972,17 +972,17 @@ export function ProfilePage() {
                       <Link
                         key={slide.key}
                         to={`/eventos/${event.id}`}
-                        className="w-full h-full relative flex flex-col items-center justify-center bg-[#001f3f]/80 text-center p-4 group/event"
+                        className="w-full h-full relative flex flex-col items-center justify-center bg-surface-2/95 text-center p-4 group/event"
                       >
                         <span className="mb-2 inline-flex items-center gap-1.5 rounded-sm border border-white/20 bg-black/40 px-2 py-0.5 text-xs font-bold text-white/80 backdrop-blur-md">
                           <Calendar size={11} />
                           {formatCoverEventDate(event.event_date)}
                           {event.start_time ? ` · ${String(event.start_time).slice(0, 5)}` : ''}
                         </span>
-                        <h2 className="text-xl md:text-2xl font-semibold text-white mb-1 tracking-tighter line-clamp-1 group-hover/event:underline">
+                        <h2 className="text-xl md:text-2xl font-semibold text-foreground mb-1 tracking-tighter line-clamp-1 group-hover/event:underline">
                           {event.title}
                         </h2>
-                        <p className="max-w-2xl text-white/80 text-xs font-medium leading-relaxed line-clamp-1">
+                        <p className="max-w-2xl text-muted-foreground text-xs font-medium leading-relaxed line-clamp-1">
                           {[event.venue_name, event.city].filter(Boolean).join(', ')}
                         </p>
                       </Link>
@@ -1003,7 +1003,7 @@ export function ProfilePage() {
                   this had been showing a plane icon with no label. */}
               <button
                 onClick={() => navigate(-1)}
-                className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/80 backdrop-blur-md rounded-sm border border-border text-foreground hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
               >
                 <ArrowLeft size={14} />
                 <span>{t('back')}</span>
@@ -1018,7 +1018,7 @@ export function ProfilePage() {
                 <button
                   onClick={() => navigate('/settings')}
                   title={t('editProfile') || 'Editar Perfil'}
-                  className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/60 backdrop-blur-md rounded-sm border border-border text-white hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                  className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/80 backdrop-blur-md rounded-sm border border-border text-foreground hover:bg-surface transition-all z-30 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
                 >
                   <Edit3 size={14} />
                   <span>{t('editProfile') || 'Editar Perfil'}</span>
@@ -1038,7 +1038,7 @@ export function ProfilePage() {
                   ) : (
                     <>📍 {t('officialCoordinatorBadge')} — {profile.leadership_city}, {profile.leadership_country?.name}</>
                   );
-                  const badgeClassName = "absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-2rem)] px-3 py-1.5 bg-red-600 rounded-sm text-xs font-semibold text-white flex items-center gap-1.5 truncate";
+                  const badgeClassName = "absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-2rem)] px-3 py-1.5 bg-accent rounded-sm text-xs font-black text-black flex items-center gap-1.5 truncate";
                   return isOwnProfile ? (
                     <button
                       type="button"
@@ -1394,7 +1394,7 @@ export function ProfilePage() {
                           {filteredJourneys.map((journey: any) => (
                             <div key={journey.id} className="relative">
                               {isOwnProfile && journey.status === 'draft' && (
-                                <div className="absolute top-2.5 right-2.5 z-20 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs font-semibold px-2 py-0.5 rounded-sm">
+                                <div className="absolute top-2.5 right-2.5 z-20 bg-surface border border-border text-muted-foreground text-xs font-semibold px-2 py-0.5 rounded-sm">
                                   {t('draft')}
                                 </div>
                               )}
@@ -1695,7 +1695,7 @@ export function ProfilePage() {
                     <div className="pt-4 border-t border-border space-y-2">
                       <button 
                         onClick={() => navigate('/dashboard')}
-                        className="w-full py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:bg-[#008f45] transition-colors"
+                        className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
                       >
                          {t('specialistDashboard')}
                       </button>
@@ -1986,7 +1986,7 @@ export function ProfilePage() {
                   setShowRejectedModal(false);
                   navigate('/messages');
                 }}
-                className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-red-700 transition-all flex items-center justify-center gap-2 active:scale-95"
+                className="w-full py-3 bg-accent text-accent-foreground font-bold text-sm rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 active:scale-95"
               >
                 <MessageSquare size={16} />
                 {t('contactSupport')}

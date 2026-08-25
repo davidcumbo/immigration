@@ -39,8 +39,12 @@ window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
 // 200 — the browser then refuses to run it as a module and nothing in this bundle ever starts.
 (window as any).__clearBootRecovery?.();
 
-// Set the theme attribute before the first paint to avoid a flash of the wrong theme.
-document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
+// Set both the theme attribute and browser chrome before the first paint to
+// avoid a flash of the wrong palette.
+const initialTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.theme = initialTheme;
+document.querySelector('meta[name="theme-color"]')
+  ?.setAttribute('content', initialTheme === 'light' ? '#F5F5F2' : '#1A1A1B');
 
 // First-ever visit (no stored preference yet): default to the visitor's browser/
 // device language, falling back to English when it isn't one we support. Ensure
