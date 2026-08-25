@@ -3056,11 +3056,11 @@ export function AdminPage() {
                               onChange={(e) => setBlogForm({...blogForm, category: e.target.value})}
                             >
                               <option value="Geral">{t('generalLabel')}</option>
-                              <option value="Vistos">{t('catVisas')}</option>
-                              <option value="Cidadania">{t('catCitizenship')}</option>
-                              <option value="Trabalho">{t('catWork')}</option>
+                              <option value="Visas">{t('catVisas')}</option>
+                              <option value="Citizenship">{t('catCitizenship')}</option>
+                              <option value="Work">{t('catWork')}</option>
                               <option value="Estudo">{t('catStudy')}</option>
-                              <option value="Vida Fora">{t('catLifeAbroad')}</option>
+                              <option value="Life Abroad">{t('catLifeAbroad')}</option>
                               <option value="Notícias">{t('newsCategory')}</option>
                             </select>
                           </div>

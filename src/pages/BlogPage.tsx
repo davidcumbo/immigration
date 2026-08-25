@@ -26,7 +26,7 @@ import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
-// Shape shared by the hardcoded defaults below and rows fetched from `blog_posts`.
+// Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
 export interface BlogPostItem {
   id: string;
@@ -41,238 +41,6 @@ export interface BlogPostItem {
   content: string;
   urgency?: string | null;
 }
-
-// High-quality default blog posts for SEO and professional styling
-export const DEFAULT_BLOG_POSTS: BlogPostItem[] = [
-  {
-    id: 'guide-visto-d7-portugal',
-    title: 'Guia Definitivo do Visto D7 para Portugal em 2026',
-    slug: 'guia-definitivo-visto-d7-portugal-2026',
-    summary: 'Como comprovar rendimentos passivos, organizar os requisitos de alojamento e obter a residência portuguesa passo a passo com total segurança jurídica.',
-    cover_image: 'https://images.unsplash.com/photo-1580872851458-406a4bc6aa64?q=80&w=1200',
-    category: 'Vistos',
-    author_name: 'Equipe HIMMIH',
-    read_time: 7,
-    created_at: '2026-06-20T10:00:00Z',
-    content: `
-# Guia Definitivo do Visto D7 para Portugal em 2026
-
-Portugal continua a ser um dos destinos mais desejados por imigrantes de todo o mundo, graças à sua segurança, clima, infraestrutura de saúde e acolhimento cultural. Dentre os diversos caminhos legais para residir no país, o **Visto D7** destaca-se como uma das opções mais atraentes para aposentados, pensionistas e pessoas que vivem de rendimentos passivos.
-
-Neste artigo, detalhamos tudo o que você precisa saber para preparar sua candidatura com segurança, evitando os erros mais comuns que levam ao indeferimento.
-
----
-
-## O que é o Visto D7?
-
-O Visto D7 é um visto de residência destinado a cidadãos estrangeiros (não pertencentes à UE/EEE/Suíça) que pretendam residir em Portugal e disponham de rendimentos próprios e estáveis, provenientes de pensões, aposentadorias, propriedade intelectual, investimentos financeiros ou bens imobiliários.
-
-Ao contrário do visto de Nômade Digital (D8), o D7 foca essencialmente em **rendimentos passivos**, embora a legislação tenha se tornado flexível sobre a origem mista de fundos sob certas condições específicas.
-
----
-
-## Requisitos de Rendimentos para 2026
-
-O valor mínimo exigido baseia-se no Salário Mínimo Nacional (SMN) português. Para o ano de 2026, com o reajuste salarial oficial, os valores de referência mensais para a subsistência são:
-
-1. **Requerente Principal:** 100% do SMN português (aproximadamente €870 mensais).
-2. **Segundo Adulto (Cônjuge/Pais):** 50% do SMN (aproximadamente €435 mensais).
-3. **Crianças/Dependentes Menores:** 30% do SMN (aproximadamente €261 mensais).
-
-> **Dica de Ouro:** Apresentar apenas o mínimo estrito pode fragilizar seu processo. Conselhos jurídicos recomendam demonstrar uma margem de segurança de pelo menos 20% acima dos valores mínimos exigidos e manter esses fundos depositados em uma conta bancária em Portugal.
-
----
-
-## Passo a Passo para a Candidatura
-
-### 1. Obtenção do NIF (Número de Identificação Fiscal)
-O NIF é o CPF português, indispensável para qualquer transação financeira no país. Pode ser obtido remotamente através de um representante fiscal em Portugal.
-
-### 2. Abertura de Conta Bancária Portuguesa
-É altamente recomendado abrir uma conta bancária em Portugal e transferir o equivalente a pelo menos 12 meses de rendimentos para demonstrar seu compromisso de fixar residência.
-
-### 3. Comprovativo de Alojamento
-Você precisará demonstrar onde irá residir em Portugal. As opções válidas incluem:
-- Contrato de arrendamento registrado nas Finanças (mínimo de 12 meses).
-- Escritura de compra de imóvel residencial.
-- Termo de responsabilidade assinado por um cidadão português ou residente legal, acompanhado do comprovativo de propriedade do imóvel.
-
-### 4. Agendamento e Submissão no Consulado
-Com toda a documentação reunida, o processo deve ser iniciado no consulado português de sua jurisdição atual no país de origem. O prazo médio de análise varia de 60 a 90 dias.
-
----
-
-## Vantagens de Residir em Portugal
-
-- **Livre Circulação no Espaço Schengen:** Viaje sem necessidade de vistos adicionais por até 26 países europeus.
-- **Reagrupamento Familiar:** Traga seus dependentes diretos através do mesmo estatuto legal.
-- **Acesso aos Serviços Públicos:** Beneficie-se do Sistema de Saúde de excelência e do renomado sistema educacional de Portugal.
-- **Cidadania Europeia:** Após 5 anos de residência legal e demonstração de conhecimento básico da língua portuguesa, você poderá solicitar a nacionalidade portuguesa.
-
-A HIMMIH oferece assessoria completa com especialistas credenciados para garantir que seu dossiê cumpra todas as exigências legais vigentes. Conecte-se com um especialista no nosso menu de recursos para dar o primeiro passo rumo à sua nova vida europeia!
-    `
-  },
-  {
-    id: 'canada-trabalho-alta-demanda',
-    title: 'Mercado de Trabalho no Canadá: Áreas em Alta',
-    slug: 'mercado-de-trabalho-canada-areas-alta-demanda-2026',
-    summary: 'Quais são as províncias e as ocupações profissionais com maior demanda de talentos internacionais e como se posicionar competitivamente para conseguir um patrocínio.',
-    cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=1200',
-    category: 'Trabalho',
-    author_name: 'Equipe HIMMIH',
-    read_time: 5,
-    created_at: '2026-06-18T14:30:00Z',
-    content: `
-# Mercado de Trabalho no Canadá: Áreas em Alta
-
-O Canadá continua a ser um dos países mais receptivos a talentos globais. Com sua população envelhecendo e a economia em constante expansão tecnológica e industrial, o governo canadense mantém metas imigratórias agressivas por meio de programas focados em capital humano qualificado.
-
-Se você planeja imigrar para o Canadá em 2026, focar nas indústrias que enfrentam escassez severa de mão de obra é a melhor estratégia para acelerar sua jornada.
-
----
-
-## Setores Prioritários em 2026
-
-### 1. Saúde e Cuidados de Longo Prazo
-O setor de saúde é a prioridade absoluta em quase todas as províncias canadenses. Profissionais de enfermagem, médicos gerais, fisioterapeutas e assistentes de cuidados continuados são disputados ativamente.
-- **Províncias mais ativas:** Ontário, Colúmbia Britânica, Nova Escócia.
-
-### 2. Tecnologia e Desenvolvimento de Software
-A transformação digital acelerada mantém a demanda aquecida para engenheiros de software, arquitetos de nuvem, cientistas de dados e especialistas em segurança cibernética.
-- **Destaque:** O programa *Global Talent Stream* oferece processamento acelerado de vistos de trabalho em até duas semanas para cargos de alta tecnologia.
-
-### 3. Engenharias e Construção Civil
-O plano de infraestrutura habitacional do Canadá exige milhares de gerentes de projeto, engenheiros civis, eletricistas e carpinteiros industriais para dar vazão aos projetos habitacionais urbanos.
-
----
-
-## Como Funciona o Express Entry por Categorias?
-
-O principal sistema de imigração do Canadá agora utiliza **Sorteios Baseados em Categorias (Category-Based Selection)**. Em vez de convocar apenas as maiores pontuações gerais do ranking, o governo direciona convites para candidatos com experiência de trabalho recente em setores-chave:
-
-- Proficiência em Língua Francesa (prioridade máxima federal).
-- Profissões da Área da Saúde.
-- Profissões STEM (Ciência, Tecnologia, Engenharia e Matemática).
-- Profissões da Construção e Ofícios Tradicionais.
-- Transporte e Agronegócio.
-
----
-
-## Dicas para Construir um Perfil Competitivo
-
-1. **Valide suas credenciais educacionais (ECA):** Utilize agências regulamentadas como o WES para comprovar a equivalência do seu diploma acadêmico com o padrão canadense.
-2. **Maximize sua proficiência linguística:** Faça exames oficiais de proficiência (IELTS ou CELPIP para inglês; TEF ou TCF para francês). O bônus de pontos para perfis bilíngues pode ser o divisor de águas na sua aprovação.
-3. **Adapte seu currículo ao padrão canadense:** Elimine fotos, informações pessoais excessivas e foque em conquistas quantificáveis descritas em ordem cronológica inversa.
-
-Pesquise especialistas credenciados pela HIMMIH na nossa plataforma de Especialistas para receber uma análise individual do seu perfil e planejar seu processo canadense com precisão.
-    `
-  },
-  {
-    id: 'saude-franca-imigrantes',
-    title: 'Como funciona o Sistema de Saúde na França para Imigrantes',
-    slug: 'como-funciona-sistema-saude-franca-imigrantes',
-    summary: 'Entenda o funcionamento do "Sécurité Sociale", o número de "Sécu" e a importância do seguro de saúde complementar (mutuelle) para você e sua família.',
-    cover_image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=1200',
-    category: 'Vida Fora',
-    author_name: 'Equipe HIMMIH',
-    read_time: 6,
-    created_at: '2026-06-15T09:15:00Z',
-    content: `
-# Como funciona o Sistema de Saúde na França para Imigrantes
-
-O sistema de saúde francês é reconhecido mundialmente pela sua universalidade, qualidade e acessibilidade. Para quem está de mudança para a França, compreender como se registrar e navegar pelo sistema de saúde (conhecido popularmente como *Sécu*) é um dos passos fundamentais para garantir tranquilidade e bem-estar no novo país.
-
----
-
-## O Conceito de Proteção Universal (PUMa)
-
-Na França, o acesso à saúde é um direito garantido por lei através da **PUMA (Protection Universelle Maladie)**. Sob este sistema, qualquer pessoa que resida na França de forma estável e regular (há mais de 3 meses consecutivas no ano) tem o direito de ter suas despesas de saúde cobertas pelo Estado.
-
-Isso significa que, mesmo que você não esteja trabalhando imediatamente, se possuir residência legal e contínua, poderá usufruir do sistema público de saúde.
-
----
-
-## O Papel do Número da Segurança Social e a "Carte Vitale"
-
-Após a aprovação do seu cadastro de saúde, você receberá um Número de Segurança Social definitivo e a cobiçada **Carte Vitale** (um cartão verde e amarelo com chip).
-
-- **O que ela faz?** O cartão é apresentado em farmácias, consultas médicas e hospitais. Ele elimina a necessidade de preencher formulários de reembolso físicos (*feuilles de soins*), transmitindo as despesas diretamente à seguradora estatal (*Assurance Maladie*).
-- **Como obter?** Submeta seu dossiê na *CPAM (Caisse Primaire d'Assurance Maladie)* com comprovativos de identidade, visto ou título de residência válido, certidão de nascimento traduzida e comprovativo de domicílio estável.
-
----
-
-## Cobertura Pública vs. Cobertura Privada (Mutuelle)
-
-O sistema público cobre uma parte significativa das despesas médicas, mas não a totalidade. Em termos gerais, a segurança social reembolsa:
-- Cerca de 70% do valor de consultas médicas básicas.
-- Entre 15% e 100% dos medicamentos prescritos.
-- Até 80% das despesas de hospitalização pública.
-
-Para cobrir a parcela restante (conhecida como *ticket modérateur*), a maioria das pessoas contrata uma **Mutuelle** (seguro complementar privado). Se você trabalhar sob o regime CLT na França, seu empregador é obrigado por lei a fornecer e custear pelo menos 50% de uma mutuelle corporativa de qualidade.
-
----
-
-## Consultando um Médico: O "Médecin Traitant"
-
-Para garantir o reembolso máximo das despesas, você deve escolher e registrar formalmente um médico de família, conhecido como **Médecin Traitant**. Ele será o seu ponto de contato principal para consultas preventivas e o responsável por encaminhá-lo a especialistas médicos quando necessário.
-
-Conectar-se com a comunidade local na nossa aba de Comunidade pode ajudá-lo a encontrar indicações de profissionais de saúde que dominam sua língua de origem para maior conforto no atendimento inicial.
-    `
-  },
-  {
-    id: 'golden-visa-espanha-novidades',
-    title: 'Golden Visa Espanha: Mudanças Recentes e Nômades Digitais',
-    slug: 'golden-visa-espanha-mudancas-novidades-2026',
-    summary: 'A reestruturação dos vistos de residência espanhóis, o foco no visto para Nômades Digitais e as melhores opções alternativas para quem deseja viver no país.',
-    cover_image: 'https://images.unsplash.com/photo-1539650116574-8efeb43e2750?q=80&w=1200',
-    category: 'Cidadania',
-    author_name: 'Equipe HIMMIH',
-    read_time: 6,
-    created_at: '2026-06-12T16:00:00Z',
-    content: `
-# Golden Visa Espanha: Mudanças Recentes e Nômades Digitais
-
-A Espanha atrai anualmente milhares de investidores e profissionais independentes seduzidos pela riqueza cultural, gastronomia de classe mundial e qualidade de vida mediterrânea. Recentemente, as políticas de vistos de residência espanhóis passaram por profundas reformulações, impulsionando novos caminhos de entrada focados em talento profissional e inovação em detrimento da especulação imobiliária clássica.
-
-Neste artigo, explicamos as alterações mais relevantes e o funcionamento do dinâmico **Visto para Nômades Digitais**.
-
----
-
-## O Fim do Golden Visa Imobiliário Tradicional
-
-Com o objetivo de combater a inflação dos preços de moradias nas grandes capitais como Madrid, Barcelona e Valência, o governo espanhol aprovou a eliminação progressiva da modalidade de investimento imobiliário residencial de €500.000 como passaporte para a residência permanente.
-
-Embora outras vias de investimento corporativo de grande porte continuem abertas, o foco do país mudou de forma definitiva para atrair capital humano produtivo e trabalhadores altamente qualificados.
-
----
-
-## A Ascensão do Visto para Nômades Digitais
-
-Integrado na inovadora *Lei de Startups*, o Visto para Nômades Digitais tornou-se a opção número um para profissionais que trabalham remotamente.
-
-### Principais Requisitos em 2026:
-1. **Trabalho Remoto Comprovado:** Demonstrar vínculo empregatício com empresa fora da Espanha há pelo menos 3 meses, ou faturamento como freelancer com múltiplos clientes internacionais.
-2. **Qualificação Profissional:** Possuir diploma universitário reconhecido na área de atuação ou pelo menos 3 anos de experiência prática comprovada.
-3. **Limite de Renda Mínima:** Comprovar rendimentos equivalentes a pelo menos 200% do Salário Mínimo Interprofissional (SMI) espanhol (aproximadamente €2.640 mensais para o requerente individual).
-
----
-
-## Regime Fiscal Especial (Lei Beckham)
-
-Uma das maiores vantagens financeiras do Visto de Nômade Digital é a elegibilidade para requerer o regime tributário especial conhecido historicamente como *Lei Beckham*.
-
-Sob esse regime, novos residentes fiscais que exerçam atividades qualificadas pagam uma alíquota fixa de imposto de renda de apenas **24% sobre rendimentos do trabalho até €600.000**, em vez das taxas progressivas padrão que podem chegar a quase 50% em algumas comunidades autônomas da Espanha.
-
----
-
-## Caminho para a Nacionalidade
-
-A Espanha é um dos países mais rápidos para a obtenção da nacionalidade europeia para cidadãos de países ibero-americanos (incluindo o Brasil), exigindo **apenas 2 anos de residência legal e contínua** para que estes possam protocolar a solicitação de cidadania definitiva.
-
-Se você está planejando sua transição internacional para a Espanha, conte com os especialistas em mobilidade da HIMMIH para analisar seu modelo tributário e documentação. Agende uma consultoria profissional hoje mesmo através do nosso diretório!
-`
-  }
-];
 
 // High-quality default news posts for the live news section
 export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
@@ -368,44 +136,36 @@ export function BlogPage() {
   const [savedPosts, setSavedPosts] = useState<string[]>([]);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
-  // Fetch blog posts from Supabase database, combining or fallback to DEFAULT_BLOG_POSTS
+  // Fetch published blog articles from Supabase — this is now the sole source for the
+  // Articles tab (no more hardcoded mock articles).
   const { data: dbPosts, isLoading } = useQuery({
     queryKey: ['blog-posts'],
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase
-          .from('blog_posts')
-          .select('*')
-          .eq('is_published', true)
-          .order('created_at', { ascending: false });
-        
-        if (error) {
-          // Gracefully fail and log, React query fallback will catch
-          console.warn('Database table blog_posts not found or query error, using high-quality defaults.', error);
-          return [];
-        }
-        return data || [];
-      } catch (err) {
-        console.warn('Fallback triggered due to database exception:', err);
+      const { data, error } = await supabase
+        .from('blog_posts')
+        .select('*')
+        .eq('is_published', true)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.warn('Failed to load blog_posts:', error);
         return [];
       }
+      return data || [];
     }
   });
 
   const [activeSection, setActiveSection] = useState<'artigos' | 'noticias'>('artigos');
   const [newsCategory, setNewsCategory] = useState<string>('Todos');
 
-  // Combine default high quality posts and database loaded posts
+  // Real articles come from the database; news still falls back to curated defaults
+  // since there is no `news_posts` table yet.
   const allPosts = React.useMemo<BlogPostItem[]>(() => {
     const fetched: BlogPostItem[] = dbPosts || [];
-    // Filter out defaults if same slug is imported in database to avoid duplicate key issues
-    const uniqueDefaults = DEFAULT_BLOG_POSTS.filter(
-      defPost => !fetched.some(dbPost => dbPost.slug === defPost.slug)
-    );
     const uniqueNewsDefaults = DEFAULT_NEWS_POSTS.filter(
       defNews => !fetched.some(dbPost => dbPost.slug === defNews.slug)
     );
-    return [...fetched, ...uniqueDefaults, ...uniqueNewsDefaults];
+    return [...fetched, ...uniqueNewsDefaults];
   }, [dbPosts]);
 
   const allArticles = React.useMemo(() => {
@@ -416,7 +176,7 @@ export function BlogPage() {
     return allPosts.filter(post => post.id.startsWith('news-') || post.category === 'Notícias');
   }, [allPosts]);
 
-  const categories = ['Todos', 'Vistos', 'Cidadania', 'Trabalho', 'Estudo', 'Vida Fora'];
+  const categories = ['Todos', 'Visas', 'Citizenship', 'Work', 'Estudo', 'Life Abroad'];
   const newsCategories = ['Todos', 'Imigração', 'Viagens'];
 
   const filteredPosts = allArticles.filter(post => {
