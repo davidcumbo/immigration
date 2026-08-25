@@ -267,7 +267,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {isHome && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-3 w-full -translate-x-1/2 translate-y-0.5 rounded-t-[50%] border-t border-border bg-black"
+          className="pointer-events-none absolute bottom-0 left-1/2 z-0 h-[60px] w-full -translate-x-1/2 translate-y-8 rounded-t-[50%] border-t border-border bg-black"
         />
       )}
     </nav>
