@@ -93,10 +93,22 @@ async function discoverActors() {
         limit 1) as other_country,
       (select e.id from public.events e
         where e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.country_leader}')
+          and not (
+            e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.city_leader}')
+            and public.community_city_key(e.city) is not distinct from
+                public.community_city_key((select p.leadership_city from public.profiles p where p.id = '${a.city_leader}'))
+          )
+        order by e.created_at
         limit 1) as leader_event,
       (select count(*)::int from public.event_participants ep
         where ep.event_id = (select e.id from public.events e
           where e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.country_leader}')
+            and not (
+              e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.city_leader}')
+              and public.community_city_key(e.city) is not distinct from
+                  public.community_city_key((select p.leadership_city from public.profiles p where p.id = '${a.city_leader}'))
+            )
+          order by e.created_at
           limit 1)) as leader_event_participants,
       (select ep.user_id from public.event_participants ep
         join public.events e on e.id = ep.event_id
@@ -229,8 +241,9 @@ if (EVENT) {
     `select count(*)::int as n from public.community_event_participants('${EVENT}'::uuid);`, 'ok');
   T('DENY member reading a participant list they are not entitled to', A.member,
     `select * from public.community_event_participants('${EVENT}'::uuid);`, 'error');
-  T('DENY city leader seeing out-of-scope participants through the table (RLS)', A.city_leader,
-    `select count(*)::int as n from public.event_participants where event_id = '${EVENT}';`,
+  T('DENY city leader seeing other out-of-scope participants through the table (RLS)', A.city_leader,
+    `select count(*)::int as n from public.event_participants
+      where event_id = '${EVENT}' and user_id <> '${A.city_leader}';`,
     'ok', r => r[0].n === 0);
   T('DENY reading the qr_code column at all', A.member,
     `select qr_code from public.event_participants limit 1;`, 'error');
@@ -288,7 +301,8 @@ if (A.in_scope_member) {
     'ok', r => r[0].s === 'suspended');
   T('a community suspension never touches the platform account', A.country_leader,
     `select public.community_set_member_status('${A.in_scope_member}'::uuid, 'suspended', 'test', '${OWN}'::uuid);
-     select status as s, is_banned as b from public.profiles where id = '${A.in_scope_member}';`,
+     set local request.jwt.claims = '{"sub":"${A.admin}","role":"authenticated"}';
+     select status as s, is_banned as b from public.profiles_private where id = '${A.in_scope_member}';`,
     'ok', r => r[0].s === 'active' && r[0].b === false);
   T('DENY suspending a member of another country', A.country_leader,
     `select public.community_set_member_status('${A.in_scope_member}'::uuid, 'suspended', 'x', '${OTHER}'::uuid);`,

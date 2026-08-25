@@ -15,3 +15,18 @@ Always respect the following design instructions to maintain a cohesive, profess
 - **Contrast Rules**:
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
+
+# Security Inheritance
+
+- Treat every text field, chat, comment, review, rich-text block, link, AI prompt,
+  upload, and API payload as untrusted.
+- Reuse `src/lib/textSecurity.ts`, `src/lib/sanitize.ts`, and
+  `src/lib/safeUrl.ts`; do not create local bypasses or duplicate weaker validators.
+- New Worker JSON bodies must use `readBoundedJson`. New rich HTML sinks require
+  sanitization at the render boundary and a regression test.
+- New public Supabase tables must remain fail-closed under RLS and receive explicit
+  least-privilege policies before client access. The database event trigger
+  automatically attaches text/link validation to new or altered text columns.
+- Run `npm run security:check`, lint, tests, and the production build before deploy.
+- Do not weaken global CSP, validation limits, authentication, rate limits, upload
+  signature checks, or the security gate to make a feature pass.

@@ -1,4 +1,5 @@
 import React from 'react';
+import { sanitizeHtml } from '../lib/sanitize';
 import { cn } from '../lib/utils';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
 import { TiledCoverImage } from './TiledCoverImage';
@@ -102,7 +103,7 @@ export const PostCoverView: React.FC<{
                 "text-white/90 [&_*]:text-white/90 [&_strong]:text-white [&_a]:text-white [&_a]:underline",
                 clamped && "line-clamp-3"
               )}
-              dangerouslySetInnerHTML={{ __html: contentHtml }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(contentHtml) }}
             />
           )}
         </div>

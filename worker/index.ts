@@ -305,7 +305,7 @@ export class RateLimiter implements DurableObject {
 
   async fetch(request: Request): Promise<Response> {
     let input: { windowSeconds?: unknown; max?: unknown; cost?: unknown };
-    try { input = await request.json(); } catch { return Response.json({ allowed: false }, { status: 400 }); }
+    try { input = await readBoundedJson<typeof input>(request, 2048); } catch { return Response.json({ allowed: false }, { status: 400 }); }
     const windowSeconds = Number(input.windowSeconds);
     const max = Number(input.max);
     const cost = Number(input.cost ?? 1);
@@ -1021,7 +1021,12 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
 async function handleSign(request: Request, env: Env, origin: string): Promise<Response> {
   const userId = await getUserId(getBearerToken(request), env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
-  const { key } = (await request.json()) as { key?: string };
+  let key: string | undefined;
+  try {
+    ({ key } = await readBoundedJson<{ key?: string }>(request, 4096));
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
   if (!key) return json({ error: "Missing key." }, 400);
   if (!key.startsWith(PRIVATE_PREFIX) || !key.includes(`/${userId}/`)) {
     return json({ error: "Forbidden." }, 403);
@@ -1032,7 +1037,12 @@ async function handleSign(request: Request, env: Env, origin: string): Promise<R
 async function handleDelete(request: Request, env: Env): Promise<Response> {
   const userId = await getUserId(getBearerToken(request), env);
   if (!userId) return json({ error: "Invalid or expired session." }, 401);
-  const { key } = (await request.json()) as { key?: string };
+  let key: string | undefined;
+  try {
+    ({ key } = await readBoundedJson<{ key?: string }>(request, 4096));
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
   if (!key) return json({ error: "Missing key." }, 400);
   // Only allow deleting objects the user owns (key contains /<userId>/).
   if (!key.includes(`/${userId}/`)) return json({ error: "Forbidden." }, 403);
@@ -1062,9 +1072,9 @@ async function handleCreditsCheckout(request: Request, env: Env, origin: string)
 
   let packageId: string | undefined;
   try {
-    ({ package_id: packageId } = (await request.json()) as { package_id?: string });
-  } catch {
-    return json({ error: "Invalid request body." }, 400);
+    ({ package_id: packageId } = await readBoundedJson<{ package_id?: string }>(request, 4096));
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
   }
   if (!packageId) return json({ error: "Missing package_id." }, 400);
 
