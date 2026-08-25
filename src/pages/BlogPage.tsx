@@ -130,6 +130,14 @@ function NewsTicker() {
   );
 }
 
+// Locally-hosted, aggressively-cached fallback (see public/_headers) — swapped in
+// whenever a post's own cover_image fails to load (dead/rate-limited external URL).
+const FALLBACK_COVER_IMAGE = '/blog-covers/passport-travel.webp';
+function handleCoverImageError(e: React.SyntheticEvent<HTMLImageElement>) {
+  if (e.currentTarget.src.endsWith(FALLBACK_COVER_IMAGE)) return;
+  e.currentTarget.src = FALLBACK_COVER_IMAGE;
+}
+
 export function BlogPage() {
   const { t, language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
@@ -292,10 +300,11 @@ export function BlogPage() {
 
         {/* Cover Image */}
         <div id="blog-reader-cover" className="relative w-full h-[250px] md:h-[420px] rounded-sm overflow-hidden border border-border mb-8 bg-surface">
-          <img 
-            src={activeReadingPost.cover_image} 
-            alt={activeReadingPost.title} 
+          <img
+            src={activeReadingPost.cover_image}
+            alt={activeReadingPost.title}
             className="w-full h-full object-cover"
+            onError={handleCoverImageError}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
           <div className="absolute bottom-6 left-6 right-6">
@@ -455,10 +464,11 @@ export function BlogPage() {
               {featuredPost && selectedCategory === 'Todos' && !searchQuery && (
                 <div id="blog-featured-card" className="bg-surface border border-border rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-muted-foreground">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
-                    <img 
-                      src={featuredPost.cover_image} 
-                      alt={featuredPost.title} 
+                    <img
+                      src={featuredPost.cover_image}
+                      alt={featuredPost.title}
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
+                      onError={handleCoverImageError}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent lg:hidden" />
                   </div>
@@ -505,10 +515,11 @@ export function BlogPage() {
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
-                        <img 
-                          src={post.cover_image} 
-                          alt={post.title} 
+                        <img
+                          src={post.cover_image}
+                          alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
+                          onError={handleCoverImageError}
                         />
                         <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-surface text-foreground text-xs font-semibold rounded-sm border border-border">
                           {post.category}
@@ -566,9 +577,10 @@ export function BlogPage() {
                 <div id="news-featured-card" className="bg-surface border-2 border-accent/20 rounded-sm overflow-hidden flex flex-col lg:flex-row group transition-all hover:border-accent/40">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img 
-                      src={featuredNews.cover_image} 
-                      alt={featuredNews.title} 
+                      src={featuredNews.cover_image}
+                      alt={featuredNews.title}
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
+                      onError={handleCoverImageError}
                     />
                     <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-foreground bg-accent px-3 py-1 rounded-sm border border-accent/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
@@ -626,10 +638,11 @@ export function BlogPage() {
                   >
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
-                        <img 
-                          src={post.cover_image} 
-                          alt={post.title} 
+                        <img
+                          src={post.cover_image}
+                          alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
+                          onError={handleCoverImageError}
                         />
                         <span className={cn(
                           "absolute top-3 left-3 px-2 py-0.5 text-xs font-semibold rounded-sm border",
