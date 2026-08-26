@@ -88,7 +88,8 @@ export function ShortsPage() {
   }
 
   return (
-    <div className="relative h-[calc(100dvh-48px-5rem)] w-full overflow-hidden bg-black md:h-[calc(100dvh-48px)]">
+    <div className="flex h-[calc(100dvh-48px-5rem)] w-full justify-center overflow-hidden bg-[#1a1a1b] md:h-[calc(100dvh-48px)]">
+      <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the video rather than pushing it down, so a Short always fills
           the full height it was shot for. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-center gap-1 p-3">
@@ -153,6 +154,7 @@ export function ShortsPage() {
           onPublished={() => setFeedNonce((nonce) => nonce + 1)}
         />
       )}
+      </div>
     </div>
   );
 }

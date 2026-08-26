@@ -1699,10 +1699,22 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
     : [];
   if (ids.length === 0) return json({ tokens: {} });
 
-  const visible = await callUserRest<Array<{ id: string }>>(
-    `shorts?id=in.(${ids.join(",")})&select=id`, restToken, env
-  );
-  const allowed = new Set((visible ?? []).map((row) => row.id));
+  // `shorts_get_one` is the database-owned visibility boundary used by deep links. A
+  // direct table read is not suitable here because the public RLS predicate reaches into
+  // the deliberately private `business_followers` table and is rejected by Postgres.
+  const checks = await Promise.all(ids.map(async (id) => {
+    try {
+      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, restToken, env);
+      return result.ok
+        && Array.isArray(result.data)
+        && result.data.some((row: { id?: unknown }) => row.id === id)
+        ? id
+        : null;
+    } catch {
+      return null;
+    }
+  }));
+  const allowed = new Set(checks.filter((id): id is string => id !== null));
 
   const tokens: Record<string, { exp: number; sig: string }> = {};
   for (const id of ids) {

@@ -13,6 +13,8 @@ interface ShortsFeedProps {
   emptyMessage: string;
   /** Optional short to open first (deep link). */
   initialShort?: ShortFeedItem | null;
+  /** Reuses a token already fetched for a profile poster, avoiding a round trip on open. */
+  initialToken?: ShortPlaybackToken;
   /** Reset key: changing it (e.g. switching tab) starts a fresh stream. */
   resetKey: string;
 }
@@ -28,9 +30,11 @@ interface ShortsFeedProps {
  * empty snap slot of the right height. That keeps the DOM and the number of live decoders
  * flat no matter how long the session runs.
  */
-export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, resetKey }: ShortsFeedProps) {
+export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
   const [items, setItems] = useState<ShortFeedItem[]>(() => (initialShort ? [initialShort] : []));
-  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
+  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>(() =>
+    initialShort && initialToken ? { [initialShort.id]: initialToken } : {}
+  );
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [exhausted, setExhausted] = useState(false);
@@ -78,7 +82,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, rese
   useEffect(() => {
     seenIdsRef.current = new Set(initialShort ? [initialShort.id] : []);
     setItems(initialShort ? [initialShort] : []);
-    setTokens({});
+    setTokens(initialShort && initialToken ? { [initialShort.id]: initialToken } : {});
     setActiveIndex(0);
     setExhausted(false);
     loadingRef.current = false;
@@ -92,11 +96,13 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, rese
 
   // A deep-linked short arrives already rendered but without a token.
   useEffect(() => {
-    if (!initialShort || tokens[initialShort.id]) return;
-    void fetchPlaybackTokens([initialShort.id]).then((minted) =>
-      setTokens((current) => ({ ...current, ...minted }))
-    );
-  }, [initialShort, tokens]);
+    if (!initialShort || initialToken) return;
+    let cancelled = false;
+    void fetchPlaybackTokens([initialShort.id]).then((minted) => {
+      if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
+    });
+    return () => { cancelled = true; };
+  }, [initialShort, initialToken]);
 
   // Prefetch the next page while the viewer still has a few cards left, so a swipe never
   // lands on a spinner.

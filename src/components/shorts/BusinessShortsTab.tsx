@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Clapperboard, Eye, Heart, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useToast } from '../../lib/ToastContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
-import type { ShortStudioItem } from '../../lib/shortsClient';
+import type { ShortFeedItem, ShortStudioItem } from '../../lib/shortsClient';
 import {
   deleteShort, fetchMyPageShorts, fetchPageShorts, fetchPlaybackTokens, fetchShortsConfig,
   shortMediaUrl, shortsErrorMessage,
 } from '../../lib/shortsClient';
 import type { ShortPlaybackToken } from '../../lib/shortsClient';
 import { ShortComposer } from './ShortComposer';
+import { ShortViewerModal } from './ShortViewerModal';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
 
@@ -43,6 +43,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   const [composing, setComposing] = useState(false);
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [selectedShortId, setSelectedShortId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const { data: config = DEFAULT_SHORTS_CONFIG } = useQuery({
@@ -60,6 +61,14 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       config.publishable_pages.some((page) => page.id === businessPageId && !page.suspended),
     [config, businessPageId]
   );
+
+  // Keep the full public rows beside the studio rows. They let the viewer open with no
+  // details round trip, while the studio list still includes drafts and moderation state.
+  const { data: liveItems = [] } = useQuery({
+    queryKey: ['business-shorts-live', businessPageId, nonce],
+    queryFn: (): Promise<ShortFeedItem[]> => fetchPageShorts(businessPageId, 30, null),
+    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+  });
 
   const { data: items = [], isLoading, refetch } = useQuery({
     queryKey: ['business-shorts', businessPageId, canPublishHere ? 'owner' : 'public', nonce],
@@ -94,12 +103,16 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   // Posters live behind the same tokenized media route as the videos, so the bucket is
   // never addressable directly — not even for a thumbnail.
   useEffect(() => {
-    const missing = items.filter((item) => item.poster_path && !tokens[item.id]).map((item) => item.id);
-    if (missing.length === 0) return;
-    void fetchPlaybackTokens(missing).then((minted) =>
-      setTokens((current) => ({ ...current, ...minted }))
-    );
-  }, [items, tokens]);
+    const ids = items
+      .filter((item) => item.poster_path || item.video_path)
+      .map((item) => item.id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    void fetchPlaybackTokens(ids).then((minted) => {
+      if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
+    });
+    return () => { cancelled = true; };
+  }, [items]);
 
   const handleDelete = useCallback(async (shortId: string) => {
     setDeletingId(shortId);
@@ -157,7 +170,12 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                 {/* Only a live Short is a link: a draft or a rejected one has nowhere
                     public to go, and offering the link would 404 for its own author. */}
                 {isLive ? (
-                  <Link to={`/shorts/${item.id}`} className="block aspect-[9/16] w-full">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShortId(item.id)}
+                    className="block aspect-[9/16] w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                    aria-label={`Abrir Short${item.caption ? `: ${item.caption}` : ''}`}
+                  >
                     {posterUrl ? (
                       <img src={posterUrl} alt={item.caption ?? ''} className="h-full w-full object-cover" />
                     ) : (
@@ -165,7 +183,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                         <Clapperboard size={20} className="text-white/40" />
                       </div>
                     )}
-                  </Link>
+                  </button>
                 ) : (
                   <div className="aspect-[9/16] w-full">
                     {posterUrl ? (
@@ -233,6 +251,16 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
           config={config}
           onClose={() => setComposing(false)}
           onPublished={() => setNonce((value) => value + 1)}
+        />
+      )}
+
+      {selectedShortId && (
+        <ShortViewerModal
+          shortId={selectedShortId}
+          businessPageId={businessPageId}
+          initialShort={liveItems.find((item) => item.id === selectedShortId)}
+          initialToken={tokens[selectedShortId]}
+          onClose={() => setSelectedShortId(null)}
         />
       )}
 

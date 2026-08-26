@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import worker from './index';
 import {
   normalizeContents,
   buildRestBody,
@@ -9,6 +10,36 @@ import {
 } from './index';
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Shorts playback authorization', () => {
+  it('mints a token when shorts_get_one says the public Short is visible', async () => {
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain('/rest/v1/rpc/shorts_get_one');
+      return new Response(JSON.stringify([{ id }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }));
+
+    const response = await worker.fetch(
+      new Request('https://example.test/api/shorts/playback-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ short_ids: [id] }),
+      }),
+      { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon' },
+      { waitUntil: vi.fn() } as any
+    );
+    const body = await response.json() as { tokens: Record<string, { exp: number; sig: string }> };
+
+    expect(response.status).toBe(200);
+    expect(body.tokens[id]?.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    expect(body.tokens[id]?.sig).toMatch(/^[a-f0-9]{64}$/);
+  });
+});
 
 describe('normalizeContents (Gemini payload translation)', () => {
   it('wraps a plain string prompt', () => {
