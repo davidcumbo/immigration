@@ -1,0 +1,252 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Clapperboard, Eye, Heart, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useToast } from '../../lib/ToastContext';
+import { QUERY_TIMING } from '../../lib/queryPolicy';
+import { DEFAULT_SHORTS_CONFIG, formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
+import type { ShortStudioItem } from '../../lib/shortsClient';
+import {
+  deleteShort, fetchMyPageShorts, fetchPageShorts, fetchPlaybackTokens, fetchShortsConfig,
+  shortMediaUrl, shortsErrorMessage,
+} from '../../lib/shortsClient';
+import type { ShortPlaybackToken } from '../../lib/shortsClient';
+import { ShortComposer } from './ShortComposer';
+import { Skeleton } from '../ui/Skeleton';
+import { cn } from '../../lib/utils';
+
+interface BusinessShortsTabProps {
+  businessPageId: string;
+  /** The page's own view of ownership; the server checks it again on every call. */
+  isOwner: boolean;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  moderation_pending: 'Em revisão',
+  ready: 'Pronto',
+  quarantined: 'A validar',
+  processing: 'A processar',
+  uploading: 'A enviar',
+  rejected: 'Recusado',
+  failed: 'Falhou',
+};
+
+/**
+ * The Shorts tab on a business page.
+ *
+ * An owner sees every Short the page has, including the ones still in review or that
+ * failed, plus the publish button. Everyone else sees only what is actually live — which
+ * is enforced by using a different RPC, not by filtering a superset on the client.
+ */
+export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTabProps) {
+  const { addToast } = useToast();
+  const [composing, setComposing] = useState(false);
+  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
+  const { data: config = DEFAULT_SHORTS_CONFIG } = useQuery({
+    queryKey: ['shorts-config', 'business-tab', businessPageId],
+    queryFn: fetchShortsConfig,
+    staleTime: QUERY_TIMING.standardStaleTime,
+  });
+
+  // The publish button appears only if the SERVER says this account may publish for this
+  // specific page. Page ownership in the surrounding component is a UI hint; this is the
+  // authoritative list, and it is empty for anyone who is not a publisher here.
+  const canPublishHere = useMemo(
+    () =>
+      config.publishing_enabled &&
+      config.publishable_pages.some((page) => page.id === businessPageId && !page.suspended),
+    [config, businessPageId]
+  );
+
+  const { data: items = [], isLoading, refetch } = useQuery({
+    queryKey: ['business-shorts', businessPageId, canPublishHere ? 'owner' : 'public', nonce],
+    queryFn: async (): Promise<ShortStudioItem[]> => {
+      if (canPublishHere) return fetchMyPageShorts(businessPageId);
+      const live = await fetchPageShorts(businessPageId, 30, null);
+      return live.map((item) => ({
+        id: item.id,
+        caption: item.caption,
+        status: 'published',
+        moderation_status: 'approved',
+        moderation_reason: null,
+        failure_reason: null,
+        visibility: 'public',
+        poster_path: item.poster_path,
+        video_path: item.video_path,
+        playback_type: item.playback_type,
+        duration_seconds: item.duration_seconds,
+        views_count: item.views_count,
+        likes_count: item.likes_count,
+        comments_count: item.comments_count,
+        shares_count: item.shares_count,
+        saves_count: item.saves_count,
+        quality_score: 0,
+        created_at: item.published_at ?? '',
+        published_at: item.published_at,
+      }));
+    },
+    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+  });
+
+  // Posters live behind the same tokenized media route as the videos, so the bucket is
+  // never addressable directly — not even for a thumbnail.
+  useEffect(() => {
+    const missing = items.filter((item) => item.poster_path && !tokens[item.id]).map((item) => item.id);
+    if (missing.length === 0) return;
+    void fetchPlaybackTokens(missing).then((minted) =>
+      setTokens((current) => ({ ...current, ...minted }))
+    );
+  }, [items, tokens]);
+
+  const handleDelete = useCallback(async (shortId: string) => {
+    setDeletingId(shortId);
+    try {
+      await deleteShort(shortId);
+      addToast('Short removido.', 'success');
+      await refetch();
+    } catch (error) {
+      addToast(shortsErrorMessage(error), 'error');
+    } finally {
+      setDeletingId(null);
+    }
+  }, [addToast, refetch]);
+
+  if (!config.enabled) return null;
+
+  return (
+    <div className="flex w-full max-w-2xl flex-col gap-6">
+      {canPublishHere && (
+        <button
+          type="button"
+          onClick={() => setComposing(true)}
+          className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface py-3 text-sm font-semibold text-foreground transition-all active:scale-[0.99] hover:bg-surface-2"
+        >
+          <PlusCircle size={16} className="text-accent" />
+          Criar Short
+        </button>
+      )}
+
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {[0, 1, 2].map((index) => (
+            <Skeleton key={index} className="aspect-[9/16] w-full" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-sm border border-border bg-surface p-8 text-center">
+          <Clapperboard size={28} className="text-accent" />
+          <p className="text-sm font-semibold text-foreground">
+            {canPublishHere ? 'Ainda não publicaste nenhum Short.' : 'Esta página ainda não tem Shorts.'}
+          </p>
+          {canPublishHere && (
+            <p className="text-xs font-bold text-muted-foreground">
+              Vídeo vertical MP4, até {formatShortDuration(config.limits.max_duration_seconds)}.
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {items.map((item) => {
+            const posterUrl = shortMediaUrl(item.id, item.poster_path, tokens[item.id]);
+            const isLive = item.status === 'published';
+            return (
+              <div key={item.id} className="group relative overflow-hidden rounded-sm border border-border bg-black">
+                {/* Only a live Short is a link: a draft or a rejected one has nowhere
+                    public to go, and offering the link would 404 for its own author. */}
+                {isLive ? (
+                  <Link to={`/shorts/${item.id}`} className="block aspect-[9/16] w-full">
+                    {posterUrl ? (
+                      <img src={posterUrl} alt={item.caption ?? ''} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <Clapperboard size={20} className="text-white/40" />
+                      </div>
+                    )}
+                  </Link>
+                ) : (
+                  <div className="aspect-[9/16] w-full">
+                    {posterUrl ? (
+                      <img src={posterUrl} alt="" aria-hidden="true" className="h-full w-full object-cover opacity-60" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <Clapperboard size={20} className="text-white/40" />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!isLive && (
+                  <span
+                    className={cn(
+                      'absolute left-2 top-2 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold',
+                      item.status === 'rejected' || item.status === 'failed'
+                        ? 'border-white/30 bg-black/70 text-white/85'
+                        : 'border-accent/40 bg-black/70 text-accent'
+                    )}
+                  >
+                    {STATUS_LABEL[item.status] ?? item.status}
+                  </span>
+                )}
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/55 px-2 py-1.5">
+                  <span className="flex items-center gap-1 text-[10px] font-bold text-white/90">
+                    <Eye size={10} /> {formatShortCount(item.views_count)}
+                  </span>
+                  <span className="flex items-center gap-1 text-[10px] font-bold text-white/90">
+                    <Heart size={10} /> {formatShortCount(item.likes_count)}
+                  </span>
+                  <span className="ml-auto text-[10px] font-bold text-white/70">
+                    {formatShortDuration(item.duration_seconds)}
+                  </span>
+                </div>
+
+                {canPublishHere && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(item.id)}
+                    disabled={deletingId === item.id}
+                    aria-label="Remover Short"
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60"
+                  >
+                    {deletingId === item.id
+                      ? <Loader2 size={12} className="animate-spin" />
+                      : <Trash2 size={12} />}
+                  </button>
+                )}
+
+                {item.moderation_reason && (
+                  <p className="bg-surface px-2 py-1 text-[10px] font-bold text-muted-foreground">
+                    {item.moderation_reason}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {composing && (
+        <ShortComposer
+          config={config}
+          onClose={() => setComposing(false)}
+          onPublished={() => setNonce((value) => value + 1)}
+        />
+      )}
+
+      {/* An owner whose page cannot publish deserves to know why, rather than just not
+          seeing a button. */}
+      {isOwner && !canPublishHere && (
+        <p className="rounded-sm border border-border bg-surface p-4 text-xs font-bold text-muted-foreground">
+          {config.publishing_enabled
+            ? 'A publicação de Shorts está suspensa para esta página. Contacta a administração.'
+            : 'A publicação de Shorts está temporariamente desativada na plataforma.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default BusinessShortsTab;

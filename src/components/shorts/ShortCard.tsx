@@ -1,0 +1,401 @@
+import React, { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Bookmark, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus, X,
+} from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../lib/AuthContext';
+import { useToast } from '../../lib/ToastContext';
+import { REPORT_REASONS } from '../../lib/reportReasons';
+import { useLanguage } from '../../lib/LanguageContext';
+import { formatShortCount } from '../../lib/shortsConfig';
+import type { ShortsSurface } from '../../lib/shortsConfig';
+import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
+import {
+  recordShortEngagement,
+  reportShort,
+  setShortNotInterested,
+  shortsErrorMessage,
+  toggleShortLike,
+  toggleShortSave,
+} from '../../lib/shortsClient';
+import { Avatar } from '../Avatar';
+import { CommentSection } from '../CommentSection';
+import { ShortPlayer } from './ShortPlayer';
+import { cn } from '../../lib/utils';
+
+interface ShortCardProps {
+  short: ShortFeedItem;
+  token: ShortPlaybackToken | undefined;
+  isActive: boolean;
+  isNear: boolean;
+  muted: boolean;
+  onToggleMuted: () => void;
+  surface: ShortsSurface;
+  /** Lets the feed drop a short the viewer hid, without waiting for a refetch. */
+  onDismiss: (shortId: string) => void;
+  onCountsChange: (shortId: string, patch: Partial<ShortFeedItem>) => void;
+}
+
+/** Round action button used down the right-hand rail. */
+function RailButton({
+  label, active, onClick, children, count,
+}: {
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  count?: number;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={active}
+        className={cn(
+          'flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white transition-all active:scale-90 hover:bg-black/60',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+          active && 'text-accent'
+        )}
+      >
+        {children}
+      </button>
+      {typeof count === 'number' && (
+        <span className="text-xs font-bold text-white/90 drop-shadow">{formatShortCount(count)}</span>
+      )}
+    </div>
+  );
+}
+
+export function ShortCard({
+  short, token, isActive, isNear, muted, onToggleMuted, surface, onDismiss, onCountsChange,
+}: ShortCardProps) {
+  const { user, session } = useAuth();
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+
+  const [comments, setComments] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [busy, setBusy] = useState<'like' | 'save' | 'follow' | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const requireAuth = useCallback(() => {
+    if (user) return true;
+    addToast(t('signInToAccessFeatures'), 'error');
+    return false;
+  }, [user, addToast, t]);
+
+  const onLike = useCallback(async () => {
+    if (!requireAuth()) return;
+    const next = !short.viewer_liked;
+    // Optimistic: a like must feel instant. Rolled back if the write fails.
+    onCountsChange(short.id, {
+      viewer_liked: next,
+      likes_count: Math.max(0, short.likes_count + (next ? 1 : -1)),
+    });
+    setBusy('like');
+    try {
+      await toggleShortLike(short.id, next);
+    } catch (error) {
+      onCountsChange(short.id, { viewer_liked: !next, likes_count: short.likes_count });
+      addToast(shortsErrorMessage(error), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }, [requireAuth, short, onCountsChange, addToast]);
+
+  const onSave = useCallback(async () => {
+    if (!requireAuth()) return;
+    const next = !short.viewer_saved;
+    onCountsChange(short.id, {
+      viewer_saved: next,
+      saves_count: Math.max(0, short.saves_count + (next ? 1 : -1)),
+    });
+    setBusy('save');
+    try {
+      await toggleShortSave(short.id, next);
+    } catch (error) {
+      onCountsChange(short.id, { viewer_saved: !next, saves_count: short.saves_count });
+      addToast(shortsErrorMessage(error), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }, [requireAuth, short, onCountsChange, addToast]);
+
+  const onFollow = useCallback(async () => {
+    if (!requireAuth() || !user) return;
+    setBusy('follow');
+    try {
+      const { error } = await supabase
+        .from('business_followers')
+        .insert({ business_id: short.business_page_id, user_id: user.id });
+      if (error && error.code !== '23505') throw error;
+      onCountsChange(short.id, { viewer_following: true });
+      // "Followed after watching" is one of the strongest quality signals there is, so it
+      // is reported explicitly rather than inferred from the follower table later.
+      void recordShortEngagement(short.id, [{ type: 'followed' }], surface);
+    } catch (error) {
+      addToast(shortsErrorMessage(error), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }, [requireAuth, user, short, onCountsChange, addToast, surface]);
+
+  const onShare = useCallback(async () => {
+    const url = `${window.location.origin}/shorts/${short.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: short.page_name ?? 'Short', url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        addToast(t('urlCopied'), 'success');
+      }
+      onCountsChange(short.id, { shares_count: short.shares_count + 1 });
+      void recordShortEngagement(short.id, [{ type: 'shared' }], surface);
+    } catch {
+      // The viewer dismissed the native share sheet. Not an error worth reporting.
+    }
+  }, [short, addToast, t, onCountsChange, surface]);
+
+  const onNotInterested = useCallback(async () => {
+    if (!requireAuth()) return;
+    setMenu(false);
+    try {
+      await setShortNotInterested(short.id, true);
+      onDismiss(short.id);
+      addToast(t('shortsHidden'), 'success');
+    } catch (error) {
+      addToast(shortsErrorMessage(error), 'error');
+    }
+  }, [requireAuth, short.id, onDismiss, addToast, t]);
+
+  const onReport = useCallback(async (reason: string) => {
+    if (!requireAuth()) return;
+    setReporting(false);
+    setMenu(false);
+    try {
+      await reportShort(short.id, reason);
+      onDismiss(short.id);
+      addToast(t('shortsReported'), 'success');
+    } catch (error) {
+      addToast(shortsErrorMessage(error), 'error');
+    }
+  }, [requireAuth, short.id, onDismiss, addToast, t]);
+
+  const onVisitPage = useCallback(() => {
+    void recordShortEngagement(short.id, [{ type: 'profile_visit' }], surface);
+  }, [short.id, surface]);
+
+  const caption = short.caption ?? '';
+  const isLongCaption = caption.length > 120;
+
+  return (
+    <section
+      className="relative h-full w-full snap-start snap-always overflow-hidden bg-black"
+      aria-roledescription="Short"
+      aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
+    >
+      <ShortPlayer
+        short={short}
+        token={token}
+        isActive={isActive}
+        isNear={isNear}
+        muted={muted}
+        onToggleMuted={onToggleMuted}
+        surface={surface}
+      />
+
+      {/*
+        Readability scrim behind the caption block. Flat, not a gradient: the platform's
+        design system is flat surfaces only, and a solid translucent panel gives the text
+        a guaranteed contrast ratio over ANY frame rather than a gradient's variable one.
+        Purely decorative, so it never intercepts a tap.
+      */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-black/45" />
+
+      {/* Right-hand action rail */}
+      <div className="absolute bottom-24 right-2.5 z-20 flex flex-col items-center gap-4 md:bottom-8">
+        <RailButton
+          label={short.viewer_liked ? 'Remover gosto' : 'Gostar'}
+          active={short.viewer_liked}
+          onClick={onLike}
+          count={short.likes_count}
+        >
+          {busy === 'like'
+            ? <Loader2 size={20} className="animate-spin" />
+            : <Heart size={20} className={cn(short.viewer_liked && 'fill-accent text-accent')} />}
+        </RailButton>
+
+        <RailButton label="Comentários" onClick={() => setComments(true)} count={short.comments_count}>
+          <MessageCircle size={20} />
+        </RailButton>
+
+        <RailButton
+          label={short.viewer_saved ? 'Remover dos guardados' : 'Guardar'}
+          active={short.viewer_saved}
+          onClick={onSave}
+          count={short.saves_count}
+        >
+          {busy === 'save'
+            ? <Loader2 size={20} className="animate-spin" />
+            : <Bookmark size={20} className={cn(short.viewer_saved && 'fill-accent text-accent')} />}
+        </RailButton>
+
+        <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
+          <Send size={20} />
+        </RailButton>
+
+        <RailButton label="Mais opções" onClick={() => setMenu(true)}>
+          <MoreVertical size={20} />
+        </RailButton>
+      </div>
+
+      {/* Creator identity + caption */}
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-24 pr-20 md:pb-8">
+        <div className="flex items-center gap-2.5">
+          <Link
+            to={`/specialists/${short.business_page_id}`}
+            onClick={onVisitPage}
+            className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-sm"
+          >
+            <Avatar
+              src={short.page_logo_url}
+              alt={short.page_name ?? ''}
+              className="h-9 w-9 rounded-full border border-white/25"
+            />
+            <span className="text-sm font-semibold text-white drop-shadow">
+              {short.page_name ?? 'Página'}
+            </span>
+          </Link>
+
+          {!short.viewer_following && (
+            <button
+              type="button"
+              onClick={onFollow}
+              disabled={busy === 'follow'}
+              className="flex items-center gap-1 rounded-sm border border-white/40 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              {busy === 'follow'
+                ? <Loader2 size={12} className="animate-spin" />
+                : <UserPlus size={12} />}
+              {t('follow')}
+            </button>
+          )}
+
+          {short.is_sponsored && (
+            // Paid placement is labelled and is excluded from organic ranking server-side.
+            <span className="rounded-sm border border-white/30 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white/85">
+              Patrocinado
+            </span>
+          )}
+        </div>
+
+        {caption && (
+          <p className="mt-2 max-w-xl whitespace-pre-wrap text-sm font-medium leading-relaxed text-white/95 drop-shadow">
+            {/*
+              Rendered as TEXT, never as HTML. The platform's global text trigger already
+              strips control characters at write time; this is the second half of that
+              guarantee — there is no HTML sink anywhere in the Shorts UI.
+            */}
+            {expanded || !isLongCaption ? caption : `${caption.slice(0, 120)}…`}
+            {isLongCaption && (
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                className="ml-1.5 text-xs font-bold text-white/70 underline"
+              >
+                {expanded ? 'menos' : 'mais'}
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+
+      {/* Overflow menu */}
+      {menu && (
+        <div className="absolute inset-0 z-40 flex items-end bg-black/60" onClick={() => { setMenu(false); setReporting(false); }}>
+          <div
+            className="w-full rounded-t-sm border-t border-border bg-surface p-4"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">
+                {reporting ? t('report') : t('shortsOptions')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => { setMenu(false); setReporting(false); }}
+                aria-label={t('close')}
+                className="flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {reporting ? (
+              <div className="flex flex-col gap-1 pb-4">
+                {REPORT_REASONS.map((reason) => (
+                  <button
+                    key={reason.code}
+                    type="button"
+                    onClick={() => onReport(reason.code)}
+                    className="rounded-sm px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    {t(reason.translationKey)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1 pb-4">
+                <button
+                  type="button"
+                  onClick={onNotInterested}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-surface-2"
+                >
+                  <EyeOff size={16} className="text-muted-foreground" />
+                  {t('shortsNotInterested')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReporting(true)}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-surface-2"
+                >
+                  <Flag size={16} className="text-muted-foreground" />
+                  {t('report')}
+                </button>
+                <Link
+                  to={`/specialists/${short.business_page_id}`}
+                  onClick={onVisitPage}
+                  className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-surface-2"
+                >
+                  <UserPlus size={16} className="text-muted-foreground" />
+                  {t('shortsViewPage')}
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Comments reuse the platform's existing sheet, threading and comment_likes. */}
+      {comments && (
+        <div className="absolute inset-0 z-40">
+          <CommentSection
+            postId={short.id}
+            resourceType="short"
+            session={session}
+            onClose={() => setComments(false)}
+            onCommentCountChange={(delta) =>
+              onCountsChange(short.id, { comments_count: Math.max(0, short.comments_count + delta) })
+            }
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default ShortCard;

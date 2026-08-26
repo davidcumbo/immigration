@@ -53,6 +53,18 @@
  */
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
+import {
+  SHORTS_HARD_LIMITS,
+  SHORTS_POSTER_CONTENT_TYPE,
+  finalKeyFor,
+  isShortId,
+  isWebp,
+  mintPlaybackToken,
+  posterKeyFor,
+  probeMp4,
+  resolvePlaybackKey,
+  verifyPlaybackToken,
+} from './shorts';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -81,6 +93,7 @@ const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
 const MAX_JSON_BYTES = 512 * 1024;
 const MAX_CHAT_TOKENS = 4096;
 const MAX_GEMINI_TOKENS = 8192;
+const MAX_GEMINI_CASCADE_ATTEMPTS = 3;
 const UPLOAD_RATE_LIMIT_MAX = 40; // uploads per account/hour
 const UPLOAD_DAILY_BYTES_MAX = 250 * 1024 * 1024; // 250 MiB/account/day
 const ALLOWED_GEMINI_MODELS = new Set([
@@ -91,6 +104,28 @@ const ALLOWED_GEMINI_MODELS = new Set([
   "gemini-1.5-pro",
 ]);
 
+const POST_API_PATHS = new Set([
+  "/api/generate",
+  "/api/chat",
+  "/api/credits/checkout",
+  "/api/credits/webhook",
+  "/api/upload",
+  "/api/sign",
+  "/api/delete",
+  "/api/shorts/upload/init",
+  "/api/shorts/upload/complete",
+  "/api/shorts/upload/abort",
+  "/api/shorts/poster",
+  "/api/shorts/playback-token",
+]);
+
+// Shorts rate limits, layered on top of the per-page quotas the database enforces.
+// Counting PARTS rather than only sessions is what stops a caller from opening one upload
+// and then hammering the part endpoint.
+const SHORTS_INIT_RATE_LIMIT_MAX = 20;   // upload sessions per user per hour
+const SHORTS_PART_RATE_LIMIT_MAX = 400;  // part uploads per user per hour
+const SHORTS_TOKEN_RATE_LIMIT_MAX = 600; // playback-token mints per user per hour
+const SHORTS_MAX_TOKEN_IDS = 30;         // ids accepted per playback-token request
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
 
 ## Your responsibilities:
@@ -754,12 +789,8 @@ export function buildRestBody(contents: any, config: any): any {
   }
   if (config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain") gc.responseMimeType = config.responseMimeType;
   if (Object.keys(gc).length) body.generationConfig = gc;
-  if (config?.systemInstruction) {
-    body.systemInstruction =
-      typeof config.systemInstruction === "string"
-        ? { parts: [{ text: config.systemInstruction }] }
-        : config.systemInstruction;
-  }
+  const systemInstruction = sanitizeAiSystemInstruction(config?.systemInstruction);
+  if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
   return body;
 }
 
@@ -849,7 +880,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       "gemini-1.5-flash",
       "gemini-1.5-pro",
     ])
-  );
+  ).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
 
   let lastError: any = null;
   for (let attempt = 0; attempt < cascade.length; attempt++) {
@@ -1208,6 +1239,560 @@ async function handleCreditsWebhook(request: Request, env: Env): Promise<Respons
   return json({ received: true });
 }
 
+// =====================================================================================
+// Shorts — resumable R2 upload, zero-trust validation, tokenized playback.
+//
+// The database owns every authorization decision (shorts_begin_upload and friends re-check
+// ownership, page status, feature flags and quotas in their own bodies). This layer owns
+// the bytes: it moves them in and out of R2, measures what actually arrived, and never
+// lets an object become reachable before the database says it may be.
+// =====================================================================================
+
+/** PostgREST table read with the caller's own token, so RLS still applies. */
+async function callUserRest<T>(path: string, token: string, env: Env): Promise<T | null> {
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    });
+    if (!r.ok) return null;
+    return (await r.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+interface ShortUploadRow {
+  id: string;
+  short_id: string;
+  business_page_id: string;
+  r2_temp_key: string;
+  r2_multipart_id: string | null;
+  status: string;
+  part_size_bytes: number | null;
+  parts_total: number | null;
+  parts: Array<{ partNumber: number; etag: string }>;
+  upload_expires_at: string;
+}
+
+/** Loads an upload session the CALLER owns. RLS on short_uploads does the ownership check. */
+async function loadUploadSession(uploadId: string, token: string, env: Env): Promise<ShortUploadRow | null> {
+  if (!isShortId(uploadId)) return null;
+  const rows = await callUserRest<ShortUploadRow[]>(
+    `short_uploads?id=eq.${encodeURIComponent(uploadId)}&select=id,short_id,business_page_id,r2_temp_key,r2_multipart_id,status,part_size_bytes,parts_total,parts,upload_expires_at`,
+    token,
+    env
+  );
+  return Array.isArray(rows) && rows[0] ? rows[0] : null;
+}
+
+async function handleShortsUploadInit(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowRateLimit(userId, "shorts-init", 3600, SHORTS_INIT_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Too many upload attempts. Try again later." }, 429, { "Retry-After": "3600" });
+  }
+
+  let body: { business_page_id?: string; size_bytes?: number; idempotency_key?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 4096);
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." },
+      error instanceof RangeError ? 413 : 400);
+  }
+
+  if (!isShortId(body.business_page_id)) return json({ error: "Invalid business page." }, 400);
+  const size = Number(body.size_bytes);
+  if (!Number.isSafeInteger(size) || size <= 0 || size > SHORTS_HARD_LIMITS.MAX_SOURCE_BYTES) {
+    return json({ error: "Video exceeds the maximum allowed size." }, 413);
+  }
+  const idempotencyKey = typeof body.idempotency_key === "string"
+    ? body.idempotency_key.slice(0, 100).replace(/[^\w.:-]/g, "") : null;
+
+  // The database decides whether this account may publish for this page AT ALL, and
+  // whether the page still has quota. Nothing below runs if it says no.
+  const begun = await callUserRpc("shorts_begin_upload", {
+    p_business_page_id: body.business_page_id,
+    p_declared_size_bytes: size,
+    p_part_size_bytes: SHORTS_HARD_LIMITS.DEFAULT_PART_BYTES,
+    p_idempotency_key: idempotencyKey,
+  }, token, env);
+
+  if (!begun.ok || !begun.data?.success) {
+    return shortsRpcError(begun);
+  }
+
+  const tempKey: string = begun.data.temp_key;
+  let multipartId: string | null = begun.data.multipart_id ?? null;
+
+  // A resumed session already has its R2 multipart upload; only a fresh one opens a new
+  // one, so a retry can never orphan a second multipart upload holding storage.
+  if (!multipartId) {
+    const mpu = await env.MEDIA.createMultipartUpload(tempKey, {
+      httpMetadata: { contentType: "video/mp4" },
+    });
+    multipartId = mpu.uploadId;
+    const recorded = await callUserRpc("shorts_record_upload_progress", {
+      p_upload_id: begun.data.upload_id,
+      p_multipart_id: multipartId,
+    }, token, env);
+    if (!recorded.ok) {
+      // Could not persist the id — abort immediately rather than leaving an unreferenced
+      // multipart upload accruing storage no cleanup job could ever find.
+      await mpu.abort().catch(() => {});
+      return json({ error: "Could not start the upload. Please try again." }, 500);
+    }
+  }
+
+  return json({
+    upload_id: begun.data.upload_id,
+    short_id: begun.data.short_id,
+    resumed: begun.data.resumed === true,
+    part_size_bytes: begun.data.part_size_bytes,
+    parts_total: begun.data.parts_total,
+    parts: begun.data.parts ?? [],
+    expires_at: begun.data.expires_at,
+  });
+}
+
+/** Maps a database RPC failure onto a response, without leaking internals to the client. */
+function shortsRpcError(result: { ok: boolean; status: number; data: any }): Response {
+  const code = result.data?.code;
+  const map: Record<string, [number, string]> = {
+    "42501": [403, "Não tens permissão para publicar por esta página."],
+    S0001: [403, "A publicação de Shorts está desativada de momento."],
+    S0002: [423, COMPLIANCE_LOCK_MESSAGE],
+    S0003: [403, "A publicação de Shorts está suspensa para esta página."],
+    S0004: [429, "Demasiados pedidos. Tenta novamente mais tarde."],
+    S0005: [413, "O vídeo excede o tamanho máximo permitido."],
+    S0006: [409, "Este upload já foi finalizado."],
+    S0007: [429, "Já tens uploads a decorrer para esta página."],
+    S0008: [429, "Limite diário de Shorts atingido para esta página."],
+    S0009: [429, "Limite mensal de Shorts atingido para esta página."],
+    S0010: [429, "Limite mensal de volume de upload atingido para esta página."],
+    S0011: [429, "Limite de armazenamento atingido para esta página."],
+    S0012: [409, "Este Short não está num estado que permita esta ação."],
+    S0013: [410, "A sessão de upload expirou. Começa de novo."],
+    S0014: [400, "Parte de upload inválida."],
+    S0015: [400, "Caminho de media inválido."],
+    S0016: [409, "Este Short ainda não tem vídeo."],
+    S0017: [400, "Pedido inválido."],
+    "22001": [400, "O texto excede o limite permitido."],
+  };
+  const hit = code && map[code];
+  if (hit) return json({ error: hit[1], code }, hit[0]);
+  console.error("Shorts RPC failed:", result.status, result.data);
+  return json({ error: "Não foi possível processar o pedido." }, 500);
+}
+
+async function handleShortsUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const uploadId = url.searchParams.get("upload_id") || "";
+  const partNumber = Number(url.searchParams.get("part"));
+  if (!isShortId(uploadId) || !Number.isInteger(partNumber) || partNumber < 1
+      || partNumber > SHORTS_HARD_LIMITS.MAX_PARTS) {
+    return json({ error: "Invalid upload part." }, 400);
+  }
+  if (contentLengthExceeds(request, SHORTS_HARD_LIMITS.MAX_PART_BYTES)) {
+    return json({ error: "Upload part too large." }, 413);
+  }
+  if (!(await allowRateLimit(userId, "shorts-part", 3600, SHORTS_PART_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Too many upload requests." }, 429, { "Retry-After": "3600" });
+  }
+
+  const session = await loadUploadSession(uploadId, token, env);
+  // RLS already restricted the row to sessions this caller owns, so a miss here is either
+  // a bad id or someone else's upload — both answer the same way.
+  if (!session || !session.r2_multipart_id) return json({ error: "Upload not found." }, 404);
+  if (session.status !== "initialized" && session.status !== "uploading") {
+    return json({ error: "Upload is no longer accepting parts." }, 409);
+  }
+  if (new Date(session.upload_expires_at).getTime() <= Date.now()) {
+    return json({ error: "Upload session expired." }, 410);
+  }
+  if (session.parts_total && partNumber > session.parts_total) {
+    return json({ error: "Invalid upload part." }, 400);
+  }
+
+  // Buffered rather than streamed: R2 needs a known part length, and the ceiling above
+  // keeps this well inside the isolate's memory budget.
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength === 0) return json({ error: "Empty upload part." }, 400);
+  if (bytes.byteLength > SHORTS_HARD_LIMITS.MAX_PART_BYTES) {
+    return json({ error: "Upload part too large." }, 413);
+  }
+
+  try {
+    const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
+    const uploaded = await mpu.uploadPart(partNumber, bytes);
+    const recorded = await callUserRpc("shorts_record_upload_progress", {
+      p_upload_id: uploadId,
+      p_part_number: partNumber,
+      p_etag: uploaded.etag,
+    }, token, env);
+    if (!recorded.ok || !recorded.data?.success) return shortsRpcError(recorded);
+    return json({
+      success: true,
+      part: partNumber,
+      parts_completed: recorded.data.parts_completed,
+      parts_total: recorded.data.parts_total,
+    });
+  } catch (error) {
+    console.error("Shorts part upload failed:", uploadId, partNumber, error);
+    return json({ error: "Falha ao enviar esta parte do vídeo. Tenta novamente." }, 502);
+  }
+}
+
+async function handleShortsUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { upload_id?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const uploadId = body.upload_id || "";
+  const session = await loadUploadSession(uploadId, token, env);
+  if (!session || !session.r2_multipart_id) return json({ error: "Upload not found." }, 404);
+
+  // Idempotent: a mobile client that retries after a dropped response must not try to
+  // complete an already-completed multipart upload.
+  if (session.status === "uploaded") {
+    return json({ success: true, duplicate: true, short_id: session.short_id });
+  }
+
+  const parts = Array.isArray(session.parts) ? session.parts : [];
+  if (parts.length === 0) return json({ error: "No uploaded parts to finalize." }, 400);
+
+  let assembledSize = 0;
+  try {
+    const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
+    await mpu.complete(
+      parts
+        .slice()
+        .sort((a, b) => a.partNumber - b.partNumber)
+        .map((p) => ({ partNumber: p.partNumber, etag: p.etag }))
+    );
+    const head = await env.MEDIA.head(session.r2_temp_key);
+    assembledSize = head?.size ?? 0;
+  } catch (error) {
+    console.error("Shorts multipart completion failed:", uploadId, error);
+    await callUserRpc("shorts_abort_upload", { p_upload_id: uploadId, p_reason: "assembly_failed" }, token, env);
+    return json({ error: "Não foi possível finalizar o envio do vídeo." }, 502);
+  }
+
+  if (assembledSize <= 0 || assembledSize > SHORTS_HARD_LIMITS.MAX_SOURCE_BYTES) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("shorts_abort_upload", { p_upload_id: uploadId, p_reason: "size_out_of_range" }, token, env);
+    return json({ error: "O vídeo excede o tamanho máximo permitido." }, 413);
+  }
+
+  // ZERO TRUST: measure the bytes that actually landed. Everything the browser claimed
+  // about this file — its MIME type, its name, its duration — is ignored.
+  const probe = await probeMp4(env, session.r2_temp_key, assembledSize);
+  if (!probe.ok) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("shorts_abort_upload", { p_upload_id: uploadId, p_reason: probe.reason }, token, env);
+    return json({ error: shortsProbeMessage(probe.reason), code: probe.reason }, 415);
+  }
+
+  // The database applies the configured limits to the MEASURED facts and moves the short
+  // into quarantine. It can still reject here (e.g. an admin tightened max duration).
+  const completed = await callUserRpc("shorts_complete_upload", {
+    p_upload_id: uploadId,
+    p_source_size_bytes: assembledSize,
+    p_media: {
+      duration_seconds: probe.media.durationSeconds,
+      width: probe.media.width,
+      height: probe.media.height,
+      frame_rate: probe.media.frameRate,
+      video_codec: probe.media.videoCodec,
+      audio_codec: probe.media.audioCodec,
+    },
+  }, token, env);
+
+  if (!completed.ok) return shortsRpcError(completed);
+  if (!completed.data?.success) {
+    if (completed.data?.purge_key) {
+      ctx.waitUntil(env.MEDIA.delete(completed.data.purge_key).catch(() => {}));
+    }
+    return json({ error: shortsProbeMessage(completed.data?.error), code: completed.data?.error }, 415);
+  }
+
+  // Promote out of the quarantine prefix into the short's own immutable namespace.
+  const shortId: string = completed.data.short_id;
+  const finalKey = finalKeyFor(shortId);
+  try {
+    const source = await env.MEDIA.get(session.r2_temp_key);
+    if (!source) throw new Error("source object vanished");
+    await env.MEDIA.put(finalKey, source.body, {
+      httpMetadata: { contentType: "video/mp4", cacheControl: "public, max-age=31536000, immutable" },
+    });
+  } catch (error) {
+    console.error("Shorts promotion failed:", shortId, error);
+    return json({ error: "Não foi possível preparar o vídeo. Tenta novamente." }, 502);
+  }
+
+  const attached = await callUserRpc("shorts_attach_media", {
+    p_short_id: shortId,
+    p_video_path: finalKey,
+    p_processed_size_bytes: assembledSize,
+  }, token, env);
+  if (!attached.ok || !attached.data?.success) {
+    // The final object exists but the row does not point at it. Remove it rather than
+    // leaving storage nothing will ever reference or bill anyone for.
+    ctx.waitUntil(env.MEDIA.delete(finalKey).catch(() => {}));
+    return shortsRpcError(attached);
+  }
+
+  // The quarantine copy is redundant once the final object is referenced. Deleting it in
+  // the background keeps the response fast and is safe to retry: R2 deletes are idempotent.
+  ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+
+  return json({
+    success: true,
+    short_id: shortId,
+    status: "ready",
+    media: {
+      duration_seconds: probe.media.durationSeconds,
+      width: probe.media.width,
+      height: probe.media.height,
+      frame_rate: probe.media.frameRate,
+    },
+  });
+}
+
+function shortsProbeMessage(reason: string | undefined): string {
+  switch (reason) {
+    case "not_an_mp4":
+      return "Formato não suportado. Envia um vídeo MP4 (H.264).";
+    case "no_video_track":
+      return "O ficheiro não contém uma faixa de vídeo válida.";
+    case "unreadable_metadata":
+      return "Não foi possível ler o vídeo. O ficheiro pode estar corrompido.";
+    case "duration_out_of_range":
+      return "O vídeo é demasiado longo para um Short.";
+    case "dimensions_out_of_range":
+      return "A resolução do vídeo excede o máximo permitido.";
+    case "dimensions_unreadable":
+      return "Não foi possível determinar a resolução do vídeo.";
+    case "frame_rate_out_of_range":
+      return "A taxa de fotogramas do vídeo excede o máximo permitido.";
+    case "size_out_of_range":
+      return "O vídeo excede o tamanho máximo permitido.";
+    default:
+      return "O vídeo não passou a validação.";
+  }
+}
+
+async function handleShortsUploadAbort(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { upload_id?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isShortId(body.upload_id)) return json({ error: "Invalid upload." }, 400);
+
+  const aborted = await callUserRpc(
+    "shorts_abort_upload", { p_upload_id: body.upload_id, p_reason: "cancelled" }, token, env
+  );
+  if (!aborted.ok) return shortsRpcError(aborted);
+
+  const key: string | undefined = aborted.data?.purge_key;
+  const multipartId: string | undefined = aborted.data?.multipart_id;
+  if (key && multipartId) {
+    ctx.waitUntil(
+      env.MEDIA.resumeMultipartUpload(key, multipartId).abort().catch(() => {})
+    );
+  }
+  if (key) ctx.waitUntil(env.MEDIA.delete(key).catch(() => {}));
+  return json({ success: true });
+}
+
+/**
+ * Poster frame. The client sends PIXELS it captured from the <video> element, never a URL
+ * or a storage path — the server picks the key. The bytes are re-checked here because this
+ * object is later served as an image.
+ */
+async function handleShortsPoster(request: Request, env: Env, url: URL): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const shortId = url.searchParams.get("short_id") || "";
+  if (!isShortId(shortId)) return json({ error: "Invalid short." }, 400);
+  if (contentLengthExceeds(request, SHORTS_HARD_LIMITS.MAX_POSTER_BYTES)) {
+    return json({ error: "Poster too large." }, 413);
+  }
+
+  // Ownership is decided by the database, from the short's own page — never from anything
+  // in the request.
+  const rows = await callUserRest<Array<{ business_page_id: string }>>(
+    `shorts?id=eq.${encodeURIComponent(shortId)}&select=business_page_id`, token, env
+  );
+  const pageId = Array.isArray(rows) && rows[0] ? rows[0].business_page_id : null;
+  if (!pageId) return json({ error: "Short not found." }, 404);
+
+  const allowed = await callUserRpc("shorts_can_manage_page", { p_business_page_id: pageId }, token, env);
+  if (!allowed.ok || allowed.data !== true) return json({ error: "Forbidden." }, 403);
+
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength === 0) return json({ error: "Empty poster." }, 400);
+  if (bytes.byteLength > SHORTS_HARD_LIMITS.MAX_POSTER_BYTES) {
+    return json({ error: "Poster too large." }, 413);
+  }
+  if (!isWebp(bytes)) return json({ error: "Poster must be a WebP image." }, 415);
+
+  const key = posterKeyFor(shortId);
+  await env.MEDIA.put(key, bytes, {
+    httpMetadata: { contentType: SHORTS_POSTER_CONTENT_TYPE, cacheControl: "public, max-age=31536000, immutable" },
+  });
+
+  const attached = await callUserRpc("shorts_attach_media", {
+    p_short_id: shortId,
+    p_video_path: finalKeyFor(shortId),
+    p_poster_path: key,
+    p_thumbnail_path: key,
+  }, token, env);
+  if (!attached.ok || !attached.data?.success) return shortsRpcError(attached);
+
+  return json({ success: true, poster_path: key });
+}
+
+/**
+ * Mints short-lived playback tokens for a batch of shorts — one call per feed page, not
+ * one per media request. Visibility is checked HERE, against the database through the
+ * caller's own token, so an id the caller may not watch simply gets no token back.
+ */
+async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  // Published shorts are public, so an anonymous viewer is allowed a token. RLS still
+  // decides what they can see: without a token the anon key sees only public+approved rows.
+  const userId = token ? await getUserId(token, env) : null;
+  const restToken = userId && token ? token : env.SUPABASE_ANON_KEY;
+
+  if (userId && !(await allowRateLimit(userId, "shorts-token", 3600, SHORTS_TOKEN_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Too many requests." }, 429, { "Retry-After": "3600" });
+  }
+
+  let body: { short_ids?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 8192);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const ids = Array.isArray(body.short_ids)
+    ? body.short_ids.filter(isShortId).slice(0, SHORTS_MAX_TOKEN_IDS)
+    : [];
+  if (ids.length === 0) return json({ tokens: {} });
+
+  const visible = await callUserRest<Array<{ id: string }>>(
+    `shorts?id=in.(${ids.join(",")})&select=id`, restToken, env
+  );
+  const allowed = new Set((visible ?? []).map((row) => row.id));
+
+  const tokens: Record<string, { exp: number; sig: string }> = {};
+  for (const id of ids) {
+    if (!allowed.has(id)) continue;
+    tokens[id] = await mintPlaybackToken(id, env);
+  }
+  return json({ tokens, ttl: SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL });
+}
+
+/**
+ * Serves a Shorts media object. No database call happens here — that is the point: an HMAC
+ * proves the caller was handed this short by an authorized feed, and the edge cache is
+ * keyed on the path WITHOUT the token so a per-viewer token does not fragment the cache
+ * into one entry per viewer.
+ */
+async function serveShortsMedia(
+  request: Request, url: URL, env: Env, ctx: ExecutionContext
+): Promise<Response> {
+  const rest = url.pathname.slice("/shorts-media/".length);
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return new Response("Not found", { status: 404 });
+  const shortId = rest.slice(0, slash);
+  const file = rest.slice(slash + 1);
+
+  const key = resolvePlaybackKey(shortId, file);
+  if (!key) return new Response("Not found", { status: 404 });
+
+  const ok = await verifyPlaybackToken(
+    shortId, url.searchParams.get("exp"), url.searchParams.get("sig"), env
+  );
+  if (!ok) return new Response("Forbidden or link expired", { status: 403 });
+
+  const range = request.headers.get("Range");
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
+
+  // Range requests (the browser seeking within a video) go straight to R2: caching partial
+  // responses under one key would serve the wrong bytes to the next viewer.
+  if (!range) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  let parsedRange: { offset: number; length: number } | undefined;
+  if (range) {
+    const match = /^bytes=(\d+)-(\d*)$/.exec(range.trim());
+    if (match) {
+      const start = Number(match[1]);
+      const end = match[2] ? Number(match[2]) : undefined;
+      if (Number.isSafeInteger(start) && start >= 0) {
+        parsedRange = end !== undefined && Number.isSafeInteger(end) && end >= start
+          ? { offset: start, length: end - start + 1 }
+          : { offset: start, length: Number.MAX_SAFE_INTEGER };
+      }
+    }
+  }
+
+  const object = parsedRange
+    ? await env.MEDIA.get(key, {
+        range: parsedRange.length === Number.MAX_SAFE_INTEGER
+          ? { offset: parsedRange.offset }
+          : parsedRange,
+      })
+    : await env.MEDIA.get(key);
+
+  if (!object) return new Response("Not found", { status: 404 });
+
+  const headers = new Headers(SECURITY_HEADERS);
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", `public, max-age=${SHORTS_HARD_LIMITS.MEDIA_CACHE_SECONDS}`);
+  // Same reasoning as /media/*: uploads made from one of this project's several hostnames
+  // must still load on the others.
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+
+  if (object.range && "offset" in object.range) {
+    const start = object.range.offset ?? 0;
+    const length = object.range.length ?? object.size - start;
+    headers.set("Content-Range", `bytes ${start}-${start + length - 1}/${object.size}`);
+    headers.set("Content-Length", String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+
+  headers.set("Content-Length", String(object.size));
+  const response = new Response(object.body, { headers });
+  if (!range) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
 async function serveMedia(key: string, env: Env): Promise<Response> {
   // Public route must never serve private objects.
   if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
@@ -1240,11 +1825,34 @@ async function servePrivate(key: string, url: URL, env: Env): Promise<Response> 
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname, origin } = url;
 
     try {
+      // --- Shorts ---------------------------------------------------------------
+      if (pathname === "/api/shorts/upload/init" && request.method === "POST") {
+        return await handleShortsUploadInit(request, env);
+      }
+      if (pathname === "/api/shorts/upload/part" && request.method === "PUT") {
+        return await handleShortsUploadPart(request, env, url);
+      }
+      if (pathname === "/api/shorts/upload/complete" && request.method === "POST") {
+        return await handleShortsUploadComplete(request, env, ctx);
+      }
+      if (pathname === "/api/shorts/upload/abort" && request.method === "POST") {
+        return await handleShortsUploadAbort(request, env, ctx);
+      }
+      if (pathname === "/api/shorts/poster" && request.method === "POST") {
+        return await handleShortsPoster(request, env, url);
+      }
+      if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
+        return await handleShortsPlaybackToken(request, env);
+      }
+      if (pathname.startsWith("/shorts-media/") && request.method === "GET") {
+        return await serveShortsMedia(request, url, env, ctx);
+      }
+
       if (pathname === "/api/generate" && request.method === "POST") {
         return await handleGenerate(request, env);
       }
@@ -1271,6 +1879,17 @@ export default {
       }
       if (pathname.startsWith("/private/") && request.method === "GET") {
         return await servePrivate(decodeURIComponent(pathname.slice("/private/".length)), url, env);
+      }
+      if (pathname.startsWith("/api/")) {
+        if (POST_API_PATHS.has(pathname)) {
+          return json({ error: "Method not allowed." }, 405, { Allow: "POST" });
+        }
+        // The Shorts part endpoint is the one PUT route, so a POST to it is a wrong-method
+        // mistake rather than a missing endpoint — say so instead of a misleading 404.
+        if (pathname === "/api/shorts/upload/part") {
+          return json({ error: "Method not allowed." }, 405, { Allow: "PUT" });
+        }
+        return json({ error: "API endpoint not found." }, 404);
       }
     } catch (error: any) {
       // error.message can carry raw upstream response bodies, stack-adjacent detail,

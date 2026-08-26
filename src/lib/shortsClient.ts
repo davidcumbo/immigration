@@ -1,0 +1,401 @@
+/**
+ * Shorts — typed client for the database RPCs and the Worker routes.
+ *
+ * Every mutation goes through a SECURITY DEFINER RPC that re-checks authorization in
+ * Postgres, so nothing here needs to be (or can be) trusted. This module's job is types,
+ * one place for the endpoint names, and turning database error codes into messages a
+ * person can act on.
+ */
+
+import { supabase } from './supabase';
+import type { Json } from './database.types';
+import type { ShortsConfig, ShortsSurface } from './shortsConfig';
+import { DEFAULT_SHORTS_CONFIG } from './shortsConfig';
+
+export interface ShortFeedItem {
+  id: string;
+  business_page_id: string;
+  page_name: string | null;
+  page_logo_url: string | null;
+  page_category: string | null;
+  page_public_id: string | null;
+  author_user_id: string;
+  caption: string | null;
+  category: string | null;
+  language: string | null;
+  duration_seconds: number | null;
+  width: number | null;
+  height: number | null;
+  aspect_ratio: number | null;
+  playback_type: 'mp4' | 'hls';
+  video_path: string | null;
+  master_manifest_path: string | null;
+  poster_path: string | null;
+  thumbnail_path: string | null;
+  likes_count: number;
+  comments_count: number;
+  shares_count: number;
+  saves_count: number;
+  views_count: number;
+  is_sponsored: boolean;
+  published_at: string | null;
+  viewer_liked: boolean;
+  viewer_saved: boolean;
+  viewer_following: boolean;
+  score: number | null;
+}
+
+export interface ShortStudioItem {
+  id: string;
+  caption: string | null;
+  status: string;
+  moderation_status: string;
+  moderation_reason: string | null;
+  failure_reason: string | null;
+  visibility: string;
+  poster_path: string | null;
+  video_path: string | null;
+  playback_type: 'mp4' | 'hls';
+  duration_seconds: number | null;
+  views_count: number;
+  likes_count: number;
+  comments_count: number;
+  shares_count: number;
+  saves_count: number;
+  quality_score: number;
+  created_at: string;
+  published_at: string | null;
+}
+
+export interface ShortEngagementEvent {
+  type:
+    | 'impression' | 'view' | 'watch' | 'completed' | 'replayed' | 'skipped'
+    | 'shared' | 'profile_visit' | 'followed' | 'not_interested';
+  watch_ms?: number;
+  percent?: number;
+}
+
+/** A playback token is minted per short and lives a couple of hours. */
+export interface ShortPlaybackToken {
+  exp: number;
+  sig: string;
+}
+
+/**
+ * Turns a Postgres error into something worth showing. The custom S00xx codes come from
+ * the Shorts RPCs; 42501 is the platform's standard "not allowed", which for these paths
+ * almost always means the account is not a publisher for that page.
+ */
+export function shortsErrorMessage(error: unknown, fallback = 'Ocorreu um erro. Tenta novamente.'): string {
+  const err = error as { code?: string; message?: string } | null;
+  if (!err) return fallback;
+  switch (err.code) {
+    case '42501': return 'Não tens permissão para esta ação.';
+    case 'S0001': return 'A publicação de Shorts está desativada de momento.';
+    case 'S0002': return 'Conta bloqueada: conclui a verificação exigida pela administração.';
+    case 'S0003': return 'A publicação de Shorts está suspensa para esta página.';
+    case 'S0004': return 'Demasiados pedidos. Tenta novamente daqui a pouco.';
+    case 'S0005': return 'O vídeo excede o tamanho máximo permitido.';
+    case 'S0006': return 'Este envio já foi finalizado.';
+    case 'S0007': return 'Já tens envios a decorrer para esta página.';
+    case 'S0008': return 'Limite diário de Shorts atingido para esta página.';
+    case 'S0009': return 'Limite mensal de Shorts atingido para esta página.';
+    case 'S0010': return 'Limite mensal de volume de envio atingido para esta página.';
+    case 'S0011': return 'Limite de armazenamento atingido para esta página.';
+    case 'S0012': return 'Este Short não está num estado que permita esta ação.';
+    case 'S0013': return 'A sessão de envio expirou. Começa de novo.';
+    case 'S0016': return 'Este Short ainda não tem vídeo.';
+    case '22001': return 'O texto excede o limite permitido.';
+    default: return err.message || fallback;
+  }
+}
+
+async function authHeader(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// --- Configuration --------------------------------------------------------------------
+export async function fetchShortsConfig(): Promise<ShortsConfig> {
+  const { data, error } = await supabase.rpc('shorts_get_config');
+  if (error || !data) return DEFAULT_SHORTS_CONFIG;
+  return { ...DEFAULT_SHORTS_CONFIG, ...(data as unknown as ShortsConfig) };
+}
+
+// --- Feeds ----------------------------------------------------------------------------
+export async function fetchForYouFeed(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
+  const { data, error } = await supabase.rpc('shorts_for_you_feed', {
+    p_limit: limit,
+    p_exclude: exclude,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  const { data, error } = await supabase.rpc('shorts_following_feed', {
+    p_limit: limit,
+    p_before: before,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+export async function fetchPageShorts(businessPageId: string, limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  const { data, error } = await supabase.rpc('shorts_page_feed', {
+    p_business_page_id: businessPageId,
+    p_limit: limit,
+    p_before: before,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortFeedItem[];
+}
+
+export async function fetchShortById(shortId: string): Promise<ShortFeedItem | null> {
+  const { data, error } = await supabase.rpc('shorts_get_one', { p_short_id: shortId });
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as ShortFeedItem[];
+  return rows[0] ?? null;
+}
+
+// --- Playback -------------------------------------------------------------------------
+/**
+ * One round trip per feed page, not one per media request. The Worker checks each id is
+ * actually visible to this viewer before minting, so an unpublished short simply comes
+ * back without a token and stays unplayable.
+ */
+export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
+  if (shortIds.length === 0) return {};
+  const res = await fetch('/api/shorts/playback-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+    body: JSON.stringify({ short_ids: shortIds }),
+  });
+  if (!res.ok) return {};
+  const body = (await res.json()) as { tokens?: Record<string, ShortPlaybackToken> };
+  return body.tokens ?? {};
+}
+
+/**
+ * Builds a playback URL from an opaque R2 key. The database stores keys, never URLs, so
+ * the delivery domain is a deployment concern rather than something baked into data.
+ */
+export function shortMediaUrl(
+  shortId: string,
+  path: string | null,
+  token: ShortPlaybackToken | undefined
+): string | null {
+  if (!path || !token) return null;
+  const file = path.slice(path.lastIndexOf('/') + 1);
+  if (!file) return null;
+  return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.exp}&sig=${token.sig}`;
+}
+
+// --- Engagement -----------------------------------------------------------------------
+export async function recordShortEngagement(
+  shortId: string,
+  events: ShortEngagementEvent[],
+  surface: ShortsSurface
+): Promise<void> {
+  if (events.length === 0) return;
+  // Fire-and-forget by design: losing a batch of telemetry must never interrupt playback
+  // or surface an error to someone who is just watching a video.
+  const { error } = await supabase.rpc('shorts_record_engagement', {
+    p_short_id: shortId,
+    // The RPC takes jsonb; the generated Json type has an index signature our interface
+    // deliberately does not, so this crosses that boundary explicitly.
+    p_events: events as unknown as Json,
+    p_surface: surface,
+  });
+  if (error && import.meta.env.DEV) console.warn('shorts engagement failed', error);
+}
+
+export async function toggleShortLike(shortId: string, liked: boolean): Promise<void> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error('not-authenticated');
+  if (liked) {
+    const { error } = await supabase.from('short_likes').insert({ short_id: shortId, user_id: userId });
+    // A double-tap racing itself lands as a duplicate key; the desired state is already
+    // reached, so that is a success, not an error worth showing.
+    if (error && error.code !== '23505') throw error;
+  } else {
+    const { error } = await supabase
+      .from('short_likes').delete().eq('short_id', shortId).eq('user_id', userId);
+    if (error) throw error;
+  }
+}
+
+export async function toggleShortSave(shortId: string, saved: boolean): Promise<void> {
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error('not-authenticated');
+  if (saved) {
+    const { error } = await supabase
+      .from('saved_items').insert({ user_id: userId, item_type: 'short', short_id: shortId });
+    if (error && error.code !== '23505') throw error;
+  } else {
+    const { error } = await supabase
+      .from('saved_items').delete().eq('short_id', shortId).eq('user_id', userId);
+    if (error) throw error;
+  }
+}
+
+export async function setShortNotInterested(shortId: string, value = true): Promise<void> {
+  const { error } = await supabase.rpc('shorts_set_not_interested', {
+    p_short_id: shortId,
+    p_value: value,
+  });
+  if (error) throw error;
+}
+
+export async function reportShort(shortId: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('shorts_report', { p_short_id: shortId, p_reason: reason });
+  if (error) throw error;
+}
+
+// --- Creator studio -------------------------------------------------------------------
+export async function fetchMyPageShorts(businessPageId: string): Promise<ShortStudioItem[]> {
+  const { data, error } = await supabase.rpc('shorts_my_page_shorts', {
+    p_business_page_id: businessPageId,
+    p_limit: 60,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortStudioItem[];
+}
+
+export async function publishShort(input: {
+  shortId: string;
+  caption: string | null;
+  category: string | null;
+  countryId: string | null;
+  visibility: 'public' | 'followers' | 'private';
+  language: string | null;
+}): Promise<{ status: string; moderation_status: string }> {
+  const { data, error } = await supabase.rpc('shorts_publish', {
+    p_short_id: input.shortId,
+    p_caption: input.caption,
+    p_category: input.category,
+    p_country_id: input.countryId,
+    p_visibility: input.visibility,
+    p_language: input.language,
+  });
+  if (error) throw error;
+  return data as unknown as { status: string; moderation_status: string };
+}
+
+export async function deleteShort(shortId: string): Promise<void> {
+  const { error } = await supabase.rpc('shorts_delete', { p_short_id: shortId });
+  if (error) throw error;
+}
+
+export async function fetchCreatorAnalytics(businessPageId: string, days = 30): Promise<unknown> {
+  const { data, error } = await supabase.rpc('shorts_creator_analytics', {
+    p_business_page_id: businessPageId,
+    p_days: days,
+  });
+  if (error) throw error;
+  return data;
+}
+
+// --- Admin / moderation ---------------------------------------------------------------
+export interface ShortsAdminRow {
+  id: string;
+  caption: string | null;
+  status: string;
+  moderation_status: string;
+  moderation_reason: string | null;
+  failure_reason: string | null;
+  visibility: string;
+  duration_seconds: number | null;
+  width: number | null;
+  height: number | null;
+  playback_type: 'mp4' | 'hls';
+  poster_path: string | null;
+  video_path: string | null;
+  source_size_bytes: number | null;
+  processed_size_bytes: number | null;
+  views_count: number;
+  impressions_count: number;
+  likes_count: number;
+  comments_count: number;
+  shares_count: number;
+  quality_score: number;
+  exploration_stage: number;
+  reports_count: number;
+  pending_reports: number;
+  business_page_id: string;
+  page_name: string | null;
+  page_suspended: boolean;
+  author_user_id: string | null;
+  author_name: string | null;
+  created_at: string;
+  published_at: string | null;
+  deleted_at: string | null;
+}
+
+export async function fetchShortsAdminList(filters: {
+  status?: string | null;
+  moderationStatus?: string | null;
+  businessPageId?: string | null;
+  search?: string | null;
+  limit?: number;
+  offset?: number;
+}): Promise<{ total: number; items: ShortsAdminRow[] }> {
+  const { data, error } = await supabase.rpc('shorts_admin_list', {
+    p_status: filters.status ?? null,
+    p_moderation_status: filters.moderationStatus ?? null,
+    p_business_page_id: filters.businessPageId ?? null,
+    p_search: filters.search ?? null,
+    p_limit: filters.limit ?? 25,
+    p_offset: filters.offset ?? 0,
+  });
+  if (error) throw error;
+  return (data ?? { total: 0, items: [] }) as unknown as { total: number; items: ShortsAdminRow[] };
+}
+
+export type ShortModerationDecision = 'approve' | 'reject' | 'remove' | 'review' | 'restore';
+
+export async function moderateShort(
+  shortId: string, decision: ShortModerationDecision, reason?: string
+): Promise<void> {
+  const { error } = await supabase.rpc('shorts_admin_moderate', {
+    p_short_id: shortId,
+    p_decision: decision,
+    p_reason: reason ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function setShortsPageSuspension(
+  businessPageId: string, suspended: boolean, reason?: string
+): Promise<void> {
+  const { error } = await supabase.rpc('shorts_admin_set_page_suspension', {
+    p_business_page_id: businessPageId,
+    p_suspended: suspended,
+    p_reason: reason ?? null,
+    p_daily_upload_limit: null,
+    p_monthly_upload_limit: null,
+  });
+  if (error) throw error;
+}
+
+export async function retryShortProcessing(shortId: string): Promise<void> {
+  const { error } = await supabase.rpc('shorts_admin_retry_processing', { p_short_id: shortId });
+  if (error) throw error;
+}
+
+export async function fetchShortsOverview(): Promise<unknown> {
+  const { data, error } = await supabase.rpc('shorts_admin_overview');
+  if (error) throw error;
+  return data;
+}
+
+export async function updateShortsSettings(patch: Record<string, unknown>): Promise<unknown> {
+  const { data, error } = await supabase.rpc('shorts_admin_update_settings', {
+    p_patch: patch as Json,
+  });
+  if (error) throw error;
+  return data;
+}

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2 } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
+import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { AdminPostApprovals } from '../components/AdminPostApprovals';
 import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
@@ -326,6 +327,9 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   panfiloai: 'panfiloai',
   badreviews: 'badreviews',
   credits: 'ai_credits',
+  // Its own permission, not folded into 'approvals'/'reports': Shorts moderation is a
+  // distinct job and delegating it should not widen anyone's reach beyond it.
+  shorts: 'shorts',
 };
 
 export function AdminPage() {
@@ -333,7 +337,7 @@ export function AdminPage() {
   const { addToast } = useToast();
   const { worker } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts';
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
@@ -1732,6 +1736,7 @@ export function AdminPage() {
             { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
             { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
+            { id: 'shorts', label: t('shorts'), icon: Clapperboard },
             { id: 'financial', label: t('finTab') || 'Financeiro', icon: Landmark },
           ].filter((tab) => tab.id === 'home' ? access === 'worker' : (access === 'admin' || workerPermittedTabs.includes(tab.id))).map((tab) => {
             const isActive = activeTab === tab.id;
@@ -3509,6 +3514,8 @@ export function AdminPage() {
               )}
             </div>
           )}
+
+          {activeTab === 'shorts' && <ShortsAdminPanel />}
 
           {activeTab === 'credits' && (
             <div className="space-y-8">

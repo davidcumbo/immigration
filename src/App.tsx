@@ -53,6 +53,7 @@ const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
 const MyGroups = lazy(() => import('./pages/MyGroups'));
 const BlogPage = lazy(() => import('./pages/BlogPage').then(m => ({ default: m.BlogPage })));
+const ShortsPage = lazy(() => import('./pages/ShortsPage').then(m => ({ default: m.ShortsPage })));
 const OptimizedUsersPage = lazy(() => import('./pages/OptimizedDemo').then(m => ({ default: m.OptimizedUsersPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
@@ -164,7 +165,7 @@ function BusinessPageWrapper() {
         isVerified: businessData.is_verified,
         status: businessData.status,
         public_id: businessData.public_id,
-        services: servicesData.map((s: any) => ({
+        services: (servicesData ?? []).map((s: any) => ({
           id: s.id,
           title: s.title || s.name,
           price: s.price,
@@ -394,9 +395,9 @@ function AppContent() {
     ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility',
      '/', '/specialists', '/services', '/accommodations', '/jobs', '/education', '/blog',
      '/countries', '/market', '/turismo', '/eventos', '/statistics', '/process',
-     '/community', '/community-groups', '/register-business',
+     '/community', '/community-groups', '/register-business', '/shorts',
     ].includes(location.pathname) ||
-    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/', '/turismo/jornada/']
+    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/', '/turismo/jornada/', '/shorts/']
       .some((prefix) => location.pathname.startsWith(prefix));
 
   if (!session && !isPublicRoute) {
@@ -437,6 +438,7 @@ function AppContent() {
               <Route path="/auth" element={session ? <Navigate to={worker ? '/admin' : '/'} replace /> : <AuthPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/community-groups" element={<CommunityGroupsPage />} />
+              <Route path="/groups" element={<Navigate to="/community-groups" replace />} />
               <Route path="/countries" element={<CountriesPage />} />
               <Route path="/specialists" element={<SpecialistsPage />} />
               <Route path="/register-business" element={<RegisterBusinessPage />} />
@@ -455,6 +457,10 @@ function AppContent() {
               <Route path="/accommodations/:id" element={<AccommodationsPage />} />
               <Route path="/education" element={<EducationPage />} />
               <Route path="/blog" element={<BlogPage />} />
+              {/* Shorts are browsable logged-out, like the other content pages. Publishing
+                  is gated server-side by business-page ownership, not by this route. */}
+              <Route path="/shorts" element={<ShortsPage />} />
+              <Route path="/shorts/:id" element={<ShortsPage />} />
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobsPage />} />
               <Route path="/market" element={<MarketPage />} />
@@ -478,7 +484,6 @@ function AppContent() {
               <Route path="/search" element={<SearchPage />} />
               <Route path="/statistics" element={<ScholarshipsPage />} />
               <Route path="/statistics/:id" element={<ScholarshipsPage />} />
-              <Route path="/countries" element={<CountriesPage />} />
               <Route path="/countries/:id" element={<CountriesPage />} />
               <Route path="/profile" element={session ? <ProfilePage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile/community" element={session ? <InPersonCommunityPage /> : <Navigate to="/auth" replace />} />

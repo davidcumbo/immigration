@@ -502,7 +502,8 @@ export async function getCurrentReportingPeriod(): Promise<{ id: string; name: s
 export type WorkerPermission =
   | 'users' | 'approvals' | 'ai_credits' | 'leadership'
   | 'geral' | 'businesses' | 'activations' | 'deactivated' | 'publicity'
-  | 'scholarships' | 'blog' | 'messages' | 'reports' | 'panfiloai' | 'badreviews';
+  | 'scholarships' | 'blog' | 'messages' | 'reports' | 'panfiloai' | 'badreviews'
+  | 'shorts';
 
 export interface WorkerRosterRow {
   worker_id: string;

@@ -1,0 +1,160 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Plus, Video } from 'lucide-react';
+import { useAuth } from '../lib/AuthContext';
+import { QUERY_TIMING } from '../lib/queryPolicy';
+import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from '../lib/shortsConfig';
+import type { ShortFeedItem } from '../lib/shortsClient';
+import {
+  fetchFollowingFeed, fetchForYouFeed, fetchShortById, fetchShortsConfig,
+} from '../lib/shortsClient';
+import { ShortsFeed } from '../components/shorts/ShortsFeed';
+import { ShortComposer } from '../components/shorts/ShortComposer';
+import { cn } from '../lib/utils';
+
+type Tab = 'for_you' | 'following';
+
+/**
+ * The Shorts surface.
+ *
+ * Sized against the app chrome rather than the raw viewport: the Layout already reserves
+ * 48px for the navbar and 5rem for the mobile bottom nav, so the feed claims exactly what
+ * is left. `dvh` rather than `vh` so an iOS address bar collapsing does not leave a card
+ * cropped or a gap under it.
+ */
+export function ShortsPage() {
+  const { id: deepLinkId } = useParams<{ id?: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [tab, setTab] = useState<Tab>('for_you');
+  const [composing, setComposing] = useState(false);
+  const [feedNonce, setFeedNonce] = useState(0);
+
+  // Resolved outside the key: the config is scoped to the viewer (publishable_pages
+  // differs per account), but the query is valid for a logged-out visitor too, so it has
+  // an identity rather than an enabled guard.
+  const viewerKey = user ? user.id : 'anon';
+
+  const { data: config = DEFAULT_SHORTS_CONFIG } = useQuery({
+    queryKey: ['shorts-config', viewerKey],
+    queryFn: fetchShortsConfig,
+    staleTime: QUERY_TIMING.standardStaleTime,
+  });
+
+  // A deep-linked short opens first and then the normal feed continues beneath it.
+  const { data: deepLinkShort = null } = useQuery({
+    queryKey: ['shorts-one', deepLinkId ?? ''],
+    queryFn: () => fetchShortById(deepLinkId as string),
+    enabled: Boolean(deepLinkId),
+    staleTime: QUERY_TIMING.standardStaleTime,
+  });
+
+  // Anonymous visitors have no follow graph, so the Following tab is meaningless for them.
+  useEffect(() => {
+    if (!user && tab === 'following') setTab('for_you');
+  }, [user, tab]);
+
+  const loadForYou = useCallback(
+    ({ excludeIds }: { excludeIds: string[]; before: string | null }) =>
+      fetchForYouFeed(SHORTS_PLAYBACK.feedPageSize, excludeIds),
+    []
+  );
+
+  const loadFollowing = useCallback(
+    ({ before }: { excludeIds: string[]; before: string | null }) =>
+      fetchFollowingFeed(SHORTS_PLAYBACK.feedPageSize, before),
+    []
+  );
+
+  const canPublish = config.publishing_enabled && config.publishable_pages.some((page) => !page.suspended);
+
+  const initialShort: ShortFeedItem | null = useMemo(
+    () => (tab === 'for_you' ? deepLinkShort : null),
+    [tab, deepLinkShort]
+  );
+
+  if (!config.enabled) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-8 text-center">
+        <Video size={28} className="text-muted-foreground" />
+        <h1 className="text-base font-semibold text-foreground">Shorts</h1>
+        <p className="text-sm font-semibold leading-relaxed text-muted-foreground">
+          Os Shorts estão temporariamente indisponíveis.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-[calc(100dvh-48px-5rem)] w-full overflow-hidden bg-black md:h-[calc(100dvh-48px)]">
+      {/* Tabs float over the video rather than pushing it down, so a Short always fills
+          the full height it was shot for. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-center gap-1 p-3">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/40 p-1 backdrop-blur-sm">
+          {(user ? (['for_you', 'following'] as Tab[]) : (['for_you'] as Tab[])).map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => {
+                setTab(value);
+                // Switching tabs starts a genuinely fresh stream rather than appending to
+                // the previous one.
+                setFeedNonce((nonce) => nonce + 1);
+                if (deepLinkId) navigate('/shorts', { replace: true });
+              }}
+              aria-pressed={tab === value}
+              className={cn(
+                'rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                tab === value ? 'bg-white/90 text-black' : 'text-white/80 hover:text-white'
+              )}
+            >
+              {value === 'for_you' ? 'Para ti' : 'A seguir'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {canPublish && (
+        <button
+          type="button"
+          onClick={() => setComposing(true)}
+          className="absolute left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          aria-label="Publicar um Short"
+        >
+          <Plus size={20} />
+        </button>
+      )}
+
+      {tab === 'for_you' ? (
+        <ShortsFeed
+          key={`for_you-${feedNonce}`}
+          surface="for_you"
+          loadPage={loadForYou}
+          initialShort={initialShort}
+          resetKey={`for_you-${feedNonce}-${deepLinkId ?? ''}`}
+          emptyMessage="Ainda não há Shorts para mostrar. Volta em breve."
+        />
+      ) : (
+        <ShortsFeed
+          key={`following-${feedNonce}`}
+          surface="following"
+          loadPage={loadFollowing}
+          resetKey={`following-${feedNonce}`}
+          emptyMessage="Segue páginas para veres os Shorts delas aqui."
+        />
+      )}
+
+      {composing && (
+        <ShortComposer
+          config={config}
+          onClose={() => setComposing(false)}
+          onPublished={() => setFeedNonce((nonce) => nonce + 1)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default ShortsPage;

@@ -21,4 +21,9 @@ export const WORKER_PERMISSIONS: { key: WorkerPermission; labelKey: string; fall
   { key: 'panfiloai', labelKey: 'permPanfiloAi', fallback: 'Panfilo.ai Intelligence' },
   { key: 'badreviews', labelKey: 'permBadreviews', fallback: 'Más Avaliações' },
   { key: 'ai_credits', labelKey: 'permAiCredits', fallback: 'Créditos IA' },
+  // Deliberately its own permission rather than riding on 'approvals' or 'reports':
+  // granting someone the Shorts moderation queue should not also hand them post
+  // approvals or the platform-wide report queue. See shorts_can_moderate() in
+  // supabase/migrations/20260826090000_shorts_core.sql.
+  { key: 'shorts', labelKey: 'permShorts', fallback: 'Shorts' },
 ];

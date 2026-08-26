@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, ArrowLeft, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus } from 'lucide-react';
+import { MapPin, ArrowLeft, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -22,6 +22,7 @@ import type { Editor } from '@tiptap/react';
 import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
+import { BusinessShortsTab } from './shorts/BusinessShortsTab';
 import { PostSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
 import { Session } from '@supabase/supabase-js';
@@ -244,7 +245,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'posts' | 'services' | 'reviews' | 'appointments' | 'menu'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'shorts' | 'services' | 'reviews' | 'appointments' | 'menu'>('posts');
   const [isOwner, setIsOwner] = useState(false);
   const [isCheckingOwnership, setIsCheckingOwnership] = useState(true);
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
@@ -1872,7 +1873,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       an owner can have up to five tabs against that page's six
                       but narrower ones. */}
                   <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide md:justify-center">
-                    {(['posts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
+                    {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setActiveTab(tab as any)}
@@ -1884,6 +1885,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         )}
                       >
                         {tab === 'posts' && <Grid size={14} />}
+                        {tab === 'shorts' && <Clapperboard size={14} />}
                         {tab === 'services' && <Briefcase size={14} />}
                         {tab === 'menu' && <FileText size={14} />}
                         {tab === 'reviews' && <Star size={14} />}
@@ -1987,6 +1989,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     );
                   })
                 )}
+              </div>
+            )}
+
+            {activeTab === 'shorts' && (
+              <div className="mx-auto flex w-full max-w-2xl justify-center">
+                <BusinessShortsTab businessPageId={profile.id} isOwner={isOwner} />
               </div>
             )}
 
@@ -2455,7 +2463,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <span className="text-sm font-semibold text-foreground truncate">{group.name}</span>
                     </Link>
                     <button 
-                      onClick={() => navigate(`/groups?id=${group.id}`)}
+                      onClick={() => navigate(`/community-groups?id=${group.id}`)}
                       className="p-1.5 text-muted-foreground hover:text-foreground transition-colors"
                     >
                       <Plus size={14} />

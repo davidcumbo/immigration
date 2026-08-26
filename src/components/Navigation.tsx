@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3 } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -764,6 +764,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 md: resets every grid/tile class back to the row layout. */}
             <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
+                { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },

@@ -1,0 +1,301 @@
+import { describe, it, expect } from 'vitest';
+import {
+  SHORTS_HARD_LIMITS,
+  finalKeyFor,
+  isShortId,
+  isWebp,
+  mintPlaybackToken,
+  posterKeyFor,
+  probeMp4,
+  resolvePlaybackKey,
+  tempKeyFor,
+  verifyPlaybackToken,
+} from './shorts';
+import type { Env } from './index';
+
+const env = { SIGNING_SECRET: 'shorts-test-secret' } as unknown as Env;
+
+const SHORT_ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+const OTHER_ID = '11111111-2222-3333-4444-555555555555';
+
+// --- Path handling: the object-key attack surface ---------------------------------------
+describe('resolvePlaybackKey', () => {
+  it('maps a video file into the short own namespace', () => {
+    expect(resolvePlaybackKey(SHORT_ID, 'video.mp4')).toBe(`shorts/final/${SHORT_ID}/video.mp4`);
+  });
+
+  it('maps a poster into the thumbnails namespace', () => {
+    expect(resolvePlaybackKey(SHORT_ID, 'poster.webp')).toBe(`shorts/thumbnails/${SHORT_ID}/poster.webp`);
+  });
+
+  it('refuses path traversal in the file segment', () => {
+    expect(resolvePlaybackKey(SHORT_ID, '../../private/journey/secret.pdf')).toBeNull();
+    expect(resolvePlaybackKey(SHORT_ID, '..%2Fvideo.mp4')).toBeNull();
+    expect(resolvePlaybackKey(SHORT_ID, 'a/b.mp4')).toBeNull();
+  });
+
+  it('refuses a non-uuid short id, so no other prefix can be addressed', () => {
+    expect(resolvePlaybackKey('private', 'video.mp4')).toBeNull();
+    expect(resolvePlaybackKey('../private', 'video.mp4')).toBeNull();
+    expect(resolvePlaybackKey('', 'video.mp4')).toBeNull();
+  });
+
+  it('refuses file types that are not part of the Shorts pipeline', () => {
+    expect(resolvePlaybackKey(SHORT_ID, 'source.exe')).toBeNull();
+    expect(resolvePlaybackKey(SHORT_ID, 'index.html')).toBeNull();
+    expect(resolvePlaybackKey(SHORT_ID, 'video.mp4.html')).toBeNull();
+  });
+});
+
+describe('isShortId', () => {
+  it('accepts a uuid and rejects anything else', () => {
+    expect(isShortId(SHORT_ID)).toBe(true);
+    expect(isShortId('not-a-uuid')).toBe(false);
+    expect(isShortId(null)).toBe(false);
+    expect(isShortId(`${SHORT_ID}/../x`)).toBe(false);
+  });
+});
+
+describe('key builders', () => {
+  it('namespaces temp objects by page and upload, and final objects by short', () => {
+    expect(tempKeyFor(OTHER_ID, SHORT_ID)).toBe(`shorts/temp/${OTHER_ID}/${SHORT_ID}/source`);
+    expect(finalKeyFor(SHORT_ID)).toBe(`shorts/final/${SHORT_ID}/video.mp4`);
+    expect(posterKeyFor(SHORT_ID)).toBe(`shorts/thumbnails/${SHORT_ID}/poster.webp`);
+  });
+});
+
+// --- Playback tokens ---------------------------------------------------------------------
+describe('playback tokens', () => {
+  it('verifies a freshly minted token', async () => {
+    const token = await mintPlaybackToken(SHORT_ID, env);
+    expect(await verifyPlaybackToken(SHORT_ID, String(token.exp), token.sig, env)).toBe(true);
+  });
+
+  it('does not verify for a DIFFERENT short (tokens are scoped, not global)', async () => {
+    const token = await mintPlaybackToken(SHORT_ID, env);
+    expect(await verifyPlaybackToken(OTHER_ID, String(token.exp), token.sig, env)).toBe(false);
+  });
+
+  it('rejects an expired token', async () => {
+    const token = await mintPlaybackToken(SHORT_ID, env, -60);
+    expect(await verifyPlaybackToken(SHORT_ID, String(token.exp), token.sig, env)).toBe(false);
+  });
+
+  it('rejects a tampered expiry (the signature covers it)', async () => {
+    const token = await mintPlaybackToken(SHORT_ID, env);
+    const extended = String(token.exp + 86400);
+    expect(await verifyPlaybackToken(SHORT_ID, extended, token.sig, env)).toBe(false);
+  });
+
+  it('rejects missing or malformed parameters', async () => {
+    expect(await verifyPlaybackToken(SHORT_ID, null, null, env)).toBe(false);
+    expect(await verifyPlaybackToken(SHORT_ID, 'abc', 'deadbeef', env)).toBe(false);
+    expect(await verifyPlaybackToken(SHORT_ID, '9999999999', '', env)).toBe(false);
+  });
+
+  it('rejects a signature minted with a different secret', async () => {
+    const token = await mintPlaybackToken(SHORT_ID, { SIGNING_SECRET: 'other' } as unknown as Env);
+    expect(await verifyPlaybackToken(SHORT_ID, String(token.exp), token.sig, env)).toBe(false);
+  });
+});
+
+// --- Poster validation --------------------------------------------------------------------
+describe('isWebp', () => {
+  const webp = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+    0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+  ]);
+
+  it('accepts real WebP bytes', () => {
+    expect(isWebp(webp)).toBe(true);
+  });
+
+  it('rejects a renamed PNG, an HTML payload and a truncated header', () => {
+    expect(isWebp(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(false);
+    expect(isWebp(new TextEncoder().encode('<script>alert(1)</script>'))).toBe(false);
+    expect(isWebp(webp.slice(0, 8))).toBe(false);
+  });
+});
+
+// --- MP4 probing: the zero-trust validation step -------------------------------------------
+// Builds real ISO-BMFF box trees so the parser is exercised against actual bytes rather
+// than a mock. Anything the parser cannot read must be REJECTED, never assumed valid.
+
+function box(type: string, ...payloads: Uint8Array[]): Uint8Array {
+  const body = payloads.reduce((total, part) => total + part.byteLength, 0);
+  const out = new Uint8Array(8 + body);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 8 + body);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  let offset = 8;
+  for (const part of payloads) { out.set(part, offset); offset += part.byteLength; }
+  return out;
+}
+
+function u32(value: number): Uint8Array {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0, value);
+  return out;
+}
+
+function concat(...parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) { out.set(part, offset); offset += part.byteLength; }
+  return out;
+}
+
+/** mvhd v0: version/flags, ctime, mtime, timescale, duration, then the fixed tail. */
+function mvhd(timescale: number, duration: number): Uint8Array {
+  return box('mvhd', concat(
+    u32(0), u32(0), u32(0), u32(timescale), u32(duration),
+    new Uint8Array(80)
+  ));
+}
+
+/** tkhd v0 with an identity matrix and the given display width/height (16.16 fixed point). */
+function tkhd(width: number, height: number, rotated = false): Uint8Array {
+  const head = concat(
+    u32(0),        // version/flags
+    u32(0), u32(0), // ctime, mtime
+    u32(1),        // track id
+    u32(0),        // reserved
+    u32(0)         // duration
+  );
+  const middle = new Uint8Array(8 + 2 + 2 + 2 + 2); // reserved, layer, altgroup, volume, reserved
+  // 3x3 matrix. Identity is a=1,b=0; a 90-degree rotation is a=0,b=1.
+  const matrix = new Uint8Array(36);
+  const matrixView = new DataView(matrix.buffer);
+  matrixView.setInt32(0, rotated ? 0 : 65536);
+  matrixView.setInt32(4, rotated ? 65536 : 0);
+  matrixView.setInt32(32, 0x40000000);
+  return box('tkhd', head, middle, matrix, u32(width * 65536), u32(height * 65536));
+}
+
+function videoTrack(width: number, height: number, opts: { rotated?: boolean; codec?: string } = {}): Uint8Array {
+  const codec = opts.codec ?? 'avc1';
+  const stsd = box('stsd', u32(0), u32(1), box(codec, new Uint8Array(70)));
+  const stsz = box('stsz', u32(0), u32(0), u32(300));
+  const stbl = box('stbl', stsd, stsz);
+  const minf = box('minf', stbl);
+  const mdhd = box('mdhd', concat(u32(0), u32(0), u32(0), u32(600), u32(6000), u32(0)));
+  const mdia = box('mdia', mdhd, minf);
+  return box('trak', tkhd(width, height, opts.rotated), mdia);
+}
+
+function audioOnlyTrack(): Uint8Array {
+  const stsd = box('stsd', u32(0), u32(1), box('mp4a', new Uint8Array(28)));
+  const stbl = box('stbl', stsd);
+  const minf = box('minf', stbl);
+  const mdia = box('mdia', box('mdhd', concat(u32(0), u32(0), u32(0), u32(600), u32(6000), u32(0))), minf);
+  return box('trak', tkhd(0, 0), mdia);
+}
+
+function buildMp4(moovPayloads: Uint8Array[], { moovAtEnd = false } = {}): Uint8Array {
+  const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512), new TextEncoder().encode('isomavc1'));
+  const moov = box('moov', ...moovPayloads);
+  // `mdat` stands in for the real media payload the parser must skip over by size.
+  const mdat = box('mdat', new Uint8Array(4096));
+  return moovAtEnd ? concat(ftyp, mdat, moov) : concat(ftyp, moov, mdat);
+}
+
+/** Minimal R2Bucket stand-in that serves byte ranges out of a buffer. */
+function fakeEnv(bytes: Uint8Array): Env {
+  return {
+    MEDIA: {
+      async get(_key: string, options?: { range?: { offset: number; length?: number } }) {
+        const range = options?.range;
+        const slice = range
+          ? bytes.slice(range.offset, range.length ? range.offset + range.length : undefined)
+          : bytes;
+        return { arrayBuffer: async () => slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength) };
+      },
+    },
+  } as unknown as Env;
+}
+
+describe('probeMp4', () => {
+  it('reads duration and dimensions from a faststart MP4', async () => {
+    const bytes = buildMp4([mvhd(600, 18000), videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.durationSeconds).toBe(30);
+    expect(result.media.width).toBe(720);
+    expect(result.media.height).toBe(1280);
+    expect(result.media.videoCodec).toBe('avc1');
+    expect(result.media.hasVideo).toBe(true);
+  });
+
+  it('swaps width/height for a rotated portrait recording instead of reporting it landscape', async () => {
+    // A phone shooting vertically stores a 1280x720 frame plus a 90-degree rotation.
+    const bytes = buildMp4([mvhd(600, 12000), videoTrack(1280, 720, { rotated: true })]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.width).toBe(720);
+    expect(result.media.height).toBe(1280);
+  });
+
+  it('finds the moov box when it sits at the END of the file (non-faststart)', async () => {
+    const bytes = buildMp4([mvhd(600, 9000), videoTrack(1080, 1920)], { moovAtEnd: true });
+    // Force the tail path: claim a head window smaller than where moov actually is.
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.durationSeconds).toBe(15);
+    expect(result.media.height).toBe(1920);
+  });
+
+  it('rejects a file that is not an MP4 at all, whatever it was named', async () => {
+    const notMp4 = new TextEncoder().encode('GIF89a....this is not a video, it is a script');
+    const result = await probeMp4(fakeEnv(notMp4), 'k', notMp4.byteLength);
+    expect(result).toEqual({ ok: false, reason: 'not_an_mp4' });
+  });
+
+  it('rejects an MP4 whose ftyp is real but whose metadata is unreadable', async () => {
+    const ftypOnly = box('ftyp', new TextEncoder().encode('isom'), u32(512));
+    const result = await probeMp4(fakeEnv(ftypOnly), 'k', ftypOnly.byteLength);
+    expect(result).toEqual({ ok: false, reason: 'unreadable_metadata' });
+  });
+
+  it('rejects an audio-only file dressed up as a video', async () => {
+    const bytes = buildMp4([mvhd(600, 6000), audioOnlyTrack()]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe('no_video_track');
+  });
+
+  it('rejects a video longer than the hard ceiling', async () => {
+    const seconds = SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS + 60;
+    const bytes = buildMp4([mvhd(600, 600 * seconds), videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe('duration_out_of_range');
+  });
+
+  it('rejects a zero-duration file', async () => {
+    const bytes = buildMp4([mvhd(600, 0), videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+  });
+
+  it('does not hang or throw on a truncated / corrupted box tree', async () => {
+    const bytes = buildMp4([mvhd(600, 6000), videoTrack(720, 1280)]).slice(0, 40);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+  });
+
+  it('does not spin on a box that declares zero progress', async () => {
+    // A size-0 box means "to end of file"; a hand-rolled tree of them must still terminate.
+    const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512));
+    const evil = new Uint8Array(64);
+    new DataView(evil.buffer).setUint32(0, 0);
+    const bytes = concat(ftyp, evil);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+  });
+});

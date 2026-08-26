@@ -1,0 +1,159 @@
+/**
+ * Shorts — one place for every format rule and tuning number.
+ *
+ * These are DEFAULTS and client-side ceilings. The authority for anything that gates a
+ * write is the database's `shorts_settings` row, which `shorts_get_config()` returns and
+ * `useShortsConfig()` merges over these. Validating here as well is a UX decision, not a
+ * security one: it lets the composer reject a 4-minute video before spending the user's
+ * mobile data, and it keeps the numbers out of a dozen components as magic values.
+ */
+
+export const SHORTS_FORMAT = Object.freeze({
+  /** Vertical-first. Used to letterbox rather than distort anything that is not 9:16. */
+  preferredAspectRatio: 9 / 16,
+  maxDurationSeconds: 180,
+  recommendedMinSeconds: 15,
+  recommendedMaxSeconds: 60,
+  maxSourceBytes: 100 * 1024 * 1024,
+  maxWidth: 1080,
+  maxHeight: 1920,
+  maxFrameRate: 60,
+  captionMaxChars: 2000,
+  /**
+   * Only containers the Worker can actually parse are offered. WebM is excluded on
+   * purpose — the server would have to accept a file it cannot verify.
+   */
+  acceptedMimeTypes: ['video/mp4', 'video/quicktime'] as const,
+  acceptAttribute: 'video/mp4,video/quicktime',
+});
+
+export const SHORTS_UPLOAD = Object.freeze({
+  partBytes: 8 * 1024 * 1024,
+  maxParts: 64,
+  /** Per-part retries before the whole upload is reported as failed. */
+  maxPartAttempts: 4,
+  retryBaseDelayMs: 700,
+  maxPosterBytes: 1024 * 1024,
+  posterQuality: 0.72,
+  /** Poster is captured slightly in, since frame zero is often black. */
+  posterCaptureAtSeconds: 0.6,
+});
+
+export const SHORTS_PLAYBACK = Object.freeze({
+  /**
+   * How many neighbours keep a mounted <video>. Everything outside this window is torn
+   * down so a long session does not accumulate dozens of decoders — the single biggest
+   * cause of a vertical feed dying on a mid-range Android device.
+   */
+  mountWindow: 2,
+  /** How many AHEAD of the active card get preload="metadata". Never full video. */
+  preloadAhead: 2,
+  /** A view only counts after this much continuous playback. Entering the DOM is not a view. */
+  meaningfulViewMs: 2000,
+  /** Engagement events are buffered and flushed at most this often. */
+  flushIntervalMs: 5000,
+  maxBufferedEvents: 20,
+  /** Percent milestones reported once each per short. */
+  progressMilestones: [25, 50, 75, 95] as const,
+  feedPageSize: 8,
+  /** Session-level dedupe list handed back to the feed RPC; bounded server-side too. */
+  maxExcludeIds: 200,
+});
+
+export type ShortsSurface = 'for_you' | 'following' | 'page' | 'direct';
+
+export interface ShortsLimits {
+  max_duration_seconds: number;
+  max_source_bytes: number;
+  max_width: number;
+  max_height: number;
+  max_frame_rate: number;
+  caption_max_chars: number;
+  upload_ttl_seconds: number;
+}
+
+export interface ShortsPublishablePage {
+  id: string;
+  name: string | null;
+  logo_url: string | null;
+  category: string | null;
+  suspended: boolean;
+}
+
+export interface ShortsConfig {
+  enabled: boolean;
+  publishing_enabled: boolean;
+  processing_enabled: boolean;
+  sponsored_enabled: boolean;
+  limits: ShortsLimits;
+  publishable_pages: ShortsPublishablePage[];
+  can_moderate: boolean;
+}
+
+export const DEFAULT_SHORTS_CONFIG: ShortsConfig = Object.freeze({
+  enabled: true,
+  publishing_enabled: true,
+  processing_enabled: false,
+  sponsored_enabled: false,
+  limits: {
+    max_duration_seconds: SHORTS_FORMAT.maxDurationSeconds,
+    max_source_bytes: SHORTS_FORMAT.maxSourceBytes,
+    max_width: SHORTS_FORMAT.maxWidth,
+    max_height: SHORTS_FORMAT.maxHeight,
+    max_frame_rate: SHORTS_FORMAT.maxFrameRate,
+    caption_max_chars: SHORTS_FORMAT.captionMaxChars,
+    upload_ttl_seconds: 600,
+  },
+  publishable_pages: [],
+  can_moderate: false,
+});
+
+/**
+ * Fits a video of any shape into a 9:16 viewport without ever stretching it.
+ * `contain` letterboxes/pillarboxes; `cover` crops. Anything close to vertical is covered
+ * (the crop is imperceptible and fills the screen); anything clearly landscape or square
+ * is contained, because cropping it would cut the subject in half.
+ */
+export function shortFitMode(width: number | null, height: number | null): 'cover' | 'contain' {
+  if (!width || !height || width <= 0 || height <= 0) return 'cover';
+  const ratio = width / height;
+  return ratio <= 0.62 ? 'cover' : 'contain';
+}
+
+/** Human-readable duration for a caption row: 42 -> "0:42". */
+export function formatShortDuration(seconds: number | null | undefined): string {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** Compact counter for the action rail: 1234 -> "1,2 mil". */
+export function formatShortCount(value: number | null | undefined, locale = 'pt'): string {
+  const n = Math.max(0, Number(value) || 0);
+  if (n < 1000) return String(n);
+  const thousands = n / 1000;
+  if (n < 1_000_000) {
+    const label = locale.startsWith('pt') ? ' mil' : 'K';
+    return `${thousands.toFixed(thousands < 10 ? 1 : 0).replace('.', locale.startsWith('pt') ? ',' : '.')}${label}`;
+  }
+  const millions = n / 1_000_000;
+  return `${millions.toFixed(millions < 10 ? 1 : 0).replace('.', locale.startsWith('pt') ? ',' : '.')}M`;
+}
+
+/**
+ * Splits a source file into part boundaries. Exported so the upload logic and its tests
+ * agree on exactly one definition of "which byte range is part N".
+ */
+export function planUploadParts(sizeBytes: number, partBytes = SHORTS_UPLOAD.partBytes): Array<{ partNumber: number; start: number; end: number }> {
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return [];
+  const parts: Array<{ partNumber: number; start: number; end: number }> = [];
+  let start = 0;
+  let partNumber = 1;
+  while (start < sizeBytes) {
+    const end = Math.min(start + partBytes, sizeBytes);
+    parts.push({ partNumber, start, end });
+    start = end;
+    partNumber++;
+  }
+  return parts;
+}

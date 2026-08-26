@@ -1582,7 +1582,8 @@ export type Database = {
           id: string
           likes_count: number
           parent_id: string | null
-          post_id: string
+          post_id: string | null
+          short_id: string | null
         }
         Insert: {
           author_id: string
@@ -1591,7 +1592,8 @@ export type Database = {
           id?: string
           likes_count?: number
           parent_id?: string | null
-          post_id: string
+          post_id?: string | null
+          short_id?: string | null
         }
         Update: {
           author_id?: string
@@ -1600,7 +1602,8 @@ export type Database = {
           id?: string
           likes_count?: number
           parent_id?: string | null
-          post_id?: string
+          post_id?: string | null
+          short_id?: string | null
         }
         Relationships: [
           {
@@ -1629,6 +1632,13 @@ export type Database = {
             columns: ["post_id"]
             isOneToOne: false
             referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
             referencedColumns: ["id"]
           },
         ]
@@ -1758,6 +1768,133 @@ export type Database = {
           },
         ]
       }
+      community_contributions: {
+        Row: {
+          amount: number
+          city: string | null
+          city_key: string | null
+          confirmed_at: string
+          confirmed_by: string | null
+          country_id: string
+          created_at: string
+          currency: string
+          declared_at: string | null
+          event_id: string
+          id: string
+          note: string | null
+          registration_id: string | null
+          status: string
+          user_id: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        Insert: {
+          amount: number
+          city?: string | null
+          city_key?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          country_id: string
+          created_at?: string
+          currency: string
+          declared_at?: string | null
+          event_id: string
+          id?: string
+          note?: string | null
+          registration_id?: string | null
+          status?: string
+          user_id: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount?: number
+          city?: string | null
+          city_key?: string | null
+          confirmed_at?: string
+          confirmed_by?: string | null
+          country_id?: string
+          created_at?: string
+          currency?: string
+          declared_at?: string | null
+          event_id?: string
+          id?: string
+          note?: string | null
+          registration_id?: string | null
+          status?: string
+          user_id?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_contributions_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "community_contributions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_registration_id_fkey"
+            columns: ["registration_id"]
+            isOneToOne: false
+            referencedRelation: "event_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       community_groups: {
         Row: {
           banner_url: string | null
@@ -1802,96 +1939,6 @@ export type Database = {
           name?: string | null
         }
         Relationships: []
-      }
-      community_contributions: {
-        Row: {
-          amount: number
-          city: string | null
-          city_key: string | null
-          confirmed_at: string
-          confirmed_by: string | null
-          country_id: string
-          created_at: string
-          currency: string
-          declared_at: string | null
-          event_id: string
-          id: string
-          note: string | null
-          registration_id: string | null
-          status: string
-          user_id: string
-          void_reason: string | null
-          voided_at: string | null
-          voided_by: string | null
-        }
-        Insert: {
-          amount: number
-          city?: string | null
-          confirmed_at?: string
-          confirmed_by?: string | null
-          country_id: string
-          created_at?: string
-          currency: string
-          declared_at?: string | null
-          event_id: string
-          id?: string
-          note?: string | null
-          registration_id?: string | null
-          status?: string
-          user_id: string
-          void_reason?: string | null
-          voided_at?: string | null
-          voided_by?: string | null
-        }
-        Update: {
-          amount?: number
-          city?: string | null
-          confirmed_at?: string
-          confirmed_by?: string | null
-          country_id?: string
-          created_at?: string
-          currency?: string
-          declared_at?: string | null
-          event_id?: string
-          id?: string
-          note?: string | null
-          registration_id?: string | null
-          status?: string
-          user_id?: string
-          void_reason?: string | null
-          voided_at?: string | null
-          voided_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "community_contributions_currency_fkey"
-            columns: ["currency"]
-            isOneToOne: false
-            referencedRelation: "financial_currencies"
-            referencedColumns: ["code"]
-          },
-          {
-            foreignKeyName: "community_contributions_event_id_fkey"
-            columns: ["event_id"]
-            isOneToOne: false
-            referencedRelation: "events"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "community_contributions_registration_id_fkey"
-            columns: ["registration_id"]
-            isOneToOne: false
-            referencedRelation: "event_participants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "community_contributions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       community_incident_updates: {
         Row: {
@@ -2849,6 +2896,13 @@ export type Database = {
           venue_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "events_contribution_currency_fkey"
+            columns: ["contribution_currency"]
+            isOneToOne: false
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
           {
             foreignKeyName: "events_country_id_fkey"
             columns: ["country_id"]
@@ -5554,6 +5608,7 @@ export type Database = {
           reason: string | null
           reported_user_id: string | null
           reporter_id: string | null
+          short_id: string | null
           status: string | null
         }
         Insert: {
@@ -5565,6 +5620,7 @@ export type Database = {
           reason?: string | null
           reported_user_id?: string | null
           reporter_id?: string | null
+          short_id?: string | null
           status?: string | null
         }
         Update: {
@@ -5576,6 +5632,7 @@ export type Database = {
           reason?: string | null
           reported_user_id?: string | null
           reporter_id?: string | null
+          short_id?: string | null
           status?: string | null
         }
         Relationships: [
@@ -5626,6 +5683,13 @@ export type Database = {
             columns: ["reporter_id"]
             isOneToOne: false
             referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
             referencedColumns: ["id"]
           },
         ]
@@ -5732,6 +5796,7 @@ export type Database = {
           job_id: string | null
           message_id: string | null
           post_id: string | null
+          short_id: string | null
           user_id: string
         }
         Insert: {
@@ -5743,6 +5808,7 @@ export type Database = {
           job_id?: string | null
           message_id?: string | null
           post_id?: string | null
+          short_id?: string | null
           user_id: string
         }
         Update: {
@@ -5754,6 +5820,7 @@ export type Database = {
           job_id?: string | null
           message_id?: string | null
           post_id?: string | null
+          short_id?: string | null
           user_id?: string
         }
         Relationships: [
@@ -5790,6 +5857,13 @@ export type Database = {
             columns: ["post_id"]
             isOneToOne: false
             referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_items_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
             referencedColumns: ["id"]
           },
         ]
@@ -5894,6 +5968,849 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          business_page_id: string | null
+          correlation_id: string | null
+          created_at: string
+          id: number
+          metadata: Json
+          new_state: string | null
+          previous_state: string | null
+          short_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          business_page_id?: string | null
+          correlation_id?: string | null
+          created_at?: string
+          id?: never
+          metadata?: Json
+          new_state?: string | null
+          previous_state?: string | null
+          short_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          business_page_id?: string | null
+          correlation_id?: string | null
+          created_at?: string
+          id?: never
+          metadata?: Json
+          new_state?: string | null
+          previous_state?: string | null
+          short_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_audit_log_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_audit_log_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_daily_metrics: {
+        Row: {
+          business_page_id: string
+          comments: number
+          completions: number
+          day: string
+          follows: number
+          impressions: number
+          likes: number
+          negatives: number
+          profile_visits: number
+          saves: number
+          shares: number
+          short_id: string
+          unique_viewers: number
+          views: number
+          watch_ms: number
+        }
+        Insert: {
+          business_page_id: string
+          comments?: number
+          completions?: number
+          day: string
+          follows?: number
+          impressions?: number
+          likes?: number
+          negatives?: number
+          profile_visits?: number
+          saves?: number
+          shares?: number
+          short_id: string
+          unique_viewers?: number
+          views?: number
+          watch_ms?: number
+        }
+        Update: {
+          business_page_id?: string
+          comments?: number
+          completions?: number
+          day?: string
+          follows?: number
+          impressions?: number
+          likes?: number
+          negatives?: number
+          profile_visits?: number
+          saves?: number
+          shares?: number
+          short_id?: string
+          unique_viewers?: number
+          views?: number
+          watch_ms?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_daily_metrics_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_daily_metrics_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_likes: {
+        Row: {
+          created_at: string
+          id: string
+          short_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          short_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          short_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_likes_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_page_settings: {
+        Row: {
+          business_page_id: string
+          daily_upload_limit: number | null
+          monthly_upload_limit: number | null
+          publishing_suspended: boolean
+          suspension_reason: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          business_page_id: string
+          daily_upload_limit?: number | null
+          monthly_upload_limit?: number | null
+          publishing_suspended?: boolean
+          suspension_reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          business_page_id?: string
+          daily_upload_limit?: number | null
+          monthly_upload_limit?: number | null
+          publishing_suspended?: boolean
+          suspension_reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_page_settings_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: true
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_page_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_page_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_page_usage: {
+        Row: {
+          business_page_id: string
+          period_month: string
+          processed_bytes: number
+          processing_failures: number
+          source_bytes: number
+          updated_at: string
+          uploads_completed: number
+          uploads_started: number
+        }
+        Insert: {
+          business_page_id: string
+          period_month: string
+          processed_bytes?: number
+          processing_failures?: number
+          source_bytes?: number
+          updated_at?: string
+          uploads_completed?: number
+          uploads_started?: number
+        }
+        Update: {
+          business_page_id?: string
+          period_month?: string
+          processed_bytes?: number
+          processing_failures?: number
+          source_bytes?: number
+          updated_at?: string
+          uploads_completed?: number
+          uploads_started?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_page_usage_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_uploads: {
+        Row: {
+          attempt_count: number
+          business_page_id: string
+          completed_at: string | null
+          created_at: string
+          declared_size_bytes: number | null
+          failure_reason: string | null
+          id: string
+          idempotency_key: string | null
+          part_size_bytes: number | null
+          parts: Json
+          parts_completed: number
+          parts_total: number | null
+          r2_multipart_id: string | null
+          r2_temp_key: string
+          short_id: string
+          source_size_bytes: number | null
+          status: string
+          updated_at: string
+          upload_expires_at: string
+          user_id: string
+        }
+        Insert: {
+          attempt_count?: number
+          business_page_id: string
+          completed_at?: string | null
+          created_at?: string
+          declared_size_bytes?: number | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key?: string | null
+          part_size_bytes?: number | null
+          parts?: Json
+          parts_completed?: number
+          parts_total?: number | null
+          r2_multipart_id?: string | null
+          r2_temp_key: string
+          short_id: string
+          source_size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_expires_at: string
+          user_id: string
+        }
+        Update: {
+          attempt_count?: number
+          business_page_id?: string
+          completed_at?: string | null
+          created_at?: string
+          declared_size_bytes?: number | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key?: string | null
+          part_size_bytes?: number | null
+          parts?: Json
+          parts_completed?: number
+          parts_total?: number | null
+          r2_multipart_id?: string | null
+          r2_temp_key?: string
+          short_id?: string
+          source_size_bytes?: number | null
+          status?: string
+          updated_at?: string
+          upload_expires_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_uploads_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_uploads_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_uploads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_uploads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_user_signals: {
+        Row: {
+          commented: boolean
+          completed: boolean
+          counted_view_at: string | null
+          first_seen_at: string
+          followed_after_view: boolean
+          impressions: number
+          last_seen_at: string
+          liked: boolean
+          max_percent: number
+          max_watch_ms: number
+          not_interested: boolean
+          replays: number
+          reported: boolean
+          saved: boolean
+          shared: boolean
+          short_id: string
+          updated_at: string
+          user_id: string
+          visited_page: boolean
+        }
+        Insert: {
+          commented?: boolean
+          completed?: boolean
+          counted_view_at?: string | null
+          first_seen_at?: string
+          followed_after_view?: boolean
+          impressions?: number
+          last_seen_at?: string
+          liked?: boolean
+          max_percent?: number
+          max_watch_ms?: number
+          not_interested?: boolean
+          replays?: number
+          reported?: boolean
+          saved?: boolean
+          shared?: boolean
+          short_id: string
+          updated_at?: string
+          user_id: string
+          visited_page?: boolean
+        }
+        Update: {
+          commented?: boolean
+          completed?: boolean
+          counted_view_at?: string | null
+          first_seen_at?: string
+          followed_after_view?: boolean
+          impressions?: number
+          last_seen_at?: string
+          liked?: boolean
+          max_percent?: number
+          max_watch_ms?: number
+          not_interested?: boolean
+          replays?: number
+          reported?: boolean
+          saved?: boolean
+          shared?: boolean
+          short_id?: string
+          updated_at?: string
+          user_id?: string
+          visited_page?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_user_signals_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_user_signals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_user_signals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      short_view_events: {
+        Row: {
+          business_page_id: string | null
+          created_at: string
+          event_type: string
+          id: number
+          percent_watched: number | null
+          short_id: string
+          surface: string | null
+          user_id: string | null
+          watch_ms: number | null
+        }
+        Insert: {
+          business_page_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: never
+          percent_watched?: number | null
+          short_id: string
+          surface?: string | null
+          user_id?: string | null
+          watch_ms?: number | null
+        }
+        Update: {
+          business_page_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: never
+          percent_watched?: number | null
+          short_id?: string
+          surface?: string | null
+          user_id?: string | null
+          watch_ms?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "short_view_events_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_view_events_short_id_fkey"
+            columns: ["short_id"]
+            isOneToOne: false
+            referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_view_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "short_view_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shorts: {
+        Row: {
+          aspect_ratio: number | null
+          audio_codec: string | null
+          author_user_id: string
+          business_page_id: string
+          caption: string | null
+          category: string | null
+          comments_count: number
+          completions_count: number
+          country_id: string | null
+          created_at: string
+          deleted_at: string | null
+          duration_seconds: number | null
+          exploration_stage: number
+          failure_reason: string | null
+          follows_from_short_count: number
+          frame_rate: number | null
+          height: number | null
+          id: string
+          impressions_count: number
+          is_sponsored: boolean
+          language: string | null
+          likes_count: number
+          master_manifest_path: string | null
+          moderated_at: string | null
+          moderated_by: string | null
+          moderation_reason: string | null
+          moderation_status: string
+          negative_signals_count: number
+          playback_type: string
+          poster_path: string | null
+          processed_size_bytes: number | null
+          published_at: string | null
+          quality_score: number
+          ranking_score: number
+          saves_count: number
+          scored_at: string | null
+          shares_count: number
+          source_size_bytes: number | null
+          status: string
+          thumbnail_path: string | null
+          total_watch_ms: number
+          unique_viewers_count: number
+          updated_at: string
+          video_codec: string | null
+          video_path: string | null
+          views_count: number
+          visibility: string
+          width: number | null
+        }
+        Insert: {
+          aspect_ratio?: number | null
+          audio_codec?: string | null
+          author_user_id: string
+          business_page_id: string
+          caption?: string | null
+          category?: string | null
+          comments_count?: number
+          completions_count?: number
+          country_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          duration_seconds?: number | null
+          exploration_stage?: number
+          failure_reason?: string | null
+          follows_from_short_count?: number
+          frame_rate?: number | null
+          height?: number | null
+          id?: string
+          impressions_count?: number
+          is_sponsored?: boolean
+          language?: string | null
+          likes_count?: number
+          master_manifest_path?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string
+          negative_signals_count?: number
+          playback_type?: string
+          poster_path?: string | null
+          processed_size_bytes?: number | null
+          published_at?: string | null
+          quality_score?: number
+          ranking_score?: number
+          saves_count?: number
+          scored_at?: string | null
+          shares_count?: number
+          source_size_bytes?: number | null
+          status?: string
+          thumbnail_path?: string | null
+          total_watch_ms?: number
+          unique_viewers_count?: number
+          updated_at?: string
+          video_codec?: string | null
+          video_path?: string | null
+          views_count?: number
+          visibility?: string
+          width?: number | null
+        }
+        Update: {
+          aspect_ratio?: number | null
+          audio_codec?: string | null
+          author_user_id?: string
+          business_page_id?: string
+          caption?: string | null
+          category?: string | null
+          comments_count?: number
+          completions_count?: number
+          country_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          duration_seconds?: number | null
+          exploration_stage?: number
+          failure_reason?: string | null
+          follows_from_short_count?: number
+          frame_rate?: number | null
+          height?: number | null
+          id?: string
+          impressions_count?: number
+          is_sponsored?: boolean
+          language?: string | null
+          likes_count?: number
+          master_manifest_path?: string | null
+          moderated_at?: string | null
+          moderated_by?: string | null
+          moderation_reason?: string | null
+          moderation_status?: string
+          negative_signals_count?: number
+          playback_type?: string
+          poster_path?: string | null
+          processed_size_bytes?: number | null
+          published_at?: string | null
+          quality_score?: number
+          ranking_score?: number
+          saves_count?: number
+          scored_at?: string | null
+          shares_count?: number
+          source_size_bytes?: number | null
+          status?: string
+          thumbnail_path?: string | null
+          total_watch_ms?: number
+          unique_viewers_count?: number
+          updated_at?: string
+          video_codec?: string | null
+          video_path?: string | null
+          views_count?: number
+          visibility?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shorts_author_user_id_fkey"
+            columns: ["author_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_author_user_id_fkey"
+            columns: ["author_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_moderated_by_fkey"
+            columns: ["moderated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shorts_rate_limits: {
+        Row: {
+          bucket: string
+          hits: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          hits?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          hits?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shorts_rate_limits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_rate_limits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shorts_settings: {
+        Row: {
+          auto_publish_after_moderation: boolean
+          caption_max_chars: number
+          concurrent_upload_limit: number
+          daily_upload_limit: number
+          id: boolean
+          max_duration_seconds: number
+          max_frame_rate: number
+          max_height: number
+          max_source_bytes: number
+          max_width: number
+          monthly_source_bytes_limit: number
+          monthly_upload_limit: number
+          processing_enabled: boolean
+          publishing_enabled: boolean
+          ranking: Json
+          shorts_enabled: boolean
+          sponsored_enabled: boolean
+          total_storage_bytes_limit: number
+          updated_at: string
+          updated_by: string | null
+          upload_ttl_seconds: number
+        }
+        Insert: {
+          auto_publish_after_moderation?: boolean
+          caption_max_chars?: number
+          concurrent_upload_limit?: number
+          daily_upload_limit?: number
+          id?: boolean
+          max_duration_seconds?: number
+          max_frame_rate?: number
+          max_height?: number
+          max_source_bytes?: number
+          max_width?: number
+          monthly_source_bytes_limit?: number
+          monthly_upload_limit?: number
+          processing_enabled?: boolean
+          publishing_enabled?: boolean
+          ranking?: Json
+          shorts_enabled?: boolean
+          sponsored_enabled?: boolean
+          total_storage_bytes_limit?: number
+          updated_at?: string
+          updated_by?: string | null
+          upload_ttl_seconds?: number
+        }
+        Update: {
+          auto_publish_after_moderation?: boolean
+          caption_max_chars?: number
+          concurrent_upload_limit?: number
+          daily_upload_limit?: number
+          id?: boolean
+          max_duration_seconds?: number
+          max_frame_rate?: number
+          max_height?: number
+          max_source_bytes?: number
+          max_width?: number
+          monthly_source_bytes_limit?: number
+          monthly_upload_limit?: number
+          processing_enabled?: boolean
+          publishing_enabled?: boolean
+          ranking?: Json
+          shorts_enabled?: boolean
+          sponsored_enabled?: boolean
+          total_storage_bytes_limit?: number
+          updated_at?: string
+          updated_by?: string | null
+          upload_ttl_seconds?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shorts_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shorts_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
             referencedColumns: ["id"]
           },
         ]
@@ -7040,38 +7957,6 @@ export type Database = {
           voided_at: string
         }[]
       }
-      community_pending_participations: {
-        Args: {
-          p_city?: string
-          p_country_id?: string
-          p_event_id?: string
-          p_limit?: number
-          p_offset?: number
-        }
-        Returns: {
-          avatar_url: string
-          currency: string
-          declared_amount: number
-          event_city: string
-          event_date: string
-          event_id: string
-          event_title: string
-          full_name: string
-          registration_id: string
-          requested_at: string
-          total_count: number
-          user_id: string
-          username: string
-        }[]
-      }
-      community_review_participation: {
-        Args: { p_decision: string; p_note?: string; p_registration_id: string }
-        Returns: Json
-      }
-      community_void_contribution: {
-        Args: { p_contribution_id: string; p_reason: string }
-        Returns: Json
-      }
       community_create_incident: {
         Args: {
           p_category: string
@@ -7150,10 +8035,6 @@ export type Database = {
           total_count: number
         }[]
       }
-      community_led_cities: {
-        Args: { p_country_id: string }
-        Returns: { city: string }[]
-      }
       community_incidents_list: {
         Args: {
           p_city?: string
@@ -7184,6 +8065,12 @@ export type Database = {
       community_is_organizer_of: {
         Args: { p_event_id: string }
         Returns: boolean
+      }
+      community_led_cities: {
+        Args: { p_country_id: string }
+        Returns: {
+          city: string
+        }[]
       }
       community_may_change_leadership: {
         Args: {
@@ -7237,6 +8124,30 @@ export type Database = {
         Args: { p_city?: string; p_country_id?: string }
         Returns: Json
       }
+      community_pending_participations: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_event_id?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          avatar_url: string
+          currency: string
+          declared_amount: number
+          event_city: string
+          event_date: string
+          event_id: string
+          event_title: string
+          full_name: string
+          registration_id: string
+          requested_at: string
+          total_count: number
+          user_id: string
+          username: string
+        }[]
+      }
       community_rate_limit: {
         Args: { p_action: string; p_max: number; p_window_seconds: number }
         Returns: undefined
@@ -7275,6 +8186,10 @@ export type Database = {
           city: string
           country_id: string
         }[]
+      }
+      community_review_participation: {
+        Args: { p_decision: string; p_note?: string; p_registration_id: string }
+        Returns: Json
       }
       community_revoke_role: {
         Args: {
@@ -7339,6 +8254,10 @@ export type Database = {
         }
         Returns: Json
       }
+      community_void_contribution: {
+        Args: { p_contribution_id: string; p_reason: string }
+        Returns: Json
+      }
       complete_credit_purchase: {
         Args: {
           p_package_id: string
@@ -7346,6 +8265,10 @@ export type Database = {
           p_user_id: string
         }
         Returns: Json
+      }
+      configure_platform_table_security: {
+        Args: { enable_rls_by_default?: boolean; target_table: unknown }
+        Returns: undefined
       }
       consume_ai_usage: { Args: { p_feature: string }; Returns: Json }
       create_booking_reminders: { Args: never; Returns: undefined }
@@ -7365,6 +8288,7 @@ export type Database = {
       dispatch_pending_notification_emails: { Args: never; Returns: undefined }
       employee_close_shift: { Args: never; Returns: Json }
       employee_open_shift: { Args: never; Returns: Json }
+      event_notification_params: { Args: { p_event_id: string }; Returns: Json }
       expire_credit_purchase: {
         Args: { p_stripe_session_id: string }
         Returns: Json
@@ -7705,6 +8629,7 @@ export type Database = {
         Returns: undefined
       }
       increment_turismo_views: { Args: { post_id: string }; Returns: undefined }
+      is_active_worker: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
@@ -7729,6 +8654,10 @@ export type Database = {
         Returns: Json
       }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
+      platform_text_limit_for_column: {
+        Args: { column_name: string }
+        Returns: number
+      }
       process_market_purchase: {
         Args: {
           contact_phone_param?: string
@@ -7736,6 +8665,23 @@ export type Database = {
           shipping_address_param?: string
         }
         Returns: Json
+      }
+      queue_event_notification: {
+        Args: {
+          p_dedupe_key: string
+          p_kind: string
+          p_registration_id: string
+          p_scheduled_for: string
+        }
+        Returns: undefined
+      }
+      queue_event_participation_emails: {
+        Args: { p_registration_id: string }
+        Returns: undefined
+      }
+      queue_event_rejection_notification: {
+        Args: { p_registration_id: string }
+        Returns: undefined
       }
       refund_ai_credits: {
         Args: { p_reason?: string; p_transaction_id: string }
@@ -7767,6 +8713,325 @@ export type Database = {
       save_post_slides: {
         Args: { p_post_id: string; p_slides: Json }
         Returns: number
+      }
+      shorts_abort_upload: {
+        Args: { p_reason?: string; p_upload_id: string }
+        Returns: Json
+      }
+      shorts_admin_list: {
+        Args: {
+          p_business_page_id?: string
+          p_limit?: number
+          p_moderation_status?: string
+          p_offset?: number
+          p_search?: string
+          p_status?: string
+        }
+        Returns: Json
+      }
+      shorts_admin_moderate: {
+        Args: { p_decision: string; p_reason?: string; p_short_id: string }
+        Returns: Json
+      }
+      shorts_admin_overview: { Args: never; Returns: Json }
+      shorts_admin_retry_processing: {
+        Args: { p_short_id: string }
+        Returns: Json
+      }
+      shorts_admin_set_page_suspension: {
+        Args: {
+          p_business_page_id: string
+          p_daily_upload_limit?: number
+          p_monthly_upload_limit?: number
+          p_reason?: string
+          p_suspended: boolean
+        }
+        Returns: Json
+      }
+      shorts_admin_update_settings: { Args: { p_patch: Json }; Returns: Json }
+      shorts_assert_can_publish: {
+        Args: { p_business_page_id: string }
+        Returns: {
+          auto_publish_after_moderation: boolean
+          caption_max_chars: number
+          concurrent_upload_limit: number
+          daily_upload_limit: number
+          id: boolean
+          max_duration_seconds: number
+          max_frame_rate: number
+          max_height: number
+          max_source_bytes: number
+          max_width: number
+          monthly_source_bytes_limit: number
+          monthly_upload_limit: number
+          processing_enabled: boolean
+          publishing_enabled: boolean
+          ranking: Json
+          shorts_enabled: boolean
+          sponsored_enabled: boolean
+          total_storage_bytes_limit: number
+          updated_at: string
+          updated_by: string | null
+          upload_ttl_seconds: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shorts_settings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      shorts_attach_media: {
+        Args: {
+          p_master_manifest_path?: string
+          p_poster_path?: string
+          p_processed_size_bytes?: number
+          p_short_id: string
+          p_thumbnail_path?: string
+          p_video_path: string
+        }
+        Returns: Json
+      }
+      shorts_audit: {
+        Args: {
+          p_action: string
+          p_business_page_id: string
+          p_metadata?: Json
+          p_next: string
+          p_previous: string
+          p_short_id: string
+        }
+        Returns: undefined
+      }
+      shorts_begin_upload: {
+        Args: {
+          p_business_page_id: string
+          p_declared_size_bytes: number
+          p_idempotency_key?: string
+          p_part_size_bytes?: number
+        }
+        Returns: Json
+      }
+      shorts_can_manage_page: {
+        Args: { p_business_page_id: string }
+        Returns: boolean
+      }
+      shorts_can_moderate: { Args: never; Returns: boolean }
+      shorts_check_rate_limit: {
+        Args: { p_bucket: string; p_max: number; p_window_seconds: number }
+        Returns: boolean
+      }
+      shorts_cleanup_expired: { Args: { p_limit?: number }; Returns: Json }
+      shorts_complete_upload: {
+        Args: {
+          p_media: Json
+          p_source_size_bytes: number
+          p_upload_id: string
+        }
+        Returns: Json
+      }
+      shorts_creator_analytics: {
+        Args: { p_business_page_id: string; p_days?: number }
+        Returns: Json
+      }
+      shorts_delete: { Args: { p_short_id: string }; Returns: Json }
+      shorts_following_feed: {
+        Args: { p_before?: string; p_limit?: number }
+        Returns: {
+          aspect_ratio: number
+          author_user_id: string
+          business_page_id: string
+          caption: string
+          category: string
+          comments_count: number
+          duration_seconds: number
+          height: number
+          id: string
+          is_sponsored: boolean
+          language: string
+          likes_count: number
+          master_manifest_path: string
+          page_category: string
+          page_logo_url: string
+          page_name: string
+          page_public_id: string
+          playback_type: string
+          poster_path: string
+          published_at: string
+          saves_count: number
+          score: number
+          shares_count: number
+          thumbnail_path: string
+          video_path: string
+          viewer_following: boolean
+          viewer_liked: boolean
+          viewer_saved: boolean
+          views_count: number
+          width: number
+        }[]
+      }
+      shorts_for_you_feed: {
+        Args: { p_exclude?: string[]; p_limit?: number }
+        Returns: {
+          aspect_ratio: number
+          author_user_id: string
+          business_page_id: string
+          caption: string
+          category: string
+          comments_count: number
+          duration_seconds: number
+          height: number
+          id: string
+          is_sponsored: boolean
+          language: string
+          likes_count: number
+          master_manifest_path: string
+          page_category: string
+          page_logo_url: string
+          page_name: string
+          page_public_id: string
+          playback_type: string
+          poster_path: string
+          published_at: string
+          saves_count: number
+          score: number
+          shares_count: number
+          thumbnail_path: string
+          video_path: string
+          viewer_following: boolean
+          viewer_liked: boolean
+          viewer_saved: boolean
+          views_count: number
+          width: number
+        }[]
+      }
+      shorts_get_config: { Args: never; Returns: Json }
+      shorts_get_one: {
+        Args: { p_short_id: string }
+        Returns: {
+          aspect_ratio: number
+          author_user_id: string
+          business_page_id: string
+          caption: string
+          category: string
+          comments_count: number
+          duration_seconds: number
+          height: number
+          id: string
+          is_sponsored: boolean
+          language: string
+          likes_count: number
+          master_manifest_path: string
+          page_category: string
+          page_logo_url: string
+          page_name: string
+          page_public_id: string
+          playback_type: string
+          poster_path: string
+          published_at: string
+          saves_count: number
+          score: number
+          shares_count: number
+          thumbnail_path: string
+          video_path: string
+          viewer_following: boolean
+          viewer_liked: boolean
+          viewer_saved: boolean
+          views_count: number
+          width: number
+        }[]
+      }
+      shorts_is_visible: {
+        Args: { p_short: Database["public"]["Tables"]["shorts"]["Row"] }
+        Returns: boolean
+      }
+      shorts_my_page_shorts: {
+        Args: { p_business_page_id: string; p_limit?: number }
+        Returns: Json
+      }
+      shorts_notify_author: {
+        Args: {
+          p_body: string
+          p_short_id: string
+          p_title: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      shorts_page_feed: {
+        Args: {
+          p_before?: string
+          p_business_page_id: string
+          p_limit?: number
+        }
+        Returns: {
+          aspect_ratio: number
+          author_user_id: string
+          business_page_id: string
+          caption: string
+          category: string
+          comments_count: number
+          duration_seconds: number
+          height: number
+          id: string
+          is_sponsored: boolean
+          language: string
+          likes_count: number
+          master_manifest_path: string
+          page_category: string
+          page_logo_url: string
+          page_name: string
+          page_public_id: string
+          playback_type: string
+          poster_path: string
+          published_at: string
+          saves_count: number
+          score: number
+          shares_count: number
+          thumbnail_path: string
+          video_path: string
+          viewer_following: boolean
+          viewer_liked: boolean
+          viewer_saved: boolean
+          views_count: number
+          width: number
+        }[]
+      }
+      shorts_publish: {
+        Args: {
+          p_caption?: string
+          p_category?: string
+          p_country_id?: string
+          p_language?: string
+          p_short_id: string
+          p_visibility?: string
+        }
+        Returns: Json
+      }
+      shorts_recompute_score: {
+        Args: { p_short_id: string }
+        Returns: undefined
+      }
+      shorts_record_engagement: {
+        Args: { p_events: Json; p_short_id: string; p_surface?: string }
+        Returns: Json
+      }
+      shorts_record_upload_progress: {
+        Args: {
+          p_etag?: string
+          p_multipart_id?: string
+          p_part_number?: number
+          p_upload_id: string
+        }
+        Returns: Json
+      }
+      shorts_report: {
+        Args: { p_reason: string; p_short_id: string }
+        Returns: Json
+      }
+      shorts_set_not_interested: {
+        Args: { p_short_id: string; p_value?: boolean }
+        Returns: Json
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

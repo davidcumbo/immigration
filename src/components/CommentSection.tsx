@@ -28,8 +28,12 @@ interface CommentSectionProps {
   postId: string;
   session: Session | null;
   onClose: () => void;
-  /** Uses the journey-specific social tables while keeping the same comment-sheet UI. */
-  resourceType?: 'post' | 'journey';
+  /**
+   * Which entity the thread hangs off. 'journey' swaps to the journey-specific social
+   * tables; 'short' stays on public.comments and targets its short_id column instead of
+   * post_id. Either way the UI is identical.
+   */
+  resourceType?: 'post' | 'journey' | 'short';
   /** Lets the post card keep its own comment count in step the moment an add/delete lands, without waiting on a refetch. */
   onCommentCountChange?: (delta: number) => void;
 }
@@ -91,9 +95,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [loading, setLoading] = useState(true);
   const { t, language } = useLanguage();
   const isJourney = resourceType === 'journey';
+  // Shorts reuse this table outright: public.comments gained a nullable short_id
+  // alongside post_id (the same polymorphic shape reports/saved_items already use), so
+  // threading, comment_likes and this whole sheet work unchanged. Only the target column
+  // differs.
   const commentsTable = isJourney ? 'turismo_journey_comments' : 'comments';
   const commentLikesTable = isJourney ? 'turismo_journey_comment_likes' : 'comment_likes';
-  const resourceColumn = isJourney ? 'journey_id' : 'post_id';
+  const resourceColumn = isJourney ? 'journey_id' : resourceType === 'short' ? 'short_id' : 'post_id';
 
   useEffect(() => {
     fetchComments();
