@@ -12,6 +12,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QUERY_TIMING } from '../lib/queryPolicy';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -87,34 +88,25 @@ export function Dashboard() {
     getUser();
   }, []);
 
-  const { data: profile } = useQuery({
-    queryKey: ['profile', user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('profiles_private')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user?.id,
-  });
-
   const { data: businessProfile } = useQuery({
     queryKey: ['business-profile', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('*')
+        .select('id, name, business_name, categories, is_verified, public_id')
         .eq('owner_id', user.id)
         .maybeSingle();
       if (error) throw error;
       return data;
     },
     enabled: !!user?.id,
+    staleTime: QUERY_TIMING.stableStaleTime,
   });
 
+  const businessDisplayName =
+    businessProfile?.name
+    || businessProfile?.business_name
+    || (t('business') || 'Negocio');
   // get_user_stats is a plpgsql function returning json_build_object(bookings, messages, groups),
   // so the generated type is the opaque `Json` — narrow it to the shape the RPC actually returns.
   const { data: stats, isLoading: loadingStats } = useQuery<UserStats>({
@@ -125,7 +117,7 @@ export function Dashboard() {
       return (data ?? {}) as UserStats;
     },
     enabled: !!user?.id,
-    staleTime: 60000, // 1 minute
+    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
   useEffect(() => {
@@ -210,37 +202,33 @@ export function Dashboard() {
     }
   };
 
-  const { data: services } = useQuery({
+  const { data: services = [] } = useQuery({
     queryKey: ['business-services', businessProfile?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('services')
-        .select('*')
+        .select('id, title, description, price, currency, duration, status')
         .eq('business_id', businessProfile.id);
       if (error) throw error;
-      return data;
+      return data ?? [];
     },
     enabled: !!businessProfile?.id,
+    staleTime: QUERY_TIMING.standardStaleTime,
   });
-
-  const { data: bookings } = useQuery({
+  const { data: bookings = [] } = useQuery({
     queryKey: ['business-bookings', businessProfile?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('bookings')
-        .select(`
-          *,
-          user:profiles(full_name, avatar_url),
-          service:services(title)
-        `)
+        .select('id, status, booking_date, booking_time, user_id, service_id, user:profiles(full_name, avatar_url), service:services(title)')
         .eq('business_id', businessProfile.id)
         .order('booking_date', { ascending: true });
       if (error) throw error;
-      return data;
+      return data ?? [];
     },
     enabled: !!businessProfile?.id,
+    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
-
   const handleCreateService = async () => {
     if (!newService.name || !newService.price || !businessProfile) return;
     try {
@@ -290,10 +278,10 @@ export function Dashboard() {
   const MY_BUSINESS_PAGES = businessProfile ? [
     {
       id: businessProfile.id,
-      name: businessProfile.name,
+      name: businessDisplayName,
       status: businessProfile.is_verified ? 'VIVO' : t('pending'),
       category: businessProfile.categories?.[0] || 'Especialista',
-      id_code: `s/${businessProfile.public_id || businessProfile.name.toLowerCase().replace(/\s+/g, '')}`
+      id_code: `s/${businessProfile.public_id || businessDisplayName.toLowerCase().replace(/\s+/g, '')}`
     }
   ] : [];
 
@@ -481,7 +469,7 @@ export function Dashboard() {
                 <h1 className="text-base font-semibold text-foreground">{t('professionalPanel')}</h1>
                 <div className="flex items-center gap-2 mt-2">
                   <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-                  <p className="text-sm text-muted-foreground font-semibold opacity-85">{businessProfile.name}</p>
+                  <p className="text-sm text-muted-foreground font-semibold opacity-85">{businessDisplayName}</p>
                 </div>
               </div>
             </div>
@@ -838,7 +826,7 @@ export function Dashboard() {
           <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden">
             <div className="flex items-center justify-between mb-8 relative z-10">
               <h3 className="text-sm font-semibold text-foreground">{t('upcomingConsultations')}</h3>
-              <Link to="/bookings" className="text-sm text-accent font-semibold hover:text-accent/80 transition-colors border-b border-accent/20 pb-0.5">{t('viewAll')}</Link>
+              <Link to="/dashboard?tab=professional&sub=bookings" className="text-sm text-accent font-semibold hover:text-accent/80 transition-colors border-b border-accent/20 pb-0.5">{t('viewAll')}</Link>
             </div>
             <div className="space-y-4 relative z-10">
               {RECENT_BOOKINGS.map((booking) => (

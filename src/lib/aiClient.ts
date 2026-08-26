@@ -160,6 +160,34 @@ export interface ChatRequestOptions {
   onUsage?: (usage: AiUsageStatus) => void;
 }
 
+export const AI_CHAT_POLICY = Object.freeze({
+  maxHistoryMessages: 12,
+  maxMessageCharacters: 2400,
+  maxTotalCharacters: 18000,
+  maxSystemCharacters: 18000,
+  maxOutputTokens: 2048,
+});
+
+export function prepareChatMessages(messages: ChatMessage[]): ChatMessage[] {
+  const prepared: ChatMessage[] = [];
+  let remaining = AI_CHAT_POLICY.maxTotalCharacters;
+
+  for (const message of messages.slice(-AI_CHAT_POLICY.maxHistoryMessages).reverse()) {
+    if (message?.role !== 'user' && message?.role !== 'assistant') continue;
+    if (typeof message.content !== 'string') continue;
+    const content = message.content.trim().slice(
+      0,
+      Math.min(AI_CHAT_POLICY.maxMessageCharacters, remaining),
+    );
+    if (!content) continue;
+    prepared.push({ role: message.role, content });
+    remaining -= content.length;
+    if (remaining <= 0) break;
+  }
+
+  return prepared.reverse();
+}
+
 async function chatAuthHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -191,17 +219,27 @@ export async function streamChat(
   onToken: (token: string) => void,
   options: ChatRequestOptions = {}
 ): Promise<string> {
+  const preparedMessages = prepareChatMessages(messages);
+  if (preparedMessages.length === 0) {
+    throw new Error('A conversa nao contem uma mensagem valida.');
+  }
+
   const headers = await chatAuthHeaders();
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers,
     signal: options.signal,
     body: JSON.stringify({
-      messages,
-      system: options.system,
+      messages: preparedMessages,
+      system: typeof options.system === 'string'
+        ? options.system.slice(0, AI_CHAT_POLICY.maxSystemCharacters)
+        : undefined,
       stream: true,
       temperature: options.temperature,
-      max_tokens: options.maxTokens,
+      max_tokens: Math.min(
+        options.maxTokens ?? AI_CHAT_POLICY.maxOutputTokens,
+        AI_CHAT_POLICY.maxOutputTokens,
+      ),
       reasoning_effort: options.reasoningEffort,
       // The model has no built-in notion of "today" — the server appends this
       // to the system prompt so relative dates (today, in 3 weeks, a deadline)

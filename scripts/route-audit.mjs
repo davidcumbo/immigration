@@ -1,0 +1,221 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+
+const ROOT = process.cwd();
+const failures = [];
+const sourceFiles = [];
+
+function walk(relativeDirectory) {
+  const absoluteDirectory = path.join(ROOT, relativeDirectory);
+  if (!fs.existsSync(absoluteDirectory)) return;
+  for (const entry of fs.readdirSync(absoluteDirectory, { withFileTypes: true })) {
+    const relative = path.posix.join(relativeDirectory.replaceAll('\\', '/'), entry.name);
+    if (entry.isDirectory()) {
+      walk(relative);
+    } else if (/\.(?:ts|tsx)$/.test(entry.name) && !/\.(?:test|spec)\.[^.]+$/.test(entry.name)) {
+      sourceFiles.push(relative);
+    }
+  }
+}
+
+function sourceLocation(node, sourceFile, relative) {
+  const point = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+  return relative + ':' + (point.line + 1) + ':' + (point.character + 1);
+}
+
+function jsxAttribute(attributes, name) {
+  return attributes.properties.find(
+    (property) => ts.isJsxAttribute(property) && property.name.text === name,
+  );
+}
+
+function expressionTargets(expression) {
+  if (!expression) return [];
+  if (ts.isStringLiteralLike(expression)) return [expression.text];
+  if (ts.isTemplateExpression(expression)) {
+    if (
+      !expression.head.text.includes('?')
+      && expression.templateSpans.some((span) => (
+        !ts.isIdentifier(span.expression)
+        && !ts.isPropertyAccessExpression(span.expression)
+        && !ts.isElementAccessExpression(span.expression)
+      ))
+    ) return [];
+
+    let value = expression.head.text;
+    for (const span of expression.templateSpans) {
+      value += ':dynamic' + span.literal.text;
+    }
+    return [value];
+  }
+  if (ts.isConditionalExpression(expression)) {
+    return [
+      ...expressionTargets(expression.whenTrue),
+      ...expressionTargets(expression.whenFalse),
+    ];
+  }
+  return [];
+}
+
+function routeSegments(value) {
+  const pathname = value.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+  return pathname === '/' ? [] : pathname.split('/').filter(Boolean);
+}
+
+function matchesDefinedRoute(target, definedRoute) {
+  const targetSegments = routeSegments(target);
+  const routeParts = routeSegments(definedRoute);
+  if (targetSegments.length !== routeParts.length) return false;
+
+  return routeParts.every((part, index) => (
+    part.startsWith(':')
+    || (targetSegments[index] !== ':dynamic' && part === targetSegments[index])
+  ));
+}
+
+walk('src');
+
+const appText = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
+const routePaths = Array.from(appText.matchAll(/<Route\s+path="([^"]+)"/g), (match) => match[1]);
+const concreteRoutes = routePaths.filter((route) => route !== '*');
+const routeCounts = new Map();
+
+for (const route of concreteRoutes) {
+  routeCounts.set(route, (routeCounts.get(route) || 0) + 1);
+}
+for (const [route, count] of routeCounts) {
+  if (count > 1) failures.push('src/App.tsx: duplicate route definition: ' + route);
+}
+
+const navigationTargets = [];
+const routeContainers = [];
+
+for (const relative of sourceFiles) {
+  const absolute = path.join(ROOT, relative);
+  const text = fs.readFileSync(absolute, 'utf8');
+  const sourceFile = ts.createSourceFile(
+    relative,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    relative.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+
+  function recordTargets(node, expressions) {
+    for (const expression of expressions) {
+      for (const target of expressionTargets(expression)) {
+        if (target.startsWith('/') && !target.startsWith('//')) {
+          navigationTargets.push({
+            target,
+            location: sourceLocation(node, sourceFile, relative),
+          });
+        }
+      }
+    }
+  }
+
+  function inspect(node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'navigate') {
+      recordTargets(node, node.arguments.slice(0, 1));
+    }
+
+    if (
+      ts.isCallExpression(node)
+      && ['window.location.assign', 'window.location.replace'].includes(node.expression.getText(sourceFile))
+    ) {
+      const internalTargets = expressionTargets(node.arguments[0]).filter(
+        (target) => target.startsWith('/') && !target.startsWith('//'),
+      );
+      if (internalTargets.length) {
+        failures.push(sourceLocation(node, sourceFile, relative) + ': internal navigation must use React Router');
+      }
+    }
+
+    if (
+      ts.isBinaryExpression(node)
+      && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && ts.isPropertyAccessExpression(node.left)
+      && node.left.name.text === 'href'
+      && /(?:^|\.)location$/.test(node.left.expression.getText(sourceFile))
+    ) {
+      const internalTargets = expressionTargets(node.right).filter(
+        (target) => target.startsWith('/') && !target.startsWith('//'),
+      );
+      if (internalTargets.length) {
+        failures.push(sourceLocation(node, sourceFile, relative) + ': internal navigation must not reload the application');
+      }
+    }
+
+    if (ts.isJsxOpeningLikeElement(node)) {
+      const tag = node.tagName.getText(sourceFile);
+      if (tag === 'Routes') {
+        routeContainers.push(sourceLocation(node, sourceFile, relative));
+        if (jsxAttribute(node.attributes, 'location')) {
+          failures.push(sourceLocation(node, sourceFile, relative) + ': alternate/hidden route trees are forbidden');
+        }
+      }
+
+      if (['Link', 'NavLink', 'Navigate'].includes(tag)) {
+        const to = jsxAttribute(node.attributes, 'to');
+        if (to?.initializer) {
+          if (ts.isStringLiteral(to.initializer)) {
+            recordTargets(to, [to.initializer]);
+          } else if (ts.isJsxExpression(to.initializer)) {
+            recordTargets(to, [to.initializer.expression]);
+          }
+        }
+      }
+
+      if (tag === 'a') {
+        const href = jsxAttribute(node.attributes, 'href');
+        if (href?.initializer && ts.isStringLiteral(href.initializer)) {
+          const value = href.initializer.text;
+          if (value.startsWith('/') && !value.startsWith('//')) {
+            failures.push(sourceLocation(href, sourceFile, relative) + ': internal links must use Link/NavLink');
+          }
+        }
+      }
+    }
+
+    ts.forEachChild(node, inspect);
+  }
+
+  inspect(sourceFile);
+}
+
+if (routeContainers.length !== 1) {
+  failures.push('Expected exactly one mounted <Routes> tree, found ' + routeContainers.length);
+} else if (!routeContainers[0].startsWith('src/components/RedditNavigation.tsx:')) {
+  failures.push('The single <Routes> tree must be owned by RedditNavigationManager');
+}
+
+for (const navigation of navigationTargets) {
+  if (!concreteRoutes.some((route) => matchesDefinedRoute(navigation.target, route))) {
+    failures.push(navigation.location + ': no route matches internal destination ' + navigation.target);
+  }
+}
+
+const navigationManager = fs.readFileSync(
+  path.join(ROOT, 'src/components/RedditNavigation.tsx'),
+  'utf8',
+);
+for (const forbidden of ['pendingLocation', 'displayLocation', 'useIsFetching', 'preloading-container']) {
+  if (navigationManager.includes(forbidden)) {
+    failures.push('src/components/RedditNavigation.tsx: forbidden intermediate navigation state: ' + forbidden);
+  }
+}
+
+if (failures.length) {
+  console.error('Route audit failed:');
+  for (const failure of failures) console.error('  - ' + failure);
+  process.exit(1);
+}
+
+console.log(
+  'Route audit passed: '
+  + concreteRoutes.length
+  + ' unique routes, '
+  + navigationTargets.length
+  + ' static internal destinations, one mounted route tree.',
+);

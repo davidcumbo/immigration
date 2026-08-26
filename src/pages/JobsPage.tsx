@@ -23,11 +23,12 @@ interface Job {
 }
 
 import { Avatar } from '../components/Avatar';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { JobCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 
 export function JobsPage() {
   const { id: jobId } = useParams();
+  const navigate = useNavigate();
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -226,7 +227,7 @@ export function JobsPage() {
           subtitle={t('careerOpportunitiesDesc')}
           right={
             <button
-              onClick={() => session ? setShowPostModal(true) : (window.location.href = '/auth')}
+              onClick={() => session ? setShowPostModal(true) : navigate('/auth')}
               className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
               <PlusCircle size={18} />

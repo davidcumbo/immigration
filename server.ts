@@ -319,7 +319,7 @@ async function startServer() {
         }
       });
 
-      const maxRetries = 6;
+      const maxAttempts = 3;
       let attempt = 0;
       let lastError: any = null;
       
@@ -332,16 +332,16 @@ async function startServer() {
         "gemini-1.5-pro"
       ];
       // Filter out duplicates to keep the sequence clean
-      const uniqueModels = Array.from(new Set(modelsCascade));
+      const uniqueModels = Array.from(new Set(modelsCascade)).slice(0, maxAttempts);
 
-      while (attempt < maxRetries) {
-        // Pick model based on current attempt, cycling through the cascade if needed
-        const chosenModel = uniqueModels[attempt % uniqueModels.length];
+      while (attempt < uniqueModels.length) {
+        // Each fallback model is attempted at most once.
+        const chosenModel = uniqueModels[attempt];
         try {
           console.log(`Gemini API: Attempt ${attempt + 1} using model ${chosenModel}...`);
           const response = await ai.models.generateContent({
             model: chosenModel,
-            contents,
+            contents: safeContents,
           config: {
             ...(typeof config?.temperature === "number" && Number.isFinite(config.temperature)
               ? { temperature: Math.min(2, Math.max(0, config.temperature)) } : {}),
@@ -374,7 +374,7 @@ async function startServer() {
                              errorStr.includes("exhausted") ||
                              errorStr.includes("resource_exhausted");
           
-          if (isTransient && attempt < maxRetries) {
+          if (isTransient && attempt < uniqueModels.length) {
             // Exponential backoff: 1.5s, 3s, 6s... + jitter
             const delay = Math.pow(2, attempt) * 1000 + Math.random() * 500;
             console.log(`Rate limit or transient error encountered with ${chosenModel}. Retrying next model in cascade in ${Math.round(delay)}ms...`);

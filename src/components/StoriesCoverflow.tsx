@@ -173,7 +173,7 @@ export function StoriesCoverflow() {
               </div>
             ) : (
               <CoverflowGallery
-                className="z-[60] h-full w-full"
+                className="z-[70] h-full w-full translate-y-2"
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight

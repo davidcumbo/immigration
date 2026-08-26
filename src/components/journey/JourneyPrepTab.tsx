@@ -24,6 +24,12 @@ import {
 import Markdown from 'react-markdown';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat, generateAI, AiLimitError, getAiLanguageName } from '../../lib/aiClient';
+import {
+  cancelAiRequest,
+  getActiveAiRequest,
+  hasActiveAiRequest,
+  startAiRequest,
+} from '../../lib/aiRequestCoordinator';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { supabase } from '../../lib/supabase';
@@ -199,15 +205,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     }
   });
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      const saved = localStorage.getItem('panfilo_chat_messages');
-      return saved ? withMessageIds(JSON.parse(saved)) : [];
-    } catch {
-      return [];
-    }
-  });
-
+  // Conversation content is private and comes only from the RLS-protected database.
+  // It is deliberately never copied into localStorage.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   // Starred-message ids for the signed-in user, and whether the list below is
   // currently filtered down to just those. Real DB rows (journey_chat_starred_
   // messages), not local-only state — see handleToggleStar/clearStarredMessages.
@@ -232,7 +232,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // at all times, adding real height to it — now tucked behind a single
   // button that opens them in a modal instead.
   const [showConversationSettings, setShowConversationSettings] = useState(false);
-  const chatAbortRef = useRef<AbortController | null>(null);
+  const chatRequestKey = 'journey-prep:' + (user?.id ?? 'current-user');
+  const sendLockRef = useRef(false);
+  const documentLockRef = useRef(false);
   // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
   // after every AI call) and, if the last call was refused, the structured reason why.
   const [aiUsage, setAiUsage] = useState<AiUsageStatus | null>(null);
@@ -250,10 +252,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // Guards the DB-persist effect below from firing with locally-seeded (localStorage)
   // state before the DB hydration read below has completed.
   const chatLoadedRef = useRef(false);
-
-  useEffect(() => {
-    return () => chatAbortRef.current?.abort();
-  }, []);
 
   // Hydrate the live chat (role/mode/messages) from the DB — it's the durable source of
   // truth across devices/browsers; localStorage above only avoids a blank flash on mount.
@@ -371,24 +369,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
         if (error) console.error('Error clearing starred messages:', error);
       });
   };
-
-  // Persist the live chat to the DB on every change, so "Reiniciar Simulação" (which
-  // clears messages) or switching mode/role also clears/updates the stored value.
-  useEffect(() => {
-    if (!user?.id || !chatLoadedRef.current) return;
-    supabase
-      .from('journey_ai_outputs')
-      .upsert({
-        user_id: user.id,
-        interview_chat_role: chatRole,
-        interview_chat_mode: chatMode,
-        interview_chat_messages: messages as unknown as Json,
-        updated_at: new Date().toISOString(),
-      })
-      .then(({ error }) => {
-        if (error) console.error('Error saving chat state:', error);
-      });
-  }, [messages, chatRole, chatMode, user?.id]);
 
   useEffect(() => {
     if (isExpanded) {
@@ -563,7 +543,65 @@ REGRAS CRUCIAIS:
 5. ${langInstruction}`;
   };
 
-  // Sync state with localStorage
+  const persistInterviewChat = async (
+    nextMessages: ChatMessage[],
+    nextRole: ChatRole = chatRole,
+    nextMode: 'interview' | 'doubts' = chatMode,
+  ) => {
+    if (!user?.id) return;
+
+    // Bound the durable transcript well below the database JSON safety limit.
+    const durableMessages = nextMessages.slice(-80).map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content.slice(0, 4000),
+    }));
+
+    const { error } = await supabase
+      .from('journey_ai_outputs')
+      .upsert({
+        user_id: user.id,
+        interview_chat_role: nextRole,
+        interview_chat_mode: nextMode,
+        interview_chat_messages: durableMessages as unknown as Json,
+        updated_at: new Date().toISOString(),
+      });
+    if (error) throw error;
+  };
+
+  // If the user returns while an answer is still streaming, join the existing
+  // task instead of issuing a second model request. Leaving this route never aborts it.
+  useEffect(() => {
+    const activeRequest = getActiveAiRequest<ChatMessage[]>(chatRequestKey);
+    if (!activeRequest) return;
+
+    let mounted = true;
+    sendLockRef.current = true;
+    setIsSendingMessage(true);
+    setAwaitingFirstToken(true);
+
+    activeRequest
+      .then((finalMessages) => {
+        if (mounted) setMessages(finalMessages);
+      })
+      .catch((error) => {
+        if (mounted && error?.name !== 'AbortError') {
+          console.error('Background interview response failed:', error);
+        }
+      })
+      .finally(() => {
+        if (!mounted) return;
+        sendLockRef.current = false;
+        setIsSendingMessage(false);
+        setAwaitingFirstToken(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [chatRequestKey]);
+
+  // Only non-sensitive display preferences are cached in localStorage.
   useEffect(() => {
     try {
       localStorage.setItem('panfilo_chat_role', chatRole);
@@ -580,18 +618,6 @@ REGRAS CRUCIAIS:
     }
   }, [chatMode]);
 
-  useEffect(() => {
-    try {
-      if (messages.length > 0) {
-        localStorage.setItem('panfilo_chat_messages', JSON.stringify(messages));
-      } else {
-        localStorage.removeItem('panfilo_chat_messages');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [messages]);
-
   // Initial message when guide is active and messages is empty
   useEffect(() => {
     if (interviewContent && messages.length === 0) {
@@ -606,35 +632,40 @@ REGRAS CRUCIAIS:
   }, [interviewContent]);
 
   const handleRoleChange = (role: ChatRole) => {
-    chatAbortRef.current?.abort();
+    cancelAiRequest(chatRequestKey);
+    sendLockRef.current = false;
     setIsSendingMessage(false);
     setAwaitingFirstToken(false);
     setChatRole(role);
-    setMessages([
-      {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: getInitialMessage(role, chatMode)
-      }
-    ]);
+    const initialMessages: ChatMessage[] = [{
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: getInitialMessage(role, chatMode),
+    }];
+    setMessages(initialMessages);
+    void persistInterviewChat(initialMessages, role, chatMode).catch((error) => {
+      console.error('Error saving interview role change:', error);
+    });
     clearStarredMessages();
   };
 
   const handleModeChange = (mode: 'interview' | 'doubts') => {
-    chatAbortRef.current?.abort();
+    cancelAiRequest(chatRequestKey);
+    sendLockRef.current = false;
     setIsSendingMessage(false);
     setAwaitingFirstToken(false);
     setChatMode(mode);
-    setMessages([
-      {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: getInitialMessage(chatRole, mode)
-      }
-    ]);
+    const initialMessages: ChatMessage[] = [{
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: getInitialMessage(chatRole, mode),
+    }];
+    setMessages(initialMessages);
+    void persistInterviewChat(initialMessages, chatRole, mode).catch((error) => {
+      console.error('Error saving interview mode change:', error);
+    });
     clearStarredMessages();
   };
-
   // interviewContent is in the deps too: the whole chat panel (and
   // messagesEndRef's element) only mounts once interviewContent is truthy —
   // if messages had already loaded before that (e.g. from the DB hydration
@@ -647,75 +678,118 @@ REGRAS CRUCIAIS:
   }, [messages, interviewContent]);
 
   const handleSendMessage = async () => {
-    if (!inputMessage.trim() || isSendingMessage) return;
+    const userText = inputMessage.trim();
+    if (
+      !userText
+      || isSendingMessage
+      || sendLockRef.current
+      || hasActiveAiRequest(chatRequestKey)
+    ) return;
 
-    const userText = inputMessage;
+    sendLockRef.current = true;
     setInputMessage('');
     setAiLimitError(null);
 
-    // Append user message to local chat state
-    const updatedMessages = [
+    const updatedMessages: ChatMessage[] = [
       ...messages,
-      { id: crypto.randomUUID(), role: 'user' as const, content: userText }
+      { id: crypto.randomUUID(), role: 'user', content: userText },
     ];
     setMessages(updatedMessages);
     setIsSendingMessage(true);
+    setAwaitingFirstToken(true);
 
-    try {
+    // Save the question concurrently with the model request. The final answer waits
+    // for this write before its own upsert, which prevents an older write winning.
+    const userPersistence = persistInterviewChat(updatedMessages).catch((error) => {
+      console.error('Error saving interview question:', error);
+    });
+
+    const request = startAiRequest<ChatMessage[]>(chatRequestKey, async (signal) => {
       const systemInstruction = getSystemInstruction(chatMode, chatRole);
-
-      const controller = new AbortController();
-      chatAbortRef.current = controller;
       let assistantContent = '';
       let started = false;
-      // Generated once, up front, so every token of the same streamed reply
-      // updates the same message (and stays starrable under one stable id)
-      // instead of a fresh id in the "push" branch vs. the "update" branch.
+      let renderFrame: number | null = null;
       const assistantMessageId = crypto.randomUUID();
-      setAwaitingFirstToken(true);
 
-      await streamChat(
-        updatedMessages,
-        (token) => {
-          assistantContent += token;
-          if (!started) {
-            started = true;
-            setAwaitingFirstToken(false);
-            setMessages(prev => [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }]);
-          } else {
-            setMessages(prev => {
-              const copy = [...prev];
-              copy[copy.length - 1] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
-              return copy;
-            });
-          }
-        },
-        {
-          system: systemInstruction,
-          temperature: 0.7,
-          maxTokens: 4096,
-          signal: controller.signal,
-          onUsage: setAiUsage,
-        }
-      );
+      const paintAssistantMessage = () => {
+        renderFrame = null;
+        const assistantMessage: ChatMessage = {
+          id: assistantMessageId,
+          role: 'assistant',
+          content: assistantContent,
+        };
+        setMessages((previous) => {
+          const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
+          if (existingIndex === -1) return [...updatedMessages, assistantMessage];
+          const copy = [...previous];
+          copy[existingIndex] = assistantMessage;
+          return copy;
+        });
+      };
 
-      if (!started) throw new Error('Sem resposta válida do assistente.');
+      try {
+        await streamChat(
+          updatedMessages,
+          (token) => {
+            assistantContent += token;
+            if (!started) {
+              started = true;
+              setAwaitingFirstToken(false);
+              paintAssistantMessage();
+            } else if (renderFrame === null) {
+              renderFrame = window.requestAnimationFrame(paintAssistantMessage);
+            }
+          },
+          {
+            system: systemInstruction,
+            temperature: 0.5,
+            maxTokens: 2048,
+            signal,
+            onUsage: setAiUsage,
+          },
+        );
+
+        if (!started) throw new Error('Sem resposta valida do assistente.');
+        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+        paintAssistantMessage();
+
+        const finalMessages: ChatMessage[] = [
+          ...updatedMessages,
+          { id: assistantMessageId, role: 'assistant', content: assistantContent },
+        ];
+        await userPersistence;
+        await persistInterviewChat(finalMessages);
+        return finalMessages;
+      } catch (error) {
+        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+        await userPersistence;
+        throw error;
+      }
+    });
+
+    if (!request.started) {
+      sendLockRef.current = false;
+      setIsSendingMessage(true);
+      return;
+    }
+
+    try {
+      await request.promise;
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
         console.error('Error in chat message transmission:', err);
         if (err instanceof AiLimitError) {
           setAiLimitError(err);
         } else {
-          addToast(err?.message || 'Falha ao enviar mensagem para a simulação.', 'error');
+          addToast(err?.message || 'Falha ao enviar mensagem para a simulacao.', 'error');
         }
       }
     } finally {
+      sendLockRef.current = false;
       setIsSendingMessage(false);
       setAwaitingFirstToken(false);
-      chatAbortRef.current = null;
     }
   };
-
   // Sends a document the candidate already has in the Documentos tab to the
   // officer for a reaction, instead of asking them to describe it in words —
   // this is the vision-capable generateAI() proxy (not the text-only
@@ -882,7 +956,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-border/40 mt-2">
                   <button
                     onClick={() => {
-                      chatAbortRef.current?.abort();
+                      cancelAiRequest(chatRequestKey);
                       setIsSendingMessage(false);
                       setAwaitingFirstToken(false);
                       if (setInterviewContent) {
@@ -969,7 +1043,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   {/* Botão de Reset */}
                   <button
                     onClick={() => {
-                      chatAbortRef.current?.abort();
+                      cancelAiRequest(chatRequestKey);
                       setIsSendingMessage(false);
                       setAwaitingFirstToken(false);
                       setMessages([

@@ -24,7 +24,10 @@ import './index.css';
 // fires this specific event for exactly that failure; recover with one guarded reload (the
 // sessionStorage flag stops a real, persistent failure from reload-looping forever).
 const CHUNK_RELOAD_KEY = 'vite-chunk-reload-once';
-window.addEventListener('vite:preloadError', () => {
+window.addEventListener('vite:preloadError', (event) => {
+  // Cancel the original rejection so it cannot reach React's error boundary
+  // while this guarded recovery reload is starting.
+  event.preventDefault();
   if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) return; // already retried once this session — don't loop
   sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
   window.location.reload();

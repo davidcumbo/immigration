@@ -6,13 +6,14 @@ import {
   INITIAL_FEED_PAGE_PARAM,
   normalizeFeedPageParam,
 } from './feedQuery';
+import { QUERY_TIMING } from './queryPolicy';
 
 // The global defaults from queryClient.ts, which cannot be imported here because
 // that module reaches for window.localStorage at load time. Kept in sync by the
 // first test below, which fails if the two ever drift on the keys that matter.
 const GLOBAL_DEFAULTS = {
-  staleTime: 1000 * 60 * 10,
-  gcTime: 1000 * 60 * 30,
+  staleTime: QUERY_TIMING.stableStaleTime,
+  gcTime: QUERY_TIMING.defaultGcTime,
   retry: 1,
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
@@ -73,11 +74,11 @@ async function mountFeed(client: QueryClient, options: Record<string, unknown>) 
 }
 
 describe('feed freshness policy', () => {
-  it('overrides every global default that would freeze the persisted snapshot', () => {
-    // Anything the globals switch off must be switched back on for the feed, or a
-    // restored snapshot becomes permanent on that device.
+  it('revalidates persisted snapshots without focus-triggered query fan-out', () => {
+    // Mount and reconnect revalidate a restored snapshot. Window-focus fan-out
+    // stays disabled because mobile focus changes are frequent and noisy.
     expect(FEED_FRESHNESS.refetchOnMount).toBe(true);
-    expect(FEED_FRESHNESS.refetchOnWindowFocus).toBe(true);
+    expect(FEED_FRESHNESS.refetchOnWindowFocus).toBe(false);
     expect(FEED_FRESHNESS.refetchOnReconnect).toBe(true);
     expect(FEED_FRESHNESS.staleTime).toBeLessThan(GLOBAL_DEFAULTS.staleTime);
   });

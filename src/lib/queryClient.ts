@@ -1,14 +1,15 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
+import { QUERY_TIMING } from './queryPolicy';
 
 // 1. Initial configuration with performance-extreme defaults
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Data is considered fresh for 10 minutes
-      staleTime: 1000 * 60 * 10,
+      staleTime: QUERY_TIMING.stableStaleTime,
       // Cache is kept for 30 minutes before being garbage collected
-      gcTime: 1000 * 60 * 30,
+      gcTime: QUERY_TIMING.defaultGcTime,
       // Retry failed requests only once to avoid blocking the UI
       retry: 1,
       // Disable automatic refetches to prevent unnecessary API consumption

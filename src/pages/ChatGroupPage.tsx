@@ -480,7 +480,7 @@ export function ChatGroupPage() {
 
       addToast(t('toastChatDeleted'), 'success');
       setShowDeleteChatModal(false);
-      navigate('/groups');
+      navigate('/community-groups');
     } catch (err: any) {
       console.error('Error deleting chat:', err);
       addToast(t('errDeleteChatPrefix') + (err.message || 'Erro desconhecido'), 'error');

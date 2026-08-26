@@ -17,11 +17,17 @@ import { useLanguage } from '../lib/LanguageContext';
 // the wrapper below remounts this boundary (via `key={location.pathname}`) on every route change,
 // and (3) the outer root ErrorBoundary in main.tsx remains as the last-resort catcher for errors
 // above the router (e.g. a context provider itself crashing).
+type RouteErrorBoundaryProps = {
+  children: React.ReactNode;
+  t: (key: string) => string;
+  resetKey: string;
+};
+
 class RouteErrorBoundaryImpl extends React.Component<
-  { children: React.ReactNode; t: (key: string) => string },
+  RouteErrorBoundaryProps,
   { error: Error | null }
 > {
-  constructor(props: { children: React.ReactNode; t: (key: string) => string }) {
+  constructor(props: RouteErrorBoundaryProps) {
     super(props);
     this.state = { error: null };
   }
@@ -37,6 +43,12 @@ class RouteErrorBoundaryImpl extends React.Component<
     console.error('Page-level error caught by RouteErrorBoundary:', error, errorInfo);
   }
 
+  componentDidUpdate(previousProps: RouteErrorBoundaryProps) {
+    if (this.state.error && previousProps.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
+  }
+
   handleRetry = () => {
     this.setState({ error: null });
   };
@@ -48,7 +60,7 @@ class RouteErrorBoundaryImpl extends React.Component<
       return (
         <div className="min-h-[50vh] flex items-center justify-center p-6 text-center">
           <div className="max-w-sm">
-            <div className="w-12 h-12 rounded-sm bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-4 text-red-500">
+            <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
               <AlertTriangle size={22} />
             </div>
             <h2 className="text-base font-semibold text-foreground mb-2">
@@ -84,7 +96,7 @@ export function RouteErrorBoundary({ children }: { children: React.ReactNode }) 
   // Remounting on pathname change is what makes "navigate to another page" a valid recovery
   // path after a crash, without requiring a full window reload.
   return (
-    <RouteErrorBoundaryImpl key={location.pathname} t={t}>
+    <RouteErrorBoundaryImpl t={t} resetKey={`${location.pathname}${location.search}${location.hash}`}>
       {children}
     </RouteErrorBoundaryImpl>
   );

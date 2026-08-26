@@ -1,3 +1,5 @@
+import { QUERY_TIMING } from './queryPolicy';
+
 /**
  * Identity and freshness policy for the home feed query.
  *
@@ -79,9 +81,10 @@ export function normalizeFeedPageParam(raw: unknown): FeedPageParam {
 }
 
 export const FEED_FRESHNESS = {
-  staleTime: 60_000,
+  staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   refetchOnMount: true,
-  refetchOnWindowFocus: true,
+  // Focus changes are noisy on mobile and must not fan out database reads.
+  refetchOnWindowFocus: false,
   // Mobile browsers suspend and resume constantly; regaining connectivity is the
   // other moment a frozen feed needs to catch up.
   refetchOnReconnect: true,

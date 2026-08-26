@@ -6,6 +6,7 @@ import { cn, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { safeHref } from '../lib/safeUrl';
 import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
@@ -59,6 +60,7 @@ export function ProfilePage() {
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
+  const [selectedSavedItem, setSelectedSavedItem] = useState<any | null>(null);
   const [ads, setAds] = useState<any[]>([]);
   // Upcoming events in this member's own country, shown in the cover rotation
   // alongside sponsored slides so the community's calendar reaches them where
@@ -67,6 +69,21 @@ export function ProfilePage() {
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [isAdPaused, setIsAdPaused] = useState(false);
 
+  useEffect(() => {
+    if (!selectedSavedItem) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedSavedItem(null);
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [selectedSavedItem]);
   useEffect(() => {
     const fetchGroups = async () => {
       const { data } = await supabase.from('community_groups').select('id, name').order('name');
@@ -269,12 +286,12 @@ export function ProfilePage() {
   }, [coverSlides.length, isAdPaused]);
 
   const { data: businessProfile } = useQuery({
-    queryKey: ['business-profile', effectiveId],
+    queryKey: ['profile-business-summary', effectiveId],
     queryFn: async () => {
       if (!effectiveId) return null;
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('*')
+        .select('id, public_id, status, owner_id')
         .eq('owner_id', effectiveId)
         .single();
       if (error && error.code !== 'PGRST116') throw error;
@@ -337,33 +354,44 @@ export function ProfilePage() {
     }
   };
 
-  const { data: savedItems, isLoading: loadingSaved } = useQuery({
+  const { data: rawSavedItems = [], isLoading: loadingSaved } = useQuery({
     queryKey: ['saved-items', effectiveId],
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
         .from('saved_items')
         .select(`
-          *,
+          id,
+          item_type,
+          created_at,
+          post_id,
+          job_id,
+          accommodation_id,
+          message_id,
+          direct_message_id,
+          journey_id,
           post:posts(
-            *,
+            id, title, content, image_url,
             business:business_profiles(id, business_name, logo_url)
           ),
           job:jobs(
-            *,
+            id, title, description, location, country,
             author:profiles(full_name, avatar_url)
           ),
           accommodation:accommodations(
-            *,
+            id, title, description, images, location_city, location_country,
             profiles:owner_id(full_name, avatar_url)
           ),
           message:messages(
-            *,
+            id, body, text, image_url, media_url,
             sender:sender_id(full_name, avatar_url)
           ),
           direct_message:direct_messages(
-            *,
+            id, content,
             sender:sender_id(full_name, avatar_url)
+          ),
+          journey:turismo_journeys(
+            id, title, description, media_url
           )
         `)
         .eq('user_id', effectiveId)
@@ -371,8 +399,9 @@ export function ProfilePage() {
       if (error) throw error;
       return data;
     },
-    enabled: !!effectiveId,
+    enabled: isOwnProfile && !!effectiveId,
   });
+  const savedItems = Array.isArray(rawSavedItems) ? rawSavedItems : [];
 
   const { data: userPosts, isLoading: loadingPosts } = useQuery({
     queryKey: ['user-posts', effectiveId],
@@ -552,24 +581,28 @@ export function ProfilePage() {
     return userJourneys.filter((j: any) => j.status === 'published' || !j.status);
   }, [userJourneys, isOwnProfile]);
 
-  const { data: userBookings, isLoading: loadingBookings } = useQuery({
+  const { data: rawUserBookings = [], isLoading: loadingBookings } = useQuery({
     queryKey: ['user-bookings', effectiveId],
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
         .from('bookings')
         .select(`
-          *,
+          id,
+          status,
+          booking_date,
+          booking_time,
           business:business_profiles(id, business_name, logo_url, owner_id),
-          service:services(id, title, price, currency)
+          service:services(id, title)
         `)
         .eq('user_id', effectiveId)
         .order('booking_date', { ascending: false });
       if (error) throw error;
       return data;
     },
-    enabled: !!effectiveId,
+    enabled: isOwnProfile && !!effectiveId,
   });
+  const userBookings = Array.isArray(rawUserBookings) ? rawUserBookings : [];
 
   const { data: userJoinedGroups } = useQuery({
     queryKey: ['user-joined-groups', effectiveId],
@@ -907,6 +940,92 @@ export function ProfilePage() {
     </>
   );
 
+  const getSavedItemPresentation = (saved: any) => {
+    const displayText = (value: unknown): string => (
+      typeof value === 'string' || typeof value === 'number'
+        ? String(value).trim()
+        : ''
+    );
+    const firstText = (...values: unknown[]): string => (
+      values.map(displayText).find(Boolean) || ''
+    );
+    const itemType = displayText(saved?.item_type);
+    const type = firstText(itemType.replace(/_/g, ' '), t('savedItem'), 'Item guardado');
+    const title = firstText(
+      saved?.post?.title,
+      saved?.job?.title,
+      saved?.accommodation?.title,
+      saved?.journey?.title,
+      saved?.message?.sender?.full_name,
+      saved?.direct_message?.sender?.full_name,
+      t('savedItem'),
+      'Item guardado',
+    );
+    const rawDescription = firstText(
+      saved?.post?.content,
+      saved?.job?.description,
+      saved?.accommodation?.description,
+      saved?.journey?.description,
+      saved?.message?.body,
+      saved?.message?.text,
+      saved?.direct_message?.content,
+    );
+    const description = rawDescription
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    const accommodationImage = Array.isArray(saved?.accommodation?.images)
+      ? saved.accommodation.images.find((value: unknown) => typeof value === 'string')
+      : '';
+    const rawImage = firstText(
+      saved?.post?.image_url,
+      saved?.post?.business?.logo_url,
+      saved?.job?.author?.avatar_url,
+      accommodationImage,
+      saved?.accommodation?.profiles?.avatar_url,
+      saved?.journey?.media_url,
+      saved?.message?.image_url,
+      saved?.message?.media_url,
+      saved?.message?.sender?.avatar_url,
+      saved?.direct_message?.sender?.avatar_url,
+    );
+    const image = safeHref(rawImage, { allowRelative: true }) || '';
+    const context = firstText(
+      saved?.post?.business?.business_name,
+      [firstText(saved?.job?.location), firstText(saved?.job?.country)].filter(Boolean).join(', '),
+      saved?.job?.author?.full_name,
+      [firstText(saved?.accommodation?.location_city), firstText(saved?.accommodation?.location_country)].filter(Boolean).join(', '),
+      saved?.message?.sender?.full_name,
+      saved?.direct_message?.sender?.full_name,
+    );
+
+    const idsByType: Record<string, unknown> = {
+      post: saved?.post_id,
+      job: saved?.job_id,
+      accommodation: saved?.accommodation_id,
+      journey: saved?.journey_id,
+    };
+    const itemId = displayText(idsByType[itemType]);
+    const safeItemId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(itemId)
+      ? itemId
+      : '';
+    const destination = itemType === 'post' && safeItemId
+      ? `/post/${safeItemId}`
+      : itemType === 'job' && safeItemId
+        ? `/jobs/${safeItemId}`
+        : itemType === 'accommodation' && safeItemId
+          ? `/accommodations/${safeItemId}`
+          : itemType === 'journey' && safeItemId
+            ? `/turismo/jornada/${safeItemId}`
+            : itemType === 'message' || itemType === 'direct_message'
+              ? '/messages'
+              : '#';
+
+    return { type, title, description, image, context, destination };
+  };
   const renderProfilePostGrid = (posts: any[]) => (
     <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
       {posts.map((post: any) => {
@@ -954,7 +1073,7 @@ export function ProfilePage() {
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className="min-h-screen bg-background text-foreground overflow-y-auto overflow-x-hidden"
     >
-      <div className="max-w-5xl mx-auto px-0 sm:px-4 lg:px-8 pt-4">
+      <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
         {/* Main Content (Split Layout starting from top) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
           
@@ -1048,34 +1167,6 @@ export function ProfilePage() {
                 <span>{t('back')}</span>
               </button>
 
-              {/* Leader/coordinator designation — centered over the bottom of
-                  the cover. Solid red on purpose (not the usual tinted-accent
-                  badge style): this is a rank marker, meant to stand out. On
-                  your own profile it doubles as the entry point into Community
-                  Management — one badge, not a badge plus a separate button —
-                  keeping the same designation text. */}
-              {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
-                (() => {
-                  const label = profile.platform_role === 'leader' ? (
-                    <>👑 {t('officialNationalLeaderBadge')} — {profile.leadership_country?.name}</>
-                  ) : (
-                    <>📍 {t('officialCoordinatorBadge')} — {profile.leadership_city}, {profile.leadership_country?.name}</>
-                  );
-                  const badgeClassName = "absolute bottom-3 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-2rem)] px-3 py-1.5 bg-accent rounded-sm text-xs font-black text-black flex items-center gap-1.5 truncate";
-                  return isOwnProfile ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/community-management')}
-                      title={t('communityManagement')}
-                      className={badgeClassName + ' hover:opacity-90 transition-opacity cursor-pointer'}
-                    >
-                      {label}
-                    </button>
-                  ) : (
-                    <div className={badgeClassName}>{label}</div>
-                  );
-                })()
-              )}
             </div>
 
             {/* Profile Info & Tabs Container */}
@@ -1120,6 +1211,26 @@ export function ProfilePage() {
                     {profile.role === 'admin' && <CheckCircle size={15} className="shrink-0 text-accent" aria-label="Perfil verificado" />}
                   </div>
 
+                  {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
+                    isOwnProfile ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/community-management')}
+                        title={t('communityManagement')}
+                        className="mt-1 block max-w-full truncate bg-transparent p-0 text-left text-[11px] font-bold text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
+                      >
+                        {profile.platform_role === 'leader'
+                          ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                          : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                      </button>
+                    ) : (
+                      <p className="mt-1 max-w-full truncate text-[11px] font-bold text-accent">
+                        {profile.platform_role === 'leader'
+                          ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                          : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                      </p>
+                    )
+                  )}
                   {profile.bio && (
                     <p className="mt-1 max-w-xl whitespace-pre-line text-sm font-medium leading-relaxed text-foreground">
                       {profile.bio}
@@ -1357,133 +1468,133 @@ export function ProfilePage() {
                   </motion.div>
                 )}
                 {activeTab === 'reservations' && isOwnProfile && (
-                  <motion.div 
+                  <motion.div
                     key="reservations"
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    layout
-                    initial={{ opacity: 0, scale: 0.98 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="space-y-4"
+                    exit={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
                   >
-                  {loadingBookings ? (
-                    <div className="space-y-4">
-                      <Skeleton className="h-32 w-full rounded-sm" />
-                      <Skeleton className="h-32 w-full rounded-sm" />
-                    </div>
-                  ) : userBookings.length === 0 ? (
-                    <div className="py-20 text-center text-muted-foreground bg-surface border border-border rounded-sm">
-                      {t('noReservationsYet')}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-1 sm:gap-[10px]">
-                      {userBookings.map((booking: any) => (
-                          <div key={booking.id} className="bg-surface border border-border rounded-sm p-5 hover:border-muted-foreground transition-all group">
-                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                              <div className="flex items-center gap-4">
-                                <div className="w-14 h-14 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0">
-                                  <Avatar src={booking.business?.logo_url} className="w-full h-full" />
-                                </div>
-                                <div>
-                                  <h4 className="font-bold text-foreground text-sm tracking-tight">{booking.business?.business_name}</h4>
-                                  <p className="text-xs text-accent font-semibold mt-0.5">{booking.service?.title}</p>
-                                  <div className="flex items-center gap-2 mt-2">
-                                    <span className={cn(
-                                      "text-xs px-2 py-0.5 rounded-sm font-semibold border",
-                                      booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
-                                      booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
-                                      booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
-                                    )}>
-                                      {booking.status === 'approved' ? t('confirmed') : 
-                                       booking.status === 'rejected' ? t('rejected') : t('pending')}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                              
-                              <div className="flex flex-col items-end gap-3 text-right">
-                                <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground bg-surface-2 px-3 py-1.5 rounded-sm border border-border">
-                                  <span className="text-foreground">{booking.booking_date}</span>
-                                  <span className="opacity-30">|</span>
-                                  <span className="text-foreground">{booking.booking_time}</span>
-                                </div>
-                                
-                                <div className="flex items-center gap-2">
-                                  {booking.status === 'approved' && (
-                                    <Link 
-                                      to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                                      className="px-4 py-2 bg-accent border border-accent/20 hover:opacity-90 text-accent-foreground rounded-sm text-xs font-semibold transition-all"
-                                    >
-                                      {t('messageBusiness')}
-                                    </Link>
-                                  )}
-                                  <button 
-                                    onClick={() => {
-                                      if(window.confirm(t('confirmDeleteBooking'))) {
-                                        supabase.from('bookings').delete().eq('id', booking.id).then(() => {
-                                          queryClient.invalidateQueries({ queryKey: ['user-bookings'] });
-                                        });
-                                      }
-                                    }}
-                                    className="p-2 text-muted-foreground hover:text-accent hover:bg-accent/10 rounded-sm transition-all"
-                                  >
-                                    <Trash2 size={16} />
-                                  </button>
-                                </div>
+                    {loadingBookings ? (
+                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                        <Skeleton className="h-20 w-full rounded-none" />
+                        <Skeleton className="h-20 w-full rounded-none border-t border-border" />
+                      </div>
+                    ) : userBookings.length === 0 ? (
+                      <div className="rounded-sm border border-border bg-surface py-16 text-center text-sm text-muted-foreground">
+                        {t('noReservationsYet')}
+                      </div>
+                    ) : (
+                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                        {userBookings.map((booking: any) => (
+                          <div key={booking.id} className="group flex items-center gap-3 border-b border-border px-3 py-3 last:border-b-0 sm:px-4">
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-surface-2 sm:h-14 sm:w-14">
+                              <Avatar src={booking.business?.logo_url} className="h-full w-full object-cover" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="truncate text-sm font-bold leading-tight text-foreground">{booking.business?.business_name}</h4>
+                              <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">{booking.service?.title}</p>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted-foreground sm:text-[11px]">
+                                <span className="font-bold text-accent">
+                                  {booking.status === 'approved' ? t('confirmed') : booking.status === 'rejected' ? t('rejected') : t('pending')}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>{String(booking.booking_date || '').split('-').reverse().join('/')}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{String(booking.booking_time || '').slice(0, 5)}</span>
                               </div>
                             </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {booking.status === 'approved' && (
+                                <Link
+                                  to={`/messages?type=user&id=${booking.business?.owner_id}`}
+                                  title={t('messageBusiness')}
+                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-sm bg-surface-2 px-2.5 text-[11px] font-bold text-foreground transition-colors hover:bg-border"
+                                >
+                                  <MessageCircle size={14} />
+                                  <span className="hidden sm:inline">{t('messageBusiness')}</span>
+                                </Link>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBooking(booking.id)}
+                                disabled={deleteBookingMutation.isPending}
+                                title={t('deleteBooking')}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent disabled:opacity-50"
+                              >
+                                <Trash2 size={15} />
+                                <span className="sr-only">{t('deleteBooking')}</span>
+                              </button>
+                            </div>
                           </div>
-                      ))}
-                    </div>
-                  )}
-                </motion.div>
-              )}
-              {activeTab === 'saved' && isOwnProfile && (
-                <motion.div 
-                  key="saved"
-                  exit={{ opacity: 0 }}
-                  layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-1"
-                >
-                  {loadingSaved ? (
-                    <Skeleton className="h-24 w-full" />
-                  ) : savedItems?.length === 0 ? (
-                    <div className="col-span-full py-20 text-center text-muted-foreground bg-surface border border-border rounded-sm">
-                      {t('noSavedItems')}
-                    </div>
-                  ) : (
-                    savedItems?.map((saved: any) => (
-                      <div key={saved.id} className="bg-surface border border-border rounded-sm p-4 hover:border-muted-foreground transition-colors group relative">
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="text-xs font-semibold text-accent px-2 py-0.5 bg-accent/10 rounded-sm border border-accent/20">
-                            {saved.item_type}
-                          </span>
-                          <button 
-                            onClick={async () => {
-                              const { error } = await supabase.from('saved_items').delete().eq('id', saved.id);
-                              if (!error) queryClient.invalidateQueries({ queryKey: ['saved-items'] });
-                            }}
-                            className="p-1.5 hover:bg-accent/10 text-muted-foreground hover:text-accent rounded-full transition-all"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                        <p className="text-sm text-foreground line-clamp-2 font-bold tracking-tight">
-                          {saved.item_type === 'post' ? saved.post?.title : t('savedItem')}
-                        </p>
-                        <Link 
-                          to={saved.item_type === 'post' ? `/specialists/${saved.post?.business_id}?post=${saved.item_id}` : '#'} 
-                          className="mt-4 inline-flex items-center gap-1 text-accent text-xs font-semibold hover:underline"
-                        >
-                          {t('viewDetails')}
-                        </Link>
+                        ))}
                       </div>
-                    ))
-                  )}
-                </motion.div>
-              )}
-              </AnimatePresence>
+                    )}
+                  </motion.div>
+                )}
+                {activeTab === 'saved' && isOwnProfile && (
+                  <motion.div
+                    key="saved"
+                    exit={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    {loadingSaved ? (
+                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                        <Skeleton className="h-20 w-full rounded-none" />
+                        <Skeleton className="h-20 w-full rounded-none border-t border-border" />
+                      </div>
+                    ) : savedItems?.length === 0 ? (
+                      <div className="rounded-sm border border-border bg-surface py-16 text-center text-sm text-muted-foreground">
+                        {t('noSavedItems')}
+                      </div>
+                    ) : (
+                      <div className="overflow-hidden rounded-sm border border-border bg-surface">
+                        {savedItems?.map((saved: any) => {
+                          const details = getSavedItemPresentation(saved);
+
+                          return (
+                            <div key={saved.id} className="group flex items-center gap-3 border-b border-border px-3 py-3 last:border-b-0 sm:px-4">
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface-2 text-muted-foreground sm:h-14 sm:w-14">
+                                {details.image ? (
+                                  <img src={details.image} alt="" className="h-full w-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                                ) : (
+                                  <Bookmark size={18} />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-bold text-foreground">{details.title}</p>
+                                <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                                  {details.type}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedSavedItem(saved)}
+                                  className="rounded-sm bg-surface-2 px-2.5 py-2 text-[11px] font-bold text-foreground transition-colors hover:bg-border"
+                                >
+                                  {t('viewDetails')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const { error } = await supabase.from('saved_items').delete().eq('id', saved.id);
+                                    if (!error) queryClient.invalidateQueries({ queryKey: ['saved-items'] });
+                                  }}
+                                  title={t('delete') || 'Remover'}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
+                                >
+                                  <Trash2 size={15} />
+                                  <span className="sr-only">{t('delete') || 'Remover'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </motion.div>
+                )}              </AnimatePresence>
             </div>
 
           </div>
@@ -1906,6 +2017,85 @@ export function ProfilePage() {
           />
         </div>
       )}
+      <AnimatePresence>
+        {selectedSavedItem && (() => {
+          const details = getSavedItemPresentation(selectedSavedItem);
+          return (
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5">
+              <motion.button
+                type="button"
+                aria-label={t('close')}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedSavedItem(null)}
+                className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+              />
+              <motion.section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="saved-item-modal-title"
+                initial={{ opacity: 0, scale: 0.97, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                transition={{ duration: 0.18 }}
+                className="relative z-10 flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-sm border border-border bg-surface shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[10px] font-black uppercase tracking-[0.16em] text-accent">{details.type}</p>
+                    <h2 id="saved-item-modal-title" className="mt-0.5 truncate text-base font-bold text-foreground">{details.title}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSavedItem(null)}
+                    aria-label={t('close')}
+                    className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                  >
+                    <X size={18} />
+                  </button>
+                </header>
+
+                <div className="overflow-y-auto">
+                  {details.image && (
+                    <div className="flex max-h-[48vh] min-h-48 items-center justify-center bg-black">
+                      <img src={details.image} alt="" className="max-h-[48vh] w-full object-contain" referrerPolicy="no-referrer" />
+                    </div>
+                  )}
+                  <div className="p-4 sm:p-5">
+                    {details.context && <p className="mb-2 text-xs font-bold text-accent">{details.context}</p>}
+                    {details.description ? (
+                      <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-foreground">{details.description}</p>
+                    ) : (
+                      <p className="text-sm font-medium text-muted-foreground">{t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}</p>
+                    )}
+                  </div>
+                </div>
+
+                <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSavedItem(null)}
+                    className="rounded-sm bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-border"
+                  >
+                    {t('close')}
+                  </button>
+                  {details.destination !== '#' && (
+                    <Link
+                      to={details.destination}
+                      onClick={() => setSelectedSavedItem(null)}
+                      className="rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                    >
+                      {t('showOriginal')}
+                    </Link>
+                  )}
+                </footer>
+              </motion.section>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
       {/* Rejected Modal */}
       {showRejectedModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
