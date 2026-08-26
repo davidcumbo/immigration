@@ -60,6 +60,20 @@ export interface ProbedMedia {
   hasVideo: boolean;
 }
 
+/**
+ * What a fragmented file needs before its real duration can be worked out. A fragmented
+ * MP4 (one carrying an `mvex` box) keeps empty sample tables in `moov` and puts the actual
+ * timing in the `moof` headers spread through the file, so `mvhd`/`mdhd` both read 0 and
+ * the duration has to be summed from the fragments instead.
+ */
+interface FragmentPlan {
+  videoTrackId: number;
+  /** The video track's own mdhd timescale — fragment durations are counted in its ticks. */
+  videoTimescale: number;
+  /** trex default_sample_duration for that track, used when a fragment omits its own. */
+  defaultSampleDuration: number;
+}
+
 // --- ISO base media file format (MP4/MOV) parsing -------------------------------------
 // Only the boxes needed to answer "is this really a short vertical video, and how long is
 // it" are parsed. Everything else is skipped by size.
@@ -116,7 +130,9 @@ function walkBoxes(
   }
 }
 
-function parseMoov(view: DataView, start: number, end: number): ProbedMedia | null {
+function parseMoov(
+  view: DataView, start: number, end: number
+): { media: ProbedMedia; fragmentPlan: FragmentPlan | null } | null {
   let timescale = 0;
   let duration = 0;
   let width = 0;
@@ -125,9 +141,28 @@ function parseMoov(view: DataView, start: number, end: number): ProbedMedia | nu
   let audioCodec: string | null = null;
   let hasVideo = false;
   let frameRate: number | null = null;
+  // Fallback for a movie header whose duration was never filled in but whose track header
+  // was. Captured from the first video track only.
+  let videoTrackDurationSeconds = 0;
+  // Set only for a FRAGMENTED file, where both headers read 0 and the timing lives in the
+  // `moof` boxes instead — see FragmentPlan.
+  let videoTrackId = 0;
+  let videoTimescale = 0;
+  let isFragmented = false;
+  const trexDefaults = new Map<number, number>();
 
   walkBoxes(view, start, end, (box, cs, ce) => {
-    if (box.type === 'mvhd') {
+    if (box.type === 'mvex') {
+      // The marker that this is a fragmented file: sample tables in `moov` are empty and
+      // the real samples are described by the fragments.
+      isFragmented = true;
+      walkBoxes(view, cs, ce, (xbox, xcs) => {
+        if (xbox.type !== 'trex') return;
+        // trex: version/flags(4), track_ID(4), sample_description_index(4),
+        // default_sample_duration(4), ...
+        trexDefaults.set(view.getUint32(xcs + 4), view.getUint32(xcs + 12));
+      });
+    } else if (box.type === 'mvhd') {
       const version = view.getUint8(cs);
       if (version === 1) {
         timescale = view.getUint32(cs + 20);
@@ -144,10 +179,15 @@ function parseMoov(view: DataView, start: number, end: number): ProbedMedia | nu
       let rotated = false;
       let sampleCount = 0;
       let trackDurationSeconds = 0;
+      let trackId = 0;
+      let trackTimescale = 0;
 
       walkBoxes(view, cs, ce, (tbox, tcs, tce) => {
         if (tbox.type === 'tkhd') {
           const version = view.getUint8(tcs);
+          // track_ID sits right after version/flags(4) and the two creation/modification
+          // times, which v1 widens from 4 to 8 bytes each.
+          trackId = view.getUint32(tcs + 4 + (version === 1 ? 16 : 8));
           // tkhd layout after the box header: version+flags (4), then the time block —
           // v0 is ctime(4) mtime(4) trackID(4) reserved(4) duration(4) = 20 bytes;
           // v1 widens ctime/mtime/duration to 8 bytes each = 32. `base` is the first byte
@@ -180,6 +220,7 @@ function parseMoov(view: DataView, start: number, end: number): ProbedMedia | nu
                 mdhdTimescale = view.getUint32(mcs + 12);
                 mdhdDuration = view.getUint32(mcs + 16);
               }
+              trackTimescale = mdhdTimescale;
               if (mdhdTimescale > 0) trackDurationSeconds = mdhdDuration / mdhdTimescale;
             } else if (mbox.type === 'minf') {
               walkBoxes(view, mcs, mce, (nbox, ncs, nce) => {
@@ -212,6 +253,9 @@ function parseMoov(view: DataView, start: number, end: number): ProbedMedia | nu
       if (hasVideo && videoCodec && trackWidth > 0 && trackHeight > 0 && width === 0) {
         width = Math.round(rotated ? trackHeight : trackWidth);
         height = Math.round(rotated ? trackWidth : trackHeight);
+        videoTrackDurationSeconds = trackDurationSeconds;
+        videoTrackId = trackId;
+        videoTimescale = trackTimescale;
         if (sampleCount > 0 && trackDurationSeconds > 0) {
           frameRate = Math.round((sampleCount / trackDurationSeconds) * 100) / 100;
         }
@@ -219,15 +263,161 @@ function parseMoov(view: DataView, start: number, end: number): ProbedMedia | nu
     }
   });
 
-  if (!timescale || !duration) return null;
+  const movieDurationSeconds = timescale && duration ? duration / timescale : 0;
+  const durationSeconds = movieDurationSeconds > 0 ? movieDurationSeconds : videoTrackDurationSeconds;
+
+  // A fragmented file legitimately has no duration here; the caller sums the fragments.
+  // Anything else with no duration is unreadable and must not be accepted.
+  const needsFragmentScan = !(durationSeconds > 0) && isFragmented && videoTrackId > 0 && videoTimescale > 0;
+  if (!(durationSeconds > 0) && !needsFragmentScan) return null;
+
   return {
-    durationSeconds: Math.round((duration / timescale) * 100) / 100,
-    width,
-    height,
-    frameRate,
-    videoCodec,
-    audioCodec,
-    hasVideo,
+    media: {
+      durationSeconds: Math.round(durationSeconds * 100) / 100,
+      width,
+      height,
+      frameRate,
+      videoCodec,
+      audioCodec,
+      hasVideo,
+    },
+    fragmentPlan: needsFragmentScan
+      ? {
+          videoTrackId,
+          videoTimescale,
+          defaultSampleDuration: trexDefaults.get(videoTrackId) ?? 0,
+        }
+      : null,
+  };
+}
+
+/** Sums one `moof`'s sample durations for the video track, in that track's own ticks. */
+function parseMoofDuration(
+  view: DataView, start: number, end: number, plan: FragmentPlan
+): { ticks: number; samples: number } {
+  let ticks = 0;
+  let samples = 0;
+
+  walkBoxes(view, start, end, (box, cs, ce) => {
+    if (box.type !== 'traf') return;
+
+    let trackId = 0;
+    let trafDefaultDuration = 0;
+    const truns: Array<{ offset: number; limit: number }> = [];
+
+    walkBoxes(view, cs, ce, (tbox, tcs, tce) => {
+      if (tbox.type === 'tfhd') {
+        const flags = view.getUint32(tcs) & 0xffffff;
+        trackId = view.getUint32(tcs + 4);
+        // Optional fields follow track_ID in a fixed order; each present flag shifts the
+        // next one along, so the offset has to be accumulated rather than assumed.
+        let cursor = tcs + 8;
+        if (flags & 0x000001) cursor += 8; // base_data_offset
+        if (flags & 0x000002) cursor += 4; // sample_description_index
+        if (flags & 0x000008) {
+          if (cursor + 4 <= tce) trafDefaultDuration = view.getUint32(cursor);
+        }
+      } else if (tbox.type === 'trun') {
+        truns.push({ offset: tcs, limit: tce });
+      }
+    });
+
+    if (trackId !== plan.videoTrackId) return;
+
+    for (const trun of truns) {
+      const flags = view.getUint32(trun.offset) & 0xffffff;
+      const sampleCount = view.getUint32(trun.offset + 4);
+      samples += sampleCount;
+
+      if (flags & 0x000100) {
+        // Per-sample durations are present, so sum the real values.
+        let cursor = trun.offset + 8;
+        if (flags & 0x000001) cursor += 4; // data_offset
+        if (flags & 0x000004) cursor += 4; // first_sample_flags
+        const stride =
+          4 +
+          ((flags & 0x000200) ? 4 : 0) +
+          ((flags & 0x000400) ? 4 : 0) +
+          ((flags & 0x000800) ? 4 : 0);
+        for (let i = 0; i < sampleCount && cursor + 4 <= trun.limit; i++) {
+          ticks += view.getUint32(cursor);
+          cursor += stride;
+        }
+      } else {
+        // Otherwise every sample runs for the fragment's (or the movie's) default.
+        const fallback = trafDefaultDuration || plan.defaultSampleDuration;
+        ticks += sampleCount * fallback;
+      }
+    }
+  });
+
+  return { ticks, samples };
+}
+
+// A Short that needed more fragments than this is not a Short. Bounding the walk keeps the
+// number of R2 round trips (and the Worker's CPU time) finite for a hostile file.
+const MAX_FRAGMENTS_SCANNED = 1024;
+
+/**
+ * Walks a fragmented file's top-level boxes to total up its real duration.
+ *
+ * Only the `moof` headers are read; the `mdat` payloads between them are skipped by size,
+ * so this costs a handful of small ranged reads rather than pulling the whole object into
+ * the isolate. Returns null if the walk could not be completed, which the caller treats as
+ * a rejection — a partial sum would under-report the duration and let an over-long video
+ * through the limit.
+ */
+async function probeFragmentedDuration(
+  env: Env, key: string, size: number, plan: FragmentPlan
+): Promise<{ durationSeconds: number; frameRate: number | null } | null> {
+  // Big enough to hold a typical `moof` outright (they run to a couple of KB), small
+  // enough that the `mdat` between them costs only its 8-byte header rather than a chunk
+  // of the payload we are skipping anyway. A larger fragment falls back to a second,
+  // exact-sized read below.
+  const WINDOW = 8 * 1024;
+  let offset = 0;
+  let ticks = 0;
+  let samples = 0;
+  let scanned = 0;
+
+  while (offset + 8 <= size) {
+    if (scanned++ > MAX_FRAGMENTS_SCANNED) return null;
+
+    const length = Math.min(WINDOW, size - offset);
+    const chunk = await env.MEDIA.get(key, { range: { offset, length } });
+    if (!chunk) return null;
+    const bytes = new Uint8Array(await chunk.arrayBuffer());
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+    const header = readBoxHeader(view, 0);
+    if (!header) return null;
+
+    if (header.type === 'moof') {
+      let moofView = view;
+      let contentEnd = Math.min(header.size, bytes.byteLength);
+      if (header.size > bytes.byteLength) {
+        // Rare, but a fragment can carry more sample metadata than the probe window holds.
+        const full = await env.MEDIA.get(key, { range: { offset, length: header.size } });
+        if (!full) return null;
+        const fullBytes = new Uint8Array(await full.arrayBuffer());
+        moofView = new DataView(fullBytes.buffer, fullBytes.byteOffset, fullBytes.byteLength);
+        contentEnd = Math.min(header.size, fullBytes.byteLength);
+      }
+      const fragment = parseMoofDuration(moofView, header.headerSize, contentEnd, plan);
+      ticks += fragment.ticks;
+      samples += fragment.samples;
+    }
+
+    offset += header.size;
+  }
+
+  if (!(ticks > 0)) return null;
+  const durationSeconds = ticks / plan.videoTimescale;
+  if (!(durationSeconds > 0)) return null;
+
+  return {
+    durationSeconds: Math.round(durationSeconds * 100) / 100,
+    frameRate: samples > 0 ? Math.round((samples / durationSeconds) * 100) / 100 : null,
   };
 }
 
@@ -249,7 +439,7 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
   const first = readBoxHeader(headView, 0);
   if (!first || first.type !== 'ftyp') return { ok: false, reason: 'not_an_mp4' };
 
-  let moov: ProbedMedia | null = null;
+  let parsed: { media: ProbedMedia; fragmentPlan: FragmentPlan | null } | null = null;
   let moovOffset = -1;
   let moovSize = 0;
   walkBoxes(headView, 0, headBytes.byteLength, (box, cs, ce) => {
@@ -260,10 +450,10 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
   });
 
   if (moovOffset >= 0 && moovOffset + moovSize <= headBytes.byteLength) {
-    moov = parseMoov(headView, moovOffset, moovOffset + moovSize);
+    parsed = parseMoov(headView, moovOffset, moovOffset + moovSize);
   }
 
-  if (!moov) {
+  if (!parsed) {
     // Non-faststart file: the moov is at the end. Pull a bounded tail window and scan it.
     const TAIL = Math.min(size, 8 * 1024 * 1024);
     if (TAIL > 0 && size > HEAD) {
@@ -273,14 +463,14 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
         const tailView = new DataView(tailBytes.buffer, tailBytes.byteOffset, tailBytes.byteLength);
         // The window starts mid-box, so walking from 0 is not reliable. Find the `moov`
         // fourcc directly and validate the header that precedes it.
-        for (let i = 0; i + 8 <= tailBytes.byteLength && !moov; i++) {
+        for (let i = 0; i + 8 <= tailBytes.byteLength && !parsed; i++) {
           if (tailBytes[i + 4] === 0x6d && tailBytes[i + 5] === 0x6f &&
               tailBytes[i + 6] === 0x6f && tailBytes[i + 7] === 0x76) {
             const header = readBoxHeader(tailView, i);
             if (header && header.type === 'moov' && header.size > 8) {
               const cs = i + header.headerSize;
               const ce = Math.min(i + header.size, tailBytes.byteLength);
-              if (ce > cs) moov = parseMoov(tailView, cs, ce);
+              if (ce > cs) parsed = parseMoov(tailView, cs, ce);
             }
           }
         }
@@ -288,13 +478,25 @@ export async function probeMp4(env: Env, key: string, size: number): Promise<
     }
   }
 
-  if (!moov) return { ok: false, reason: 'unreadable_metadata' };
-  if (!moov.hasVideo) return { ok: false, reason: 'no_video_track' };
-  if (!moov.width || !moov.height) return { ok: false, reason: 'dimensions_unreadable' };
-  if (!(moov.durationSeconds > 0) || moov.durationSeconds > SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS) {
+  if (!parsed) return { ok: false, reason: 'unreadable_metadata' };
+  const { media, fragmentPlan } = parsed;
+
+  if (!media.hasVideo) return { ok: false, reason: 'no_video_track' };
+  if (!media.width || !media.height) return { ok: false, reason: 'dimensions_unreadable' };
+
+  // A fragmented file (what a download straight off an adaptive-streaming player usually
+  // is) carries no duration in its headers, so it is summed from the fragments here.
+  if (fragmentPlan) {
+    const fragments = await probeFragmentedDuration(env, key, size, fragmentPlan);
+    if (!fragments) return { ok: false, reason: 'unreadable_metadata' };
+    media.durationSeconds = fragments.durationSeconds;
+    if (media.frameRate === null) media.frameRate = fragments.frameRate;
+  }
+
+  if (!(media.durationSeconds > 0) || media.durationSeconds > SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS) {
     return { ok: false, reason: 'duration_out_of_range' };
   }
-  return { ok: true, media: moov };
+  return { ok: true, media };
 }
 
 // --- Playback tokens ------------------------------------------------------------------

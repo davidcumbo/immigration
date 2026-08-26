@@ -192,6 +192,64 @@ function audioOnlyTrack(): Uint8Array {
   return box('trak', tkhd(0, 0), mdia);
 }
 
+// --- Fragmented (fMP4) builders -----------------------------------------------------------
+// A file downloaded straight off an adaptive-streaming player is usually fragmented: the
+// sample tables in `moov` are empty, both mvhd and mdhd carry a placeholder duration of 0,
+// and the real timing lives in the `moof` headers spread through the file.
+
+const FRAG_TIMESCALE = 12800;
+
+/** A video trak shaped the way a fragmented file writes it: no samples, no duration. */
+function fragmentedVideoTrack(width: number, height: number, trackId = 1): Uint8Array {
+  const stsd = box('stsd', u32(0), u32(1), box('avc1', new Uint8Array(70)));
+  const stsz = box('stsz', u32(0), u32(0), u32(0)); // sample_count 0 — the giveaway
+  const stbl = box('stbl', stsd, stsz);
+  const minf = box('minf', stbl);
+  const mdhd = box('mdhd', concat(u32(0), u32(0), u32(0), u32(FRAG_TIMESCALE), u32(0), u32(0)));
+  const mdia = box('mdia', mdhd, minf);
+  const head = concat(u32(0), u32(0), u32(0), u32(trackId), u32(0), u32(0));
+  const middle = new Uint8Array(16);
+  const matrix = new Uint8Array(36);
+  const matrixView = new DataView(matrix.buffer);
+  matrixView.setInt32(0, 65536);
+  matrixView.setInt32(32, 0x40000000);
+  const tkhdBox = box('tkhd', head, middle, matrix, u32(width * 65536), u32(height * 65536));
+  return box('trak', tkhdBox, mdia);
+}
+
+/** mvex/trex — the box whose presence marks the file as fragmented. */
+function mvex(trackId: number, defaultSampleDuration: number): Uint8Array {
+  const trex = box('trex', u32(0), u32(trackId), u32(1), u32(defaultSampleDuration), u32(0), u32(0));
+  return box('mvex', trex);
+}
+
+function moofFragment(options: {
+  trackId: number;
+  sampleCount: number;
+  perSampleDurations?: number[];
+  tfhdDefaultDuration?: number;
+}): Uint8Array {
+  const { trackId, sampleCount, perSampleDurations, tfhdDefaultDuration } = options;
+
+  const tfhd = tfhdDefaultDuration !== undefined
+    ? box('tfhd', u32(0x000008), u32(trackId), u32(tfhdDefaultDuration))
+    : box('tfhd', u32(0), u32(trackId));
+
+  const trun = perSampleDurations
+    ? box('trun', u32(0x000100), u32(sampleCount), ...perSampleDurations.map(u32))
+    : box('trun', u32(0), u32(sampleCount));
+
+  return box('moof', box('mfhd', u32(0), u32(1)), box('traf', tfhd, trun));
+}
+
+/** ftyp + moov(+mvex) followed by alternating moof/mdat fragment pairs. */
+function buildFragmentedMp4(moovPayloads: Uint8Array[], fragments: Uint8Array[]): Uint8Array {
+  const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512), new TextEncoder().encode('isomavc1'));
+  const moov = box('moov', ...moovPayloads);
+  const pairs = fragments.flatMap((fragment) => [fragment, box('mdat', new Uint8Array(2048))]);
+  return concat(ftyp, moov, ...pairs);
+}
+
 function buildMp4(moovPayloads: Uint8Array[], { moovAtEnd = false } = {}): Uint8Array {
   const ftyp = box('ftyp', new TextEncoder().encode('isom'), u32(512), new TextEncoder().encode('isomavc1'));
   const moov = box('moov', ...moovPayloads);
@@ -277,16 +335,145 @@ describe('probeMp4', () => {
     expect(result.reason).toBe('duration_out_of_range');
   });
 
-  it('rejects a zero-duration file', async () => {
-    const bytes = buildMp4([mvhd(600, 0), videoTrack(720, 1280)]);
+  it('rejects a file with no usable duration anywhere, movie or track', async () => {
+    const zeroDurationTrack = box('trak',
+      tkhd(720, 1280),
+      box('mdia',
+        box('mdhd', concat(u32(0), u32(0), u32(0), u32(600), u32(0), u32(0))),
+        box('minf', box('stbl',
+          box('stsd', u32(0), u32(1), box('avc1', new Uint8Array(70))),
+          box('stsz', u32(0), u32(0), u32(300))
+        ))
+      )
+    );
+    const bytes = buildMp4([mvhd(600, 0), zeroDurationTrack]);
     const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
     expect(result.ok).toBe(false);
+  });
+
+  it('falls back to the video track duration when the movie header duration is unset', async () => {
+    // A progressive file whose mvhd.duration was left at 0 but whose track mdhd is
+    // populated (6000/600 = 10s via videoTrack below). Distinct from the fragmented case
+    // covered further down, where BOTH headers read 0.
+    const bytes = buildMp4([mvhd(600, 0), videoTrack(720, 1280)]);
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.durationSeconds).toBe(10);
+    expect(result.media.width).toBe(720);
+    expect(result.media.height).toBe(1280);
   });
 
   it('does not hang or throw on a truncated / corrupted box tree', async () => {
     const bytes = buildMp4([mvhd(600, 6000), videoTrack(720, 1280)]).slice(0, 40);
     const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
     expect(result.ok).toBe(false);
+  });
+
+  // --- Fragmented files -------------------------------------------------------------------
+  // The shape a download off an adaptive-streaming player actually has. A browser plays
+  // these fine and reports the right duration, so the parser must too rather than calling
+  // a perfectly good video corrupted.
+
+  it('sums the fragment durations when both mvhd and mdhd read zero', async () => {
+    // 25 fps: 512 ticks per sample at a 12800 timescale = 0.04s. 750 samples = 30s,
+    // split across 10 fragments of 75 samples each.
+    const fragments = Array.from({ length: 10 }, () =>
+      moofFragment({ trackId: 1, sampleCount: 75, perSampleDurations: Array(75).fill(512) })
+    );
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.media.durationSeconds).toBe(30);
+    expect(result.media.width).toBe(720);
+    expect(result.media.height).toBe(1280);
+    expect(result.media.frameRate).toBe(25);
+  });
+
+  it('uses the trex default when a fragment omits per-sample durations', async () => {
+    const fragments = Array.from({ length: 4 }, () =>
+      moofFragment({ trackId: 1, sampleCount: 100 })
+    );
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 400 samples * 512 ticks / 12800 = 16s
+    expect(result.media.durationSeconds).toBe(16);
+  });
+
+  it("prefers a fragment's own default duration over the movie-wide one", async () => {
+    const fragments = [moofFragment({ trackId: 1, sampleCount: 50, tfhdDefaultDuration: 1280 })];
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 50 * 1280 / 12800 = 5s, not the 2s the trex default would have given.
+    expect(result.media.durationSeconds).toBe(5);
+  });
+
+  it('ignores fragments belonging to another track rather than counting them as video', async () => {
+    // Audio fragments (track 2) must not inflate the video track's duration.
+    const fragments = [
+      moofFragment({ trackId: 2, sampleCount: 400, perSampleDurations: Array(400).fill(512) }),
+      moofFragment({ trackId: 1, sampleCount: 250, perSampleDurations: Array(250).fill(512) }),
+    ];
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Only track 1's 250 samples count: 250 * 512 / 12800 = 10s.
+    expect(result.media.durationSeconds).toBe(10);
+  });
+
+  it('rejects a fragmented file whose video track has no fragments at all', async () => {
+    const fragments = [moofFragment({ trackId: 2, sampleCount: 100, perSampleDurations: Array(100).fill(512) })];
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe('unreadable_metadata');
+  });
+
+  it('rejects a fragmented video that exceeds the duration ceiling once summed', async () => {
+    // Each fragment alone is short; only the total is over the limit, so a parser that
+    // gave up and took a partial sum would wrongly let this through.
+    const samplesPerFragment = 250;
+    const seconds = SHORTS_HARD_LIMITS.MAX_DURATION_SECONDS + 60;
+    const fragmentCount = Math.ceil((seconds * 25) / samplesPerFragment);
+    const fragments = Array.from({ length: fragmentCount }, () =>
+      moofFragment({ trackId: 1, sampleCount: samplesPerFragment })
+    );
+    const bytes = buildFragmentedMp4(
+      [mvhd(1000, 0), fragmentedVideoTrack(720, 1280), mvex(1, 512)],
+      fragments
+    );
+
+    const result = await probeMp4(fakeEnv(bytes), 'k', bytes.byteLength);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe('duration_out_of_range');
   });
 
   it('does not spin on a box that declares zero progress', async () => {
