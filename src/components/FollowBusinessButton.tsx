@@ -18,10 +18,14 @@ export function FollowBusinessButton({
   businessId,
   isOwner = false,
   className,
+  showCount = true,
+  onCountChange,
 }: {
   businessId: string;
   isOwner?: boolean;
   className?: string;
+  showCount?: boolean;
+  onCountChange?: (count: number | null) => void;
 }) {
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -51,6 +55,7 @@ export function FollowBusinessButton({
   }, [businessId, user]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { onCountChange?.(count); }, [count, onCountChange]);
 
   const toggle = async () => {
     if (!user) {
@@ -96,7 +101,7 @@ export function FollowBusinessButton({
 
   // The owner sees the audience number, not a button to follow themselves.
   if (isOwner) {
-    return <div className={cn("flex items-center", className)}>{followers}</div>;
+    return showCount ? <div className={cn("flex items-center", className)}>{followers}</div> : null;
   }
 
   return (
@@ -116,7 +121,7 @@ export function FollowBusinessButton({
           : following ? <UserCheck size={14} className="shrink-0" /> : <UserPlus size={14} className="shrink-0" />}
         <span>{following ? t('followingButton') : t('follow')}</span>
       </button>
-      {followers}
+      {showCount && followers}
     </div>
   );
 }

@@ -350,6 +350,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedProfilePost, setSelectedProfilePost] = useState<any | null>(null);
+  const [followerCount, setFollowerCount] = useState<number | null>(null);
   const [suggestedSpecialists, setSuggestedSpecialists] = useState<any[]>([]);
   const [suggestedServices, setSuggestedServices] = useState<any[]>([]);
   const [relatedCommunities, setRelatedCommunities] = useState<any[]>([]);
@@ -706,6 +708,35 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     : profile.rating;
 
   const totalReviews = reviews.length > 0 ? reviews.length : profile.reviewsCount;
+
+  const toProfilePost = (post: any) => ({
+    id: post.id,
+    type: post.type,
+    author: {
+      id: profile.id,
+      name: profile.name,
+      handle: profile.name.toLowerCase().replace(/\s+/g, ''),
+      avatar: profile.avatar || '',
+      isVerified: profile.isVerified || false,
+      isBusiness: true,
+      public_id: profile.public_id
+    },
+    content: post.content,
+    title: post.title,
+    image: post.image_url,
+    youtube_url: post.youtube_url,
+    slides: mapSlideRows(post.slides),
+    status: post.status,
+    moderation_note: post.moderation_note,
+    likes: post.likes_count || 0,
+    comments: post.comments_count || 0,
+    reposts: post.reposts_count || 0,
+    shares: post.shares_count || 0,
+    saves: post.saves_count || 0,
+    timestamp: post.created_at,
+    isStamped: stampedPostIds.has(post.id),
+    isReposted: repostedPostIds.has(post.id)
+  });
 
   const fetchBookings = async () => {
     try {
@@ -1718,196 +1749,173 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </div>
       ) : (
         <>
-        <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
+        <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
 
-            {/* Left Column (Banner, Profile Info, Tabs, and Dynamic Content Area) */}
-            <div className="lg:col-span-8 space-y-6">
-              
-              {/* Banner Area */}
-              <div className="h-40 md:h-56 w-full transition-colors duration-500 relative bg-surface-2 overflow-hidden rounded-sm border border-border">
+            {/* Main profile column */}
+            <main className="lg:col-span-8 min-w-0">
+              {/* The platform keeps its cover, while the information below follows
+                  the compact hierarchy users expect from an Instagram profile. */}
+              <section className="relative h-40 sm:h-48 md:h-56 overflow-hidden bg-surface-2 border-y sm:border border-border sm:rounded-sm">
                 {profile.cover ? (
                   <img
                     src={profile.cover}
                     alt={t('coverAlt')}
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-full h-full bg-accent/10" />
+                  <div className="h-full w-full bg-surface-2" />
                 )}
-
+                <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20" />
                 <button
                   onClick={() => navigate('/specialists')}
-                  className="absolute top-4 left-4 px-3.5 py-1.5 bg-background/80 backdrop-blur-md rounded-sm border border-border text-foreground hover:bg-surface transition-all z-20 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                  aria-label={t('back')}
+                  className="absolute left-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
                 >
-                  <ArrowLeft size={14} />
-                  <span>{t('back')}</span>
+                  <ArrowLeft size={18} />
                 </button>
-
-                {/* Edit Profile — top-right corner of the banner, mirroring the
-                    back control and the same placement used on the user
-                    profile. Desktop-only, same as there: on mobile it's kept
-                    in the actions row below instead, since this route (unlike
-                    /profile) isn't wired into the global page header's edit
-                    slot (see Navigation.tsx). */}
                 {isOwner && (
                   <button
                     onClick={handleEdit}
                     title={t('editProfile') || 'Editar Perfil'}
-                    className="absolute top-4 right-4 px-3.5 py-1.5 bg-background/80 backdrop-blur-md rounded-sm border border-border text-foreground hover:bg-surface transition-all z-20 hidden md:flex items-center gap-2 text-sm font-semibold cursor-pointer"
+                    aria-label={t('editProfile') || 'Editar Perfil'}
+                    className="absolute right-3 top-3 z-20 hidden h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 md:flex"
                   >
-                    <Edit3 size={14} />
-                    <span>{t('editProfile')}</span>
+                    <Edit3 size={19} />
                   </button>
                 )}
-              </div>
+              </section>
 
-              {/* Profile Info & Tabs Container */}
-              <div className="bg-transparent mt-4">
-                {/* Profile Identity — same arrangement as the user profile:
-                    avatar sits beside the name even on a phone, bottom-aligned
-                    from md: up. */}
-                <div className="relative flex flex-row items-center md:items-end gap-4 md:gap-6 pb-6 mt-[-40px]">
-                  {/* Avatar */}
-                  <div className="relative flex-shrink-0">
-                    <div className="w-20 h-20 rounded-full border-4 border-surface overflow-hidden bg-surface-2">
-                      <Avatar src={profile.avatar} className="w-full h-full object-cover" />
+              <section className="border-b border-border bg-background px-4 pb-0 sm:px-6">
+                <div className="flex items-end gap-4 sm:gap-6">
+                  <div className="relative -mt-10 shrink-0 sm:-mt-12">
+                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-28 sm:w-28">
+                      <Avatar src={profile.avatar} className="h-full w-full object-cover" />
                     </div>
                     {profile.isVerified && (
-                      <div className="absolute bottom-0 right-0 bg-accent rounded-full p-1 border-2 border-surface z-10 flex items-center justify-center">
-                        <CheckCircle size={12} className="text-accent-foreground" />
-                      </div>
+                      <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-black">
+                        <Check size={14} strokeWidth={3} />
+                      </span>
                     )}
                   </div>
 
-                  {/* Name and Basic Info */}
-                  <div className="flex-1 min-w-0 md:pb-2">
-                    <h1 className="text-base font-semibold text-foreground break-words">
-                      {profile.name}
-                    </h1>
-                    {/* Wraps instead of overflowing on a narrow phone. */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-                      <span className="text-xs font-semibold text-foreground/70 px-2 py-0.5 bg-surface-2 border border-border rounded-sm">
-                        {translateValue(profile.categories[0]) || 'ESPECIALISTA'}
-                      </span>
+                  <div className="grid min-w-0 flex-1 grid-cols-4 pb-2 text-center">
+                    <button onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{posts.length}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('posts')}</span>
+                    </button>                    <div className="px-1 py-2">
+                      <span className="block text-base font-bold text-foreground">{followerCount ?? '—'}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('followers')}</span>
                     </div>
+                    <button onClick={() => setActiveTab('services')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{profile.services?.length || 0}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('services')}</span>
+                    </button>
+                    <button onClick={() => setActiveTab('reviews')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{averageRating}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('reviewsLabel')}</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Actions — centred and wrapping, so they stay balanced from a
-                    360px phone up to desktop instead of hugging the left edge. */}
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pb-6">
+                <div className="pt-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h1 className="truncate text-lg font-bold text-foreground sm:text-xl">{profile.name}</h1>
+                    {profile.isVerified && <CheckCircle size={16} className="shrink-0 fill-accent text-black" />}
+                  </div>
+                  <p className="mt-0.5 text-sm font-medium text-muted-foreground">
+                    {translateValue(profile.categories[0]) || t('specialist')}
+                  </p>
+                  {profile.bio && (
+                    <p className="mt-3 max-w-2xl whitespace-pre-line text-sm font-medium leading-5 text-foreground">
+                      {profile.bio}
+                    </p>
+                  )}
+                  {profile.location && (
+                    <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                      <MapPin size={13} className="text-accent" />
+                      {profile.location}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   {!isOwner ? (
                     <>
                       <button
                         onClick={() => handleBookClick()}
-                        className="px-5 md:px-8 py-2.5 bg-accent text-black rounded-sm font-bold text-xs tracking-[0.2em] transition-all active:scale-95 hover:bg-accent-hover border border-accent flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
                       >
-                        <Calendar size={14} className="shrink-0" />
-                        <span>{t('bookNow')}</span>
+                        {t('bookNow')}
                       </button>
-                      <FollowBusinessButton businessId={profile.id} />
+                      <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} className="min-w-0 flex-1 sm:flex-none" />
                       <button
                         onClick={() => setShowContactModal(true)}
                         aria-label={t('message')}
-                        className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border cursor-pointer"
+                        className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
                       >
-                        <MessageSquare size={18} />
+                        <MessageSquare size={17} />
                       </button>
                     </>
                   ) : (
                     <>
                       <button
                         onClick={() => setShowProfessionalPanel(true)}
-                        className="px-5 md:px-8 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs transition-all active:scale-95 hover:opacity-90 flex items-center gap-2 cursor-pointer"
+                        className="min-w-[150px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
                       >
-                        <LayoutDashboard size={16} />
                         {t('professionalPanelLower')}
                       </button>
-                      {/* Mobile-only here — desktop gets the corner button on
-                          the banner instead, matching the user profile. */}
                       <button
                         onClick={handleEdit}
-                        className="md:hidden px-5 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs transition-all active:scale-95 hover:bg-border cursor-pointer"
+                        className="flex-1 rounded-sm border border-border bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-border sm:hidden"
                       >
                         {t('editProfile')}
                       </button>
-                      <FollowBusinessButton businessId={profile.id} isOwner />
+                      <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
                     </>
                   )}
                   <button
                     onClick={() => setActiveSharePostId(activeSharePostId === 'profile' ? null : 'profile')}
                     aria-label={t('share')}
-                    className="p-2.5 bg-surface-2 hover:bg-border rounded-sm transition-all text-foreground border border-border relative cursor-pointer"
+                    className="relative flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
                   >
-                    <Share2 size={18} />
+                    <Share2 size={17} />
                     <AnimatePresence>
                       {activeSharePostId === 'profile' && (
-                        <ShareMenu
-                          url={window.location.href}
-                          title={profile.name}
-                          onClose={() => setActiveSharePostId(null)}
-                        />
+                        <ShareMenu url={window.location.href} title={profile.name} onClose={() => setActiveSharePostId(null)} />
                       )}
                     </AnimatePresence>
                   </button>
                 </div>
 
-                {/* Bio — same placement as the user profile: centred text
-                    below the identity/actions block, above the tabs. Was only
-                    shown in the sidebar Intro card before; now that's this
-                    page's single source for it too, so it's been dropped
-                    there to avoid repeating it. */}
-                {profile.bio && (
-                  <p className="text-sm text-foreground font-medium leading-relaxed mb-6 text-center">
-                    {profile.bio}
-                  </p>
-                )}
-
-                {/* Navigation Tabs */}
-                <div className="border-t border-border">
-                  {/* Scrolls from the left on a phone (centring would clip the
-                      first tab when they overflow); centred once they fit —
-                      same rule as the user profile, kept phone-safe here since
-                      an owner can have up to five tabs against that page's six
-                      but narrower ones. */}
-                  <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto scrollbar-hide md:justify-center">
+                <nav aria-label={t('profileNavigation') || 'Conteúdo do especialista'} className="mt-5 border-t border-border">
+                  <div className="flex items-center overflow-x-auto scrollbar-hide">
                     {(['posts', 'shorts', 'services', ...((interactiveMenu || activeTab === 'menu') ? ['menu'] : []), 'reviews', ...(isOwner ? ['appointments'] : [])] as const).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setActiveTab(tab as any)}
                         className={cn(
-                          "px-3 sm:px-4 py-3.5 text-xs sm:text-sm font-semibold tracking-[0.1em] sm:tracking-[0.2em] transition-all relative whitespace-nowrap flex items-center gap-2 shrink-0",
-                          activeTab === tab 
-                            ? "text-foreground bg-surface-2 rounded-t-sm" 
-                            : "text-muted-foreground hover:text-foreground"
+                          "relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2",
+                          activeTab === tab ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                         )}
                       >
-                        {tab === 'posts' && <Grid size={14} />}
-                        {tab === 'shorts' && <Clapperboard size={14} />}
-                        {tab === 'services' && <Briefcase size={14} />}
-                        {tab === 'menu' && <FileText size={14} />}
-                        {tab === 'reviews' && <Star size={14} />}
-                        {tab === 'appointments' && <Calendar size={14} />}
-                        {/* 'reviews' has no key of its own — it fell through to the
-                            raw string, which is why this tab read lowercase. */}
-                        {tab === 'reviews' ? t('reviewsLabel') : t(tab)}
+                        {tab === 'posts' && <Grid size={16} />}
+                        {tab === 'shorts' && <Clapperboard size={16} />}
+                        {tab === 'services' && <Briefcase size={16} />}
+                        {tab === 'menu' && <FileText size={16} />}
+                        {tab === 'reviews' && <Star size={16} />}
+                        {tab === 'appointments' && <Calendar size={16} />}
+                        <span className="hidden sm:inline">{tab === 'reviews' ? t('reviewsLabel') : t(tab)}</span>
                         {tab === 'appointments' && (businessNotifications.some(n => !n.is_read) || bookings.some(b => b.status === 'pending')) && (
-                          <span className="w-1.5 h-1.5 bg-accent rounded-sm" />
+                          <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
                         )}
-                        {activeTab === tab && (
-                          <motion.div 
-                            layoutId="activeTabBusiness"
-                            className="absolute bottom-0 left-0 right-0 h-1 bg-accent" 
-                          />
-                        )}
+                        {activeTab === tab && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />}
                       </button>
                     ))}
                   </div>
-                </div>
-              </div>
-
+                </nav>
+              </section>
               {/* Dynamic Content Area inside Left Column */}
               <div className="mt-6">
                 <AnimatePresence mode="wait">
@@ -1919,79 +1927,69 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                   >
                 {activeTab === 'posts' && (
-                  /* max-w-2xl matches the home feed's post column exactly, so a
-                     card is the same width in both places. */
-                  <div className="flex flex-col gap-6 max-w-2xl w-full mx-auto">
-                {/* The only other way into this composer is a one-time onboarding
-                    prompt (setShowCreatePost after the "Manage Posts" CTA on first
-                    setup) — without this, an owner returning later has no way to
-                    open it again. */}
-                {isOwner && !showCreatePost && (
-                  <button
-                    onClick={() => setShowCreatePost(true)}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground transition-all active:scale-[0.99]"
-                  >
-                    <PlusCircle size={16} className="text-accent" />
-                    {t('createPost') || 'Criar Publicação'}
-                  </button>
-                )}
-                {loadingPosts ? (
-                  <div className="space-y-6">
-                    <PostSkeleton />
-                    <PostSkeleton />
-                    <PostSkeleton />
+                  <div className="w-full">
+                    {isOwner && !showCreatePost && (
+                      <div className="border-b border-border px-3 py-3 sm:px-0">
+                        <button
+                          onClick={() => setShowCreatePost(true)}
+                          className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-2"
+                        >
+                          <PlusCircle size={16} className="text-accent" />
+                          {t('createPost') || 'Criar Publicação'}
+                        </button>
+                      </div>
+                    )}
+                    {loadingPosts ? (
+                      <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+                        {Array.from({ length: 9 }).map((_, index) => (
+                          <div key={index} className="aspect-square animate-pulse bg-surface-2" />
+                        ))}
+                      </div>
+                    ) : posts.length === 0 ? (
+                      <div className="flex min-h-64 flex-col items-center justify-center border-b border-border px-6 text-center">
+                        <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border text-foreground">
+                          <Grid size={28} />
+                        </span>
+                        <p className="text-sm font-bold text-foreground">{t('noPostsYet')}</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+                        {posts.map((post) => (
+                          <button
+                            key={post.id}
+                            onClick={() => setSelectedProfilePost(post)}
+                            aria-label={post.title || t('viewPost') || 'Ver publicação'}
+                            className="group relative aspect-square overflow-hidden bg-surface-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                          >
+                            {post.image_url ? (
+                              <img
+                                src={post.image_url}
+                                alt={post.title || t('postAlt')}
+                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface px-3 text-center">
+                                {post.youtube_url ? <Video size={24} className="text-accent" /> : <FileText size={24} className="text-muted-foreground" />}
+                                <span className="line-clamp-3 text-xs font-semibold text-foreground">{post.title || sanitizeHtml(post.content || '').replace(/<[^>]*>/g, '')}</span>
+                              </div>
+                            )}
+                            {post.youtube_url && (
+                              <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white">
+                                <Video size={14} />
+                              </span>
+                            )}
+                            <span className="absolute inset-0 hidden items-center justify-center gap-4 bg-black/55 text-white group-hover:flex">
+                              <span className="flex items-center gap-1.5 text-sm font-bold"><CheckCircle2 size={17} />{post.likes_count || 0}</span>
+                              <span className="flex items-center gap-1.5 text-sm font-bold"><MessageSquare size={17} />{post.comments_count || 0}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ) : posts.length === 0 ? (
-                  <div className="py-20 text-center text-muted-foreground bg-surface rounded-sm border border-dashed border-border font-semibold text-sm">
-                    {t('noPostsYet')}
-                  </div>
-                ) : (
-                  posts.map((post) => {
-                    const postProps = {
-                      id: post.id,
-                      type: post.type,
-                      author: {
-                        id: profile.id,
-                        name: profile.name,
-                        handle: profile.name.toLowerCase().replace(/\s+/g, ''),
-                        avatar: profile.avatar || '',
-                        isVerified: profile.isVerified || false,
-                        isBusiness: true,
-                        public_id: profile.public_id
-                      },
-                      content: post.content,
-                      title: post.title,
-                      image: post.image_url,
-                      youtube_url: post.youtube_url,
-                      slides: mapSlideRows(post.slides),
-                      status: post.status,
-                      moderation_note: post.moderation_note,
-                      likes: post.likes_count || 0,
-                      comments: post.comments_count || 0,
-                      reposts: post.reposts_count || 0,
-                      shares: post.shares_count || 0,
-                      saves: post.saves_count || 0,
-                      timestamp: post.created_at,
-                      isStamped: stampedPostIds.has(post.id),
-                      isReposted: repostedPostIds.has(post.id)
-                    };
-
-                    return (
-                      /* Same props and same className as the home feed passes, so
-                         a post is identical in both places (it was capped at
-                         max-w-xl here, rendering narrower than on the feed). */
-                      <PostCard
-                        key={post.id}
-                        post={postProps}
-                        session={session}
-                        className="mb-0"
-                      />
-                    );
-                  })
                 )}
-              </div>
-            )}
-
             {activeTab === 'shorts' && (
               <div className="mx-auto flex w-full max-w-2xl justify-center">
                 <BusinessShortsTab businessPageId={profile.id} isOwner={isOwner} />
@@ -2271,10 +2269,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               </motion.div>
             </AnimatePresence>
           </div> {/* mt-6 */}
-        </div> {/* lg:col-span-8 space-y-6 */}
+        </main> {/* Main profile column */}
 
         {/* Right Column: Sidebar Details & Suggestions (4 cols) */}
-        <div className="lg:col-span-4 space-y-6">
+        <aside className="hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
           {/* Intro/About Card */}
           <div className="bg-surface border border-border rounded-sm p-6">
             <h3 className="text-sm font-semibold mb-4 text-foreground">{t('intro') || 'Intro'}</h3>
@@ -2474,19 +2472,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             )}
           </div>
 
-          {/* Featured Section */}
-          <div className="bg-surface border border-border rounded-sm p-6">
-            <h3 className="text-sm font-semibold mb-4 text-foreground">{t('featured') || 'Destaques'}</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {[1, 2, 3, 4, 5, 6].map(i => (
-                <div key={i} className="aspect-square rounded-sm bg-surface-2 overflow-hidden border border-border flex items-center justify-center">
-                  <ImageIcon size={24} className="text-foreground/10" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div> {/* lg:col-span-4 space-y-6 */}
+        </aside>
       </div> {/* grid grid-cols-1 lg:grid-cols-12 gap-6 */}
     </div> {/* max-w-7xl */}
   </>
@@ -3254,6 +3240,48 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         )}
       </AnimatePresence>
 
+      {/* Instagram-style profile grid opens the existing full post experience. */}
+      <AnimatePresence>
+        {selectedProfilePost && (
+          <div className="fixed inset-0 z-[190] flex items-center justify-center p-0 sm:p-4">
+            <motion.button
+              type="button"
+              aria-label={t('close')}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedProfilePost(null)}
+              className="absolute inset-0 h-full w-full bg-black/90 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              role="dialog"
+              aria-modal="true"
+              className="relative z-10 flex max-h-[96vh] w-full max-w-2xl flex-col overflow-hidden bg-background sm:rounded-sm sm:border sm:border-border"
+            >
+              <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
+                <span className="truncate text-sm font-bold text-foreground">{profile.name}</span>
+                <button
+                  onClick={() => setSelectedProfilePost(null)}
+                  aria-label={t('close')}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface-2"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="overflow-y-auto">
+                <PostCard
+                  post={toProfilePost(selectedProfilePost)}
+                  session={session}
+                  className="mb-0 border-0"
+                />
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
       {/* Full Image Modal */}
       <AnimatePresence>
         {selectedImage && (
