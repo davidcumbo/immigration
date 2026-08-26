@@ -6,6 +6,23 @@ const ROOT = process.cwd();
 const failures = [];
 const sourceFiles = [];
 
+// Every path explicitly routed through Cloudflare Pages Functions must have a matching
+// function. Otherwise Pages intercepts the URL but never forwards it to the backend
+// Worker (the failure mode that left Shorts present in R2 but impossible to play).
+const pagesRoutesPath = path.join(ROOT, 'public/_routes.json');
+if (fs.existsSync(pagesRoutesPath)) {
+  const pagesRoutes = JSON.parse(fs.readFileSync(pagesRoutesPath, 'utf8'));
+  for (const route of pagesRoutes.include ?? []) {
+    if (typeof route !== 'string' || !route.startsWith('/')) continue;
+    const relativeHandler = route.endsWith('/*')
+      ? path.join('functions', route.slice(1, -2), '[[path]].ts')
+      : path.join('functions', route.slice(1) + '.ts');
+    if (!fs.existsSync(path.join(ROOT, relativeHandler))) {
+      failures.push(`public/_routes.json: ${route} has no Pages Function handler at ${relativeHandler}`);
+    }
+  }
+}
+
 function walk(relativeDirectory) {
   const absoluteDirectory = path.join(ROOT, relativeDirectory);
   if (!fs.existsSync(absoluteDirectory)) return;
