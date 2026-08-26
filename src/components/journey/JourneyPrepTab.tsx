@@ -795,6 +795,8 @@ REGRAS CRUCIAIS:
   // this is the vision-capable generateAI() proxy (not the text-only
   // streamChat used above), since the officer needs to actually look at it.
   const handleDocumentSelected = async (doc: PickableDocument) => {
+    if (documentLockRef.current || isSendingDocument) return;
+    documentLockRef.current = true;
     setDocPickerOpenFor(null);
     setIsSendingDocument(true);
     setAiLimitError(null);
@@ -802,6 +804,9 @@ REGRAS CRUCIAIS:
     const attachmentNote = { id: crypto.randomUUID(), role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
     const updatedMessages = [...messages, attachmentNote];
     setMessages(updatedMessages);
+    const userPersistence = persistInterviewChat(updatedMessages).catch((error) => {
+      console.error('Error saving attached document message:', error);
+    });
 
     try {
       let fetchUrl = doc.image_url || '';
@@ -853,7 +858,15 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
       });
 
       if (!result.text) throw new Error('Sem resposta válida do assistente.');
-      setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: result.text! }]);
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: result.text,
+      };
+      const finalMessages = [...updatedMessages, assistantMessage];
+      setMessages(finalMessages);
+      await userPersistence;
+      await persistInterviewChat(finalMessages);
       if (result.usage) setAiUsage(result.usage);
     } catch (err: any) {
       console.error('Error sending document to interview chat:', err);
@@ -863,6 +876,8 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
         addToast(err?.message || 'Falha ao enviar o documento para análise.', 'error');
       }
     } finally {
+      await userPersistence;
+      documentLockRef.current = false;
       setIsSendingDocument(false);
     }
   };
@@ -963,6 +978,9 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                         setInterviewContent(null);
                       }
                       setMessages([]);
+                      void persistInterviewChat([]).catch((error) => {
+                        console.error('Error clearing interview chat:', error);
+                      });
                       clearStarredMessages();
                       addToast(t('toastSimulationRestartedLong'), 'info');
                     }}
@@ -1044,15 +1062,18 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                   <button
                     onClick={() => {
                       cancelAiRequest(chatRequestKey);
+                      sendLockRef.current = false;
                       setIsSendingMessage(false);
                       setAwaitingFirstToken(false);
-                      setMessages([
-                        {
-                          id: crypto.randomUUID(),
-                          role: 'assistant',
-                          content: getInitialMessage(chatRole, chatMode)
-                        }
-                      ]);
+                      const initialMessages: ChatMessage[] = [{
+                        id: crypto.randomUUID(),
+                        role: 'assistant',
+                        content: getInitialMessage(chatRole, chatMode),
+                      }];
+                      setMessages(initialMessages);
+                      void persistInterviewChat(initialMessages).catch((error) => {
+                        console.error('Error resetting interview chat:', error);
+                      });
                       clearStarredMessages();
                       addToast(t('toastSimulationRestarted'), 'info');
                     }}

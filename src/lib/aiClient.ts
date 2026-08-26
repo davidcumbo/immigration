@@ -236,9 +236,12 @@ export async function streamChat(
         : undefined,
       stream: true,
       temperature: options.temperature,
-      max_tokens: Math.min(
-        options.maxTokens ?? AI_CHAT_POLICY.maxOutputTokens,
-        AI_CHAT_POLICY.maxOutputTokens,
+      max_tokens: Math.max(
+        1,
+        Math.min(
+          options.maxTokens ?? AI_CHAT_POLICY.maxOutputTokens,
+          AI_CHAT_POLICY.maxOutputTokens,
+        ),
       ),
       reasoning_effort: options.reasoningEffort,
       // The model has no built-in notion of "today" — the server appends this

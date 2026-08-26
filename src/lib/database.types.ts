@@ -5794,6 +5794,7 @@ export type Database = {
           id: string
           item_type: string
           job_id: string | null
+          journey_id: string | null
           message_id: string | null
           post_id: string | null
           short_id: string | null
@@ -5806,6 +5807,7 @@ export type Database = {
           id?: string
           item_type: string
           job_id?: string | null
+          journey_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -5818,6 +5820,7 @@ export type Database = {
           id?: string
           item_type?: string
           job_id?: string | null
+          journey_id?: string | null
           message_id?: string | null
           post_id?: string | null
           short_id?: string | null
@@ -5843,6 +5846,13 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_items_journey_id_fkey"
+            columns: ["journey_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journeys"
             referencedColumns: ["id"]
           },
           {

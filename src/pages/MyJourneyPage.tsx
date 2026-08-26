@@ -62,6 +62,12 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { generateAI, streamChat, ChatMessage, AiLimitError, getAiLanguageName } from '../lib/aiClient';
+import {
+  cancelAiRequest,
+  getActiveAiRequest,
+  hasActiveAiRequest,
+  startAiRequest,
+} from '../lib/aiRequestCoordinator';
 import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
@@ -412,7 +418,8 @@ export function MyJourneyPage() {
   // clicked for that field, revealing the real input below. Keyed by field name.
   const [fieldGatesPassed, setFieldGatesPassed] = useState<Record<string, boolean>>({});
   const discoveryMessagesRef = useRef<HTMLDivElement>(null);
-  const discoveryAbortRef = useRef<AbortController | null>(null);
+  const discoveryRequestKey = 'journey-discovery:' + (user?.id ?? 'current-user');
+  const discoverySendLockRef = useRef(false);
 
   // Scrolls only the message list itself (never scrollIntoView, which walks up through
   // every scrollable ancestor including the page and jumps the whole viewport to the chat).
@@ -426,7 +433,37 @@ export function MyJourneyPage() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [discoveryMessages, discoveryAwaitingFirstToken, isDiscoveryChatOpen]);
 
-  useEffect(() => () => discoveryAbortRef.current?.abort(), []);
+  // Rejoin a response that was started before the user navigated away. The
+  // model call and its database write live outside the route component.
+  useEffect(() => {
+    const activeRequest = getActiveAiRequest<ChatMessage[]>(discoveryRequestKey);
+    if (!activeRequest) return;
+
+    let mounted = true;
+    discoverySendLockRef.current = true;
+    setIsDiscoverySending(true);
+    setDiscoveryAwaitingFirstToken(true);
+
+    activeRequest
+      .then((finalMessages) => {
+        if (mounted) setDiscoveryMessages(finalMessages);
+      })
+      .catch((error) => {
+        if (mounted && error?.name !== 'AbortError') {
+          console.error('Background discovery response failed:', error);
+        }
+      })
+      .finally(() => {
+        if (!mounted) return;
+        discoverySendLockRef.current = false;
+        setIsDiscoverySending(false);
+        setDiscoveryAwaitingFirstToken(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [discoveryRequestKey]);
 
   // Which of this user's messages are starred, across BOTH Panfilo.ai chats
   // (this discovery chat and the interview-prep one) — same table, message
@@ -1052,53 +1089,49 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   // giving up — the user's message must never just sit there with no reply and no
   // recourse. On final failure, leaves discoveryNeedsRetry true so a persistent inline
   // "Tentar novamente" button (not a toast that vanishes) lets them retry the same request.
-  const streamDiscoveryReply = async (conversation: ChatMessage[]) => {
+  const streamDiscoveryReply = async (
+    conversation: ChatMessage[],
+    beforeAssistantPersistence: Promise<void> = Promise.resolve(),
+  ) => {
+    if (discoverySendLockRef.current || hasActiveAiRequest(discoveryRequestKey)) {
+      return getActiveAiRequest<ChatMessage[]>(discoveryRequestKey);
+    }
+
+    discoverySendLockRef.current = true;
     setIsDiscoverySending(true);
     setDiscoveryAwaitingFirstToken(true);
     setDiscoveryNeedsRetry(false);
     setDiscoveryLimitError(null);
 
-    // Catalog hydration must never block the model request. If it is not warm yet, this turn
-    // uses safe generic links while the four catalog queries finish in the background.
     const catalog = platformCatalogRef.current;
     if (!catalog) void loadPlatformCatalog();
-
-    // Keep enough recent turns for continuity without repeatedly sending the entire interview.
-    // Very long messages retain both their opening and ending (where hidden markers live).
-    const fastConversation = conversation.slice(-12).map(message => ({
-      ...message,
-      content: message.content.length <= 2400
-        ? message.content
-        : `${message.content.slice(0, 1200)}\n…\n${message.content.slice(-1200)}`,
-    }));
     const fastSystemPrompt = discoveryFastSystemPrompt(catalog, conversation);
 
-    const controller = new AbortController();
-    discoveryAbortRef.current = controller;
-    const MAX_ATTEMPTS = 2;
-
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const request = startAiRequest<ChatMessage[]>(discoveryRequestKey, async (signal) => {
       let assistantContent = '';
       let started = false;
-      // Fresh per attempt — a retry after a transient failure is a new message,
-      // not a continuation of the failed one.
       const assistantMessageId = crypto.randomUUID();
       let renderFrame: number | null = null;
+
       const paintAssistantMessage = () => {
         renderFrame = null;
-        setDiscoveryMessages(prev => {
-          const existingIndex = prev.findIndex(message => message.id === assistantMessageId);
-          if (existingIndex === -1) {
-            return [...prev, { id: assistantMessageId, role: 'assistant', content: assistantContent }];
-          }
-          const copy = [...prev];
-          copy[existingIndex] = { id: assistantMessageId, role: 'assistant', content: assistantContent };
+        const assistantMessage: ChatMessage = {
+          id: assistantMessageId,
+          role: 'assistant',
+          content: assistantContent,
+        };
+        setDiscoveryMessages((previous) => {
+          const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
+          if (existingIndex === -1) return [...conversation, assistantMessage];
+          const copy = [...previous];
+          copy[existingIndex] = assistantMessage;
           return copy;
         });
       };
+
       try {
         await streamChat(
-          fastConversation,
+          conversation,
           (token) => {
             assistantContent += token;
             if (!started) {
@@ -1106,35 +1139,35 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               setDiscoveryAwaitingFirstToken(false);
               paintAssistantMessage();
             } else if (renderFrame === null) {
-              // One React update per animation frame avoids re-rendering the entire journey
-              // card for every tiny SSE token while preserving an immediate first token.
               renderFrame = window.requestAnimationFrame(paintAssistantMessage);
             }
           },
           {
-            signal: controller.signal,
+            signal,
             system: fastSystemPrompt,
-            maxTokens: 2048,
+            maxTokens: 1536,
             reasoningEffort: 'low',
             onUsage: setDiscoveryAiUsage,
-          }
+          },
         );
-        if (!started) throw new Error('Sem resposta válida do assistente.');
+
+        if (!started) throw new Error('Sem resposta valida do assistente.');
         if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
         paintAssistantMessage();
+
+        await beforeAssistantPersistence;
         await persistDiscoveryMessage('assistant', assistantContent);
 
-        // Panfilo.ai may have asked for documents — create them in the Documents tab now.
         const { docs } = extractDocumentRequest(assistantContent);
         if (docs && user) {
-          const existingTitles = new Set(documents.map(d => d.title.trim().toLowerCase()));
+          const existingTitles = new Set(documents.map((document) => document.title.trim().toLowerCase()));
           const newDocs = docs
-            .filter(d => !existingTitles.has(d.title.toLowerCase()))
-            .map(d => ({
+            .filter((document) => !existingTitles.has(document.title.toLowerCase()))
+            .map((document) => ({
               user_id: user.id,
-              title: d.title,
-              description: d.description,
-              level: d.level,
+              title: document.title,
+              description: document.description,
+              level: document.level,
               is_completed: false,
               status: 'pending',
             }));
@@ -1143,78 +1176,90 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
             if (error) {
               console.error('Error creating requested documents:', error);
             } else if (data) {
-              setDocuments(prev => [...prev, ...data.map(toJourneyDocument)]);
+              setDocuments((previous) => [...previous, ...data.map(toJourneyDocument)]);
               invalidateJourneyCache(user.id);
-              addToast(`${t('documentsAddedToTab')} (${data.length})`, 'success');
+              addToast((t('documentsAddedToTab') || 'Documentos adicionados') + ' (' + data.length + ')', 'success');
             }
           }
         }
 
-        // Panfilo.ai may have delivered (or updated) the agreed-upon plan — save it so
-        // the Planejamento tab shows the real plan, not just this one conversation turn.
         const { plan } = extractFinalPlan(assistantContent);
-        if (plan) setDiscoveryPlan(plan);
-
-        setIsDiscoverySending(false);
-        setDiscoveryAwaitingFirstToken(false);
-        discoveryAbortRef.current = null;
-        return;
-      } catch (err: any) {
-        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-        if (err?.name === 'AbortError') {
-          setIsDiscoverySending(false);
-          setDiscoveryAwaitingFirstToken(false);
-          discoveryAbortRef.current = null;
-          return;
-        }
-        // A usage-limit refusal is deterministic — retrying the same request just wastes the
-        // remaining attempts on a guaranteed repeat of the same refusal, and delays showing the
-        // real reason. Surface it immediately via the banner instead of the generic retry path.
-        if (err instanceof AiLimitError) {
-          setIsDiscoverySending(false);
-          setDiscoveryAwaitingFirstToken(false);
-          discoveryAbortRef.current = null;
-          setDiscoveryLimitError(err);
-          return;
-        }
-        if (attempt < MAX_ATTEMPTS) {
-          if (started) {
-            setDiscoveryMessages(prev => prev.filter(message => message.id !== assistantMessageId));
+        if (plan) {
+          setDiscoveryPlan(plan);
+          if (user?.id) {
+            const { error } = await supabase
+              .from('journey_ai_outputs')
+              .upsert({
+                user_id: user.id,
+                discovery_plan: plan,
+                updated_at: new Date().toISOString(),
+              });
+            if (error) console.error('Error saving discovery plan:', error);
           }
-          await new Promise(resolve => setTimeout(resolve, 250));
-          continue;
         }
-        console.error('Discovery chat failed after retries:', err);
-        setDiscoveryNeedsRetry(true);
-        addToast(err?.message || t('discoveryReplyFailed'), 'error');
+
+        return [
+          ...conversation,
+          { id: assistantMessageId, role: 'assistant' as const, content: assistantContent },
+        ];
+      } catch (error) {
+        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+        await beforeAssistantPersistence;
+        throw error;
       }
+    });
+
+    try {
+      const finalMessages = await request.promise;
+      setDiscoveryMessages(finalMessages);
+      return finalMessages;
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return null;
+      if (err instanceof AiLimitError) {
+        setDiscoveryLimitError(err);
+        return null;
+      }
+      console.error('Discovery chat failed:', err);
+      setDiscoveryNeedsRetry(true);
+      addToast(err?.message || t('discoveryReplyFailed'), 'error');
+      return null;
+    } finally {
+      discoverySendLockRef.current = false;
+      setIsDiscoverySending(false);
+      setDiscoveryAwaitingFirstToken(false);
     }
-
-    setIsDiscoverySending(false);
-    setDiscoveryAwaitingFirstToken(false);
-    discoveryAbortRef.current = null;
   };
-
   const handleSendDiscoveryMessage = async (overrideText?: string) => {
     const text = (overrideText ?? discoveryInput).trim();
-    if (!text || isDiscoverySending) return;
+    if (
+      !text
+      || isDiscoverySending
+      || discoverySendLockRef.current
+      || hasActiveAiRequest(discoveryRequestKey)
+    ) return;
 
     if (overrideText === undefined) setDiscoveryInput('');
-    const updated: ChatMessage[] = [...discoveryMessages, { id: crypto.randomUUID(), role: 'user', content: text }];
+    const updated: ChatMessage[] = [
+      ...discoveryMessages,
+      { id: crypto.randomUUID(), role: 'user', content: text },
+    ];
     setDiscoveryMessages(updated);
-    persistDiscoveryMessage('user', text);
-    await streamDiscoveryReply(updated);
+    const userPersistence = persistDiscoveryMessage('user', text);
+    await streamDiscoveryReply(updated, userPersistence);
   };
-
   // The last user message never got a reply after every automatic retry — try again
   // against the same conversation, without adding a duplicate user bubble.
   const handleRetryDiscoveryReply = async () => {
-    if (isDiscoverySending) return;
+    if (
+      isDiscoverySending
+      || discoverySendLockRef.current
+      || hasActiveAiRequest(discoveryRequestKey)
+    ) return;
     await streamDiscoveryReply(discoveryMessages);
   };
-
   const handleResetDiscoveryChat = async () => {
-    discoveryAbortRef.current?.abort();
+    cancelAiRequest(discoveryRequestKey);
+    discoverySendLockRef.current = false;
     setIsDiscoverySending(false);
     setDiscoveryAwaitingFirstToken(false);
     setFieldRequestDrafts({});
@@ -1401,26 +1446,11 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalyzingSituation, setIsAnalyzingSituation] = useState(false);
-  const [situationAnalysis, setSituationAnalysis] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem('panfilo_situation_analysis') || null;
-    } catch {
-      return null;
-    }
-  });
+  const [situationAnalysis, setSituationAnalysis] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      if (situationAnalysis) {
-        localStorage.setItem('panfilo_situation_analysis', situationAnalysis);
-      } else {
-        localStorage.removeItem('panfilo_situation_analysis');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    // Mirror to the DB so it survives across devices/browsers, and so resetting
-    // (situationAnalysis -> null) actually clears the stored value, not just the UI.
+    // AI output is private: keep it in memory and in the RLS-protected database,
+    // never in origin-wide localStorage.
     if (user?.id && aiOutputsLoadedRef.current) {
       supabase
         .from('journey_ai_outputs')
@@ -1428,37 +1458,20 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         .then(({ error }) => { if (error) console.error('Error saving situation analysis:', error); });
     }
   }, [situationAnalysis, user?.id]);
-
   // The real plan — the one Panfilo.ai writes inside the discovery chat itself once it
   // has enough agreement with the user (see the [FINAL_PLAN] marker below), as opposed
   // to the generic situationAnalysis produced by the standalone "Analisar Minha Situação"
   // button. This is what the Planejamento tab shows.
-  const [discoveryPlan, setDiscoveryPlan] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem('panfilo_discovery_plan') || null;
-    } catch {
-      return null;
-    }
-  });
+  const [discoveryPlan, setDiscoveryPlan] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      if (discoveryPlan) {
-        localStorage.setItem('panfilo_discovery_plan', discoveryPlan);
-      } else {
-        localStorage.removeItem('panfilo_discovery_plan');
-      }
-    } catch (e) {
-      console.error(e);
-    }
     if (user?.id && aiOutputsLoadedRef.current) {
       supabase
         .from('journey_ai_outputs')
         .upsert({ user_id: user.id, discovery_plan: discoveryPlan || null, updated_at: new Date().toISOString() })
         .then(({ error }) => { if (error) console.error('Error saving discovery plan:', error); });
     }
-  }, [discoveryPlan, user?.id]);
-  const [docLevel, setDocLevel] = useState<number>(1);
+  }, [discoveryPlan, user?.id]);  const [docLevel, setDocLevel] = useState<number>(1);
   const [isAutoListing, setIsAutoListing] = useState(false);
   const [income, setIncome] = useState<any[]>([]);
   const [isFinancialModalOpen, setIsFinancialModalOpen] = useState(false);
@@ -1489,26 +1502,9 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   };
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPreparingInterview, setIsPreparingInterview] = useState(false);
-  const [interviewContent, setInterviewContent] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem('panfilo_interview_content') || null;
-    } catch {
-      return null;
-    }
-  });
+  const [interviewContent, setInterviewContent] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      if (interviewContent) {
-        localStorage.setItem('panfilo_interview_content', interviewContent);
-      } else {
-        localStorage.removeItem('panfilo_interview_content');
-      }
-    } catch (e) {
-      console.error(e);
-    }
-    // Mirror to the DB so it survives across devices/browsers, and so resetting
-    // (interviewContent -> null) actually clears the stored value, not just the UI.
     if (user?.id && aiOutputsLoadedRef.current) {
       supabase
         .from('journey_ai_outputs')
@@ -1516,7 +1512,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         .then(({ error }) => { if (error) console.error('Error saving interview prep content:', error); });
     }
   }, [interviewContent, user?.id]);
-
   const [generatedDoc, setGeneratedDoc] = useState<string | null>(null);
   const [genDocName, setGenDocName] = useState('');
   const [genDocCountry, setGenDocCountry] = useState('');
@@ -1586,15 +1581,19 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   useEffect(() => {
     if (!user?.id || loading || !profile) return;
     const handle = window.setTimeout(() => {
-      const snapshot = {
+      const memorySnapshot = {
         profile, documents, expenses, tasks, notes, courses,
         emergencyContacts, packingList, arrivalChecklist, income,
         situationAnalysis, interviewContent, discoveryMessages, discoveryPlan,
       };
-      JOURNEY_CACHE.data = snapshot;
+      const persistentSnapshot = {
+        profile, documents, expenses, tasks, notes, courses,
+        emergencyContacts, packingList, arrivalChecklist, income,
+      };
+      JOURNEY_CACHE.data = memorySnapshot;
       JOURNEY_CACHE.userId = user.id;
       JOURNEY_CACHE.timestamp = Date.now();
-      cacheSet(user.id, JOURNEY_PERSIST_KEY, snapshot, JOURNEY_PERSIST_TTL);
+      cacheSet(user.id, JOURNEY_PERSIST_KEY, persistentSnapshot, JOURNEY_PERSIST_TTL);
     }, 800);
     return () => window.clearTimeout(handle);
   }, [user?.id, loading, profile, documents, expenses, tasks, notes, courses,
@@ -1634,14 +1633,31 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         setPackingList(cached.packingList);
         setArrivalChecklist(cached.arrivalChecklist);
         setIncome(cached.income);
-        if (cached.situationAnalysis) setSituationAnalysis(cached.situationAnalysis);
-        if (cached.interviewContent) setInterviewContent(cached.interviewContent);
-        if (cached.discoveryPlan) setDiscoveryPlan(cached.discoveryPlan);
-        if (cached.discoveryMessages?.length) {
-          // Backfills an id on any message cached from before starring existed.
-          setDiscoveryMessages(cached.discoveryMessages.map((m: ChatMessage) => ({ ...m, id: m.id || crypto.randomUUID() })));
-        }
-        aiOutputsLoadedRef.current = true;
+        // Private AI content is never trusted from persistent browser storage.
+        // Refresh only these two small sources while the rest of the cached page paints.
+        const [cachedAiOutputs, cachedDiscoveryMessages] = await Promise.all([
+          supabase
+            .from('journey_ai_outputs')
+            .select('situation_analysis, interview_prep_content, discovery_plan')
+            .eq('user_id', targetUid)
+            .maybeSingle(),
+          supabase
+            .from('journey_discovery_messages')
+            .select('role, content')
+            .eq('user_id', targetUid)
+            .order('created_at', { ascending: true }),
+        ]);
+        if (cachedAiOutputs.error) console.error('Error refreshing cached AI outputs:', cachedAiOutputs.error);
+        if (cachedDiscoveryMessages.error) console.error('Error refreshing cached AI chat:', cachedDiscoveryMessages.error);
+        setSituationAnalysis(cachedAiOutputs.data?.situation_analysis || null);
+        setInterviewContent(cachedAiOutputs.data?.interview_prep_content || null);
+        setDiscoveryPlan(cachedAiOutputs.data?.discovery_plan || null);
+        setDiscoveryMessages(
+          (cachedDiscoveryMessages.data || []).map((message) => ({
+            ...message,
+            id: crypto.randomUUID(),
+          })) as ChatMessage[],
+        );        aiOutputsLoadedRef.current = true;
         if (!memoryHit) {
           // Re-warm the hot layer so subsequent tab switches skip even the JSON parse.
           JOURNEY_CACHE.data = cached;
@@ -1773,7 +1789,19 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
        };
       JOURNEY_CACHE.userId = targetUid;
       JOURNEY_CACHE.timestamp = now;
-      cacheSet(targetUid, JOURNEY_PERSIST_KEY, JOURNEY_CACHE.data, JOURNEY_PERSIST_TTL);
+      const persistentJourneySnapshot = {
+        profile: currentProfile,
+        documents: resolvedDocs,
+        expenses: actualExpenses,
+        tasks: tasksRes.data || [],
+        notes: notesRes.data?.content || '',
+        courses: coursesRes.data || [],
+        emergencyContacts: contactsRes.data || [],
+        packingList: packingRes.data || [],
+        arrivalChecklist: arrivalRes.data || [],
+        income: actualIncome,
+      };
+      cacheSet(targetUid, JOURNEY_PERSIST_KEY, persistentJourneySnapshot, JOURNEY_PERSIST_TTL);
       aiOutputsLoadedRef.current = true;
 
     } catch (err) {
