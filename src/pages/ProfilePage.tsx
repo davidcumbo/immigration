@@ -940,6 +940,37 @@ export function ProfilePage() {
     </>
   );
 
+  // Shared with the desktop-only Intro/About Card below so the CTA is not
+  // duplicated there while also reaching mobile, where that card never
+  // renders (see aboutInfoRows above for the same mirroring pattern).
+  const specialistCta = isOwnProfile && (
+    businessProfile ? (
+      <div className="pt-4 border-t border-border space-y-2">
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
+        >
+           {t('specialistDashboard')}
+        </button>
+        <button
+          onClick={() => navigate(`/specialists/${businessProfile.id}`)}
+          className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
+        >
+           {t('viewBusinessProfile')}
+        </button>
+      </div>
+    ) : (
+      <div className="pt-4 border-t border-border">
+        <button
+          onClick={() => navigate('/register-business')}
+          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
+        >
+           {t('becomeSpecialist')}
+        </button>
+      </div>
+    )
+  );
+
   const getSavedItemPresentation = (saved: any) => {
     const displayText = (value: unknown): string => (
       typeof value === 'string' || typeof value === 'number'
@@ -1078,7 +1109,7 @@ export function ProfilePage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
           
           {/* Left Column (Banner, Profile Info, Navigation Tabs, and Dynamic Content) */}
-          <div className="lg:col-span-12 space-y-6">
+          <div className="lg:col-span-8 space-y-6">
             
             {/* Cover publicity slideshow. Driven by the platform's own
                 PostCarousel rather than a bespoke fader, so it inherits swipe,
@@ -1369,6 +1400,7 @@ export function ProfilePage() {
                       </div>
                       <div className="p-4 space-y-4">
                         {aboutInfoRows}
+                        {specialistCta}
                       </div>
                     </div>
                   </motion.div>
@@ -1601,7 +1633,7 @@ export function ProfilePage() {
 
           {/* Right Sidebar — same card-to-card gap as the feed's post cards
               (Feed.tsx), not the wider space-y-6 default. */}
-          <div className="hidden lg:col-span-4 flex-col gap-1 sm:gap-[10px]">
+          <div className="lg:col-span-4 flex flex-col gap-1 sm:gap-[10px]">
             {/* About Card — desktop-only (hidden lg:block); below lg the
                 sidebar isn't shown at all, so the "Sobre" tab carries this
                 same content instead (see aboutInfoRows above). Replaces what
@@ -1754,33 +1786,7 @@ export function ProfilePage() {
                    <span className="text-xs font-bold text-foreground">{t('joinedIn')} {new Date(profile.created_at).toLocaleDateString()}</span>
                  </div>
                  
-                 {isOwnProfile && businessProfile && (
-                    <div className="pt-4 border-t border-border space-y-2">
-                      <button 
-                        onClick={() => navigate('/dashboard')}
-                        className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
-                      >
-                         {t('specialistDashboard')}
-                      </button>
-                      <button 
-                        onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-                        className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
-                      >
-                         {t('viewBusinessProfile')}
-                      </button>
-                    </div>
-                 )}
-
-                 {isOwnProfile && !businessProfile && (
-                    <div className="pt-4 border-t border-border">
-                      <button 
-                        onClick={() => navigate('/register-business')}
-                        className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
-                      >
-                         {t('becomeSpecialist')}
-                      </button>
-                    </div>
-                 )}
+                 {specialistCta}
                </div>
             </div>
           </div>
