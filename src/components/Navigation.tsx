@@ -63,6 +63,26 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const viewedProfileId = location.pathname.match(/^\/profile\/([^/]+)$/)?.[1] || null;
   const isOwnProfileRoute = location.pathname === '/profile' || (!!viewedProfileId && viewedProfileId === session?.user?.id);
   const otherProfileId = viewedProfileId && viewedProfileId !== session?.user?.id ? viewedProfileId : null;
+  const viewedSpecialistId = location.pathname.match(/^\/specialists\/([^/]+)$/)?.[1] || null;
+  const [specialistRouteOwnerId, setSpecialistRouteOwnerId] = useState<string | null>(null);
+  const isOwnSpecialistRoute = Boolean(specialistRouteOwnerId && specialistRouteOwnerId === session?.user?.id);
+
+  useEffect(() => {
+    let active = true;
+    setSpecialistRouteOwnerId(null);
+    if (!viewedSpecialistId) return () => { active = false; };
+
+    supabase
+      .from('business_profiles')
+      .select('owner_id')
+      .eq('id', viewedSpecialistId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setSpecialistRouteOwnerId(data?.owner_id || null);
+      });
+
+    return () => { active = false; };
+  }, [viewedSpecialistId]);
 
   // React Router marks the very first history entry of a session with key
   // "default" — i.e. this page was opened directly (deep link/refresh), so
@@ -135,7 +155,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           >
             <ArrowLeft size={20} />
           </button>
-          {MobilePageIcon && <MobilePageIcon size={18} className="text-accent shrink-0" />}
+          {MobilePageIcon && !location.pathname.startsWith('/specialists') && <MobilePageIcon size={18} className="text-accent shrink-0" />}
           <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
 
           {/* Same corner slot, two different actions: editing your own
@@ -160,7 +180,24 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               <Send size={20} />
             </Link>
           )}
-        </div>
+          {isOwnSpecialistRoute && session && (
+            <Link
+              to="/specialist-settings"
+              aria-label={t('editProfile') || 'Editar Perfil'}
+              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
+            >
+              <Edit3 size={20} />
+            </Link>
+          )}
+          {viewedSpecialistId && specialistRouteOwnerId && !isOwnSpecialistRoute && session && (
+            <Link
+              to={`/messages?type=user&id=${specialistRouteOwnerId}&businessId=${viewedSpecialistId}`}
+              aria-label={t('message') || 'Mensagem'}
+              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
+            >
+              <Send size={20} />
+            </Link>
+          )}        </div>
       )}
 
       {/* Search Bar (Reddit Style) */}

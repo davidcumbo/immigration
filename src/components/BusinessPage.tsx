@@ -1853,7 +1853,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <button
                         onClick={() => setShowContactModal(true)}
                         aria-label={t('message')}
-                        className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
+                        className="hidden h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border md:flex"
                       >
                         <MessageSquare size={17} />
                       </button>
@@ -1866,12 +1866,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       >
                         {t('professionalPanelLower')}
                       </button>
-                      <button
-                        onClick={handleEdit}
-                        className="flex-1 rounded-sm border border-border bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-border sm:hidden"
-                      >
-                        {t('editProfile')}
-                      </button>
+
                       <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
                     </>
                   )}
