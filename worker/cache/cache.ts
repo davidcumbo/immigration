@@ -150,6 +150,15 @@ export interface GetOrSetOptions<T> {
   /** Authoritative read. Its result always wins over anything the cache says. */
   load: () => Promise<T>;
   validate: CacheValidator<T>;
+  /**
+   * Optional per-value TTL, overriding `ttlSeconds` for the payload actually loaded.
+   *
+   * Exists for negative caching: "this id is not public" is worth holding for seconds so a
+   * crawler enumerating dead ids cannot hammer Postgres, but must not be held for the same
+   * duration as a real hit, or a newly published row stays invisible. Keeping the decision
+   * here rather than at the call site means the negative TTL is still declared in ttl.ts.
+   */
+  ttlForValue?: (value: T) => number;
 }
 
 /**
@@ -166,7 +175,7 @@ export async function cacheGetOrSet<T>(
   env: RedisEnv,
   options: GetOrSetOptions<T>,
 ): Promise<T> {
-  const { key, ttlSeconds, resource, load, validate } = options;
+  const { key, ttlSeconds, resource, load, validate, ttlForValue } = options;
   const startedAt = Date.now();
 
   if (!cacheIsEnabled(env)) {
@@ -213,7 +222,7 @@ export async function cacheGetOrSet<T>(
   if (validate(fresh)) {
     // Awaited, but its failure is ignored on purpose: `cacheSet` already resolves false
     // rather than throwing, so a write failure cannot turn this successful read into an error.
-    await cacheSet(env, key, fresh, ttlSeconds, resource);
+    await cacheSet(env, key, fresh, ttlForValue ? ttlForValue(fresh) : ttlSeconds, resource);
   }
 
   logCacheOutcome(resource, 'miss', Date.now() - startedAt);

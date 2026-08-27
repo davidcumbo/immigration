@@ -33,6 +33,15 @@ export const TTL = {
   PUBLIC_SITEMAP: 10 * 60,
 
   /**
+   * A single SEO detail page (specialist, blog article, job, accommodation, event).
+   *
+   * Shorter than geography because these are user-authored and do change: an edited business
+   * bio or a corrected event time should reach a visitor within minutes, not within an hour.
+   * Long enough that a crawler sweeping hundreds of pages is served almost entirely from cache.
+   */
+  PUBLIC_SEO_DETAIL: 10 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

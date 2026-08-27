@@ -1,7 +1,17 @@
 /**
- * Dynamic sitemap.xml — the platform's fixed marketing/directory pages plus live public
- * listings (active specialists, active accommodations, published blog posts, jobs), so Google
- * can discover individual listings rather than only section landing pages.
+ * Dynamic sitemap.xml — ONLY the platform's strategic SEO/legal surface: the home landing
+ * view, the legal/institutional pages, and individual public listings (specialists,
+ * accommodations, blog articles, jobs, events). This is not the whole site's URL list; it is
+ * deliberately narrower than that.
+ *
+ * NARROWED 2026-08-27 alongside `isPublicRoute` in src/App.tsx. The list/search pages
+ * (/specialists, /jobs, /accommodations, /blog, /market, /turismo, /community, /countries,
+ * /education, /services, /statistics, /process, /register-business) and the main feed all now
+ * require a session — so pointing a crawler at them would mean Google's crawl budget goes on
+ * URLs that redirect to a login screen, which is worse than not listing them at all. Auth
+ * pages (/auth, /reset-password) are reachable without a session but are functional, not
+ * content, and were never meant to be indexed — dropped from here on purpose, kept public in
+ * `isPublicRoute` regardless.
  *
  * DATA PATH
  *   Search engine → /sitemap.xml → this Pages Function → Service Binding → Worker
@@ -12,10 +22,12 @@
  * list — the listings simply stopped being indexed, with no error anywhere. It now goes through
  * the Worker instead, for three reasons beyond just working again:
  *
- *   - The Worker's Redis cache absorbs crawler traffic, so repeated hits do not re-query four
- *     tables. This function is called by bots far more often than by people.
- *   - The public-visibility filter (active / published / not deactivated) lives in one audited
- *     SECURITY DEFINER function rather than in query-string filters spread across this file.
+ *   - The Worker's Redis cache (and the edge cache in front of it) absorbs crawler traffic, so
+ *     repeated hits do not re-query five tables. This function is called by bots far more
+ *     often than by people.
+ *   - The public-visibility filter (active / published / not deactivated / upcoming) lives in
+ *     one audited SECURITY DEFINER function rather than in query-string filters spread across
+ *     this file.
  *   - This project holds no database credentials at all now. It forwards over an internal
  *     binding, so the anon key no longer needs to exist here.
  *
@@ -30,22 +42,6 @@ const SITE_URL = "https://immitrip.com";
 
 const STATIC_ROUTES: { path: string; changefreq: string; priority: string }[] = [
   { path: "/", changefreq: "daily", priority: "1.0" },
-  { path: "/specialists", changefreq: "daily", priority: "0.9" },
-  { path: "/services", changefreq: "daily", priority: "0.8" },
-  { path: "/accommodations", changefreq: "daily", priority: "0.8" },
-  { path: "/jobs", changefreq: "daily", priority: "0.8" },
-  { path: "/blog", changefreq: "daily", priority: "0.8" },
-  { path: "/market", changefreq: "daily", priority: "0.7" },
-  { path: "/education", changefreq: "weekly", priority: "0.7" },
-  { path: "/countries", changefreq: "weekly", priority: "0.7" },
-  { path: "/statistics", changefreq: "weekly", priority: "0.6" },
-  { path: "/process", changefreq: "monthly", priority: "0.7" },
-  { path: "/turismo", changefreq: "weekly", priority: "0.6" },
-  { path: "/community-groups", changefreq: "weekly", priority: "0.6" },
-  { path: "/community", changefreq: "weekly", priority: "0.6" },
-  { path: "/relationships", changefreq: "weekly", priority: "0.5" },
-  { path: "/register-business", changefreq: "monthly", priority: "0.5" },
-  { path: "/auth", changefreq: "monthly", priority: "0.5" },
   { path: "/about", changefreq: "monthly", priority: "0.6" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
@@ -59,9 +55,10 @@ interface SitemapData {
   accommodations: SitemapEntry[];
   blog_posts: SitemapEntry[];
   jobs: SitemapEntry[];
+  events: SitemapEntry[];
 }
 
-const EMPTY: SitemapData = { specialists: [], accommodations: [], blog_posts: [], jobs: [] };
+const EMPTY: SitemapData = { specialists: [], accommodations: [], blog_posts: [], jobs: [], events: [] };
 
 /** XML text escape. Slugs and ids are platform-generated, but a sitemap is a public document
  *  and must stay well-formed even if one ever contains an `&`. */
@@ -105,6 +102,7 @@ async function fetchSitemapData(env: Env, requestUrl: string): Promise<SitemapDa
       accommodations: asList(body.accommodations),
       blog_posts: asList(body.blog_posts),
       jobs: asList(body.jobs),
+      events: asList(body.events),
     };
   } catch {
     return EMPTY;
@@ -127,6 +125,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   }
   for (const j of data.jobs) {
     if (j.id) entries.push(url(`${SITE_URL}/jobs/${j.id}`, "weekly", "0.6", j.lastmod));
+  }
+  for (const e of data.events) {
+    if (e.id) entries.push(url(`${SITE_URL}/eventos/${e.id}`, "weekly", "0.5", e.lastmod));
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

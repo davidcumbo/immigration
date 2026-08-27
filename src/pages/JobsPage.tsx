@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Briefcase, PlusCircle, Loader2, Globe, Building2, Clock, X, CheckCircle2, ArrowRight, ExternalLink, Bookmark, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { fetchPublicJob } from '../lib/publicSeoDetail';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -64,6 +65,22 @@ export function JobsPage() {
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
+        // Anonymous visitors: `/jobs` (the list) is no longer public, only `/jobs/:id`
+        // is — so an anonymous caller here always has a jobId, and the list query would
+        // fail anyway (anon holds no grant on `jobs`). Go straight to the public single-job
+        // endpoint instead of attempting — and discarding the error from — the full list.
+        if (!session) {
+          if (jobId) {
+            const publicJob = await fetchPublicJob(jobId);
+            if (publicJob) {
+              setJobs([publicJob as unknown as Job]);
+              setSelectedJob(publicJob as unknown as Job);
+              setShowDetailModal(true);
+            }
+          }
+          return;
+        }
+
         const [jobsRes, savedRes] = await Promise.all([
           supabase
             .from('jobs')
@@ -72,18 +89,16 @@ export function JobsPage() {
               author:profiles(full_name, avatar_url)
             `)
             .order('created_at', { ascending: false }),
-          session
-            ? supabase
-                .from('saved_items')
-                .select('job_id')
-                .eq('user_id', session.user.id)
-                .eq('item_type', 'job')
-            : null
+          supabase
+            .from('saved_items')
+            .select('job_id')
+            .eq('user_id', session.user.id)
+            .eq('item_type', 'job')
         ]);
 
         if (jobsRes.error) throw jobsRes.error;
         setJobs(jobsRes.data || []);
-        
+
         // Don't auto-set selectedJob for modal, unless from URL
         if (jobId && jobsRes.data) {
           const job = jobsRes.data.find((j: any) => j.id === jobId);

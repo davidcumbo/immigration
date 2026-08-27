@@ -64,6 +64,7 @@ const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then
 // main bundle for the majority of users who never open the map.
 const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { supabase } from './lib/supabase';
+import { fetchPublicBusinessProfile } from './lib/publicSeoDetail';
 import { Skeleton, ProfileSkeleton, PostSkeleton } from './components/ui/Skeleton';
 import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
@@ -107,9 +108,48 @@ function BusinessPageWrapper() {
     }
   }, [id, user]);
 
+  // Anonymous visitors go through the public Worker endpoint — the specialist profile is one
+  // of the platform's intentional SEO surfaces, and anon holds no table grant to query
+  // business_profiles directly any more. Signed-in visitors keep the original direct read,
+  // because it also carries the pending/owner/admin visibility check below and the services
+  // list, neither of which the public projection includes (see the migration's comment on why
+  // contact details and non-essential joins are deliberately withheld from the anonymous path).
   const fetchBusinessProfile = async () => {
     try {
       setLoading(true);
+
+      if (!user) {
+        const publicProfile = await fetchPublicBusinessProfile(id as string);
+        if (!publicProfile) {
+          setProfile(null);
+          return;
+        }
+        setProfile({
+          id: publicProfile.id,
+          ownerId: null,
+          name: publicProfile.business_name,
+          categories: publicProfile.categories || (publicProfile.category ? [publicProfile.category] : []),
+          email: undefined,
+          phone: undefined,
+          avatar: publicProfile.logo_url,
+          cover: publicProfile.cover_url,
+          bio: publicProfile.bio || t('mockBusinessBio'),
+          location: publicProfile.address || t('portugal'),
+          continent_id: publicProfile.continent_id,
+          country_id: publicProfile.country_id,
+          experience: '10+ Years',
+          rating: 4.9,
+          reviewsCount: publicProfile.reviews_count ?? 128,
+          isVerified: publicProfile.is_verified,
+          status: 'active',
+          public_id: publicProfile.public_id,
+          // Services require an authenticated read today; an anonymous visitor sees the
+          // profile without the services list rather than a broken query.
+          services: [],
+        });
+        return;
+      }
+
       // Fetch business profile
       const { data: businessData, error: businessError } = await supabase
         .from('business_profiles')
@@ -121,7 +161,7 @@ function BusinessPageWrapper() {
 
       // Check if profile is pending and user is not owner/admin
       const isOwner = user?.id === businessData.owner_id;
-      
+
       let isAdmin = false;
       if (user) {
         const { data: profileData } = await supabase
@@ -386,19 +426,35 @@ function AppContent() {
   // messages, notifications, journey, pins, bookings, admin) is absent on
   // purpose and still bounces to /auth below.
   //
-  // Keep this list in sync with the RLS policies: a route only belongs here if
-  // anon can actually read the tables it queries. Two known exclusions —
-  // /profile/:id and /search both run `select('*')` on `profiles`, and anon
-  // holds column-level grants there (no email/birth_date), so a `*` is refused.
-  // They need explicit column lists before they can join this list.
+  // NARROWED 2026-08-27: this used to also cover the *list/search* surfaces of the whole
+  // platform (the /specialists directory, /jobs board, /accommodations listings, /market,
+  // /turismo, /community, /statistics, /shorts, /countries, /education, /services,
+  // /register-business, and generic /post/:id feed posts). Reduced by design to a small,
+  // deliberate SEO/legal/acquisition surface — the main social product requires a session.
+  // Every route kept here is one of two things: content the objective explicitly names as
+  // public, or a screen that must work before a session exists (auth, password reset).
+  //
+  // Keep this list in sync with what each route actually queries: a route only belongs here
+  // if it is wired to the public Worker/RPC surface (see worker/cache/publicSurface.ts) or is
+  // fully static. A route added here without that wiring renders empty for a logged-out
+  // visitor rather than actually working — which is exactly the bug this narrowing fixes for
+  // the five kept below (they now call /api/public/* instead of querying Supabase directly).
+  //
+  // "/" is the main Feed component, but Feed itself renders a static landing view (no queries
+  // fired) when there is no session — see src/components/Feed.tsx — so this entry does not
+  // reopen the feed itself to anonymous reads.
+  //
+  // Blog is a special case: the list at bare `/blog` is NOT public, only an individual article
+  // reached via `/blog?slug=...` is (see BlogPage.tsx). Path-only matching can't see the query
+  // string, so it gets its own check below rather than a plain `.includes()`/prefix entry.
+  const isBlogArticleDeepLink = location.pathname === '/blog' && location.search.includes('slug=');
+
   const isPublicRoute =
-    ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility',
-     '/', '/specialists', '/services', '/accommodations', '/jobs', '/education', '/blog',
-     '/countries', '/market', '/turismo', '/eventos', '/statistics', '/process',
-     '/community', '/community-groups', '/register-business', '/shorts',
-    ].includes(location.pathname) ||
-    ['/post/', '/specialists/', '/accommodations/', '/jobs/', '/countries/', '/eventos/', '/statistics/', '/turismo/jornada/', '/shorts/']
-      .some((prefix) => location.pathname.startsWith(prefix));
+    ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
+      .includes(location.pathname) ||
+    ['/specialists/', '/jobs/', '/accommodations/', '/eventos/']
+      .some((prefix) => location.pathname.startsWith(prefix)) ||
+    isBlogArticleDeepLink;
 
   if (!session && !isPublicRoute) {
     return <Navigate to="/auth" replace state={{ from: location }} />;

@@ -43,6 +43,7 @@ const SITEMAP = {
   accommodations: [{ id: 'a-1', lastmod: '2026-08-19T10:00:00Z' }],
   blog_posts: [{ slug: 'moving-to-portugal', lastmod: '2026-08-18T10:00:00Z' }],
   jobs: [{ id: 'j-1', lastmod: '2026-08-17T10:00:00Z' }],
+  events: [{ id: 'e-1', lastmod: '2026-08-16T10:00:00Z' }],
 };
 
 /** Env WITHOUT Upstash credentials — the cache reports itself disabled and everything falls

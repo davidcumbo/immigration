@@ -54,7 +54,14 @@
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
 import { loadReferenceGeo } from './cache/referenceGeo';
-import { loadPublicReferenceGeo, loadPublicSitemapData } from './cache/publicSurface';
+import {
+  isSeoEntity,
+  loadPublicReferenceGeo,
+  loadPublicSeoDetail,
+  loadPublicSitemapData,
+  seoDetailTtl,
+  type SeoEntity,
+} from './cache/publicSurface';
 import {
   SHORTS_HARD_LIMITS,
   SHORTS_POSTER_CONTENT_TYPE,
@@ -134,6 +141,11 @@ const GET_API_PATHS = new Set([
   "/api/reference/geo",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
+  "/api/public/specialist",
+  "/api/public/blog",
+  "/api/public/job",
+  "/api/public/accommodation",
+  "/api/public/event",
 ]);
 
 /**
@@ -151,6 +163,11 @@ const GET_API_PATHS = new Set([
 const PUBLIC_API_PATHS = new Set([
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
+  "/api/public/specialist",
+  "/api/public/blog",
+  "/api/public/job",
+  "/api/public/accommodation",
+  "/api/public/event",
 ]);
 
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
@@ -1154,11 +1171,67 @@ async function handleReferenceGeo(request: Request, env: Env): Promise<Response>
  * the endpoints free abuse resistance — a crawler or a signup burst is absorbed at the edge
  * before it reaches the Worker, let alone Postgres.
  */
+/**
+ * Edge tier in front of Redis, using the Workers Cache API.
+ *
+ *   Visitor / Google → edge cache → Redis → Postgres (only on a miss of both)
+ *
+ * `Cache-Control` alone was not enough: Cloudflare does not cache Pages Function responses
+ * without an explicit Cache Rule, so the previous deploy's correct headers still came back
+ * cf-cache-status: DYNAMIC and every crawler hit reached Redis. Reading and writing
+ * `caches.default` here puts the tier in place from code, with no dashboard configuration to
+ * drift.
+ *
+ * ONLY the /api/public/ namespace may use this. A shared cache holds one copy for every
+ * visitor, so anything user-specific stored here would be served to the wrong person. The
+ * responses that reach it carry no per-caller component by construction — that requirement is
+ * the entry condition for PUBLIC_API_PATHS, and every authenticated route stays on the
+ * `no-store` default that `json()` applies.
+ */
+async function withEdgeCache(
+  request: Request,
+  ctx: ExecutionContext,
+  produce: () => Promise<Response>,
+): Promise<Response> {
+  // `caches` is absent under plain vitest/node; the cache tier is an optimization, so degrade
+  // to calling straight through rather than making it a hard runtime dependency.
+  const edge = (globalThis as any).caches?.default as Cache | undefined;
+  if (!edge) return produce();
+
+  try {
+    const hit = await edge.match(request);
+    if (hit) {
+      const response = new Response(hit.body, hit);
+      response.headers.set("X-Edge-Cache", "HIT");
+      return response;
+    }
+  } catch {
+    // A cache read failure is never a request failure.
+  }
+
+  const fresh = await produce();
+  if (fresh.ok) {
+    try {
+      // put() consumes the body, so cache a clone and return the original. `.catch()` rather
+      // than relying on the surrounding try/catch: edge.put() is async, so a rejection surfaces
+      // on the returned promise, not synchronously — an uncaught one here would otherwise
+      // become an unhandled rejection in the waitUntil task, logged as an error for a write
+      // failure that must not affect the response at all.
+      ctx.waitUntil(edge.put(request, fresh.clone()).catch(() => {}));
+    } catch {
+      // Ignored on purpose: a failed cache write must not affect the response.
+    }
+  }
+  const response = new Response(fresh.body, fresh);
+  response.headers.set("X-Edge-Cache", "MISS");
+  return response;
+}
+
 async function handlePublicReferenceGeo(env: Env): Promise<Response> {
   const geo = await loadPublicReferenceGeo(env);
-  // s-maxage lets Cloudflare hold it far longer than any browser does; stale-while-revalidate
-  // means a TTL expiry is served instantly from the edge while the refresh happens behind it,
-  // so signup never waits on a cold cache.
+  // s-maxage lets the shared cache hold it far longer than any browser does;
+  // stale-while-revalidate means a TTL expiry is served instantly while the refresh happens
+  // behind it, so signup never waits on a cold cache.
   return json(geo, 200, {
     "Cache-Control": "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400",
   });
@@ -1168,6 +1241,37 @@ async function handlePublicSitemapData(env: Env): Promise<Response> {
   const data = await loadPublicSitemapData(env);
   return json(data, 200, {
     "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=3600",
+  });
+}
+
+/**
+ * One public SEO entity: specialist, blog article, job, accommodation or event.
+ *
+ * `entity` comes from this Worker's own route table, never from the request, so a caller
+ * cannot reach an RPC that is not one of the five. The identifier is length-capped before it
+ * is used — it becomes part of a Redis key and an upstream RPC argument, and an unbounded
+ * string there is a way to write junk keys into a 256 MB cache.
+ *
+ * A row the database does not consider public (draft, suspended, deactivated, deleted) and an
+ * id that never existed both produce the same 404 with the same short cache lifetime, so this
+ * cannot be used to tell hidden content apart from absent content.
+ */
+async function handlePublicSeoDetail(entity: SeoEntity, url: URL, env: Env): Promise<Response> {
+  const id = (entity === 'blog' ? url.searchParams.get('slug') : url.searchParams.get('id')) ?? '';
+  if (!id || id.length > 200) {
+    return json({ error: "Not found." }, 404, { "Cache-Control": "public, max-age=30" });
+  }
+
+  const envelope = await loadPublicSeoDetail(env, entity, id);
+  const maxAge = seoDetailTtl(envelope);
+
+  if (!envelope.found) {
+    return json({ error: "Not found." }, 404, {
+      "Cache-Control": `public, max-age=${maxAge}`,
+    });
+  }
+  return json(envelope.data, 200, {
+    "Cache-Control": `public, max-age=60, s-maxage=${maxAge}, stale-while-revalidate=3600`,
   });
 }
 
@@ -1965,10 +2069,16 @@ export default {
         return await handleReferenceGeo(request, env);
       }
       if (pathname === "/api/public/reference/geo" && request.method === "GET") {
-        return await handlePublicReferenceGeo(env);
+        return await withEdgeCache(request, ctx, () => handlePublicReferenceGeo(env));
       }
       if (pathname === "/api/public/sitemap-data" && request.method === "GET") {
-        return await handlePublicSitemapData(env);
+        return await withEdgeCache(request, ctx, () => handlePublicSitemapData(env));
+      }
+      if (pathname.startsWith("/api/public/") && request.method === "GET") {
+        const entity = pathname.slice("/api/public/".length);
+        if (isSeoEntity(entity)) {
+          return await withEdgeCache(request, ctx, () => handlePublicSeoDetail(entity, url, env));
+        }
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
         return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env);

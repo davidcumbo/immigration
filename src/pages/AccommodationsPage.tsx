@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
+import { fetchPublicAccommodation } from '../lib/publicSeoDetail';
 import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -67,6 +68,21 @@ export function AccommodationsPage() {
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
+        // Anonymous visitors: `/accommodations` (the list) is no longer public, only
+        // `/accommodations/:id` is, so an anonymous caller here always has an accId — and the
+        // list query would fail anyway (anon holds no grant on `accommodations`). Go straight
+        // to the public single-listing endpoint instead.
+        if (!session) {
+          if (accId) {
+            const publicAcc = await fetchPublicAccommodation(accId);
+            if (publicAcc) {
+              setAccommodations([publicAcc as unknown as Accommodation]);
+              setSelectedAccommodation(publicAcc as unknown as Accommodation);
+            }
+          }
+          return;
+        }
+
         const [accRes, savedRes] = await Promise.all([
           supabase
             .from('accommodations')
@@ -76,13 +92,11 @@ export function AccommodationsPage() {
             `)
             .eq('status', 'active')
             .order('created_at', { ascending: false }),
-          session
-            ? supabase
-                .from('saved_items')
-                .select('accommodation_id')
-                .eq('user_id', session.user.id)
-                .eq('item_type', 'accommodation')
-            : null
+          supabase
+            .from('saved_items')
+            .select('accommodation_id')
+            .eq('user_id', session.user.id)
+            .eq('item_type', 'accommodation')
         ]);
 
         if (accRes.error) throw accRes.error;

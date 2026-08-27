@@ -89,7 +89,14 @@ export function Feed() {
   const [isComposingStory, setIsComposingStory] = useState(false);
   const navigate = useNavigate();
 
+  // `/` stays in the public route allowlist for SEO — but the Feed it renders is the main
+  // social product, which must not be reachable by an anonymous visitor. Every data-fetching
+  // effect and query below is gated on `session` for that reason; below the hooks, an
+  // anonymous render returns a static landing view instead of the feed, firing zero queries.
+  const isAnonymous = !session;
+
   useEffect(() => {
+    if (isAnonymous) return;
     const fetchSidebarData = async () => {
       try {
         setLoadingSidebar(true);
@@ -237,7 +244,7 @@ export function Feed() {
     };
 
     fetchSidebarData();
-  }, []);
+  }, [isAnonymous]);
 
   const {
     data,
@@ -492,6 +499,8 @@ export function Feed() {
         : { page: lastPage.nextPage, turismoCursor: lastPage.nextTurismoCursor },
     // Without these the persisted snapshot is never revalidated — see feedQuery.ts.
     ...FEED_FRESHNESS,
+    // The feed is not part of the public surface: no session, no query. See `isAnonymous`.
+    enabled: !isAnonymous,
   });
 
   // Flattened items for rendering
@@ -516,6 +525,47 @@ export function Feed() {
     if (loaderRef.current) observer.observe(loaderRef.current);
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  // Zero queries have fired above for this render (the sidebar effect returned early, the
+  // infinite query is `enabled: false`). `/` stays indexable — this view is what a crawler and
+  // a logged-out visitor actually see — while the feed itself, and everything it would query,
+  // stays behind a session exactly like the rest of the social product.
+  if (isAnonymous) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 sm:py-24 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent mb-4">
+          {t('landingEyebrow') || 'Imigração, com quem já passou por isto'}
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight text-balance">
+          {t('landingHeadline') || 'A comunidade que acompanha a tua mudança do primeiro passo à chegada'}
+        </h1>
+        <p className="mt-4 text-base text-muted-foreground max-w-xl mx-auto">
+          {t('landingSubhead') || 'Especialistas verificados, vagas, alojamento e eventos — entra ou cria uma conta gratuita para ver a comunidade.'}
+        </p>
+        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <Link
+            to="/auth"
+            className="w-full sm:w-auto px-8 py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-opacity"
+          >
+            {t('createAccount') || 'Criar conta gratuita'}
+          </Link>
+          <Link
+            to="/auth"
+            className="w-full sm:w-auto px-8 py-3 border border-border text-foreground font-semibold text-sm rounded-sm hover:bg-surface transition-colors"
+          >
+            {t('login') || 'Entrar'}
+          </Link>
+        </div>
+        <nav aria-label={t('legalLinks') || 'Páginas institucionais'} className="mt-12 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+          <Link to="/about" className="hover:text-foreground transition-colors">{t('about') || 'Sobre'}</Link>
+          <Link to="/terms" className="hover:text-foreground transition-colors">{t('terms') || 'Termos'}</Link>
+          <Link to="/privacy" className="hover:text-foreground transition-colors">{t('privacy') || 'Privacidade'}</Link>
+          <Link to="/cookies" className="hover:text-foreground transition-colors">{t('cookies') || 'Cookies'}</Link>
+          <Link to="/accessibility" className="hover:text-foreground transition-colors">{t('accessibility') || 'Acessibilidade'}</Link>
+        </nav>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

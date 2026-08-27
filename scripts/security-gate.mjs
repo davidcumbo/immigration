@@ -232,7 +232,10 @@ requireText('worker/cache/cache.ts', ['cacheGetOrSet', 'validate(fresh)']);
       Array.from(declaration[1].matchAll(/"([^"]+)"/g), (match) => match[1]),
     );
     const referenced = new Set(
-      Array.from(workerSource.matchAll(/"(\/api\/public\/[^"]*)"/g), (match) => match[1]),
+      // Requires at least one character after the final slash, so the bare namespace
+      // prefix used for the routing check itself ("/api/public/") does not get flagged
+      // as an undeclared route.
+      Array.from(workerSource.matchAll(/"(\/api\/public\/[^"/][^"]*)"/g), (match) => match[1]),
     );
     for (const route of referenced) {
       if (!declared.has(route)) {

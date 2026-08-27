@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { fetchPublicEvent } from '../lib/publicSeoDetail';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -72,11 +73,27 @@ export function EventDetailPage() {
     setQrDataUrl('');
 
     try {
-      const eventRequest = supabase
-        .from('events')
-        .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name)')
-        .eq('id', id)
-        .maybeSingle();
+      // Anonymous visitors: `events` has no anon grant, and the individual event page is the
+      // intended public surface here (the /eventos list is not). Signed-in visitors keep the
+      // direct read — it is the same data shape, just via RLS rather than the public RPC.
+      const eventRequest = profile?.id
+        ? supabase
+          .from('events')
+          .select('*, countries(name), organizer:profiles!events_organizer_id_fkey(full_name)')
+          .eq('id', id)
+          .maybeSingle()
+        : fetchPublicEvent(id as string).then((publicEvent) => ({
+          // Reshaped to match the authenticated query above (`countries(name)`,
+          // `organizer.full_name`) so the render code below needs no anon-specific branches.
+          // `organizer_id` and `id`-based ownership checks stay undefined for an anonymous
+          // viewer, which is correct — there is no viewer to own anything here.
+          data: publicEvent ? {
+            ...publicEvent,
+            countries: publicEvent.country_name ? { name: publicEvent.country_name } : null,
+            organizer: publicEvent.organizer,
+          } : null,
+          error: null,
+        }));
       const registrationRequest = profile?.id
         ? supabase
           .from('event_participants')

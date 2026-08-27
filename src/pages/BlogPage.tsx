@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchPublicBlogPost } from '../lib/publicSeoDetail';
 import {
   BookOpen,
   User,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -140,16 +143,34 @@ function handleCoverImageError(e: React.SyntheticEvent<HTMLImageElement>) {
 
 export function BlogPage() {
   const { t, language } = useLanguage();
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  // `/blog?slug=X` is the platform's public individual-article surface (the `/blog` list is
+  // not). A shared link or a search result lands here with a slug and no other context, so
+  // this has to work before the rest of the page's data does.
+  const deepLinkSlug = searchParams.get('slug');
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [savedPosts, setSavedPosts] = useState<string[]>([]);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
+  // The single article behind a `?slug=` deep link, via the public Worker endpoint. Fetched
+  // the same way regardless of session — the payload has no per-caller component, and calling
+  // it only for anonymous visitors would mean two different code paths to the same page.
+  const { data: slugPost } = useQuery({
+    queryKey: ['blog-post-slug', deepLinkSlug],
+    queryFn: () => fetchPublicBlogPost(deepLinkSlug as string),
+    enabled: Boolean(deepLinkSlug),
+  });
+
   // Fetch published blog articles from Supabase — this is now the sole source for the
-  // Articles tab (no more hardcoded mock articles).
+  // Articles tab (no more hardcoded mock articles). Skipped for an anonymous deep link: the
+  // list itself is not part of the public surface, anon holds no grant on `blog_posts`, and
+  // the one article that matters is already covered by the query above.
   const { data: dbPosts, isLoading } = useQuery({
     queryKey: ['blog-posts'],
+    enabled: Boolean(user) || !deepLinkSlug,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('blog_posts')
@@ -237,7 +258,8 @@ export function BlogPage() {
     }
   };
 
-  const activeReadingPost = allPosts.find(p => p.id === selectedPostId);
+  const activeReadingPost = allPosts.find(p => p.id === selectedPostId)
+    ?? (deepLinkSlug ? (slugPost ?? undefined) : undefined);
 
   // Parse markdown-like content to simple HTML paragraphs
   const renderFormattedContent = (content: string) => {

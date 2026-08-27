@@ -41,7 +41,11 @@ const RPC_TIMEOUT_MS = 10_000;
  * zero column grants, two function grants). Anything else this were pointed at would simply
  * return 401/403 — the database, not this helper, is what decides.
  */
-async function callPublicRpc<T>(env: PublicEnv, fn: string): Promise<T> {
+async function callPublicRpc<T>(
+  env: PublicEnv,
+  fn: string,
+  args: Record<string, string> = {},
+): Promise<T> {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: {
@@ -49,7 +53,7 @@ async function callPublicRpc<T>(env: PublicEnv, fn: string): Promise<T> {
       Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
       'Content-Type': 'application/json',
     },
-    body: '{}',
+    body: JSON.stringify(args),
     signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`public_rpc_${fn}_${response.status}`);
@@ -140,4 +144,80 @@ export function loadPublicSitemapData(env: PublicEnv): Promise<PublicSitemapData
     validate: isPublicSitemapData,
     load: () => callPublicRpc<PublicSitemapData>(env, 'public_sitemap_data'),
   });
+}
+
+// --- SEO detail pages ---------------------------------------------------------------------
+
+/**
+ * The five entity pages that stay readable without a session, and the RPC behind each.
+ *
+ * A closed map, not a caller-supplied function name: the route hands over an entity key from
+ * this object and nothing else, so no request can reach an RPC that is not on this list. The
+ * `arg` name is fixed here too, so a caller cannot smuggle extra RPC arguments.
+ */
+const SEO_ENTITIES = {
+  specialist:    { rpc: 'public_business_profile', arg: 'p_id' },
+  blog:          { rpc: 'public_blog_post',        arg: 'p_slug' },
+  job:           { rpc: 'public_job',              arg: 'p_id' },
+  accommodation: { rpc: 'public_accommodation',    arg: 'p_id' },
+  event:         { rpc: 'public_event',            arg: 'p_id' },
+} as const;
+
+export type SeoEntity = keyof typeof SEO_ENTITIES;
+
+export function isSeoEntity(value: string): value is SeoEntity {
+  return Object.prototype.hasOwnProperty.call(SEO_ENTITIES, value);
+}
+
+/**
+ * Cached envelope rather than a bare row, so that "this id is not public" is itself cacheable.
+ *
+ * Without this, every crawler hit on a deleted, draft or suspended id would reach Postgres for
+ * the whole TTL window — and those are exactly the ids a scraper enumerates. `found: false` is
+ * held only briefly (TTL.NEGATIVE) so a newly published row appears almost immediately.
+ */
+export interface SeoDetailEnvelope {
+  found: boolean;
+  data: Record<string, unknown> | null;
+}
+
+export function isSeoDetailEnvelope(value: unknown): value is SeoDetailEnvelope {
+  if (typeof value !== 'object' || value === null) return false;
+  const envelope = value as Record<string, unknown>;
+  if (typeof envelope.found !== 'boolean') return false;
+  if (envelope.found) return typeof envelope.data === 'object' && envelope.data !== null;
+  return envelope.data === null;
+}
+
+/**
+ * Loads one public entity. Resolves to `found: false` for anything the database does not
+ * consider public — a draft article, a suspended listing, a deactivated business, or an id
+ * that never existed. The route renders all of those as an identical 404, so these endpoints
+ * cannot be used to distinguish "hidden" from "absent".
+ */
+export function loadPublicSeoDetail(
+  env: PublicEnv,
+  entity: SeoEntity,
+  id: string,
+): Promise<SeoDetailEnvelope> {
+  const { rpc, arg } = SEO_ENTITIES[entity];
+  return cacheGetOrSet<SeoDetailEnvelope>(env, {
+    key: cacheKeys.publicSeoDetail(entity, id),
+    ttlSeconds: TTL.PUBLIC_SEO_DETAIL,
+    // A negative is cheap to re-check and must not linger; a hit is worth holding.
+    ttlForValue: seoDetailTtl,
+    resource: `public_seo_${entity}`,
+    validate: isSeoDetailEnvelope,
+    load: async () => {
+      const row = await callPublicRpc<Record<string, unknown> | null>(env, rpc, { [arg]: id });
+      return row === null || row === undefined
+        ? { found: false, data: null }
+        : { found: true, data: row };
+    },
+  });
+}
+
+/** TTL actually applied to a payload — negatives expire far sooner than hits. */
+export function seoDetailTtl(envelope: SeoDetailEnvelope): number {
+  return envelope.found ? TTL.PUBLIC_SEO_DETAIL : TTL.NEGATIVE;
 }

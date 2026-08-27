@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Camera, Heart, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { getReelsFromCache } from '../lib/reelsCache';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
@@ -31,6 +32,7 @@ const STRIP_LIMIT = 12;
  */
 export function StoriesCoverflow() {
   const { t } = useLanguage();
+  const { session } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   // Its own composer rather than the feed's: this button only ever appears when
@@ -55,6 +57,10 @@ export function StoriesCoverflow() {
     },
     initialData: cached && cached.length > 0 ? cached : undefined,
     initialDataUpdatedAt: 0,
+    // Stories are not part of the public surface (anon holds no grant on turismo_posts, and
+    // this RPC is one of the ones 20260827104942 explicitly revoked PUBLIC's default grant
+    // from). Only fetch once there is a session to fetch it with.
+    enabled: Boolean(session),
     // Same overrides, for the same reason, as the feed's own query — see the
     // header comment in feedQuery.ts. The global defaults switch every automatic
     // refetch off and the client persists to localStorage, so without these the

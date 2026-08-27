@@ -51,6 +51,15 @@ export const cacheKeys = {
   /** Identifiers + timestamps for search-engine URLs. Public by construction. */
   publicSitemap: (): string => key('public', 'sitemap'),
 
+  /**
+   * One SEO detail page. `entity` is a compile-time constant from a closed set, never caller
+   * input; `id` is the opaque row identifier that already appears in the page's public URL.
+   *
+   * Nothing user-scoped is ever keyed here — these payloads are the same for every visitor,
+   * which is exactly what makes them safe to hold in a shared cache and at the shared edge.
+   */
+  publicSeoDetail: (entity: string, id: string): string => key('public', entity, id),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;
