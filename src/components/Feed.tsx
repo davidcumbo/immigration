@@ -31,6 +31,7 @@ import { fetchForYouFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
+import { AnimatePresence, motion } from 'motion/react';
 
 type FeedMode = 'text' | 'video';
 
@@ -92,6 +93,10 @@ export function Feed() {
   // The story composer opens over the feed, from the + in the mode bar below —
   // posting a story never leaves the page for /turismo.
   const [isComposingStory, setIsComposingStory] = useState(false);
+  // The + expands into two options anchored to the mode bar itself — a story
+  // action above, a post action below — instead of jumping straight to the
+  // story composer the way it used to.
+  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   // Deslizar para o lado SOBRE o rodapé troca de aba, sem ter de chegar à barra
@@ -102,6 +107,7 @@ export function Feed() {
   // Só corre com sessão: a vista anónima não tem abas nenhumas.
   useFooterSwipeTabs(FEED_MODES, feedMode, (mode) => {
     setFeedMode(mode);
+    setIsCreateMenuOpen(false);
     window.scrollTo({ top: 0 });
   }, { enabled: !!session });
 
@@ -683,41 +689,127 @@ export function Feed() {
                 kill `sticky`.
                 Gap to the first card matches the card-to-card gap (4px mobile,
                 10px desktop). */}
-            <div className="sticky top-[56px] z-20 mb-1 sm:mb-[10px] h-14 p-3 flex items-center gap-2 bg-surface border border-border rounded-sm">
-              {([
-                { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
-                { mode: 'video' as const, icon: Clapperboard, label: t('feedTabShorts') || 'Shorts' },
-              ]).map(({ mode, icon: Icon, label }, i) => (
-                <React.Fragment key={mode}>
-                  {/* Posting a story sits between the two tabs — Texto — + —
-                      Vídeos — rather than on the stories band above, which
-                      carries no controls of its own. Square and in the inactive
-                      tab's colours so it reads as an action, not a third tab. */}
-                  {i === 1 && (
-                    <button
-                      onClick={() => setIsComposingStory(true)}
-                      aria-label={t('newPostBtn')}
-                      className="h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setFeedMode(mode)}
-                    aria-pressed={feedMode === mode}
-                    className={cn(
-                      "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
-                      feedMode === mode
-                        ? "bg-accent text-accent-foreground border-accent"
-                        : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
-                    )}
+            {/* The + expands this same card in place — a "post a story" row
+                grows in above the Texto/+/Shorts row, "create a post" grows
+                in below it — rather than floating panels positioned off the
+                bar's own box. This bar sticks at top-[56px], only 8px under
+                the 48px-tall fixed Navbar; a panel floating above it on
+                screen would have nowhere to go but behind that navbar once
+                scrolled. Growing the card itself downward has no such limit:
+                the sticky top edge never moves, the card just gets taller.
+                `overflow-hidden` is what makes the height animation clip
+                cleanly instead of letting content flash outside the card
+                edges mid-animation. */}
+            <div className="sticky top-[56px] z-20 mb-1 sm:mb-[10px] bg-surface border border-border rounded-sm overflow-hidden">
+              <AnimatePresence initial={false}>
+                {isCreateMenuOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                    className="overflow-hidden"
                   >
-                    <Icon size={14} className="shrink-0" />
-                    {label}
-                  </button>
-                </React.Fragment>
-              ))}
+                    <div className="p-2 pb-0">
+                      <button
+                        onClick={() => { setIsComposingStory(true); setIsCreateMenuOpen(false); }}
+                        className="w-full h-11 flex items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-foreground hover:bg-background transition-all active:scale-95"
+                      >
+                        <ImageIcon size={14} className="text-accent shrink-0" />
+                        {t('postStoryBtn') || 'Postar Story'}
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="h-14 p-3 flex items-center gap-2">
+                {([
+                  { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
+                  { mode: 'video' as const, icon: Clapperboard, label: t('feedTabShorts') || 'Shorts' },
+                ]).map(({ mode, icon: Icon, label }, i) => (
+                  <React.Fragment key={mode}>
+                    {/* The create menu sits between the two tabs — Texto — + —
+                        Vídeos — rather than on the stories band above, which
+                        carries no controls of its own. Square and in the
+                        inactive tab's colours so it reads as an action, not a
+                        third tab. */}
+                    {i === 1 && (
+                      <button
+                        onClick={() => setIsCreateMenuOpen((open) => !open)}
+                        aria-label={t('createMenuBtn') || 'Criar'}
+                        aria-expanded={isCreateMenuOpen}
+                        className={cn(
+                          "h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border transition-all active:scale-95",
+                          isCreateMenuOpen
+                            ? "bg-accent/10 border-accent text-accent"
+                            : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <motion.span
+                          animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                          className="flex"
+                        >
+                          <Plus size={16} />
+                        </motion.span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
+                      aria-pressed={feedMode === mode}
+                      className={cn(
+                        "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
+                        feedMode === mode
+                          ? "bg-accent text-accent-foreground border-accent"
+                          : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
+                      )}
+                    >
+                      <Icon size={14} className="shrink-0" />
+                      {label}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+
+              <AnimatePresence initial={false}>
+                {isCreateMenuOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 38 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="p-2 pt-0">
+                      <button
+                        onClick={() => { setIsCreateMenuOpen(false); navigate('/profile?create=true'); }}
+                        className="w-full h-11 flex items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-foreground hover:bg-background transition-all active:scale-95"
+                      >
+                        <FileText size={14} className="text-accent shrink-0" />
+                        {t('createPost') || 'Criar Publicação'}
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
+
+            {/* Transparent backdrop: any tap outside the (now taller) card
+                closes the menu, no mousedown listener needed. A sibling of
+                the card rather than a child of it, and below its z-20, so it
+                never sits on top of the card's own buttons. */}
+            <AnimatePresence>
+              {isCreateMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setIsCreateMenuOpen(false)}
+                  className="fixed inset-0 z-[15]"
+                />
+              )}
+            </AnimatePresence>
 
             {feedMode === 'video' ? (
               /* The Vídeos tab is the Shorts browse grid. It used to list posts carrying a

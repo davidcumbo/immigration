@@ -2627,6 +2627,8 @@ const translations = {
   // pasted-YouTube-link posts it listed before.
   feedTabShorts: { en: "Shorts", pt: "Shorts", fr: "Shorts", es: "Shorts" },
   noShortsYet: { en: "No Shorts to show yet.", pt: "Ainda não há Shorts para mostrar.", fr: "Aucun Short à afficher pour l'instant.", es: "Aún no hay Shorts para mostrar." },
+  createMenuBtn: { en: "Create", pt: "Criar", fr: "Créer", es: "Crear" },
+  postStoryBtn: { en: "Post a Story", pt: "Postar Story", fr: "Publier une story", es: "Publicar una historia" },
   textAlign_left: { en: "Align left", pt: "Alinhar à esquerda", fr: "Aligner à gauche", es: "Alinear a la izquierda" },
   textAlign_center: { en: "Center", pt: "Centralizar", fr: "Centrer", es: "Centrar" },
   textAlign_right: { en: "Align right", pt: "Alinhar à direita", fr: "Aligner à droite", es: "Alinear a la derecha" },
