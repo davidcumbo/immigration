@@ -6,6 +6,8 @@ interface TiledCoverImageProps {
   alt?: string;
   className?: string;
   referrerPolicy?: React.ImgHTMLAttributes<HTMLImageElement>['referrerPolicy'];
+  /** Above-the-fold cover (first feed card): loads eager/high-priority instead of lazy. */
+  priority?: boolean;
 }
 
 function tileCountFor(width: number, height: number): number {
@@ -35,6 +37,7 @@ export const TiledCoverImage: React.FC<TiledCoverImageProps> = ({
   alt = '',
   className,
   referrerPolicy = 'no-referrer',
+  priority = false,
 }) => {
   const [naturalSize, setNaturalSize] = React.useState({ width: 0, height: 0 });
   const tileCount = naturalSize.width && naturalSize.height
@@ -58,6 +61,8 @@ export const TiledCoverImage: React.FC<TiledCoverImageProps> = ({
             alt=""
             aria-hidden="true"
             referrerPolicy={referrerPolicy}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
             className="absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-sm"
           />
           <img
@@ -65,6 +70,8 @@ export const TiledCoverImage: React.FC<TiledCoverImageProps> = ({
             alt={index === 0 ? alt : ''}
             aria-hidden={index === 0 ? undefined : true}
             referrerPolicy={referrerPolicy}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
             onLoad={index === 0 ? (event) => {
               const image = event.currentTarget;
               setNaturalSize({ width: image.naturalWidth, height: image.naturalHeight });

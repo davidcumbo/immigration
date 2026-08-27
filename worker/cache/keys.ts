@@ -52,6 +52,17 @@ export const cacheKeys = {
   publicSitemap: (): string => key('public', 'sitemap'),
 
   /**
+   * The Home feed's right-rail sidebar (recent jobs, active accommodations, active/verified
+   * businesses, published blog posts). One global key, deliberately with no user id: every
+   * one of the four underlying queries is filtered to the exact subset that is visible to
+   * every authenticated caller identically (see worker/cache/homeSidebar.ts for the per-table
+   * proof), so there is nothing per-caller to key on. The Worker still requires a valid
+   * session before serving either the cached value or a fresh read — the cache decides *what*
+   * the answer is, never *whether* the caller may have it.
+   */
+  homeSidebar: (): string => key('home', 'sidebar'),
+
+  /**
    * One SEO detail page. `entity` is a compile-time constant from a closed set, never caller
    * input; `id` is the opaque row identifier that already appears in the page's public URL.
    *

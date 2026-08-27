@@ -42,6 +42,13 @@ export const TTL = {
   PUBLIC_SEO_DETAIL: 10 * 60,
 
   /**
+   * Home feed sidebar (jobs/accommodations/businesses/blog preview). Short enough that a
+   * freshly published listing shows up on Home within a couple of minutes, long enough that
+   * this is the one query per page load instead of one per Home visit across every user.
+   */
+  HOME_SIDEBAR: 2 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

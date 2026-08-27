@@ -54,6 +54,7 @@
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
 import { loadReferenceGeo } from './cache/referenceGeo';
+import { loadHomeSidebar } from './cache/homeSidebar';
 import {
   isSeoEntity,
   loadPublicReferenceGeo,
@@ -139,6 +140,7 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/reference/geo",
+  "/api/home/sidebar",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
   "/api/public/specialist",
@@ -1157,6 +1159,23 @@ async function handleReferenceGeo(request: Request, env: Env): Promise<Response>
   return json(geo, 200, { "Cache-Control": "private, max-age=300" });
 }
 
+/**
+ * Home feed sidebar (jobs/accommodations/businesses/blog preview) — see
+ * worker/cache/homeSidebar.ts for why this is safe to serve from one shared cache entry. The
+ * personalized feed itself never goes through this route or through Redis at all; it stays a
+ * direct, per-caller Supabase read from the client (src/components/Feed.tsx).
+ */
+async function handleHomeSidebar(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const sidebar = await loadHomeSidebar(env, token);
+  // Private, not public: gated behind a verified session on every request, so a shared proxy
+  // must never keep a copy of it even though the payload itself carries no per-caller data.
+  return json(sidebar, 200, { "Cache-Control": "private, max-age=60" });
+}
+
 // --- Public surface: routes that intentionally serve unauthenticated callers ---------------
 /**
  * Both handlers below are in PUBLIC_API_PATHS and deliberately have no getUserId() call.
@@ -2067,6 +2086,9 @@ export default {
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);
+      }
+      if (pathname === "/api/home/sidebar" && request.method === "GET") {
+        return await handleHomeSidebar(request, env);
       }
       if (pathname === "/api/public/reference/geo" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicReferenceGeo(env));

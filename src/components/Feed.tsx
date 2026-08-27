@@ -75,6 +75,12 @@ export function Feed() {
   const queryClient = useQueryClient();
   const { translateValue } = useLanguage();
 
+  // Dev-only Home timing: mount is the proxy for "feed request start", since the main query
+  // below now fires essentially at mount (nothing upstream gates it on profile/worker any
+  // more — see AuthContext's sessionLoading). Logs nothing sensitive, no-ops in production.
+  const mountedAtRef = useRef(performance.now());
+  const loggedFirstFeedDataRef = useRef(false);
+
   const [sidebarJobs, setSidebarJobs] = useState<any[]>([]);
   const [sidebarAccommodations, setSidebarAccommodations] = useState<any[]>([]);
   const [sidebarSpecialists, setSidebarSpecialists] = useState<any[]>([]);
@@ -101,33 +107,21 @@ export function Feed() {
       try {
         setLoadingSidebar(true);
 
-        // These panels are independent. Fetch them concurrently and only ask
-        // Supabase for fields rendered by this sidebar.
-        const [blogResult, jobsResult, accommodationsResult, specialistsResult] = await Promise.all([
-          supabase
-            .from('blog_posts')
-            .select('id,title,slug,category,cover_image,read_time')
-            .eq('is_published', true)
-            .order('created_at', { ascending: false })
-            .limit(8),
-          supabase
-            .from('jobs')
-            .select('id,title,location,country,author:profiles(full_name,avatar_url)')
-            .order('created_at', { ascending: false })
-            .limit(3),
-          supabase
-            .from('accommodations')
-            .select('id,title,price,currency,location_city,location_country,property_type,images')
-            .eq('status', 'active')
-            .order('created_at', { ascending: false })
-            .limit(3),
-          supabase
-            .from('business_profiles')
-            .select('id,business_name,categories,logo_url,is_verified')
-            .limit(3),
-        ]);
+        // The sidebar has no per-caller data at all (see worker/cache/homeSidebar.ts) — every
+        // authenticated user gets the same jobs/accommodations/businesses/blog preview, so it
+        // is served by one Redis-cached Worker route instead of 4 direct Supabase reads per
+        // Home load. Falls through to an empty payload (same as an empty DB table) rather than
+        // throwing, so a Worker/network hiccup here degrades to the fallback content below
+        // instead of taking down the rest of Home — the main feed query above is unaffected
+        // either way, since this effect is independent of it.
+        const sidebarResponse = session
+          ? await fetch('/api/home/sidebar', {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            }).catch(() => null)
+          : null;
+        const sidebarData = sidebarResponse?.ok ? await sidebarResponse.json() : null;
 
-        const dbPosts = blogResult.data;
+        const dbPosts = sidebarData?.blog ?? null;
         let newsList: any[] = SIDEBAR_NEWS_FALLBACK;
         let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
 
@@ -151,7 +145,7 @@ export function Feed() {
         setSidebarNews(newsList.slice(0, 3));
         setSidebarArticles(blogList.slice(0, 3));
 
-        const jobsData = jobsResult.data;
+        const jobsData = sidebarData?.jobs ?? null;
 
         const fallbackJobs = [
           {
@@ -180,7 +174,7 @@ export function Feed() {
 
         setSidebarJobs(jobsData && jobsData.length > 0 ? jobsData : fallbackJobs);
 
-        const accData = accommodationsResult.data;
+        const accData = sidebarData?.accommodations ?? null;
 
         const fallbackAccommodations = [
           {
@@ -213,7 +207,7 @@ export function Feed() {
 
         setSidebarAccommodations(accData && accData.length > 0 ? accData : fallbackAccommodations);
 
-        const specsData = specialistsResult.data;
+        const specsData = sidebarData?.specialists ?? null;
 
         const fallbackSpecialists = [
           {
@@ -240,6 +234,9 @@ export function Feed() {
         console.error('Error fetching sidebar data for Feed:', err);
       } finally {
         setLoadingSidebar(false);
+        if (import.meta.env.DEV) {
+          console.debug(`[home-perf] sidebar ready: ${Math.round(performance.now() - mountedAtRef.current)}ms`);
+        }
       }
     };
 
@@ -514,6 +511,13 @@ export function Feed() {
   );
 
   useEffect(() => {
+    if (data && !loggedFirstFeedDataRef.current && import.meta.env.DEV) {
+      loggedFirstFeedDataRef.current = true;
+      console.debug(`[home-perf] first feed data received: ${Math.round(performance.now() - mountedAtRef.current)}ms (${feedItems.length} items)`);
+    }
+  }, [data, feedItems.length]);
+
+  useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
@@ -667,13 +671,13 @@ export function Feed() {
                   they read as tightly packed instead of loosely scattered.
                   Desktop (sm+) is unchanged at the original 10px gap. */}
               <div className="relative z-10 flex flex-col gap-1 sm:gap-[10px]">
-                {visibleItems.map(item => {
+                {visibleItems.map((item, index) => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown
                   // shape must render nothing, never fall through to another card.
                   if (item.type === 'post') {
                     return (
-                      <PostCard key={item.id} post={item} session={session} className="mb-0" />
+                      <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
                     );
                   }
                   if (item.type === 'turismo_journey') {
@@ -755,7 +759,7 @@ export function Feed() {
                   >
                     {news.cover_image && (
                       <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
+                        <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
@@ -856,7 +860,7 @@ export function Feed() {
                   >
                     {acc.images && acc.images[0] && (
                       <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
+                        <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">
@@ -909,7 +913,7 @@ export function Feed() {
                   >
                     {article.cover_image && (
                       <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                        <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" />
+                        <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1 flex flex-col justify-between">

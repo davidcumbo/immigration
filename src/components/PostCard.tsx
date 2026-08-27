@@ -72,7 +72,9 @@ export const PostCard: React.FC<{
   className?: string;
   /** Lets the parent list drop the row immediately after a successful delete. */
   onDeleted?: (postId: string) => void;
-}> = ({ post, session, className, onDeleted }) => {
+  /** Above-the-fold card (first item in the feed): images load eager instead of lazy. */
+  priority?: boolean;
+}> = ({ post, session, className, onDeleted, priority = false }) => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
@@ -215,6 +217,7 @@ export const PostCard: React.FC<{
               src={post.image}
               alt={t('postAlt')}
               referrerPolicy="no-referrer"
+              priority={priority}
             />
           </div>
         )}
@@ -874,6 +877,8 @@ export const PostCard: React.FC<{
               alt={post.title || ''}
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
             />
             <div className="absolute inset-0 bg-black/30 group-hover/video:bg-black/15 transition-colors flex items-center justify-center">
               <div className="w-14 h-14 rounded-full bg-accent text-accent-foreground flex items-center justify-center group-hover/video:scale-110 transition-transform">

@@ -386,12 +386,19 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function AppContent() {
-  const { session, profile, worker, loading, refreshProfile } = useAuth();
+  const { session, profile, worker, loading, sessionLoading, refreshProfile } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
   usePageTitle();
 
-  if (loading) {
+  // Gate on `sessionLoading`, not `loading`: every route below decides whether to render off
+  // `session` alone (see isPublicRoute and the per-route `session ? X : <Navigate>` checks),
+  // and `sessionLoading` clears as soon as that's known — normally a synchronous localStorage
+  // read. `loading` additionally waits on the profile + worker network round trips, which are
+  // needed by exactly two things below (the deactivation/incomplete-profile checks, and the
+  // /auth route's staff redirect) and are handled at those call sites instead, so a page like
+  // Home is no longer held behind auth data it never asked for.
+  if (sessionLoading) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8">
         <div className="max-w-7xl mx-auto space-y-8 animate-pulse">
@@ -491,7 +498,18 @@ function AppContent() {
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />
-              <Route path="/auth" element={session ? <Navigate to={worker ? '/admin' : '/'} replace /> : <AuthPage />} />
+              {/* This is the one place `loading` (profile+worker) still gates a render: an
+                  already-authenticated visitor landing on /auth needs `worker` resolved to
+                  pick '/admin' vs '/'. A stray extra beat here is unnoticeable — nobody lands
+                  on /auth while already signed in except via this edge case — unlike gating
+                  every route (including Home) on the same wait. */}
+              <Route path="/auth" element={
+                session
+                  ? (loading
+                      ? <div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" /></div>
+                      : <Navigate to={worker ? '/admin' : '/'} replace />)
+                  : <AuthPage />
+              } />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/community-groups" element={<CommunityGroupsPage />} />
               <Route path="/groups" element={<Navigate to="/community-groups" replace />} />

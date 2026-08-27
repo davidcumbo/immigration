@@ -17,6 +17,15 @@ interface AuthContextType {
   profile: any | null;
   worker: WorkerInfo | null;
   loading: boolean;
+  /**
+   * True until the initial `getSession()` call resolves — a local/fast read in the common
+   * case, unlike `loading`, which also waits on the profile + worker network round trips.
+   * Route-level gates (App.tsx) should block on this, not on `loading`: nothing a route
+   * renders (Home included) needs `profile`/`worker` to decide *whether* to render, only
+   * `session`. See App.tsx's AppContent for the one place `loading` is still the right gate
+   * (the /auth redirect, which needs `worker` to pick '/admin' vs '/').
+   */
+  sessionLoading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -29,6 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<any>(null);
   const [worker, setWorker] = useState<WorkerInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionLoading, setSessionLoading] = useState(true);
   const lastUserIdRef = useRef<string | null>(null);
 
   const fetchWorker = async (userId: string, { logSession = false }: { logSession?: boolean } = {}) => {
@@ -105,14 +115,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // We only call this once to avoid locking issues
     let isMounted = true;
 
-    // `loading` gates the whole app behind a skeleton, so every path out of the
-    // bootstrap must clear it. supabase-js puts no timeout on its fetches: during
-    // a Supabase outage getSession/fetchProfile can stay pending forever, which
-    // left the site showing an infinite skeleton instead of degrading. The timer
-    // is the only guard against that case — a hang never rejects, so .catch()
-    // alone is not enough. Rendering with a null profile is already supported.
+    // `loading` gates the /auth redirect (which needs `worker`) behind a skeleton, so every
+    // path out of the bootstrap must clear it. supabase-js puts no timeout on its fetches:
+    // during a Supabase outage getSession/fetchProfile can stay pending forever, which left
+    // the site showing an infinite skeleton instead of degrading. The timer is the only guard
+    // against that case — a hang never rejects, so .catch() alone is not enough. Rendering
+    // with a null profile is already supported.
     const failsafe = setTimeout(() => {
-      if (isMounted) setLoading(false);
+      if (isMounted) { setSessionLoading(false); setLoading(false); }
     }, 8000);
 
     const finishLoading = () => {
@@ -126,11 +136,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lastUserIdRef.current = session?.user?.id || null;
         setSession(session);
         setUser(session?.user || null);
+        // `session` is everything a route needs to decide whether to render (see
+        // isPublicRoute/session checks in App.tsx) — unblock first paint here rather than
+        // waiting on profile/worker below, which nothing on the initial render actually
+        // needs. This is normally a synchronous localStorage read, so it clears almost
+        // immediately; the 8s failsafe above still covers the rare case getSession itself
+        // has to refresh an expired token over the network and hangs.
+        setSessionLoading(false);
         if (session?.user) {
           const { id, email } = session.user;
           // Both must resolve before clearing `loading` — App.tsx's post-login
           // redirect decides '/' vs '/admin' off `worker`, so a not-yet-resolved
-          // worker lookup would race it into the wrong destination.
+          // worker lookup would race it into the wrong destination. Nothing else
+          // waits on `loading` any more, so this no longer blocks first paint.
           Promise.all([
             fetchProfile(id).then((profileData) => {
               if (isMounted) claimAvatarIfPending(id, email, profileData?.avatar_url);
@@ -145,6 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }).catch((err) => {
       console.error('Auth bootstrap failed:', err);
+      if (isMounted) setSessionLoading(false);
       finishLoading();
     });
 
@@ -191,7 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, worker, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, user, profile, worker, loading, sessionLoading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
