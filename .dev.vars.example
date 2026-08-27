@@ -9,3 +9,12 @@ CLOUDFLARE_API_TOKEN=
 # Authenticated Gateway enabled; sent as the cf-aig-authorization header. Create via
 # AI Gateway > immigration-chatbot > Settings > Authenticated Gateway > Create Token.
 CF_AI_GATEWAY_TOKEN=
+# Upstash Redis (cache only — Postgres remains the source of truth). Server-side ONLY:
+# these are Worker Secrets, never VITE_-prefixed, and must never reach a client bundle.
+# Leave both blank for local development — the cache reports itself disabled and every
+# read falls through to Supabase, so the app works normally without Redis.
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+# Optional kill switch. Set to the literal string "false" to bypass Redis entirely
+# (`wrangler secret put REDIS_CACHE_ENABLED`) without deploying application code.
+REDIS_CACHE_ENABLED=

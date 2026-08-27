@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Users, CheckCircle2, ArrowRight, ArrowLeft, ShieldAlert, Coins } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -78,8 +79,7 @@ export function CreateEventPage() {
 
   useEffect(() => {
     const init = async () => {
-      const { data: continentData } = await supabase.from('continents').select('*').order('name');
-      setContinents(continentData || []);
+      setContinents(await fetchContinentsReference());
 
       const { data: currencyData } = await supabase
         .from('financial_currencies')
@@ -117,8 +117,7 @@ export function CreateEventPage() {
   }, [profile?.leadership_country_id, profile?.leadership_city, isAdmin, isCityLeader, isCountryLeader]);
 
   const fetchCountries = async (continentId: string) => {
-    const { data } = await supabase.from('countries').select('*').eq('continent_id', continentId).order('name');
-    setCountries(data || []);
+    setCountries(await fetchCountriesByContinent(continentId));
   };
 
   const handleContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

@@ -1,0 +1,285 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The Redis client is replaced with a scriptable fake so every failure mode can be forced
+ * deterministically. What is under test is this repository's behaviour when Redis
+ * misbehaves — not the Upstash SDK.
+ */
+const behaviour = {
+  get: vi.fn(),
+  set: vi.fn(),
+  del: vi.fn(),
+};
+
+vi.mock('@upstash/redis/cloudflare', () => ({
+  Redis: class {
+    get = (...args: unknown[]) => behaviour.get(...args);
+    set = (...args: unknown[]) => behaviour.set(...args);
+    del = (...args: unknown[]) => behaviour.del(...args);
+  },
+}));
+
+import { cacheGetOrSet, cacheInvalidate } from './cache';
+import { CACHE_NAMESPACE_PREFIX, cacheKeys } from './keys';
+import { resetCircuitBreaker, resetRedisClient, cacheIsEnabled, circuitBreakerIsOpen } from './redis';
+import { TTL, withJitter } from './ttl';
+import { isReferenceGeo } from './referenceGeo';
+import { resetMetrics, readMetrics } from './metrics';
+
+const ENV = {
+  UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
+  UPSTASH_REDIS_REST_TOKEN: 'test-token-not-a-real-secret',
+};
+
+const GEO = {
+  continents: [{ id: 1, name: 'Europa' }],
+  countries: [{ id: 10, name: 'Portugal', continent_id: 1 }],
+};
+
+function options(load: () => Promise<typeof GEO>) {
+  return {
+    key: cacheKeys.referenceGeo(),
+    ttlSeconds: TTL.REFERENCE_GEO,
+    resource: 'reference_geo',
+    validate: isReferenceGeo,
+    load,
+  };
+}
+
+beforeEach(() => {
+  behaviour.get.mockReset();
+  behaviour.set.mockReset();
+  behaviour.del.mockReset();
+  behaviour.set.mockResolvedValue('OK');
+  behaviour.del.mockResolvedValue(1);
+  resetCircuitBreaker();
+  resetRedisClient();
+  resetMetrics();
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
+
+describe('A. Redis healthy', () => {
+  it('serves a cache hit without touching Postgres', async () => {
+    behaviour.get.mockResolvedValue(GEO);
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).not.toHaveBeenCalled();
+    expect(readMetrics('reference_geo').cache_hit).toBe(1);
+  });
+
+  it('costs exactly one Redis command on a hit', async () => {
+    behaviour.get.mockResolvedValue(GEO);
+    await cacheGetOrSet(ENV, options(vi.fn().mockResolvedValue(GEO)));
+
+    // One GET, and crucially no EXISTS-then-GET pair: the free tier bills per command.
+    expect(behaviour.get).toHaveBeenCalledTimes(1);
+    expect(behaviour.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('B. Cache miss', () => {
+  it('falls through to Postgres and writes the result back with a TTL', async () => {
+    behaviour.get.mockResolvedValue(null);
+    behaviour.set.mockResolvedValue('OK');
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    const valueWrite = behaviour.set.mock.calls.find((call) => call[0] === cacheKeys.referenceGeo());
+    expect(valueWrite).toBeDefined();
+    const ttl = (valueWrite?.[2] as { ex: number }).ex;
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(TTL.REFERENCE_GEO);
+  });
+});
+
+describe('C. Redis down', () => {
+  it('still returns the Postgres result when every Redis call throws', async () => {
+    behaviour.get.mockRejectedValue(new Error('ECONNREFUSED'));
+    behaviour.set.mockRejectedValue(new Error('ECONNREFUSED'));
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(readMetrics('reference_geo').cache_error).toBeGreaterThan(0);
+  });
+
+  it('opens the circuit breaker after repeated failures and stops calling Redis', async () => {
+    behaviour.get.mockRejectedValue(new Error('down'));
+    behaviour.set.mockRejectedValue(new Error('down'));
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await cacheGetOrSet(ENV, options(load));
+    }
+    expect(circuitBreakerIsOpen()).toBe(true);
+
+    const callsBefore = behaviour.get.mock.calls.length;
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    // Breaker open: the request is served entirely from Postgres and Redis is left alone,
+    // which is what stops a failing cache becoming a second request storm.
+    expect(result).toEqual(GEO);
+    expect(behaviour.get.mock.calls.length).toBe(callsBefore);
+  });
+});
+
+describe('D. Redis write failure', () => {
+  it('returns the successful Postgres read even though the cache write failed', async () => {
+    behaviour.get.mockResolvedValue(null);
+    behaviour.set.mockRejectedValue(new Error('quota exceeded'));
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('E. Bad cache payload', () => {
+  it('rejects a malformed payload, drops the key, and falls back to Postgres', async () => {
+    behaviour.get.mockResolvedValue({ continents: 'not-an-array', countries: null });
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(behaviour.del).toHaveBeenCalledWith(cacheKeys.referenceGeo());
+  });
+
+  it('refuses to cache an empty result, so a failed upstream read cannot blank the platform', async () => {
+    behaviour.get.mockResolvedValue(null);
+    const load = vi.fn().mockResolvedValue({ continents: [], countries: [] });
+
+    const result = await cacheGetOrSet(ENV, options(load));
+
+    expect(result).toEqual({ continents: [], countries: [] });
+    const valueWrite = behaviour.set.mock.calls.find((call) => call[0] === cacheKeys.referenceGeo());
+    expect(valueWrite).toBeUndefined();
+  });
+});
+
+describe('cache stampede protection', () => {
+  it('lets one caller refresh while the others re-read instead of all hitting Postgres', async () => {
+    behaviour.get.mockResolvedValue(null);
+    // First caller wins the NX lock, the rest are refused it.
+    let lockTaken = false;
+    behaviour.set.mockImplementation(async (key: string, _value: unknown, opts: { nx?: boolean }) => {
+      if (!opts?.nx) return 'OK';
+      if (lockTaken) return null;
+      lockTaken = true;
+      return 'OK';
+    });
+
+    const load = vi.fn().mockResolvedValue(GEO);
+    await Promise.all([
+      cacheGetOrSet(ENV, options(load)),
+      cacheGetOrSet(ENV, options(load)),
+      cacheGetOrSet(ENV, options(load)),
+    ]);
+
+    const lockWrites = behaviour.set.mock.calls.filter(
+      (call) => call[0] === cacheKeys.lock(cacheKeys.referenceGeo()),
+    );
+    expect(lockWrites.length).toBe(3);
+    // The lock TTL is short and the lock is never deleted, so an abandoned lock always
+    // expires on its own rather than blocking refreshes indefinitely.
+    for (const write of lockWrites) {
+      expect((write[2] as { ex: number }).ex).toBe(TTL.STAMPEDE_LOCK);
+      expect((write[2] as { nx: boolean }).nx).toBe(true);
+    }
+    expect(behaviour.del).not.toHaveBeenCalledWith(cacheKeys.lock(cacheKeys.referenceGeo()));
+  });
+});
+
+describe('cache can be disabled without breaking the platform', () => {
+  it('is disabled when credentials are absent (local development)', async () => {
+    expect(cacheIsEnabled({})).toBe(false);
+    const load = vi.fn().mockResolvedValue(GEO);
+
+    const result = await cacheGetOrSet({}, options(load));
+
+    expect(result).toEqual(GEO);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(behaviour.get).not.toHaveBeenCalled();
+  });
+
+  it('honours the REDIS_CACHE_ENABLED=false kill switch', async () => {
+    const disabled = { ...ENV, REDIS_CACHE_ENABLED: 'false' };
+    expect(cacheIsEnabled(disabled)).toBe(false);
+
+    const load = vi.fn().mockResolvedValue(GEO);
+    await expect(cacheGetOrSet(disabled, options(load))).resolves.toEqual(GEO);
+    expect(behaviour.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('key policy', () => {
+  it('namespaces and versions every key', () => {
+    expect(cacheKeys.referenceGeo().startsWith(CACHE_NAMESPACE_PREFIX)).toBe(true);
+    expect(cacheKeys.referenceGeo()).toBe('himmi:v1:reference:geo');
+  });
+
+  it('builds keys that carry no credential or personal data', () => {
+    const key = cacheKeys.referenceGeo();
+    for (const forbidden of [ENV.UPSTASH_REDIS_REST_TOKEN, ENV.UPSTASH_REDIS_REST_URL, '@', 'Bearer', 'eyJ']) {
+      expect(key).not.toContain(forbidden);
+    }
+  });
+});
+
+describe('TTL policy', () => {
+  it('never returns a jittered TTL above the reviewed value', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const jittered = withJitter(TTL.REFERENCE_GEO);
+      expect(jittered).toBeLessThanOrEqual(TTL.REFERENCE_GEO);
+      expect(jittered).toBeGreaterThan(TTL.REFERENCE_GEO * 0.85);
+    }
+  });
+
+  it('keeps the stampede lock short enough that an abandoned lock self-heals', () => {
+    expect(TTL.STAMPEDE_LOCK).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('invalidation', () => {
+  it('deletes the given keys in a single round trip', async () => {
+    await cacheInvalidate(ENV, ['himmi:v1:a', 'himmi:v1:b'], 'reference_geo');
+    expect(behaviour.del).toHaveBeenCalledWith('himmi:v1:a', 'himmi:v1:b');
+    expect(readMetrics('reference_geo').cache_invalidation).toBe(1);
+  });
+
+  it('is a no-op when the cache is disabled', async () => {
+    await cacheInvalidate({}, ['himmi:v1:a'], 'reference_geo');
+    expect(behaviour.del).not.toHaveBeenCalled();
+  });
+});
+
+describe('observability', () => {
+  it('never logs a payload, a credential or a token', async () => {
+    const logged: string[] = [];
+    (console.log as unknown as ReturnType<typeof vi.fn>).mockImplementation((line: string) => {
+      logged.push(String(line));
+    });
+
+    behaviour.get.mockResolvedValue(GEO);
+    await cacheGetOrSet(ENV, options(vi.fn().mockResolvedValue(GEO)));
+
+    expect(logged.length).toBeGreaterThan(0);
+    for (const line of logged) {
+      expect(line).not.toContain(ENV.UPSTASH_REDIS_REST_TOKEN);
+      expect(line).not.toContain(ENV.UPSTASH_REDIS_REST_URL);
+      expect(line).not.toContain('Portugal');
+    }
+  });
+});

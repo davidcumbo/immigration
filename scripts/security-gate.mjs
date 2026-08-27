@@ -133,6 +133,20 @@ for (const relative of sourceFiles) {
       }
     }
 
+    // The Redis client is centralized in worker/cache/redis.ts, which is the only place
+    // the Upstash credentials are read and the only place the fail-open/no-retry/timeout
+    // invariants are applied. A second client anywhere would silently opt out of all three.
+    // Importing it under src/ would additionally put the REST token in the browser bundle.
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+      && node.moduleSpecifier
+      && ts.isStringLiteralLike(node.moduleSpecifier)
+      && node.moduleSpecifier.text.startsWith('@upstash/redis')
+      && relative !== 'worker/cache/redis.ts'
+    ) {
+      fail(`${location(node, sourceFile, relative)}: @upstash/redis may only be imported by worker/cache/redis.ts`);
+    }
+
     if (ts.isJsxAttribute(node) && node.name.text === 'dangerouslySetInnerHTML') {
       htmlSinkCounts.set(relative, (htmlSinkCounts.get(relative) || 0) + 1);
       if (!allowedHtmlSinks.has(relative)) {
@@ -193,6 +207,11 @@ requireText('public/_headers', [
   'Strict-Transport-Security:',
 ]);
 requireText('wrangler.worker.jsonc', ['"workers_dev": false']);
+// The cache must stay fail-open and must never become a second single point of failure.
+requireText('worker/cache/redis.ts', ['retry: false', 'REDIS_TIMEOUT_MS', 'cacheIsEnabled']);
+// Redis holds derived data only; Postgres stays the source of truth. A cache write failure
+// must never turn a successful database read into a user-facing error.
+requireText('worker/cache/cache.ts', ['cacheGetOrSet', 'validate(fresh)']);
 requireText('supabase/migrations/20260825120000_security_inheritance_guardrails.sql', [
   'CREATE EVENT TRIGGER inherit_platform_table_security',
   'ENABLE ROW LEVEL SECURITY',

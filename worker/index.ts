@@ -53,6 +53,7 @@
  */
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
+import { loadReferenceGeo } from './cache/referenceGeo';
 import {
   SHORTS_HARD_LIMITS,
   SHORTS_POSTER_CONTENT_TYPE,
@@ -82,6 +83,14 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  // Upstash Redis (cache only — never authoritative). Both are Cloudflare Worker Secrets and
+  // are read exclusively inside worker/cache/redis.ts. Optional by design: with either one
+  // absent the cache reports itself disabled and every read falls through to Postgres, which
+  // is what keeps local `wrangler dev` working without credentials.
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
+  /** Kill switch: set to the string "false" to bypass Redis without a code deploy. */
+  REDIS_CACHE_ENABLED?: string;
 }
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini endpoint: vision + heavy generations)
@@ -117,6 +126,11 @@ const POST_API_PATHS = new Set([
   "/api/shorts/upload/abort",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
+]);
+
+/** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
+const GET_API_PATHS = new Set([
+  "/api/reference/geo",
 ]);
 
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
@@ -1081,6 +1095,31 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
+// --- Reference data: cached geography lookup ---------------------------------------------
+/**
+ * GET /api/reference/geo → { continents, countries }
+ *
+ * The platform's first Redis-backed read. Before 20260827104755 revoked anon access this
+ * data was fetched straight from the browser, once per continent, on eight different pages
+ * (auth, complete-profile, settings, profile, register-business, specialist settings,
+ * create-event, business page) — a Postgres round trip every time a country dropdown opened.
+ *
+ * Authorization is re-checked here on every request and is never cached: no valid session,
+ * no data. What the cache holds is only the answer, which the RLS policies on both tables
+ * make identical for every authenticated caller (see worker/cache/referenceGeo.ts for the
+ * policy text this relies on).
+ */
+async function handleReferenceGeo(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const geo = await loadReferenceGeo(env, token);
+  // A private cache directive, not a public one: the response is only served to an
+  // authenticated caller, so a shared proxy must never keep a copy of it.
+  return json(geo, 200, { "Cache-Control": "private, max-age=300" });
+}
+
 // --- Credits: create a Stripe Checkout Session for a credit pack -------------------------
 // The package (and therefore the price) is looked up server-side from ai_credit_packages —
 // the client only ever sends a package_id, never an amount.
@@ -1758,26 +1797,11 @@ async function serveShortsMedia(
     if (cached) return cached;
   }
 
-  let parsedRange: { offset: number; length: number } | undefined;
-  if (range) {
-    const match = /^bytes=(\d+)-(\d*)$/.exec(range.trim());
-    if (match) {
-      const start = Number(match[1]);
-      const end = match[2] ? Number(match[2]) : undefined;
-      if (Number.isSafeInteger(start) && start >= 0) {
-        parsedRange = end !== undefined && Number.isSafeInteger(end) && end >= start
-          ? { offset: start, length: end - start + 1 }
-          : { offset: start, length: Number.MAX_SAFE_INTEGER };
-      }
-    }
-  }
-
-  const object = parsedRange
-    ? await env.MEDIA.get(key, {
-        range: parsedRange.length === Number.MAX_SAFE_INTEGER
-          ? { offset: parsedRange.offset }
-          : parsedRange,
-      })
+  // Forward the original Headers object as recommended by the R2 Workers API. Besides
+  // avoiding a second Range parser, this preserves suffix/open ranges and lets R2
+  // produce the exact object.range metadata used for the 206 response below.
+  const object = range
+    ? await env.MEDIA.get(key, { range: request.headers })
     : await env.MEDIA.get(key);
 
   if (!object) return new Response("Not found", { status: 404 });
@@ -1886,6 +1910,9 @@ export default {
       if (pathname === "/api/delete" && request.method === "POST") {
         return await handleDelete(request, env);
       }
+      if (pathname === "/api/reference/geo" && request.method === "GET") {
+        return await handleReferenceGeo(request, env);
+      }
       if (pathname.startsWith("/media/") && request.method === "GET") {
         return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env);
       }
@@ -1895,6 +1922,9 @@ export default {
       if (pathname.startsWith("/api/")) {
         if (POST_API_PATHS.has(pathname)) {
           return json({ error: "Method not allowed." }, 405, { Allow: "POST" });
+        }
+        if (GET_API_PATHS.has(pathname)) {
+          return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
         }
         // The Shorts part endpoint is the one PUT route, so a POST to it is a wrong-method
         // mistake rather than a missing endpoint — say so instead of a misleading 404.

@@ -20,6 +20,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -107,12 +108,7 @@ export function SpecialistSettingsPage() {
 
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setContinents(data || []);
+      setContinents(await fetchContinentsReference());
     } catch (err) {
       console.error('Error fetching continents:', err);
     }
@@ -121,13 +117,7 @@ export function SpecialistSettingsPage() {
   const fetchCountries = async (continentId: any) => {
     try {
       setLoadingLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {

@@ -39,6 +39,60 @@ describe('Shorts playback authorization', () => {
     expect(body.tokens[id]?.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
     expect(body.tokens[id]?.sig).toMatch(/^[a-f0-9]{64}$/);
   });
+
+  it('forwards the browser Range header directly to R2 and returns exact partial metadata', async () => {
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ id }]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+    vi.stubGlobal('caches', { default: { match: vi.fn(), put: vi.fn() } });
+
+    const mediaGet = vi.fn(async (_key: string, options?: { range?: Headers }) => {
+      expect(options?.range).toBeInstanceOf(Headers);
+      expect(options?.range?.get('Range')).toBe('bytes=1000-1999');
+      return {
+        body: new Uint8Array(1000),
+        size: 5769705,
+        range: { offset: 1000, length: 1000 },
+        httpEtag: '"test-etag"',
+        writeHttpMetadata: (headers: Headers) => headers.set('Content-Type', 'video/mp4'),
+      };
+    });
+    const mediaEnv = {
+      ...env,
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon',
+      MEDIA: { get: mediaGet },
+    };
+
+    const tokenResponse = await worker.fetch(
+      new Request('https://example.test/api/shorts/playback-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ short_ids: [id] }),
+      }),
+      mediaEnv,
+      { waitUntil: vi.fn() } as any
+    );
+    const tokenBody = await tokenResponse.json() as {
+      tokens: Record<string, { exp: number; sig: string }>;
+    };
+    const token = tokenBody.tokens[id];
+    const mediaResponse = await worker.fetch(
+      new Request(
+        `https://example.test/shorts-media/${id}/video.mp4?exp=${token.exp}&sig=${token.sig}`,
+        { headers: { Range: 'bytes=1000-1999' } }
+      ),
+      mediaEnv,
+      { waitUntil: vi.fn() } as any
+    );
+
+    expect(mediaGet).toHaveBeenCalledOnce();
+    expect(mediaResponse.status).toBe(206);
+    expect(mediaResponse.headers.get('Content-Range')).toBe('bytes 1000-1999/5769705');
+    expect(mediaResponse.headers.get('Content-Length')).toBe('1000');
+  });
 });
 
 describe('normalizeContents (Gemini payload translation)', () => {

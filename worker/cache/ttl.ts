@@ -1,0 +1,49 @@
+/**
+ * Centralized TTL policy.
+ *
+ * Every cached resource declares its lifetime here so no component ever carries a magic
+ * number. Values are deliberately conservative: a short TTL that reduces load by 90% is
+ * strictly better than a long one that risks serving stale authorization-adjacent data.
+ *
+ * Jitter exists so that thousands of keys written during one traffic burst do not all
+ * expire in the same second and stampede Postgres together. It is applied at write time
+ * (the TTL actually handed to SET), not at read time.
+ */
+
+/** TTLs in seconds. Keep this list short — an entry here means a reviewed cache target. */
+export const TTL = {
+  /**
+   * countries + continents. Reference tables that change when an administrator edits the
+   * geography seed — effectively never. Identical for every authenticated caller.
+   */
+  REFERENCE_GEO: 45 * 60,
+
+  /**
+   * Negative cache for a public resource that resolved to "not found". Kept very short so
+   * a newly created row becomes visible almost immediately.
+   */
+  NEGATIVE: 30,
+
+  /**
+   * Anti-stampede lock. Must be short enough that an abandoned lock (a Worker isolate
+   * killed mid-flight) cannot block refreshes for long, and long enough to cover a slow
+   * Postgres read.
+   */
+  STAMPEDE_LOCK: 10,
+} as const;
+
+export type TtlName = keyof typeof TTL;
+
+/** Fraction of the base TTL used as jitter spread. 10% is enough to break up a thundering herd. */
+const JITTER_RATIO = 0.1;
+
+/**
+ * Returns `base` reduced by up to JITTER_RATIO. Subtractive rather than additive so a TTL
+ * can never exceed the reviewed value declared above — only ever come in under it.
+ */
+export function withJitter(base: number): number {
+  if (!Number.isFinite(base) || base <= 1) return base;
+  const spread = Math.floor(base * JITTER_RATIO);
+  if (spread <= 0) return base;
+  return base - Math.floor(Math.random() * (spread + 1));
+}

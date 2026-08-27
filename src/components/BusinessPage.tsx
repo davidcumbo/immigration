@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
@@ -956,15 +957,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setContinents(data || []);
-      
+      const data = await fetchContinentsReference();
+      setContinents(data);
+
       if (profile.continent) {
-        const continent = data?.find(c => c.name === profile.continent);
+        const continent = data.find(c => c.name === profile.continent);
         if (continent) {
           fetchCountries(continent.id);
         }
@@ -977,13 +974,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Loader2, Info, MapPin } from 'lucide-react';
 import { motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { useLanguage } from '../lib/LanguageContext';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 
@@ -26,9 +27,7 @@ export function CompleteProfilePage({ userId, onComplete }: { userId: string; on
 
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase.from('continents').select('*').order('name');
-      if (error) throw error;
-      setContinents(data || []);
+      setContinents(await fetchContinentsReference());
     } catch (err) {
       console.error('Error fetching continents:', err);
     }
@@ -37,9 +36,7 @@ export function CompleteProfilePage({ userId, onComplete }: { userId: string; on
   const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
-      const { data, error } = await supabase.from('countries').select('*').eq('continent_id', continentId).order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Building2, MapPin, Globe, Briefcase, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, X, ArrowRight, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { ImageUpload } from '../components/ImageUpload';
@@ -116,12 +117,7 @@ export function RegisterBusinessPage() {
 
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setContinents(data || []);
+      setContinents(await fetchContinentsReference());
     } catch (err) {
       console.error('Error fetching continents:', err);
     }
@@ -131,13 +127,7 @@ export function RegisterBusinessPage() {
     try {
       if (!continentId) return;
       setLoadingLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {

@@ -32,6 +32,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useTheme } from '../lib/ThemeContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -227,15 +228,11 @@ export function SettingsPage() {
 
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setContinents(data || []);
-      
+      const data = await fetchContinentsReference();
+      setContinents(data);
+
       if (profile?.continent) {
-        const continent = data?.find(c => c.name === profile.continent);
+        const continent = data.find(c => c.name === profile.continent);
         if (continent) {
           fetchCountries(continent.id);
         }
@@ -248,13 +245,7 @@ export function SettingsPage() {
   const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {
@@ -275,15 +266,11 @@ export function SettingsPage() {
 
   const fetchOriginContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setOriginContinents(data || []);
+      const data = await fetchContinentsReference();
+      setOriginContinents(data);
 
       if (profile?.origin_continent) {
-        const continent = data?.find(c => c.name === profile.origin_continent);
+        const continent = data.find(c => c.name === profile.origin_continent);
         if (continent) {
           fetchOriginCountries(continent.id);
         }
@@ -296,13 +283,7 @@ export function SettingsPage() {
   const fetchOriginCountries = async (continentId: string) => {
     try {
       setLoadingOriginLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setOriginCountries(data || []);
+      setOriginCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching origin countries:', err);
     } finally {

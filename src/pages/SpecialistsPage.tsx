@@ -91,7 +91,7 @@ export function SpecialistsPage() {
 
   return (
     <div className="min-h-screen bg-background" data-loading={loading}>
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
+      <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 relative z-10">
         {/* Header */}
         <PageHeader
           backTo="/"
@@ -121,15 +121,15 @@ export function SpecialistsPage() {
         </PageFilterBar>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-6 lg:px-8">
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <CardSkeleton key={i} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredSpecialists.length === 0 ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
@@ -162,11 +162,11 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.1 }}
-      className="group relative h-[456px] flex flex-col overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
+      transition={{ duration: 0.22, delay: Math.min(index, 6) * 0.04 }}
+      className="group relative h-[430px] flex flex-col overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground"
     >
       {/* Image */}
-      <div className="relative h-[200px] shrink-0 overflow-hidden">
+      <div className="relative h-[180px] shrink-0 overflow-hidden bg-surface-2">
         <Avatar src={specialist.avatar} className="w-full h-full group-hover:scale-105 transition-transform duration-500" />
         <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
 
@@ -191,13 +191,13 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
       </div>
 
       {/* Content details */}
-      <div className="p-4 flex-1 min-h-0 flex flex-col">
+      <div className="flex min-h-0 flex-1 flex-col p-4">
         <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
           {specialist.name}
         </h3>
 
         {/* Category Tags */}
-        <div className="mt-4 flex-1 min-h-0 content-start flex flex-wrap items-start gap-1 overflow-y-auto scrollbar-hide">
+        <div className="mt-3 flex min-h-0 flex-1 content-start flex-wrap items-start gap-1.5 overflow-y-auto scrollbar-hide">
           {displayedCategories.map((tag) => (
             <span
               key={tag}
@@ -221,7 +221,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         </div>
 
         {/* Actions buttons */}
-        <div className="mt-3 pt-3 border-t border-border flex flex-col gap-2 shrink-0">
+        <div className="mt-3 grid shrink-0 grid-cols-1 gap-2 border-t border-border pt-3">
           <button
             onClick={() => openBooking(specialist.id)}
             className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
