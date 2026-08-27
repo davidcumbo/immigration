@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, Clapperboard, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -25,6 +25,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
+import { ShortsGrid } from './shorts/ShortsGrid';
+import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
+import { fetchForYouFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -54,19 +57,10 @@ const SIDEBAR_BLOG_FALLBACK = [
   },
 ];
 
-/**
- * Is this feed item a video post?
- *
- * Deliberately just the `youtube_url` column — the same column the posts query
- * below filters each mode by server-side. PostCard additionally falls back to
- * scanning `content` for a pasted link (for posts that predate the column), but
- * that check can't be pushed into the SQL filter; matching it here anyway would
- * let a post pass one mode's DB filter and then get discarded by this client
- * check, disappearing from both tabs instead of landing in one.
- */
-function isVideoPost(item: any) {
-  return item.type === 'post' && !!item.youtube_url;
-}
+// How many Shorts the video tab's grid fetches per page. Larger than the vertical
+// player's own page size (SHORTS_PLAYBACK.feedPageSize) because a 3-column grid needs
+// several rows' worth of items to be worth a round trip.
+const SHORTS_GRID_PAGE_SIZE = 24;
 
 export function Feed() {
   const { session } = useAuth();
@@ -251,17 +245,15 @@ export function Feed() {
     isLoading,
     isRefetching,
   } = useInfiniteQuery({
-    // Each mode is its own cached query. The key still starts with FEED_QUERY_KEY,
-    // so the existing prefix invalidation (`['feed']`, from ProfilePage) keeps
-    // clearing both.
-    queryKey: [...FEED_QUERY_KEY, feedMode],
+    // The key still starts with FEED_QUERY_KEY, so the existing prefix invalidation
+    // (`['feed']`, from ProfilePage) still clears this alongside the Shorts grid query.
+    queryKey: FEED_QUERY_KEY,
     queryFn: async ({ pageParam }: { pageParam: FeedPageParam }) => {
       // Normalised rather than destructured directly: pageParam can come back
       // from the persisted localStorage cache in an older shape. See
       // normalizeFeedPageParam for the incident this guards against.
       const { page, turismoCursor } = normalizeFeedPageParam(pageParam);
       const PAGE_SIZE_POSTS = 20;
-      const isVideoMode = feedMode === 'video';
 
       // The 4 sources below are independent of each other, so they run as one
       // Promise.all round trip instead of 4 sequential awaits (previously the
@@ -275,15 +267,12 @@ export function Feed() {
       // maintained by triggers (see the 20260808101000 migration) and read
       // directly; "did I like this?" is answered by one small batched query
       // below instead of embedding the whole stamps table per post.
-      // posts.youtube_url is the filter that keeps each mode's response to
-      // roughly half the row count and none of the other mode's images/rich
-      // text — pushed down to Postgres instead of fetching everything and
-      // discarding half of it in the browser. (Legacy posts that carry a
-      // YouTube link only inside `content`, from before this column existed,
-      // can't be caught by this filter — same edge case PostCard's own
-      // isVideoPost fallback exists for. Rare enough not to be worth an ilike
-      // scan on every page load.)
-      let postsQuery = supabase
+      // posts.youtube_url stays excluded from this feed: a pasted YouTube link used to be
+      // this platform's only "video post" and got its own tab here, but that tab now shows
+      // Shorts instead (see the separate Shorts-grid query below) — the text feed never
+      // showed these rows either, so this keeps that half unchanged rather than suddenly
+      // surfacing old YouTube-link posts nobody has seen in the main feed before.
+      const postsQuery = supabase
         .from('posts')
         .select(`
           id, title, content, image_url, youtube_url, created_at, author_id, business_id,
@@ -292,17 +281,12 @@ export function Feed() {
           business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}
         `)
+        .is('youtube_url', null)
         .order('created_at', { ascending: false })
         .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
-      postsQuery = isVideoMode ? postsQuery.not('youtube_url', 'is', null) : postsQuery.is('youtube_url', null);
 
-      // Turismo posts, journeys and events are never video posts, so the video
-      // tab skips all three round trips entirely instead of fetching and then
-      // throwing them away on every page.
-      const EMPTY_RES = { data: [], error: null } as const;
       const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
         postsQuery,
-        isVideoMode ? Promise.resolve(EMPTY_RES) :
         // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
         // that made every page after the first refetch the same 10 rows).
         // turismoCursor is carried in pageParam itself (see getNextPageParam
@@ -315,7 +299,7 @@ export function Feed() {
           p_limit: 10,
           p_cursor: turismoCursor,
         }),
-        isVideoMode ? Promise.resolve(EMPTY_RES) : supabase
+        supabase
           .from('turismo_journeys')
           .select(`
             *,
@@ -328,7 +312,7 @@ export function Feed() {
           .or('status.eq.published,status.is.null')
           .order('created_at', { ascending: false })
           .range(page * 5, (page + 1) * 5 - 1),
-        isVideoMode ? Promise.resolve(EMPTY_RES) : supabase
+        supabase
           .from('events')
           .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
           .order('created_at', { ascending: false })
@@ -500,15 +484,66 @@ export function Feed() {
     enabled: !isAnonymous,
   });
 
-  // Flattened items for rendering
+  // Flattened items for rendering. No client-side video filter any more — the query above
+  // already excludes youtube_url posts server-side, and video content now lives in the
+  // Shorts grid query below instead, so everything this query returns belongs in the text
+  // feed as-is.
   const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
+  const visibleItems = feedItems;
 
-  // The video tab is videos only — journeys, turismo groups and events all stay
-  // in the text feed, which is everything that isn't a video post.
-  const visibleItems = useMemo(
-    () => feedItems.filter(item => (feedMode === 'video' ? isVideoPost(item) : !isVideoPost(item))),
-    [feedItems, feedMode]
+  // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
+  // Cursor is the accumulated list of ids already shown, mirroring ShortsFeed.tsx's own
+  // paging so both surfaces stay consistent about what "the next page" means for the same
+  // ranked feed. Kept in its own query (rather than folded into the one above) because it
+  // is a completely different data shape — Shorts, not posts/journeys/events — and because
+  // it only needs to run at all while this tab is actually open.
+  const {
+    data: shortsGridData,
+    fetchNextPage: fetchNextShortsPage,
+    hasNextPage: hasNextShortsPage,
+    isFetchingNextPage: isFetchingNextShortsPage,
+    isLoading: isLoadingShortsGrid,
+  } = useInfiniteQuery({
+    queryKey: [...FEED_QUERY_KEY, 'shorts-grid'],
+    queryFn: async ({ pageParam }: { pageParam: string[] }) => {
+      const items = await fetchForYouFeed(SHORTS_GRID_PAGE_SIZE, pageParam);
+      return { items, exclude: [...pageParam, ...items.map((item) => item.id)] };
+    },
+    initialPageParam: [] as string[],
+    getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.exclude : undefined),
+    ...FEED_FRESHNESS,
+    // Unlike the vertical player, the grid does not loop — it behaves like Instagram's own
+    // Reels tab, which stops once it has shown everything rather than repeating.
+    enabled: !isAnonymous && feedMode === 'video',
+  });
+
+  const shortsGridItems = useMemo(
+    () => shortsGridData?.pages.flatMap((page) => page.items) ?? [],
+    [shortsGridData]
   );
+
+  const [shortsGridTokens, setShortsGridTokens] = useState<Record<string, ShortPlaybackToken>>({});
+
+  // Posters are served through the same tokenized media route as full playback — the
+  // bucket is never addressable directly, not even for a grid thumbnail.
+  useEffect(() => {
+    const ids = shortsGridItems
+      .filter((item) => item.poster_path && !isPlaybackTokenUsable(shortsGridTokens[item.id]))
+      .map((item) => item.id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    fetchPlaybackTokens(ids)
+      .then((minted) => {
+        if (!cancelled) setShortsGridTokens((current) => ({ ...current, ...minted }));
+      })
+      .catch(() => {
+        // A thumbnail that never gets a token falls back to the placeholder icon already
+        // rendered by ShortsGrid — not worth a toast for a grid the viewer is just browsing.
+      });
+    return () => { cancelled = true; };
+    // `shortsGridTokens` is deliberately absent — see BusinessShortsTab's identical guard.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shortsGridItems]);
 
   useEffect(() => {
     if (data && !loggedFirstFeedDataRef.current && import.meta.env.DEV) {
@@ -517,11 +552,16 @@ export function Feed() {
     }
   }, [data, feedItems.length]);
 
+  // Whichever tab is open drives the shared scroll-triggered pagination below.
+  const activeHasNextPage = feedMode === 'video' ? hasNextShortsPage : hasNextPage;
+  const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextShortsPage : isFetchingNextPage;
+  const activeFetchNextPage = feedMode === 'video' ? fetchNextShortsPage : fetchNextPage;
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
-          fetchNextPage();
+        if (entries[0].isIntersecting && activeHasNextPage && !activeIsFetchingNextPage) {
+          activeFetchNextPage();
         }
       },
       { threshold: 0.1 }
@@ -630,7 +670,7 @@ export function Feed() {
             <div className="sticky top-[56px] z-20 mb-1 sm:mb-[10px] h-14 p-3 flex items-center gap-2 bg-surface border border-border rounded-sm">
               {([
                 { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
-                { mode: 'video' as const, icon: Video, label: t('feedTabVideos') || 'Vídeos' },
+                { mode: 'video' as const, icon: Clapperboard, label: t('feedTabShorts') || 'Shorts' },
               ]).map(({ mode, icon: Icon, label }, i) => (
                 <React.Fragment key={mode}>
                   {/* Posting a story sits between the two tabs — Texto — + —
@@ -663,6 +703,17 @@ export function Feed() {
               ))}
             </div>
 
+            {feedMode === 'video' ? (
+              /* The Vídeos tab is the Shorts browse grid. It used to list posts carrying a
+                 pasted YouTube link — an older idea of "video post" that predates Shorts
+                 and sent people off-platform. */
+              <ShortsGrid
+                items={shortsGridItems}
+                tokens={shortsGridTokens}
+                loading={isLoadingShortsGrid}
+                emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+              />
+            ) : (
             <div
               className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden"
             >
@@ -701,21 +752,18 @@ export function Feed() {
                 })}
               </div>
             </div>
+            )}
 
-            {/* Infinite Scroll Loader */}
+            {/* Infinite Scroll Loader. Shared by both tabs — `active*` resolves to
+                whichever query is currently on screen. */}
             <div ref={loaderRef} className="py-8 flex justify-center w-full">
-              {isFetchingNextPage && (
+              {activeIsFetchingNextPage && (
                 <div className="w-full space-y-4">
                   <PostSkeleton />
                 </div>
               )}
-              {!hasNextPage && visibleItems.length > 0 && (
+              {!activeHasNextPage && (feedMode === 'video' ? shortsGridItems.length > 0 : visibleItems.length > 0) && (
                 <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
-              )}
-              {/* Filtering can empty the list while pages remain — only call it
-                  empty once every page has been fetched. */}
-              {!hasNextPage && !isFetchingNextPage && visibleItems.length === 0 && feedMode === 'video' && (
-                <p className="text-muted-foreground text-sm font-semibold">{t('noVideoPosts') || 'Ainda não há publicações de vídeo.'}</p>
               )}
             </div>
           </div>

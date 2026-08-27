@@ -19,6 +19,11 @@ interface ShortPlayerProps {
   isActive: boolean;
   /** Near the viewport: keep the element mounted and let it fetch metadata only. */
   isNear: boolean;
+  /**
+   * The card the viewer is about to reach. It is the ONLY inactive card allowed to touch
+   * the network, and even then only for metadata — see the `preload` attribute below.
+   */
+  isNext?: boolean;
   /** Only for the <video> element's own `muted` attribute — the toggle button lives in
       ShortCard's action rail now, right above the like button. */
   muted: boolean;
@@ -50,12 +55,20 @@ export function ShortPlayer({
   onPlaybackError,
   isActive,
   isNear,
+  isNext,
   muted,
   surface,
   onFirstMeaningfulView,
 }: ShortPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [paused, setPaused] = useState(false);
+  // `Save-Data` is a header the viewer's browser sets when they have asked for reduced data
+  // use. Read once — it does not change mid-session — and behind optional chaining, since
+  // `connection` is absent on Safari and Firefox.
+  const prefersReducedData = useRef(
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as { connection?: { saveData?: boolean } }).connection?.saveData)
+  ).current;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   // The media itself answered 404 — the only failure that genuinely means "gone", as
@@ -147,6 +160,14 @@ export function ShortPlayer({
       // position the viewer has long forgotten.
       if (video.currentTime > 0) video.currentTime = 0;
       setPaused(false);
+      // Pausing stops PLAYBACK; it does not stop the browser finishing the download it
+      // already started. For a card that is no longer next in line, re-running resource
+      // selection with preload="none" is what actually aborts those bytes — without it a
+      // fast scroll leaves several full-size clips downloading for Shorts nobody will
+      // watch, which is the other half of the wasted-bandwidth problem.
+      // `readyState > 0` means the element actually holds media it fetched; reloading one
+      // that never started would be pointless churn.
+      if (!isNext && video.readyState > 0) video.load();
       return;
     }
 
@@ -164,7 +185,7 @@ export function ShortPlayer({
     };
     void play();
     return () => { cancelled = true; };
-  }, [isActive, videoUrl]);
+  }, [isActive, isNext, videoUrl]);
 
   // Leaving the tab (or backgrounding the app) must stop audio and stop burning data.
   useEffect(() => {
@@ -239,9 +260,15 @@ export function ShortPlayer({
         <video
           ref={videoRef}
           className={cn('h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
-          // Only the active card is allowed to fetch video data. Neighbours stop at
-          // metadata so the poster paints instantly without downloading the clip.
-          preload={isActive ? 'auto' : 'metadata'}
+          // The bandwidth control. Only the ACTIVE card may fetch video data; the single
+          // card the viewer is about to reach stops at metadata so the swipe into it is
+          // instant; every other mounted card fetches nothing at all and shows its poster.
+          //
+          // "metadata" for all neighbours (the previous behaviour) meant four extra range
+          // requests per swipe against ~17 MB objects, which is where a browsing session's
+          // hundreds of wasted megabytes came from. Save-Data drops even the next card's
+          // metadata: on a metered connection, being ready to swipe is not worth the bytes.
+          preload={isActive ? 'auto' : (isNext && !prefersReducedData ? 'metadata' : 'none')}
           playsInline
           muted={muted}
           loop={false}

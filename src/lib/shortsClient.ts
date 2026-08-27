@@ -173,17 +173,40 @@ export class ShortsPlaybackTokenError extends Error {
 }
 
 /**
- * One round trip per batch, not one per media request. The Worker checks each id is
- * actually visible to this viewer before minting, so an unpublished short simply comes
- * back without a token and stays unplayable.
+ * Playback authorization, shared across every surface that shows a Short.
  *
- * A failure THROWS rather than resolving to `{}`. Swallowing it is what turned a
- * misrouted `/api/shorts/*` (a dev server or a Pages route that never forwards to the
- * Worker) into a permanently black video with no spinner and no error: without a token
- * `shortMediaUrl` returns null, so the player had nothing to fail on and nothing to say.
+ * In memory only, and never persisted: a token is short-lived authorization, not media
+ * identity, so writing one to storage is how it goes stale and starts denying a video
+ * that is perfectly fine. Kept at module scope rather than per component because the feed,
+ * the profile grid and the home Shorts grid routinely want the same ids at the same
+ * moment — without this, each of them minted its own copy of the same token.
  */
-export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
-  if (shortIds.length === 0) return {};
+const playbackTokenCache = new Map<string, ShortPlaybackToken>();
+
+/**
+ * One entry per id whose mint is currently in flight. Two components asking for the same
+ * Short in the same tick share one request instead of racing two — the duplicate
+ * `playback-token` calls that showed up as pending requests in DevTools.
+ */
+const inFlightTokenRequests = new Map<string, Promise<Record<string, ShortPlaybackToken>>>();
+
+/** Drops a cached token so the next request re-mints it (used after a 403 on the media). */
+export function invalidatePlaybackToken(shortId: string): void {
+  playbackTokenCache.delete(shortId);
+}
+
+/**
+ * Drops every cached token. Called on sign-out and on an account switch: a token is
+ * authorization minted for the account that asked for it, and leaving it in memory would
+ * let whoever signs in next keep watching Shorts the previous session was cleared for
+ * until it expired on its own.
+ */
+export function clearPlaybackTokenCache(): void {
+  playbackTokenCache.clear();
+  inFlightTokenRequests.clear();
+}
+
+async function requestPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
   const res = await fetch('/api/shorts/playback-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
@@ -199,6 +222,70 @@ export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<st
     throw new ShortsPlaybackTokenError(res.status);
   }
   return body.tokens ?? {};
+}
+
+/**
+ * One round trip per batch, not one per media request. The Worker checks each id is
+ * actually visible to this viewer before minting, so an unpublished short simply comes
+ * back without a token and stays unplayable.
+ *
+ * Ids already holding a usable token are answered from memory without any request at all,
+ * which is what makes REOPENING a Short instant rather than a round trip.
+ *
+ * A failure THROWS rather than resolving to `{}`. Swallowing it is what turned a
+ * misrouted `/api/shorts/*` (a dev server or a Pages route that never forwards to the
+ * Worker) into a permanently black video with no spinner and no error: without a token
+ * `shortMediaUrl` returns null, so the player had nothing to fail on and nothing to say.
+ */
+export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
+  if (shortIds.length === 0) return {};
+
+  const unique = Array.from(new Set(shortIds));
+  const result: Record<string, ShortPlaybackToken> = {};
+  const toMint: string[] = [];
+  const pending: Array<Promise<Record<string, ShortPlaybackToken>>> = [];
+
+  for (const id of unique) {
+    const cached = playbackTokenCache.get(id);
+    if (isPlaybackTokenUsable(cached)) {
+      result[id] = cached;
+      continue;
+    }
+    const inFlight = inFlightTokenRequests.get(id);
+    if (inFlight) {
+      pending.push(inFlight);
+      continue;
+    }
+    toMint.push(id);
+  }
+
+  if (toMint.length > 0) {
+    const request = requestPlaybackTokens(toMint).then((minted) => {
+      for (const [id, token] of Object.entries(minted)) playbackTokenCache.set(id, token);
+      return minted;
+    });
+    for (const id of toMint) inFlightTokenRequests.set(id, request);
+    // Cleanup rides on its own chain so it runs on success AND failure without turning a
+    // rejection into an unhandled one for the callers below.
+    void request
+      .catch(() => ({}))
+      .then(() => {
+        for (const id of toMint) {
+          if (inFlightTokenRequests.get(id) === request) inFlightTokenRequests.delete(id);
+        }
+      });
+    pending.push(request);
+  }
+
+  if (pending.length === 0) return result;
+
+  for (const batch of await Promise.all(pending)) {
+    for (const id of unique) {
+      const token = batch[id];
+      if (token) result[id] = token;
+    }
+  }
+  return result;
 }
 
 /**

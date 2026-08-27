@@ -112,6 +112,82 @@ describe('Shorts playback authorization', () => {
     // a previous open left behind, which is exactly what "reopening" requires.
   });
 
+  it('serves a RANGED media request from the edge cache without reading R2', async () => {
+    // The regression this guards: ranged requests used to skip the cache entirely, and
+    // since browsers request video almost exclusively with Range, the edge cache was dead
+    // for video — every playback re-read the whole object from R2 (the CF-Cache-Status
+    // BYPASS symptom, and the reason repeat views were as slow and as costly as the first).
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    stubAuthedShortsFetch(id);
+
+    const cachedBody = new Uint8Array(1000);
+    const match = vi.fn(async (key: Request) => {
+      // The cache is consulted with the Range header, which is what lets one cached full
+      // object answer every seek, and with the token STRIPPED from the URL, so one entry
+      // serves every viewer instead of one entry per signature.
+      expect(key.url).not.toContain('sig=');
+      expect(key.url).not.toContain('exp=');
+      expect(key.headers.get('Range')).toBe('bytes=1000-1999');
+      return new Response(cachedBody, { status: 206 });
+    });
+    const mediaGet = vi.fn();
+    vi.stubGlobal('caches', { default: { match, put: vi.fn() } });
+
+    const mediaEnv = {
+      ...env,
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon',
+      RATE_LIMITER: allowingRateLimiter,
+      MEDIA: { get: mediaGet },
+    };
+
+    const tokenResponse = await worker.fetch(
+      new Request('https://example.test/api/shorts/playback-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ short_ids: [id] }),
+      }),
+      mediaEnv,
+      { waitUntil: vi.fn() } as any
+    );
+    const { tokens } = await tokenResponse.json() as { tokens: Record<string, { exp: number; sig: string }> };
+    const token = tokens[id];
+
+    const mediaResponse = await worker.fetch(
+      new Request(
+        `https://example.test/shorts-media/${id}/video.mp4?exp=${token.exp}&sig=${token.sig}`,
+        { headers: { Range: 'bytes=1000-1999' } }
+      ),
+      mediaEnv,
+      { waitUntil: vi.fn() } as any
+    );
+
+    expect(match).toHaveBeenCalledOnce();
+    expect(mediaGet).not.toHaveBeenCalled();
+    expect(mediaResponse.status).toBe(206);
+  });
+
+  it('still refuses an invalid signature BEFORE any cache lookup', async () => {
+    // Authorization must never be reachable around by a cache hit.
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    const match = vi.fn();
+    vi.stubGlobal('caches', { default: { match, put: vi.fn() } });
+    const mediaGet = vi.fn();
+
+    const response = await worker.fetch(
+      new Request(
+        `https://example.test/shorts-media/${id}/video.mp4?exp=99999999999&sig=${'0'.repeat(64)}`,
+        { headers: { Range: 'bytes=0-999' } }
+      ),
+      { ...env, MEDIA: { get: mediaGet } } as any,
+      { waitUntil: vi.fn() } as any
+    );
+
+    expect(response.status).toBe(403);
+    expect(match).not.toHaveBeenCalled();
+    expect(mediaGet).not.toHaveBeenCalled();
+  });
+
   it('forwards the browser Range header directly to R2 and returns exact partial metadata', async () => {
     const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
     stubAuthedShortsFetch(id);

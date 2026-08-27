@@ -3,7 +3,7 @@ import { Loader2, Video } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
-import { fetchPlaybackTokens, isPlaybackTokenUsable } from '../../lib/shortsClient';
+import { fetchPlaybackTokens, invalidatePlaybackToken, isPlaybackTokenUsable } from '../../lib/shortsClient';
 import { ShortCard } from './ShortCard';
 
 interface ShortsFeedProps {
@@ -64,27 +64,50 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
 
   // --- Paging --------------------------------------------------------------------------
+  /**
+   * Shorts scrolling is infinite: reaching the end of what the feed has loops back to the
+   * start rather than leaving the viewer at a dead end. `items` only ever grows (a repeat
+   * pass re-appends earlier shorts rather than replacing them), so the scroll position of
+   * whatever is already on screen never jumps — see the render key below for how the
+   * resulting duplicate ids stay distinct React nodes.
+   */
   const loadMore = useCallback(async () => {
     if (loadingRef.current || exhausted) return;
     loadingRef.current = true;
     setLoading(true);
     try {
-      // The exclude list is what stops the ranked For You feed handing back the same rows
-      // on every page. It is bounded here and again in Postgres.
-      const excludeIds = Array.from(seenIdsRef.current).slice(-SHORTS_PLAYBACK.maxExcludeIds);
-      const last = items[items.length - 1];
-      const page = await loadPage({ excludeIds, before: last?.published_at ?? null });
+      // Two attempts at most: the second is the loop-restart, and if THAT also comes back
+      // empty the source has nothing at all (not even a first pass), so looping forever
+      // would just hammer the network for no reason.
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        // The exclude list is what stops the ranked For You feed handing back the same
+        // rows on every page; it is bounded here and again in Postgres. On the loop-restart
+        // attempt it is empty (see the reset below), which is what makes the earlier shorts
+        // eligible to come back around again.
+        const excludeIds = Array.from(seenIdsRef.current).slice(-SHORTS_PLAYBACK.maxExcludeIds);
+        // Cursor-paginated surfaces (page/following) must also restart from the top on a
+        // loop — continuing from the last item's timestamp would just ask for the same
+        // "nothing after this" page again.
+        const before = attempt === 1 ? (items[items.length - 1]?.published_at ?? null) : null;
+        const page = await loadPage({ excludeIds, before });
+        const fresh = page.filter((item) => !seenIdsRef.current.has(item.id));
 
-      const fresh = page.filter((item) => !seenIdsRef.current.has(item.id));
-      for (const item of fresh) seenIdsRef.current.add(item.id);
+        if (fresh.length > 0) {
+          for (const item of fresh) seenIdsRef.current.add(item.id);
+          // Tokens are NOT minted here. Minting is the token effect's job, so a failing
+          // mint can never be mistaken for "the feed has no more pages" and end the stream.
+          setItems((current) => [...current, ...fresh]);
+          return;
+        }
 
-      if (fresh.length === 0) {
-        setExhausted(true);
-      } else {
-        // Tokens are NOT minted here. Minting is the token effect's job, so a failing
-        // mint can never be mistaken for "the feed has no more pages" and end the stream.
-        setItems((current) => [...current, ...fresh]);
+        // Nothing new. A feed with zero items ever is genuinely empty, not merely at the
+        // end of a pass — looping has nothing to loop.
+        if (items.length === 0) break;
+        // First attempt exhausted the current pass: reset and let the loop try again with
+        // a clean slate. A second attempt failing too means truly nothing is left.
+        if (attempt === 1) seenIdsRef.current = new Set();
       }
+      setExhausted(true);
     } catch {
       setExhausted(true);
     } finally {
@@ -128,12 +151,21 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
    */
   const pendingTokenIds = useMemo(() => {
     const reach = SHORTS_PLAYBACK.tokenWindow;
-    return items
-      .filter((item, index) =>
+    // A Set, not a plain map+filter: once the feed loops, the SAME short.id can legitimately
+    // sit at two positions inside the window at once (a short catalog repeating within
+    // `reach` of itself). Tokens are keyed by id, not by position, so asking for the same
+    // id twice in one request would just mint it twice for no benefit.
+    const ids = new Set<string>();
+    items.forEach((item, index) => {
+      if (
         Math.abs(index - activeIndex) <= reach &&
         !isPlaybackTokenUsable(tokens[item.id]) &&
-        !mintedIdsRef.current.has(item.id))
-      .map((item) => item.id);
+        !mintedIdsRef.current.has(item.id)
+      ) {
+        ids.add(item.id);
+      }
+    });
+    return Array.from(ids);
     // `tokenRetryNonce` re-evaluates this after mintedIdsRef is cleared by a manual retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, activeIndex, tokens, tokenRetryNonce]);
@@ -217,6 +249,9 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     if (refreshedAfterErrorRef.current.has(shortId)) return;
     refreshedAfterErrorRef.current.add(shortId);
     mintedIdsRef.current.delete(shortId);
+    // Also evict the shared module cache, or the re-mint below would be answered from
+    // memory with the very token the media just rejected.
+    invalidatePlaybackToken(shortId);
     setTokens((current) => {
       if (!current[shortId]) return current;
       const next = { ...current };
@@ -300,8 +335,29 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     return items.map((_, index) => ({
       isActive: index === activeIndex,
       isNear: Math.abs(index - activeIndex) <= window,
+      // Forward only, and only one: the card a swipe actually lands on. Being the sole
+      // card cleared to touch the network while another is playing is what keeps a swipe
+      // instant without paying for neighbours the viewer may never reach.
+      isNext: index > activeIndex && index - activeIndex <= SHORTS_PLAYBACK.preloadAhead,
     }));
   }, [items, activeIndex]);
+
+  /**
+   * A looping feed can render the same short.id more than once, so `short.id` alone is no
+   * longer a valid React key — two nodes sharing one key would corrupt reconciliation
+   * (the wrong <video> reused for the wrong slot, IntersectionObserver watching a
+   * recycled node). The first occurrence keeps the plain id — unchanged from before a
+   * feed ever loops — and only a repeat gets a suffix, so a feed that never reaches its
+   * end behaves exactly as it always did.
+   */
+  const renderKeys = useMemo(() => {
+    const seenCounts = new Map<string, number>();
+    return items.map((item) => {
+      const occurrence = seenCounts.get(item.id) ?? 0;
+      seenCounts.set(item.id, occurrence + 1);
+      return occurrence === 0 ? item.id : `${item.id}:${occurrence}`;
+    });
+  }, [items]);
 
   if (items.length === 0) {
     return (
@@ -329,7 +385,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     >
       {items.map((short, index) => (
         <div
-          key={short.id}
+          key={renderKeys[index]}
           ref={(node) => { cardRefs.current[index] = node; }}
           data-index={index}
           className="h-full w-full snap-start snap-always"
@@ -349,6 +405,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
               onPlaybackError={handlePlaybackError}
               isActive={visibility[index].isActive}
               isNear
+              isNext={visibility[index].isNext}
               muted={muted}
               onToggleMuted={toggleMuted}
               surface={surface}

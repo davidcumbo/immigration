@@ -11,7 +11,9 @@ import { SHORTS_PLAYBACK } from './shortsConfig';
 import {
   ShortsPlaybackTokenError,
   classifyShortMediaFailure,
+  clearPlaybackTokenCache,
   fetchPlaybackTokens,
+  invalidatePlaybackToken,
   isPlaybackTokenUsable,
   shortMediaUrl,
 } from './shortsClient';
@@ -30,6 +32,9 @@ const tokenExpiringIn = (seconds: number) => ({ exp: nowSeconds() + seconds, sig
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // Tokens are cached at module scope and shared by every surface, so one test's mint
+  // would otherwise answer the next test's request without any network call at all.
+  clearPlaybackTokenCache();
 });
 
 describe('isPlaybackTokenUsable', () => {
@@ -165,24 +170,75 @@ describe('classifyShortMediaFailure', () => {
 });
 
 describe('reopening a Short after closing it', () => {
-  it('is a fresh mint each time, because nothing persists the authorization', async () => {
-    const first = { [SHORT_A]: { exp: nowSeconds() + 1800, sig: 'first' } };
-    const second = { [SHORT_A]: { exp: nowSeconds() + 1800, sig: 'second' } };
-    const responses = [first, second];
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(
-      JSON.stringify({ tokens: responses.shift() }),
+  it('reuses the still-valid token from memory, with no second network call', async () => {
+    // This is what makes a re-open instant rather than a round trip. The token is only
+    // held in memory — never written to storage — so it cannot outlive the tab and go
+    // stale the way a persisted one would.
+    const spy = vi.fn(async () => new Response(
+      JSON.stringify({ tokens: { [SHORT_A]: { exp: nowSeconds() + 1800, sig: 'first' } } }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
-    )));
+    ));
+    vi.stubGlobal('fetch', spy);
 
     const open = await fetchPlaybackTokens([SHORT_A]);
     const reopen = await fetchPlaybackTokens([SHORT_A]);
 
+    expect(spy).toHaveBeenCalledTimes(1);
     expect(shortMediaUrl(SHORT_A, VIDEO_KEY, open[SHORT_A])).toContain('sig=first');
+    expect(shortMediaUrl(SHORT_A, VIDEO_KEY, reopen[SHORT_A])).toContain('sig=first');
+  });
+
+  it('mints a fresh token once the cached one is invalidated by a rejected media request', async () => {
+    const signatures = ['first', 'second'];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ tokens: { [SHORT_A]: { exp: nowSeconds() + 1800, sig: signatures.shift() } } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    )));
+
+    const open = await fetchPlaybackTokens([SHORT_A]);
+    expect(shortMediaUrl(SHORT_A, VIDEO_KEY, open[SHORT_A])).toContain('sig=first');
+
+    invalidatePlaybackToken(SHORT_A);
+    const reopen = await fetchPlaybackTokens([SHORT_A]);
     expect(shortMediaUrl(SHORT_A, VIDEO_KEY, reopen[SHORT_A])).toContain('sig=second');
   });
 
-  it('re-mints rather than reusing the token the first open left behind', () => {
-    // The stale token from the earlier session is not carried forward as a playable URL.
+  it('deduplicates concurrent requests for the same Short into one mint', async () => {
+    // Two surfaces (the feed and a profile grid) asking in the same tick must not each
+    // fire their own playback-token request.
+    const spy = vi.fn(async () => new Response(
+      JSON.stringify({ tokens: { [SHORT_A]: { exp: nowSeconds() + 1800, sig: 'shared' } } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    ));
+    vi.stubGlobal('fetch', spy);
+
+    const [a, b] = await Promise.all([
+      fetchPlaybackTokens([SHORT_A]),
+      fetchPlaybackTokens([SHORT_A]),
+    ]);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(a[SHORT_A]?.sig).toBe('shared');
+    expect(b[SHORT_A]?.sig).toBe('shared');
+  });
+
+  it('clears every cached token on sign-out, so the next account re-mints', async () => {
+    const signatures = ['user-a', 'user-b'];
+    const spy = vi.fn(async () => new Response(
+      JSON.stringify({ tokens: { [SHORT_A]: { exp: nowSeconds() + 1800, sig: signatures.shift() } } }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    ));
+    vi.stubGlobal('fetch', spy);
+
+    await fetchPlaybackTokens([SHORT_A]);
+    clearPlaybackTokenCache();
+    const afterSwitch = await fetchPlaybackTokens([SHORT_A]);
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(afterSwitch[SHORT_A]?.sig).toBe('user-b');
+  });
+
+  it('does not carry a stale token forward as a playable URL', () => {
     const stale = tokenExpiringIn(-1);
     expect(shortMediaUrl(SHORT_A, VIDEO_KEY, stale)).toBeNull();
     expect(isPlaybackTokenUsable(stale)).toBe(false);

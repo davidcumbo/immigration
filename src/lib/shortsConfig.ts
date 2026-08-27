@@ -44,8 +44,13 @@ export const SHORTS_PLAYBACK = Object.freeze({
    * How many neighbours keep a mounted <video>. Everything outside this window is torn
    * down so a long session does not accumulate dozens of decoders — the single biggest
    * cause of a vertical feed dying on a mid-range Android device.
+   *
+   * 1, not 2: at 2 a swipe kept FIVE <video> elements alive, and every one of them was
+   * allowed to fetch metadata. On ~17 MB source files that is what made a browsing session
+   * transfer hundreds of megabytes for a handful of actually-watched Shorts. One card
+   * ahead and one behind is all the feed needs to make a swipe feel instant.
    */
-  mountWindow: 2,
+  mountWindow: 1,
   /**
    * How far around the active card playback tokens are kept fresh. Wider than
    * `mountWindow` so a swipe lands on a card that is already playable rather than on a
@@ -59,8 +64,12 @@ export const SHORTS_PLAYBACK = Object.freeze({
    * <video> element actually requesting the bytes with it.
    */
   tokenSafetyMarginSeconds: 120,
-  /** How many AHEAD of the active card get preload="metadata". Never full video. */
-  preloadAhead: 2,
+  /**
+   * How many cards AHEAD of the active one are allowed to prepare themselves, and they
+   * only ever reach `preload="metadata"` — never full video. Exactly one: the card the
+   * viewer is about to swipe to. Everything else shows its poster and fetches nothing.
+   */
+  preloadAhead: 1,
   /** A view only counts after this much continuous playback. Entering the DOM is not a view. */
   meaningfulViewMs: 2000,
   /** Engagement events are buffered and flushed at most this often. */

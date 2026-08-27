@@ -37,6 +37,8 @@ interface ShortCardProps {
   onPlaybackError?: (shortId: string) => void;
   isActive: boolean;
   isNear: boolean;
+  /** The card the viewer is about to swipe to — the only one allowed to prefetch. */
+  isNext?: boolean;
   muted: boolean;
   onToggleMuted: () => void;
   surface: ShortsSurface;
@@ -79,7 +81,7 @@ function RailButton({
 
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
-  isActive, isNear, muted, onToggleMuted, surface, onDismiss, onCountsChange,
+  isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
 }: ShortCardProps) {
   const { user, session } = useAuth();
   const { t } = useLanguage();
@@ -216,6 +218,7 @@ export function ShortCard({
         onPlaybackError={onPlaybackError}
         isActive={isActive}
         isNear={isNear}
+        isNext={isNext}
         muted={muted}
         surface={surface}
       />

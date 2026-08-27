@@ -2623,6 +2623,10 @@ const translations = {
   feedTabText: { en: "Text", pt: "Texto", fr: "Texte", es: "Texto" },
   feedTabVideos: { en: "Videos", pt: "Vídeos", fr: "Vidéos", es: "Vídeos" },
   noVideoPosts: { en: "No video posts yet.", pt: "Ainda não há publicações de vídeo.", fr: "Aucune publication vidéo pour l'instant.", es: "Aún no hay publicaciones de vídeo." },
+  // The feed's video tab shows Shorts (this platform's own vertical videos), not the
+  // pasted-YouTube-link posts it listed before.
+  feedTabShorts: { en: "Shorts", pt: "Shorts", fr: "Shorts", es: "Shorts" },
+  noShortsYet: { en: "No Shorts to show yet.", pt: "Ainda não há Shorts para mostrar.", fr: "Aucun Short à afficher pour l'instant.", es: "Aún no hay Shorts para mostrar." },
   textAlign_left: { en: "Align left", pt: "Alinhar à esquerda", fr: "Aligner à gauche", es: "Alinear a la izquierda" },
   textAlign_center: { en: "Center", pt: "Centralizar", fr: "Centrer", es: "Centrar" },
   textAlign_right: { en: "Align right", pt: "Alinhar à direita", fr: "Aligner à droite", es: "Alinear a la derecha" },

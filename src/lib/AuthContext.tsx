@@ -6,6 +6,7 @@ import { queryClient } from './queryClient';
 import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
 import { isCurrentUserWorker, logWorkerSession, type WorkerPermission } from './financeClient';
+import { clearPlaybackTokenCache } from './shortsClient';
 
 interface WorkerInfo {
   permissions: WorkerPermission[];
@@ -175,6 +176,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (event === 'SIGNED_OUT' || (nextUserId && lastUserIdRef.current && nextUserId !== lastUserIdRef.current)) {
           purgeAllUserData();
           queryClient.clear();
+          // Shorts playback tokens live in a module-scope map, outside React Query's cache,
+          // so clearing the query cache alone would leave the previous account's still-valid
+          // media authorization usable by whoever signs in next.
+          clearPlaybackTokenCache();
         }
         lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
         setSession(session);

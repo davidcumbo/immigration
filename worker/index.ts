@@ -1971,14 +1971,20 @@ async function serveShortsMedia(
 
   const range = request.headers.get("Range");
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
+  // Normalized cache identity: the path only. `exp`/`sig` are authorization, not identity —
+  // including them would give every viewer (and every token refresh) its own copy of the
+  // same bytes. Authorization has already happened above, so a cache hit here can only be
+  // reached by a caller who just proved a valid signature for this exact short.
+  const cacheUrl = `${url.origin}${url.pathname}`;
 
-  // Range requests (the browser seeking within a video) go straight to R2: caching partial
-  // responses under one key would serve the wrong bytes to the next viewer.
-  if (!range) {
-    const cached = await cache.match(cacheKey);
-    if (cached) return cached;
-  }
+  // The Range header IS part of the lookup, because the Cache API answers a ranged request
+  // against a cached full response by slicing it — that is what lets one cached object
+  // serve every seek. Previously ranged requests skipped the cache entirely and went to R2
+  // every time; since browsers request video almost exclusively with Range, the cache was
+  // effectively dead for video and every playback re-read the whole object from R2.
+  const cacheKey = new Request(cacheUrl, range ? { headers: { Range: range } } : undefined);
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
 
   // Forward the original Headers object as recommended by the R2 Workers API. Besides
   // avoiding a second Range parser, this preserves suffix/open ranges and lets R2
@@ -1998,17 +2004,50 @@ async function serveShortsMedia(
   // must still load on the others.
   headers.set("Cross-Origin-Resource-Policy", "cross-origin");
 
+  // The cache is always populated with the FULL object under the bare, Range-free key.
+  // That single entry is what every later ranged request slices against; storing a 206
+  // instead would pin one byte window and serve the wrong bytes to the next seek.
+  const fullObjectCacheKey = new Request(cacheUrl);
+
   if (object.range && "offset" in object.range) {
     const start = object.range.offset ?? 0;
     const length = object.range.length ?? object.size - start;
     headers.set("Content-Range", `bytes ${start}-${start + length - 1}/${object.size}`);
     headers.set("Content-Length", String(length));
+
+    // Warm the cache behind this miss so the NEXT viewer of this Short is served from the
+    // edge instead of R2. Only from a range that starts at byte 0 — that is the request a
+    // player makes once when playback begins, so the warm happens about once per object
+    // rather than once per seek, which would stampede R2 with full reads.
+    if (start === 0) {
+      ctx.waitUntil((async () => {
+        try {
+          // `cache.match` is re-checked inside the background task because several viewers
+          // can miss simultaneously before the first warm finishes.
+          if (await cache.match(fullObjectCacheKey)) return;
+          const full = await env.MEDIA.get(key);
+          if (!full) return;
+          const warmHeaders = new Headers(SECURITY_HEADERS);
+          full.writeHttpMetadata(warmHeaders);
+          warmHeaders.set("etag", full.httpEtag);
+          warmHeaders.set("Accept-Ranges", "bytes");
+          warmHeaders.set("Cache-Control", `public, max-age=${SHORTS_HARD_LIMITS.MEDIA_CACHE_SECONDS}`);
+          warmHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
+          warmHeaders.set("Content-Length", String(full.size));
+          await cache.put(fullObjectCacheKey, new Response(full.body, { headers: warmHeaders }));
+        } catch {
+          // A failed warm only costs the next viewer a cache miss. Never surfaced: this
+          // runs after the real response has already been returned to this viewer.
+        }
+      })());
+    }
+
     return new Response(object.body, { status: 206, headers });
   }
 
   headers.set("Content-Length", String(object.size));
   const response = new Response(object.body, { headers });
-  if (!range) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  ctx.waitUntil(cache.put(fullObjectCacheKey, response.clone()));
   return response;
 }
 
