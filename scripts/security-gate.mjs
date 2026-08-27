@@ -212,6 +212,56 @@ requireText('worker/cache/redis.ts', ['retry: false', 'REDIS_TIMEOUT_MS', 'cache
 // Redis holds derived data only; Postgres stays the source of truth. A cache write failure
 // must never turn a successful database read into a user-facing error.
 requireText('worker/cache/cache.ts', ['cacheGetOrSet', 'validate(fresh)']);
+
+// ---------------------------------------------------------------------------
+// The /api/public/ namespace.
+//
+// Every other /api/ route begins with a getUserId() check; these deliberately do not, so the
+// set of them has to stay small, declared in one place, and individually reviewed. The check
+// below fails the build if a route handler mentions an /api/public/ path that is not
+// registered in PUBLIC_API_PATHS — which is exactly how an unauthenticated endpoint would
+// otherwise get added without anyone noticing it had been.
+// ---------------------------------------------------------------------------
+{
+  const workerSource = fs.readFileSync(path.join(ROOT, 'worker/index.ts'), 'utf8');
+  const declaration = workerSource.match(/const PUBLIC_API_PATHS = new Set\(\[([\s\S]*?)\]\)/);
+  if (!declaration) {
+    fail('worker/index.ts: PUBLIC_API_PATHS declaration is missing');
+  } else {
+    const declared = new Set(
+      Array.from(declaration[1].matchAll(/"([^"]+)"/g), (match) => match[1]),
+    );
+    const referenced = new Set(
+      Array.from(workerSource.matchAll(/"(\/api\/public\/[^"]*)"/g), (match) => match[1]),
+    );
+    for (const route of referenced) {
+      if (!declared.has(route)) {
+        fail(`worker/index.ts: ${route} is not registered in PUBLIC_API_PATHS — an unauthenticated route must be declared and reviewed`);
+      }
+    }
+  }
+}
+
+// The public surface reads through SECURITY DEFINER RPCs with the anon key. A service-role
+// credential must never appear on this path: the Worker holds none, and adding one would give
+// a route that serves anonymous callers the ability to read anything in the database.
+requireText('worker/cache/publicSurface.ts', ['SUPABASE_ANON_KEY']);
+{
+  const publicSurface = fs.readFileSync(path.join(ROOT, 'worker/cache/publicSurface.ts'), 'utf8');
+  if (publicSurface.includes('SERVICE_ROLE')) {
+    fail('worker/cache/publicSurface.ts: the anonymous surface must never use a service-role credential');
+  }
+}
+
+// The sitemap Pages Function reaches the database through the Worker service binding. It must
+// not reacquire database credentials of its own — that is what made it break silently when
+// anon access was revoked.
+{
+  const sitemap = fs.readFileSync(path.join(ROOT, 'functions/sitemap.xml.ts'), 'utf8');
+  if (/SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY|rest\/v1/.test(sitemap)) {
+    fail('functions/sitemap.xml.ts: must reach data through the API service binding, not with its own database credentials');
+  }
+}
 requireText('supabase/migrations/20260825120000_security_inheritance_guardrails.sql', [
   'CREATE EVENT TRIGGER inherit_platform_table_security',
   'ENABLE ROW LEVEL SECURITY',

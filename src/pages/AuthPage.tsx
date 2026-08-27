@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, Globe, CheckCircle2, Camera, MapPin, Loader2, Info, Phone, Eye, EyeOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
 import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage, Language } from '../lib/LanguageContext';
@@ -55,14 +56,13 @@ export function AuthPage() {
     }
   }, [isLogin]);
 
+  // Signup runs with no session, so these cannot query Supabase directly — anonymous database
+  // access was revoked platform-wide. Both go through the public Worker route instead, which
+  // serves a fixed public projection and needs no token. One request per page load; switching
+  // continent filters the payload already in memory rather than asking again.
   const fetchContinents = async () => {
     try {
-      const { data, error } = await supabase
-        .from('continents')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      setContinents(data || []);
+      setContinents(await fetchContinentsReference());
     } catch (err) {
       console.error('Error fetching continents:', err);
     }
@@ -71,13 +71,7 @@ export function AuthPage() {
   const fetchCountries = async (continentId: string) => {
     try {
       setLoadingLocations(true);
-      const { data, error } = await supabase
-        .from('countries')
-        .select('*')
-        .eq('continent_id', continentId)
-        .order('name');
-      if (error) throw error;
-      setCountries(data || []);
+      setCountries(await fetchCountriesByContinent(continentId));
     } catch (err) {
       console.error('Error fetching countries:', err);
     } finally {

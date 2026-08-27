@@ -54,6 +54,7 @@
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
 import { loadReferenceGeo } from './cache/referenceGeo';
+import { loadPublicReferenceGeo, loadPublicSitemapData } from './cache/publicSurface';
 import {
   SHORTS_HARD_LIMITS,
   SHORTS_POSTER_CONTENT_TYPE,
@@ -131,6 +132,25 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/reference/geo",
+  "/api/public/reference/geo",
+  "/api/public/sitemap-data",
+]);
+
+/**
+ * The /api/public/ namespace: routes that intentionally serve callers with NO session.
+ *
+ * Every other /api/ route in this Worker starts with a getUserId() check. These do not, so the
+ * namespace exists to make that deliberate and greppable — an auditor asking "what can a
+ * logged-out visitor reach?" reads this list rather than every handler.
+ *
+ * ADDING A ROUTE HERE IS A SECURITY REVIEW. The payload must be safe for an anonymous caller
+ * and, because responses are marked publicly cacheable below, identical for every caller. A
+ * route whose result varies by user, role, ownership, or membership does not belong here — put
+ * it behind getUserId() with the authenticated routes instead.
+ */
+const PUBLIC_API_PATHS = new Set([
+  "/api/public/reference/geo",
+  "/api/public/sitemap-data",
 ]);
 
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
@@ -1120,6 +1140,37 @@ async function handleReferenceGeo(request: Request, env: Env): Promise<Response>
   return json(geo, 200, { "Cache-Control": "private, max-age=300" });
 }
 
+// --- Public surface: routes that intentionally serve unauthenticated callers ---------------
+/**
+ * Both handlers below are in PUBLIC_API_PATHS and deliberately have no getUserId() call.
+ *
+ * Their safety does not rest on this file. The data comes from SECURITY DEFINER RPCs whose
+ * column lists are fixed in the database (migration 20260827130000), reached with the anon key
+ * and no user token — so the widest possible result is already the intended public one, and
+ * neither handler can broaden it. See worker/cache/publicSurface.ts.
+ *
+ * `public` (not `private`) caching is correct here precisely because the payloads carry no
+ * per-caller component: every visitor, signed in or not, gets the same bytes. That also gives
+ * the endpoints free abuse resistance — a crawler or a signup burst is absorbed at the edge
+ * before it reaches the Worker, let alone Postgres.
+ */
+async function handlePublicReferenceGeo(env: Env): Promise<Response> {
+  const geo = await loadPublicReferenceGeo(env);
+  // s-maxage lets Cloudflare hold it far longer than any browser does; stale-while-revalidate
+  // means a TTL expiry is served instantly from the edge while the refresh happens behind it,
+  // so signup never waits on a cold cache.
+  return json(geo, 200, {
+    "Cache-Control": "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400",
+  });
+}
+
+async function handlePublicSitemapData(env: Env): Promise<Response> {
+  const data = await loadPublicSitemapData(env);
+  return json(data, 200, {
+    "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=3600",
+  });
+}
+
 // --- Credits: create a Stripe Checkout Session for a credit pack -------------------------
 // The package (and therefore the price) is looked up server-side from ai_credit_packages —
 // the client only ever sends a package_id, never an amount.
@@ -1912,6 +1963,12 @@ export default {
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);
+      }
+      if (pathname === "/api/public/reference/geo" && request.method === "GET") {
+        return await handlePublicReferenceGeo(env);
+      }
+      if (pathname === "/api/public/sitemap-data" && request.method === "GET") {
+        return await handlePublicSitemapData(env);
       }
       if (pathname.startsWith("/media/") && request.method === "GET") {
         return await serveMedia(decodeURIComponent(pathname.slice("/media/".length)), env);

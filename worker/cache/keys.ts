@@ -35,6 +35,22 @@ export const cacheKeys = {
    */
   referenceGeo: (): string => key('reference', 'geo'),
 
+  /**
+   * Geography served to ANONYMOUS callers via /api/public/reference/geo.
+   *
+   * Deliberately a separate key from `referenceGeo` above, under an explicit `public:`
+   * segment, even though the two payloads currently carry the same fields. They are produced
+   * by different sources — this one by the `public_reference_geo()` RPC whose projection is
+   * fixed in the database, the other by a PostgREST read under the caller's own session — and
+   * conflating them would mean a future change to either contract silently reshaping what
+   * unauthenticated callers receive. The `public:` segment also makes "which keys can reach
+   * a logged-out visitor?" answerable by prefix scan.
+   */
+  publicReferenceGeo: (): string => key('public', 'reference', 'geo'),
+
+  /** Identifiers + timestamps for search-engine URLs. Public by construction. */
+  publicSitemap: (): string => key('public', 'sitemap'),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

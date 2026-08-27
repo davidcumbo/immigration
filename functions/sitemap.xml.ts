@@ -1,16 +1,29 @@
 /**
- * Dynamic sitemap.xml — combines the platform's fixed marketing/directory pages with
- * live public content (published specialists, accommodations, blog posts, jobs) so
- * Google can discover and index individual listings, not just the section landing
- * pages. Regenerated on every request (Cache-Control below keeps it cheap).
+ * Dynamic sitemap.xml — the platform's fixed marketing/directory pages plus live public
+ * listings (active specialists, active accommodations, published blog posts, jobs), so Google
+ * can discover individual listings rather than only section landing pages.
  *
- * Only queries rows that are already publicly readable per RLS (status = 'active' /
- * is_published = true) — same anon key already shipped in the client bundle, no new
- * data exposure.
+ * DATA PATH
+ *   Search engine → /sitemap.xml → this Pages Function → Service Binding → Worker
+ *                 → GET /api/public/sitemap-data → public_sitemap_data() → Postgres
+ *
+ * This used to read PostgREST directly with the anon key. Migration 20260827104755 revoked all
+ * anonymous access to the public schema, which silently reduced this file to the static route
+ * list — the listings simply stopped being indexed, with no error anywhere. It now goes through
+ * the Worker instead, for three reasons beyond just working again:
+ *
+ *   - The Worker's Redis cache absorbs crawler traffic, so repeated hits do not re-query four
+ *     tables. This function is called by bots far more often than by people.
+ *   - The public-visibility filter (active / published / not deactivated) lives in one audited
+ *     SECURITY DEFINER function rather than in query-string filters spread across this file.
+ *   - This project holds no database credentials at all now. It forwards over an internal
+ *     binding, so the anon key no longer needs to exist here.
+ *
+ * The Worker returns identifiers and timestamps only — never titles, owners or status values.
  */
 interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
+  /** Service binding to the backend Worker (see wrangler.jsonc). */
+  API: Fetcher;
 }
 
 const SITE_URL = "https://immitrip.com";
@@ -40,48 +53,81 @@ const STATIC_ROUTES: { path: string; changefreq: string; priority: string }[] = 
   { path: "/accessibility", changefreq: "yearly", priority: "0.3" },
 ];
 
-function url(loc: string, changefreq: string, priority: string, lastmod?: string): string {
+interface SitemapEntry { id?: string; slug?: string; lastmod?: string | null }
+interface SitemapData {
+  specialists: SitemapEntry[];
+  accommodations: SitemapEntry[];
+  blog_posts: SitemapEntry[];
+  jobs: SitemapEntry[];
+}
+
+const EMPTY: SitemapData = { specialists: [], accommodations: [], blog_posts: [], jobs: [] };
+
+/** XML text escape. Slugs and ids are platform-generated, but a sitemap is a public document
+ *  and must stay well-formed even if one ever contains an `&`. */
+function xmlEscape(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function url(loc: string, changefreq: string, priority: string, lastmod?: string | null): string {
   return `  <url>
-    <loc>${loc}</loc>
-    ${lastmod ? `<lastmod>${lastmod.slice(0, 10)}</lastmod>` : ""}
+    <loc>${xmlEscape(loc)}</loc>${lastmod ? `
+    <lastmod>${xmlEscape(lastmod.slice(0, 10))}</lastmod>` : ""}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
 }
 
-async function fetchRows(
-  env: Env,
-  table: string,
-  select: string,
-  filter?: { column: string; value: string }
-): Promise<any[]> {
+function asList(value: unknown): SitemapEntry[] {
+  return Array.isArray(value) ? (value as SitemapEntry[]) : [];
+}
+
+/**
+ * Fetches the listing data over the Service Binding.
+ *
+ * Degrades to the static route list on any failure — a binding error, a Worker error, a
+ * malformed body. A sitemap that is smaller than it should be costs some crawl coverage; a
+ * sitemap that 500s tells Google the URL is broken, which is worse.
+ */
+async function fetchSitemapData(env: Env, requestUrl: string): Promise<SitemapData> {
   try {
-    const params = new URLSearchParams({ select, order: "created_at.desc", limit: "500" });
-    if (filter) params.set(filter.column, `eq.${filter.value}`);
-    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?${params.toString()}`, {
-      headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
-    });
-    if (!res.ok) return [];
-    return (await res.json()) as any[];
+    const target = new URL("/api/public/sitemap-data", requestUrl);
+    const response = await env.API.fetch(new Request(target.toString(), { method: "GET" }));
+    if (!response.ok) return EMPTY;
+    const body = (await response.json()) as Partial<SitemapData>;
+    return {
+      specialists: asList(body.specialists),
+      accommodations: asList(body.accommodations),
+      blog_posts: asList(body.blog_posts),
+      jobs: asList(body.jobs),
+    };
   } catch {
-    return [];
+    return EMPTY;
   }
 }
 
-export const onRequest: PagesFunction<Env> = async ({ env }) => {
+export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
+  const data = await fetchSitemapData(env, request.url);
+
   const entries: string[] = STATIC_ROUTES.map((r) => url(`${SITE_URL}${r.path}`, r.changefreq, r.priority));
 
-  const [specialists, accommodations, posts, jobs] = await Promise.all([
-    fetchRows(env, "business_profiles", "id,updated_at", { column: "status", value: "active" }),
-    fetchRows(env, "accommodations", "id,created_at", { column: "status", value: "active" }),
-    fetchRows(env, "blog_posts", "slug,created_at", { column: "is_published", value: "true" }),
-    fetchRows(env, "jobs", "id,created_at"),
-  ]);
-
-  for (const s of specialists) entries.push(url(`${SITE_URL}/specialists/${s.id}`, "weekly", "0.7", s.updated_at));
-  for (const a of accommodations) entries.push(url(`${SITE_URL}/accommodations/${a.id}`, "weekly", "0.6", a.created_at));
-  for (const p of posts) entries.push(url(`${SITE_URL}/blog?slug=${p.slug}`, "monthly", "0.6", p.created_at));
-  for (const j of jobs) entries.push(url(`${SITE_URL}/jobs/${j.id}`, "weekly", "0.6", j.created_at));
+  for (const s of data.specialists) {
+    if (s.id) entries.push(url(`${SITE_URL}/specialists/${s.id}`, "weekly", "0.7", s.lastmod));
+  }
+  for (const a of data.accommodations) {
+    if (a.id) entries.push(url(`${SITE_URL}/accommodations/${a.id}`, "weekly", "0.6", a.lastmod));
+  }
+  for (const p of data.blog_posts) {
+    if (p.slug) entries.push(url(`${SITE_URL}/blog?slug=${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));
+  }
+  for (const j of data.jobs) {
+    if (j.id) entries.push(url(`${SITE_URL}/jobs/${j.id}`, "weekly", "0.6", j.lastmod));
+  }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -91,9 +137,10 @@ ${entries.join("\n")}
   return new Response(xml, {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      // Short edge cache: fresh enough for new listings to appear quickly, cheap enough
-      // to not hit Supabase on every crawler hit.
+      // Short edge cache. The Worker's Redis layer already absorbs the repeat cost behind
+      // this, so this header is about crawler politeness rather than database protection.
       "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 };

@@ -6,13 +6,20 @@
  * dropdown interaction for data that has not changed since it was seeded.
  *
  * This module collapses all of it into a single Redis-backed request to the Worker
- * (`GET /api/reference/geo`), shared across every caller in the tab for the lifetime of the
- * page session.
+ * (`GET /api/public/reference/geo`), shared across every caller in the tab for the lifetime of
+ * the page session.
  *
- * FALLBACK. If the Worker route is unreachable, returns an unusable payload, or the cache
- * layer is disabled, this transparently falls back to the original direct Supabase queries.
- * No screen can break because the cache is unavailable — the worst case is the behaviour
- * these pages already had before the cache existed.
+ * WHY THE *PUBLIC* ROUTE, EVEN WHEN SIGNED IN. Geography is needed before a session exists —
+ * the signup form asks for continent and country. Since anonymous access to the database was
+ * revoked, a pre-auth Supabase query returns nothing at all, which is what broke the signup
+ * selectors. Pointing every caller at the public route means one code path that works
+ * identically logged-in and logged-out, with no session lookup on the critical path. The
+ * payload is the same either way: it is a fixed projection over two reference tables with no
+ * per-user component.
+ *
+ * FALLBACK, in order: public Worker route → direct Supabase query → empty. The middle tier
+ * only succeeds for a signed-in caller, which is precisely when it is still worth trying. No
+ * screen can break because the cache or the Worker is unavailable.
  */
 
 import { supabase } from './supabase';
@@ -45,15 +52,9 @@ function usable(payload: unknown): payload is ReferenceGeoPayload {
 }
 
 async function fetchFromWorker(): Promise<ReferenceGeoPayload> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  // The route requires a session, exactly as the underlying tables now do. Without one there
-  // is nothing to gain by asking — go straight to the direct query and let RLS answer.
-  if (!token) throw new Error('reference_geo_unauthenticated');
-
-  const response = await fetch('/api/reference/geo', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  // No Authorization header, deliberately: this endpoint serves anonymous callers, and sending
+  // a token would be the one thing that could make the response vary by caller.
+  const response = await fetch('/api/public/reference/geo');
   if (!response.ok) throw new Error(`reference_geo_${response.status}`);
 
   const payload = (await response.json()) as unknown;

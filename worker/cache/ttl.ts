@@ -19,6 +19,20 @@ export const TTL = {
   REFERENCE_GEO: 45 * 60,
 
   /**
+   * Same geography, served to anonymous callers. Same volatility, so the same lifetime —
+   * but declared separately so the public surface's TTL can be tuned without touching the
+   * authenticated one, and vice versa.
+   */
+  PUBLIC_REFERENCE_GEO: 45 * 60,
+
+  /**
+   * Sitemap identifiers. Shorter than geography because a newly published listing should
+   * become crawlable quickly, and longer than a normal read because crawlers hit this
+   * repeatedly and the underlying query touches four tables.
+   */
+  PUBLIC_SITEMAP: 10 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */
