@@ -16,6 +16,7 @@ import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
 import { AddToCalendarButton } from './AddToCalendarButton';
 import { toCalendarEvent, toBookingCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
+import { prefetchRoute, prefetchOnIdle } from '../lib/routePrefetch';
 
 // Best-effort normalizers for the "Minhas Reservas" list: a malformed or
 // incomplete row (missing date, no service/business name) must not crash the
@@ -408,6 +409,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [showReservationsModal, setShowReservationsModal] = useState(false);
   const [pinnedTopics, setPinnedTopics] = useState<any[]>([]);
   const [pinnedSearch, setPinnedSearch] = useState('');
+
+  // Warms the Shorts/Specialists/Blog/Events chunks once the browser is idle — a background
+  // guess at Home's likeliest next navigations, not a blanket preload of every lazy route.
+  useEffect(() => {
+    prefetchOnIdle();
+  }, []);
   const [supportMessage, setSupportMessage] = useState('');
   const [supportEmail, setSupportEmail] = useState('');
   const [supportWhatsApp, setSupportWhatsApp] = useState('');
@@ -888,6 +895,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     key={item.label}
                     to={item.path!}
                     onClick={onClose}
+                    onMouseEnter={() => prefetchRoute(item.path)}
+                    onFocus={() => prefetchRoute(item.path)}
                     className={itemClass}
                   >
                     {content}

@@ -3,14 +3,30 @@ import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 're
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
 import { Feed } from './components/Feed';
-// DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before
-// the Suspense boundary), so keep both eager.
-import { DeactivatedPage } from './pages/DeactivatedPage';
-import { CompleteProfilePage } from './pages/CompleteProfilePage';
+// DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before the shared
+// Suspense boundary further down), as early-exit branches in AppContent — so each gets its
+// own small local <Suspense> at its render site instead. Neither is on the Home critical path
+// (a deactivated account and an incomplete Google profile are both edge cases), so there is no
+// reason for their code to ship in the entry bundle every visitor downloads.
+const DeactivatedPage = lazy(() => import('./pages/DeactivatedPage').then(m => ({ default: m.DeactivatedPage })));
+const CompleteProfilePage = lazy(() => import('./pages/CompleteProfilePage').then(m => ({ default: m.CompleteProfilePage })));
+
+// Same spinner used by the shared <Routes> Suspense boundary further down — kept as one
+// constant so both early-exit branches above render an identical, deliberate loading state
+// instead of a blank screen while their chunk downloads.
+const PAGE_FALLBACK = (
+  <div className="min-h-[50vh] flex items-center justify-center">
+    <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 // Route pages are code-split (React.lazy) so the initial bundle stays small; each page
 // downloads on first navigation. Rendered inside a <Suspense> boundary (see AppContent).
-const SpecialistsPage = lazy(() => import('./pages/SpecialistsPage').then(m => ({ default: m.SpecialistsPage })));
+// Shorts/Specialists/Blog/Events reuse the importer functions from routePrefetch.ts — the
+// same ones Navigation.tsx calls on hover/focus/idle — so there is exactly one import('./pages/X')
+// call site per route (see that file for why).
+import { routeImporters } from './lib/routePrefetch';
+const SpecialistsPage = lazy(routeImporters['/specialists']);
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
 const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));
 const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetailPage').then(m => ({ default: m.TurismoJourneyDetailPage })));
@@ -33,7 +49,7 @@ const ServicesPage = lazy(() => import('./pages/ServicesPage').then(m => ({ defa
 const CommunityPage = lazy(() => import('./pages/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const CommunityManagementPage = lazy(() => import('./pages/CommunityManagementPage').then(m => ({ default: m.CommunityManagementPage })));
 const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => ({ default: m.CreateEventPage })));
-const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
+const EventsPage = lazy(routeImporters['/eventos']);
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
@@ -52,8 +68,8 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m 
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
 const MyGroups = lazy(() => import('./pages/MyGroups'));
-const BlogPage = lazy(() => import('./pages/BlogPage').then(m => ({ default: m.BlogPage })));
-const ShortsPage = lazy(() => import('./pages/ShortsPage').then(m => ({ default: m.ShortsPage })));
+const BlogPage = lazy(routeImporters['/blog']);
+const ShortsPage = lazy(routeImporters['/shorts']);
 const OptimizedUsersPage = lazy(() => import('./pages/OptimizedDemo').then(m => ({ default: m.OptimizedUsersPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
@@ -469,7 +485,9 @@ function AppContent() {
 
   if (session && profile?.is_active === false) {
     return (
-      <DeactivatedPage profile={profile} onActivateRequest={() => refreshProfile()} />
+      <Suspense fallback={PAGE_FALLBACK}>
+        <DeactivatedPage profile={profile} onActivateRequest={() => refreshProfile()} />
+      </Suspense>
     );
   }
 
@@ -485,7 +503,9 @@ function AppContent() {
     (!profile.continent || !profile.country)
   ) {
     return (
-      <CompleteProfilePage userId={session.user.id} onComplete={() => refreshProfile()} />
+      <Suspense fallback={PAGE_FALLBACK}>
+        <CompleteProfilePage userId={session.user.id} onComplete={() => refreshProfile()} />
+      </Suspense>
     );
   }
 
