@@ -186,7 +186,7 @@ export function StoriesCoverflow() {
                 fitHeight
                 fitInset={8}
                 sideTilt={2.5}
-                duration={0.65}
+                duration={0}
                 showTitle
                 activeIndex={activeIndex}
                 onIndexChange={setActiveIndex}
