@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bookmark, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus, X,
+  Bookmark, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
+  Volume2, VolumeX, X,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/AuthContext';
@@ -27,6 +28,13 @@ import { cn } from '../../lib/utils';
 interface ShortCardProps {
   short: ShortFeedItem;
   token: ShortPlaybackToken | undefined;
+  /** The whole mint request failed — retryable, and the same for every card. */
+  tokenFailed?: boolean;
+  /** The server answered and declined to mint for THIS short: it is not playable. */
+  tokenRefused?: boolean;
+  onRetryToken?: () => void;
+  /** Lets the feed discard and re-mint a token the media request rejected. */
+  onPlaybackError?: (shortId: string) => void;
   isActive: boolean;
   isNear: boolean;
   muted: boolean;
@@ -70,7 +78,8 @@ function RailButton({
 }
 
 export function ShortCard({
-  short, token, isActive, isNear, muted, onToggleMuted, surface, onDismiss, onCountsChange,
+  short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
+  isActive, isNear, muted, onToggleMuted, surface, onDismiss, onCountsChange,
 }: ShortCardProps) {
   const { user, session } = useAuth();
   const { t } = useLanguage();
@@ -201,10 +210,13 @@ export function ShortCard({
       <ShortPlayer
         short={short}
         token={token}
+        tokenFailed={tokenFailed}
+        tokenRefused={tokenRefused}
+        onRetryToken={onRetryToken}
+        onPlaybackError={onPlaybackError}
         isActive={isActive}
         isNear={isNear}
         muted={muted}
-        onToggleMuted={onToggleMuted}
         surface={surface}
       />
 
@@ -218,6 +230,19 @@ export function ShortCard({
 
       {/* Right-hand action rail */}
       <div className="absolute bottom-24 right-2.5 z-20 flex flex-col items-center gap-4 md:bottom-8">
+        {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
+            an inactive neighbour's silent, non-playing video would toggle a state nobody
+            can hear anything from. */}
+        {isActive && (
+          <RailButton
+            label={muted ? 'Ativar som' : 'Desativar som'}
+            active={!muted}
+            onClick={onToggleMuted}
+          >
+            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+          </RailButton>
+        )}
+
         <RailButton
           label={short.viewer_liked ? 'Remover gosto' : 'Gostar'}
           active={short.viewer_liked}
@@ -254,7 +279,7 @@ export function ShortCard({
       </div>
 
       {/* Creator identity + caption */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-24 pr-20 md:pb-8">
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-14 pr-20 md:pb-8">
         <div className="flex items-center gap-2.5">
           <Link
             to={`/specialists/${short.business_page_id}`}
@@ -266,7 +291,10 @@ export function ShortCard({
               alt={short.page_name ?? ''}
               className="h-9 w-9 rounded-full border border-white/25"
             />
-            <span className="text-sm font-semibold text-white drop-shadow">
+            {/* Same shadow as the author name on a feed PostCard (drop-shadow-sm) — not the
+                stronger default `drop-shadow` this used before. Keeps a Short's identity row
+                visually consistent with the rest of the platform's video/photo overlays. */}
+            <span className="text-sm font-semibold text-white drop-shadow-sm">
               {short.page_name ?? 'Página'}
             </span>
           </Link>

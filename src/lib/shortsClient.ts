@@ -10,7 +10,7 @@
 import { supabase } from './supabase';
 import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
-import { DEFAULT_SHORTS_CONFIG } from './shortsConfig';
+import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
 
 export interface ShortFeedItem {
   id: string;
@@ -161,9 +161,26 @@ export async function fetchShortById(shortId: string): Promise<ShortFeedItem | n
 
 // --- Playback -------------------------------------------------------------------------
 /**
- * One round trip per feed page, not one per media request. The Worker checks each id is
+ * The mint request itself failed — the network, the Worker, or the session. Distinct from
+ * "the server minted nothing for these ids", which is an authorization answer and is
+ * reported as an empty token map.
+ */
+export class ShortsPlaybackTokenError extends Error {
+  constructor(readonly status: number) {
+    super(`playback-token request failed (${status})`);
+    this.name = 'ShortsPlaybackTokenError';
+  }
+}
+
+/**
+ * One round trip per batch, not one per media request. The Worker checks each id is
  * actually visible to this viewer before minting, so an unpublished short simply comes
  * back without a token and stays unplayable.
+ *
+ * A failure THROWS rather than resolving to `{}`. Swallowing it is what turned a
+ * misrouted `/api/shorts/*` (a dev server or a Pages route that never forwards to the
+ * Worker) into a permanently black video with no spinner and no error: without a token
+ * `shortMediaUrl` returns null, so the player had nothing to fail on and nothing to say.
  */
 export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<string, ShortPlaybackToken>> {
   if (shortIds.length === 0) return {};
@@ -172,9 +189,59 @@ export async function fetchPlaybackTokens(shortIds: string[]): Promise<Record<st
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({ short_ids: shortIds }),
   });
-  if (!res.ok) return {};
-  const body = (await res.json()) as { tokens?: Record<string, ShortPlaybackToken> };
+  if (!res.ok) throw new ShortsPlaybackTokenError(res.status);
+  let body: { tokens?: Record<string, ShortPlaybackToken> };
+  try {
+    body = (await res.json()) as { tokens?: Record<string, ShortPlaybackToken> };
+  } catch {
+    // A 200 that is not JSON means the request was answered by something other than the
+    // Worker — in practice the SPA shell, served by whatever handled the route instead.
+    throw new ShortsPlaybackTokenError(res.status);
+  }
   return body.tokens ?? {};
+}
+
+/**
+ * Whether a token will still be accepted by the time the media request lands.
+ *
+ * Tokens live two hours. A feed left open longer than that, or a token handed over from a
+ * profile grid rendered much earlier, is expired — and the Worker answers an expired token
+ * with a 403, not with anything the player can recover from on its own. Treating it as
+ * absent is what makes the surrounding code re-mint instead of rendering a dead <video>.
+ */
+export function isPlaybackTokenUsable(
+  token: ShortPlaybackToken | undefined | null,
+  nowMs: number = Date.now()
+): token is ShortPlaybackToken {
+  if (!token || typeof token.exp !== 'number' || typeof token.sig !== 'string' || !token.sig) {
+    return false;
+  }
+  return token.exp - SHORTS_PLAYBACK.tokenSafetyMarginSeconds > nowMs / 1000;
+}
+
+export type ShortMediaFailure = 'expired' | 'missing' | 'transient';
+
+/**
+ * Works out WHY the media request failed, which a <video> element will not tell you: its
+ * `error` event carries a MediaError, never the HTTP status, so an expired token and a
+ * deleted object look identical to the player. Getting this wrong is what turns "your
+ * token aged out" into a permanent, and wrong, "video unavailable".
+ *
+ * Probed with a one-byte ranged GET rather than HEAD: the Worker's media route only
+ * answers GET, and a range goes straight to R2 without touching the edge cache entry.
+ */
+export async function classifyShortMediaFailure(url: string): Promise<ShortMediaFailure> {
+  try {
+    const res = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-0' } });
+    if (res.status === 403) return 'expired';
+    if (res.status === 404) return 'missing';
+    if (res.status >= 500) return 'transient';
+    // The bytes are reachable, so the failure was in decoding or in the connection, not in
+    // authorization. A fresh token cannot help, but a retry might.
+    return 'transient';
+  } catch {
+    return 'transient';
+  }
 }
 
 /**
@@ -186,7 +253,7 @@ export function shortMediaUrl(
   path: string | null,
   token: ShortPlaybackToken | undefined
 ): string | null {
-  if (!path || !token) return null;
+  if (!path || !isPlaybackTokenUsable(token)) return null;
   const file = path.slice(path.lastIndexOf('/') + 1);
   if (!file) return null;
   return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.exp}&sig=${token.sig}`;

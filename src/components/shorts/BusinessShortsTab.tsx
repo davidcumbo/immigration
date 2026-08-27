@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clapperboard, Eye, Heart, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clapperboard, Eye, Heart, LogIn, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '../../lib/AuthContext';
+import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { DEFAULT_SHORTS_CONFIG, formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortStudioItem } from '../../lib/shortsClient';
 import {
   deleteShort, fetchMyPageShorts, fetchPageShorts, fetchPlaybackTokens, fetchShortsConfig,
-  shortMediaUrl, shortsErrorMessage,
+  isPlaybackTokenUsable, shortMediaUrl, shortsErrorMessage,
 } from '../../lib/shortsClient';
 import type { ShortPlaybackToken } from '../../lib/shortsClient';
 import { ShortComposer } from './ShortComposer';
@@ -39,6 +42,8 @@ const STATUS_LABEL: Record<string, string> = {
  * is enforced by using a different RPC, not by filtering a superset on the client.
  */
 export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTabProps) {
+  const { user } = useAuth();
+  const { t } = useLanguage();
   const { addToast } = useToast();
   const [composing, setComposing] = useState(false);
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
@@ -46,10 +51,17 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   const [selectedShortId, setSelectedShortId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
+  // Every RPC this tab calls (shorts_get_config, shorts_page_feed, shorts_my_page_shorts)
+  // requires a session — the 2026-08-27 lockdown revoked anon's EXECUTE on all of them.
+  // `enabled: Boolean(user)` stops an anonymous visitor to a public specialist profile
+  // (`/specialists/:id` is on the public-route allowlist; this tab is not) from firing
+  // three requests that can only ever 401. The sign-in panel below is the honest version
+  // of what used to render instead: a misleading "this page has no Shorts yet".
   const { data: config = DEFAULT_SHORTS_CONFIG } = useQuery({
     queryKey: ['shorts-config', 'business-tab', businessPageId],
     queryFn: fetchShortsConfig,
     staleTime: QUERY_TIMING.standardStaleTime,
+    enabled: Boolean(user),
   });
 
   // The publish button appears only if the SERVER says this account may publish for this
@@ -68,6 +80,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     queryKey: ['business-shorts-live', businessPageId, nonce],
     queryFn: (): Promise<ShortFeedItem[]> => fetchPageShorts(businessPageId, 30, null),
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+    enabled: Boolean(user),
   });
 
   const { data: items = [], isLoading, refetch } = useQuery({
@@ -98,20 +111,33 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       }));
     },
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+    enabled: Boolean(user),
   });
 
   // Posters live behind the same tokenized media route as the videos, so the bucket is
   // never addressable directly — not even for a thumbnail.
   useEffect(() => {
+    // Re-mint anything whose token is missing or already past its lifetime, so a tab left
+    // open longer than the token TTL keeps showing posters instead of decaying to black
+    // placeholders. Tokens are held here only; nothing writes one down.
     const ids = items
-      .filter((item) => item.poster_path || item.video_path)
+      .filter((item) => (item.poster_path || item.video_path) && !isPlaybackTokenUsable(tokens[item.id]))
       .map((item) => item.id);
     if (ids.length === 0) return;
     let cancelled = false;
-    void fetchPlaybackTokens(ids).then((minted) => {
-      if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
-    });
+    fetchPlaybackTokens(ids)
+      .then((minted) => {
+        if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
+      })
+      .catch(() => {
+        // A poster that cannot be fetched falls back to the placeholder icon already
+        // rendered below. Not worth a toast on a grid the viewer did not explicitly ask
+        // to load, and the viewer opens the Short to get a real error.
+      });
     return () => { cancelled = true; };
+    // `tokens` is deliberately absent: including it would re-run this on every mint and
+    // the guard above would then have to carry the loop-breaking, not the dependency list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
   const handleDelete = useCallback(async (shortId: string) => {
@@ -128,6 +154,26 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   }, [addToast, refetch]);
 
   if (!config.enabled) return null;
+
+  // Nothing Shorts-related is reachable without a session — see the `enabled: Boolean(user)`
+  // guards above. Told honestly here rather than as a silent, misleading "no Shorts yet".
+  if (!user) {
+    return (
+      <div className="flex w-full max-w-2xl flex-col items-center gap-3 rounded-sm border border-border bg-surface p-8 text-center">
+        <Clapperboard size={28} className="text-accent" />
+        <p className="text-sm font-semibold text-foreground">
+          {t('signInToAccessFeatures')}
+        </p>
+        <Link
+          to="/auth"
+          className="mt-1 flex items-center gap-2 rounded-sm border border-border bg-surface-2 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-border"
+        >
+          <LogIn size={16} className="text-accent" />
+          {t('signInNow')}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full max-w-2xl flex-col gap-6">

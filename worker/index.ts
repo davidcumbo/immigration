@@ -1892,12 +1892,21 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
  */
 async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
-  // Published shorts are public, so an anonymous viewer is allowed a token. RLS still
-  // decides what they can see: without a token the anon key sees only public+approved rows.
-  const userId = token ? await getUserId(token, env) : null;
-  const restToken = userId && token ? token : env.SUPABASE_ANON_KEY;
+  // Every caller must be signed in. This used to fall back to the anon key for anonymous
+  // viewers, which was correct while published shorts were anon-readable — but the
+  // 2026-08-27 lockdown revoked anon's EXECUTE on shorts_get_one (and USAGE on the whole
+  // public schema), so that fallback now always gets a 401 from PostgREST and returns an
+  // empty token map. An empty map is indistinguishable from "not allowed", so the viewer
+  // got a silently black video instead of an error anything could react to. Failing here,
+  // honestly, is what lets the client refresh its session and retry.
+  if (!token) return json({ error: "Authentication required." }, 401);
 
-  if (userId && !(await allowRateLimit(userId, "shorts-token", 3600, SHORTS_TOKEN_RATE_LIMIT_MAX, env))) {
+  const userId = await getUserId(token, env);
+  // Also honest: a token Supabase Auth will not vouch for (expired, or an auth lookup that
+  // timed out) must not be quietly downgraded to an anonymous request.
+  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowRateLimit(userId, "shorts-token", 3600, SHORTS_TOKEN_RATE_LIMIT_MAX, env))) {
     return json({ error: "Too many requests." }, 429, { "Retry-After": "3600" });
   }
 
@@ -1917,7 +1926,7 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
   // the deliberately private `business_followers` table and is rejected by Postgres.
   const checks = await Promise.all(ids.map(async (id) => {
     try {
-      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, restToken, env);
+      const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
       return result.ok
         && Array.isArray(result.data)
         && result.data.some((row: { id?: unknown }) => row.id === id)

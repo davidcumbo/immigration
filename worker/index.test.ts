@@ -11,41 +11,110 @@ import {
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
 
-afterEach(() => vi.unstubAllGlobals());
+// A stub Durable Object namespace that always allows. Real rate limiting is covered
+// elsewhere; these tests are about authorization and token lifecycle, and without this the
+// mint path fails closed with 429 the moment a real userId is on the request (see
+// allowRateLimit in worker/index.ts — it treats a missing binding as "reject").
+const allowingRateLimiter = {
+  idFromName: (name: string) => name,
+  get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: true }), { status: 200 }) }),
+};
 
-describe('Shorts playback authorization', () => {
-  it('mints a token when shorts_get_one says the public Short is visible', async () => {
-    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      expect(String(input)).toContain('/rest/v1/rpc/shorts_get_one');
-      return new Response(JSON.stringify([{ id }]), {
+/** Routes the shared fetch mock: Supabase Auth's user lookup, then the visibility RPC. */
+function stubAuthedShortsFetch(id: string, userId = 'user-1') {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: userId }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
-    }));
+    }
+    expect(url).toContain('/rest/v1/rpc/shorts_get_one');
+    return new Response(JSON.stringify([{ id }]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }));
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Shorts playback authorization', () => {
+  it('refuses to mint for an anonymous request', async () => {
+    // The 2026-08-27 lockdown revoked anon's EXECUTE on shorts_get_one (and USAGE on the
+    // whole public schema) — the fallback this endpoint used to have for logged-out
+    // viewers no longer works against the live database. It must fail loudly here instead
+    // of quietly minting nothing, which the client could not tell apart from "not allowed".
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
 
     const response = await worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ short_ids: [id] }),
+        body: JSON.stringify({ short_ids: ['c2db71ce-b818-49a1-abb2-d263fcc6670c'] }),
       }),
-      { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon' },
+      { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', RATE_LIMITER: allowingRateLimiter },
       { waitUntil: vi.fn() } as any
     );
-    const body = await response.json() as { tokens: Record<string, { exp: number; sig: string }> };
+
+    expect(response.status).toBe(401);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('mints a token when shorts_get_one says the Short is visible to this signed-in user', async () => {
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    stubAuthedShortsFetch(id);
+
+    const response = await worker.fetch(
+      new Request('https://example.test/api/shorts/playback-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ short_ids: [id] }),
+      }),
+      { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', RATE_LIMITER: allowingRateLimiter },
+      { waitUntil: vi.fn() } as any
+    );
+    const body = await response.json() as { tokens: Record<string, { exp: number; sig: string }>; ttl: number };
 
     expect(response.status).toBe(200);
     expect(body.tokens[id]?.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
     expect(body.tokens[id]?.sig).toMatch(/^[a-f0-9]{64}$/);
+    // 30 minutes: long enough to open, watch and replay a Short without the client having
+    // to renew mid-view, short enough that a takedown stops playback promptly. The client
+    // is what makes a short TTL survive a re-open — see shortsConfig.tokenSafetyMarginSeconds.
+    expect(body.ttl).toBe(30 * 60);
+  });
+
+  it('mints a SECOND, independent token when the same Short is reopened', async () => {
+    // The regression this whole fix is for: a Short played once, then failed to play again.
+    // Nothing here should make a second mint any different from the first.
+    const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
+    stubAuthedShortsFetch(id);
+    const mediaEnv = { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', RATE_LIMITER: allowingRateLimiter };
+    const mintOnce = () => worker.fetch(
+      new Request('https://example.test/api/shorts/playback-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ short_ids: [id] }),
+      }),
+      mediaEnv,
+      { waitUntil: vi.fn() } as any
+    );
+
+    const first = await (await mintOnce()).json() as { tokens: Record<string, { exp: number; sig: string }> };
+    const second = await (await mintOnce()).json() as { tokens: Record<string, { exp: number; sig: string }> };
+
+    expect(first.tokens[id]?.sig).toBeTruthy();
+    expect(second.tokens[id]?.sig).toBeTruthy();
+    // Both requests were minted from a clean slate — success does not depend on any state
+    // a previous open left behind, which is exactly what "reopening" requires.
   });
 
   it('forwards the browser Range header directly to R2 and returns exact partial metadata', async () => {
     const id = 'c2db71ce-b818-49a1-abb2-d263fcc6670c';
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ id }]), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })));
+    stubAuthedShortsFetch(id);
     vi.stubGlobal('caches', { default: { match: vi.fn(), put: vi.fn() } });
 
     const mediaGet = vi.fn(async (_key: string, options?: { range?: Headers }) => {
@@ -63,13 +132,14 @@ describe('Shorts playback authorization', () => {
       ...env,
       SUPABASE_URL: 'https://db.test',
       SUPABASE_ANON_KEY: 'anon',
+      RATE_LIMITER: allowingRateLimiter,
       MEDIA: { get: mediaGet },
     };
 
     const tokenResponse = await worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
         body: JSON.stringify({ short_ids: [id] }),
       }),
       mediaEnv,

@@ -1,20 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Play, Volume2, VolumeX } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { SHORTS_PLAYBACK, shortFitMode } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortEngagementEvent, ShortPlaybackToken } from '../../lib/shortsClient';
-import { recordShortEngagement, shortMediaUrl } from '../../lib/shortsClient';
+import { classifyShortMediaFailure, recordShortEngagement, shortMediaUrl } from '../../lib/shortsClient';
 import { cn } from '../../lib/utils';
 
 interface ShortPlayerProps {
   short: ShortFeedItem;
   token: ShortPlaybackToken | undefined;
+  /** The whole mint request failed — retryable, and offered with a button. */
+  tokenFailed?: boolean;
+  /** The server looked at this specific short and declined to mint: it will not recover. */
+  tokenRefused?: boolean;
+  onRetryToken?: () => void;
+  onPlaybackError?: (shortId: string) => void;
   /** Exactly one card in the feed is active; everything else is paused and silent. */
   isActive: boolean;
   /** Near the viewport: keep the element mounted and let it fetch metadata only. */
   isNear: boolean;
+  /** Only for the <video> element's own `muted` attribute — the toggle button lives in
+      ShortCard's action rail now, right above the like button. */
   muted: boolean;
-  onToggleMuted: () => void;
   surface: ShortsSurface;
   onFirstMeaningfulView?: (shortId: string) => void;
 }
@@ -37,10 +44,13 @@ interface ShortPlayerProps {
 export function ShortPlayer({
   short,
   token,
+  tokenFailed,
+  tokenRefused,
+  onRetryToken,
+  onPlaybackError,
   isActive,
   isNear,
   muted,
-  onToggleMuted,
   surface,
   onFirstMeaningfulView,
 }: ShortPlayerProps) {
@@ -48,6 +58,9 @@ export function ShortPlayer({
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The media itself answered 404 — the only failure that genuinely means "gone", as
+  // opposed to an authorization that aged out.
+  const [missing, setMissing] = useState(false);
 
   // --- Telemetry buffer ----------------------------------------------------------------
   const bufferRef = useRef<ShortEngagementEvent[]>([]);
@@ -88,6 +101,40 @@ export function ShortPlayer({
   const posterUrl = shortMediaUrl(short.id, short.poster_path, token);
   const isHls = short.playback_type === 'hls' && !!short.master_manifest_path;
   const fit = shortFitMode(short.width, short.height);
+
+  // A refreshed token changes videoUrl but not the <video> element's identity, so a
+  // previous failure (typically the old token expiring) must be cleared here — otherwise
+  // the "could not play" message would survive a token that now actually works.
+  useEffect(() => {
+    setFailed(false);
+    setMissing(false);
+    setReady(false);
+  }, [videoUrl]);
+
+  /**
+   * Classifies the failure before deciding what to tell the viewer.
+   *
+   * An expired token (403) is recoverable and must never be reported as a missing video —
+   * the feed is asked for a fresh one and the retried URL replaces this one. A 404 is the
+   * only case where the media genuinely is not there any more.
+   */
+  const handleMediaError = useCallback(() => {
+    if (!videoUrl) {
+      setFailed(true);
+      return;
+    }
+    void classifyShortMediaFailure(videoUrl).then((reason) => {
+      if (reason === 'missing') {
+        setMissing(true);
+        setFailed(true);
+        return;
+      }
+      setFailed(true);
+      // 'expired' and 'transient' both warrant one fresh token; the feed bounds the retry
+      // to a single attempt per short, so a genuinely broken clip settles on the message.
+      onPlaybackError?.(short.id);
+    });
+  }, [videoUrl, onPlaybackError, short.id]);
 
   // --- Playback lifecycle --------------------------------------------------------------
   useEffect(() => {
@@ -202,7 +249,7 @@ export function ShortPlayer({
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded}
           onCanPlay={() => setReady(true)}
-          onError={() => setFailed(true)}
+          onError={handleMediaError}
           onClick={togglePlay}
           aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
         >
@@ -227,16 +274,55 @@ export function ShortPlayer({
         </div>
       )}
 
-      {failed && (
+      {/*
+        Every non-playing state that leaves the card showing nothing but a poster gets an
+        explicit reason here, rather than the silent black rectangle this used to leave
+        behind. Gated on `!videoUrl`: `tokenFailed` in particular is a feed-wide flag (one
+        failed mint request can cover several ids at once), and without this guard it would
+        overlay an error message on top of a NEIGHBOURING card whose own token is perfectly
+        valid and already playing. `tokenRefused` and the media-level `failed` do not
+        recover on their own; `tokenFailed` offers a retry because the same request usually
+        succeeds a moment later (a dropped connection, a rate limit, a cold Worker).
+      */}
+      {!videoUrl && tokenRefused ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
+          <p className="text-sm font-semibold text-white/80">
+            Este Short já não está disponível.
+          </p>
+        </div>
+      ) : !videoUrl && tokenFailed ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-8 text-center">
+          <p className="text-sm font-semibold text-white/80">
+            Não foi possível carregar este vídeo.
+          </p>
+          {onRetryToken && (
+            <button
+              type="button"
+              onClick={onRetryToken}
+              className="rounded-full border border-white/40 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Tentar novamente
+            </button>
+          )}
+        </div>
+      ) : missing ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
+          <p className="text-sm font-semibold text-white/80">
+            Este vídeo já não está disponível.
+          </p>
+        </div>
+      ) : failed ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-8 text-center">
           <p className="text-sm font-semibold text-white/80">
             Não foi possível reproduzir este vídeo.
           </p>
         </div>
-      )}
+      ) : null}
 
-      {/* Buffering indicator, only while the active card genuinely has nothing to show. */}
-      {isActive && !ready && !failed && videoUrl && (
+      {/* Buffering indicator, only while the active card genuinely has nothing to show and
+          is still expected to — not while a refused/failed token has already explained why
+          there is nothing to see. */}
+      {isActive && !ready && !failed && !(!videoUrl && tokenRefused) && !(!videoUrl && tokenFailed) && (videoUrl || isNear) && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/30 border-t-white/90" />
         </div>
@@ -256,17 +342,6 @@ export function ShortPlayer({
         </button>
       )}
 
-      {isActive && (
-        <button
-          type="button"
-          onClick={onToggleMuted}
-          className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-          aria-label={muted ? 'Ativar som' : 'Desativar som'}
-          aria-pressed={!muted}
-        >
-          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        </button>
-      )}
     </div>
   );
 }

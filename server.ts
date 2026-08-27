@@ -528,6 +528,90 @@ async function startServer() {
     }
   });
 
+  // --- Worker-owned routes ----------------------------------------------------------------
+  // Everything below is served in production by the Cloudflare Worker (worker/index.ts) and
+  // needs bindings this Node process does not have: the R2 bucket holding Shorts media and
+  // uploads, and SIGNING_SECRET for the playback-token HMAC. Reimplementing them here is not
+  // possible; leaving them unrouted is what made Shorts unplayable in local development.
+  //
+  // Unrouted, they fell through to Vite's SPA middleware, so `/shorts-media/...` answered
+  // 200 text/html (the app shell) and `/api/shorts/playback-token` answered 404. The client
+  // read that as "no token", and a Short with no token renders as a silent black rectangle.
+  //
+  // So they are forwarded to a deployed origin instead. It defaults to the production Pages
+  // project, which reaches the Worker over its Service Binding — the same path a real
+  // browser takes. `DEV_WORKER_ORIGIN` points it at a local `npm run cf:dev` (wrangler dev,
+  // usually http://127.0.0.1:8787) when the Worker itself is what is being changed.
+  //
+  // Deliberately NOT proxied: /api/generate and /api/chat (implemented above, against this
+  // machine's own keys) and /api/credits/* (Stripe — a local session must never reach live
+  // checkout or webhook handling).
+  const WORKER_ORIGIN = (process.env.DEV_WORKER_ORIGIN || "https://immitrip.com").replace(/\/$/, "");
+  const PROXIED_PREFIXES = [
+    "/api/shorts/",
+    "/shorts-media/",
+    "/media/",
+    "/private/",
+    "/api/public/",
+    "/api/reference/",
+    "/api/home/",
+  ];
+  const PROXIED_EXACT = new Set(["/api/upload", "/api/sign", "/api/delete"]);
+
+  app.use(async (req, res, next) => {
+    const path = req.path;
+    const shouldProxy =
+      PROXIED_EXACT.has(path) || PROXIED_PREFIXES.some((prefix) => path.startsWith(prefix));
+    if (!shouldProxy) return next();
+
+    try {
+      const headers = new Headers();
+      // Only the headers the Worker actually reads. Forwarding the browser's Host/Origin
+      // wholesale would make the upstream see requests for 127.0.0.1.
+      for (const name of ["authorization", "content-type", "range", "if-none-match", "accept"]) {
+        const value = req.headers[name];
+        if (typeof value === "string") headers.set(name, value);
+      }
+
+      // express.json() already consumed and parsed any JSON body, so it is re-serialized
+      // here. Everything else (video parts, poster bytes) is still an unread stream.
+      const hasParsedJsonBody =
+        req.body !== undefined && req.headers["content-type"]?.includes("application/json");
+      const body =
+        req.method === "GET" || req.method === "HEAD"
+          ? undefined
+          : hasParsedJsonBody
+            ? JSON.stringify(req.body)
+            : (Readable.toWeb(req) as unknown as ReadableStream);
+
+      const upstream = await fetch(`${WORKER_ORIGIN}${req.originalUrl}`, {
+        method: req.method,
+        headers,
+        body,
+        // Required by undici whenever the body is a stream rather than a buffer.
+        ...(body && typeof body !== "string" ? { duplex: "half" } : {}),
+        redirect: "manual",
+      } as RequestInit);
+
+      res.status(upstream.status);
+      upstream.headers.forEach((value, name) => {
+        // Hop-by-hop headers describe the upstream connection, not this one.
+        if (["content-encoding", "content-length", "transfer-encoding", "connection"].includes(name)) {
+          return;
+        }
+        res.setHeader(name, value);
+      });
+      if (upstream.body) {
+        Readable.fromWeb(upstream.body as any).pipe(res);
+      } else {
+        res.end();
+      }
+    } catch (error: any) {
+      console.error(`Worker proxy error (${req.method} ${req.originalUrl}):`, error?.message || error);
+      res.status(502).json({ error: "O serviço de media está indisponível em desenvolvimento." });
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

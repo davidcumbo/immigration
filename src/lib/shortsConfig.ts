@@ -46,6 +46,19 @@ export const SHORTS_PLAYBACK = Object.freeze({
    * cause of a vertical feed dying on a mid-range Android device.
    */
   mountWindow: 2,
+  /**
+   * How far around the active card playback tokens are kept fresh. Wider than
+   * `mountWindow` so a swipe lands on a card that is already playable rather than on a
+   * spinner waiting for a mint, and still narrow enough that one request covers several
+   * cards instead of one request per card.
+   */
+  tokenWindow: 5,
+  /**
+   * A token is treated as spent this long before its real `exp`. Covers clock skew
+   * between the device and the Worker, plus the seconds between minting a token and the
+   * <video> element actually requesting the bytes with it.
+   */
+  tokenSafetyMarginSeconds: 120,
   /** How many AHEAD of the active card get preload="metadata". Never full video. */
   preloadAhead: 2,
   /** A view only counts after this much continuous playback. Entering the DOM is not a view. */

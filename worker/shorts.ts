@@ -37,7 +37,17 @@ export const SHORTS_HARD_LIMITS = {
   MAX_PARTS: 64,
   MAX_POSTER_BYTES: 1024 * 1024,
   MAX_DURATION_SECONDS: 900,
-  PLAYBACK_TOKEN_TTL: 2 * 60 * 60,
+  /**
+   * Playback-token lifetime, in seconds. THE one place this is configured.
+   *
+   * Long enough to open a Short, watch it, replay it, and come back to it a while later
+   * without a new mint; short enough that a takedown stops playback promptly, since the
+   * media route deliberately does not re-check the database per request. It is safe to
+   * shorten because the client now renews on its own — it re-mints whenever a token is
+   * within `tokenSafetyMarginSeconds` of expiry (src/lib/shortsConfig.ts) and once more if
+   * a media request is refused. Nothing persists a token, so no stored value can go stale.
+   */
+  PLAYBACK_TOKEN_TTL: 30 * 60,
   // Long enough that a viewer never re-fetches a segment mid-scroll, short enough that a
   // purge after a takedown is not fighting a year-long edge TTL.
   MEDIA_CACHE_SECONDS: 86400,

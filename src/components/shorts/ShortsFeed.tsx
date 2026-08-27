@@ -3,7 +3,7 @@ import { Loader2, Video } from 'lucide-react';
 import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
-import { fetchPlaybackTokens } from '../../lib/shortsClient';
+import { fetchPlaybackTokens, isPlaybackTokenUsable } from '../../lib/shortsClient';
 import { ShortCard } from './ShortCard';
 
 interface ShortsFeedProps {
@@ -32,12 +32,22 @@ interface ShortsFeedProps {
  */
 export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, initialToken, resetKey }: ShortsFeedProps) {
   const [items, setItems] = useState<ShortFeedItem[]>(() => (initialShort ? [initialShort] : []));
+  // A handed-over token is only worth seeding if it will still be accepted; an expired one
+  // would suppress the mint below and leave the card permanently black.
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>(() =>
-    initialShort && initialToken ? { [initialShort.id]: initialToken } : {}
+    initialShort && isPlaybackTokenUsable(initialToken) ? { [initialShort.id]: initialToken } : {}
   );
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [exhausted, setExhausted] = useState(false);
+  // Set when the mint REQUEST failed (network, session, a route that never reached the
+  // Worker) — as opposed to the server deliberately minting nothing for an id.
+  const [tokenRequestFailed, setTokenRequestFailed] = useState(false);
+  // Ids the server answered about and declined to mint for. That is an authorization
+  // answer about one short, not a failure, and it is what lets the card say "this Short is
+  // no longer available" instead of spinning forever.
+  const [refusedTokenIds, setRefusedTokenIds] = useState<Set<string>>(() => new Set());
+  const [tokenRetryNonce, setTokenRetryNonce] = useState(0);
   // Muted by default: every mobile browser refuses to autoplay audio, and starting a feed
   // with sound is hostile anyway. The choice is remembered for the session.
   const [muted, setMuted] = useState(true);
@@ -46,6 +56,12 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const loadingRef = useRef(false);
   const seenIdsRef = useRef<Set<string>>(new Set(initialShort ? [initialShort.id] : []));
+  // Ids already asked about. Without this, an id the server legitimately refuses to mint
+  // for (removed, unpublished, not visible to this viewer) would be re-requested on every
+  // render, because "no token" is exactly the condition that triggers a mint.
+  const mintedIdsRef = useRef<Set<string>>(new Set());
+  // Ids already given a second token after a playback failure — see handlePlaybackError.
+  const refreshedAfterErrorRef = useRef<Set<string>>(new Set());
 
   // --- Paging --------------------------------------------------------------------------
   const loadMore = useCallback(async () => {
@@ -65,10 +81,9 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
       if (fresh.length === 0) {
         setExhausted(true);
       } else {
+        // Tokens are NOT minted here. Minting is the token effect's job, so a failing
+        // mint can never be mistaken for "the feed has no more pages" and end the stream.
         setItems((current) => [...current, ...fresh]);
-        // One token request per page rather than one per media request.
-        const minted = await fetchPlaybackTokens(fresh.map((item) => item.id));
-        setTokens((current) => ({ ...current, ...minted }));
       }
     } catch {
       setExhausted(true);
@@ -81,10 +96,16 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   // Fresh stream whenever the tab/surface changes.
   useEffect(() => {
     seenIdsRef.current = new Set(initialShort ? [initialShort.id] : []);
+    mintedIdsRef.current = new Set();
+    refreshedAfterErrorRef.current = new Set();
     setItems(initialShort ? [initialShort] : []);
-    setTokens(initialShort && initialToken ? { [initialShort.id]: initialToken } : {});
+    setTokens(
+      initialShort && isPlaybackTokenUsable(initialToken) ? { [initialShort.id]: initialToken } : {}
+    );
     setActiveIndex(0);
     setExhausted(false);
+    setTokenRequestFailed(false);
+    setRefusedTokenIds(new Set());
     loadingRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -94,15 +115,115 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.length, exhausted, resetKey]);
 
-  // A deep-linked short arrives already rendered but without a token.
+  // --- Playback tokens -----------------------------------------------------------------
+  /**
+   * Keeps the cards around the active one holding a token that is still valid.
+   *
+   * This is deliberately driven by "which visible card lacks a usable token" rather than
+   * by "which page was just loaded". It therefore covers every way a card can end up
+   * without one: a deep link, a poster token handed over from a profile grid, a mint that
+   * failed while the connection was down, and — the case that made a working feed stop
+   * working after a while — a token that simply expired underneath a tab left open past
+   * its two-hour lifetime.
+   */
+  const pendingTokenIds = useMemo(() => {
+    const reach = SHORTS_PLAYBACK.tokenWindow;
+    return items
+      .filter((item, index) =>
+        Math.abs(index - activeIndex) <= reach &&
+        !isPlaybackTokenUsable(tokens[item.id]) &&
+        !mintedIdsRef.current.has(item.id))
+      .map((item) => item.id);
+    // `tokenRetryNonce` re-evaluates this after mintedIdsRef is cleared by a manual retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, activeIndex, tokens, tokenRetryNonce]);
+
+  // Joined into a string so an unchanged set of ids does not re-run the effect purely
+  // because `useMemo` produced a new array identity.
+  const pendingTokenKey = pendingTokenIds.join(',');
+
   useEffect(() => {
-    if (!initialShort || initialToken) return;
+    if (!pendingTokenKey) return;
+    const ids = pendingTokenKey.split(',');
+    // Marked before the request, not after: two renders must not both fire it.
+    for (const id of ids) mintedIdsRef.current.add(id);
+
     let cancelled = false;
-    void fetchPlaybackTokens([initialShort.id]).then((minted) => {
-      if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
-    });
+    void fetchPlaybackTokens(ids)
+      .then((minted) => {
+        if (cancelled) return;
+        setTokenRequestFailed(false);
+        // An id that came back with a token is unmarked, so that when this token expires
+        // in two hours the same effect mints a replacement instead of giving up.
+        for (const id of Object.keys(minted)) mintedIdsRef.current.delete(id);
+        const refused = ids.filter((id) => !minted[id]);
+        if (Object.keys(minted).length > 0) setTokens((current) => ({ ...current, ...minted }));
+        if (refused.length > 0) {
+          setRefusedTokenIds((current) => new Set([...current, ...refused]));
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // The request itself failed, so nothing was decided about these ids — let them be
+        // asked again once the viewer retries.
+        for (const id of ids) mintedIdsRef.current.delete(id);
+        setTokenRequestFailed(true);
+      });
     return () => { cancelled = true; };
-  }, [initialShort, initialToken]);
+  }, [pendingTokenKey]);
+
+  const retryTokens = useCallback(() => {
+    mintedIdsRef.current = new Set();
+    refreshedAfterErrorRef.current = new Set();
+    setTokenRequestFailed(false);
+    setRefusedTokenIds(new Set());
+    setTokenRetryNonce((value) => value + 1);
+  }, []);
+
+  /**
+   * Renews on a timer as well as on render.
+   *
+   * The effect above only re-evaluates when items, the active card or the token map
+   * change. A viewer parked on one Short — watching a long clip, or leaving the tab open —
+   * produces none of those, so without this the token would quietly cross its expiry and
+   * the next range request the <video> makes would come back 403. This wakes up just as
+   * the soonest-expiring visible token becomes unusable and lets the mint effect run.
+   */
+  useEffect(() => {
+    const reach = SHORTS_PLAYBACK.tokenWindow;
+    const expiries = items
+      .filter((_, index) => Math.abs(index - activeIndex) <= reach)
+      .map((item) => tokens[item.id]?.exp)
+      .filter((exp): exp is number => typeof exp === 'number');
+    if (expiries.length === 0) return;
+
+    const renewAtMs =
+      (Math.min(...expiries) - SHORTS_PLAYBACK.tokenSafetyMarginSeconds) * 1000;
+    // Never zero: a timeout that fires immediately every render would be a busy loop.
+    const delay = Math.max(1000, renewAtMs - Date.now());
+    const timer = window.setTimeout(() => setTokenRetryNonce((value) => value + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [items, activeIndex, tokens]);
+
+  /**
+   * The <video> refused the media. By far the most likely cause is a token that expired
+   * between minting and playback, which the Worker answers with a 403 — so the token is
+   * discarded and re-minted ONCE rather than leaving the viewer on a dead card.
+   *
+   * Exactly once: a second failure means the media itself is unplayable, and refreshing
+   * again would be an endless mint/fail loop against both the Worker and the rate limiter.
+   */
+  const handlePlaybackError = useCallback((shortId: string) => {
+    if (refreshedAfterErrorRef.current.has(shortId)) return;
+    refreshedAfterErrorRef.current.add(shortId);
+    mintedIdsRef.current.delete(shortId);
+    setTokens((current) => {
+      if (!current[shortId]) return current;
+      const next = { ...current };
+      delete next[shortId];
+      return next;
+    });
+  }, []);
 
   // Prefetch the next page while the viewer still has a few cards left, so a swipe never
   // lands on a spinner.
@@ -219,6 +340,13 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
             <ShortCard
               short={short}
               token={tokens[short.id]}
+              // A card with no token is either still waiting for one, has been refused
+              // one, or belongs to a mint request that failed outright. The player needs
+              // to tell those apart to say something honest instead of showing black.
+              tokenFailed={tokenRequestFailed}
+              tokenRefused={refusedTokenIds.has(short.id)}
+              onRetryToken={retryTokens}
+              onPlaybackError={handlePlaybackError}
               isActive={visibility[index].isActive}
               isNear
               muted={muted}
