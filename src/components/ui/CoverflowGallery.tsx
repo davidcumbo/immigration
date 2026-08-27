@@ -71,7 +71,6 @@ const SCALE_STEP = 0.16;
 // reachable by swiping/clicking through.
 const MAX_VISIBLE = 4;
 const DEPTH = 240;
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** Horizontal travel, in px, before a drag counts as a swipe instead of a tap. */
 const SWIPE_THRESHOLD = 40;
 
@@ -126,7 +125,6 @@ export function CoverflowGallery({
   const rootRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(controlledIndex ?? 0);
   const [measured, setMeasured] = useState<number | null>(null);
-  const [layoutReady, setLayoutReady] = useState(!fitHeight);
   const reduceMotion = usePrefersReducedMotion();
 
   const n = slides.length;
@@ -154,16 +152,6 @@ export function CoverflowGallery({
     observer.observe(el);
     return () => observer.disconnect();
   }, [fitHeight]);
-
-  // `fitHeight` learns its real card dimensions only after mounting. Enabling
-  // transitions before that measurement made the stories fly from the default
-  // geometry into place whenever the feed opened. Paint the measured layout
-  // once without motion, then animate only subsequent user navigation.
-  useEffect(() => {
-    if (!fitHeight || measured === null || layoutReady) return;
-    const frame = window.requestAnimationFrame(() => setLayoutReady(true));
-    return () => window.cancelAnimationFrame(frame);
-  }, [fitHeight, layoutReady, measured]);
 
   const height = fitHeight && measured ? Math.max(120, measured - fitInset * 2) : cardHeight;
   const width = cardWidth ?? Math.round(height * aspectRatio);
@@ -243,9 +231,10 @@ export function CoverflowGallery({
     }
   };
 
-  const transitionCss = reduceMotion || !layoutReady
-    ? 'none'
-    : `transform ${duration}s ${EASE}, opacity ${duration}s ${EASE}`;
+  // Hard-disabled: no transform/opacity transition under any circumstance — cards (and the
+  // dimming overlay below) snap straight to their new position/scale/opacity, whether that's
+  // the initial layout, a click/swipe/key move, or a caller-driven activeIndex change.
+  const transitionCss = 'none';
   // 100% = the off-centre cards stay fully visible, 0% = they disappear. The
   // overlay that darkens them is the inverse of that.
   const dim = 1 - Math.max(0, Math.min(100, opacity)) / 100;
@@ -318,7 +307,6 @@ export function CoverflowGallery({
                 pointerEvents: visible ? 'auto' : 'none',
                 zIndex: visible ? MAX_VISIBLE + 1 - ax : 0,
                 backfaceVisibility: 'hidden',
-                willChange: reduceMotion ? undefined : 'transform, opacity',
               }}
             >
               {slide.src && (
@@ -350,7 +338,7 @@ export function CoverflowGallery({
                 className="pointer-events-none absolute inset-0 rounded-sm bg-black"
                 style={{
                   opacity: cardDim,
-                  transition: reduceMotion || !layoutReady ? 'none' : `opacity ${duration}s ${EASE}`,
+                  transition: transitionCss,
                 }}
               />
             </div>
