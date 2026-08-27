@@ -4,18 +4,23 @@
  * WHY THIS RESOURCE IS SAFE TO CACHE UNDER ONE GLOBAL KEY
  * -------------------------------------------------------
  * Redis does not understand Row Level Security, so a global key is only defensible when the
- * underlying policy has no per-caller predicate. Both tables qualify, and it was checked
- * rather than assumed (supabase/migrations/20260515000000_restrict_all_to_authenticated.sql):
+ * underlying policy has no per-caller predicate. Both tables qualify. This was verified
+ * against the live database rather than read off a migration file — the migrations are
+ * misleading here, because 20260515000000_restrict_all_to_authenticated.sql's
+ * `TO authenticated USING (auth.role() = 'authenticated')` policies were later replaced.
+ * The state actually in production is:
  *
- *   CREATE POLICY "Authenticated users can view countries"  ON public.countries
- *     FOR SELECT TO authenticated USING (auth.role() = 'authenticated');
- *   CREATE POLICY "Authenticated users can view continents" ON public.continents
- *     FOR SELECT TO authenticated USING (auth.role() = 'authenticated');
+ *   pg_policies:  countries_select_all / continents_select_all  SELECT  USING (true)
+ *   grants:       authenticated -> SELECT;  anon -> no grant of any kind
  *
- * There is no auth.uid(), no ownership join, no country/blocklist/membership predicate — so
- * every authenticated caller receives a byte-identical result set. Caching one copy and
- * serving it to all of them therefore discloses nothing that the caller could not already
- * read for themselves.
+ * `USING (true)` has no auth.uid(), no ownership join, no country/blocklist/membership
+ * predicate, so every caller who is allowed to read these tables receives a byte-identical
+ * result set. The gate that keeps logged-out visitors out is the missing GRANT, which
+ * PostgREST checks before RLS is even evaluated (20260827104755 revoked all anon access).
+ *
+ * Both halves matter. The `USING (true)` half is why one cached copy is correct for every
+ * caller; the GRANT half is why "every caller" means "every authenticated caller". Caching
+ * this therefore discloses nothing the caller could not already read for themselves.
  *
  * The authorization decision is NOT cached. The route re-verifies the caller's session
  * against Supabase Auth on every single request before this module is reached. The cache
