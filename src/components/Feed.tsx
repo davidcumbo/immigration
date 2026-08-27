@@ -30,8 +30,13 @@ import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
 import { fetchForYouFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
 
 type FeedMode = 'text' | 'video';
+
+// Ordem das abas para o gesto de deslizar sobre o rodapé — a mesma da barra de
+// modos abaixo, para que "deslizar para a esquerda" siga o que se vê no ecrã.
+const FEED_MODES = ['text', 'video'] as const;
 
 // Keep the home feed independent from BlogPage. Importing the page's complete
 // article catalogue here used to pull the entire blog route into the first
@@ -88,6 +93,17 @@ export function Feed() {
   // posting a story never leaves the page for /turismo.
   const [isComposingStory, setIsComposingStory] = useState(false);
   const navigate = useNavigate();
+
+  // Deslizar para o lado SOBRE o rodapé troca de aba, sem ter de chegar à barra
+  // de modos lá em cima. Lista circular: com duas abas o gesto é um alternador,
+  // por isso nenhum deslize fica sem resposta. O topo é reposto porque o
+  // conteúdo das duas abas não tem nada a ver um com o outro — manter o scroll
+  // deixaria a nova aba a abrir a meio (ou depois do fim) da lista.
+  // Só corre com sessão: a vista anónima não tem abas nenhumas.
+  useFooterSwipeTabs(FEED_MODES, feedMode, (mode) => {
+    setFeedMode(mode);
+    window.scrollTo({ top: 0 });
+  }, { enabled: !!session });
 
   // `/` stays in the public route allowlist for SEO — but the Feed it renders is the main
   // social product, which must not be reachable by an anonymous visitor. Every data-fetching

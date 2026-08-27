@@ -10,7 +10,8 @@ import { useLanguage, Language } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, animate as animateValue, motion, useMotionValue } from 'motion/react';
+import { emitFooterSwipe, hasFooterSwipeHandlers } from '../lib/footerSwipe';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
@@ -338,6 +339,147 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   // deliberately holds no unread state or subscription. It used to open its own
   // admin_user_messages channel and feed a state variable nothing read.
 
+  // --- Deslizar sobre o rodapé para trocar de aba -------------------------------
+  // O gesto existe SÓ aqui: é a barra que escuta o arrasto, nunca a página. Uma
+  // página com abas regista-se via useFooterSwipeTabs e recebe só a direção.
+  // Quando ninguém está registado (páginas sem abas) nada é armado e o toque
+  // continua a comportar-se como antes — scroll vertical e cliques nos ícones.
+  //
+  // Pointer Events, e não touch: num portátil/tablet com ecrã tátil (Windows)
+  // o toque É pointer — os touchevents ali são sintetizados por cima e podem
+  // nunca chegar. O rato é ignorado de propósito: isto é um gesto digital.
+  const navRef = useRef<HTMLElement>(null);
+  // Passou do limiar: a barra ganha a cor de destaque para dizer "larga agora
+  // e a aba muda". Estado (e não só motion value) porque muda de classe.
+  const [swipeArmed, setSwipeArmed] = useState(false);
+  const swipeArmedRef = useRef(false);
+  // A barra segue o dedo com resistência. Motion value em vez de state: isto
+  // atualiza a cada frame do arrasto e não pode custar um render por frame.
+  const dragX = useMotionValue(0);
+  // Instante do último deslize confirmado — usado para engolir o clique
+  // sintético que o browser dispara no ícone onde o dedo acabou por parar.
+  const swipedAtRef = useRef(0);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+
+    // Distância real do dedo que confirma a troca, e a folga antes de decidir
+    // se o gesto é horizontal ou vertical (abaixo dela não se mexe).
+    const COMMIT_PX = 44;
+    const AXIS_LOCK_PX = 8;
+    const MAX_OFFSET_PX = 40;
+
+    let pointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let axis: 'undecided' | 'x' | 'y' = 'undecided';
+
+    const haptic = (ms: number) => {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+      }
+    };
+
+    const setArmed = (armed: boolean) => {
+      if (armed === swipeArmedRef.current) return;
+      swipeArmedRef.current = armed;
+      setSwipeArmed(armed);
+      if (armed) haptic(8);
+    };
+
+    const reset = () => {
+      if (pointerId !== null && el.hasPointerCapture?.(pointerId)) {
+        el.releasePointerCapture(pointerId);
+      }
+      pointerId = null;
+      axis = 'undecided';
+      setArmed(false);
+      animateValue(dragX, 0, { type: 'spring', stiffness: 420, damping: 34 });
+    };
+
+    const handleDown = (e: PointerEvent) => {
+      // Gesto digital: só dedo e caneta. Com rato, a barra continua a ser
+      // apenas botões — arrastar não faz nada.
+      if (e.pointerType === 'mouse') return;
+      // Um segundo dedo não começa um gesto novo por cima do primeiro.
+      if (pointerId !== null) return;
+      // Página sem abas: não há nada para alternar, o toque segue normal.
+      if (!hasFooterSwipeHandlers()) return;
+      pointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      axis = 'undecided';
+      if (import.meta.env.DEV) {
+        console.debug(`[footer-swipe] gesto iniciado (${e.pointerType})`);
+      }
+    };
+
+    const handleMove = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (axis === 'undecided') {
+        if (Math.abs(dx) < AXIS_LOCK_PX && Math.abs(dy) < AXIS_LOCK_PX) return;
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        // A partir daqui o ponteiro é nosso mesmo que saia da barra a meio do
+        // arrasto — sem isto um gesto rápido perde os eventos e morre a meio.
+        if (axis === 'x') el.setPointerCapture?.(e.pointerId);
+      }
+      // Um gesto vertical iniciado sobre a barra continua a ser scroll da página.
+      if (axis !== 'x') return;
+
+      dragX.set(Math.sign(dx) * Math.min(Math.abs(dx) * 0.5, MAX_OFFSET_PX));
+      setArmed(Math.abs(dx) >= COMMIT_PX);
+    };
+
+    const handleUp = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      if (axis === 'x') {
+        const dx = e.clientX - startX;
+        if (import.meta.env.DEV) {
+          console.debug(`[footer-swipe] fim do gesto: ${Math.round(dx)}px (confirma a ${COMMIT_PX}px)`);
+        }
+        if (Math.abs(dx) >= COMMIT_PX) {
+          swipedAtRef.current = Date.now();
+          haptic(15);
+          // Esquerda = aba seguinte, direita = anterior (sentido de carrossel).
+          emitFooterSwipe(dx < 0 ? 'left' : 'right');
+        }
+      }
+      reset();
+    };
+
+    const handleCancel = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      reset();
+    };
+
+    el.addEventListener('pointerdown', handleDown);
+    el.addEventListener('pointermove', handleMove);
+    el.addEventListener('pointerup', handleUp);
+    el.addEventListener('pointercancel', handleCancel);
+
+    return () => {
+      el.removeEventListener('pointerdown', handleDown);
+      el.removeEventListener('pointermove', handleMove);
+      el.removeEventListener('pointerup', handleUp);
+      el.removeEventListener('pointercancel', handleCancel);
+      dragX.set(0);
+      swipeArmedRef.current = false;
+    };
+  }, [dragX]);
+
+  // A barra é toda feita de <Link>: sem isto, largar o dedo sobre um ícone no
+  // fim do deslize navegava para essa página.
+  const swallowClickAfterSwipe = (e: React.MouseEvent) => {
+    if (Date.now() - swipedAtRef.current < 400) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
@@ -349,10 +491,19 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   return (
     <div className="fixed bottom-5 left-0 right-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
       <motion.nav
+        ref={navRef}
         animate={{ y: isVisible ? 0 : 24, opacity: isVisible ? 1 : 0 }}
         transition={{ type: "spring", damping: 28, stiffness: 300 }}
+        onClickCapture={swallowClickAfterSwipe}
+        onDragStart={(e) => e.preventDefault()}
+        // pan-y: o browser fica com o scroll vertical e devolve-nos o
+        // horizontal. Sem isto o gesto lateral vira scroll da página e os
+        // pointermove nunca chegam. A barra não rola na horizontal de qualquer
+        // forma, por isso é seguro deixar sempre posto.
+        style={{ x: dragX, touchAction: 'pan-y' }}
         className={cn(
-          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border border-border rounded-sm flex items-center justify-around px-2",
+          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
+          swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
