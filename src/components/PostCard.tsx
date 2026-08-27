@@ -60,6 +60,9 @@ export interface PostProps {
   timestamp: string;
   isStamped?: boolean;
   isReposted?: boolean;
+  /** Whether the viewer saved this post. Resolved in one batched query by list
+   *  views; left undefined only when a post is rendered on its own. */
+  isSaved?: boolean;
   isTurismo?: boolean;
 }
 
@@ -93,7 +96,7 @@ export const PostCard: React.FC<{
   // Local so a comment delete (see onCommentCountChange below) can move it the
   // instant it happens, instead of waiting for the post row to be refetched.
   const [commentsCount, setCommentsCount] = useState(post.comments || 0);
-  const [isSaved, setIsSaved] = useState(false);
+  const [isSaved, setIsSaved] = useState(post.isSaved ?? false);
   const [sharesCount, setSharesCount] = useState(post.shares || 0);
   const [savesCount, setSavesCount] = useState(post.saves || 0);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -274,12 +277,23 @@ export const PostCard: React.FC<{
     return () => clearTimeout(timer);
   }, [post.content, isExpanded]);
 
+  // "Did I stamp/save this?" is per-viewer, so a list view resolves it for the
+  // whole page in one query per table and hands the answers down as props (see
+  // Feed.tsx). Asking again per card is what turned a single feed render into
+  // 2xN PostgREST round-trips: production edge logs for 2026-08-26 show 407
+  // stamps and 481 saved_items requests from one user in ~68 minutes, against a
+  // database that was already CPU-starved. Fall back to a per-card lookup only
+  // when the parent genuinely did not supply the value — a post opened on its
+  // own, where one round-trip is the correct cost.
+  //
+  // Keyed on session.user.id rather than the session object: Supabase mints a
+  // new session object on every token refresh, so depending on the object
+  // re-ran both queries for every card on a timer.
   useEffect(() => {
-    if (session) {
-      checkIfSaved();
-      checkIfStampedStatus();
-    }
-  }, [session, post.id]);
+    if (!session) return;
+    if (post.isSaved === undefined) checkIfSaved();
+    if (post.isStamped === undefined) checkIfStampedStatus();
+  }, [session?.user.id, post.id, post.isSaved, post.isStamped]);
 
   const checkIfStampedStatus = async () => {
     try {

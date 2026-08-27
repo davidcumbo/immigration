@@ -348,13 +348,19 @@ export function Feed() {
       const postIds = (postsData || []).map((p: any) => p.id);
       let stampedPostIds = new Set<string>();
       let repostedPostIds = new Set<string>();
+      let savedPostIds = new Set<string>();
       if (session && postIds.length > 0) {
-        const [{ data: myStamps }, { data: myReposts }] = await Promise.all([
+        const [{ data: myStamps }, { data: myReposts }, { data: mySaves }] = await Promise.all([
           supabase.from('stamps').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
           supabase.from('reposts').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
+          // Saved state joins the batch for the same reason as the other two:
+          // PostCard used to ask per card, which cost one round-trip per row.
+          supabase.from('saved_items').select('post_id').eq('user_id', session.user.id)
+            .eq('item_type', 'post').in('post_id', postIds),
         ]);
         stampedPostIds = new Set((myStamps || []).map((s: any) => s.post_id));
         repostedPostIds = new Set((myReposts || []).map((r: any) => r.post_id));
+        savedPostIds = new Set((mySaves || []).map((s: any) => s.post_id));
       }
 
       // Extract formatted items (same logic as before)
@@ -388,6 +394,7 @@ export function Feed() {
           timestamp: post.created_at,
           isStamped: stampedPostIds.has(post.id),
           isReposted: repostedPostIds.has(post.id),
+          isSaved: savedPostIds.has(post.id),
         };
       });
 

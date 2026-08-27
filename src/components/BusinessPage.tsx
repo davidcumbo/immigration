@@ -447,30 +447,40 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         let finalServices: any[] = [];
         
         if (otherBusinessIds.length > 0) {
+          // Services live in their own table keyed by business_id; business_profiles
+          // has no `services` column and never did. Asking for one made PostgREST
+          // reject the entire request with 42703 ("column business_profiles.services
+          // does not exist" — visible in the production postgres logs), so this block
+          // silently rendered nothing while still costing a round-trip. Reading the
+          // real table also lets the moderation filter apply, which the old shape had
+          // no way to express. Name and logo come from the specialists already loaded
+          // above, so the extra business_profiles fetch is gone entirely.
+          const businessById = new Map(finalSpecialists.map((b: any) => [b.id, b]));
           const { data: servicesData } = await supabase
-            .from('business_profiles')
-            .select('id, business_name, services, logo_url')
-            .in('id', otherBusinessIds.slice(0, 3));
-          
-          if (servicesData) {
-            servicesData.forEach((biz: any) => {
-              if (biz.services && Array.isArray(biz.services)) {
-                biz.services.slice(0, 2).forEach((s: any) => {
-                  finalServices.push({
-                    id: s.id || Math.random().toString(),
-                    title: s.title,
-                    price: s.price,
-                    currency: s.currency || 'EUR',
-                    duration: s.duration,
-                    description: s.description,
-                    businessId: biz.id,
-                    businessName: biz.business_name,
-                    businessLogo: biz.logo_url
-                  });
-                });
-              }
+            .from('services')
+            .select('id, business_id, title, price, currency, duration, description')
+            .in('business_id', otherBusinessIds.slice(0, 3))
+            .eq('status', 'active');
+
+          // Unchanged from the original intent: at most two services per business.
+          const takenPerBusiness = new Map<string, number>();
+          (servicesData || []).forEach((s: any) => {
+            const taken = takenPerBusiness.get(s.business_id) || 0;
+            if (taken >= 2) return;
+            takenPerBusiness.set(s.business_id, taken + 1);
+            const biz: any = businessById.get(s.business_id);
+            finalServices.push({
+              id: s.id,
+              title: s.title,
+              price: s.price,
+              currency: s.currency || 'EUR',
+              duration: s.duration,
+              description: s.description,
+              businessId: s.business_id,
+              businessName: biz?.business_name,
+              businessLogo: biz?.logo_url
             });
-          }
+          });
         }
         
         if (finalServices.length < 3 && profile.services && profile.services.length > 0) {

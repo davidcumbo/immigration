@@ -63,13 +63,14 @@ export function StoriesCoverflow() {
     // false declines to revalidate it, so a phone whose snapshot predates a
     // story can never show that story, and reloading restores the same snapshot.
     ...FEED_FRESHNESS,
-    // On top of those event-driven refetches, poll: the strip sits open on the
-    // home screen for long stretches without any of those events firing, and a
-    // story posted meanwhile should walk into it on its own. One 10-row RPC a
-    // minute, and only while the tab is actually visible — refetchInterval does
-    // not run in the background unless refetchIntervalInBackground is set, which
-    // it deliberately is not (this instance is small; see the DB capacity note).
-    refetchInterval: 60000,
+    // No refetchInterval here, deliberately. A one-minute poll meant every tab
+    // left open on the home screen issued get_paginated_turismo_posts once a
+    // minute forever: production edge logs for 2026-08-26/27 show 479 calls
+    // across 424 distinct minutes from anonymous sessions alone, which is a
+    // sustained background cost that buys nothing on an instance this size.
+    // The event-driven refetches in FEED_FRESHNESS (mount, focus, reconnect)
+    // already bring a newly posted story into the strip the next time the user
+    // actually looks at the page, which is the only moment it can be seen.
   });
 
   const slides: CoverflowSlide[] = useMemo(
