@@ -249,6 +249,7 @@ const en: Record<string, string> = {
   "startConversationWithAdmin": "Start a conversation with our support team.",
   "loading": "Loading...",
   "loadOlderMessages": "Load earlier messages",
+  "toastMessageSendFailed": "Could not send the message. Please try again.",
   "manageJourney": "Manage your international journey",
   "upcomingConsultations": "Upcoming Consultations",
   "viewAll": "View All",

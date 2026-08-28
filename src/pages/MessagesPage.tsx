@@ -32,6 +32,11 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import {
+  buildMessagePayload,
+  messageTableFor,
+  supportsReplies,
+} from '../lib/messagePayload';
+import {
   MESSAGE_PAGE_SIZE,
   appendRealtimeMessage,
   cursorFilter,
@@ -224,6 +229,19 @@ export function MessagesPage() {
   const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(null);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+
+  // Whether this conversation's table can store a reply. Derived from the
+  // schema-backed capability map rather than checked inline, so the UI and the
+  // insert payload can never disagree about what is supported.
+  const conversationSupportsReplies = supportsReplies(messageTableFor(selectedConv?.type));
+
+  // A reply in progress belongs to the conversation it was started in. Without
+  // this, starting a reply in the support chat and then switching to a direct
+  // conversation carried the composer banner across — quoting a message that is
+  // not in the thread on screen, and that this table could not store anyway.
+  useEffect(() => {
+    setReplyingTo(null);
+  }, [selectedConv?.id]);
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [showServices, setShowServices] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -829,33 +847,37 @@ export function MessagesPage() {
 
     try {
       const lastMsg = conversations.find(c => c.id === selectedConv.id);
-      const table = lastMsg?.type === 'admin' ? 'admin_user_messages' : 'direct_messages';
-      
-      const payload: any = {
-        sender_id: user.id,
-        receiver_id: selectedConv.id,
-        reply_to_id: replyingTo?.id
+      const table = messageTableFor(lastMsg?.type);
+
+      // The payload is assembled per table rather than shared then patched.
+      // The previous shape put reply_to_id on every message, and
+      // direct_messages has no such column — PostgREST rejected the whole
+      // insert, so replying in an ordinary conversation silently sent nothing.
+      const intent = {
+        senderId: user.id,
+        receiverId: selectedConv.id,
+        text: newMessage,
+        imageUrl,
+        replyToId: replyingTo?.id,
+        businessId: userToBusinessMap.get(selectedConv.id) || initialBusinessId,
       };
 
-      if (table === 'admin_user_messages') {
-        payload.message = newMessage;
-        payload.image_url = imageUrl;
-      } else {
-        payload.content = newMessage;
-        // If it's a direct message, we might need to include business_id if we have it
-        const businessId = userToBusinessMap.get(selectedConv.id) || initialBusinessId;
-        if (businessId) {
-          payload.business_id = businessId;
-        }
-      }
+      // Branching on the literal table name rather than passing a union lets
+      // the compiler check each payload against that table's generated row
+      // type — a second, independent guard against a stray column.
+      const { error } = table === 'admin_user_messages'
+        ? await supabase.from('admin_user_messages').insert(buildMessagePayload('admin_user_messages', intent))
+        : await supabase.from('direct_messages').insert(buildMessagePayload('direct_messages', intent));
 
-      const { error } = await supabase.from(table).insert(payload);
       if (error) throw error;
-      
+
       setNewMessage('');
       setReplyingTo(null);
     } catch (err) {
       console.error('Error sending message:', err);
+      // Previously console-only, which is how the reply bug stayed invisible:
+      // the send failed, the composer kept the text, and nothing told the user.
+      addToast(t('toastMessageSendFailed') || 'Não foi possível enviar a mensagem.', 'error');
     }
   };
 
@@ -1243,13 +1265,21 @@ export function MessagesPage() {
                                       )}
                                       onClick={(event) => event.stopPropagation()}
                                     >
-                                      <button
-                                        onClick={() => { setReplyingTo(msg); setActiveMessageActionsId(null); }}
-                                        className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
-                                        title={t('replyTitle')}
-                                      >
-                                        <MessageSquare size={12} />
-                                      </button>
+                                      {/* Replies are storable only where the table has
+                                          reply_to_id — the support conversation. Offering
+                                          the control everywhere is what surfaced the bug:
+                                          in a direct conversation it produced a send that
+                                          could only fail, silently. */}
+                                      {conversationSupportsReplies && (
+                                        <button
+                                          type="button"
+                                          onClick={() => { setReplyingTo(msg); setActiveMessageActionsId(null); }}
+                                          className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"
+                                          title={t('replyTitle')}
+                                        >
+                                          <MessageSquare size={12} />
+                                        </button>
+                                      )}
                                       <button
                                         onClick={() => { handleToggleSaveMessage(msg.id, selectedConv?.type === 'admin' ? 'group' : 'direct'); setActiveMessageActionsId(null); }}
                                         className={cn("rounded-full p-1.5 transition-colors hover:bg-surface-2", savedMessageIds.has(msg.id) ? "text-accent" : "text-muted-foreground")}
