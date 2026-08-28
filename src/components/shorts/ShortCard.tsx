@@ -20,8 +20,10 @@ import {
   toggleShortLike,
   toggleShortSave,
 } from '../../lib/shortsClient';
+import type { ShortAd } from '../../lib/shortsAds';
 import { Avatar } from '../Avatar';
 import { CommentSection } from '../CommentSection';
+import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
 import { cn } from '../../lib/utils';
 
@@ -42,6 +44,12 @@ interface ShortCardProps {
   muted: boolean;
   onToggleMuted: () => void;
   surface: ShortsSurface;
+  /**
+   * The sponsored card to show over this Short, if the feed assigned one to this slot.
+   * Unrelated to `short.is_sponsored`, which marks a paid Short — this is an ad laid over
+   * somebody else's organic clip.
+   */
+  ad?: ShortAd;
   /** Lets the feed drop a short the viewer hid, without waiting for a refetch. */
   onDismiss: (shortId: string) => void;
   onCountsChange: (shortId: string, patch: Partial<ShortFeedItem>) => void;
@@ -81,7 +89,7 @@ function RailButton({
 
 export function ShortCard({
   short, token, tokenFailed, tokenRefused, onRetryToken, onPlaybackError,
-  isActive, isNear, isNext, muted, onToggleMuted, surface, onDismiss, onCountsChange,
+  isActive, isNear, isNext, muted, onToggleMuted, surface, ad, onDismiss, onCountsChange,
 }: ShortCardProps) {
   const { user, session } = useAuth();
   const { t } = useLanguage();
@@ -283,6 +291,11 @@ export function ShortCard({
 
       {/* Creator identity + caption */}
       <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-14 pr-20 md:pb-8">
+        {/* Sponsored card, directly above the creator row. Times itself against the active
+            card and never pauses the video; it holds its slot even while hidden, so this
+            block's contents never shift under the viewer. */}
+        {ad && <ShortAdOverlay ad={ad} isActive={isActive} />}
+
         <div className="flex items-center gap-2.5">
           <Link
             to={`/specialists/${short.business_page_id}`}

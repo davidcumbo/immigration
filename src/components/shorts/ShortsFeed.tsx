@@ -4,6 +4,7 @@ import { SHORTS_PLAYBACK } from '../../lib/shortsConfig';
 import type { ShortsSurface } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { fetchPlaybackTokens, invalidatePlaybackToken, isPlaybackTokenUsable } from '../../lib/shortsClient';
+import { shortAdForIndex, useShortsAds } from '../../lib/shortsAds';
 import { ShortCard } from './ShortCard';
 
 interface ShortsFeedProps {
@@ -51,6 +52,14 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
   // Muted by default: every mobile browser refuses to autoplay audio, and starting a feed
   // with sound is hostile anyway. The choice is remembered for the session.
   const [muted, setMuted] = useState(true);
+
+  /**
+   * Sponsored cards, geo-targeted to this viewer. Fetched once per session for every
+   * surface that renders a feed — the home Shorts tab, the viewer modal opened from the
+   * home grid, and a business page's Shorts tab all go through here, so the overlay
+   * follows Shorts wherever they are watched rather than living on one screen.
+   */
+  const ads = useShortsAds();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -409,6 +418,7 @@ export function ShortsFeed({ surface, loadPage, emptyMessage, initialShort, init
               muted={muted}
               onToggleMuted={toggleMuted}
               surface={surface}
+              ad={shortAdForIndex(ads, index)}
               onDismiss={handleDismiss}
               onCountsChange={handleCountsChange}
             />

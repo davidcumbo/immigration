@@ -238,6 +238,8 @@ export type Database = {
           code_ref: string | null
           content: string | null
           created_at: string | null
+          cta_label: string | null
+          display_seconds: number | null
           duration_days: number | null
           expires_at: string | null
           id: string
@@ -255,6 +257,8 @@ export type Database = {
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
+          cta_label?: string | null
+          display_seconds?: number | null
           duration_days?: number | null
           expires_at?: string | null
           id?: string
@@ -272,6 +276,8 @@ export type Database = {
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
+          cta_label?: string | null
+          display_seconds?: number | null
           duration_days?: number | null
           expires_at?: string | null
           id?: string

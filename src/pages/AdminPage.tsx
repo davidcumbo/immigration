@@ -343,8 +343,12 @@ export function AdminPage() {
   };
   const [publicitySubTab, setPublicitySubTab] = useState<'feed' | 'cover' | 'chat'>('feed');
   const [publicityType, setPublicityType] = useState<'image' | 'text'>('image');
-  const [publicityPlacement, setPublicityPlacement] = useState<'cover' | 'chat'>('cover');
+  const [publicityPlacement, setPublicityPlacement] = useState<'cover' | 'chat' | 'shorts'>('cover');
   const [publicityDuration, setPublicityDuration] = useState<number>(4);
+  // Shorts-only. `publicityDuration` is the CAMPAIGN length in days; this is how many
+  // seconds the card sits over a playing Short before fading itself out.
+  const [publicityDisplaySeconds, setPublicityDisplaySeconds] = useState<number>(8);
+  const [publicityCtaLabel, setPublicityCtaLabel] = useState('');
   const [publicityTargetContinent, setPublicityTargetContinent] = useState('');
   const [publicityTargetCountry, setPublicityTargetCountry] = useState('');
   const [publicityTargetGroupId, setPublicityTargetGroupId] = useState('');
@@ -548,6 +552,10 @@ export function AdminPage() {
         target_continent: publicityTargetContinent || null,
         target_country: publicityTargetCountry || null,
         target_group_id: (publicityTargetGroupId && publicityTargetGroupId !== "") ? publicityTargetGroupId : null,
+        // Both are meaningful only for the Shorts overlay; left null elsewhere so the
+        // cover and chat placements keep behaving exactly as they did.
+        display_seconds: publicityPlacement === 'shorts' ? publicityDisplaySeconds : null,
+        cta_label: publicityPlacement === 'shorts' && publicityCtaLabel.trim() ? publicityCtaLabel.trim() : null,
         duration_days: publicityDuration,
         expires_at: expiresAt.toISOString(),
         status: 'active'
@@ -579,6 +587,8 @@ export function AdminPage() {
     setPublicityTargetCountry('');
     setPublicityTargetGroupId('');
     setPublicityDuration(4);
+    setPublicityDisplaySeconds(8);
+    setPublicityCtaLabel('');
   };
 
   const handleDeletePublicity = async (id: string) => {
@@ -5048,13 +5058,19 @@ export function AdminPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-semibold text-muted-foreground">{t('placement')}</label>
-                    <div className="grid grid-cols-1 p-1 bg-surface-2 rounded-sm border border-border">
-                      <button
-                        onClick={() => setPublicityPlacement('cover')}
-                        className="py-2 text-xs font-semibold rounded-sm transition-all bg-accent text-accent-foreground"
-                      >
-                        {t('profileCover')}
-                      </button>
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
+                      {(['cover', 'shorts'] as const).map((placement) => (
+                        <button
+                          key={placement}
+                          onClick={() => setPublicityPlacement(placement)}
+                          className={cn(
+                            "py-2 text-xs font-semibold rounded-sm transition-all",
+                            publicityPlacement === placement ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {placement === 'cover' ? t('profileCover') : t('shortsPlacement')}
+                        </button>
+                      ))}
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -5146,6 +5162,41 @@ export function AdminPage() {
                       />
                     </div>
                   </div>
+
+                  {/* Shorts-only. Hidden for the cover placement, which has no overlay and
+                      no button — showing these there would just be dead controls. */}
+                  {publicityPlacement === 'shorts' && (
+                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-border">
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {[5, 8, 12, 20].map((seconds) => (
+                            <button
+                              key={seconds}
+                              onClick={() => setPublicityDisplaySeconds(seconds)}
+                              className={cn(
+                                "py-2.5 rounded-sm border font-semibold text-xs transition-all",
+                                publicityDisplaySeconds === seconds ? "bg-accent text-accent-foreground border-accent" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
+                              )}
+                            >
+                              {seconds}s
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-semibold text-muted-foreground">{t('ctaLabelField')}</label>
+                        <input
+                          type="text"
+                          value={publicityCtaLabel}
+                          onChange={(e) => setPublicityCtaLabel(e.target.value.slice(0, 40))}
+                          className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
+                          placeholder={t('visitAdvertiser')}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-4">
