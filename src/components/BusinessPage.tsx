@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, ArrowLeft, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard } from 'lucide-react';
+import { MapPin, ArrowLeft, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -23,6 +23,18 @@ import type { Editor } from '@tiptap/react';
 import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
+import { AdComposerModal } from './ads/AdComposerModal';
+
+/** One of this page's own advertising submissions, as shown in the professional panel. */
+interface BusinessAdRow {
+  id: string;
+  title: string | null;
+  placement: string | null;
+  status: string | null;
+  review_note: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+}
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
 import { PostSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
@@ -257,6 +269,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [loadingMenu, setLoadingMenu] = useState(false);
   const [isSavingMenu, setIsSavingMenu] = useState(false);
   const [showProfessionalPanel, setShowProfessionalPanel] = useState(false);
+  // Sponsored advertising, submitted from the panel and approved by the administration.
+  const [showAdComposer, setShowAdComposer] = useState(false);
+  const [myAds, setMyAds] = useState<BusinessAdRow[]>([]);
   const [editForm, setEditForm] = useState<{
     business_name: string;
     categories: string[];
@@ -581,6 +596,29 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       fetchBookings();
     }
   }, [activeTab, profile.id, isOwner]);
+
+  /**
+   * This page's own advertising submissions. Only fetched once the owner actually opens the
+   * professional panel — the panel is where they are shown, and a visitor browsing the
+   * public profile has no reason to pay for this query.
+   *
+   * RLS returns a page's pending and rejected rows only to its owner (and to admins); this
+   * query does not filter on status for that reason — it cannot see anybody else's.
+   */
+  const fetchMyAds = React.useCallback(async () => {
+    const { data } = await supabase
+      .from('advertisements')
+      .select('id, title, placement, status, review_note, expires_at, created_at')
+      .eq('business_page_id', profile.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    setMyAds((data ?? []) as BusinessAdRow[]);
+  }, [profile.id]);
+
+  React.useEffect(() => {
+    if (!isOwner || !showProfessionalPanel) return;
+    void fetchMyAds();
+  }, [isOwner, showProfessionalPanel, fetchMyAds]);
 
   // Real-time subscriptions only for owners
   React.useEffect(() => {
@@ -1712,6 +1750,65 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
                        <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
                        <span className="text-xs font-semibold text-accent">{t('strategicMenuActive')}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Sponsored advertising. The page composes the ad here, but it only reaches
+                  the feed once the administration approves and sponsors it — the wording and
+                  the status list below both say so, so nobody is left waiting for something
+                  they think already published. */}
+              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
+                <div className="relative z-10">
+                  <div className="flex items-center gap-4 mb-8">
+                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform">
+                      <Megaphone size={24} />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">{t('sponsorMyPage')}</h3>
+                      <p className="text-xs text-muted-foreground font-semibold">{t('adPlanLabel')}</p>
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
+                    {t('sponsoredAdsPitch')}
+                  </p>
+                  <button
+                    onClick={() => setShowAdComposer(true)}
+                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <Megaphone size={14} /> {t('sponsorMyPage')}
+                  </button>
+
+                  {myAds.length > 0 && (
+                    <div className="mt-8 space-y-2">
+                      <h4 className="text-xs font-semibold text-foreground mb-3">{t('myAdsTitle')}</h4>
+                      {myAds.map((row) => (
+                        <div key={row.id} className="flex items-start justify-between gap-3 rounded-sm border border-border bg-surface p-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-foreground">
+                              {row.title?.trim() || t('sponsored')}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
+                              {row.placement === 'cover' ? t('profileCover') : row.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                            </p>
+                            {/* The admin's reason is the only useful thing to show on a
+                                rejection — without it the page has no idea what to fix. */}
+                            {row.status === 'rejected' && row.review_note && (
+                              <p className="mt-1 text-[11px] font-semibold text-muted-foreground opacity-80">{row.review_note}</p>
+                            )}
+                          </div>
+                          <span className={cn(
+                            "shrink-0 rounded-sm border px-2 py-0.5 text-[10px] font-bold",
+                            row.status === 'active' ? "border-accent/30 bg-accent/10 text-accent"
+                              : row.status === 'rejected' ? "border-border bg-surface-2 text-muted-foreground"
+                              : "border-border bg-surface-2 text-foreground"
+                          )}>
+                            {row.status === 'active' ? t('adStatusActive') : row.status === 'rejected' ? t('adStatusRejected') : t('adStatusPending')}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -3203,6 +3300,19 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
         )}
         <LoginRequiredModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
+      </AnimatePresence>
+
+      {/* Sponsored ad composer — the same component the admin dashboard uses, in the mode
+          that submits for approval instead of publishing live. */}
+      <AnimatePresence>
+        {showAdComposer && (
+          <AdComposerModal
+            mode="business"
+            businessPageId={profile.id}
+            onClose={() => setShowAdComposer(false)}
+            onCreated={fetchMyAds}
+          />
+        )}
       </AnimatePresence>
 
       {/* Menu Editor Modal */}

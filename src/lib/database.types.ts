@@ -233,8 +233,52 @@ export type Database = {
         }
         Relationships: []
       }
+      ad_plans: {
+        Row: {
+          created_at: string
+          currency: string
+          display_seconds: number | null
+          duration_days: number
+          id: string
+          is_active: boolean
+          name: string
+          placement: string
+          price_cents: number
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          display_seconds?: number | null
+          duration_days: number
+          id?: string
+          is_active?: boolean
+          name: string
+          placement: string
+          price_cents: number
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          display_seconds?: number | null
+          duration_days?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          placement?: string
+          price_cents?: number
+          sort_order?: number
+        }
+        Relationships: []
+      }
       advertisements: {
         Row: {
+          business_page_id: string | null
+          plan_id: string | null
+          submitted_by: string | null
+          review_note: string | null
+          reviewed_at: string | null
           code_ref: string | null
           content: string | null
           created_at: string | null
@@ -254,6 +298,11 @@ export type Database = {
           type: string | null
         }
         Insert: {
+          business_page_id?: string | null
+          plan_id?: string | null
+          submitted_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
@@ -273,6 +322,11 @@ export type Database = {
           type?: string | null
         }
         Update: {
+          business_page_id?: string | null
+          plan_id?: string | null
+          submitted_by?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
@@ -8910,6 +8964,10 @@ export type Database = {
       refund_ai_usage: {
         Args: { p_reason?: string; p_usage_event_id: string }
         Returns: Json
+      }
+      review_advertisement: {
+        Args: { p_ad_id: string; p_approve: boolean; p_note?: string }
+        Returns: Database["public"]["Tables"]["advertisements"]["Row"]
       }
       register_for_event: {
         Args: { p_contribution?: number; p_event_id: string }

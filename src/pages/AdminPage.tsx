@@ -21,6 +21,8 @@ import { useAuth } from '../lib/AuthContext';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { AdComposerModal } from '../components/ads/AdComposerModal';
+import { AD_PLAN_COLUMNS, formatAdPrice, parseAdPriceToCents, type AdPlan } from '../lib/adPlans';
 import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
@@ -341,26 +343,15 @@ export function AdminPage() {
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
-  const [publicitySubTab, setPublicitySubTab] = useState<'feed' | 'cover' | 'chat'>('feed');
-  const [publicityType, setPublicityType] = useState<'image' | 'text'>('image');
-  const [publicityPlacement, setPublicityPlacement] = useState<'cover' | 'chat' | 'feed' | 'shorts'>('cover');
-  const [publicityDuration, setPublicityDuration] = useState<number>(4);
-  // Shorts-only. `publicityDuration` is the CAMPAIGN length in days; this is how many
-  // seconds the card sits over a playing Short before fading itself out.
-  const [publicityDisplaySeconds, setPublicityDisplaySeconds] = useState<number>(8);
-  const [publicityCtaLabel, setPublicityCtaLabel] = useState('');
-  const [publicityTargetContinent, setPublicityTargetContinent] = useState('');
-  const [publicityTargetCountry, setPublicityTargetCountry] = useState('');
-  const [publicityTargetGroupId, setPublicityTargetGroupId] = useState('');
-  const [publicityTitle, setPublicityTitle] = useState('');
-  const [publicityContent, setPublicityContent] = useState('');
-  const [publicityCodeRef, setPublicityCodeRef] = useState('');
-  const [publicityLink, setPublicityLink] = useState('');
-  const [publicityImage, setPublicityImage] = useState<string | null>(null);
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [publicities, setPublicities] = useState<any[]>([]);
+  // Pricing plans the administration sells to business pages, and the blank-slate form for
+  // adding one. Editing an existing plan is deliberately not offered: a plan a page already
+  // submitted against is a quoted price, so it is deactivated and replaced, never rewritten.
+  const [adPlans, setAdPlans] = useState<AdPlan[]>([]);
+  const [adPlanForm, setAdPlanForm] = useState({ name: '', placement: 'feed', duration_days: 7, price: '', display_seconds: 8 });
   const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
   const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>({});
   const [users, setUsers] = useState<any[]>([]);
@@ -526,72 +517,69 @@ export function AdminPage() {
     is_published: true
   });
 
-  const handleCreatePublicity = async () => {
+  const handleCreateAdPlan = async () => {
+    const cents = parseAdPriceToCents(adPlanForm.price);
+    if (!adPlanForm.name.trim() || cents === null) {
+      addToast(t('invalidPrice'), 'error');
+      return;
+    }
     try {
       setLoading(true);
-      if (publicityType === 'image' && !publicityImage) {
-        addToast(t('toastUploadAnImage'), 'error');
-        return;
-      }
-      if (publicityType === 'text' && (!publicityTitle || !publicityContent)) {
-        addToast(t('toastTitleAndContentRequired'), 'error');
-        return;
-      }
-
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + publicityDuration);
-
-      const { data, error } = await supabase.from('advertisements').insert({
-        type: publicityType,
-        placement: publicityPlacement,
-        title: publicityTitle,
-        content: publicityContent,
-        image_url: publicityImage,
-        code_ref: publicityCodeRef,
-        link_url: publicityLink,
-        target_continent: publicityTargetContinent || null,
-        target_country: publicityTargetCountry || null,
-        target_group_id: (publicityTargetGroupId && publicityTargetGroupId !== "") ? publicityTargetGroupId : null,
-        // `display_seconds` only means anything for the Shorts overlay's timer. `cta_label`
-        // is read by both the Shorts overlay and the feed card's button; left null for
-        // cover/chat, which keeps behaving exactly as it did before either placement existed.
-        display_seconds: publicityPlacement === 'shorts' ? publicityDisplaySeconds : null,
-        cta_label: (publicityPlacement === 'shorts' || publicityPlacement === 'feed') && publicityCtaLabel.trim()
-          ? publicityCtaLabel.trim()
-          : null,
-        duration_days: publicityDuration,
-        expires_at: expiresAt.toISOString(),
-        status: 'active'
+      const { error } = await supabase.from('ad_plans').insert({
+        name: adPlanForm.name.trim(),
+        placement: adPlanForm.placement,
+        duration_days: Number(adPlanForm.duration_days) || 7,
+        price_cents: cents,
+        // Only carried for the Shorts placement — a feed or cover plan has no on-screen timer.
+        display_seconds: adPlanForm.placement === 'shorts' ? Number(adPlanForm.display_seconds) || 8 : null,
       });
-
       if (error) throw error;
-      
-      addToast(t('toastAdCreated'), 'success');
-      setShowCreatePublicityModal(false);
-      resetPublicityForm();
+      addToast(t('planSaved'), 'success');
+      setAdPlanForm({ name: '', placement: 'feed', duration_days: 7, price: '', display_seconds: 8 });
       fetchData();
     } catch (error: any) {
-      console.error('Error creating ad:', error);
       addToast(error.message, 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const resetPublicityForm = () => {
-    setPublicityType('image');
-    setPublicityPlacement('cover');
-    setPublicityTitle('');
-    setPublicityContent('');
-    setPublicityCodeRef('');
-    setPublicityLink('');
-    setPublicityImage(null);
-    setPublicityTargetContinent('');
-    setPublicityTargetCountry('');
-    setPublicityTargetGroupId('');
-    setPublicityDuration(4);
-    setPublicityDisplaySeconds(8);
-    setPublicityCtaLabel('');
+  const handleDeleteAdPlan = async (id: string) => {
+    if (!confirm(t('confirmDelete') || 'Eliminar?')) return;
+    try {
+      const { error } = await supabase.from('ad_plans').delete().eq('id', id);
+      if (error) throw error;
+      addToast(t('planDeleted'), 'success');
+      fetchData();
+    } catch (error: any) {
+      addToast(error.message, 'error');
+    }
+  };
+
+  /**
+   * Approving is what sponsors a business's submission and puts it live.
+   *
+   * Routed through the `review_advertisement` RPC rather than a direct UPDATE so the expiry
+   * is computed in Postgres from the plan the page actually chose — a duration the browser
+   * cannot influence — and so the status flip and the expiry land in one statement.
+   */
+  const handleReviewAd = async (adId: string, approve: boolean) => {
+    const note = approve ? null : (prompt(t('rejectAd') + ':') ?? null);
+    try {
+      setActionLoading(true);
+      const { error } = await supabase.rpc('review_advertisement', {
+        p_ad_id: adId,
+        p_approve: approve,
+        p_note: note,
+      });
+      if (error) throw error;
+      addToast(approve ? t('adApproved') : t('adRejected'), 'success');
+      fetchData();
+    } catch (error: any) {
+      addToast(error.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleDeletePublicity = async (id: string) => {
@@ -1220,6 +1208,13 @@ export function AdminPage() {
           supabase.from('community_groups').select('*').order('name')
         ]);
         setPublicities(ads || []);
+        // Pricing plans are edited on the same tab the campaigns live on, so they load with
+        // it rather than behind their own fetch.
+        const { data: plans } = await supabase
+          .from('ad_plans')
+          .select(AD_PLAN_COLUMNS)
+          .order('sort_order');
+        setAdPlans((plans ?? []) as AdPlan[]);
         setContinents(conts || []);
         setGroups(commGroups || []);
       } else if (activeTab === 'users') {
@@ -1422,35 +1417,6 @@ export function AdminPage() {
     }
   };
 
-  const handleContinentChangeForPublicity = async (continentName: string) => {
-    setPublicityTargetContinent(continentName);
-    setPublicityTargetCountry('');
-    if (!continentName) {
-      setCountries([]);
-      return;
-    }
-    const continent = continents.find(c => c.name === continentName);
-    if (continent) {
-      const { data } = await supabase.from('countries').select('*').eq('continent_id', continent.id).order('name');
-      setCountries(data || []);
-    }
-  };
-
-  const handlePublicityImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setLoading(true);
-      const { url: publicUrl } = await uploadToR2('publicity', file);
-      setPublicityImage(publicUrl);
-      addToast(t('toastImageUploaded'), 'success');
-    } catch (error: any) {
-      addToast(t('errLoadImagePrefix') + error.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleReportAction = async (reportId: string, action: 'resolve' | 'dismiss' | 'ban', reportedUserId?: string) => {
     try {
@@ -2714,20 +2680,142 @@ export function AdminPage() {
                     <p className="text-xs font-semibold text-muted-foreground opacity-70 mt-1">{t('coverChatAdConfigDesc')}</p>
                   </div>
                   <button 
-                    onClick={() => { resetPublicityForm(); setShowCreatePublicityModal(true); }}
+                    onClick={() => setShowCreatePublicityModal(true)}
                     className="px-6 py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
                   >
                     <Plus size={16} /> {t('createNewAd')}
                   </button>
                 </div>
-                
+
+                {/* Approval queue. Business pages submit through the same form this
+                    dashboard uses, but their rows land as `pending` and only go live once
+                    sponsored here. Shown above the campaign grid because it is the only part
+                    of this tab where somebody else is waiting on the administration. */}
+                <div className="bg-surface/30 border border-border rounded-sm p-6">
+                  <h4 className="text-sm font-semibold text-foreground mb-1">{t('pendingAdsTitle')}</h4>
+                  <p className="text-xs font-semibold text-muted-foreground opacity-70 mb-6">{t('adReviewNotice')}</p>
+                  {publicities.filter((ad) => ad.status === 'pending').length === 0 ? (
+                    <p className="py-8 text-center text-xs font-semibold text-muted-foreground">{t('noPendingAds')}</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {publicities.filter((ad) => ad.status === 'pending').map((ad) => {
+                        const plan = adPlans.find((p) => p.id === ad.plan_id);
+                        return (
+                          <div key={ad.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-sm border border-border bg-surface p-4">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-foreground">{ad.title || t('sponsored')}</p>
+                              <p className="mt-1 text-xs font-bold text-muted-foreground">
+                                {ad.placement === 'cover' ? t('profileCover') : ad.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                                {plan ? ` · ${plan.name} · ${formatAdPrice(plan.price_cents, plan.currency)}` : ''}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button
+                                onClick={() => handleReviewAd(ad.id, false)}
+                                disabled={actionLoading}
+                                className="px-4 py-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                              >
+                                {t('rejectAd')}
+                              </button>
+                              <button
+                                onClick={() => handleReviewAd(ad.id, true)}
+                                disabled={actionLoading}
+                                className="px-4 py-2 rounded-sm border border-accent bg-accent text-xs font-semibold text-accent-foreground hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
+                              >
+                                {t('approveAd')}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Pricing. What a business page pays for each placement. */}
+                <div className="bg-surface/30 border border-border rounded-sm p-6">
+                  <h4 className="text-sm font-semibold text-foreground mb-1">{t('adPlansTitle')}</h4>
+                  <p className="text-xs font-semibold text-muted-foreground opacity-70 mb-6">{t('adPlansDesc')}</p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+                    <input
+                      type="text"
+                      value={adPlanForm.name}
+                      onChange={(e) => setAdPlanForm({ ...adPlanForm, name: e.target.value })}
+                      placeholder={t('planNameLabel')}
+                      className="bg-surface border border-border rounded-sm p-3 text-xs font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
+                    />
+                    <select
+                      value={adPlanForm.placement}
+                      onChange={(e) => setAdPlanForm({ ...adPlanForm, placement: e.target.value })}
+                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
+                    >
+                      <option value="feed">{t('feedPlacement')}</option>
+                      <option value="shorts">{t('shortsPlacement')}</option>
+                      <option value="cover">{t('profileCover')}</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      value={adPlanForm.duration_days}
+                      onChange={(e) => setAdPlanForm({ ...adPlanForm, duration_days: Number(e.target.value) })}
+                      placeholder={t('daysLabel')}
+                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={adPlanForm.price}
+                      onChange={(e) => setAdPlanForm({ ...adPlanForm, price: e.target.value })}
+                      placeholder={`${t('priceLabel')} (€)`}
+                      className="bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
+                    />
+                    <button
+                      onClick={handleCreateAdPlan}
+                      className="px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                    >
+                      {t('newAdPlan')}
+                    </button>
+                  </div>
+
+                  {adPlans.length === 0 ? (
+                    <p className="py-6 text-center text-xs font-semibold text-muted-foreground">{t('noAdPlansAvailable')}</p>
+                  ) : (
+                    <div className="border border-border rounded-sm divide-y divide-border">
+                      {adPlans.map((plan) => (
+                        <div key={plan.id} className="flex items-center justify-between p-4">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-foreground">{plan.name}</p>
+                            <p className="mt-1 text-xs font-bold text-muted-foreground">
+                              {plan.placement === 'cover' ? t('profileCover') : plan.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
+                              {' · '}{plan.duration_days} {t('daysLabel')}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm font-semibold text-accent">{formatAdPrice(plan.price_cents, plan.currency)}</span>
+                            <button
+                              onClick={() => handleDeleteAdPlan(plan.id)}
+                              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
+                              aria-label={t('delete')}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {publicities.length === 0 ? (
+                  {/* Pending submissions live in the approval queue above; showing them
+                      here too would list the same ad twice on one screen. */}
+                  {publicities.filter((ad) => ad.status !== 'pending').length === 0 ? (
                     <div className="col-span-full py-20 text-center text-muted-foreground bg-surface/30 rounded-sm border border-dashed border-border text-xs">
                       {t('noAdvertisingFound')}
                     </div>
                   ) : (
-                    publicities.map((ad) => (
+                    publicities.filter((ad) => ad.status !== 'pending').map((ad) => (
                       <div key={ad.id} className="bg-surface/30 border border-border rounded-sm overflow-hidden group hover:border-accent/30 transition-all">
                         <div className="h-48 bg-background relative overflow-hidden">
                           {ad.type === 'image' ? (
@@ -2747,6 +2835,13 @@ export function AdminPage() {
                             <div className="px-2 py-1 bg-background border border-border text-foreground text-xs font-semibold rounded-sm">
                               {ad.type}
                             </div>
+                            {/* A rejected campaign stays in the list so the decision is
+                                auditable, so the grid has to say which one it is looking at. */}
+                            {ad.status === 'rejected' && (
+                              <div className="px-2 py-1 bg-background border border-border text-muted-foreground text-xs font-semibold rounded-sm">
+                                {t('adStatusRejected')}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="p-6 space-y-4">
@@ -5035,246 +5130,16 @@ export function AdminPage() {
       {/* Detail Modal (for verifications) */}
       <AnimatePresence>
       </AnimatePresence>
+      {/* The advertisement form lives in one shared component (see AdComposerModal):
+          this dashboard and a business page's professional panel render the SAME form, so
+          what an ad contains cannot drift between the two places that create one. */}
       <AnimatePresence>
         {showCreatePublicityModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-surface border border-border rounded-sm w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            >
-              <div className="p-6 border-b border-border flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">{t('createNewAd')}</h3>
-                  <p className="text-sm font-semibold text-muted-foreground mt-1">{t('configureTargetedAdParams')}</p>
-                </div>
-                <button
-                  onClick={() => setShowCreatePublicityModal(false)}
-                  className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
-                >
-                  <Plus size={20} className="rotate-45" />
-                </button>
-              </div>
-
-              <div className="p-6 space-y-6 overflow-y-auto">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('placement')}</label>
-                    <div className="grid grid-cols-3 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
-                      {(['cover', 'feed', 'shorts'] as const).map((placement) => (
-                        <button
-                          key={placement}
-                          onClick={() => setPublicityPlacement(placement)}
-                          className={cn(
-                            "py-2 text-xs font-semibold rounded-sm transition-all",
-                            publicityPlacement === placement ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          {placement === 'cover' ? t('profileCover') : placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('contentType')}</label>
-                    <div className="grid grid-cols-2 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
-                      {['image', 'text'].map((t) => (
-                        <button
-                          key={t}
-                          onClick={() => setPublicityType(t as any)}
-                          className={cn(
-                            "py-2 text-xs font-semibold rounded-sm transition-all",
-                            publicityType === t ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          {t === 'image' ? 'Imagem' : 'Escrita'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-4 bg-surface-2 p-6 rounded-sm border border-border">
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-muted-foreground">{t('adTitle')}</label>
-                    <input
-                      type="text"
-                      value={publicityTitle}
-                      onChange={(e) => setPublicityTitle(e.target.value)}
-                      className="w-full bg-surface border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
-                      placeholder={t('specialTravelOfferPlaceholder')}
-                    />
-                  </div>
-
-                  {publicityType === 'image' ? (
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('imageUpload2')}</label>
-                      <div className="relative group cursor-pointer">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handlePublicityImageUpload}
-                          className="absolute inset-0 opacity-0 cursor-pointer z-10"
-                        />
-                        <div className="h-48 border-2 border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-3 transition-all group-hover:border-accent/50 bg-surface text-center">
-                          {publicityImage ? (
-                            <img src={publicityImage} className="w-full h-full object-cover rounded-sm" />
-                          ) : (
-                            <>
-                              <div className="w-12 h-12 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                                <Plus size={24} />
-                              </div>
-                              <p className="text-sm font-semibold text-muted-foreground px-4">{t('clickToSelectImage')}</p>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('contentDescription')}</label>
-                      <textarea
-                        value={publicityContent}
-                        onChange={(e) => setPublicityContent(e.target.value)}
-                        className="w-full bg-surface border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors h-32 resize-none"
-                        placeholder={t('describeOfferPlaceholder')}
-                      />
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('buttonIdCode')}</label>
-                      <input
-                        type="text"
-                        value={publicityCodeRef}
-                        onChange={(e) => setPublicityCodeRef(e.target.value)}
-                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
-                        placeholder={t('promoCodePlaceholder')}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('externalLink')}</label>
-                      <input
-                        type="text"
-                        value={publicityLink}
-                        onChange={(e) => setPublicityLink(e.target.value)}
-                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs text-foreground outline-none focus:border-accent/50 transition-colors"
-                        placeholder="https://exemplo.com"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Hidden for the cover placement, which has no overlay and no button —
-                      showing these there would just be dead controls. The seconds control is
-                      shorts-only (a feed card has no timer, it just sits in the scroll); the
-                      button-text field applies to both, since a feed card carries a CTA too. */}
-                  {(publicityPlacement === 'shorts' || publicityPlacement === 'feed') && (
-                    <div className={cn("grid gap-4 pt-2 border-t border-border", publicityPlacement === 'shorts' ? "grid-cols-2" : "grid-cols-1")}>
-                      {publicityPlacement === 'shorts' && (
-                        <div className="space-y-2">
-                          <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
-                          <div className="grid grid-cols-4 gap-2">
-                            {[5, 8, 12, 20].map((seconds) => (
-                              <button
-                                key={seconds}
-                                onClick={() => setPublicityDisplaySeconds(seconds)}
-                                className={cn(
-                                  "py-2.5 rounded-sm border font-semibold text-xs transition-all",
-                                  publicityDisplaySeconds === seconds ? "bg-accent text-accent-foreground border-accent" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
-                                )}
-                              >
-                                {seconds}s
-                              </button>
-                            ))}
-                          </div>
-                          <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground">{t('ctaLabelField')}</label>
-                        <input
-                          type="text"
-                          value={publicityCtaLabel}
-                          onChange={(e) => setPublicityCtaLabel(e.target.value.slice(0, 40))}
-                          className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors"
-                          placeholder={t('visitAdvertiser')}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Globe size={14} className="text-accent" /> {t('geographicTargeting')}
-                  </h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('continentLabel')}</label>
-                      <select
-                        value={publicityTargetContinent}
-                        onChange={(e) => handleContinentChangeForPublicity(e.target.value)}
-                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
-                      >
-                        <option value="">{t('allContinentsOption')}</option>
-                        {continents.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                      </select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold text-muted-foreground">{t('countryFieldLabel')}</label>
-                      <select
-                        value={publicityTargetCountry}
-                        disabled={!publicityTargetContinent}
-                        onChange={(e) => setPublicityTargetCountry(e.target.value)}
-                        className="w-full bg-surface border border-border rounded-sm p-3 text-xs font-bold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none disabled:opacity-50"
-                      >
-                        <option value="">{t('allCountriesOption')}</option>
-                        {countries.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-2">
-                    <Clock size={14} className="text-accent" /> {t('campaignDuration')}
-                  </h4>
-                  <div className="grid grid-cols-4 gap-3">
-                    {[4, 10, 20, 30].map((days) => (
-                      <button
-                        key={days}
-                        onClick={() => setPublicityDuration(days)}
-                        className={cn(
-                          "py-4 rounded-sm border font-semibold text-sm transition-all",
-                          publicityDuration === days ? "bg-accent text-accent-foreground border-accent" : "bg-surface-2 text-muted-foreground border-border hover:border-accent/30"
-                        )}
-                      >
-                        {days} Dias
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-              </div>
-
-              <div className="p-6 bg-surface-2 flex items-center justify-end gap-4 border-t border-border">
-                <button
-                  onClick={() => setShowCreatePublicityModal(false)}
-                  className="px-6 py-2.5 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  onClick={handleCreatePublicity}
-                  className="flex items-center justify-center px-8 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
-                >
-                  {t('publishAd')}
-                </button>
-              </div>
-            </motion.div>
-          </div>
+          <AdComposerModal
+            mode="admin"
+            onClose={() => setShowCreatePublicityModal(false)}
+            onCreated={fetchData}
+          />
         )}
       </AnimatePresence>
       </main>
