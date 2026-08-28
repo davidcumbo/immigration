@@ -140,6 +140,14 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
+  // Swiping on inside the viewer continues through THIS page's Shorts, which is what makes
+  // the modal feel like part of the profile rather than a detour into the global feed.
+  const loadPageShorts = useCallback(
+    ({ before }: { excludeIds: string[]; before: string | null }) =>
+      fetchPageShorts(businessPageId, 30, before),
+    [businessPageId]
+  );
+
   const handleDelete = useCallback(async (shortId: string) => {
     setDeletingId(shortId);
     try {
@@ -303,7 +311,9 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       {selectedShortId && (
         <ShortViewerModal
           shortId={selectedShortId}
-          businessPageId={businessPageId}
+          surface="page"
+          loadPage={loadPageShorts}
+          resetKey={`${businessPageId}-${selectedShortId}`}
           initialShort={liveItems.find((item) => item.id === selectedShortId)}
           initialToken={tokens[selectedShortId]}
           onClose={() => setSelectedShortId(null)}

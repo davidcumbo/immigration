@@ -1,22 +1,40 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, Video, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
-import { fetchPageShorts, fetchShortById } from '../../lib/shortsClient';
+import { fetchShortById } from '../../lib/shortsClient';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
+import type { ShortsSurface } from '../../lib/shortsConfig';
 import { ShortsFeed } from './ShortsFeed';
 
 interface Props {
   shortId: string;
-  businessPageId: string;
+  /**
+   * Which stream keeps playing once the opened Short ends. The caller owns this because
+   * the answer depends entirely on where the Short was opened FROM — a business profile
+   * continues through that page's Shorts, the home grid continues through the browse
+   * feed. Same signature ShortsFeed expects, so it is passed straight through.
+   */
+  loadPage: (cursor: { excludeIds: string[]; before: string | null }) => Promise<ShortFeedItem[]>;
+  /** Analytics bucket for everything watched in this modal. */
+  surface: ShortsSurface;
+  /** Changing this restarts the stream — see ShortsFeed's reset effect. */
+  resetKey: string;
   initialShort?: ShortFeedItem;
   initialToken?: ShortPlaybackToken;
+  emptyMessage?: string;
   onClose: () => void;
 }
 
-/** Opens a Short over its profile, preserving the profile tab and scroll position. */
-export function ShortViewerModal({ shortId, businessPageId, initialShort, initialToken, onClose }: Props) {
+/**
+ * Opens a Short over whatever surface launched it, preserving that surface's tab and
+ * scroll position — no route change, so closing returns to exactly the same view.
+ */
+export function ShortViewerModal({
+  shortId, loadPage, surface, resetKey, initialShort, initialToken,
+  emptyMessage = 'Este Short já não está disponível.', onClose,
+}: Props) {
   const { data: fetchedShort = null, isLoading, isError } = useQuery({
     queryKey: ['shorts-viewer', shortId],
     queryFn: () => fetchShortById(shortId),
@@ -24,11 +42,6 @@ export function ShortViewerModal({ shortId, businessPageId, initialShort, initia
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
   const short = initialShort ?? fetchedShort;
-  const loadPage = useCallback(
-    ({ before }: { excludeIds: string[]; before: string | null }) =>
-      fetchPageShorts(businessPageId, 30, before),
-    [businessPageId]
-  );
 
   useEffect(() => {
     const overflow = document.body.style.overflow;
@@ -69,18 +82,18 @@ export function ShortViewerModal({ shortId, businessPageId, initialShort, initia
         ) : short ? (
           <ShortsFeed
             key={shortId}
-            surface="page"
+            surface={surface}
             loadPage={loadPage}
             initialShort={short}
             initialToken={initialToken}
-            resetKey={`${businessPageId}-${shortId}`}
-            emptyMessage="Este Short já não está disponível."
+            resetKey={resetKey}
+            emptyMessage={emptyMessage}
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center text-white/75">
             <Video size={30} />
             <p className="text-sm font-semibold">
-              {isError ? 'Não foi possível abrir este Short.' : 'Este Short já não está disponível.'}
+              {isError ? 'Não foi possível abrir este Short.' : emptyMessage}
             </p>
           </div>
         )}

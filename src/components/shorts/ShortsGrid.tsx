@@ -11,6 +11,12 @@ interface ShortsGridProps {
   tokens: Record<string, ShortPlaybackToken>;
   loading: boolean;
   emptyMessage: string;
+  /**
+   * Opens the Short in place (a modal over the current surface) instead of navigating to
+   * /shorts/:id. The href stays on the tile either way, so ctrl/cmd/middle-click still
+   * opens the standalone page in a new tab — only a plain click is intercepted.
+   */
+  onSelect?: (short: ShortFeedItem) => void;
 }
 
 /**
@@ -18,16 +24,16 @@ interface ShortsGridProps {
  *
  * Three tight columns of 9:16 posters, the layout every short-video product converged on
  * because it shows the most thumbnails per screen while keeping each one's real aspect
- * ratio. Deliberately NOT a second vertical player: this is for scanning many Shorts at
- * once, and tapping one opens the existing full-screen player at /shorts/:id rather than
- * forking a parallel playback implementation.
+ * ratio. Deliberately NOT a second vertical player: tapping one hands the Short to the
+ * existing full-screen player — in a modal when the caller passes `onSelect`, otherwise
+ * by navigating to /shorts/:id — rather than forking a parallel playback implementation.
  *
  * Nothing here mounts a <video>. A grid of autoplaying videos is what makes a feed
  * download hundreds of megabytes and stall a mid-range phone — the posters are static
  * images served from the same tokenized media route, so a screenful of tiles costs a
  * screenful of thumbnails.
  */
-export function ShortsGrid({ items, tokens, loading, emptyMessage }: ShortsGridProps) {
+export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect }: ShortsGridProps) {
   if (items.length === 0) {
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-sm border border-border bg-surface px-6 text-center">
@@ -51,6 +57,15 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage }: ShortsGridP
           <Link
             key={short.id}
             to={`/shorts/${short.id}`}
+            onClick={(event) => {
+              if (!onSelect) return;
+              // Leave every "open in a new tab" gesture to the browser — the href is real
+              // and still works. Only a plain primary click becomes the in-place modal.
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (event.button !== 0) return;
+              event.preventDefault();
+              onSelect(short);
+            }}
             aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
             className="group relative block aspect-[9/16] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >

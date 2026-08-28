@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, Clapperboard, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText, Search, MessageSquare, Bell } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -26,8 +26,13 @@ import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
 import { ShortsGrid } from './shorts/ShortsGrid';
+// Lazy on purpose: Feed sits in the entry chunk, and pulling the player (ShortsFeed ->
+// ShortCard -> playback) in eagerly put ~25KB of video code into every Home load for
+// something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
+const ShortViewerModal = lazy(() => import('./shorts/ShortViewerModal'));
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
 import { fetchBrowseFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
+import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
@@ -573,6 +578,20 @@ export function Feed() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shortsGridItems]);
 
+  // Tapping a tile opens the player over the feed, exactly like a business profile's
+  // Shorts tab does — no route change, so closing lands back on the same grid at the same
+  // scroll position instead of on /shorts with its own tab bar.
+  const [selectedShort, setSelectedShort] = useState<ShortFeedItem | null>(null);
+
+  // Swiping on inside the viewer continues through the same browse feed the grid shows,
+  // picking up right after the Short that was opened (ShortsFeed passes the last item's
+  // published_at as `before`).
+  const loadBrowsePage = useCallback(
+    ({ before }: { excludeIds: string[]; before: string | null }) =>
+      fetchBrowseFeed(SHORTS_PLAYBACK.feedPageSize, before),
+    []
+  );
+
   useEffect(() => {
     if (data && !loggedFirstFeedDataRef.current && import.meta.env.DEV) {
       loggedFirstFeedDataRef.current = true;
@@ -871,6 +890,7 @@ export function Feed() {
                 tokens={shortsGridTokens}
                 loading={isLoadingShortsGrid}
                 emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+                onSelect={setSelectedShort}
               />
             ) : (
             <div
@@ -1195,6 +1215,29 @@ export function Feed() {
       </div>
 
       <StoryComposer open={isComposingStory} onClose={() => setIsComposingStory(false)} />
+
+      {selectedShort && (
+        // No fallback: the modal paints its own full-screen black surface, and a spinner
+        // behind it would flash the feed for one frame on a chunk that is already cached
+        // after the first open.
+        <Suspense fallback={null}>
+        <ShortViewerModal
+          shortId={selectedShort.id}
+          // Not "for_you": this stream is shorts_browse_feed, which is deliberately
+          // unranked and unpersonalized, so bucketing its views with the ranked feed's
+          // would quietly distort that feed's own numbers. `direct` is the existing
+          // surface for "the viewer picked this exact Short" and is otherwise unused.
+          // The DB CHECK on short_view_events.surface allows only these four values.
+          surface="direct"
+          loadPage={loadBrowsePage}
+          resetKey={`feed-browse-${selectedShort.id}`}
+          initialShort={selectedShort}
+          initialToken={shortsGridTokens[selectedShort.id]}
+          emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+          onClose={() => setSelectedShort(null)}
+        />
+        </Suspense>
+      )}
     </>
   );
 }
