@@ -223,16 +223,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
       {/* Right: User Stats & Actions */}
       <div className="flex items-center gap-4 ml-auto">
         <div className="flex items-center gap-2">
-          {/* Search Button (Mobile Only, Home only — internal pages use the back+title header instead) */}
-          {isHome && (
-            <Link
-              to="/search"
-              className="p-2 text-foreground hover:bg-surface-2 rounded transition-all md:hidden"
-              title={t('search') || 'Pesquisar'}
-            >
-              <Search size={20} />
-            </Link>
-          )}
+          {/* This used to be a mobile-only Search button, shown on Home alone (internal
+              pages use the back+title header instead, which has no room for it). Home's
+              own Feed now carries a search icon in its mode bar instead — mobile AND
+              desktop — so this button has no route left to render on and was removed. */}
 
           {session ? (
             <>
@@ -260,34 +254,40 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 <span className="text-sm">{t('createPost') || 'Criar'}</span>
               </Link>
 
-              {/* Messages Button — mobile-visible on Home only; always visible on desktop */}
-              <Link
-                to="/messages"
-                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
-                title={t('messages') || 'Mensagens'}
-              >
-                <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
-                {hasNewMessages && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
-                )}
-              </Link>
+              {/* Messages/Notifications/Avatar: on every OTHER route, mobile-hidden
+                  (back+title header covers mobile there instead) and always visible on
+                  desktop — unchanged. On Home they used to always show (both mobile and
+                  desktop); now Home's own Feed carries all three in its mode bar instead,
+                  at every width, so none of the three render here for Home at all. */}
+              {!isHome && (
+                <>
+                  <Link
+                    to="/messages"
+                    className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
+                    title={t('messages') || 'Mensagens'}
+                  >
+                    <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
+                    {hasNewMessages && (
+                      <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
+                    )}
+                  </Link>
 
-              {/* Notifications Button — mobile-visible on Home only; always visible on desktop */}
-              <Link
-                to="/notifications"
-                className={cn("p-2 text-foreground hover:bg-surface-2 rounded transition-all relative", !isHome && "max-md:hidden")}
-                title={t('notifications') || 'Notificações'}
-              >
-                <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
-                {hasNewNotifications && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
-                )}
-              </Link>
+                  <Link
+                    to="/notifications"
+                    className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
+                    title={t('notifications') || 'Notificações'}
+                  >
+                    <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
+                    {hasNewNotifications && (
+                      <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-surface" />
+                    )}
+                  </Link>
 
-              {/* User Profile Avatar — mobile-visible on Home only; always visible on desktop */}
-              <Link to="/profile" className={cn("w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all", !isHome && "max-md:hidden")}>
-                <Avatar src={profile?.avatar_url} className="w-full h-full" />
-              </Link>
+                  <Link to="/profile" className="w-8 h-8 rounded-full overflow-hidden border border-border hover:brightness-110 transition-all max-md:hidden">
+                    <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                  </Link>
+                </>
+              )}
             </>
           ) : (
             <Link

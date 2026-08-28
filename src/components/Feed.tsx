@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, Clapperboard, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, Clapperboard, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText, Search, MessageSquare, Bell } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
@@ -31,6 +31,7 @@ import { fetchForYouFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
+import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { AnimatePresence, motion } from 'motion/react';
 
 type FeedMode = 'text' | 'video';
@@ -69,7 +70,11 @@ const SIDEBAR_BLOG_FALLBACK = [
 const SHORTS_GRID_PAGE_SIZE = 24;
 
 export function Feed() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  // Search/Messages/Notifications/Avatar used to live in the site header
+  // (Navbar) on Home; they now live in the mode bar below instead, so this
+  // is the one place that needs the unread badges.
+  const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
   const { t } = useLanguage();
   const loaderRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -729,31 +734,75 @@ export function Feed() {
                   { mode: 'video' as const, icon: Clapperboard, label: t('feedTabShorts') || 'Shorts' },
                 ]).map(({ mode, icon: Icon, label }, i) => (
                   <React.Fragment key={mode}>
-                    {/* The create menu sits between the two tabs — Texto — + —
-                        Vídeos — rather than on the stories band above, which
-                        carries no controls of its own. Square and in the
-                        inactive tab's colours so it reads as an action, not a
-                        third tab. */}
+                    {/* Everything that used to live in the site header on Home
+                        — search, messages, the create menu, notifications,
+                        profile — now lives here instead, between the two
+                        tabs. Search/messages sit to the left of +, matching
+                        their old left-to-right order in the header; the
+                        header no longer renders any of these on Home (see
+                        Navbar). Texto/Shorts stay `flex-1` at the two
+                        extremities and simply get squeezed by the fixed-width
+                        icons now sitting between them — their label is
+                        icon-only below `sm:` so it never wraps or truncates
+                        on a narrow phone. */}
                     {i === 1 && (
-                      <button
-                        onClick={() => setIsCreateMenuOpen((open) => !open)}
-                        aria-label={t('createMenuBtn') || 'Criar'}
-                        aria-expanded={isCreateMenuOpen}
-                        className={cn(
-                          "h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border transition-all active:scale-95",
-                          isCreateMenuOpen
-                            ? "bg-accent/10 border-accent text-accent"
-                            : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        <motion.span
-                          animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
-                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                          className="flex"
+                      <>
+                        <Link
+                          to="/search"
+                          title={t('search') || 'Pesquisar'}
+                          className="h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
                         >
-                          <Plus size={16} />
-                        </motion.span>
-                      </button>
+                          <Search size={15} />
+                        </Link>
+                        <Link
+                          to="/messages"
+                          title={t('messages') || 'Mensagens'}
+                          className="relative h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                        >
+                          <MessageSquare size={15} className={cn(hasNewMessages && "text-accent")} />
+                          {hasNewMessages && (
+                            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+                          )}
+                        </Link>
+
+                        <button
+                          onClick={() => setIsCreateMenuOpen((open) => !open)}
+                          aria-label={t('createMenuBtn') || 'Criar'}
+                          aria-expanded={isCreateMenuOpen}
+                          className={cn(
+                            "h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border transition-all active:scale-95",
+                            isCreateMenuOpen
+                              ? "bg-accent/10 border-accent text-accent"
+                              : "border-border bg-surface-2 text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <motion.span
+                            animate={{ rotate: isCreateMenuOpen ? 45 : 0 }}
+                            transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                            className="flex"
+                          >
+                            <Plus size={16} />
+                          </motion.span>
+                        </button>
+
+                        <Link
+                          to="/notifications"
+                          title={t('notifications') || 'Notificações'}
+                          className="relative h-full aspect-square shrink-0 flex items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground hover:text-foreground transition-all active:scale-95"
+                        >
+                          <Bell size={15} className={cn(hasNewNotifications && "fill-foreground")} />
+                          {hasNewNotifications && (
+                            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-accent rounded-full border border-surface" />
+                          )}
+                        </Link>
+                        <Link
+                          to="/profile"
+                          title={t('profile') || 'Perfil'}
+                          className="h-full aspect-square shrink-0 rounded-sm overflow-hidden border border-border hover:brightness-110 transition-all active:scale-95"
+                        >
+                          <Avatar src={profile?.avatar_url} className="w-full h-full" />
+                        </Link>
+                      </>
                     )}
                     <button
                       onClick={() => { setFeedMode(mode); setIsCreateMenuOpen(false); }}
@@ -766,7 +815,7 @@ export function Feed() {
                       )}
                     >
                       <Icon size={14} className="shrink-0" />
-                      {label}
+                      <span className="hidden sm:inline">{label}</span>
                     </button>
                   </React.Fragment>
                 ))}
