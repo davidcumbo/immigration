@@ -360,8 +360,11 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
   const isAuthPage = ['/auth', '/reset-password'].includes(location.pathname);
-  const hideNavbar = isAuthPage || location.pathname === '/admin';
   const isFeed = location.pathname === '/';
+  // Home no longer needs the site header at all — search, messages,
+  // notifications and the profile avatar all moved into the Feed's own mode
+  // bar (see Feed.tsx), so the top Navbar would just be an empty logo strip.
+  const hideNavbar = isAuthPage || location.pathname === '/admin' || isFeed;
 
   const searchParams = new URLSearchParams(location.search);
   const isChatOpenOnMobile = (location.pathname === '/messages' && searchParams.has('id')) || 

@@ -551,6 +551,10 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
+  // Home renders no Navbar at all any more (App.tsx's `hideNavbar`), so this
+  // rail has nothing to duck under there — everywhere else it still docks
+  // under the 48px header, same as always.
+  const isFeed = location.pathname === '/';
   const [searchParams] = useSearchParams();
   const { session, profile: authProfile, worker, signOut } = useAuth();
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
@@ -850,7 +854,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // Desktop-only styles. `left` lines the rail up with the navbar's search
         // input rather than the viewport edge: navbar px-4 + the logo block
         // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
-        "md:translate-x-0 md:top-[48px] md:left-[72px] lg:left-[136px] md:bottom-0 md:h-[calc(100vh-48px)] md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none"
+        "md:translate-x-0 md:left-[72px] lg:left-[136px] md:bottom-0 md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none",
+        isFeed ? "md:top-0 md:h-screen" : "md:top-[48px] md:h-[calc(100vh-48px)]"
       )}>
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3">

@@ -658,10 +658,11 @@ export function Feed() {
 
   return (
     <>
-      {/* Full-bleed stories gallery: sits flush under the header and spans the
-          platform's full content width — deliberately outside the max-w-7xl/
-          max-w-2xl wrappers below, which is what caps everything else to the
-          centered reading column. */}
+      {/* Full-bleed stories gallery: sits flush at the top of the page (Home
+          has no site header any more — see App.tsx's `hideNavbar`) and spans
+          the platform's full content width — deliberately outside the
+          max-w-7xl/max-w-2xl wrappers below, which is what caps everything
+          else to the centered reading column. */}
       <Stories />
 
       <div
@@ -687,25 +688,25 @@ export function Feed() {
             {/* Mode bar. Deliberately the same box as a post card's header row:
                 same width (same container as the cards), same surface/border/
                 radius, and the same 56px height — p-3 around a 32px control,
-                exactly like the header's 32px avatar. Sticks under the site
-                header (56px, the offset the right sidebar already uses) so it
-                stays reachable while scrolling. It sits OUTSIDE the wrapper
-                below on purpose: that wrapper is `overflow-hidden`, which would
-                kill `sticky`.
+                exactly like the header's 32px avatar. Home has no site header
+                any more (search/messages/notifications/profile all live in
+                this bar now — see App.tsx's `hideNavbar`), so this sticks
+                directly to the top of the viewport instead of ducking under
+                one. It sits OUTSIDE the wrapper below on purpose: that
+                wrapper is `overflow-hidden`, which would kill `sticky`.
                 Gap to the first card matches the card-to-card gap (4px mobile,
                 10px desktop). */}
             {/* The + expands this same card in place — a "post a story" row
                 grows in above the Texto/+/Shorts row, "create a post" grows
                 in below it — rather than floating panels positioned off the
-                bar's own box. This bar sticks at top-[56px], only 8px under
-                the 48px-tall fixed Navbar; a panel floating above it on
-                screen would have nowhere to go but behind that navbar once
-                scrolled. Growing the card itself downward has no such limit:
-                the sticky top edge never moves, the card just gets taller.
-                `overflow-hidden` is what makes the height animation clip
-                cleanly instead of letting content flash outside the card
-                edges mid-animation. */}
-            <div className="sticky top-[56px] z-20 mb-1 sm:mb-[10px] bg-surface border border-border rounded-sm overflow-hidden">
+                bar's own box, so nothing can render underneath any fixed
+                element above it (there no longer is one on Home, but the
+                growing-card approach doesn't depend on that). Growing the
+                card itself downward has no ceiling: the sticky top edge never
+                moves, the card just gets taller. `overflow-hidden` is what
+                makes the height animation clip cleanly instead of letting
+                content flash outside the card edges mid-animation. */}
+            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] bg-surface border border-border rounded-sm overflow-hidden">
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div
@@ -928,11 +929,13 @@ export function Feed() {
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
             The negative margin lifts it over the full-bleed stories gallery above
-            (320px at lg, plus the container's py-4) so it starts just under the
-            header, the same trick the feed column uses with -mt-12. Keep the two
-            in step: this value is the gallery's own height + 16 - 8. `self-start`
-            keeps it from stretching, which is what `sticky` needs to work. */}
-        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-[56px] -mt-[328px] z-20">
+            (320px at lg, plus the container's py-4) so it starts right at the top
+            of the page (Home has no site header to clear — see the mode bar's own
+            comment above), the same trick the feed column uses with -mt-12. Keep
+            the two in step: this value is the gallery's own height + 16 - 8.
+            `self-start` keeps it from stretching, which is what `sticky` needs to
+            work. */}
+        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-0 -mt-[328px] z-20">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
           <div className="bg-surface border border-border/50 rounded-sm p-5">
