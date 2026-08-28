@@ -70,7 +70,10 @@ interface Message {
   senderName: string;
   text: string;
   translatedText?: string;
+  /** Display-formatted time ("14:32"). Not orderable — see created_at. */
   timestamp: string;
+  /** Raw ISO timestamp, kept for cursor pagination. */
+  created_at?: string | null;
   type: 'text' | 'image' | 'audio';
   mediaUrl?: string;
   isMe: boolean;
@@ -79,6 +82,19 @@ interface Message {
   reactions?: { emoji: string; count: number; users: string[] }[];
   status: 'sent' | 'delivered' | 'read';
   topic_id?: string | null;
+}
+
+/**
+ * Group history is paged the same way one-to-one history is (see
+ * lib/messagePagination.ts for the full rationale). The page size is kept
+ * separate from MESSAGE_PAGE_SIZE so a group's much higher message rate can be
+ * tuned without touching direct messages.
+ */
+const GROUP_MESSAGE_PAGE_SIZE = 30;
+
+interface GroupMessageCursor {
+  createdAt: string;
+  id: string;
 }
 
 interface Topic {
@@ -149,6 +165,13 @@ export function ChatGroupPage() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Pagination state for the active topic's history.
+  const [groupMessageCursor, setGroupMessageCursor] = useState<GroupMessageCursor | null>(null);
+  const [hasMoreGroupMessages, setHasMoreGroupMessages] = useState(false);
+  const [loadingOlderGroupMessages, setLoadingOlderGroupMessages] = useState(false);
+  // Consumed by the auto-scroll effect so prepending older history does not
+  // yank the reader back down to the newest message.
+  const suppressGroupAutoScrollRef = useRef(false);
 
   const [showShareMenuTopic, setShowShareMenuTopic] = useState<{ url: string, title: string } | null>(null);
 
@@ -534,7 +557,10 @@ export function ChatGroupPage() {
           const activeTopic = currentTopicId || 'general';
           const msgTopic = payload.new.topic_id || 'general';
           if (msgTopic === activeTopic) {
-            fetchMessages();
+            // Appends the one new row instead of re-reading the whole topic.
+            // The old fetchMessages() call here meant an active group
+            // re-transferred its entire history once per message sent.
+            void appendGroupMessage(payload.new.id);
           }
         })
         .subscribe();
@@ -552,8 +578,11 @@ export function ChatGroupPage() {
         .subscribe();
 
       return () => {
-        subscription.unsubscribe();
-        topicsSubscription.unsubscribe();
+        // removeChannel rather than unsubscribe(): unsubscribe closes the topic
+        // but leaves the channel registered on the client, so re-entering a
+        // group or switching topics accumulated dead channel objects.
+        void supabase.removeChannel(subscription);
+        void supabase.removeChannel(topicsSubscription);
         document.removeEventListener('click', handleGlobalClick);
       };
     }
@@ -787,47 +816,171 @@ export function ChatGroupPage() {
     }
   };
 
+  /**
+   * Maps a raw `messages` row into the shape this page renders.
+   *
+   * `created_at` is carried through unformatted alongside the display
+   * `timestamp` because it is the pagination cursor — the formatted
+   * "14:32" string cannot order anything.
+   */
+  const formatGroupMessage = (msg: any, viewerId: string | undefined): Message => ({
+    id: msg.id,
+    senderId: msg.sender_id,
+    senderName: msg.is_anonymous ? t('anonymous') : (msg.sender?.full_name || 'User'),
+    text: msg.text,
+    timestamp: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    created_at: msg.created_at,
+    type: msg.type,
+    mediaUrl: msg.media_url,
+    isMe: msg.sender_id === viewerId,
+    isAnonymous: msg.is_anonymous,
+    replyTo: msg.reply_to,
+    status: 'read' as 'sent' | 'delivered' | 'read',
+    topic_id: msg.topic_id
+  });
+
+  /**
+   * Builds the topic-scoped query. Columns are listed explicitly instead of
+   * `*` for a reason specific to this table: `messages.text_search` is a
+   * tsvector maintained for search, never read by this UI, and `select('*')`
+   * was transferring it for every row of every load.
+   */
+  const groupMessagesQuery = (cursor: GroupMessageCursor | null) => {
+    let query = supabase
+      .from('messages')
+      .select(`
+        id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
+        sender:profiles(full_name)
+      `)
+      .eq('group_id', id!);
+
+    if (currentTopicId && currentTopicId !== 'general') {
+      query = query.eq('topic_id', currentTopicId);
+    } else {
+      query = query.is('topic_id', null);
+    }
+
+    if (cursor) {
+      query = query.or(
+        `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`
+      );
+    }
+
+    // Newest first so the limit takes the most recent page, then reversed for
+    // rendering. `nullsFirst: false` keeps rows with a null created_at (the
+    // column is nullable) at the far/oldest end rather than at the top.
+    return query
+      .order('created_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: false })
+      .limit(GROUP_MESSAGE_PAGE_SIZE);
+  };
+
+  /**
+   * Loads the newest page of the active topic.
+   *
+   * Was: every message the topic had ever received, ordered ascending with no
+   * limit — and re-run in full on every incoming realtime message.
+   */
   const fetchMessages = async () => {
     if (!id) return;
     try {
-      let query = supabase
-        .from('messages')
-        .select(`
-          *,
-          sender:profiles(full_name)
-        `)
-        .eq('group_id', id);
-      
-      if (currentTopicId && currentTopicId !== 'general') {
-        query = query.eq('topic_id', currentTopicId);
-      } else {
-        query = query.is('topic_id', null);
-      }
-
-      const { data, error } = await query.order('created_at', { ascending: true });
-
+      const { data, error } = await groupMessagesQuery(null);
       if (error) throw error;
 
       const { data: { user } } = await supabase.auth.getUser();
+      const rows = data || [];
 
-      const formattedMessages = data.map((msg: any) => ({
-        id: msg.id,
-        senderId: msg.sender_id,
-        senderName: msg.is_anonymous ? t('anonymous') : (msg.sender?.full_name || 'User'),
-        text: msg.text,
-        timestamp: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: msg.type,
-        mediaUrl: msg.media_url,
-        isMe: msg.sender_id === user?.id,
-        isAnonymous: msg.is_anonymous,
-        replyTo: msg.reply_to,
-        status: 'read' as 'sent' | 'delivered' | 'read',
-        topic_id: msg.topic_id
-      }));
+      // Reverse the newest-first page into the chronological order rendered.
+      const formattedMessages = rows
+        .slice()
+        .reverse()
+        .map((msg: any) => formatGroupMessage(msg, user?.id));
 
       setMessages(formattedMessages);
+      const oldest = rows[rows.length - 1] as any;
+      setGroupMessageCursor(
+        rows.length === GROUP_MESSAGE_PAGE_SIZE && oldest?.created_at
+          ? { createdAt: oldest.created_at, id: oldest.id }
+          : null
+      );
+      setHasMoreGroupMessages(rows.length === GROUP_MESSAGE_PAGE_SIZE);
     } catch (err) {
       console.error('Error fetching messages:', err);
+    }
+  };
+
+  /** Prepends the next older page, holding the reader's scroll position. */
+  const loadOlderGroupMessages = async () => {
+    if (!groupMessageCursor || loadingOlderGroupMessages || !hasMoreGroupMessages) return;
+
+    const container = scrollRef.current;
+    // Distance from the bottom is invariant under a prepend; scrollTop is not.
+    const distanceFromBottom = container ? container.scrollHeight - container.scrollTop : 0;
+
+    try {
+      setLoadingOlderGroupMessages(true);
+      const { data, error } = await groupMessagesQuery(groupMessageCursor);
+      if (error) throw error;
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const rows = data || [];
+      const older = rows.slice().reverse().map((msg: any) => formatGroupMessage(msg, user?.id));
+
+      suppressGroupAutoScrollRef.current = true;
+      setMessages((previous) => {
+        const known = new Set(previous.map((m) => m.id));
+        const additions = older.filter((m) => !known.has(m.id));
+        return additions.length ? [...additions, ...previous] : previous;
+      });
+
+      const oldest = rows[rows.length - 1] as any;
+      setGroupMessageCursor(
+        rows.length === GROUP_MESSAGE_PAGE_SIZE && oldest?.created_at
+          ? { createdAt: oldest.created_at, id: oldest.id }
+          : null
+      );
+      setHasMoreGroupMessages(rows.length === GROUP_MESSAGE_PAGE_SIZE);
+
+      requestAnimationFrame(() => {
+        const node = scrollRef.current;
+        if (node) node.scrollTop = node.scrollHeight - distanceFromBottom;
+      });
+    } catch (err) {
+      console.error('Error loading older group messages:', err);
+    } finally {
+      setLoadingOlderGroupMessages(false);
+    }
+  };
+
+  /**
+   * Appends a single realtime message.
+   *
+   * The INSERT payload carries the row but not the joined sender profile, which
+   * is why this re-reads — but it reads ONE row by id, not the whole topic. The
+   * previous handler called fetchMessages() per incoming message, so an active
+   * group re-transferred its entire history on every message sent.
+   */
+  const appendGroupMessage = async (messageId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .select(`
+          id, sender_id, text, created_at, type, media_url, is_anonymous, reply_to, topic_id,
+          sender:profiles(full_name)
+        `)
+        .eq('id', messageId)
+        .maybeSingle();
+
+      if (error || !data) return;
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const formatted = formatGroupMessage(data, user?.id);
+
+      setMessages((previous) =>
+        previous.some((m) => m.id === formatted.id) ? previous : [...previous, formatted]
+      );
+    } catch (err) {
+      console.error('Error appending realtime group message:', err);
     }
   };
 
@@ -1020,6 +1173,13 @@ export function ChatGroupPage() {
   };
 
   useEffect(() => {
+    // Skipped for the one render caused by prepending older history —
+    // loadOlderGroupMessages restores the offset itself. A ref rather than
+    // state, so clearing it cannot re-trigger this effect and undo the skip.
+    if (suppressGroupAutoScrollRef.current) {
+      suppressGroupAutoScrollRef.current = false;
+      return;
+    }
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
@@ -1834,6 +1994,23 @@ export function ChatGroupPage() {
                   }}
                   ref={scrollRef}
                 >
+                  {/* Older history is paged in on demand; only offered when the
+                      newest page filled, and hidden while a search is filtering
+                      the list (which searches what is loaded, not the server). */}
+                  {hasMoreGroupMessages && !searchQuery && (
+                    <div className="flex justify-center pb-2">
+                      <button
+                        type="button"
+                        onClick={loadOlderGroupMessages}
+                        disabled={loadingOlderGroupMessages}
+                        className="rounded-full bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border transition-opacity hover:opacity-80 disabled:opacity-50"
+                      >
+                        {loadingOlderGroupMessages
+                          ? (t('loading') || 'A carregar...')
+                          : (t('loadOlderMessages') || 'Carregar mensagens anteriores')}
+                      </button>
+                    </div>
+                  )}
                   {/* Messages get rendered here */}
                   {filteredMessages.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-full text-center p-8 space-y-4 opacity-50">

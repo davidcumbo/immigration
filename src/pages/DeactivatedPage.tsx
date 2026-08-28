@@ -24,7 +24,8 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
+      // Realtime channel — removeChannel deregisters as well as closing.
+      void supabase.removeChannel(subscription);
     };
   }, []);
 

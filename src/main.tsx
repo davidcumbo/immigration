@@ -3,7 +3,9 @@ import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SUPPORTED_LANGUAGES, detectBrowserLanguage, type Language } from './lib/LanguageContext';
+import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage, type Language } from './lib/i18n/language';
+import { loadLocale } from './lib/i18n/loadLocale';
+import { startWebVitals } from './lib/performance/webVitals';
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import './index.css';
 
@@ -60,12 +62,35 @@ if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)
 
 installTextInputSecurity();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+// Web Vitals are collected behind a dynamic import inside startWebVitals, so the
+// measurement code never lands in the critical-path chunk it exists to measure.
+startWebVitals();
+
+/**
+ * The active language's dictionary is fetched BEFORE the first render.
+ *
+ * It used to be impossible for this to be missing: all four languages were
+ * bundled into the entry path. Now that each is its own chunk, rendering before
+ * the fetch resolves would paint a screen of empty strings and then repaint —
+ * exactly the flash of untranslated content this has to avoid. One extra round
+ * trip on a cold load buys back ~150 KB gzip that every visitor previously paid
+ * for three languages they cannot read.
+ *
+ * loadLocale never rejects (it retries, then falls back to English, then to an
+ * empty dictionary), so there is no failure path here that could leave the app
+ * unmounted — but .catch() is kept so a future change to that contract cannot
+ * silently turn a blank screen into the default behaviour.
+ */
+loadLocale(resolveInitialLanguage())
+  .catch(() => { /* loadLocale degrades internally; render regardless */ })
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ErrorBoundary>
+      </StrictMode>,
+    );
+  });

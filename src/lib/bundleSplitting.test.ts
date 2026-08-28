@@ -73,13 +73,60 @@ describe('high-probability next-navigation prefetching', () => {
   });
 });
 
-describe('the i18n dictionary is its own chunk, not merged into the entry', () => {
-  it('vite.config.ts gives LanguageContext.tsx a dedicated manual chunk', () => {
+/**
+ * This suite previously asserted the opposite arrangement: that all four
+ * languages were pinned into one 'i18n' manual chunk. That kept them out of the
+ * entry chunk but still shipped 199KB gzip of dictionary to every visitor, for
+ * three languages they cannot read. The dictionaries are now one chunk per
+ * language, loaded on demand — so the invariant worth protecting has inverted.
+ */
+describe('only the active language dictionary is on the critical path', () => {
+  const LOAD_LOCALE_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/lib/i18n/loadLocale.ts'), 'utf8');
+  const MAIN_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/main.tsx'), 'utf8');
+  const LANGUAGE_CONTEXT_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/lib/LanguageContext.tsx'), 'utf8');
+
+  it('no manual chunk merges the locales back together', () => {
     const manualChunksStart = VITE_CONFIG_SOURCE.indexOf('manualChunks: {');
     const manualChunksEnd = VITE_CONFIG_SOURCE.indexOf('},', manualChunksStart);
-    const block = VITE_CONFIG_SOURCE.slice(manualChunksStart, manualChunksEnd);
-    expect(block).toContain("'i18n':");
-    expect(block).toContain('LanguageContext.tsx');
+    // Comment lines are stripped before asserting: the block carries a note
+    // explaining WHY the locales must not be listed here, and a bare substring
+    // check would match that prose and fail on the explanation itself.
+    const block = VITE_CONFIG_SOURCE
+      .slice(manualChunksStart, manualChunksEnd)
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+
+    // Naming any locale here would collapse the four chunks into one and
+    // silently restore the original problem.
+    expect(block).not.toContain("'i18n':");
+    expect(block).not.toContain('LanguageContext');
+    expect(block).not.toContain('locales');
+  });
+
+  it('each locale is reached by a statically analysable import(), so Rollup can split them', () => {
+    // A computed specifier — import(`./locales/${lang}`) — makes Vite bundle all
+    // four into a single chunk. These must stay literal.
+    for (const lang of ['en', 'pt', 'fr', 'es']) {
+      expect(LOAD_LOCALE_SOURCE).toContain(`import('./locales/${lang}')`);
+    }
+    expect(LOAD_LOCALE_SOURCE).not.toMatch(/import\(`\.\/locales\/\$\{/);
+  });
+
+  it('the dictionary is no longer inlined in LanguageContext.tsx', () => {
+    expect(LANGUAGE_CONTEXT_SOURCE).not.toMatch(/const translations = \{/);
+    // A single key from the old inline dictionary, as a canary against a revert.
+    expect(LANGUAGE_CONTEXT_SOURCE).not.toContain('analyzeSituation:');
+  });
+
+  it('main.tsx resolves the active locale before the first render', () => {
+    // Rendering before the dictionary lands would paint empty strings and then
+    // repaint — the flash of untranslated content this ordering prevents.
+    expect(MAIN_SOURCE).toContain('loadLocale(resolveInitialLanguage())');
+    const loadIndex = MAIN_SOURCE.indexOf('loadLocale(resolveInitialLanguage())');
+    const renderIndex = MAIN_SOURCE.indexOf('createRoot(');
+    expect(loadIndex).toBeGreaterThan(-1);
+    expect(renderIndex).toBeGreaterThan(loadIndex);
   });
 
   it('react-vendor and motion stay in their own existing chunks (no regression)', () => {

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { purgeAllUserData } from './userCache';
+import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { queryClient } from './queryClient';
 import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
@@ -173,7 +174,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Wipe cached personal data when the session ends or a different account
         // takes over, so nothing from the previous user leaks into this one's UI.
         const nextUserId = session?.user?.id || null;
-        if (event === 'SIGNED_OUT' || (nextUserId && lastUserIdRef.current && nextUserId !== lastUserIdRef.current)) {
+        // The predicate is in sessionIsolation.ts so this security rule can be
+        // asserted without mounting React — behaviour is unchanged.
+        if (shouldPurgeCachedUserData(event, lastUserIdRef.current, nextUserId)) {
           purgeAllUserData();
           queryClient.clear();
           // Shorts playback tokens live in a module-scope map, outside React Query's cache,

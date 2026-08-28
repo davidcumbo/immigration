@@ -53,16 +53,25 @@ export default defineConfig(({mode}) => {
           manualChunks: {
             'react-vendor': ['react', 'react-dom', 'react-router-dom'],
             'motion': ['framer-motion', 'motion'],
-            // LanguageContext.tsx is ~490KB of source (a flat { en, pt, fr, es } dictionary for
-            // every UI string) and was previously the single largest contributor to the main
-            // entry chunk — bigger than Feed, PostCard, Stories and Navigation combined. It is
-            // imported statically from main.tsx (detectBrowserLanguage() runs before first
-            // render), so this does not defer it or change when it loads — the browser still
-            // fetches it before first paint, in parallel with the entry chunk via
-            // modulepreload. What it buys: the entry chunk shrinks by that ~490KB, and a
-            // deploy that only touches app logic (not translated copy) no longer forces
-            // returning visitors to re-download the whole dictionary under a new content hash.
-            'i18n': [path.resolve(__dirname, './src/lib/LanguageContext.tsx')],
+            // supabase-js is ~200KB raw / ~53KB gzip and is on the critical path
+            // either way (the shell's auth bootstrap needs it). It is named here
+            // for cache stability, not to defer it: it used to ride along in the
+            // old 'i18n' chunk — LanguageContext imports the client — so when
+            // that chunk was removed it silently fell into the entry chunk,
+            // where every app-code deploy would re-hash it and force returning
+            // visitors to re-download a library that had not changed.
+            'supabase': ['@supabase/supabase-js'],
+            // There is deliberately no 'i18n' manual chunk any more. The four
+            // language dictionaries used to live inline in LanguageContext.tsx and
+            // were pinned here into one chunk, which kept them out of the entry
+            // chunk but still put all 647KB (199KB gzip) of them on the critical
+            // path — every visitor downloading four languages to read one.
+            //
+            // They are now src/lib/i18n/locales/<lang>.ts, reached only through the
+            // static import() map in loadLocale.ts, so Rollup emits one chunk per
+            // language and the browser fetches exactly the active one. Naming any
+            // of them in manualChunks would merge them back into a single chunk and
+            // silently undo that.
           },
         },
       },

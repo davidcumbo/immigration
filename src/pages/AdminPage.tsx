@@ -1093,7 +1093,10 @@ export function AdminPage() {
         .subscribe();
 
       return () => {
-        subscription.unsubscribe();
+        // Realtime channel (admin_chat) — removeChannel also deregisters it, so
+        // switching between users in the admin inbox no longer accumulates one
+        // dead channel per selection.
+        void supabase.removeChannel(subscription);
       };
     }
   }, [selectedUser]);

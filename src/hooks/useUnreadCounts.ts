@@ -103,7 +103,12 @@ export function UnreadCountsProvider({ children }: { children: ReactNode }) {
       .subscribe();
 
     return () => {
-      channel.unsubscribe();
+      // removeChannel, not unsubscribe(): unsubscribe closes the socket topic but
+      // leaves the channel object registered on the client, so a sign-out/sign-in
+      // cycle (which re-runs this effect on a new userId) left the previous
+      // account's channel behind. This does not change the "one shared channel
+      // per session" guarantee above — it is what makes it true over time.
+      void supabase.removeChannel(channel);
     };
   }, [userId, countMessages, countNotifications]);
 

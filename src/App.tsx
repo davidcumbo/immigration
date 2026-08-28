@@ -71,7 +71,6 @@ const MyGroups = lazy(() => import('./pages/MyGroups'));
 const BlogPage = lazy(routeImporters['/blog']);
 const ShortsPage = lazy(routeImporters['/shorts']);
 const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
-const OptimizedUsersPage = lazy(() => import('./pages/OptimizedDemo').then(m => ({ default: m.OptimizedUsersPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
 const PinsPage = lazy(() => import('./pages/PinsPage').then(m => ({ default: m.PinsPage })));
@@ -97,6 +96,7 @@ import { getPageTitleKey } from './lib/pageTitles';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
+import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 
 const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
 
@@ -600,7 +600,6 @@ function AppContent() {
               <Route path="/cookies" element={<CookiePage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/accessibility" element={<AccessibilityPage />} />
-              <Route path="/optimized-demo" element={<OptimizedUsersPage />} />
               
               <Route path="*" element={<Navigate to="/" replace />} />
             </RedditNavigationManager>
@@ -624,6 +623,9 @@ export default function App() {
             {/* One shared Realtime channel feeds every unread badge — see
                 hooks/useUnreadCounts.ts for why this must stay centralised. */}
             <UnreadCountsProvider>
+              {/* Dev-only request/navigation accounting. Every call it makes is
+                  a no-op in a production build — see lib/performance/requestMetrics.ts. */}
+              <RoutePerformanceProbe />
               <AppContent />
             </UnreadCountsProvider>
           </AuthProvider>

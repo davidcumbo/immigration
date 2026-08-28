@@ -46,7 +46,8 @@ export function NotificationsPage() {
     const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
     }, () => void fetchNotifications()).subscribe();
-    return () => { void subscription.unsubscribe(); };
+    // removeChannel deregisters the channel as well as closing it.
+    return () => { void supabase.removeChannel(subscription); };
   }, [userId]);
 
   const fetchNotifications = async () => {

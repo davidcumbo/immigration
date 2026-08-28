@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+
+/**
+ * SECURITY regression tests for client-side cache isolation.
+ *
+ * These are not performance tests. They protect the guarantee that one
+ * account's cached data can never be read by the next account signing in on the
+ * same device — the invariant that any future change to persistence (IndexedDB,
+ * a service worker, viewer-scoped keys) is most likely to break silently, and
+ * whose failure mode is one user seeing another's data.
+ *
+ * They run against the REAL purge (userCache.purgeAllUserData), the REAL shared
+ * queryClient, and the REAL persistence allowlist — not stand-ins — so a change
+ * to any of those has to keep these passing.
+ *
+ * jsdom is required because the purge and the persister both use localStorage.
+ */
+
+import { beforeEach, describe, expect, it } from 'vitest';
+import { shouldPurgeCachedUserData } from './sessionIsolation';
+import { cacheGet, cacheSet, purgeAllUserData } from './userCache';
+import { queryClient } from './queryClient';
+import { PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
+
+const USER_A = '11111111-1111-4111-8111-111111111111';
+const USER_B = '22222222-2222-4222-8222-222222222222';
+
+/** Everything AuthContext runs when a session ends or an account changes. */
+function runSessionPurge(): void {
+  purgeAllUserData();
+  queryClient.clear();
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  queryClient.clear();
+});
+
+describe('Test 1 — logout', () => {
+  it('leaves no private query data behind', () => {
+    queryClient.setQueryData(['profile', USER_A], { full_name: 'User A', email: 'a@example.com' });
+    queryClient.setQueryData(['messages', USER_A], [{ id: 'm1', content: 'private' }]);
+    queryClient.setQueryData(['bookings', USER_A], [{ id: 'b1' }]);
+    expect(queryClient.getQueryData(['profile', USER_A])).toBeDefined();
+
+    runSessionPurge();
+
+    expect(queryClient.getQueryData(['profile', USER_A])).toBeUndefined();
+    expect(queryClient.getQueryData(['messages', USER_A])).toBeUndefined();
+    expect(queryClient.getQueryData(['bookings', USER_A])).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('removes the persisted React Query snapshot from localStorage', () => {
+    // The key the persister writes under (see queryClient.ts). If that key is
+    // ever renamed, purgeAllUserData must be updated with it — this test is
+    // what makes that a failing build rather than a silent data leak.
+    localStorage.setItem('EDX_PLATFORM_CACHE', JSON.stringify({ clientState: { queries: [] } }));
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('EDX_PLATFORM_CACHE')).toBeNull();
+  });
+
+  it('removes namespaced per-user caches', () => {
+    cacheSet(USER_A, 'profile-summary', { name: 'User A' });
+    expect(cacheGet(USER_A, 'profile-summary')).not.toBeNull();
+
+    runSessionPurge();
+
+    expect(cacheGet(USER_A, 'profile-summary')).toBeNull();
+  });
+
+  it('removes the legacy un-namespaced keys older features wrote personal data under', () => {
+    localStorage.setItem('panfilo_chat_messages', '[{"role":"user"}]');
+    localStorage.setItem('diaspora_relationship_matches', '["someone"]');
+    localStorage.setItem('edx_feed_cache', '[]');
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('panfilo_chat_messages')).toBeNull();
+    expect(localStorage.getItem('diaspora_relationship_matches')).toBeNull();
+    expect(localStorage.getItem('edx_feed_cache')).toBeNull();
+  });
+
+  it('does not disturb non-personal browser preferences', () => {
+    // Theme and language are device preferences, not personal data. Clearing
+    // them on sign-out would be a visible regression (the app would flip theme).
+    localStorage.setItem('theme', 'light');
+    localStorage.setItem('language', 'pt');
+
+    runSessionPurge();
+
+    expect(localStorage.getItem('theme')).toBe('light');
+    expect(localStorage.getItem('language')).toBe('pt');
+  });
+});
+
+describe('Test 2 — account switch', () => {
+  it('purges when a different account takes over without a sign-out in between', () => {
+    expect(shouldPurgeCachedUserData('SIGNED_IN', USER_A, USER_B)).toBe(true);
+  });
+
+  it('purges on sign-out regardless of which ids are involved', () => {
+    expect(shouldPurgeCachedUserData('SIGNED_OUT', USER_A, null)).toBe(true);
+    expect(shouldPurgeCachedUserData('SIGNED_OUT', null, null)).toBe(true);
+  });
+
+  it('does not purge on a token refresh for the same account', () => {
+    // Purging here would clear the cache roughly hourly, for every user.
+    expect(shouldPurgeCachedUserData('TOKEN_REFRESHED', USER_A, USER_A)).toBe(false);
+    expect(shouldPurgeCachedUserData('USER_UPDATED', USER_A, USER_A)).toBe(false);
+  });
+
+  it('does not purge when an anonymous visitor signs in', () => {
+    // Nothing personal was cached anonymously, and purging would discard the
+    // public feed the visitor just loaded.
+    expect(shouldPurgeCachedUserData('SIGNED_IN', null, USER_A)).toBe(false);
+  });
+
+  it('makes user A data unreadable to user B after the switch', () => {
+    cacheSet(USER_A, 'saved-items', [{ id: 'private-to-a' }]);
+    queryClient.setQueryData(['profile', USER_A], { email: 'a@example.com' });
+
+    // The switch A -> B, exactly as AuthContext evaluates it.
+    if (shouldPurgeCachedUserData('SIGNED_IN', USER_A, USER_B)) runSessionPurge();
+
+    expect(queryClient.getQueryData(['profile', USER_A])).toBeUndefined();
+    expect(cacheGet(USER_A, 'saved-items')).toBeNull();
+    // And B cannot reach it under their own namespace either.
+    expect(cacheGet(USER_B, 'saved-items')).toBeNull();
+  });
+
+  it('namespaces per-user cache so one account cannot read another', () => {
+    cacheSet(USER_A, 'profile-summary', { name: 'User A' });
+    expect(cacheGet(USER_B, 'profile-summary')).toBeNull();
+  });
+});
+
+describe('Test 3 — persisted cache policy', () => {
+  it('refuses to persist sensitive query roots', () => {
+    for (const sensitiveRoot of [
+      'profile',
+      'messages',
+      'bookings',
+      'saved-items',
+      'admin',
+      'locations',
+      'ai-chat',
+      'user-stats',
+      'business-bookings',
+      'credits',
+      'finance',
+    ]) {
+      expect(isPersistablePublicQueryKey([sensitiveRoot])).toBe(false);
+    }
+  });
+
+  it('never persists short-lived media authorization', () => {
+    // Playback tokens and signed media URLs are authorization, not identity:
+    // persisting one lets it outlive the session it was minted for, and go
+    // stale into a 403 on media that is otherwise fine. Media BYTES are the
+    // edge/R2 tier's responsibility; this cache must hold neither.
+    for (const mediaAuthRoot of [
+      'shorts-playback-token',
+      'playback-token',
+      'signed-url',
+      'shorts-viewer',
+      'shorts-config',
+      'shorts-one',
+    ]) {
+      expect(isPersistablePublicQueryKey([mediaAuthRoot])).toBe(false);
+    }
+  });
+
+  it('allowlists only public roots, and only by exact match', () => {
+    expect(isPersistablePublicQueryKey(['feed', 'v4-object-pageparam'])).toBe(true);
+    expect(isPersistablePublicQueryKey(['blog-posts'])).toBe(true);
+
+    // A private root must not slip through by prefixing an allowlisted name.
+    expect(isPersistablePublicQueryKey(['feed-private'])).toBe(false);
+    expect(isPersistablePublicQueryKey(['my-feed'])).toBe(false);
+    // Nor by hiding an allowlisted value deeper in the key.
+    expect(isPersistablePublicQueryKey(['messages', 'feed'])).toBe(false);
+  });
+
+  it('rejects malformed keys rather than defaulting to persistable', () => {
+    expect(isPersistablePublicQueryKey([])).toBe(false);
+    expect(isPersistablePublicQueryKey([undefined])).toBe(false);
+    expect(isPersistablePublicQueryKey([{ root: 'feed' }])).toBe(false);
+    expect(isPersistablePublicQueryKey([123])).toBe(false);
+  });
+
+  it('keeps the allowlist frozen so feature code cannot widen it at runtime', () => {
+    expect(Object.isFrozen(PERSISTED_PUBLIC_QUERY_ROOTS)).toBe(true);
+  });
+});

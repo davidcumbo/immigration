@@ -31,6 +31,27 @@ import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import {
+  MESSAGE_PAGE_SIZE,
+  appendRealtimeMessage,
+  cursorFilter,
+  mergeMessagePage,
+  prependOlderMessages,
+  toChronological,
+  type MessageCursor,
+} from '../lib/messagePagination';
+
+/**
+ * Explicit column lists replace the previous `select('*')`.
+ *
+ * The payload barely changes — both tables are eight columns wide and the UI
+ * uses all of them — but naming them removes a standing deployment hazard:
+ * narrowing a column grant against a `select('*')` call site has taken this
+ * platform down before, because PostgREST rejects the whole row rather than
+ * the column. Keep these in sync with the UI, not with the table.
+ */
+const ADMIN_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, message, image_url, reply_to_id, is_read, created_at';
+const DIRECT_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, content, business_id, accommodation_id, is_read, created_at';
 
 interface Conversation {
   id: string;
@@ -198,6 +219,11 @@ export function MessagesPage() {
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  // Cursor pagination state. `messageCursor` points at the oldest row currently
+  // on screen; null once the history is exhausted.
+  const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(null);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [showServices, setShowServices] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -348,6 +374,13 @@ export function MessagesPage() {
   };
   const [uploadingImage, setUploadingImage] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  // The scrollable message column. Needed to hold the reader's position when an
+  // older page is prepended, and to tell an initial load (scroll to newest)
+  // apart from a pagination load (stay put).
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  // Set immediately before an older page is prepended; consumed by the
+  // auto-scroll effect so that one render does not jump to the newest message.
+  const suppressAutoScrollRef = useRef(false);
 
   useEffect(() => {
     const init = async () => {
@@ -593,12 +626,11 @@ export function MessagesPage() {
                                 (newMsg.sender_id === selectedConv.id && newMsg.receiver_id === user.id);
           
           if (isFromSelected) {
-            setMessages(prev => {
-              if (prev.some(m => m.id === newMsg.id)) return prev;
-              return [...prev, { ...newMsg, type: 'admin', message: newMsg.message }].sort((a, b) => 
-                new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-              );
-            });
+            // appendRealtimeMessage de-duplicates on (source, id) and returns the
+            // SAME array when the message is already present, so a repeated
+            // delivery cannot re-render the thread. It also caps retention, which
+            // the previous unbounded concat did not.
+            setMessages(prev => appendRealtimeMessage(prev, { ...newMsg, type: 'admin', message: newMsg.message }));
             if (newMsg.receiver_id === user.id) {
               supabase.from('admin_user_messages').update({ is_read: true }).eq('id', newMsg.id).then();
             }
@@ -618,12 +650,7 @@ export function MessagesPage() {
                                 (newMsg.sender_id === selectedConv.id && newMsg.receiver_id === user.id);
           
           if (isFromSelected) {
-            setMessages(prev => {
-              if (prev.some(m => m.id === newMsg.id)) return prev;
-              return [...prev, { ...newMsg, type: 'direct', message: newMsg.content }].sort((a, b) => 
-                new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-              );
-            });
+            setMessages(prev => appendRealtimeMessage(prev, { ...newMsg, type: 'direct', message: newMsg.content }));
             if (newMsg.receiver_id === user.id) {
               supabase.from('direct_messages').update({ is_read: true }).eq('id', newMsg.id).then();
             }
@@ -638,52 +665,136 @@ export function MessagesPage() {
       ]);
 
       return () => {
-        adminSubscription.unsubscribe();
-        directSubscription.unsubscribe();
+        // removeChannel, not unsubscribe: unsubscribe() closes the socket topic
+        // but leaves the channel object registered on the Supabase client. These
+        // channels are keyed by the selected conversation, so switching chats
+        // repeatedly accumulated one dead channel object per switch for the life
+        // of the tab. removeChannel unsubscribes AND deregisters.
+        void supabase.removeChannel(adminSubscription);
+        void supabase.removeChannel(directSubscription);
       };
     }
   }, [selectedConv, user, adminId]);
 
+  /**
+   * Keeps the newest message in view.
+   *
+   * The suppression flag is a ref, not state, deliberately. This effect depends
+   * on `messages`, and a prepend changes `messages` — so a state flag would
+   * have to flip back to false afterwards, which would re-run this effect and
+   * scroll to the bottom anyway, exactly the jump it is meant to prevent. A ref
+   * is set before the prepend and consumed by the very run the prepend causes.
+   */
   useEffect(() => {
+    if (suppressAutoScrollRef.current) {
+      suppressAutoScrollRef.current = false;
+      return;
+    }
     if (chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages]);
 
+  /**
+   * One bounded page of conversation history, newest first.
+   *
+   * Both tables are still read — see the note in lib/messagePagination.ts for
+   * why reading only the table implied by `selectedConv.type` would risk hiding
+   * history written against a previous admin account. What changed is that each
+   * read is now limited and cursor-filtered instead of pulling the whole
+   * conversation, which is what made opening a chat cost O(total history).
+   */
+  const fetchMessagePage = async (cursor: MessageCursor | null) => {
+    if (!user || !selectedConv) return null;
+
+    const pairFilter =
+      `and(sender_id.eq.${user.id},receiver_id.eq.${selectedConv.id}),` +
+      `and(sender_id.eq.${selectedConv.id},receiver_id.eq.${user.id})`;
+
+    const applyWindow = (query: any) => {
+      // Two separate .or() calls: PostgREST ANDs repeated top-level filters, so
+      // this narrows the pair filter rather than widening it.
+      const windowed = cursor ? query.or(cursorFilter(cursor)) : query;
+      return windowed
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(MESSAGE_PAGE_SIZE);
+    };
+
+    const [adminMsgsRes, directMsgsRes] = await Promise.all([
+      applyWindow(
+        supabase.from('admin_user_messages').select(ADMIN_MESSAGE_COLUMNS).or(pairFilter)
+      ),
+      applyWindow(
+        supabase.from('direct_messages').select(DIRECT_MESSAGE_COLUMNS).or(pairFilter)
+      ),
+    ]);
+
+    if (adminMsgsRes.error) throw adminMsgsRes.error;
+    if (directMsgsRes.error) throw directMsgsRes.error;
+
+    // `message` is normalised across the two schemas here, exactly as before:
+    // admin rows carry `message`, direct rows carry `content`.
+    const adminRows = (adminMsgsRes.data || []).map((m: any) => ({ ...m, type: 'admin' as const, message: m.message }));
+    const directRows = (directMsgsRes.data || []).map((m: any) => ({ ...m, type: 'direct' as const, message: m.content }));
+
+    return mergeMessagePage([adminRows, directRows], MESSAGE_PAGE_SIZE);
+  };
+
   const fetchMessages = async () => {
     if (!user || !selectedConv) return;
-    
+
     try {
       setLoadingMessages(true);
-      
-      // Fetch from both tables to be safe and ensure no messages are missed
-      const [adminMsgsRes, directMsgsRes] = await Promise.all([
-        supabase
-          .from('admin_user_messages')
-          .select('*')
-          .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedConv.id}),and(sender_id.eq.${selectedConv.id},receiver_id.eq.${user.id})`)
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('direct_messages')
-          .select('*')
-          .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedConv.id}),and(sender_id.eq.${selectedConv.id},receiver_id.eq.${user.id})`)
-          .order('created_at', { ascending: true })
-      ]);
+      const page = await fetchMessagePage(null);
+      if (!page) return;
 
-      if (adminMsgsRes.error) throw adminMsgsRes.error;
-      if (directMsgsRes.error) throw directMsgsRes.error;
-
-      // Merge and sort
-      const allMsgs = [
-        ...(adminMsgsRes.data || []).map(m => ({ ...m, type: 'admin', message: m.message })),
-        ...(directMsgsRes.data || []).map(m => ({ ...m, type: 'direct', message: m.content }))
-      ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-
-      setMessages(allMsgs);
+      setMessages(toChronological(page.items));
+      setMessageCursor(page.nextCursor);
+      setHasMoreMessages(page.hasMore);
     } catch (err) {
       console.error('Error fetching messages:', err);
     } finally {
       setLoadingMessages(false);
+    }
+  };
+
+  /**
+   * Loads the next older page and prepends it.
+   *
+   * The guard on `loadingOlderMessages` is what stops the "load older" control
+   * from firing a second request while the first is still in flight — the
+   * duplicate-page bug that repeated clicks or a scroll observer would
+   * otherwise cause.
+   */
+  const loadOlderMessages = async () => {
+    if (!messageCursor || loadingOlderMessages || !hasMoreMessages) return;
+
+    const container = messagesContainerRef.current;
+    // Anchor on distance from the BOTTOM: prepending changes scrollHeight, so
+    // restoring the old scrollTop would jump. Bottom distance is invariant
+    // under a prepend, which keeps the reader on the message they were looking at.
+    const distanceFromBottom = container ? container.scrollHeight - container.scrollTop : 0;
+
+    try {
+      setLoadingOlderMessages(true);
+      const page = await fetchMessagePage(messageCursor);
+      if (!page) return;
+
+      suppressAutoScrollRef.current = true;
+      setMessages((previous) => prependOlderMessages(previous, page.items));
+      setMessageCursor(page.nextCursor);
+      setHasMoreMessages(page.hasMore);
+
+      // Restore after the browser has laid the new rows out.
+      requestAnimationFrame(() => {
+        const node = messagesContainerRef.current;
+        if (node) node.scrollTop = node.scrollHeight - distanceFromBottom;
+      });
+    } catch (err) {
+      console.error('Error loading older messages:', err);
+    } finally {
+      setLoadingOlderMessages(false);
     }
   };
 
@@ -985,6 +1096,7 @@ export function MessagesPage() {
               <div className="flex-1 flex min-h-0 relative bg-background">
                 {/* Messages Area */}
                 <div
+                  ref={messagesContainerRef}
                   className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-background px-3 py-4 sm:px-6 lg:px-10"
                   onClick={() => setActiveMessageActionsId(null)}
                 >
@@ -992,6 +1104,23 @@ export function MessagesPage() {
                     <MessageSkeleton />
                   ) : (
                     <>
+                      {hasMoreMessages && (
+                        <div className="flex justify-center pb-4">
+                          <button
+                            type="button"
+                            onClick={loadOlderMessages}
+                            disabled={loadingOlderMessages}
+                            className="rounded-full bg-surface-2 px-4 py-1.5 text-xs font-semibold text-muted-foreground ring-1 ring-border transition-opacity hover:opacity-80 disabled:opacity-50"
+                          >
+                            {loadingOlderMessages
+                              ? (t('loading') || 'A carregar...')
+                              : (t('loadOlderMessages') || 'Carregar mensagens anteriores')}
+                          </button>
+                        </div>
+                      )}
+                      {/* The conversation header only means "the beginning" once
+                          every older page has been read. */}
+                      {!hasMoreMessages && (
                       <div className="mx-auto flex max-w-sm flex-col items-center justify-center py-10 text-center">
                          <div className="mb-4 h-20 w-20 overflow-hidden rounded-full bg-surface-2 ring-1 ring-border">
                             <Avatar src={selectedConv.avatar} className="h-full w-full object-cover" />
@@ -1001,6 +1130,7 @@ export function MessagesPage() {
                            {t('secureConversationStart')}
                          </p>
                       </div>
+                      )}
                       {messages.map((msg, idx) => {
                         const isMe = msg.sender_id === user?.id;
                         const showDate = idx === 0 || new Date(msg.created_at).toDateString() !== new Date(messages[idx-1].created_at).toDateString();

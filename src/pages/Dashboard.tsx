@@ -137,7 +137,8 @@ export function Dashboard() {
         .subscribe();
 
       return () => {
-        subscription.unsubscribe();
+        // Realtime channel — removeChannel deregisters as well as closing.
+        void supabase.removeChannel(subscription);
       };
     }
   }, [showChat, user, adminId]);

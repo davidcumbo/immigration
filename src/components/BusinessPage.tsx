@@ -650,7 +650,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       .subscribe();
 
     return () => {
-      businessSubscription.unsubscribe();
+      // removeChannel deregisters the channel as well as closing it; plain
+      // unsubscribe() left one dead channel per visited business page.
+      void supabase.removeChannel(businessSubscription);
     };
   }, [isOwner, profile.id]);
 
