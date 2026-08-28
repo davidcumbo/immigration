@@ -1,12 +1,16 @@
 # IMMIH performance baseline
 
-Captured **2026-08-28**, Phase 0 + Phase 1 of the optimization programme.
-Commit at capture: `324d4ea` (before) → this branch (after).
+Bundle numbers captured **2026-08-28**; manual functional validation captured
+**2026-08-29**. Commits: `324d4ea` (before) → `65808ac` → `7021c7f` →
+`b4ddb29` → `03c831d` (current).
 
-Every number below is measured from a real `npm run build:web` or from the test
-suite. Values that **cannot** be measured without a real browser session are
-marked `NOT YET CAPTURED` rather than estimated — filling them in is the first
-task of any Phase 2 work.
+Every number below is measured from a real `npm run build:web`, from the test
+suite, or from an actual reported checklist result. Values that **cannot** be
+measured without a real browser session are marked `NOT YET CAPTURED` — or, if
+a checklist round-trip came back without them, called out explicitly as still
+missing rather than backfilled with an estimate. See §3 (messaging — done),
+§4 and §5 (request counts and Web Vitals — still outstanding) for exactly
+what remains.
 
 ---
 
@@ -168,27 +172,65 @@ just navigated to would be a worse regression than the memory it saves. A hard
 `maxPages` policy belongs with the React Query migration of these pages (Phase 6
 of the audit roadmap) — recorded here so it is not lost.
 
+### Manual validation — captured 2026-08-29
+
+Executed against [phase1-validation-checklist.md](phase1-validation-checklist.md)
+§3. Functional results, as reported:
+
+| Check | Result |
+|---|---|
+| Initial history loads ~30 rows, bounded | **PASS** |
+| Loading older messages (scroll position holds, no jump) | **PASS** |
+| Outgoing + incoming realtime message | **PASS** |
+| No duplicate realtime messages | **PASS** |
+| Reply in the support conversation | **PASS** |
+| Reply button hidden in an ordinary direct conversation | **PASS** |
+| Audio messages | **PASS** |
+| Images | **PASS** |
+
+All eight functional behaviours from `messagePagination.ts` and the
+`7021c7f` reply fix are confirmed working end-to-end in a real conversation.
+
+**Not yet confirmed — numeric**: the checklist's realtime-channel-hygiene step
+(§3e: `__immihChannels()` before vs. after 50 conversation switches) came back
+without the two counts filled in, so whether channel objects are actually
+staying flat across repeated switching is still open. The functional checks
+above (no duplicates, correct realtime delivery) do not substitute for this —
+a leaking channel doesn't break functionality, it just means the client
+accumulates dead subscriptions over a long session, which is exactly what
+`__immihChannels()` exists to catch. **Needs**: run
+`__immihChannels()` → switch conversations 50× → `__immihChannels()` again,
+and report both counts.
+
 ---
 
 ## 4. Request behaviour
 
-`NOT YET CAPTURED` — requires a browser session against a real database.
+**Partially captured.** The Phase 1 checklist round-trip came back with
+`Home initial: …` and `Home repeated: …` — the literal placeholder characters
+from the checklist template, not measured values. Nothing here can be recorded
+yet without inventing numbers, which this document deliberately does not do
+(see the note at the top of this file).
 
-The instrumentation to capture it now exists. Procedure:
+The instrumentation to capture it exists and is unchanged since the last
+report. Procedure:
 
 1. `npm run dev`, sign in.
-2. Open the console and navigate to each route below.
-3. Record the `[perf] <route>` block.
+2. Open the console (Verbose level on — see the checklist §0), navigate to `/`.
+3. Hard-reload (`Ctrl+Shift+R`), then run `__immihRoute()`. Record that block
+   under "First load".
+4. Navigate away via the in-app nav (e.g. to `/blog`) and back to `/` — **not**
+   a reload — then run `__immihRoute()` again. Record under "Repeat navigation".
 
 Routes to capture, in this order (the repeat pass is what shows caching working):
 
 | Route | First load | Repeat navigation |
 |---|---|---|
-| `/` (Home/feed) | | |
-| `/shorts` | | |
-| `/messages` | | |
-| `/profile/:id` | | |
-| `/admin` | | |
+| `/` (Home/feed) | *pending* | *pending* |
+| `/shorts` | *pending* | *pending* |
+| `/messages` | *pending* | *pending* |
+| `/profile/:id` | *pending* | *pending* |
+| `/admin` | *pending* | *pending* |
 
 The audit's static count for a cold Home load — roughly 12 network operations
 (1 feed query fanning out to 7 Supabase round trips, 1 sidebar fetch, 1 Shorts
@@ -199,17 +241,57 @@ this against.
 
 ## 5. Web Vitals
 
-`NOT YET CAPTURED` — these are real-device measurements and cannot be derived
-from a build.
+**Not yet captured.** The Phase 1 checklist came back with `Web Vitals: …` —
+no LCP/CLS/INP values were recorded. These are real-device measurements and
+cannot be derived from a build or guessed from the bundle size.
 
-Collection is live in dev and production. Capture LCP / INP / CLS / FCP / TTFB
-for Home, Shorts and Messages on a mid-range Android device on a throttled
-connection, and record them here before Phase 2 changes any caching policy.
+Collection is live in dev and production. Procedure: load a route, interact
+briefly (scroll, one click), switch to another browser tab and back — LCP and
+CLS do not finalise until the page is hidden — then run `__immihPerf()` and
+record the table it prints. Capture Home, Shorts and Messages, ideally on a
+mid-range Android device on a throttled connection, before Phase 2 changes any
+caching policy.
 
 Context for interpretation: first-paint transfer is now 369 KB gzip, which
 decompresses to ~1.37 MB of JS that a mid-range device must parse on the main
 thread. That is still above a comfortable budget; the next largest single lever
 is the 631 KB entry chunk (which still contains `Feed` via a static import).
+
+---
+
+## 5.5 Language validation — captured 2026-08-29
+
+Executed against [phase1-validation-checklist.md](phase1-validation-checklist.md)
+§4, all four supported locales:
+
+| Locale | Result |
+|---|---|
+| pt | **PASS** |
+| en | **PASS** |
+| fr | **PASS** |
+| es | **PASS** |
+
+Reported as one aggregate result per locale rather than the checklist's five
+sub-checks (first load, in-app switch, hard refresh, no untranslated flash, no
+blank screen). Recorded as given — if any of the five was not actually
+exercised for a locale, especially the hard-refresh case (the one most likely
+to expose a locale-loading race, since it's the only one that re-runs
+`main.tsx`'s pre-render `loadLocale()` from a cold module cache), say so and
+I'll narrow the result rather than assume all five passed silently.
+
+The Network-tab confirmation that exactly one locale chunk loads initially
+(checklist §4, "Confirm only one locale chunk loads") was not reported either
+way and remains open.
+
+## 5.6 Regression sweep — not reported
+
+Checklist §5 (login/logout/refresh/account switch, notifications, group chat,
+admin) was not included in the results provided. Since none of this phase's
+changes touch auth, admin, or notifications, and group chat changes were
+exercised by the general messaging PASS results above (`ChatGroupPage` shares
+the same pagination and `removeChannel` changes as `MessagesPage`), this is
+lower-risk than the outstanding items above — but it is still unconfirmed, not
+passing.
 
 ---
 
@@ -270,6 +352,40 @@ tokens, signed media URLs, and every sensitive query root.
 | `src/lib/messageVolume.test.ts` | 13 | Bounded transfer at 30 / 300 / 3,000 / 5,000 messages |
 | `src/lib/sessionIsolation.test.ts` | 16 | Logout purge, account switch, persistence policy |
 | `src/lib/i18n/locales.test.ts` | 9 | Locale key parity across all four languages |
+| `src/lib/messagePayload.test.ts` | 25 | Reply/image columns never sent to a table that lacks them |
 | `src/lib/bundleSplitting.test.ts` | updated | Locales stay split; dictionary stays out of the shell |
 
-Suite total: **618 passing across 39 files** (was 593 across 37).
+Suite total: **643 passing across 40 files** (was 593 across 37 before this phase).
+Re-verified 2026-08-29: `tsc --noEmit` clean, `security:check` passes
+(279 files, 60 routes, 64 query hooks), production build succeeds.
+
+---
+
+## 9. Phase 1 gate status — 2026-08-29
+
+| Gate item | Status |
+|---|---|
+| Message reply bug fixed | ✅ Done (`7021c7f`) |
+| TypeScript passes | ✅ Confirmed |
+| Tests pass | ✅ 643/643 |
+| Security checks pass | ✅ Confirmed |
+| Production build passes | ✅ Confirmed |
+| Bounded message pagination — manual | ✅ PASS |
+| Older-message scroll behaviour — manual | ✅ PASS |
+| Realtime send/receive — manual | ✅ PASS |
+| No duplicate realtime messages — manual | ✅ PASS |
+| Support-conversation reply — manual | ✅ PASS |
+| Direct-conversation reply button hidden — manual | ✅ PASS |
+| Audio — manual | ✅ PASS |
+| Images — manual | ✅ PASS |
+| Language switching (4 locales) — manual | ✅ PASS (aggregate; see §5.5) |
+| Repeated conversation switching does not accumulate channels | ❌ **Not measured** — `__immihChannels()` before/after not reported |
+| Browser request baseline (Home + others) | ❌ **Not measured** — placeholder values only |
+| Web Vitals baseline | ❌ **Not measured** — placeholder values only |
+
+Everything that could be answered with a PASS/FAIL came back passing. What's
+missing is exclusively the three items that need actual numbers written down:
+channel count before/after 50 switches, the per-route request counts, and
+LCP/CLS/INP. None of these can be inferred from the functional results —
+a channel leak, a request-count regression, or a poor Web Vital would all be
+invisible to "does it look right when I use it."
