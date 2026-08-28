@@ -8822,6 +8822,41 @@ export type Database = {
         }
         Returns: Json
       }
+      shorts_browse_feed: {
+        Args: { p_before?: string; p_limit?: number }
+        Returns: {
+          aspect_ratio: number
+          author_user_id: string
+          business_page_id: string
+          caption: string
+          category: string
+          comments_count: number
+          duration_seconds: number
+          height: number
+          id: string
+          is_sponsored: boolean
+          language: string
+          likes_count: number
+          master_manifest_path: string
+          page_category: string
+          page_logo_url: string
+          page_name: string
+          page_public_id: string
+          playback_type: string
+          poster_path: string
+          published_at: string
+          saves_count: number
+          score: number
+          shares_count: number
+          thumbnail_path: string
+          video_path: string
+          viewer_following: boolean
+          viewer_liked: boolean
+          viewer_saved: boolean
+          views_count: number
+          width: number
+        }[]
+      }
       shorts_can_manage_page: {
         Args: { p_business_page_id: string }
         Returns: boolean

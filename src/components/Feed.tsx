@@ -27,7 +27,7 @@ import { PostSkeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
 import { ShortsGrid } from './shorts/ShortsGrid';
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
-import { fetchForYouFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
+import { fetchBrowseFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
@@ -519,11 +519,12 @@ export function Feed() {
   const visibleItems = feedItems;
 
   // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
-  // Cursor is the accumulated list of ids already shown, mirroring ShortsFeed.tsx's own
-  // paging so both surfaces stay consistent about what "the next page" means for the same
-  // ranked feed. Kept in its own query (rather than folded into the one above) because it
-  // is a completely different data shape — Shorts, not posts/journeys/events — and because
-  // it only needs to run at all while this tab is actually open.
+  // Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the
+  // same shorts_browse_feed. Not exclusion-based like the swipe feed: a browse grid is
+  // expected to keep showing something already watched, the same way Instagram's own Reels
+  // tab does. Kept in its own query (rather than folded into the one above) because it is a
+  // completely different data shape — Shorts, not posts/journeys/events — and because it
+  // only needs to run at all while this tab is actually open.
   const {
     data: shortsGridData,
     fetchNextPage: fetchNextShortsPage,
@@ -532,12 +533,12 @@ export function Feed() {
     isLoading: isLoadingShortsGrid,
   } = useInfiniteQuery({
     queryKey: [...FEED_QUERY_KEY, 'shorts-grid'],
-    queryFn: async ({ pageParam }: { pageParam: string[] }) => {
-      const items = await fetchForYouFeed(SHORTS_GRID_PAGE_SIZE, pageParam);
-      return { items, exclude: [...pageParam, ...items.map((item) => item.id)] };
+    queryFn: async ({ pageParam }: { pageParam: string | null }) => {
+      const items = await fetchBrowseFeed(SHORTS_GRID_PAGE_SIZE, pageParam);
+      return { items, nextBefore: items.at(-1)?.published_at ?? null };
     },
-    initialPageParam: [] as string[],
-    getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.exclude : undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.nextBefore : undefined),
     ...FEED_FRESHNESS,
     // Unlike the vertical player, the grid does not loop — it behaves like Instagram's own
     // Reels tab, which stops once it has shown everything rather than repeating.

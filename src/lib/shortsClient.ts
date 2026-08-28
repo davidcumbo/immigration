@@ -133,6 +133,18 @@ export async function fetchForYouFeed(limit: number, exclude: string[]): Promise
   return (data ?? []) as unknown as ShortFeedItem[];
 }
 
+// Browse grid (the Feed's "Vídeos" tab): recency-ordered, no exclusion, so a
+// clip already watched still shows up — see shorts_browse_feed's own comment
+// for why the swipe feed's shorts_for_you_feed is wrong for this surface.
+export async function fetchBrowseFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
+  const { data, error } = await supabase.rpc('shorts_browse_feed', {
+    p_limit: limit,
+    p_before: before,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortFeedItem[];
+}
+
 export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
   const { data, error } = await supabase.rpc('shorts_following_feed', {
     p_limit: limit,
