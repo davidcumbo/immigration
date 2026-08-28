@@ -71,6 +71,7 @@ const SCALE_STEP = 0.16;
 // reachable by swiping/clicking through.
 const MAX_VISIBLE = 4;
 const DEPTH = 240;
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** Horizontal travel, in px, before a drag counts as a swipe instead of a tap. */
 const SWIPE_THRESHOLD = 40;
 
@@ -125,6 +126,7 @@ export function CoverflowGallery({
   const rootRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(controlledIndex ?? 0);
   const [measured, setMeasured] = useState<number | null>(null);
+  const [layoutReady, setLayoutReady] = useState(!fitHeight);
   const reduceMotion = usePrefersReducedMotion();
 
   const n = slides.length;
@@ -153,8 +155,34 @@ export function CoverflowGallery({
     return () => observer.disconnect();
   }, [fitHeight]);
 
-  const height = fitHeight && measured ? Math.max(120, measured - fitInset * 2) : cardHeight;
-  const width = cardWidth ?? Math.round(height * aspectRatio);
+  // A container that has not been laid out yet reports a height of 0 — during
+  // the first frames of a load, while a stylesheet is still arriving, or under
+  // a display:none ancestor. That is not a measurement, and treating it as one
+  // fell through to `cardHeight`: the 393px default, several times the strip's
+  // own height, painted over the page until the observer corrected it a frame
+  // or two later — the "carousel opens huge, then snaps small" flash. Wait for
+  // a real height instead. Without a ResizeObserver there is no second chance
+  // to measure, so there `cardHeight` stays the best guess available.
+  const awaitingMeasure = fitHeight && !measured && typeof ResizeObserver !== 'undefined';
+  const sizedHeight = fitHeight && measured ? Math.max(120, measured - fitInset * 2) : cardHeight;
+  // Collapsed, not merely hidden: a hidden stack at full size still contributes
+  // its absolutely positioned spread (±MAX_VISIBLE cards) to the document's
+  // scrollable width, which is a horizontal scrollbar flashing in and out.
+  const height = awaitingMeasure ? 0 : sizedHeight;
+  const width = awaitingMeasure ? 0 : (cardWidth ?? Math.round(sizedHeight * aspectRatio));
+
+  // The measured layout is painted once without motion, and only then does
+  // motion come on for the moves a reader actually makes. This is the same gate
+  // that used to hang off `measured === null`, which let a 0 through as if it
+  // were a real height — so transitions switched on over placeholder geometry
+  // and the stack visibly flew into place as the feed opened. Keyed to
+  // `awaitingMeasure` it flips only after a height the cards were truly sized
+  // from, one frame later.
+  useEffect(() => {
+    if (layoutReady || awaitingMeasure) return;
+    const frame = window.requestAnimationFrame(() => setLayoutReady(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [awaitingMeasure, layoutReady]);
 
   // Input lock while a card is mid-move: without it, rapid clicks and held keys
   // stack up and the strip reads as jittery rather than as one smooth move.
@@ -231,10 +259,13 @@ export function CoverflowGallery({
     }
   };
 
-  // Hard-disabled: no transform/opacity transition under any circumstance — cards (and the
-  // dimming overlay below) snap straight to their new position/scale/opacity, whether that's
-  // the initial layout, a click/swipe/key move, or a caller-driven activeIndex change.
-  const transitionCss = 'none';
+  // Cards glide to their new position/scale/opacity on every move — a click, a
+  // swipe, a key, or a caller-driven activeIndex change — but never on the
+  // first painted layout, which `layoutReady` holds still, and never at all
+  // under a reduced-motion preference.
+  const transitionCss = reduceMotion || !layoutReady
+    ? 'none'
+    : `transform ${duration}s ${EASE}, opacity ${duration}s ${EASE}`;
   // 100% = the off-centre cards stay fully visible, 0% = they disappear. The
   // overlay that darkens them is the inverse of that.
   const dim = 1 - Math.max(0, Math.min(100, opacity)) / 100;
@@ -248,7 +279,10 @@ export function CoverflowGallery({
       style={{
         perspective: `${PERSPECTIVE}px`,
         touchAction: 'pan-y',
-        visibility: fitHeight && measured === null ? 'hidden' : 'visible',
+        // `visibility` rather than an unmount: the element still takes part in
+        // layout while hidden, so it keeps reporting a height and the observer
+        // above still fires — unmounting it would leave nothing to measure.
+        visibility: awaitingMeasure ? 'hidden' : 'visible',
       }}
       tabIndex={0}
       role="group"
@@ -307,6 +341,7 @@ export function CoverflowGallery({
                 pointerEvents: visible ? 'auto' : 'none',
                 zIndex: visible ? MAX_VISIBLE + 1 - ax : 0,
                 backfaceVisibility: 'hidden',
+                willChange: reduceMotion ? undefined : 'transform, opacity',
               }}
             >
               {slide.src && (
