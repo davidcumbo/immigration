@@ -1,0 +1,223 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Clapperboard, Heart } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useLanguage } from '../../lib/LanguageContext';
+import { FEED_FRESHNESS } from '../../lib/feedQuery';
+import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
+import {
+  fetchPlaybackTokens,
+  fetchViralShorts,
+  isPlaybackTokenUsable,
+  shortMediaUrl,
+} from '../../lib/shortsClient';
+import { Avatar } from '../Avatar';
+import { cn } from '../../lib/utils';
+
+interface ViralShortsRowProps {
+  /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
+  enabled: boolean;
+  /** Hands the tapped Short, and the poster token already minted for it, to the viewer. */
+  onSelect: (short: ShortFeedItem, token: ShortPlaybackToken | undefined) => void;
+  className?: string;
+}
+
+/** One row's worth, deep enough to scroll a few screens without paging it. */
+const ROW_LIMIT = 12;
+
+/**
+ * The Home Feed's Shorts discovery strip: high-performing clips as a horizontal row of
+ * posters, interleaved between the feed's posts rather than pinned above them.
+ *
+ * Dressed as a sibling of TurismoFeedCard, deliberately and down to the numbers — the same
+ * 142/154px card, the same border and hover, the same black/35→black/90 scrim, the same
+ * accent-ringed avatar in the top corner and the same bold white name over a count along
+ * the bottom. The feed already has one horizontal strip of media cards; a second one that
+ * looked merely similar would read as a mistake. It carries no heading and no surface of
+ * its own for the same reason: the cards ARE the row.
+ *
+ * Discovery only. It owns no playback, no engagement and no moderation — tapping a card
+ * hands the Short to the same ShortViewerModal every other surface opens, which is where
+ * views, likes, comments, shares and follows are already recorded.
+ *
+ * Nothing here mounts a <video>, and nothing here preloads one. The cards are static
+ * posters, so a row costs a row of thumbnails rather than a dozen video streams opening
+ * behind the feed — the rule ShortsGrid follows, and the reason the Shorts bandwidth work
+ * holds. Posters do need a signed URL (the R2 bucket is never addressable directly, not
+ * even for a thumbnail), but they come from the shared token cache in shortsClient, so when
+ * the Vídeos tab has already minted for these ids this row costs no request at all.
+ *
+ * It deliberately records no impression. `impressions_count` is the denominator of every
+ * rate in shorts_recompute_score, so counting a card that merely scrolled past would
+ * quietly deflate the quality score of exactly the Shorts that earned a place here.
+ * Impressions belong to surfaces that actually play something.
+ */
+export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowProps) {
+  const { t } = useLanguage();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Shorts opened during this page load, so a refetch rotates them out for something the
+  // viewer has not just watched. Session-scoped on purpose: it is dedup, not history —
+  // the RPC still allows a previously watched Short back in on the next load.
+  const openedRef = useRef<string[]>([]);
+
+  const { data: shorts = [], isLoading } = useQuery({
+    queryKey: ['shorts-viral-row'],
+    queryFn: () => fetchViralShorts(ROW_LIMIT, openedRef.current),
+    enabled,
+    ...FEED_FRESHNESS,
+  });
+
+  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
+
+  useEffect(() => {
+    const ids = shorts
+      .filter((short) => short.poster_path && !isPlaybackTokenUsable(tokens[short.id]))
+      .map((short) => short.id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    fetchPlaybackTokens(ids)
+      .then((minted) => {
+        if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
+      })
+      .catch(() => {
+        // A poster that never gets a token falls back to the placeholder tile below. A
+        // discovery row is not worth a toast.
+      });
+    return () => { cancelled = true; };
+    // `tokens` is deliberately absent — including it re-runs this on its own result.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shorts]);
+
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollState = useCallback(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    setCanScrollLeft(element.scrollLeft > 4);
+    setCanScrollRight(element.scrollLeft + element.clientWidth < element.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    const element = scrollRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [shorts, updateScrollState]);
+
+  const scroll = (direction: 'left' | 'right') => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const { scrollLeft, clientWidth } = element;
+    element.scrollTo({
+      left: direction === 'left' ? scrollLeft - clientWidth * 0.85 : scrollLeft + clientWidth * 0.85,
+      behavior: 'smooth',
+    });
+  };
+
+  // An empty discovery strip is not an error state and has nothing to say — it simply is
+  // not there, and the feed closes over the gap.
+  if (!enabled || (!isLoading && shorts.length === 0)) return null;
+
+  return (
+    <div className={cn('relative mb-4 overflow-hidden', className)}>
+      <div className="relative">
+        <button
+          type="button"
+          aria-label={t('viralShortsScrollBack')}
+          disabled={!canScrollLeft}
+          onClick={() => scroll('left')}
+          className="absolute left-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:border-accent/40 hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex"
+        >
+          <ChevronLeft size={20} />
+        </button>
+        <button
+          type="button"
+          aria-label={t('viralShortsScrollOn')}
+          disabled={!canScrollRight}
+          onClick={() => scroll('right')}
+          className="absolute right-2 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:border-accent/40 hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex"
+        >
+          <ChevronRight size={20} />
+        </button>
+
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollState}
+          className="scrollbar-hide flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-1"
+          // Both axes, same as TurismoFeedCard: `pan-y` alone leaves a horizontal snap
+          // carousel un-swipeable by touch while still allowing the page to scroll.
+          style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+        >
+          {isLoading && shorts.length === 0
+            ? Array.from({ length: 4 }, (_, i) => (
+                <div
+                  key={`skeleton-${i}`}
+                  className="h-[218px] w-[142px] flex-shrink-0 animate-pulse rounded-sm border border-border bg-surface-2 sm:h-[236px] sm:w-[154px]"
+                />
+              ))
+            : shorts.map((short) => {
+                const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
+                return (
+                  <Link
+                    key={short.id}
+                    to={`/shorts/${short.id}`}
+                    onClick={(event) => {
+                      // Every "open in a new tab" gesture stays with the browser — the href
+                      // is real. Only a plain primary click becomes the in-place viewer.
+                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      if (event.button !== 0) return;
+                      event.preventDefault();
+                      if (!openedRef.current.includes(short.id)) openedRef.current.push(short.id);
+                      onSelect(short, tokens[short.id]);
+                    }}
+                    aria-label={short.page_name ?? t('viralShortsTitle')}
+                    className="group/item relative block h-[218px] w-[142px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
+                  >
+                    {posterUrl ? (
+                      <img
+                        src={posterUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                        <Clapperboard size={22} />
+                      </div>
+                    )}
+
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
+
+                    <div className="absolute inset-0 flex flex-col justify-between p-3.5">
+                      <div className="flex justify-start">
+                        <div className="h-8 w-8 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md">
+                          <Avatar src={short.page_logo_url} className="h-full w-full" />
+                        </div>
+                      </div>
+
+                      <div>
+                        {/* The page's name only. A caption here would be a second block of
+                            text competing with the poster it sits on. */}
+                        <p className="m-0 line-clamp-2 text-sm font-bold leading-snug text-white">
+                          {short.page_name}
+                        </p>
+                        <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-white/90">
+                          <Heart size={11} className="fill-white" />
+                          {short.likes_count}
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -145,6 +145,23 @@ export async function fetchBrowseFeed(limit: number, before: string | null): Pro
   return (data ?? []) as unknown as ShortFeedItem[];
 }
 
+/**
+ * The Home Feed's viral discovery row. Ranked like the for-you feed (quality_score,
+ * the same freshness half-life, the same affinity weights, all read from the one
+ * shorts_settings.ranking config) but without its impressions/completed exclusion, so a
+ * clip the viewer has already seen can still be shown as something that is performing —
+ * only an explicit "not interested"/report takes a Short out. `exclude` is session dedup,
+ * not history: pass what this page load has already shown.
+ */
+export async function fetchViralShorts(limit: number, exclude: string[]): Promise<ShortFeedItem[]> {
+  const { data, error } = await supabase.rpc('shorts_viral_feed', {
+    p_limit: limit,
+    p_exclude: exclude,
+  });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShortFeedItem[];
+}
+
 export async function fetchFollowingFeed(limit: number, before: string | null): Promise<ShortFeedItem[]> {
   const { data, error } = await supabase.rpc('shorts_following_feed', {
     p_limit: limit,
