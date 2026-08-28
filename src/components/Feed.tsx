@@ -949,14 +949,27 @@ export function Feed() {
         </div>
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
-            The negative margin lifts it over the full-bleed stories gallery above
-            (320px at lg, plus the container's py-4) so it starts right at the top
-            of the page (Home has no site header to clear — see the mode bar's own
-            comment above), the same trick the feed column uses with -mt-12. Keep
-            the two in step: this value is the gallery's own height + 16 - 8.
-            `self-start` keeps it from stretching, which is what `sticky` needs to
-            work. */}
-        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-0 -mt-[328px] z-20">
+            The negative margin lifts it over the full-bleed stories gallery above,
+            the same trick the feed column uses with -mt-12. It is exactly the
+            gallery's own height (StoriesCoverflow: h-[220px] sm:h-[260px], and this
+            column only renders at lg), which lands the first card at the wrapper's
+            own py-4 — so `top-4` below matches its resting position and the column
+            does not jump when it starts sticking.
+
+            Keep the three in step. This was -mt-[328px], tuned back when the gallery
+            was 320px tall and a 48px site header sat above it; the gallery later
+            shrank to 260px and Home lost its header, which left the first card
+            starting 52px ABOVE the viewport and permanently clipped.
+            `self-start` keeps it from stretching, which is what `sticky` needs.
+
+            It also scrolls on its own: capped to the viewport (minus the 16px above
+            and a matching 16px below) and `overflow-y-auto`, so a rail taller than
+            the screen is reachable instead of having its bottom pinned out of view.
+            `overscroll-contain` is what makes that scroll take priority under the
+            cursor — without it the browser chains the leftover delta to the page, so
+            reaching the rail's end would yank the whole feed. Over the feed itself
+            nothing changes: that is still the normal page scroll. */}
+        <div className="lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[260px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar">
           
           {/* 1. PLANTÃO DE NOTÍCIAS (News Section) */}
           <div className="bg-surface border border-border/50 rounded-sm p-5">
