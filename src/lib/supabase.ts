@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
 const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
@@ -50,6 +50,29 @@ const persistentStorageAdapter = {
   },
 };
 
+/**
+ * Dev-only console handle for checking Realtime channel hygiene.
+ *
+ * `__immihChannels()` returns how many channels the client currently holds, and
+ * their topics. It exists because "switching conversations must not accumulate
+ * subscriptions" is otherwise not something anyone can actually verify by hand
+ * — unsubscribe() leaves a channel registered, so the count is the only visible
+ * difference between a correct teardown and a leaking one.
+ *
+ * Gated on a direct `import.meta.env.DEV` so Vite folds it to `false` and
+ * Rollup drops this entirely from production. Do not write it as
+ * `import.meta.env?.DEV`, which defeats that substitution.
+ */
+function installChannelInspector(client: SupabaseClient<Database>) {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return;
+  (window as unknown as Record<string, unknown>).__immihChannels = () => {
+    const channels = client.getChannels();
+    console.debug(`[perf] realtime channels: ${channels.length}`);
+    console.table(channels.map((channel) => ({ topic: channel.topic, state: channel.state })));
+    return channels.length;
+  };
+}
+
 export const supabase = createClient<Database>(
   import.meta.env.VITE_SUPABASE_URL!,
   import.meta.env.VITE_SUPABASE_ANON_KEY!,
@@ -63,3 +86,5 @@ export const supabase = createClient<Database>(
     }
   }
 )
+
+installChannelInspector(supabase);
