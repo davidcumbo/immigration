@@ -57,6 +57,7 @@ import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import {
   isSeoEntity,
+  loadPublicFeedAds,
   loadPublicReferenceGeo,
   loadPublicSeoDetail,
   loadPublicSitemapData,
@@ -148,6 +149,7 @@ const GET_API_PATHS = new Set([
   "/api/public/job",
   "/api/public/accommodation",
   "/api/public/event",
+  "/api/public/ads",
 ]);
 
 /**
@@ -170,6 +172,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/public/job",
   "/api/public/accommodation",
   "/api/public/event",
+  "/api/public/ads",
 ]);
 
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
@@ -1264,6 +1267,23 @@ async function handlePublicSitemapData(env: Env): Promise<Response> {
 }
 
 /**
+ * Feed ads — the sponsored cards interleaved between posts.
+ *
+ * On the /api/public/ namespace and edge-cached like the others, but in practice reached
+ * only from an authenticated session: Feed.tsx renders a static landing view with zero
+ * queries for a logged-out visitor (see its own `isAnonymous` gate), so this path is never
+ * actually called without one. The route itself stays public-shaped rather than gated,
+ * because the payload IS safe for anon — it carries no per-caller data — and because that
+ * is what makes it eligible for this cache tier in the first place.
+ */
+async function handlePublicFeedAds(env: Env): Promise<Response> {
+  const ads = await loadPublicFeedAds(env);
+  return json(ads, 200, {
+    "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+  });
+}
+
+/**
  * One public SEO entity: specialist, blog article, job, accommodation or event.
  *
  * `entity` comes from this Worker's own route table, never from the request, so a caller
@@ -2143,6 +2163,9 @@ export default {
       }
       if (pathname === "/api/public/sitemap-data" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicSitemapData(env));
+      }
+      if (pathname === "/api/public/ads" && request.method === "GET") {
+        return await withEdgeCache(request, ctx, () => handlePublicFeedAds(env));
       }
       if (pathname.startsWith("/api/public/") && request.method === "GET") {
         const entity = pathname.slice("/api/public/".length);

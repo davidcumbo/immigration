@@ -343,7 +343,7 @@ export function AdminPage() {
   };
   const [publicitySubTab, setPublicitySubTab] = useState<'feed' | 'cover' | 'chat'>('feed');
   const [publicityType, setPublicityType] = useState<'image' | 'text'>('image');
-  const [publicityPlacement, setPublicityPlacement] = useState<'cover' | 'chat' | 'shorts'>('cover');
+  const [publicityPlacement, setPublicityPlacement] = useState<'cover' | 'chat' | 'feed' | 'shorts'>('cover');
   const [publicityDuration, setPublicityDuration] = useState<number>(4);
   // Shorts-only. `publicityDuration` is the CAMPAIGN length in days; this is how many
   // seconds the card sits over a playing Short before fading itself out.
@@ -552,10 +552,13 @@ export function AdminPage() {
         target_continent: publicityTargetContinent || null,
         target_country: publicityTargetCountry || null,
         target_group_id: (publicityTargetGroupId && publicityTargetGroupId !== "") ? publicityTargetGroupId : null,
-        // Both are meaningful only for the Shorts overlay; left null elsewhere so the
-        // cover and chat placements keep behaving exactly as they did.
+        // `display_seconds` only means anything for the Shorts overlay's timer. `cta_label`
+        // is read by both the Shorts overlay and the feed card's button; left null for
+        // cover/chat, which keeps behaving exactly as it did before either placement existed.
         display_seconds: publicityPlacement === 'shorts' ? publicityDisplaySeconds : null,
-        cta_label: publicityPlacement === 'shorts' && publicityCtaLabel.trim() ? publicityCtaLabel.trim() : null,
+        cta_label: (publicityPlacement === 'shorts' || publicityPlacement === 'feed') && publicityCtaLabel.trim()
+          ? publicityCtaLabel.trim()
+          : null,
         duration_days: publicityDuration,
         expires_at: expiresAt.toISOString(),
         status: 'active'
@@ -5058,8 +5061,8 @@ export function AdminPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-semibold text-muted-foreground">{t('placement')}</label>
-                    <div className="grid grid-cols-2 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
-                      {(['cover', 'shorts'] as const).map((placement) => (
+                    <div className="grid grid-cols-3 gap-2 p-1 bg-surface-2 rounded-sm border border-border">
+                      {(['cover', 'feed', 'shorts'] as const).map((placement) => (
                         <button
                           key={placement}
                           onClick={() => setPublicityPlacement(placement)}
@@ -5068,7 +5071,7 @@ export function AdminPage() {
                             publicityPlacement === placement ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          {placement === 'cover' ? t('profileCover') : t('shortsPlacement')}
+                          {placement === 'cover' ? t('profileCover') : placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
                         </button>
                       ))}
                     </div>
@@ -5163,28 +5166,32 @@ export function AdminPage() {
                     </div>
                   </div>
 
-                  {/* Shorts-only. Hidden for the cover placement, which has no overlay and
-                      no button — showing these there would just be dead controls. */}
-                  {publicityPlacement === 'shorts' && (
-                    <div className="grid grid-cols-2 gap-4 pt-2 border-t border-border">
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
-                        <div className="grid grid-cols-4 gap-2">
-                          {[5, 8, 12, 20].map((seconds) => (
-                            <button
-                              key={seconds}
-                              onClick={() => setPublicityDisplaySeconds(seconds)}
-                              className={cn(
-                                "py-2.5 rounded-sm border font-semibold text-xs transition-all",
-                                publicityDisplaySeconds === seconds ? "bg-accent text-accent-foreground border-accent" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
-                              )}
-                            >
-                              {seconds}s
-                            </button>
-                          ))}
+                  {/* Hidden for the cover placement, which has no overlay and no button —
+                      showing these there would just be dead controls. The seconds control is
+                      shorts-only (a feed card has no timer, it just sits in the scroll); the
+                      button-text field applies to both, since a feed card carries a CTA too. */}
+                  {(publicityPlacement === 'shorts' || publicityPlacement === 'feed') && (
+                    <div className={cn("grid gap-4 pt-2 border-t border-border", publicityPlacement === 'shorts' ? "grid-cols-2" : "grid-cols-1")}>
+                      {publicityPlacement === 'shorts' && (
+                        <div className="space-y-2">
+                          <label className="text-sm font-semibold text-muted-foreground">{t('onScreenDuration')}</label>
+                          <div className="grid grid-cols-4 gap-2">
+                            {[5, 8, 12, 20].map((seconds) => (
+                              <button
+                                key={seconds}
+                                onClick={() => setPublicityDisplaySeconds(seconds)}
+                                className={cn(
+                                  "py-2.5 rounded-sm border font-semibold text-xs transition-all",
+                                  publicityDisplaySeconds === seconds ? "bg-accent text-accent-foreground border-accent" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
+                                )}
+                              >
+                                {seconds}s
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
                         </div>
-                        <p className="text-xs font-semibold text-muted-foreground opacity-70">{t('onScreenDurationHint')}</p>
-                      </div>
+                      )}
                       <div className="space-y-2">
                         <label className="text-sm font-semibold text-muted-foreground">{t('ctaLabelField')}</label>
                         <input

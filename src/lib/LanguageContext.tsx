@@ -550,6 +550,7 @@ const translations = {
   relatedAds: { en: "Related ads", pt: "Publicidades relacionadas", fr: "Publicités similaires", es: "Anuncios relacionados" },
   visitAdvertiser: { en: "Learn more", pt: "Saber mais", fr: "En savoir plus", es: "Saber más" },
   shortsPlacement: { en: "Over Shorts", pt: "Sobre Shorts", fr: "Sur les Shorts", es: "Sobre Shorts" },
+  feedPlacement: { en: "In the Feed", pt: "No Feed", fr: "Dans le fil", es: "En el Feed" },
   onScreenDuration: { en: "Time on screen", pt: "Tempo no ecrã", fr: "Temps à l'écran", es: "Tiempo en pantalla" },
   onScreenDurationHint: { en: "How long the card stays over the Short. The video never pauses.", pt: "Quanto tempo o cartão fica sobre o Short. O vídeo nunca pára.", fr: "Durée d'affichage de la carte sur le Short. La vidéo ne s'arrête jamais.", es: "Cuánto tiempo permanece la tarjeta sobre el Short. El vídeo nunca se detiene." },
   ctaLabelField: { en: "Button text", pt: "Texto do botão", fr: "Texte du bouton", es: "Texto del botón" },
@@ -2636,6 +2637,9 @@ const translations = {
   // pasted-YouTube-link posts it listed before.
   feedTabShorts: { en: "Shorts", pt: "Shorts", fr: "Shorts", es: "Shorts" },
   noShortsYet: { en: "No Shorts to show yet.", pt: "Ainda não há Shorts para mostrar.", fr: "Aucun Short à afficher pour l'instant.", es: "Aún no hay Shorts para mostrar." },
+  viralShortsTitle: { en: "Trending Shorts", pt: "Shorts em destaque", fr: "Shorts en vogue", es: "Shorts destacados" },
+  viralShortsScrollBack: { en: "Scroll back", pt: "Recuar", fr: "Reculer", es: "Retroceder" },
+  viralShortsScrollOn: { en: "Scroll forward", pt: "Avançar", fr: "Avancer", es: "Avanzar" },
   createMenuBtn: { en: "Create", pt: "Criar", fr: "Créer", es: "Crear" },
   postStoryBtn: { en: "Post a Story", pt: "Postar Story", fr: "Publier une story", es: "Publicar una historia" },
   textAlign_left: { en: "Align left", pt: "Alinhar à esquerda", fr: "Aligner à gauche", es: "Alinear a la izquierda" },

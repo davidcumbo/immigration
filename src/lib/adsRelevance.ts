@@ -123,6 +123,26 @@ export function scoreAdRelatedness(current: Advertisement, candidate: Advertisem
   return score;
 }
 
+/**
+ * Whether an ad's targeting matches this viewer. An empty target means "everyone"; a set
+ * one must match the viewer's own profile exactly.
+ *
+ * Every ad-bearing surface (the Shorts overlay, the feed cards) evaluates targeting on the
+ * client, the same way ProfilePage already does for cover slides: the campaign list is
+ * small and, for the feed placement, served through a public edge cache that must return
+ * byte-identical bytes to every visitor — so per-viewer filtering cannot happen upstream of
+ * this function.
+ */
+export function adMatchesViewer(
+  ad: Pick<Advertisement, 'target_continent' | 'target_country'>,
+  continent: string | null,
+  country: string | null
+): boolean {
+  if (ad.target_continent && ad.target_continent !== continent) return false;
+  if (ad.target_country && ad.target_country !== country) return false;
+  return true;
+}
+
 /** Newest first, with rows carrying no timestamp sorted last rather than unpredictably. */
 function byRecency(a: Advertisement, b: Advertisement): number {
   const left = Date.parse(a.created_at ?? '');

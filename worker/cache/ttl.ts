@@ -49,6 +49,13 @@ export const TTL = {
   HOME_SIDEBAR: 2 * 60,
 
   /**
+   * Feed ads. Short: an administrator publishing or deleting a campaign expects to see the
+   * change on the feed within minutes, and the row count is tiny. Still long enough that
+   * the entire visitor population is served from one read per five minutes.
+   */
+  PUBLIC_FEED_ADS: 5 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

@@ -71,6 +71,14 @@ export const cacheKeys = {
    */
   publicSeoDetail: (entity: string, id: string): string => key('public', entity, id),
 
+  /**
+   * Every running feed ad. One global key with no user component: the RPC behind it applies
+   * no targeting at all, so the payload is byte-identical for every visitor — which is what
+   * lets it sit in Redis and at the shared edge. Continent/country filtering happens on the
+   * client, after the cache.
+   */
+  publicFeedAds: (): string => key('public', 'feed-ads'),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

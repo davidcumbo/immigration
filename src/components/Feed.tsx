@@ -13,6 +13,8 @@ import { StoryComposer } from './StoryComposer';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
+import { AdFeedCard } from './AdFeedCard';
+import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import {
   FEED_QUERY_KEY,
@@ -31,7 +33,8 @@ import { ShortsGrid } from './shorts/ShortsGrid';
 // something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
 const ShortViewerModal = lazy(() => import('./shorts/ShortViewerModal'));
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
-import { fetchBrowseFeed, fetchPlaybackTokens, isPlaybackTokenUsable } from '../lib/shortsClient';
+import { fetchBrowseFeed, fetchPlaybackTokens, fetchViralShorts, isPlaybackTokenUsable } from '../lib/shortsClient';
+import { ViralShortsRow } from './shorts/ViralShortsRow';
 import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -521,7 +524,50 @@ export function Feed() {
   // Shorts grid query below instead, so everything this query returns belongs in the text
   // feed as-is.
   const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
-  const visibleItems = feedItems;
+
+  // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
+  // Supabase read — this is the one ad surface that must return byte-identical bytes to
+  // every visitor, which is what makes it safe to sit in Cloudflare's shared edge cache in
+  // front of Redis and Postgres. `enabled: !isAnonymous` matters here even though an
+  // anonymous Home render already fires zero feed queries: it keeps this hook's own
+  // contract explicit rather than relying on a sibling query's gating.
+  const feedAds = useFeedAds({
+    enabled: !isAnonymous,
+    continent: profile?.continent ?? null,
+    country: profile?.country ?? null,
+  });
+
+  // Where the Shorts strip lands among the posts. Drawn once per mount rather than per
+  // render: re-rolling it on every render would move the strip to a different place in the
+  // list while someone is scrolling past it. So it varies from one visit to the next —
+  // which is what "randomly between the posts" has to mean for something the reader scrolls
+  // back and forth over — and holds still within a visit. Never slot 0: the strip sits
+  // BETWEEN posts, not on top of the feed.
+  const viralShortsSlotRef = useRef(2 + Math.floor(Math.random() * 4));
+
+  // The two things interleaved into the post list: one Shorts strip at the drawn slot, and
+  // a sponsored card after every 6th real item (see adForFeedSlot). Both are computed over
+  // the whole flattened, cross-page list rather than per page, so the running count stays
+  // correct as more pages load — a per-page splice would restart the count at zero on every
+  // page and place an ad far too often.
+  const visibleItems = useMemo(() => {
+    const withInserts: any[] = [];
+    feedItems.forEach((item, index) => {
+      withInserts.push(item);
+      const realCount = index + 1;
+      if (realCount === viralShortsSlotRef.current) {
+        withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
+      }
+      const ad = adForFeedSlot(feedAds, realCount);
+      if (ad) withInserts.push({ id: `ad-slot-${index}`, type: 'ad', ad });
+    });
+    // A feed shorter than the drawn slot would drop the strip entirely — append it rather
+    // than lose it, so a thin feed still shows one.
+    if (feedItems.length > 0 && feedItems.length < viralShortsSlotRef.current) {
+      withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
+    }
+    return withInserts;
+  }, [feedItems, feedAds]);
 
   // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
   // Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the
@@ -582,6 +628,14 @@ export function Feed() {
   // Shorts tab does — no route change, so closing lands back on the same grid at the same
   // scroll position instead of on /shorts with its own tab bar.
   const [selectedShort, setSelectedShort] = useState<ShortFeedItem | null>(null);
+  // The poster token the surface that opened it already holds, so the viewer paints the
+  // first frame without re-minting. Tracked next to the selection rather than read out of
+  // the grid's map, because the viral row keeps its own tokens and both open this viewer.
+  const [selectedShortToken, setSelectedShortToken] = useState<ShortPlaybackToken | undefined>();
+  // Which stream swiping on inside the viewer continues through — the browse grid's, or
+  // the viral row's ranking. Opening from one surface and paging into the other's order
+  // is how a viewer ends up somewhere they cannot explain.
+  const [shortsSource, setShortsSource] = useState<'browse' | 'viral'>('browse');
 
   // Swiping on inside the viewer continues through the same browse feed the grid shows,
   // picking up right after the Short that was opened (ShortsFeed passes the last item's
@@ -589,6 +643,15 @@ export function Feed() {
   const loadBrowsePage = useCallback(
     ({ before }: { excludeIds: string[]; before: string | null }) =>
       fetchBrowseFeed(SHORTS_PLAYBACK.feedPageSize, before),
+    []
+  );
+
+  // The viral row's own continuation. Exclusion-based rather than cursor-based: its order
+  // is a score, not a timeline, so there is no `before` to page on — the viewer hands back
+  // what it has already shown and the ranking answers with the next best.
+  const loadViralPage = useCallback(
+    ({ excludeIds }: { excludeIds: string[]; before: string | null }) =>
+      fetchViralShorts(SHORTS_PLAYBACK.feedPageSize, excludeIds),
     []
   );
 
@@ -890,7 +953,11 @@ export function Feed() {
                 tokens={shortsGridTokens}
                 loading={isLoadingShortsGrid}
                 emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-                onSelect={setSelectedShort}
+                onSelect={(short) => {
+                  setShortsSource('browse');
+                  setSelectedShortToken(shortsGridTokens[short.id]);
+                  setSelectedShort(short);
+                }}
               />
             ) : (
             <div
@@ -910,6 +977,20 @@ export function Feed() {
                       <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
                     );
                   }
+                  if (item.type === 'viral_shorts') {
+                    return (
+                      <ViralShortsRow
+                        key={item.id}
+                        className="mb-0"
+                        enabled={!isAnonymous}
+                        onSelect={(short, token) => {
+                          setShortsSource('viral');
+                          setSelectedShortToken(token);
+                          setSelectedShort(short);
+                        }}
+                      />
+                    );
+                  }
                   if (item.type === 'turismo_journey') {
                     return (
                       <TurismoJourneyFeedCard key={item.id} journey={item} session={session} className="mb-0" />
@@ -925,6 +1006,11 @@ export function Feed() {
                   if (item.type === 'event_group' && item.events?.length > 0) {
                     return (
                       <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0" />
+                    );
+                  }
+                  if (item.type === 'ad') {
+                    return (
+                      <AdFeedCard key={item.id} ad={item.ad} className="mb-0" />
                     );
                   }
                   return null;
@@ -1242,10 +1328,10 @@ export function Feed() {
           // surface for "the viewer picked this exact Short" and is otherwise unused.
           // The DB CHECK on short_view_events.surface allows only these four values.
           surface="direct"
-          loadPage={loadBrowsePage}
-          resetKey={`feed-browse-${selectedShort.id}`}
+          loadPage={shortsSource === 'viral' ? loadViralPage : loadBrowsePage}
+          resetKey={`feed-${shortsSource}-${selectedShort.id}`}
           initialShort={selectedShort}
-          initialToken={shortsGridTokens[selectedShort.id]}
+          initialToken={selectedShortToken}
           emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
           onClose={() => setSelectedShort(null)}
         />

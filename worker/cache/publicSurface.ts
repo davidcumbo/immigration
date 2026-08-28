@@ -221,3 +221,54 @@ export function loadPublicSeoDetail(
 export function seoDetailTtl(envelope: SeoDetailEnvelope): number {
   return envelope.found ? TTL.PUBLIC_SEO_DETAIL : TTL.NEGATIVE;
 }
+
+// --- Feed ads -----------------------------------------------------------------------------
+
+export interface PublicFeedAd {
+  id: string;
+  type: string | null;
+  title: string | null;
+  content: string | null;
+  image_url: string | null;
+  link_url: string | null;
+  code_ref: string | null;
+  cta_label: string | null;
+  target_continent: string | null;
+  target_country: string | null;
+  created_at: string | null;
+}
+
+function isFeedAd(value: unknown): value is PublicFeedAd {
+  if (typeof value !== 'object' || value === null) return false;
+  return typeof (value as Record<string, unknown>).id === 'string';
+}
+
+/**
+ * DELIBERATE EXCEPTION to rule 3 at the top of this file: empty IS a valid answer here.
+ *
+ * For geography and the sitemap, an empty array can only mean a failed read, so caching it
+ * would blank a dropdown or hand Google nothing. Feed ads are different — "no campaign is
+ * running right now" is the normal state, and it is the state this platform is in today. A
+ * genuine upstream failure cannot reach this validator as an empty array anyway:
+ * callPublicRpc throws on any non-2xx, so nothing is cached at all in that case.
+ */
+function isFeedAdList(value: unknown): value is PublicFeedAd[] {
+  return Array.isArray(value) && value.every(isFeedAd);
+}
+
+/**
+ * Every running feed ad, untargeted.
+ *
+ * No continent/country filtering happens here on purpose: this payload is held in Redis and
+ * at the Cloudflare edge as ONE copy for every visitor, so anything per-caller would be
+ * served to the wrong person. The client narrows the list against its own profile.
+ */
+export function loadPublicFeedAds(env: PublicEnv): Promise<PublicFeedAd[]> {
+  return cacheGetOrSet<PublicFeedAd[]>(env, {
+    key: cacheKeys.publicFeedAds(),
+    ttlSeconds: TTL.PUBLIC_FEED_ADS,
+    resource: 'public_feed_ads',
+    validate: isFeedAdList,
+    load: () => callPublicRpc<PublicFeedAd[]>(env, 'public_feed_ads'),
+  });
+}

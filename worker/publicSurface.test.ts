@@ -254,6 +254,60 @@ describe('public sitemap data route', () => {
   });
 });
 
+// ── feed ads ──────────────────────────────────────────────────────────────────────────────
+
+const FEED_AD = {
+  id: 'ad-1', type: 'image', title: 'Oferta', content: 'Descrição',
+  image_url: 'https://example.test/ad.jpg', link_url: 'https://example.test',
+  code_ref: 'PROMO', cta_label: 'Reservar', target_continent: null, target_country: null,
+  created_at: '2026-08-20T10:00:00Z',
+};
+
+describe('public feed ads route', () => {
+  it('serves anonymous callers from the audited public RPC', async () => {
+    const calls = stubRpc([FEED_AD]);
+    const response = await get('/api/public/ads');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([FEED_AD]);
+    expect(calls[0].url).toBe('https://db.test/rest/v1/rpc/public_feed_ads');
+  });
+
+  it('never sends a service-role or user credential upstream', async () => {
+    const calls = stubRpc([FEED_AD]);
+    await get('/api/public/ads');
+
+    const headers = calls[0].init.headers as Record<string, string>;
+    expect(headers.apikey).toBe('anon-key-not-a-real-secret');
+    expect(headers.Authorization).toBe('Bearer anon-key-not-a-real-secret');
+    expect(JSON.stringify(headers)).not.toContain('service_role');
+  });
+
+  it('caches an empty result rather than treating it as a failed read', async () => {
+    // Unlike geography/sitemap, "no campaign is running" is the ordinary state for ads —
+    // the validator must accept [] as a genuine answer, not reject it as an upstream error.
+    const calls = stubRpc([]);
+    const response = await get('/api/public/ads', CACHED_ENV);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('marks the response publicly cacheable at the edge', async () => {
+    stubRpc([FEED_AD]);
+    const cacheControl = (await get('/api/public/ads')).headers.get('Cache-Control') ?? '';
+    expect(cacheControl).toContain('public');
+    expect(cacheControl).toContain('s-maxage=');
+  });
+
+  it('rejects a non-GET request', async () => {
+    stubRpc([FEED_AD]);
+    const response = await get('/api/public/ads', NO_CACHE_ENV, { method: 'POST' });
+    expect(response.status).toBe(405);
+  });
+});
+
 describe('sitemap.xml Pages Function', () => {
   function sitemapEnv(response: Response | Error) {
     return {

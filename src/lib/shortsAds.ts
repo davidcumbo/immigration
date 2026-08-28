@@ -23,7 +23,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
 import { QUERY_TIMING } from './queryPolicy';
-import { rankRelatedAds } from './adsRelevance';
+import { adMatchesViewer, rankRelatedAds } from './adsRelevance';
 import type { Advertisement } from './adsRelevance';
 
 /** The shape every ad surface reads. Defined with the ranking, re-exported here. */
@@ -105,13 +105,6 @@ export async function fetchActiveAds(): Promise<ShortAd[]> {
   return (data ?? []) as ShortAd[];
 }
 
-/** An empty target means "everyone"; a set one must match the viewer's own profile. */
-function matchesViewer(ad: ShortAd, continent: string | null, country: string | null): boolean {
-  if (ad.target_continent && ad.target_continent !== continent) return false;
-  if (ad.target_country && ad.target_country !== country) return false;
-  return true;
-}
-
 /**
  * The ads eligible for this viewer, already geo-filtered.
  *
@@ -131,7 +124,7 @@ export function useShortsAds(): ShortAd[] {
   });
 
   return useMemo(
-    () => (data ?? []).filter((ad) => matchesViewer(ad, continent, country)),
+    () => (data ?? []).filter((ad) => adMatchesViewer(ad, continent, country)),
     [data, continent, country]
   );
 }
