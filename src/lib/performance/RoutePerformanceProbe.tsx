@@ -17,10 +17,15 @@ export function RoutePerformanceProbe() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    // Idempotent, and normally already done by main.tsx before render. Kept as
+    // a safety net for any entry point that mounts the app without going
+    // through main.tsx (tests, Storybook-style harnesses).
     installRequestMetrics();
   }, []);
 
   useEffect(() => {
+    // A no-op when the route has not actually changed, so this does not discard
+    // the window main.tsx opened for the landing route.
     beginRouteMeasurement(location.pathname);
   }, [location.pathname]);
 

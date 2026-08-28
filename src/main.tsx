@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage, type Language } from './lib/i18n/language';
 import { loadLocale } from './lib/i18n/loadLocale';
 import { startWebVitals } from './lib/performance/webVitals';
+import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import './index.css';
 
@@ -65,6 +66,12 @@ installTextInputSecurity();
 // Web Vitals are collected behind a dynamic import inside startWebVitals, so the
 // measurement code never lands in the critical-path chunk it exists to measure.
 startWebVitals();
+
+// Installed here rather than from the route probe so the counters are in place
+// before the first request. AuthContext's getSession/profile/worker calls fire
+// during the app's first render pass — if the wrapper went in from a mount
+// effect, a "first load" count would silently exclude them. No-op in production.
+installRequestMetrics();
 
 /**
  * The active language's dictionary is fetched BEFORE the first render.

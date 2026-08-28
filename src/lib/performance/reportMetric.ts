@@ -78,8 +78,12 @@ export function currentRoute(): string {
   return normalizeRoute(window.location.pathname);
 }
 
-const PERF_ENDPOINT: string | undefined = import.meta.env?.VITE_PERF_ENDPOINT;
-const IS_DEV = Boolean(import.meta.env?.DEV);
+const PERF_ENDPOINT: string | undefined = import.meta.env.VITE_PERF_ENDPOINT;
+// Direct assignment, not Boolean(...): Vite substitutes import.meta.env.DEV
+// with the literal `false` for production, and Rollup can then fold this
+// constant and drop every guarded branch. Wrapping it in Boolean() leaves a
+// call Rollup will not evaluate, so the whole module ships as inert dead code.
+const IS_DEV = import.meta.env.DEV;
 
 /**
  * Metrics observed this page load. Kept so a baseline run can read them out of
