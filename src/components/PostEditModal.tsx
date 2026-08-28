@@ -79,7 +79,8 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['posts'] }),
+        // No 'posts' root has ever existed as a query key — this used to
+        // invalidate a key nothing had ever used, silently doing nothing.
         queryClient.invalidateQueries({ queryKey: ['user-posts', session.user.id] }),
       ]);
       addToast(t('postUpdated') || 'Publicação atualizada.', 'success');

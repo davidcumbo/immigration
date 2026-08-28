@@ -3,6 +3,7 @@ import { Calendar, Clock, MapPin, Ticket, MessageCircle, ExternalLink, Trash2 as
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -20,15 +21,15 @@ export function MyReservationsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // Fetch Session
-  const { data: session } = useQuery({
-    queryKey: ['session'],
-    queryFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) navigate('/auth');
-      return session;
-    }
-  });
+  // Session comes from AuthContext, the platform's one source of truth for it
+  // (see AuthContext.tsx) — not fetched again here. This page used to run its
+  // own `['session']` query duplicating that state, with a redirect to /auth
+  // fired as a side effect INSIDE the queryFn: a function React Query can
+  // re-invoke on a retry or a refetch, which could re-navigate a page the
+  // visitor is legitimately still on. It was also unreachable in practice —
+  // App.tsx's route for this page already guards on `session` and renders
+  // <Navigate to="/auth"> before this component ever mounts otherwise.
+  const { session } = useAuth();
 
   // Fetch Business Profile
   const { data: businessProfile } = useQuery({

@@ -8,10 +8,30 @@ import {
 } from './feedQuery';
 import { QUERY_TIMING } from './queryPolicy';
 
-// The global defaults from queryClient.ts, which cannot be imported here because
-// that module reaches for window.localStorage at load time. Kept in sync by the
-// first test below, which fails if the two ever drift on the keys that matter.
-const GLOBAL_DEFAULTS = {
+// The CURRENT global defaults from queryClient.ts, which cannot be imported
+// here because that module reaches for window.localStorage at load time. Kept
+// in sync manually — a change to queryClient.ts's defaultOptions.queries
+// should update this to match, or the tests below stop meaning what they say.
+const CURRENT_GLOBAL_DEFAULTS = {
+  staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
+  gcTime: QUERY_TIMING.defaultGcTime,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: true,
+  refetchOnMount: true,
+} as const;
+
+/**
+ * The PRE-Phase-2 global defaults — staleTime 10min, every refetch trigger
+ * disabled. Kept only for the regression test below that documents the
+ * incident these caused: layered under the persisted cache, a query satisfied
+ * once by a restored snapshot never ran again on that device. FEED_FRESHNESS
+ * exists because of this bug. It is retired as the live default (see
+ * queryClient.ts) but the failure mode it produced is worth being able to
+ * demonstrate on demand, since the new global default is a policy choice that
+ * could in principle be reverted by a future edit without anyone connecting it
+ * back to this history.
+ */
+const PRE_PHASE_2_UNSAFE_DEFAULTS = {
   staleTime: QUERY_TIMING.stableStaleTime,
   gcTime: QUERY_TIMING.defaultGcTime,
   retry: 1,
@@ -24,8 +44,8 @@ const GLOBAL_DEFAULTS = {
  * Stands in for a device restoring last visit's persisted cache: it knows about
  * `old-post` but not the `new-post` the server has gained since.
  */
-function clientWithStaleSnapshot() {
-  const client = new QueryClient({ defaultOptions: { queries: { ...GLOBAL_DEFAULTS } } });
+function clientWithStaleSnapshot(defaults: Record<string, unknown> = CURRENT_GLOBAL_DEFAULTS) {
+  const client = new QueryClient({ defaultOptions: { queries: { ...defaults } } });
   hydrate(client, {
     mutations: [],
     queries: [
@@ -80,11 +100,32 @@ describe('feed freshness policy', () => {
     expect(FEED_FRESHNESS.refetchOnMount).toBe(true);
     expect(FEED_FRESHNESS.refetchOnWindowFocus).toBe(false);
     expect(FEED_FRESHNESS.refetchOnReconnect).toBe(true);
-    expect(FEED_FRESHNESS.staleTime).toBeLessThan(GLOBAL_DEFAULTS.staleTime);
+  });
+
+  it('now coincides with the global default, not just overrides it', () => {
+    // FEED_FRESHNESS used to exist SOLELY to opt the feed out of an unsafe
+    // global default. Phase 2 fixed that default globally, so these values are
+    // now redundant with queryClient.ts rather than an exception to it — this
+    // equality is what proves the fix landed at the right layer. FEED_FRESHNESS
+    // stays in place regardless: removing it would leave the feed's freshness
+    // silently dependent on the global default never changing again.
+    expect(FEED_FRESHNESS.staleTime).toBe(CURRENT_GLOBAL_DEFAULTS.staleTime);
+    expect(FEED_FRESHNESS.refetchOnMount).toBe(CURRENT_GLOBAL_DEFAULTS.refetchOnMount);
+    expect(FEED_FRESHNESS.refetchOnReconnect).toBe(CURRENT_GLOBAL_DEFAULTS.refetchOnReconnect);
+    expect(FEED_FRESHNESS.refetchOnWindowFocus).toBe(CURRENT_GLOBAL_DEFAULTS.refetchOnWindowFocus);
   });
 
   it('revalidates a restored snapshot so posts published elsewhere show up', async () => {
     const { fetches, visible } = await mountFeed(clientWithStaleSnapshot(), FEED_FRESHNESS);
+
+    expect(fetches).toBe(1);
+    expect(visible).toContain('new-post');
+  });
+
+  it('also revalidates under the bare CURRENT global defaults (no local override needed)', async () => {
+    // With the Phase 2 fix, a screen that forgets to spread FEED_FRESHNESS no
+    // longer reproduces the incident — the global default alone now revalidates.
+    const { fetches, visible } = await mountFeed(clientWithStaleSnapshot(), {});
 
     expect(fetches).toBe(1);
     expect(visible).toContain('new-post');
@@ -110,8 +151,15 @@ describe('feed freshness policy', () => {
     client.clear();
   });
 
-  it('documents the bug: the bare global defaults never revalidate', async () => {
-    const { fetches, visible } = await mountFeed(clientWithStaleSnapshot(), {});
+  it('documents the incident: the PRE-Phase-2 unsafe defaults never revalidated', async () => {
+    // Historical regression guard, not a test of current behaviour — see
+    // PRE_PHASE_2_UNSAFE_DEFAULTS's docstring. This is why FEED_FRESHNESS was
+    // introduced, and why staleTime/refetchOnMount/refetchOnReconnect must
+    // never again be set this way at the global level.
+    const { fetches, visible } = await mountFeed(
+      clientWithStaleSnapshot(PRE_PHASE_2_UNSAFE_DEFAULTS),
+      {},
+    );
 
     expect(fetches).toBe(0);
     expect(visible).not.toContain('new-post');

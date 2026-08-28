@@ -23,6 +23,7 @@ import {
   normalizeFeedPageParam,
   type FeedPageParam,
 } from '../lib/feedQuery';
+import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
@@ -513,6 +514,13 @@ export function Feed() {
       lastPage.nextPage === undefined
         ? undefined
         : { page: lastPage.nextPage, turismoCursor: lastPage.nextTurismoCursor },
+    // Caps retained pages so a long scroll session has a memory ceiling, and so
+    // the persisted localStorage snapshot (this query is on the public
+    // allowlist) cannot grow without bound — previously every page ever
+    // fetched was serialized on every write. Forward-only pagination (no
+    // getPreviousPageParam) trims correctly on just maxPages: React Query's
+    // addToEnd drops the oldest page once the ceiling is reached.
+    maxPages: INFINITE_QUERY_MAX_PAGES.feed,
     // Without these the persisted snapshot is never revalidated — see feedQuery.ts.
     ...FEED_FRESHNESS,
     // The feed is not part of the public surface: no session, no query. See `isAnonymous`.
@@ -590,6 +598,7 @@ export function Feed() {
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.nextBefore : undefined),
+    maxPages: INFINITE_QUERY_MAX_PAGES.shorts,
     ...FEED_FRESHNESS,
     // Unlike the vertical player, the grid does not loop — it behaves like Instagram's own
     // Reels tab, which stops once it has shown everything rather than repeating.

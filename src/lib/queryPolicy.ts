@@ -11,6 +11,34 @@ export const QUERY_TIMING = Object.freeze({
   standardStaleTime: 5 * 60_000,
   stableStaleTime: 10 * 60_000,
   defaultGcTime: 30 * 60_000,
+  /** Reference data — country lists, categories, geo. Changes on a deploy cadence. */
+  referenceStaleTime: 6 * 60 * 60_000,
+  referenceGcTime: 24 * 60 * 60_000,
+  /** Public content — blog, specialists, properties. Tolerates minutes of staleness. */
+  publicContentStaleTime: 15 * 60_000,
+  /** Short-lived caches for private/sensitive reads that must not go stale. */
+  sensitiveGcTime: 5 * 60_000,
+});
+
+/**
+ * Page-retention ceilings for infinite queries.
+ *
+ * No infinite query set `maxPages` before this, so a long scroll retained every
+ * page it had ever fetched for a full gcTime — and for the feed, serialised all
+ * of them into localStorage on every write. These are the ceilings; a query may
+ * set a lower one, never a higher.
+ */
+export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
+  feed: 5,
+  shorts: 5,
+  stories: 5,
+  /**
+   * Messaging is not a React Query infinite query yet — MessagesPage and
+   * ChatGroupPage page manually through lib/messagePagination.ts. This is the
+   * ceiling that migration should adopt, recorded here so the number lives with
+   * the rest of the policy rather than being reinvented later.
+   */
+  messages: 6,
 });
 
 /**
@@ -33,6 +61,30 @@ export function isPersistablePublicQueryKey(queryKey: readonly unknown[]): boole
   const root = queryKey[0];
   return typeof root === 'string' && persistedPublicQueryRoots.has(root);
 }
+
+/**
+ * Query roots that answer with short-lived media authorization: Shorts
+ * playback tokens, signed delivery URLs. These must never be persisted —
+ * writing one to localStorage is how it outlives the session it was minted
+ * for and starts denying media that is otherwise fine, or (worse) keeps
+ * working past when it should have expired.
+ *
+ * Enforced two ways: `scripts/query-audit.mjs` fails the build if any of these
+ * ever appears in `PERSISTED_PUBLIC_QUERY_ROOTS`, and
+ * `src/lib/sessionIsolation.test.ts` asserts the same at the unit level. The
+ * actual token cache (shortsClient.ts) already keeps these in a module-scope
+ * Map, never in React Query at all — this list exists so that if a token ever
+ * DOES get routed through a query, persisting it stays structurally forbidden.
+ */
+export const MEDIA_AUTH_QUERY_ROOTS = Object.freeze([
+  'shorts-viewer',
+  'shorts-config',
+  'shorts-one',
+  'playback-token',
+  'signed-url',
+  'business-shorts',
+  'business-shorts-live',
+] as const);
 
 /** Normalizes nullable or malformed API results without allocating for arrays. */
 export function normalizeQueryArray<T>(value: unknown): T[] {

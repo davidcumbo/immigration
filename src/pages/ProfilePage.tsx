@@ -721,7 +721,9 @@ export function ProfilePage() {
         'success'
       );
       resetComposer();
-      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      // No 'posts' root has ever existed as a query key — this used to
+      // invalidate a key nothing had ever used, silently doing nothing.
+      // 'feed' and 'user-posts' below are the two that actually matter here.
       queryClient.invalidateQueries({ queryKey: ['feed'] });
       if (sessionUser) {
         queryClient.invalidateQueries({ queryKey: ['user-posts', sessionUser.id] });

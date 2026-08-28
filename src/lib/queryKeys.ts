@@ -1,0 +1,238 @@
+/**
+ * Centralised, hierarchical query keys.
+ *
+ * Keys were previously ad-hoc string literals scattered across 40+ files, which
+ * produced three concrete defects this module exists to make impossible:
+ *
+ *   1. Dead invalidations. `invalidateQueries({ queryKey: ['posts'] })` was
+ *      called in two places and matched nothing — no query has ever used a
+ *      'posts' root. A key factory makes that a compile error.
+ *   2. Unscoped private keys. `['saved-items', id]` and
+ *      `['my-in-person-community']` carry viewer-specific data. Nothing leaks
+ *      today because sign-out purges the cache, but that puts the guarantee in
+ *      runtime cleanup rather than in the key. `viewerScoped` below moves it
+ *      into the key.
+ *   3. Cache-churning keys. A `nonce` counter was embedded in two Shorts keys
+ *      purely to force a refetch, minting a fresh cache entry per bump and
+ *      orphaning the previous one for a full gcTime.
+ *
+ * STRUCTURE — every key is a tuple starting with a domain root, so prefix
+ * invalidation stays meaningful:
+ *
+ *   queryKeys.profiles.all            -> ['profiles']
+ *   queryKeys.profiles.detail(id)     -> ['profiles', 'detail', id]
+ *   queryKeys.profiles.saved(viewer)  -> ['profiles', 'saved', 'viewer', viewer]
+ *
+ * Invalidating ['profiles'] clears every profile query; invalidating
+ * ['profiles', 'detail', id] clears exactly one.
+ *
+ * SCOPING RULE — if a response varies by authenticated viewer, the viewer id is
+ * in the key. `viewerScoped()` is the only sanctioned way to express that, and
+ * scripts/query-audit.mjs checks that private roots use it.
+ */
+
+/** A viewer id, or null for an anonymous/not-yet-resolved session. */
+export type ViewerId = string | null | undefined;
+
+/**
+ * Appends viewer identity to a key.
+ *
+ * An absent viewer becomes the literal 'anonymous' rather than being omitted,
+ * so an anonymous result can never occupy the same cache entry a signed-in one
+ * would — which is exactly how one account's data becomes visible to the next.
+ */
+export function viewerScoped<T extends readonly unknown[]>(key: T, viewerId: ViewerId) {
+  return [...key, 'viewer', viewerId ?? 'anonymous'] as const;
+}
+
+/**
+ * Normalises a filter object into a stable, order-independent key part.
+ *
+ * Two callers building `{ status: 'open', city: 'Lisboa' }` and
+ * `{ city: 'Lisboa', status: 'open' }` describe the same query. React Query
+ * hashes keys structurally, so without normalisation those are two cache
+ * entries and two requests. Undefined and null entries are dropped so an
+ * explicitly-absent filter matches an omitted one.
+ */
+export function normalizeFilters(filters: Record<string, unknown> | undefined | null): string {
+  if (!filters) return 'none';
+  const entries = Object.entries(filters)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}:${String(value)}`);
+  return entries.length ? entries.join('|') : 'none';
+}
+
+/**
+ * Domain roots.
+ *
+ * Kept as a separate frozen list so the audit script and the persistence policy
+ * can both reason about "is this a known root" without importing the whole
+ * factory.
+ */
+export const QUERY_ROOTS = Object.freeze([
+  'feed',
+  'shorts',
+  'stories',
+  'messages',
+  'notifications',
+  'profiles',
+  'bookings',
+  'events',
+  'community',
+  'community-management',
+  'business',
+  'blog',
+  'market',
+  'geo',
+  'reference',
+  'credits',
+  'admin',
+] as const);
+
+export type QueryRoot = (typeof QUERY_ROOTS)[number];
+
+export const queryKeys = {
+  /**
+   * Home feed. The timeline key is NOT built here — it lives in feedQuery.ts,
+   * which owns a version suffix bumped whenever the persisted item shape
+   * changes. That versioning is incident-driven (a shape change without a bump
+   * blanked the feed for every returning visitor) and is deliberately left
+   * where its history is documented.
+   */
+  feed: {
+    all: ['feed'] as const,
+    shortsGrid: () => ['feed', 'shorts-grid'] as const,
+    /** Per-viewer interaction state (stamped/reposted/saved) for a page. */
+    interactions: (viewerId: ViewerId) => viewerScoped(['feed', 'interactions'], viewerId),
+    ads: () => ['feed', 'ads'] as const,
+  },
+
+  shorts: {
+    all: ['shorts'] as const,
+    /** Viewer-scoped: the config names which pages this account may publish to. */
+    config: (viewerId: ViewerId) => viewerScoped(['shorts', 'config'], viewerId),
+    detail: (shortId: string) => ['shorts', 'detail', shortId] as const,
+    viralRow: () => ['shorts', 'viral-row'] as const,
+    /** Public Shorts for a business page. */
+    forPage: (businessPageId: string) => ['shorts', 'page', businessPageId] as const,
+    /** The owner's studio view of a page, including drafts and moderation state. */
+    studioForPage: (businessPageId: string, viewerId: ViewerId) =>
+      viewerScoped(['shorts', 'page-studio', businessPageId], viewerId),
+    ads: () => ['shorts', 'ads'] as const,
+  },
+
+  stories: {
+    all: ['stories'] as const,
+    strip: () => ['stories', 'strip'] as const,
+    feed: () => ['stories', 'feed'] as const,
+    viewers: (storyId: string) => ['stories', 'viewers', storyId] as const,
+    /** Coordinates are pre-quantised by the caller; see turismoStoriesClient. */
+    nearby: (latitude: string, longitude: string) =>
+      ['stories', 'nearby', latitude, longitude] as const,
+  },
+
+  messages: {
+    all: ['messages'] as const,
+    conversations: (viewerId: ViewerId) => viewerScoped(['messages', 'conversations'], viewerId),
+    thread: (viewerId: ViewerId, conversationId: string) =>
+      viewerScoped(['messages', 'thread', conversationId], viewerId),
+    unread: (viewerId: ViewerId) => viewerScoped(['messages', 'unread'], viewerId),
+  },
+
+  notifications: {
+    all: ['notifications'] as const,
+    list: (viewerId: ViewerId) => viewerScoped(['notifications', 'list'], viewerId),
+  },
+
+  profiles: {
+    all: ['profiles'] as const,
+    detail: (profileId: string) => ['profiles', 'detail', profileId] as const,
+    communityStats: (profileId: string) => ['profiles', 'community-stats', profileId] as const,
+    posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
+    reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
+    journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
+    /** Private to the viewer, never persisted. */
+    saved: (viewerId: ViewerId) => viewerScoped(['profiles', 'saved'], viewerId),
+    joinedGroups: (viewerId: ViewerId) => viewerScoped(['profiles', 'joined-groups'], viewerId),
+    businessSummary: (profileId: string) => ['profiles', 'business-summary', profileId] as const,
+  },
+
+  bookings: {
+    all: ['bookings'] as const,
+    forUser: (viewerId: ViewerId) => viewerScoped(['bookings', 'for-user'], viewerId),
+    forBusiness: (businessId: string) => ['bookings', 'for-business', businessId] as const,
+    eventReservations: (viewerId: ViewerId) =>
+      viewerScoped(['bookings', 'event-reservations'], viewerId),
+  },
+
+  events: {
+    all: ['events'] as const,
+    list: (filters?: Record<string, unknown>) => ['events', 'list', normalizeFilters(filters)] as const,
+    detail: (eventId: string) => ['events', 'detail', eventId] as const,
+  },
+
+  community: {
+    all: ['community'] as const,
+    data: () => ['community', 'data'] as const,
+    myInPerson: (viewerId: ViewerId) => viewerScoped(['community', 'my-in-person'], viewerId),
+    myGroups: (viewerId: ViewerId) => viewerScoped(['community', 'my-groups'], viewerId),
+  },
+
+  business: {
+    all: ['business'] as const,
+    profile: (ownerId: string) => ['business', 'profile', ownerId] as const,
+    services: (businessId: string) => ['business', 'services', businessId] as const,
+    interactiveMenu: (businessId: string) => ['business', 'interactive-menu', businessId] as const,
+    activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
+  },
+
+  blog: {
+    all: ['blog'] as const,
+    list: () => ['blog', 'list'] as const,
+    bySlug: (slug: string) => ['blog', 'slug', slug] as const,
+  },
+
+  market: {
+    all: ['market'] as const,
+    preview: () => ['market', 'preview'] as const,
+  },
+
+  geo: {
+    all: ['geo'] as const,
+    worldPins: () => ['geo', 'world-pins'] as const,
+    /** Coordinates are pre-quantised by the caller; see geoPinsClient. */
+    nearbyPins: (latitude: number | string, longitude: number | string, radius: number) =>
+      ['geo', 'nearby-pins', String(latitude), String(longitude), radius] as const,
+  },
+
+  reference: {
+    all: ['reference'] as const,
+    geo: () => ['reference', 'geo'] as const,
+    advertisement: (advertisementId: string) => ['reference', 'advertisement', advertisementId] as const,
+    activeAdvertisements: () => ['reference', 'advertisements-active'] as const,
+  },
+
+  credits: {
+    all: ['credits'] as const,
+    /** Never persisted, never an authorization source. */
+    balance: (viewerId: ViewerId) => viewerScoped(['credits', 'balance'], viewerId),
+  },
+
+  admin: {
+    all: ['admin'] as const,
+    userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
+  },
+} as const;
+
+/**
+ * Roots whose data is viewer-specific and must never be persisted, regardless
+ * of what the persistence allowlist says. Consumed by the audit script.
+ */
+export const PRIVATE_QUERY_ROOTS = Object.freeze([
+  'messages',
+  'notifications',
+  'bookings',
+  'credits',
+  'admin',
+] as const);

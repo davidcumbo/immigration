@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
+import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { StoryComposer } from './StoryComposer';
 
@@ -95,7 +96,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     initialData: cachedReels ? {
       pages: [cachedReels],
       pageParams: [null]
-    } : undefined
+    } : undefined,
+    // Forward-only pagination, so the built-in trim (drop the oldest page past
+    // this ceiling) needs no getPreviousPageParam to work correctly.
+    maxPages: INFINITE_QUERY_MAX_PAGES.stories,
   });
 
   const posts = data?.pages.flat() || [];

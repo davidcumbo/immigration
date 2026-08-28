@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clapperboard, Eye, Heart, LogIn, Loader2, PlusCircle, Trash2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -45,11 +45,24 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   const { user } = useAuth();
   const { t } = useLanguage();
   const { addToast } = useToast();
+  const queryClient = useQueryClient();
   const [composing, setComposing] = useState(false);
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selectedShortId, setSelectedShortId] = useState<string | null>(null);
-  const [nonce, setNonce] = useState(0);
+
+  /**
+   * Both Shorts queries below used to carry a `nonce` counter in their key,
+   * bumped after a publish or delete purely to force a refetch. Each bump
+   * minted a brand-new cache entry and left the previous one to sit until
+   * gcTime — an unbounded number of stale entries accumulating over a tab
+   * session. `invalidateThisPagesShorts` replaces it: same trigger, but it
+   * refetches the existing entries in place instead of orphaning them.
+   */
+  const invalidateThisPagesShorts = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['business-shorts-live', businessPageId] });
+    queryClient.invalidateQueries({ queryKey: ['business-shorts', businessPageId] });
+  }, [queryClient, businessPageId]);
 
   // Every RPC this tab calls (shorts_get_config, shorts_page_feed, shorts_my_page_shorts)
   // requires a session — the 2026-08-27 lockdown revoked anon's EXECUTE on all of them.
@@ -77,14 +90,14 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   // Keep the full public rows beside the studio rows. They let the viewer open with no
   // details round trip, while the studio list still includes drafts and moderation state.
   const { data: liveItems = [] } = useQuery({
-    queryKey: ['business-shorts-live', businessPageId, nonce],
+    queryKey: ['business-shorts-live', businessPageId],
     queryFn: (): Promise<ShortFeedItem[]> => fetchPageShorts(businessPageId, 30, null),
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
     enabled: Boolean(user),
   });
 
-  const { data: items = [], isLoading, refetch } = useQuery({
-    queryKey: ['business-shorts', businessPageId, canPublishHere ? 'owner' : 'public', nonce],
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ['business-shorts', businessPageId, canPublishHere ? 'owner' : 'public'],
     queryFn: async (): Promise<ShortStudioItem[]> => {
       if (canPublishHere) return fetchMyPageShorts(businessPageId);
       const live = await fetchPageShorts(businessPageId, 30, null);
@@ -153,13 +166,16 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     try {
       await deleteShort(shortId);
       addToast('Short removido.', 'success');
-      await refetch();
+      // Was `refetch()`, which only re-ran the studio (`items`) query — a
+      // delete never refreshed `liveItems`, so a viewer without publish rights
+      // kept seeing the removed Short until something else invalidated it.
+      invalidateThisPagesShorts();
     } catch (error) {
       addToast(shortsErrorMessage(error), 'error');
     } finally {
       setDeletingId(null);
     }
-  }, [addToast, refetch]);
+  }, [addToast, invalidateThisPagesShorts]);
 
   if (!config.enabled) return null;
 
@@ -304,7 +320,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
         <ShortComposer
           config={config}
           onClose={() => setComposing(false)}
-          onPublished={() => setNonce((value) => value + 1)}
+          onPublished={invalidateThisPagesShorts}
         />
       )}
 

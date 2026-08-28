@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { cacheGet, cacheSet, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
-import { PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
+import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
@@ -161,16 +161,15 @@ describe('Test 3 — persisted cache policy', () => {
     // persisting one lets it outlive the session it was minted for, and go
     // stale into a 403 on media that is otherwise fine. Media BYTES are the
     // edge/R2 tier's responsibility; this cache must hold neither.
-    for (const mediaAuthRoot of [
-      'shorts-playback-token',
-      'playback-token',
-      'signed-url',
-      'shorts-viewer',
-      'shorts-config',
-      'shorts-one',
-    ]) {
+    //
+    // MEDIA_AUTH_QUERY_ROOTS is the real, enforced list (queryPolicy.ts) —
+    // imported rather than duplicated here, so the two cannot silently drift.
+    for (const mediaAuthRoot of MEDIA_AUTH_QUERY_ROOTS) {
       expect(isPersistablePublicQueryKey([mediaAuthRoot])).toBe(false);
     }
+    // And a root that was never on the list either, as a canary against
+    // isPersistablePublicQueryKey ever inverting into a denylist by mistake.
+    expect(isPersistablePublicQueryKey(['shorts-playback-token'])).toBe(false);
   });
 
   it('allowlists only public roots, and only by exact match', () => {

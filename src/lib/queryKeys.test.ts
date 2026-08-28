@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PRIVATE_QUERY_ROOTS,
+  QUERY_ROOTS,
+  normalizeFilters,
+  queryKeys,
+  viewerScoped,
+} from './queryKeys';
+
+const USER_A = '11111111-1111-4111-8111-111111111111';
+const USER_B = '22222222-2222-4222-8222-222222222222';
+
+describe('viewerScoped', () => {
+  it('appends the viewer id to the key', () => {
+    expect(viewerScoped(['messages', 'unread'], USER_A)).toEqual(['messages', 'unread', 'viewer', USER_A]);
+  });
+
+  it('produces a different key for a different viewer', () => {
+    const a = viewerScoped(['profiles', 'saved'], USER_A);
+    const b = viewerScoped(['profiles', 'saved'], USER_B);
+    expect(a).not.toEqual(b);
+  });
+
+  it('never omits the viewer segment for an anonymous/unresolved session', () => {
+    // Omitting it entirely would let an anonymous result and a signed-in one
+    // (once resolved) collide on the same cache entry — the exact mechanism a
+    // private-data leak between sessions would take.
+    const anon = viewerScoped(['profiles', 'saved'], null);
+    const alsoAnon = viewerScoped(['profiles', 'saved'], undefined);
+    expect(anon).toEqual(['profiles', 'saved', 'viewer', 'anonymous']);
+    expect(anon).toEqual(alsoAnon);
+    expect(anon).not.toEqual(viewerScoped(['profiles', 'saved'], USER_A));
+  });
+});
+
+describe('normalizeFilters', () => {
+  it('produces the same key regardless of property order', () => {
+    const a = normalizeFilters({ status: 'open', city: 'Lisboa' });
+    const b = normalizeFilters({ city: 'Lisboa', status: 'open' });
+    expect(a).toBe(b);
+  });
+
+  it('produces a different key for different filter values', () => {
+    expect(normalizeFilters({ city: 'Lisboa' })).not.toBe(normalizeFilters({ city: 'Porto' }));
+  });
+
+  it('treats undefined, null and empty string as absent', () => {
+    const bare = normalizeFilters({ status: 'open' });
+    expect(normalizeFilters({ status: 'open', city: undefined })).toBe(bare);
+    expect(normalizeFilters({ status: 'open', city: null })).toBe(bare);
+    expect(normalizeFilters({ status: 'open', city: '' })).toBe(bare);
+  });
+
+  it('has a stable representation for no filters at all', () => {
+    expect(normalizeFilters(undefined)).toBe('none');
+    expect(normalizeFilters(null)).toBe('none');
+    expect(normalizeFilters({})).toBe('none');
+    expect(normalizeFilters({ city: undefined })).toBe('none');
+  });
+});
+
+describe('queryKeys factory', () => {
+  it('every domain root key is a single-element tuple matching its root', () => {
+    expect(queryKeys.feed.all).toEqual(['feed']);
+    expect(queryKeys.shorts.all).toEqual(['shorts']);
+    expect(queryKeys.messages.all).toEqual(['messages']);
+    expect(queryKeys.profiles.all).toEqual(['profiles']);
+    expect(queryKeys.bookings.all).toEqual(['bookings']);
+  });
+
+  it('detail keys are prefixed by their domain, so a root invalidation reaches them', () => {
+    const detail = queryKeys.profiles.detail('p1');
+    expect(detail.slice(0, 1)).toEqual(queryKeys.profiles.all);
+
+    const thread = queryKeys.messages.thread(USER_A, 'conv-1');
+    expect(thread.slice(0, 1)).toEqual(queryKeys.messages.all);
+  });
+
+  it('viewer-scoped factories differ per viewer for every private domain', () => {
+    const pairs: Array<[unknown, unknown]> = [
+      [queryKeys.messages.conversations(USER_A), queryKeys.messages.conversations(USER_B)],
+      [queryKeys.messages.unread(USER_A), queryKeys.messages.unread(USER_B)],
+      [queryKeys.notifications.list(USER_A), queryKeys.notifications.list(USER_B)],
+      [queryKeys.profiles.saved(USER_A), queryKeys.profiles.saved(USER_B)],
+      [queryKeys.profiles.joinedGroups(USER_A), queryKeys.profiles.joinedGroups(USER_B)],
+      [queryKeys.bookings.forUser(USER_A), queryKeys.bookings.forUser(USER_B)],
+      [queryKeys.bookings.eventReservations(USER_A), queryKeys.bookings.eventReservations(USER_B)],
+      [queryKeys.community.myInPerson(USER_A), queryKeys.community.myInPerson(USER_B)],
+      [queryKeys.community.myGroups(USER_A), queryKeys.community.myGroups(USER_B)],
+      [queryKeys.credits.balance(USER_A), queryKeys.credits.balance(USER_B)],
+      [queryKeys.admin.userStats(USER_A), queryKeys.admin.userStats(USER_B)],
+      [queryKeys.shorts.config(USER_A), queryKeys.shorts.config(USER_B)],
+      [queryKeys.feed.interactions(USER_A), queryKeys.feed.interactions(USER_B)],
+    ];
+    for (const [a, b] of pairs) {
+      expect(a).not.toEqual(b);
+    }
+  });
+
+  it('event and geo list keys normalise their filters', () => {
+    const a = queryKeys.events.list({ city: 'Lisboa', category: 'workshop' });
+    const b = queryKeys.events.list({ category: 'workshop', city: 'Lisboa' });
+    expect(a).toEqual(b);
+  });
+
+  it('reference keys carry no viewer or filter — they are the same for everyone', () => {
+    expect(queryKeys.reference.geo()).toEqual(['reference', 'geo']);
+    expect(queryKeys.reference.geo()).toEqual(queryKeys.reference.geo());
+  });
+});
+
+describe('PRIVATE_QUERY_ROOTS', () => {
+  it('is a subset of the known QUERY_ROOTS', () => {
+    for (const root of PRIVATE_QUERY_ROOTS) {
+      expect(QUERY_ROOTS).toContain(root);
+    }
+  });
+
+  it('marks messages, notifications, bookings, credits and admin as private', () => {
+    for (const root of ['messages', 'notifications', 'bookings', 'credits', 'admin'] as const) {
+      expect(PRIVATE_QUERY_ROOTS).toContain(root);
+    }
+  });
+});
