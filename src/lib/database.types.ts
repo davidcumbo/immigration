@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.4"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -6907,6 +6907,194 @@ export type Database = {
           },
         ]
       }
+      turismo_journey_comment_likes: {
+        Row: {
+          author_id: string
+          comment_id: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          author_id: string
+          comment_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          comment_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_journey_comment_likes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_comment_likes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_comment_likes_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journey_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      turismo_journey_comments: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          journey_id: string
+          likes_count: number
+          parent_id: string | null
+        }
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          journey_id: string
+          likes_count?: number
+          parent_id?: string | null
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          journey_id?: string
+          likes_count?: number
+          parent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_journey_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_comments_journey_id_fkey"
+            columns: ["journey_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journeys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journey_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      turismo_journey_reposts: {
+        Row: {
+          author_id: string
+          created_at: string
+          id: string
+          journey_id: string
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          id?: string
+          journey_id: string
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          id?: string
+          journey_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_journey_reposts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_reposts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_reposts_journey_id_fkey"
+            columns: ["journey_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journeys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      turismo_journey_stamps: {
+        Row: {
+          author_id: string
+          created_at: string
+          id: string
+          journey_id: string
+        }
+        Insert: {
+          author_id: string
+          created_at?: string
+          id?: string
+          journey_id: string
+        }
+        Update: {
+          author_id?: string
+          created_at?: string
+          id?: string
+          journey_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_journey_stamps_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_stamps_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_journey_stamps_journey_id_fkey"
+            columns: ["journey_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_journeys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turismo_journey_steps: {
         Row: {
           connections: string[] | null
@@ -7009,33 +7197,42 @@ export type Database = {
       }
       turismo_journeys: {
         Row: {
+          comments_count: number
           created_at: string | null
           description: string | null
           id: string
+          likes_count: number
           media_url: string | null
           objective: string | null
+          reposts_count: number
           status: string | null
           title: string
           updated_at: string | null
           user_id: string
         }
         Insert: {
+          comments_count?: number
           created_at?: string | null
           description?: string | null
           id?: string
+          likes_count?: number
           media_url?: string | null
           objective?: string | null
+          reposts_count?: number
           status?: string | null
           title: string
           updated_at?: string | null
           user_id: string
         }
         Update: {
+          comments_count?: number
           created_at?: string | null
           description?: string | null
           id?: string
+          likes_count?: number
           media_url?: string | null
           objective?: string | null
+          reposts_count?: number
           status?: string | null
           title?: string
           updated_at?: string | null
@@ -8676,6 +8873,13 @@ export type Database = {
         }
         Returns: Json
       }
+      public_accommodation: { Args: { p_id: string }; Returns: Json }
+      public_blog_post: { Args: { p_slug: string }; Returns: Json }
+      public_business_profile: { Args: { p_id: string }; Returns: Json }
+      public_event: { Args: { p_id: string }; Returns: Json }
+      public_job: { Args: { p_id: string }; Returns: Json }
+      public_reference_geo: { Args: never; Returns: Json }
+      public_sitemap_data: { Args: never; Returns: Json }
       queue_event_notification: {
         Args: {
           p_dedupe_key: string
