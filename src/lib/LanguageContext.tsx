@@ -547,6 +547,7 @@ const translations = {
   adDetailSubtitle: { en: "Details of the sponsored offer.", pt: "Detalhes da oferta patrocinada.", fr: "Détails de l'offre sponsorisée.", es: "Detalles de la oferta patrocinada." },
   adNotAvailable: { en: "This ad is no longer available.", pt: "Esta publicidade já não está disponível.", fr: "Cette publicité n'est plus disponible.", es: "Este anuncio ya no está disponible." },
   promoCode: { en: "Promo code", pt: "Código promocional", fr: "Code promo", es: "Código promocional" },
+  relatedAds: { en: "Related ads", pt: "Publicidades relacionadas", fr: "Publicités similaires", es: "Anuncios relacionados" },
   visitAdvertiser: { en: "Learn more", pt: "Saber mais", fr: "En savoir plus", es: "Saber más" },
   shortsPlacement: { en: "Over Shorts", pt: "Sobre Shorts", fr: "Sur les Shorts", es: "Sobre Shorts" },
   onScreenDuration: { en: "Time on screen", pt: "Tempo no ecrã", fr: "Temps à l'écran", es: "Tiempo en pantalla" },
