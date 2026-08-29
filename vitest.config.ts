@@ -1,6 +1,15 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Mirrors vite.config.ts's own `define`: queryClient.ts reads __BUILD_ID__
+  // at module load time (it composes the persisted-cache buster from it), so
+  // any test that imports that module needs the same global defined here too
+  // — otherwise it's a bare, undeclared identifier and throws a
+  // ReferenceError before a single test in the file can run. The actual
+  // value doesn't matter for tests, only that it's a stable string.
+  define: {
+    __BUILD_ID__: JSON.stringify('test'),
+  },
   test: {
     // Node stays the default: almost every test here is pure logic, and node
     // starts an order of magnitude faster than jsdom.

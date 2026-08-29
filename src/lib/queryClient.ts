@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
-import { QUERY_TIMING } from './queryPolicy';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { CACHE_SCHEMA_VERSION, QUERY_TIMING } from './queryPolicy';
 import { NO_MUTATION_RETRY, queryRetryDelay, smartQueryRetry } from './queryRetry';
+import { idbGetItem, idbRemoveItem, idbSetItem } from './indexedDbStorage';
 
 /**
  * Global QueryClient defaults.
@@ -70,11 +71,64 @@ export const queryClient = new QueryClient({
   },
 });
 
-// 2. Persistent Cache Setup (Optional but requested)
-// This will save the cache to localStorage
-export const localStoragePersister = createSyncStoragePersister({
-  storage: window.localStorage,
-  key: 'EDX_PLATFORM_CACHE',
+/**
+ * Persistent cache backend: IndexedDB, not localStorage (Phase 6).
+ *
+ * WHY THE MOVE
+ * ------------
+ * localStorage's API is synchronous, which means every restore/persist cycle
+ * ran on the main thread and every value had to fit through `JSON.stringify`
+ * into a single ~5MB origin-wide quota shared with everything else on
+ * immitrip.com. IndexedDB is async (no main-thread blocking to read or write
+ * the snapshot) and gives the persisted query cache room to grow without
+ * competing with every other localStorage consumer on the origin for the
+ * same small quota.
+ *
+ * The Supabase auth session is NOT part of this move — it stays in
+ * localStorage under Supabase's own key, untouched. It is small,
+ * boot-critical, and already works; moving it would add risk for no benefit
+ * this phase is asking for.
+ *
+ * FAIL-OPEN CONTRACT
+ * -------------------
+ * `idbGetItem`/`idbSetItem`/`idbRemoveItem` (indexedDbStorage.ts) never
+ * reject — every IndexedDB failure (unavailable, blocked, quota, a broken
+ * transaction, a request that never fires an event) resolves instead, so the
+ * worst case here is "nothing was persisted," never "the persister threw."
+ * `PersistQueryClientProvider` (QueryProvider.tsx) separately guarantees that
+ * even if this DID throw, `isRestoring` still flips to false and the app
+ * renders with a plain in-memory QueryClient — see the library source
+ * (`@tanstack/react-query-persist-client`) for exactly where that catch
+ * lives. Two independent safety nets, not one relying on the other.
+ *
+ * BUSTER
+ * ------
+ * `CACHE_SCHEMA_VERSION` (queryPolicy.ts) and `APP_BUILD_VERSION` compose
+ * into one string. `persistQueryClientRestore` compares this AS A WHOLE
+ * against what was persisted and discards the entire snapshot on any
+ * mismatch (no partial migration) — see query-persist-client-core's
+ * persist.js. `APP_BUILD_VERSION` already changes on every production build
+ * (vite.config.ts stamps it from `Date.now()` at build time), which means
+ * every deploy already invalidates every visitor's persisted cache
+ * regardless of whether that deploy touched any persisted query's shape.
+ * That is deliberately conservative rather than a bug: it is the existing,
+ * pre-Phase-6 behavior, carried forward unchanged. `CACHE_SCHEMA_VERSION`
+ * exists as its OWN named, independently-bumpable value for the day this
+ * project decides to stop coupling cache-busting to every build — bumping it
+ * alone (without a new build) would still safely discard old snapshots.
+ */
+export const APP_BUILD_VERSION = __BUILD_ID__;
+export const PERSISTENCE_BUSTER = `${CACHE_SCHEMA_VERSION}:${APP_BUILD_VERSION}`;
+
+const INDEXED_DB_PERSISTER_KEY = 'immih-query-cache-v1';
+
+export const indexedDbPersister = createAsyncStoragePersister({
+  storage: {
+    getItem: idbGetItem,
+    setItem: idbSetItem,
+    removeItem: idbRemoveItem,
+  },
+  key: INDEXED_DB_PERSISTER_KEY,
 });
 
 // 3. Helper for invalidating entire modules (e.g., all user-related queries)

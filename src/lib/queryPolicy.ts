@@ -42,6 +42,26 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
 });
 
 /**
+ * Bump on a breaking change to the SHAPE of persisted query data — a field
+ * renamed or removed, a page-param shape change, anything a restored
+ * snapshot from before the change could no longer be hydrated against
+ * safely. Combined into the TanStack `buster` option (queryClient.ts)
+ * alongside the build id, so either one changing invalidates every persisted
+ * entry: `persistQueryClientRestore` compares the WHOLE buster string against
+ * what was persisted and discards the snapshot outright on any mismatch
+ * (query-persist-client-core's persist.js) — there is no partial/per-query
+ * migration, by design (see the module comment in queryClient.ts).
+ *
+ * This is the coarse, whole-cache version. A single query root that changes
+ * shape on its own (e.g. the feed's page-param shape) should still bump its
+ * OWN key suffix first (see FEED_QUERY_KEY in feedQuery.ts) — that fixes the
+ * one root without discarding every other visitor's unrelated persisted
+ * data. Bump this one when persistence itself is what changed, or when a
+ * shared shape (not owned by one query) changed underneath everyone at once.
+ */
+export const CACHE_SCHEMA_VERSION = 1;
+
+/**
  * Only anonymous/public data may survive a browser restart. This array is
  * frozen at runtime and exposed as readonly so feature code cannot expand the
  * allowlist dynamically.

@@ -63,6 +63,7 @@ import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGe
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
+import { useReconnectEffect } from '../lib/networkStatus';
 
 interface Message {
   id: string;
@@ -587,6 +588,14 @@ export function ChatGroupPage() {
       };
     }
   }, [id, currentTopicId]);
+
+  // Both channels above auto-reconnect their own socket after a drop, but a
+  // message/topic change during the gap is simply missed — resubscribing
+  // does not replay it. Both fetch functions self-guard on !id.
+  useReconnectEffect(() => {
+    void fetchMessages();
+    void fetchTopics();
+  });
 
   useEffect(() => {
     if (currentTopicId) {

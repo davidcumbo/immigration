@@ -1,4 +1,12 @@
-
+/**
+ * Phase 6 classification: KEEP, legacy but still live.
+ *
+ * Public, non-sensitive ad-preview content (admin's Stories/publicity
+ * panel — src/components/Stories.tsx). Same synchronous-instant-paint
+ * rationale as reelsCache.ts: a plain localStorage TTL cache is not
+ * redundant with the async IndexedDB-backed React Query persister because it
+ * serves a different moment (before that restore resolves, not after).
+ */
 export const ADS_CACHE_KEY = 'edx_ads_cache';
 const CACHE_EXPIRY = 1000 * 60 * 20; // 20 minutes
 

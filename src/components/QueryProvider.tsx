@@ -1,8 +1,9 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useRef } from 'react';
 import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { queryClient, localStoragePersister } from '../lib/queryClient';
+import { indexedDbPersister, PERSISTENCE_BUSTER, queryClient } from '../lib/queryClient';
 import { isPersistablePublicQueryKey } from '../lib/queryPolicy';
+import { currentRoute, reportPerformanceMetric } from '../lib/performance/reportMetric';
 
 // Development tooling must never increase the production download. Keeping the
 // import behind DEV also prevents Vite from wiring this chunk into production.
@@ -12,8 +13,10 @@ const ReactQueryDevtools = import.meta.env.DEV
     })))
   : null;
 
-// localStorage is readable by every script on the origin. The central policy
-// permits only explicitly reviewed public data to survive a browser restart.
+// IndexedDB, like localStorage, is readable by any script running on the
+// origin (and trivially inspectable in devtools) — moving storage backend in
+// Phase 6 changed nothing about this. The central policy still permits only
+// explicitly reviewed public data to survive a browser restart.
 function shouldDehydrateQuery(query: Query): boolean {
   return (
     isPersistablePublicQueryKey(query.queryKey)
@@ -21,14 +24,49 @@ function shouldDehydrateQuery(query: Query): boolean {
   );
 }
 
+/**
+ * Above this, a slow restore is worth knowing about rather than only being
+ * visible in a metrics dashboard nobody is looking at yet. Chosen as "clearly
+ * more than a fast IndexedDB read should ever take", not derived from a
+ * measured baseline — there isn't one yet (see the Phase 6 report's
+ * Measurements section for what IS and is not measured so far).
+ */
+const SLOW_HYDRATION_WARNING_MS = 200;
+
 export function QueryProvider({ children }: { children: React.ReactNode }) {
+  const restoreStartedAt = useRef(performance.now());
+
+  const reportHydration = (outcome: 'success' | 'error') => {
+    const durationMs = performance.now() - restoreStartedAt.current;
+    reportPerformanceMetric({
+      name: 'query-cache-hydration',
+      value: durationMs,
+      route: currentRoute(),
+      navigationType: outcome,
+    });
+    if (durationMs > SLOW_HYDRATION_WARNING_MS) {
+      console.warn(`[QueryProvider] IndexedDB cache hydration took ${Math.round(durationMs)}ms (${outcome})`);
+    }
+  };
+
   return (
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={{
-        persister: localStoragePersister,
-        buster: __BUILD_ID__,
+        persister: indexedDbPersister,
+        buster: PERSISTENCE_BUSTER,
         dehydrateOptions: { shouldDehydrateQuery },
+      }}
+      onSuccess={() => reportHydration('success')}
+      onError={() => {
+        // Reached when restoreClient() rejected (corrupted data, a broken
+        // transaction, IndexedDB unavailable) — persist.js already logged the
+        // underlying error in dev and discarded the bad snapshot via
+        // removeClient(); this is the "did it happen, and how long did it take
+        // to give up" signal for production, where that console.error is
+        // compiled out. The app itself is unaffected either way — see
+        // indexedDbStorage.ts's fail-open contract.
+        reportHydration('error');
       }}
     >
       {children}

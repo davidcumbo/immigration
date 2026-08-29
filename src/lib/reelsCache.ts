@@ -1,4 +1,17 @@
-
+/**
+ * Phase 6 classification: KEEP, not redundant with the TanStack Query
+ * persister.
+ *
+ * The `turismo-posts`/`turismo-stories-strip` queries this seeds ARE also
+ * persisted via IndexedDB (queryClient.ts), but that restore is asynchronous
+ * — `PersistQueryClientProvider` renders with `isRestoring: true` for at
+ * least one tick while it reads from IndexedDB. This module is a plain,
+ * SYNCHRONOUS localStorage read, used purely to seed `initialData` on the
+ * very first render (see TurismoStories.tsx / StoriesCoverflow.tsx), before
+ * the async persister has had any chance to resolve. Removing it would mean
+ * every fresh mount briefly renders empty while the IndexedDB read completes,
+ * even on a device that visited seconds ago.
+ */
 export const REELS_CACHE_KEY = 'edx_reels_cache';
 const CACHE_EXPIRY = 1000 * 60 * 15; // 15 minutes
 

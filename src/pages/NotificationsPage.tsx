@@ -9,6 +9,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { useReconnectEffect } from '../lib/networkStatus';
 
 type Notification = { id: string; title: string | null; content: string | null; message?: string | null; type: string; created_at: string; is_read: boolean; link_path: string | null };
 type Period = 'today' | 'recent' | 'older';
@@ -64,6 +65,13 @@ export function NotificationsPage() {
     // removeChannel deregisters the channel as well as closing it.
     return () => { void supabase.removeChannel(subscription); };
   }, [userId]);
+
+  // The Realtime channel above auto-reconnects its own socket after a drop,
+  // but an INSERT that happened during the gap is simply missed — the
+  // channel resubscribing does not replay it. Re-running the same fetch this
+  // effect already does once on mount is what catches up on anything missed
+  // while this device was offline.
+  useReconnectEffect(() => { void fetchNotifications(); });
 
   const fetchNotifications = async () => {
     try {

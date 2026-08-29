@@ -7,10 +7,13 @@ import {visualizer} from 'rollup-plugin-visualizer';
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, '.', '');
   return {
-    // Stamped once per `vite build` invocation, not per request — used as the
-    // React Query persisted-cache buster (see QueryProvider.tsx) so every
-    // deploy discards visitors' stale localStorage cache instead of waiting
-    // out its own staleTime/gcTime.
+    // Stamped once per `vite build` invocation, not per request — composed
+    // into the React Query persisted-cache buster (queryClient.ts's
+    // PERSISTENCE_BUSTER, consumed by QueryProvider.tsx) so every deploy
+    // discards visitors' stale IndexedDB-persisted cache instead of waiting
+    // out its own staleTime/gcTime. Mirrored in vitest.config.ts's own
+    // `define` so tests that import queryClient.ts see the same global
+    // rather than hitting a ReferenceError.
     define: {
       __BUILD_ID__: JSON.stringify(String(Date.now())),
     },

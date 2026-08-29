@@ -177,7 +177,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // The predicate is in sessionIsolation.ts so this security rule can be
         // asserted without mounting React — behaviour is unchanged.
         if (shouldPurgeCachedUserData(event, lastUserIdRef.current, nextUserId)) {
-          purgeAllUserData();
+          // Not awaited: this callback is synchronous (Supabase does not wait
+          // for it), and queryClient.clear() right below already blanks
+          // everything rendered from memory immediately — the IndexedDB
+          // removal underneath purgeAllUserData() finishes moments later.
+          void purgeAllUserData();
           queryClient.clear();
           // Shorts playback tokens live in a module-scope map, outside React Query's cache,
           // so clearing the query cache alone would leave the previous account's still-valid
@@ -212,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = async () => {
-    purgeAllUserData();
+    await purgeAllUserData();
     queryClient.clear();
     await supabase.auth.signOut();
   };

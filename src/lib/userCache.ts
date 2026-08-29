@@ -16,6 +16,8 @@
  * Supabase session already has its own storage and its own lifecycle.
  */
 
+import { indexedDbPersister } from './queryClient';
+
 const PREFIX = 'imm_cache';
 const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes
 
@@ -79,13 +81,23 @@ export function purgeCacheEntries(): void {
 
 /**
  * Full personal-data purge for sign-out / account switch.
- * Covers this utility's entries, the React Query persister snapshot, and the
- * legacy un-namespaced keys older features wrote personal data under.
+ * Covers this utility's entries, the React Query persister snapshot (both the
+ * current IndexedDB store and the pre-Phase-6 localStorage key it replaced),
+ * and the legacy un-namespaced keys older features wrote personal data under.
+ *
+ * Async because the IndexedDB removal is — but the SAME immediate,
+ * direct-removal shape as everything else in this function, not a reliance
+ * on `queryClient.clear()`'s own throttled write-through eventually emptying
+ * the persisted snapshot. Callers that can await it should (signOut already
+ * is); the onAuthStateChange handler in AuthContext.tsx cannot (Supabase's
+ * callback is synchronous) and fires it without awaiting instead — the
+ * in-memory `queryClient.clear()` that runs alongside it already blanks what
+ * renders immediately, and this finishes moments later.
  */
-export function purgeAllUserData(): void {
+export async function purgeAllUserData(): Promise<void> {
   purgeCacheEntries();
   const legacyKeys = [
-    'EDX_PLATFORM_CACHE',        // React Query persister snapshot
+    'EDX_PLATFORM_CACHE',        // Pre-Phase-6 React Query persister snapshot (localStorage)
     'edx_feed_cache',
     'panfilo_chat_messages',
     'panfilo_chat_mode',
@@ -100,4 +112,7 @@ export function purgeAllUserData(): void {
   legacyKeys.forEach((k) => {
     try { localStorage.removeItem(k); } catch { /* ignore */ }
   });
+  try {
+    await indexedDbPersister.removeClient();
+  } catch { /* indexedDbStorage.ts already fails open; this is belt-and-braces */ }
 }

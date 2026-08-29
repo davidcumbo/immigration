@@ -57,8 +57,17 @@ describe('global QueryClient defaults', () => {
 });
 
 describe('persistence', () => {
-  it('exports a localStorage persister under the documented cache key', async () => {
-    const { localStoragePersister } = await import('./queryClient');
-    expect(localStoragePersister).toBeDefined();
+  it('exports an IndexedDB-backed async persister', async () => {
+    const { indexedDbPersister } = await import('./queryClient');
+    expect(indexedDbPersister).toBeDefined();
+    expect(typeof indexedDbPersister.persistClient).toBe('function');
+    expect(typeof indexedDbPersister.restoreClient).toBe('function');
+    expect(typeof indexedDbPersister.removeClient).toBe('function');
+  });
+
+  it('composes the buster from CACHE_SCHEMA_VERSION and the build id, not just the build id alone', async () => {
+    const { PERSISTENCE_BUSTER, APP_BUILD_VERSION } = await import('./queryClient');
+    const { CACHE_SCHEMA_VERSION } = await import('./queryPolicy');
+    expect(PERSISTENCE_BUSTER).toBe(`${CACHE_SCHEMA_VERSION}:${APP_BUILD_VERSION}`);
   });
 });

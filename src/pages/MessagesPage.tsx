@@ -38,6 +38,7 @@ import {
   supportsReplies,
   type OutgoingMessageIntent,
 } from '../lib/messagePayload';
+import { useReconnectEffect } from '../lib/networkStatus';
 import {
   MESSAGE_PAGE_SIZE,
   appendRealtimeMessage,
@@ -695,6 +696,12 @@ export function MessagesPage() {
       };
     }
   }, [selectedConv, user, adminId]);
+
+  // Both channels above auto-reconnect their own socket after a drop, but a
+  // message sent to/from this conversation during the gap is simply missed —
+  // resubscribing does not replay it. fetchMessages() self-guards on
+  // !user/!selectedConv, so this is a no-op with nothing open.
+  useReconnectEffect(() => { void fetchMessages(); });
 
   /**
    * Keeps the newest message in view.
