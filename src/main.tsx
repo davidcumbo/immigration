@@ -8,6 +8,7 @@ import { loadLocale } from './lib/i18n/loadLocale';
 import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
+import { registerServiceWorker } from './lib/serviceWorker';
 import './index.css';
 
 // Note: no QueryClientProvider here. App.tsx wraps its entire tree in
@@ -62,6 +63,10 @@ if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)
 }
 
 installTextInputSecurity();
+
+// Phase 7: app-shell/static-asset offline layer. Fails open by design — see
+// serviceWorker.ts's docstring — and never blocks or delays the render below.
+registerServiceWorker();
 
 // Web Vitals are collected behind a dynamic import inside startWebVitals, so the
 // measurement code never lands in the critical-path chunk it exists to measure.

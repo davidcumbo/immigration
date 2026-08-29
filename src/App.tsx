@@ -97,6 +97,7 @@ import { getPageTitleKey } from './lib/pageTitles';
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 
 const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
@@ -621,8 +622,12 @@ export default function App() {
       <ThemeProvider>
         <LanguageProvider>
           {/* The one global connectivity banner — see OfflineIndicator.tsx.
-              Mounted above auth/routing so it shows on every screen. */}
+              Mounted above auth/routing so it shows on every screen.
+              UpdateAvailableBanner shares the same fixed-top slot and
+              defers to OfflineIndicator whenever the device isn't cleanly
+              online — see that component for why. */}
           <OfflineIndicator />
+          <UpdateAvailableBanner />
           <AuthProvider>
             {/* One shared Realtime channel feeds every unread badge — see
                 hooks/useUnreadCounts.ts for why this must stay centralised. */}

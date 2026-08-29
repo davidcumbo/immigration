@@ -1,0 +1,20 @@
+{
+  "name": "HIMMIH — Plataforma Global de Imigração",
+  "short_name": "HIMMIH",
+  "description": "Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "lang": "pt",
+  "theme_color": "#1A1A1B",
+  "background_color": "#1A1A1B",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "638x568",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

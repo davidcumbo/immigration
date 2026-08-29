@@ -97,3 +97,21 @@
 # (an old index.html has to be able to reference it), hence an explicit rule.
 /boot-recovery.js
   Cache-Control: public, max-age=0, must-revalidate
+
+# Phase 7 — Service Worker, manifest, offline fallback. All unhashed,
+# stable-path files, same reasoning as boot-recovery.js above: an
+# intermediate cache serving a stale copy of any of these would be serving a
+# stale copy of the exact mechanism meant to keep the app self-healing.
+# Browsers already refuse to cache a Service Worker script for more than 24h
+# regardless of headers (a spec-mandated ceiling), but Cloudflare's OWN edge
+# cache is not bound by that — must-revalidate is what stops the edge from
+# ever handing a browser's update-check request a stale sw.js.
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+/manifest.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: application/manifest+json
+/offline.html
+  Cache-Control: public, max-age=0, must-revalidate
+/offline.js
+  Cache-Control: public, max-age=0, must-revalidate
