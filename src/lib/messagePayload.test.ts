@@ -181,6 +181,39 @@ describe('admin_user_messages payload — replies must keep working', () => {
   });
 });
 
+describe('client-supplied id — optimistic send reconciliation', () => {
+  it('omits id when the caller does not supply one', () => {
+    const payload = buildMessagePayload('direct_messages', {
+      senderId: SENDER,
+      receiverId: RECEIVER,
+      text: 'hello',
+    });
+    expect(payload).not.toHaveProperty('id');
+  });
+
+  it('carries the id through for direct_messages when supplied', () => {
+    const tempId = '44444444-4444-4444-8444-444444444444';
+    const payload = buildMessagePayload('direct_messages', {
+      senderId: SENDER,
+      receiverId: RECEIVER,
+      text: 'hello',
+      id: tempId,
+    });
+    expect(payload.id).toBe(tempId);
+  });
+
+  it('carries the id through for admin_user_messages when supplied', () => {
+    const tempId = '55555555-5555-4555-8555-555555555555';
+    const payload = buildMessagePayload('admin_user_messages', {
+      senderId: SENDER,
+      receiverId: RECEIVER,
+      text: 'hello',
+      id: tempId,
+    });
+    expect(payload.id).toBe(tempId);
+  });
+});
+
 describe('every produced payload is schema-valid', () => {
   const intents = [
     { name: 'plain', intent: { senderId: SENDER, receiverId: RECEIVER, text: 'hi' } },

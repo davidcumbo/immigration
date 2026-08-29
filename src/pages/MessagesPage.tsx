@@ -18,7 +18,8 @@ import {
   X,
   Calendar,
   Landmark,
-  CheckCheck
+  CheckCheck,
+  AlertCircle
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { PaymentModal } from '../components/PaymentModal';
@@ -35,6 +36,7 @@ import {
   buildMessagePayload,
   messageTableFor,
   supportsReplies,
+  type OutgoingMessageIntent,
 } from '../lib/messagePayload';
 import {
   MESSAGE_PAGE_SIZE,
@@ -841,27 +843,28 @@ export function MessagesPage() {
     }
   };
 
-  const handleSendMessage = async (imageUrl?: string) => {
-    if (!newMessage.trim() && !imageUrl) return;
-    if (!user || !selectedConv) return;
-
+  /**
+   * Performs (or retries) one insert for an already-visible optimistic row.
+   *
+   * Both a fresh send and a retry converge here so they share one failure path.
+   * The 23505 tolerance is what makes a retry safe to repeat: if the FIRST
+   * attempt actually landed and only its response was lost (a dropped
+   * connection, a slow tab), the retry's insert collides on the client-supplied
+   * `id` primary key rather than creating a second message — that collision
+   * means "this message already exists", which is success, not failure.
+   *
+   * No cache/state write on success beyond clearing `pending`: the realtime
+   * subscription's own INSERT event will also arrive carrying this same id,
+   * and appendRealtimeMessage already de-duplicates on (type, id) — so the
+   * echo is absorbed as a no-op rather than reconciled here. That dedup is
+   * exactly what stops a real double row.
+   */
+  const sendMessageAttempt = async (
+    table: 'admin_user_messages' | 'direct_messages',
+    tempId: string,
+    intent: OutgoingMessageIntent
+  ) => {
     try {
-      const lastMsg = conversations.find(c => c.id === selectedConv.id);
-      const table = messageTableFor(lastMsg?.type);
-
-      // The payload is assembled per table rather than shared then patched.
-      // The previous shape put reply_to_id on every message, and
-      // direct_messages has no such column — PostgREST rejected the whole
-      // insert, so replying in an ordinary conversation silently sent nothing.
-      const intent = {
-        senderId: user.id,
-        receiverId: selectedConv.id,
-        text: newMessage,
-        imageUrl,
-        replyToId: replyingTo?.id,
-        businessId: userToBusinessMap.get(selectedConv.id) || initialBusinessId,
-      };
-
       // Branching on the literal table name rather than passing a union lets
       // the compiler check each payload against that table's generated row
       // type — a second, independent guard against a stray column.
@@ -869,16 +872,86 @@ export function MessagesPage() {
         ? await supabase.from('admin_user_messages').insert(buildMessagePayload('admin_user_messages', intent))
         : await supabase.from('direct_messages').insert(buildMessagePayload('direct_messages', intent));
 
-      if (error) throw error;
+      if (error && error.code !== '23505') throw error;
 
-      setNewMessage('');
-      setReplyingTo(null);
+      setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, pending: false, failed: false } : m)));
     } catch (err) {
       console.error('Error sending message:', err);
+      setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, pending: false, failed: true } : m)));
       // Previously console-only, which is how the reply bug stayed invisible:
       // the send failed, the composer kept the text, and nothing told the user.
+      // Now the failed bubble itself is also the retry affordance, so this
+      // toast does not need to duplicate one.
       addToast(t('toastMessageSendFailed') || 'Não foi possível enviar a mensagem.', 'error');
     }
+  };
+
+  const handleSendMessage = async (imageUrl?: string) => {
+    if (!newMessage.trim() && !imageUrl) return;
+    if (!user || !selectedConv) return;
+
+    const lastMsg = conversations.find(c => c.id === selectedConv.id);
+    const table = messageTableFor(lastMsg?.type);
+    const tempId = crypto.randomUUID();
+    const text = newMessage;
+    const replyToId = replyingTo?.id;
+    const businessId = userToBusinessMap.get(selectedConv.id) || initialBusinessId;
+
+    // Shown immediately, before the network round-trip — the composer used to
+    // stay empty until the realtime echo came back, which made every send feel
+    // as slow as the socket rather than as fast as the tap. `type` matches what
+    // the realtime handlers below tag their own rows with, which is what lets
+    // appendRealtimeMessage recognise the eventual echo as the same message.
+    setMessages(prev => appendRealtimeMessage(prev, {
+      id: tempId,
+      type: table === 'admin_user_messages' ? 'admin' : 'direct',
+      sender_id: user.id,
+      receiver_id: selectedConv.id,
+      message: text,
+      content: text,
+      image_url: imageUrl ?? null,
+      reply_to_id: replyToId ?? null,
+      business_id: businessId ?? null,
+      created_at: new Date().toISOString(),
+      is_read: false,
+      pending: true,
+      failed: false,
+    }));
+    setNewMessage('');
+    setReplyingTo(null);
+
+    // The payload is assembled per table rather than shared then patched. The
+    // previous shape put reply_to_id on every message, and direct_messages has
+    // no such column — PostgREST rejected the whole insert, so replying in an
+    // ordinary conversation silently sent nothing.
+    await sendMessageAttempt(table, tempId, {
+      senderId: user.id,
+      receiverId: selectedConv.id,
+      text,
+      imageUrl,
+      replyToId,
+      businessId,
+      id: tempId,
+    });
+  };
+
+  /** Re-attempts a failed send using the exact content already shown in the bubble. */
+  const retryFailedMessage = async (msg: any) => {
+    if (msg.pending || !msg.failed) return;
+    const table: 'admin_user_messages' | 'direct_messages' =
+      msg.type === 'admin' ? 'admin_user_messages' : 'direct_messages';
+
+    setMessages(prev => prev.map(m => (m.id === msg.id ? { ...m, pending: true, failed: false } : m)));
+
+    await sendMessageAttempt(table, msg.id, {
+      senderId: msg.sender_id,
+      receiverId: msg.receiver_id,
+      text: msg.message ?? msg.content ?? '',
+      imageUrl: msg.image_url ?? undefined,
+      replyToId: msg.reply_to_id ?? undefined,
+      businessId: msg.business_id ?? undefined,
+      id: msg.id,
+    });
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1201,9 +1274,11 @@ export function MessagesPage() {
                                 <div className={cn(
                                   "relative cursor-pointer text-sm leading-5",
                                   hasText ? "px-3.5 py-2.5" : "p-0",
-                                  isMe 
+                                  isMe
                                     ? "rounded-[18px] rounded-br-md bg-accent font-medium text-black"
-                                    : "rounded-[18px] rounded-bl-md bg-surface-2 font-medium text-foreground"
+                                    : "rounded-[18px] rounded-bl-md bg-surface-2 font-medium text-foreground",
+                                  msg.pending && "opacity-70",
+                                  msg.failed && "ring-1 ring-red-500/60"
                                 )}
                                   onClick={(event) => {
                                     event.stopPropagation();
@@ -1294,7 +1369,23 @@ export function MessagesPage() {
                                   <span className="text-[9px] font-semibold text-muted-foreground">
                                     {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </span>
-                                  {isMe && <CheckCheck size={11} className="text-accent" />}
+                                  {isMe && (
+                                    msg.pending ? (
+                                      <Loader2 size={11} className="animate-spin text-muted-foreground" />
+                                    ) : msg.failed ? (
+                                      <button
+                                        type="button"
+                                        onClick={(event) => { event.stopPropagation(); retryFailedMessage(msg); }}
+                                        className="flex items-center gap-1 text-[9px] font-bold text-red-500 transition-colors hover:text-red-400"
+                                        title={t('tapToRetry') || 'Tentar novamente'}
+                                      >
+                                        <AlertCircle size={11} />
+                                        {t('tapToRetry') || 'Tentar novamente'}
+                                      </button>
+                                    ) : (
+                                      <CheckCheck size={11} className="text-accent" />
+                                    )
+                                  )}
                                 </div>}
                               </div>
                             </div>

@@ -45,7 +45,22 @@ export function NotificationsPage() {
     if (!userId) return;
     const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
-    }, () => void fetchNotifications()).subscribe();
+    }, (payload) => {
+      // Was `() => void fetchNotifications()` — a full re-select of every
+      // notification this user has ever had, on every single new arrival. A
+      // burst of a few notifications used to cost a few full-table refetches;
+      // this inserts the one row Postgres already handed us in the payload.
+      const incoming = payload.new as Notification;
+      setNotifications((previous) =>
+        previous.some((item) => item.id === incoming.id)
+          ? previous
+          // Marked read immediately: this mirrors fetchNotifications' own
+          // "seen while the page is open" behaviour below, just scoped to the
+          // one row that arrived instead of an UPDATE across every unread row.
+          : [{ ...incoming, is_read: true }, ...previous]
+      );
+      void supabase.from('notifications').update({ is_read: true }).eq('id', incoming.id);
+    }).subscribe();
     // removeChannel deregisters the channel as well as closing it.
     return () => { void supabase.removeChannel(subscription); };
   }, [userId]);

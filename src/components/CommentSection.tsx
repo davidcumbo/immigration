@@ -6,6 +6,7 @@ import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
+import { useToast } from '../lib/ToastContext';
 import { cn, formatRelativeTime } from '../lib/utils';
 
 interface Comment {
@@ -22,6 +23,13 @@ interface Comment {
     avatar_url: string;
   };
   replies?: Comment[];
+  /**
+   * Set only on a comment this tab itself just submitted, before the server
+   * has confirmed it. Never written by fetchComments — a row read back from
+   * the database is by definition no longer pending. Never persisted: this is
+   * local render-only state on an in-memory tree, not a query result.
+   */
+  pending?: boolean;
 }
 
 interface CommentSectionProps {
@@ -94,6 +102,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
   const [expandedReplies, setExpandedReplies] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const { t, language } = useLanguage();
+  const { addToast } = useToast();
   const isJourney = resourceType === 'journey';
   // Shorts reuse this table outright: public.comments gained a nullable short_id
   // alongside post_id (the same polymorphic shape reports/saved_items already use), so
@@ -160,32 +169,100 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     }
   };
 
+  /**
+   * Hybrid create: the comment appears the instant it's submitted, and the
+   * server stays authoritative underneath it.
+   *
+   * The temp id IS the real id, not a placeholder swapped out later:
+   * `comments.id` defaults server-side but accepts a client-supplied UUID on
+   * insert (verified against the generated Insert type), so the row this tab
+   * shows immediately and the row Postgres ends up storing are the same row.
+   * Reconciliation is then just "clear the pending flag" via the tree's
+   * existing updateCommentInTree helper — no separate merge-by-different-id
+   * step, and nothing to get out of sync.
+   *
+   * Rollback and reconciliation both go through setComments' FUNCTIONAL form,
+   * not the `comments` closure variable: the optimistic insert above already
+   * changed the tree by the time either one runs, and reading the stale
+   * closure (as this used to, before this hybrid version existed) would
+   * silently find nothing to remove.
+   *
+   * Was a full fetchComments() re-read of the entire thread on every
+   * successful submit — this reconciles the one row instead.
+   */
   const handleSubmit = async (parentId: string | null, content: string) => {
     if (!session || !content.trim()) return;
 
+    const tempId = crypto.randomUUID();
+    const optimisticComment: Comment = {
+      id: tempId,
+      post_id: postId,
+      author_id: session.user.id,
+      parent_id: parentId,
+      content,
+      created_at: new Date().toISOString(),
+      likes_count: 0,
+      isLiked: false,
+      author: {
+        full_name: session.user.user_metadata?.full_name || t('userSingular') || '',
+        avatar_url: session.user.user_metadata?.avatar_url || '',
+      },
+      replies: [],
+      pending: true,
+    };
+
+    setComments((prev) =>
+      parentId
+        ? updateCommentInTree(prev, parentId, (c) => ({ ...c, replies: [...(c.replies || []), optimisticComment] }))
+        : [...prev, optimisticComment]
+    );
+    onCommentCountChange?.(1);
+
+    if (parentId) {
+      setReplyText('');
+      setReplyingTo(null);
+      setExpandedReplies((prev) => new Set(prev).add(parentId));
+    } else {
+      setNewComment('');
+    }
+
     try {
-      const { error } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from(commentsTable)
         .insert({
+          id: tempId,
           [resourceColumn]: postId,
           author_id: session.user.id,
           parent_id: parentId,
           content,
-        });
+        })
+        .select('created_at')
+        .single();
 
       if (error) throw error;
 
-      if (parentId) {
-        setReplyText('');
-        setReplyingTo(null);
-        setExpandedReplies((prev) => new Set(prev).add(parentId));
-      } else {
-        setNewComment('');
-      }
-      onCommentCountChange?.(1);
-      fetchComments();
+      setComments((prev) =>
+        updateCommentInTree(prev, tempId, (c) => ({
+          ...c,
+          pending: false,
+          created_at: data?.created_at ?? c.created_at,
+        }))
+      );
     } catch (err) {
       console.error('Error posting comment:', err);
+      setComments((prev) => {
+        const { next, removed } = removeCommentFromTree(prev, tempId);
+        if (removed > 0) onCommentCountChange?.(-removed);
+        return next;
+      });
+      // Preserve what was typed so nothing is silently lost.
+      if (parentId) {
+        setReplyingTo(parentId);
+        setReplyText(content);
+      } else {
+        setNewComment(content);
+      }
+      addToast(t('errorGeneric') || 'Não foi possível publicar o comentário. Tente novamente.', 'error');
     }
   };
 
@@ -272,7 +349,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     const expanded = expandedReplies.has(comment.id);
 
     return (
-      <div className={cn(isReply ? "py-2" : "py-3.5")}>
+      <div className={cn(isReply ? "py-2" : "py-3.5", comment.pending && "opacity-60")}>
         <div className={cn("flex", isReply ? "gap-2.5" : "gap-3")}>
           <div
             className={cn(
@@ -292,27 +369,36 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-xs font-bold text-[#272729] dark:text-[#d7dadc]">
-                {formatRelativeTime(comment.created_at, language)}
+                {comment.pending
+                  ? (t('sending') || 'A enviar...')
+                  : formatRelativeTime(comment.created_at, language)}
               </span>
-              <button
-                onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
-                className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
-              >
-                {t('reply')}
-              </button>
-              <button
-                onClick={() => handleTranslateComment(comment.content)}
-                className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
-              >
-                {t('viewTranslation')}
-              </button>
-              {session?.user.id === comment.author_id && (
-                <button
-                  onClick={() => handleDelete(comment.id)}
-                  className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
-                >
-                  {t('delete')}
-                </button>
+              {/* Replying to or deleting a row the server hasn't confirmed yet
+                  has no id to act on server-side in any meaningful sense —
+                  hidden rather than offered and silently failing. */}
+              {!comment.pending && (
+                <>
+                  <button
+                    onClick={() => { setReplyingTo(comment.id); setReplyText(''); }}
+                    className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                  >
+                    {t('reply')}
+                  </button>
+                  <button
+                    onClick={() => handleTranslateComment(comment.content)}
+                    className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                  >
+                    {t('viewTranslation')}
+                  </button>
+                  {session?.user.id === comment.author_id && (
+                    <button
+                      onClick={() => handleDelete(comment.id)}
+                      className="text-xs font-bold text-[#272729] transition-colors hover:text-black dark:text-[#d7dadc] dark:hover:text-white"
+                    >
+                      {t('delete')}
+                    </button>
+                  )}
+                </>
               )}
             </div>
 

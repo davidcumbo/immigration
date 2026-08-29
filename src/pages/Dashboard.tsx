@@ -135,7 +135,12 @@ export function Dashboard() {
           table: 'admin_user_messages',
           filter: `or(sender_id.eq.${user.id},receiver_id.eq.${user.id})`
         }, (payload) => {
-          setMessages(prev => [...prev, payload.new]);
+          // De-duped on id: this effect re-subscribes whenever `adminId`
+          // resolves or `showChat` toggles, and a realtime delivery landing in
+          // the gap around a re-subscribe could otherwise double-append the
+          // same row (this channel filter also matches messages this user
+          // sent, not just ones addressed to them).
+          setMessages(prev => (prev.some((m) => m.id === payload.new.id) ? prev : [...prev, payload.new]));
         })
         .subscribe();
 

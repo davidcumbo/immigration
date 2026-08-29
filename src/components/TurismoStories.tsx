@@ -128,24 +128,71 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // Mutations
+  /** Patches one post's counter across every cached page of the infinite query, in place. */
+  const patchTurismoPost = (postId: string, patch: (post: any) => any) => {
+    queryClient.setQueryData(['turismo-posts'], (old: any) => {
+      if (!old?.pages) return old;
+      return {
+        ...old,
+        pages: old.pages.map((page: any[]) =>
+          page.map((post: any) => (post.id === postId ? patch(post) : post))
+        ),
+      };
+    });
+  };
+
+  /**
+   * `increment_turismo_reactions` is an unconditional `UPDATE ... SET
+   * reactions_count = reactions_count + 1` (verified against the live
+   * function) — a deterministic effect, so the optimistic `+1` IS the eventual
+   * server value. That is what makes it safe to update the cache directly and
+   * never invalidate: the previous `onSuccess` refetch of the whole
+   * `turismo-posts` list was re-transferring every loaded page just to learn a
+   * number this component could already compute.
+   */
   const reactionMutation = useMutation({
     mutationFn: async (postId: string) => {
       const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: postId });
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-    }
+    onMutate: async (postId: string) => {
+      await queryClient.cancelQueries({ queryKey: ['turismo-posts'] });
+      const previous = queryClient.getQueryData(['turismo-posts']);
+      patchTurismoPost(postId, (post) => ({ ...post, reactions_count: (post.reactions_count ?? 0) + 1 }));
+      return { previous };
+    },
+    onError: (_err, _postId, context) => {
+      if (context) queryClient.setQueryData(['turismo-posts'], context.previous);
+    },
   });
 
+  /**
+   * `increment_turismo_views` is NOT a plain increment (verified against the
+   * live function): it dedupes per (post, viewer) — a repeat view by the same
+   * person never moves the count — and skips the count entirely when the
+   * viewer is the post's own owner or is anonymous. A client-side `+1` would
+   * be wrong in exactly the cases this page hits constantly (an owner
+   * previewing their own story, a viewer swiping back over one they already
+   * saw), so this stays pessimistic rather than optimistic. What changes is
+   * the read-back: the previous `invalidateQueries(['turismo-posts'])`
+   * re-fetched the entire paginated list for every single view; this reads
+   * the one row the RPC just touched and patches only that row.
+   */
   const viewMutation = useMutation({
     mutationFn: async (postId: string) => {
       const { error } = await supabase.rpc('increment_turismo_views', { post_id: postId });
       if (error) throw error;
+      const { data } = await supabase
+        .from('turismo_posts')
+        .select('views_count')
+        .eq('id', postId)
+        .maybeSingle();
+      return { postId, viewsCount: data?.views_count ?? null };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-    }
+    onSuccess: ({ postId, viewsCount }) => {
+      if (viewsCount === null) return;
+      patchTurismoPost(postId, (post) => ({ ...post, views_count: viewsCount }));
+    },
   });
 
   const deleteMutation = useMutation({

@@ -72,7 +72,11 @@ export function FollowBusinessButton({
         const { error } = await supabase
           .from('business_followers')
           .insert({ business_id: businessId, user_id: user.id });
-        if (error) throw error;
+        // 23505 (unique_violation on business_id+user_id) means the follow already
+        // exists — a retried request after a dropped response, or a second tap that
+        // slipped past `disabled`. Either way the desired state is already true, so
+        // this is success, not failure; the row's owner never actually changes.
+        if (error && error.code !== '23505') throw error;
       } else {
         const { error } = await supabase
           .from('business_followers')

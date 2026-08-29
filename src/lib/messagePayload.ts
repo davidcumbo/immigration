@@ -36,8 +36,13 @@ export type MessageTable = 'admin_user_messages' | 'direct_messages';
 export type ConversationType = 'admin' | 'user';
 
 /**
- * Columns each table accepts on insert. `id`, `created_at` and `is_read` are
- * omitted deliberately — the database owns them.
+ * Columns each table accepts on insert BY DEFAULT. `id`, `created_at` and
+ * `is_read` are omitted deliberately — the database owns them for every
+ * ordinary caller. `id` may still be supplied explicitly through
+ * `OutgoingMessageIntent.id` (see below), but that is an opt-in override for
+ * optimistic-send reconciliation, not a column this module writes to on its
+ * own — which is exactly why it stays off this list rather than being added
+ * to it.
  *
  * These drive the capability flags below, and are what the tests check every
  * produced payload against. They are not the construction mechanism:
@@ -78,6 +83,16 @@ export interface OutgoingMessageIntent {
   imageUrl?: string | null;
   replyToId?: string | null;
   businessId?: string | null;
+  /**
+   * Client-generated id, used to make an optimistic send reconcile with its own
+   * realtime echo (both carry the same id, so appendRealtimeMessage's dedup
+   * absorbs the echo as a no-op) and to make a retry after a lost response safe
+   * to repeat — a second insert under the same id hits the primary key and comes
+   * back as 23505, which the caller treats as success rather than a duplicate.
+   * Optional and omitted by default: the database still generates one for every
+   * caller that has no optimistic row to reconcile with.
+   */
+  id?: string;
 }
 
 /**
@@ -90,6 +105,7 @@ export interface OutgoingMessageIntent {
  * not belong to the target table reaching an insert.
  */
 export interface AdminMessageInsert {
+  id?: string;
   sender_id: string;
   receiver_id: string;
   message: string;
@@ -98,6 +114,7 @@ export interface AdminMessageInsert {
 }
 
 export interface DirectMessageInsert {
+  id?: string;
   sender_id: string;
   receiver_id: string;
   content: string;
@@ -147,6 +164,7 @@ export function buildMessagePayload(
       message: intent.text,
       ...(intent.imageUrl ? { image_url: intent.imageUrl } : {}),
       ...(intent.replyToId ? { reply_to_id: intent.replyToId } : {}),
+      ...(intent.id ? { id: intent.id } : {}),
     };
     return adminPayload;
   }
@@ -156,6 +174,7 @@ export function buildMessagePayload(
     receiver_id: intent.receiverId,
     content: intent.text,
     ...(intent.businessId ? { business_id: intent.businessId } : {}),
+    ...(intent.id ? { id: intent.id } : {}),
     // reply_to_id and image_url are intentionally absent: direct_messages has
     // neither column. See the schema note at the top of this file.
   };

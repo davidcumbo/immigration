@@ -123,6 +123,18 @@ export const queryKeys = {
    */
   feedInteractions: {
     all: ['feed-interactions'] as const,
+    /**
+     * Every interaction entry for one viewer, across all page counts.
+     *
+     * `forViewer` puts the loaded page count in the key, so each new feed page
+     * creates a NEW cache entry while the previous ones linger for their
+     * gcTime. A mutation must therefore write through this PREFIX rather than
+     * to one exact key: liking a post has to be reflected in whichever entries
+     * exist, not only the newest, or scrolling back would resurrect the
+     * pre-toggle value from an older entry. Scoped to the viewer so it can
+     * never touch another account's cached interactions.
+     */
+    allForViewer: (viewerId: ViewerId) => viewerScoped(['feed-interactions'], viewerId),
     forViewer: (viewerId: ViewerId, pageCount: number) =>
       [...viewerScoped(['feed-interactions'], viewerId), 'pages', pageCount] as const,
   },

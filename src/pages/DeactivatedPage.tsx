@@ -18,8 +18,17 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
     fetchMessages();
     const subscription = supabase
       .channel('admin_user_messages')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_user_messages' }, () => {
-        fetchMessages();
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_user_messages' }, (payload) => {
+        // Realtime's `filter` option can't express "sender OR receiver", so
+        // this channel (like AdminPage's and MessagesPage's) has none and
+        // filters client-side instead. It previously skipped that check
+        // entirely and called fetchMessages() — a full re-select of this
+        // user's whole history — on every admin_user_messages INSERT
+        // system-wide, for every deactivated account with this page open.
+        const newMsg = payload.new;
+        const isRelevant = newMsg.sender_id === profile.id || newMsg.receiver_id === profile.id;
+        if (!isRelevant) return;
+        setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
       })
       .subscribe();
 

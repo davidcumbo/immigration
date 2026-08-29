@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
+import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { PostCarousel } from './PostCarousel';
@@ -79,6 +80,13 @@ export const PostCard: React.FC<{
   const { t, language } = useLanguage();
   const { openBooking } = useBooking();
   const { addToast } = useToast();
+  // Shared optimistic toggles. They own the query-cache write and its
+  // rollback; this component keeps its own state purely so the button reacts
+  // on the same frame and so the card still works where no feed-interactions
+  // query exists (PostPage, BusinessPage).
+  const toggleStamp = useToggleStamp(session?.user?.id);
+  const toggleRepost = useToggleRepost(session?.user?.id);
+  const toggleSave = useToggleSave(session?.user?.id);
   const [showComments, setShowComments] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [isReporting, setIsReporting] = useState(false);
@@ -310,20 +318,40 @@ export const PostCard: React.FC<{
    * and a returning viewer's own likes and saves would render permanently
    * un-highlighted until the card happened to remount.
    *
-   * `hasPendingToggleRef` is what keeps this from fighting the user: the
-   * handlers below set local state optimistically and write to the database,
-   * and the parent's query has not refetched yet, so an unguarded sync here
-   * would race that write and visibly snap the button back to its old value.
-   * Undefined props are ignored entirely — that is the standalone-post case
-   * the per-card fallback above already covers.
+   * The sync is suppressed only while a toggle is genuinely in flight. The
+   * mutations below write the new value into the query cache optimistically,
+   * which flows straight back down as a new prop — so during that window the
+   * props and this local state agree, and after it the server is authoritative
+   * again. Undefined props are ignored entirely: that is the standalone-post
+   * case (PostPage, BusinessPage) which the per-card fallback above covers.
+   *
+   * `pendingToggleCount` is a COUNTER, not a boolean. The Phase 4 version was
+   * a boolean set to `true` on every toggle and never reset, which silently
+   * disabled this sync permanently after a viewer's first like — the card then
+   * ignored server truth for the rest of its life. A counter also handles
+   * overlapping toggles (like, then save before the like settles): the sync
+   * resumes only once the last one finishes, not the first.
    */
-  const hasPendingToggleRef = useRef(false);
+  const pendingToggleCount = useRef(0);
   useEffect(() => {
-    if (hasPendingToggleRef.current) return;
+    if (pendingToggleCount.current > 0) return;
     if (post.isStamped !== undefined) setIsStamped(post.isStamped);
     if (post.isReposted !== undefined) setIsReposted(post.isReposted);
     if (post.isSaved !== undefined) setIsSaved(post.isSaved);
   }, [post.isStamped, post.isReposted, post.isSaved]);
+
+  /**
+   * Wraps a toggle so the in-flight window is tracked correctly even when the
+   * mutation throws. Returns the mutation's own promise so callers can await.
+   */
+  const runToggle = async (action: () => Promise<unknown>) => {
+    pendingToggleCount.current += 1;
+    try {
+      await action();
+    } finally {
+      pendingToggleCount.current = Math.max(0, pendingToggleCount.current - 1);
+    }
+  };
 
   const checkIfStampedStatus = async () => {
     try {
@@ -362,36 +390,20 @@ export const PostCard: React.FC<{
       return;
     }
 
-    // From here on this card's own state is ahead of the parent's query —
-    // see hasPendingToggleRef's note above.
-    hasPendingToggleRef.current = true;
+    const wasSaved = isSaved;
+    // Local state moves first so the button responds on this frame; the
+    // mutation performs the same optimistic write against the query cache and
+    // rolls BOTH back below if the server rejects it.
+    setIsSaved(!wasSaved);
+    setSavesCount(prev => (wasSaved ? Math.max(0, prev - 1) : prev + 1));
+
     try {
-      if (isSaved) {
-        const { error } = await supabase
-          .from('saved_items')
-          .delete()
-          .eq('user_id', session.user.id)
-          .eq('post_id', post.id)
-          .eq('item_type', 'post');
-        
-        if (error) throw error;
-        setIsSaved(false);
-        setSavesCount(prev => Math.max(0, prev - 1));
-      } else {
-        const { error } = await supabase
-          .from('saved_items')
-          .insert({
-            user_id: session.user.id,
-            post_id: post.id,
-            item_type: 'post'
-          });
-        
-        if (error) throw error;
-        setIsSaved(true);
-        setSavesCount(prev => prev + 1);
-      }
+      await runToggle(() => toggleSave.mutateAsync({ postId: post.id, isActive: wasSaved }));
     } catch (err) {
       console.error('Error toggling save:', err);
+      setIsSaved(wasSaved);
+      setSavesCount(prev => (wasSaved ? prev + 1 : Math.max(0, prev - 1)));
+      addToast(t('errorGeneric') || 'Não foi possível guardar. Tente novamente.', 'error');
     }
   };
 
@@ -473,55 +485,36 @@ export const PostCard: React.FC<{
       return;
     }
 
-    hasPendingToggleRef.current = true;
+    const wasStamped = isStamped;
+
+    if (!wasStamped) {
+      // Add hearts
+      const newHearts = Array.from({ length: 6 }).map((_, i) => ({
+        id: Date.now() + i,
+        x: Math.random() * 60 - 30,
+        y: Math.random() * 40 - 20,
+        delay: i * 0.1,
+        scale: 0.5 + Math.random()
+      }));
+      setFlyingHearts(prev => [...prev, ...newHearts]);
+      setTimeout(() => {
+        setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
+      }, 1500);
+    }
+
+    setIsStamped(!wasStamped);
+    setStampsCount(prev => (wasStamped ? Math.max(0, prev - 1) : prev + 1));
+
     try {
-      if (!isStamped) {
-        // Add hearts
-        const newHearts = Array.from({ length: 6 }).map((_, i) => ({
-          id: Date.now() + i,
-          x: Math.random() * 60 - 30,
-          y: Math.random() * 40 - 20,
-          delay: i * 0.1,
-          scale: 0.5 + Math.random()
-        }));
-        setFlyingHearts(prev => [...prev, ...newHearts]);
-        setTimeout(() => {
-          setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
-        }, 1500);
-      }
-
-      if (isStamped) {
-        // Remover carimbo
-        const { error } = await supabase
-          .from('stamps')
-          .delete()
-          .eq('post_id', post.id)
-          .eq('author_id', session.user.id);
-
-        if (error) throw error;
-        setIsStamped(false);
-        setStampsCount(prev => Math.max(0, prev - 1));
-      } else {
-        // Adicionar carimbo
-        const { error } = await supabase
-          .from('stamps')
-          .insert({
-            post_id: post.id,
-            author_id: session.user.id,
-          });
-
-        if (error) {
-          if (error.code === '23505') {
-            setIsStamped(true);
-            return;
-          }
-          throw error;
-        }
-        setIsStamped(true);
-        setStampsCount(prev => prev + 1);
-      }
+      // A repeated tap is safe: the mutation treats a 23505 unique violation
+      // as success, because "the stamp already exists" is the state the tap
+      // asked for. See useToggleStamp.
+      await runToggle(() => toggleStamp.mutateAsync({ postId: post.id, isActive: wasStamped }));
     } catch (err) {
       console.error('Error stamping post:', err);
+      setIsStamped(wasStamped);
+      setStampsCount(prev => (wasStamped ? prev + 1 : Math.max(0, prev - 1)));
+      addToast(t('errorGeneric') || 'Não foi possível registar a reação.', 'error');
     }
   };
 
@@ -531,38 +524,17 @@ export const PostCard: React.FC<{
       return;
     }
 
-    hasPendingToggleRef.current = true;
+    const wasReposted = isReposted;
+    setIsReposted(!wasReposted);
+    setRepostsCount((prev) => (wasReposted ? Math.max(0, prev - 1) : prev + 1));
+
     try {
-      if (isReposted) {
-        const { error } = await supabase
-          .from('reposts')
-          .delete()
-          .eq('post_id', post.id)
-          .eq('author_id', session.user.id);
-
-        if (error) throw error;
-        setIsReposted(false);
-        setRepostsCount((prev) => Math.max(0, prev - 1));
-      } else {
-        const { error } = await supabase
-          .from('reposts')
-          .insert({
-            post_id: post.id,
-            author_id: session.user.id,
-          });
-
-        if (error) {
-          if (error.code === '23505') {
-            setIsReposted(true);
-            return;
-          }
-          throw error;
-        }
-        setIsReposted(true);
-        setRepostsCount((prev) => prev + 1);
-      }
+      await runToggle(() => toggleRepost.mutateAsync({ postId: post.id, isActive: wasReposted }));
     } catch (err) {
       console.error('Error reposting:', err);
+      setIsReposted(wasReposted);
+      setRepostsCount((prev) => (wasReposted ? prev + 1 : Math.max(0, prev - 1)));
+      addToast(t('errorGeneric') || 'Não foi possível republicar.', 'error');
     }
   };
 
