@@ -26,6 +26,7 @@ import {
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
+import { filterActiveStories } from '../lib/storyExpiry';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
@@ -481,7 +482,13 @@ export function Feed() {
       // appears and where it sits, so it never jumps around during refetches.
       // It is considered only on the first feed page, therefore it can appear
       // at most once in the complete feed (and on some days not at all).
-      const tData = turismoData || [];
+      // Stories embedded in the feed's experiences card expire like any other
+      // story, and this page payload is persisted — so an unfiltered list here
+      // would let a restored snapshot keep showing expired stories inside the
+      // feed even after the dedicated story surfaces stopped. Filtered again
+      // at render below, since a snapshot can also expire while it sits in
+      // localStorage between visits. See storyExpiry.ts.
+      const tData = filterActiveStories(turismoData || []);
       const interleaved: any[] = [...mergedItems];
       // Date-only, deliberately not per-viewer: this key decides whether the
       // experiences card appears at all and WHERE it sits in the page — i.e.
@@ -848,7 +855,13 @@ export function Feed() {
                 moves, the card just gets taller. `overflow-hidden` is what
                 makes the height animation clip cleanly instead of letting
                 content flash outside the card edges mid-animation. */}
-            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] bg-surface border border-border rounded-sm overflow-hidden">
+            {/* Narrower than the col-span-8 slot on desktop — a Twitter-width reading
+                column reads better than one stretched to fill a wide sidebar layout.
+                No `mx-auto`: it stays flush against the feed's left edge (matching the
+                stories gallery above it) and the freed space opens up toward the
+                sidebar instead of splitting into two symmetric gutters. Mobile is
+                unaffected — this is the desktop-only complaint. */}
+            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[560px] bg-surface border border-border rounded-sm overflow-hidden">
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div
@@ -1020,7 +1033,7 @@ export function Feed() {
               />
             ) : (
             <div
-              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden"
+              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[560px]"
             >
               {/* Mobile keeps every card's own rounded corners/border/container
                   inset — only the gap between cards shrinks (10px -> 4px) so
@@ -1056,9 +1069,15 @@ export function Feed() {
                     );
                   }
                   if (item.type === 'turismo_group' && item.posts?.length > 0) {
+                    // Re-filtered at render, not only at fetch: this item can
+                    // come from a persisted snapshot written before the tab
+                    // was closed, and the stories inside it may have expired
+                    // in the meantime. Hide the whole card if nothing is left.
+                    const activeGroupPosts = filterActiveStories(item.posts);
+                    if (activeGroupPosts.length === 0) return null;
                     return (
                       <div key={item.id} className="mb-0">
-                        <TurismoFeedCard posts={item.posts} session={session} className="mb-0" />
+                        <TurismoFeedCard posts={activeGroupPosts} session={session} className="mb-0" />
                       </div>
                     );
                   }
