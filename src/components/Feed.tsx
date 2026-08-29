@@ -870,7 +870,7 @@ export function Feed() {
             {/* Narrower than the col-span-8 slot on desktop — a Twitter-width reading
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
-            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[560px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
+            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div
@@ -1029,10 +1029,10 @@ export function Feed() {
               /* The Vídeos tab is the Shorts browse grid. It used to list posts carrying a
                  pasted YouTube link — an older idea of "video post" that predates Shorts
                  and sent people off-platform.
-                 Same lg:max-w-[560px]/mx-auto as the mode bar and the text feed's card
+                 Same lg:max-w-[640px]/mx-auto as the mode bar and the text feed's card
                  list above — the grid must stay on the feed's centre column rather than
                  stretching to the full col-span-8 slot whenever the bar above it narrows. */
-              <div className="lg:max-w-[560px] lg:mx-auto">
+              <div className="lg:max-w-[640px] lg:mx-auto">
               <ShortsGrid
                 items={shortsGridItems}
                 tokens={shortsGridTokens}
@@ -1047,7 +1047,7 @@ export function Feed() {
               </div>
             ) : (
             <div
-              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[560px] lg:mx-auto"
+              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[640px] lg:mx-auto"
             >
               {/* Mobile keeps every card's own rounded corners/border/container
                   inset — only the gap between cards shrinks (10px -> 4px) so
