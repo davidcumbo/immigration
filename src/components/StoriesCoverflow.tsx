@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { getReelsFromCache } from '../lib/reelsCache';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
+import { filterActiveStories } from '../lib/storyExpiry';
 import { Avatar } from './Avatar';
 import { Skeleton } from './ui/Skeleton';
 import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
@@ -79,9 +80,15 @@ export function StoriesCoverflow() {
     // actually looks at the page, which is the only moment it can be seen.
   });
 
+  // Expired stories are dropped at render, not at fetch: this query is on the
+  // persistence allowlist AND the RPC behind it has no expiry predicate of its
+  // own (see storyExpiry.ts), so both a restored snapshot and a fresh response
+  // can contain stories that are past `expires_at`.
+  const activeStories = useMemo(() => filterActiveStories(stories), [stories]);
+
   const slides: CoverflowSlide[] = useMemo(
     () =>
-      stories
+      activeStories
         .filter((story) => !!story.media_url)
         .map((story) => ({
           id: story.id,
@@ -89,12 +96,12 @@ export function StoriesCoverflow() {
           alt: t('storyAlt'),
           title: story.full_name || t('user'),
         })),
-    [stories, t]
+    [activeStories, t]
   );
 
   const byId = useMemo(
-    () => new Map(stories.map((story) => [story.id, story])),
-    [stories]
+    () => new Map(activeStories.map((story) => [story.id, story])),
+    [activeStories]
   );
 
   // The newest story is the one the strip features. The RPC already returns
@@ -228,7 +235,10 @@ export function StoriesCoverflow() {
       </div>
 
       <StoryLightbox
-        stories={stories}
+        // Filtered, not raw: the lightbox pages between stories, so passing
+        // the unfiltered list would let a swipe reach an expired one that the
+        // strip itself correctly refuses to show.
+        stories={activeStories}
         activeId={openId}
         originRect={originRect}
         onActiveIdChange={showStory}

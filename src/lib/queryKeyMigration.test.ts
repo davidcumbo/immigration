@@ -38,9 +38,15 @@ interface MigratedSite {
 
 const SITES: MigratedSite[] = [
   {
+    // The query DEFINITION moved into lib/interactiveMenuQuery.ts in Phase 4
+    // (shared with BusinessPage.tsx, which had a duplicate copy of the same
+    // fetch). Only the post-save invalidation still lives in Dashboard, so the
+    // expected count here dropped from 2 to 1 — this test failing on that
+    // change is the mechanism working, not a false alarm: it forced the count
+    // to be re-derived rather than silently drifting.
     file: 'src/pages/Dashboard.tsx',
     keyExpression: "queryKeys.business.interactiveMenu(businessProfile?.id ?? '')",
-    totalExpectedOccurrences: 2, // 1 definition + 1 invalidation
+    totalExpectedOccurrences: 1, // invalidation only; definition is in the shared module
   },
   {
     file: 'src/pages/MyReservationsPage.tsx',
@@ -85,6 +91,45 @@ describe('migrated query keys have a matching invalidation, not an orphaned one'
     );
     expect(source).not.toContain("invalidateQueries({ queryKey: ['my-in-person-community']");
     expect(source).toContain('queryKeys.community.myInPerson(user?.id)');
+  });
+});
+
+describe('the shared interactive-menu query is genuinely shared', () => {
+  const SHARED = fs.readFileSync(path.join(process.cwd(), 'src/lib/interactiveMenuQuery.ts'), 'utf8');
+  const DASHBOARD = fs.readFileSync(path.join(process.cwd(), 'src/pages/Dashboard.tsx'), 'utf8');
+  const BUSINESS_PAGE = fs.readFileSync(path.join(process.cwd(), 'src/components/BusinessPage.tsx'), 'utf8');
+
+  it('owns the only definition of the query key and fetch', () => {
+    expect(SHARED).toContain('queryKeys.business.interactiveMenu(');
+    expect(SHARED).toContain("from('interactive_menus')");
+  });
+
+  it('is what both consumers actually call', () => {
+    expect(DASHBOARD).toContain('interactiveMenuQueryOptions(businessProfile?.id)');
+    expect(BUSINESS_PAGE).toContain('interactiveMenuQueryOptions(profile.id)');
+  });
+
+  it('left no duplicate READ behind in either consumer', () => {
+    // Both used to run their own interactive_menus + menu_services +
+    // menu_packages SELECTs. Neither should any more — that duplication is
+    // what this module removed.
+    //
+    // Scoped to reads on purpose: both files still upsert/delete these tables
+    // from their save handlers, which is correct and untouched by Phase 4
+    // (a read-migration phase). Asserting against `.from('x')` outright would
+    // fail on those legitimate writes.
+    for (const [name, source] of [['Dashboard', DASHBOARD], ['BusinessPage', BUSINESS_PAGE]] as const) {
+      expect(source, `${name} still SELECTs interactive_menus directly`)
+        .not.toMatch(/from\('interactive_menus'\)\s*\r?\n?\s*\.select/);
+      expect(source, `${name} still SELECTs menu_services directly`)
+        .not.toMatch(/from\('menu_services'\)\.select/);
+      expect(source, `${name} still SELECTs menu_packages directly`)
+        .not.toMatch(/from\('menu_packages'\)\.select/);
+    }
+  });
+
+  it('no longer routes the menu through the bespoke businessCache', () => {
+    expect(BUSINESS_PAGE).not.toMatch(/businessCache\.(get|set)<?[^>]*>?\(`menu_/);
   });
 });
 

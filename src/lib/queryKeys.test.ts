@@ -90,11 +90,41 @@ describe('queryKeys factory', () => {
       [queryKeys.credits.balance(USER_A), queryKeys.credits.balance(USER_B)],
       [queryKeys.admin.userStats(USER_A), queryKeys.admin.userStats(USER_B)],
       [queryKeys.shorts.config(USER_A), queryKeys.shorts.config(USER_B)],
-      [queryKeys.feed.interactions(USER_A), queryKeys.feed.interactions(USER_B)],
+      [queryKeys.feedInteractions.forViewer(USER_A, 1), queryKeys.feedInteractions.forViewer(USER_B, 1)],
     ];
     for (const [a, b] of pairs) {
       expect(a).not.toEqual(b);
     }
+  });
+
+  describe('feedInteractions is a separate root from feed, not a child of it', () => {
+    it('does NOT start with the persisted "feed" root', () => {
+      // The whole point of the separate root. isPersistablePublicQueryKey
+      // decides persistence from queryKey[0] alone, and 'feed' is on the
+      // public allowlist — so a key merely prefixed with 'feed' would have
+      // silently inherited persistence for viewer-specific like/save/repost
+      // state. queryPolicy.test.ts asserts the persistence side; this asserts
+      // the key shape that makes it true.
+      const key = queryKeys.feedInteractions.forViewer(USER_A, 2);
+      expect(key[0]).toBe('feed-interactions');
+      expect(key[0]).not.toBe('feed');
+    });
+
+    it('scopes by viewer AND by how many feed pages are loaded', () => {
+      const onePage = queryKeys.feedInteractions.forViewer(USER_A, 1);
+      const twoPages = queryKeys.feedInteractions.forViewer(USER_A, 2);
+      // pageCount is genuine identity, not a refresh nonce: the set of posts
+      // this query answers for really does grow as more feed pages load.
+      expect(onePage).not.toEqual(twoPages);
+      expect(twoPages).toContain(2);
+      expect(twoPages).toContain('viewer');
+      expect(twoPages).toContain(USER_A);
+    });
+
+    it('never collides an anonymous viewer with a signed-in one', () => {
+      expect(queryKeys.feedInteractions.forViewer(null, 1))
+        .not.toEqual(queryKeys.feedInteractions.forViewer(USER_A, 1));
+    });
   });
 
   it('event and geo list keys normalise their filters', () => {

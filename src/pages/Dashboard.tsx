@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
+import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -304,35 +305,10 @@ export function Dashboard() {
 
   const averageRating = 5.0; // Mocked for now
 
+  // Shared with BusinessPage.tsx, which ran an identical fetch behind its own
+  // bespoke cache until Phase 4 — see lib/interactiveMenuQuery.ts.
   const { data: interactiveMenu } = useQuery({
-    ...publicContentQueryOptions(),
-    queryKey: queryKeys.business.interactiveMenu(businessProfile?.id ?? ''),
-    queryFn: async () => {
-      const { data: menuData, error: menuError } = await supabase
-        .from('interactive_menus')
-        .select('*')
-        .eq('business_id', businessProfile.id)
-        .maybeSingle();
-
-      if (menuError) throw menuError;
-      if (!menuData) return null;
-
-      const [servicesRes, packagesRes] = await Promise.all([
-        supabase.from('menu_services').select('*').eq('menu_id', menuData.id),
-        supabase.from('menu_packages').select('*').eq('menu_id', menuData.id)
-      ]);
-
-      return {
-        id: menuData.id,
-        business_id: menuData.business_id,
-        description: menuData.description,
-        color: menuData.color,
-        checklist: menuData.checklist || [],
-        immigrationFeatures: toImmigrationFeatures(menuData.immigration_features),
-        services: servicesRes.data || [],
-        packages: packagesRes.data || []
-      } as InteractiveMenuData;
-    },
+    ...interactiveMenuQueryOptions(businessProfile?.id),
     enabled: !!businessProfile?.id,
   });
 

@@ -298,6 +298,33 @@ export const PostCard: React.FC<{
     if (post.isStamped === undefined) checkIfStampedStatus();
   }, [session?.user.id, post.id, post.isSaved, post.isStamped]);
 
+  /**
+   * Adopt interaction state that arrives AFTER first render.
+   *
+   * Feed.tsx no longer resolves like/repost/save state inside the persisted
+   * feed query — that state is viewer-specific and the feed payload is
+   * persisted under a key with no viewer scoping, so it moved to a separate,
+   * viewer-scoped, never-persisted query whose result is merged into these
+   * props a moment later. Without this effect, the initial `useState(...)`
+   * calls above would have captured the pre-merge placeholders (all false)
+   * and a returning viewer's own likes and saves would render permanently
+   * un-highlighted until the card happened to remount.
+   *
+   * `hasPendingToggleRef` is what keeps this from fighting the user: the
+   * handlers below set local state optimistically and write to the database,
+   * and the parent's query has not refetched yet, so an unguarded sync here
+   * would race that write and visibly snap the button back to its old value.
+   * Undefined props are ignored entirely — that is the standalone-post case
+   * the per-card fallback above already covers.
+   */
+  const hasPendingToggleRef = useRef(false);
+  useEffect(() => {
+    if (hasPendingToggleRef.current) return;
+    if (post.isStamped !== undefined) setIsStamped(post.isStamped);
+    if (post.isReposted !== undefined) setIsReposted(post.isReposted);
+    if (post.isSaved !== undefined) setIsSaved(post.isSaved);
+  }, [post.isStamped, post.isReposted, post.isSaved]);
+
   const checkIfStampedStatus = async () => {
     try {
       const { data, error } = await supabase
@@ -335,6 +362,9 @@ export const PostCard: React.FC<{
       return;
     }
 
+    // From here on this card's own state is ahead of the parent's query —
+    // see hasPendingToggleRef's note above.
+    hasPendingToggleRef.current = true;
     try {
       if (isSaved) {
         const { error } = await supabase
@@ -443,6 +473,7 @@ export const PostCard: React.FC<{
       return;
     }
 
+    hasPendingToggleRef.current = true;
     try {
       if (!isStamped) {
         // Add hearts
@@ -500,6 +531,7 @@ export const PostCard: React.FC<{
       return;
     }
 
+    hasPendingToggleRef.current = true;
     try {
       if (isReposted) {
         const { error } = await supabase

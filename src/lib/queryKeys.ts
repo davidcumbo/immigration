@@ -72,6 +72,7 @@ export function normalizeFilters(filters: Record<string, unknown> | undefined | 
  */
 export const QUERY_ROOTS = Object.freeze([
   'feed',
+  'feed-interactions',
   'shorts',
   'stories',
   'messages',
@@ -82,6 +83,7 @@ export const QUERY_ROOTS = Object.freeze([
   'community',
   'community-management',
   'business',
+  'home',
   'blog',
   'market',
   'geo',
@@ -103,9 +105,26 @@ export const queryKeys = {
   feed: {
     all: ['feed'] as const,
     shortsGrid: () => ['feed', 'shorts-grid'] as const,
-    /** Per-viewer interaction state (stamped/reposted/saved) for a page. */
-    interactions: (viewerId: ViewerId) => viewerScoped(['feed', 'interactions'], viewerId),
     ads: () => ['feed', 'ads'] as const,
+  },
+
+  /**
+   * Per-viewer interaction state (stamped/reposted/saved) for whichever posts
+   * are currently loaded in the feed.
+   *
+   * Deliberately its OWN root, not `['feed', 'interactions', ...]`. Persistence
+   * eligibility (isPersistablePublicQueryKey, queryPolicy.ts) is decided by
+   * `queryKey[0]` alone, and 'feed' is on the public allowlist — a key merely
+   * PREFIXED with 'feed' would have inherited that, which is exactly the class
+   * of leak this factory exists to prevent. `pageCount` is part of the
+   * identity, not a force-refresh nonce: the set of posts this answers for
+   * genuinely grows as more feed pages load, the same way a pagination cursor
+   * is part of a list query's identity.
+   */
+  feedInteractions: {
+    all: ['feed-interactions'] as const,
+    forViewer: (viewerId: ViewerId, pageCount: number) =>
+      [...viewerScoped(['feed-interactions'], viewerId), 'pages', pageCount] as const,
   },
 
   shorts: {
@@ -187,6 +206,19 @@ export const queryKeys = {
     activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
   },
 
+  /**
+   * The Home right-hand sidebar (jobs / accommodations / specialists / blog
+   * preview). One Redis-backed Worker route serves all of it, and the payload
+   * has no per-caller component — every authenticated user gets identical
+   * bytes — so this key is deliberately NOT viewer-scoped. It is also not
+   * persisted: the route is behind auth, and the Worker's own Redis + HTTP
+   * caching is the tier that owns reuse across sessions.
+   */
+  home: {
+    all: ['home'] as const,
+    sidebar: () => ['home', 'sidebar'] as const,
+  },
+
   blog: {
     all: ['blog'] as const,
     list: () => ['blog', 'list'] as const,
@@ -235,4 +267,5 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   'bookings',
   'credits',
   'admin',
+  'feed-interactions',
 ] as const);

@@ -26,9 +26,16 @@ describe('Feed renders a static landing view for anonymous visitors', () => {
     expect(FEED_SOURCE).toMatch(/isAnonymous\s*=\s*!session/);
   });
 
-  it('skips the sidebar data effect entirely when anonymous', () => {
-    // \r?\n rather than a literal newline: this file may be checked out with CRLF line endings.
-    expect(FEED_SOURCE).toMatch(/useEffect\(\(\) => \{\r?\n\s*if \(isAnonymous\) return;/);
+  it('skips the sidebar data fetch entirely when anonymous', () => {
+    // The sidebar moved from a useEffect (guarded by an `if (isAnonymous)
+    // return;` early exit) to a useQuery in Phase 4. The guarantee is
+    // unchanged — an anonymous Home render must fire zero sidebar requests —
+    // but it is now expressed as the query's `enabled` gate.
+    const sidebarAnchor = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
+    expect(sidebarAnchor, 'sidebar query not found').toBeGreaterThan(-1);
+    const blockEnd = FEED_SOURCE.indexOf('\n  });', sidebarAnchor);
+    const sidebarBlock = FEED_SOURCE.slice(sidebarAnchor, blockEnd);
+    expect(sidebarBlock).toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session/);
   });
 
   it('disables the main feed query when anonymous', () => {

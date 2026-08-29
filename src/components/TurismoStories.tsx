@@ -10,6 +10,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
+import { filterActiveStories } from '../lib/storyExpiry';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { StoryComposer } from './StoryComposer';
 
@@ -102,7 +103,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     maxPages: INFINITE_QUERY_MAX_PAGES.stories,
   });
 
-  const posts = data?.pages.flat() || [];
+  // Expired stories dropped here rather than in the queryFn: this query is
+  // persisted (`turismo-posts` is on the allowlist) and the RPC behind it
+  // applies no expiry predicate of its own, so filtering at read time is what
+  // covers both a restored snapshot and a fresh response. See storyExpiry.ts.
+  const posts = filterActiveStories(data?.pages.flat() || []);
 
   // Intersection Observer for Infinite Scroll
   useEffect(() => {
@@ -299,7 +304,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
       // This is slightly tricky with react-query as we need to wait for the data
       fetchNextPage().then((result) => {
         if (result.data) {
-          const allPosts = result.data.pages.flat();
+          // Filtered on the same rule as `posts` above — otherwise advancing
+          // past the end of a page could land the viewer on an expired story
+          // that the grid itself does not show.
+          const allPosts = filterActiveStories(result.data.pages.flat());
           if (allPosts.length > posts.length) {
             setSelectedPost(allPosts[posts.length]);
           }

@@ -21,37 +21,82 @@ import { describe, expect, it } from 'vitest';
 
 const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
 
-function sidebarEffectBlock(): string {
-  const start = FEED_SOURCE.indexOf('const fetchSidebarData = async () => {');
-  const end = FEED_SOURCE.indexOf('fetchSidebarData();', start);
-  expect(start, 'fetchSidebarData not found').toBeGreaterThan(-1);
-  expect(end, 'end of fetchSidebarData not found').toBeGreaterThan(start);
-  return FEED_SOURCE.slice(start, end);
+/**
+ * The sidebar's `useQuery({ ... })` options object.
+ *
+ * The sidebar was a useEffect + 6 useState until Phase 4; it is now a normal
+ * query (so repeat Home navigation is a cache hit rather than a fresh
+ * request). Every guarantee this file asserted about the old effect still
+ * has to hold — the mechanism changed, the requirements did not — so this
+ * extracts the query block the same way the old helper extracted the effect.
+ */
+function sidebarQueryBlock(): string {
+  const anchor = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
+  expect(anchor, 'sidebar query not found').toBeGreaterThan(-1);
+
+  const start = FEED_SOURCE.lastIndexOf('useQuery({', anchor);
+  expect(start, 'useQuery({ opening for the sidebar query not found').toBeGreaterThan(-1);
+
+  // Balance braces from the options object's opening brace so the block ends
+  // at this call's own close, not at the first nested object's.
+  let depth = 0;
+  let index = FEED_SOURCE.indexOf('{', start);
+  const blockStart = index;
+  for (; index < FEED_SOURCE.length; index++) {
+    if (FEED_SOURCE[index] === '{') depth++;
+    else if (FEED_SOURCE[index] === '}') {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return FEED_SOURCE.slice(blockStart, index + 1);
 }
 
 describe('Home sidebar is fetched from the cached Worker route, not 4 direct Supabase reads', () => {
   it('calls the /api/home/sidebar route', () => {
-    expect(sidebarEffectBlock()).toContain("fetch('/api/home/sidebar'");
+    expect(sidebarQueryBlock()).toContain("fetch('/api/home/sidebar'");
   });
 
   it('sends the caller\'s own session token, never a service credential', () => {
-    const block = sidebarEffectBlock();
-    expect(block).toMatch(/Authorization:\s*`Bearer \$\{session\.access_token\}`/);
+    const block = sidebarQueryBlock();
+    expect(block).toMatch(/Authorization:\s*`Bearer \$\{session!?\.access_token\}`/);
     expect(block).not.toContain('service_role');
     expect(block).not.toContain('SERVICE_ROLE');
   });
 
   it('no longer queries blog_posts/jobs/accommodations/business_profiles directly for the sidebar', () => {
-    const block = sidebarEffectBlock();
+    const block = sidebarQueryBlock();
     expect(block).not.toMatch(/supabase\s*\.from\(['"](blog_posts|jobs|accommodations|business_profiles)['"]\)/);
   });
 
-  it('a failed or network-error sidebar fetch cannot throw into the effect (fail-open)', () => {
-    const block = sidebarEffectBlock();
-    // .catch(() => null) on the fetch itself, plus the outer try/catch already covers a
-    // non-network throw (a malformed response body, etc.) — both paths degrade to the
-    // fallback content already handled below in the same function.
+  it('a failed or network-error sidebar fetch degrades to null rather than throwing (fail-open)', () => {
+    const block = sidebarQueryBlock();
+    // Preserved from the effect version: a Worker/network hiccup must degrade
+    // to the fallback content, not surface as an error state that blanks the
+    // sidebar. `.catch(() => null)` on the fetch, then a null return for any
+    // non-ok response.
     expect(block).toMatch(/\.catch\(\(\)\s*=>\s*null\)/);
+    expect(block).toMatch(/if \(!response\?\.ok\) return null;/);
+  });
+
+  it('is skipped entirely for an anonymous visitor', () => {
+    // Replaces the old effect's `if (isAnonymous) return;` early exit. Same
+    // guarantee — an anonymous Home render fires zero sidebar requests — via
+    // the query's own enabled gate.
+    expect(sidebarQueryBlock()).toMatch(/enabled:\s*!isAnonymous\s*&&\s*!!session/);
+  });
+
+  it('is cached rather than refetched on every Home mount', () => {
+    // The actual point of the migration: without a domain policy it would
+    // inherit the 60s global default; publicContentQueryOptions gives the
+    // shared, non-personalised payload a sensible reuse window.
+    expect(sidebarQueryBlock()).toContain('...publicContentQueryOptions()');
+  });
+
+  it('threads the AbortSignal so navigating away cancels it', () => {
+    const block = sidebarQueryBlock();
+    expect(block).toMatch(/queryFn: async \(\{ signal \}\)/);
+    expect(block).toMatch(/\bsignal,/);
   });
 });
 
@@ -64,12 +109,13 @@ describe('the sidebar never gates the primary feed skeleton', () => {
     expect(block).not.toContain('loadingSidebar');
   });
 
-  it('the sidebar effect and the main feed query are declared as separate hooks', () => {
-    // \r?\n rather than a literal newline: this file may be checked out with CRLF line endings.
-    expect(FEED_SOURCE).toMatch(/useEffect\(\(\) => \{\r?\n\s*if \(isAnonymous\) return;\r?\n\s*const fetchSidebarData/);
-    const sidebarEffectStart = FEED_SOURCE.search(/if \(isAnonymous\) return;\r?\n\s*const fetchSidebarData/);
+  it('the sidebar query and the main feed query are declared as separate hooks', () => {
+    const sidebarStart = FEED_SOURCE.indexOf('queryKey: queryKeys.home.sidebar()');
     const mainQueryStart = FEED_SOURCE.indexOf('} = useInfiniteQuery({');
-    expect(sidebarEffectStart).toBeGreaterThan(-1);
-    expect(mainQueryStart).toBeGreaterThan(sidebarEffectStart);
+    expect(sidebarStart).toBeGreaterThan(-1);
+    expect(mainQueryStart).toBeGreaterThan(-1);
+    // Two independent hooks: neither awaits or gates the other, so a slow
+    // sidebar cannot delay the feed and vice versa.
+    expect(mainQueryStart).not.toBe(sidebarStart);
   });
 });

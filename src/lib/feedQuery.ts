@@ -35,8 +35,19 @@ import { QUERY_TIMING } from './queryPolicy';
  * of a number yields undefined, `.range(NaN, NaN)` is rejected by PostgREST,
  * the query throws, and the feed renders completely empty — with no error
  * shown, because a thrown query just leaves `data` undefined.
+ *
+ * v4 -> v5: post items stopped carrying REAL isStamped/isReposted/isSaved
+ * values — they are now always `false` as fetched, corrected client-side by a
+ * separate, viewer-scoped, NEVER-persisted query (queryKeys.feedInteractions,
+ * Feed.tsx) merged in at render. The old shape was structurally identical
+ * (same fields, same booleans) so an unbumped key would not have crashed on
+ * hydration the way v3->v4 did — but it would have let a persisted snapshot
+ * keep showing a PREVIOUS account's real like/save/repost state after an
+ * account switch on a shared device, if that switch's cache purge ever failed
+ * to run for any reason. The purge is still the primary defence; the bump is
+ * the same belt-and-braces the version suffix exists for at all.
  */
-export const FEED_QUERY_KEY = ['feed', 'v4-object-pageparam'] as const;
+export const FEED_QUERY_KEY = ['feed', 'v5-viewer-state-separated'] as const;
 
 /**
  * `page` drives the three offset-paginated sources (posts/journeys/events);

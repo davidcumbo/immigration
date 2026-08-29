@@ -20,7 +20,9 @@ import { CoverPicker } from './CoverPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import type { Editor } from '@tiptap/react';
-import { InteractiveMenu, InteractiveMenuData, toImmigrationFeatures } from './InteractiveMenu';
+import { useQuery } from '@tanstack/react-query';
+import { InteractiveMenu, InteractiveMenuData } from './InteractiveMenu';
+import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
 import { AdComposerModal } from './ads/AdComposerModal';
@@ -264,9 +266,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [showEditConfirmation, setShowEditConfirmation] = useState(false);
-  const [interactiveMenu, setInteractiveMenu] = useState<InteractiveMenuData | null>(null);
   const [showMenuEditor, setShowMenuEditor] = useState(false);
-  const [loadingMenu, setLoadingMenu] = useState(false);
   const [isSavingMenu, setIsSavingMenu] = useState(false);
   const [showProfessionalPanel, setShowProfessionalPanel] = useState(false);
   // Sponsored advertising, submitted from the panel and approved by the administration.
@@ -578,13 +578,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         setReviews(cached);
       }
       fetchReviews();
-    } else if (activeTab === 'menu') {
-      const cacheKey = `menu_${profile.id}`;
-      const cached = businessCache.get<InteractiveMenuData>(cacheKey);
-      if (cached) {
-        setInteractiveMenu(cached);
-      }
-      fetchInteractiveMenu();
     } else if (activeTab === 'appointments' && isOwner) {
       const cachedNotify = businessCache.get<any[]>(`notifications_${profile.id}`);
       const cachedBookings = businessCache.get<any[]>(`bookings_${profile.id}`);
@@ -1072,49 +1065,25 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     }
   };
 
-  const fetchInteractiveMenu = async () => {
-    try {
-      setLoadingMenu(true);
-      // 1. Fetch main menu config
-      const { data: menuData, error: menuError } = await supabase
-        .from('interactive_menus')
-        .select('*')
-        .eq('business_id', profile.id)
-        .maybeSingle();
-
-      if (menuError && menuError.code !== 'PGRST116') throw menuError;
-      
-      if (menuData) {
-        // 2. Fetch services and packages in parallel
-        const [servicesRes, packagesRes] = await Promise.all([
-          supabase.from('menu_services').select('*').eq('menu_id', menuData.id),
-          supabase.from('menu_packages').select('*').eq('menu_id', menuData.id)
-        ]);
-
-        if (servicesRes.error) throw servicesRes.error;
-        if (packagesRes.error) throw packagesRes.error;
-
-        const combinedData: InteractiveMenuData = {
-          id: menuData.id,
-          business_id: menuData.business_id,
-          description: menuData.description,
-          color: menuData.color,
-          checklist: menuData.checklist || [],
-          immigrationFeatures: toImmigrationFeatures(menuData.immigration_features),
-          services: servicesRes.data || [],
-          packages: packagesRes.data || []
-        };
-        setInteractiveMenu(combinedData);
-        businessCache.set(`menu_${profile.id}`, combinedData);
-      } else {
-        setInteractiveMenu(null);
-      }
-    } catch (err) {
-      console.error('Error fetching interactive menu:', err);
-    } finally {
-      setLoadingMenu(false);
-    }
-  };
+  /**
+   * The interactive menu now comes from the shared query
+   * (lib/interactiveMenuQuery.ts) that Dashboard.tsx also uses, rather than a
+   * hand-rolled fetch into `businessCache` + useState. Both were reading the
+   * same three tables with the same projection, so they could hold different
+   * data for the same business at once with no way to invalidate each other.
+   *
+   * Kept enabled only while the menu tab is open — matching the old
+   * tab-change effect, so visiting a business page still costs nothing extra
+   * unless the viewer actually opens that tab.
+   */
+  const {
+    data: interactiveMenu = null,
+    isLoading: loadingMenu,
+    refetch: refetchInteractiveMenu,
+  } = useQuery({
+    ...interactiveMenuQueryOptions(profile.id),
+    enabled: activeTab === 'menu' && !!profile.id,
+  });
 
   const handleSaveMenu = async (menuData: InteractiveMenuData) => {
     try {
@@ -1193,7 +1162,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         if (pError) throw pError;
       }
       
-      await fetchInteractiveMenu(); // Re-fetch all to get new IDs
+      await refetchInteractiveMenu(); // Re-fetch all to get new IDs
       setShowMenuEditor(false);
       addToast(t('menuSaved'), 'success');
       setActiveTab('menu');

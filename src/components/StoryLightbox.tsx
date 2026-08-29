@@ -23,6 +23,13 @@ export interface LightboxStory {
   media_url: string;
   description: string | null;
   created_at: string;
+  /**
+   * When this story stops being visible. `get_paginated_turismo_posts` has
+   * always returned it; this type simply did not declare it, so every caller
+   * was structurally discarding the one field that makes a story ephemeral.
+   * Nullable because the column is — see storyExpiry.ts, which owns the rule.
+   */
+  expires_at: string | null;
   reactions_count: number | null;
   views_count: number | null;
   full_name: string | null;

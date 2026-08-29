@@ -12,6 +12,8 @@ interface TurismoPost {
   media_url: string;
   description?: string;
   created_at: string;
+  /** See LightboxStory.expires_at — storyExpiry.ts owns the rule. */
+  expires_at?: string | null;
   full_name?: string;
   avatar_url?: string;
   reactions_count: number;
@@ -36,6 +38,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
   const lightboxStories = useMemo<LightboxStory[]>(() => posts.map((post) => ({
     ...post,
     description: post.description ?? null,
+    expires_at: post.expires_at ?? null,
     full_name: post.full_name ?? null,
     avatar_url: post.avatar_url ?? null,
     reactions_count: post.reactions_count ?? 0,

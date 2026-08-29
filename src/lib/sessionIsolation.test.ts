@@ -21,6 +21,8 @@ import { shouldPurgeCachedUserData } from './sessionIsolation';
 import { cacheGet, cacheSet, purgeAllUserData } from './userCache';
 import { queryClient } from './queryClient';
 import { MEDIA_AUTH_QUERY_ROOTS, PERSISTED_PUBLIC_QUERY_ROOTS, isPersistablePublicQueryKey } from './queryPolicy';
+import { PRIVATE_QUERY_ROOTS, queryKeys } from './queryKeys';
+import { FEED_QUERY_KEY } from './feedQuery';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
 const USER_B = '22222222-2222-4222-8222-222222222222';
@@ -170,6 +172,23 @@ describe('Test 3 — persisted cache policy', () => {
     // And a root that was never on the list either, as a canary against
     // isPersistablePublicQueryKey ever inverting into a denylist by mistake.
     expect(isPersistablePublicQueryKey(['shorts-playback-token'])).toBe(false);
+  });
+
+  it('never persists the viewer-specific feed interaction state', () => {
+    // The feed payload itself IS persisted (public rows: post text, author,
+    // counts). The viewer's own like/repost/save state was split out of it in
+    // Phase 4 precisely so it would not ride along under a key with no viewer
+    // scoping. This asserts the split actually lands on the safe side —
+    // every PRIVATE_QUERY_ROOTS entry must be refused persistence.
+    for (const privateRoot of PRIVATE_QUERY_ROOTS) {
+      expect(isPersistablePublicQueryKey([privateRoot])).toBe(false);
+    }
+    // Specifically, and by its real key shape, not just its root string.
+    expect(isPersistablePublicQueryKey(
+      queryKeys.feedInteractions.forViewer('11111111-1111-4111-8111-111111111111', 1),
+    )).toBe(false);
+    // While the public feed rows it was split OUT of remain persistable.
+    expect(isPersistablePublicQueryKey(FEED_QUERY_KEY)).toBe(true);
   });
 
   it('allowlists only public roots, and only by exact match', () => {
