@@ -24,6 +24,8 @@ import {
   type FeedPageParam,
 } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { queryKeys } from '../lib/queryKeys';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton } from './ui/Skeleton';
@@ -38,7 +40,7 @@ import { fetchBrowseFeed, fetchPlaybackTokens, fetchViralShorts, isPlaybackToken
 import { ViralShortsRow } from './shorts/ViralShortsRow';
 import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { AnimatePresence, motion } from 'motion/react';
@@ -365,27 +367,18 @@ export function Feed() {
       const nextTurismoCursor =
         turismoData && turismoData.length > 0 ? turismoData[turismoData.length - 1].created_at : turismoCursor;
 
-      // Batched "did I like / repost this post?" — one query per table for the
-      // whole page instead of embedding every like/repost row for every post.
-      // Bounded by PAGE_SIZE_POSTS (≤20 rows back), regardless of how many
-      // people liked or reposted any of them.
-      const postIds = (postsData || []).map((p: any) => p.id);
-      let stampedPostIds = new Set<string>();
-      let repostedPostIds = new Set<string>();
-      let savedPostIds = new Set<string>();
-      if (session && postIds.length > 0) {
-        const [{ data: myStamps }, { data: myReposts }, { data: mySaves }] = await Promise.all([
-          supabase.from('stamps').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
-          supabase.from('reposts').select('post_id').eq('author_id', session.user.id).in('post_id', postIds),
-          // Saved state joins the batch for the same reason as the other two:
-          // PostCard used to ask per card, which cost one round-trip per row.
-          supabase.from('saved_items').select('post_id').eq('user_id', session.user.id)
-            .eq('item_type', 'post').in('post_id', postIds),
-        ]);
-        stampedPostIds = new Set((myStamps || []).map((s: any) => s.post_id));
-        repostedPostIds = new Set((myReposts || []).map((r: any) => r.post_id));
-        savedPostIds = new Set((mySaves || []).map((s: any) => s.post_id));
-      }
+      // Viewer interaction state (did I like/repost/save this?) is
+      // DELIBERATELY not fetched here any more. This queryFn's result is
+      // persisted to localStorage (FEED_QUERY_KEY is on the public allowlist),
+      // and that used to mean real per-viewer state — someone's own likes,
+      // reposts and saves — sat inside a payload with no viewer scoping in its
+      // key. It never leaked in practice (the logout/account-switch purge
+      // clears the whole cache regardless), but the guarantee rested entirely
+      // on that purge running rather than on this data being safe to persist
+      // by construction. See the separate, viewer-scoped, NEVER-persisted
+      // interactionsQuery below — Feed.tsx merges its result into feedItems
+      // before anything reaches PostCard. isStamped/isReposted/isSaved below
+      // are safe, public, always-false placeholders, corrected at that merge.
 
       // Extract formatted items (same logic as before)
       const formattedPosts = (postsData || []).map((post: any) => {
@@ -416,9 +409,11 @@ export function Feed() {
           comments: post.comments_count || 0,
           reposts: post.reposts_count || 0,
           timestamp: post.created_at,
-          isStamped: stampedPostIds.has(post.id),
-          isReposted: repostedPostIds.has(post.id),
-          isSaved: savedPostIds.has(post.id),
+          // Safe public placeholders — see the note above. Never the real
+          // answer; interactionsQuery's merge (below) supplies that.
+          isStamped: false,
+          isReposted: false,
+          isSaved: false,
         };
       });
 
@@ -488,7 +483,15 @@ export function Feed() {
       // at most once in the complete feed (and on some days not at all).
       const tData = turismoData || [];
       const interleaved: any[] = [...mergedItems];
-      const dailyKey = `${new Date().toISOString().slice(0, 10)}:${session?.user?.id || 'visitor'}`;
+      // Date-only, deliberately not per-viewer: this key decides whether the
+      // experiences card appears at all and WHERE it sits in the page — i.e.
+      // it shapes the persisted PAGE payload's own structure, not just an
+      // item's flag. A per-viewer id here would have made that structure
+      // viewer-dependent while living under a key with no viewer scoping and
+      // on the public persistence allowlist. Same card, same slot, for every
+      // viewer on a given day; it already varies day to day, which is what
+      // the "editorial, not mechanical" framing above actually requires.
+      const dailyKey = new Date().toISOString().slice(0, 10);
       const dailyHash = Array.from(dailyKey).reduce((hash, char) => ((hash * 31) + char.charCodeAt(0)) >>> 0, 2166136261);
       const shouldShowExperiences = page === 0 && tData.length > 0 && dailyHash % 100 >= 35;
 
@@ -533,6 +536,53 @@ export function Feed() {
   // feed as-is.
   const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
 
+  // Viewer's own like/repost/save state for whatever posts are currently
+  // loaded — kept OUT of the persisted query above (see the note there) and
+  // merged back in here. Batched per the current page COUNT, not per
+  // individual post, so this refetches once whenever a new page of posts
+  // loads rather than once per post; bounded by maxPages (≤5 pages of feed
+  // posts can ever be loaded at once, per INFINITE_QUERY_MAX_PAGES).
+  const postIdsOnScreen = useMemo(
+    () => feedItems.filter((item: any) => item.type === 'post').map((item: any) => item.id as string),
+    [feedItems]
+  );
+  const { data: interactionState } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.feedInteractions.forViewer(session?.user?.id, data?.pages.length ?? 0),
+    queryFn: async () => {
+      const viewerId = session!.user.id;
+      const [{ data: myStamps }, { data: myReposts }, { data: mySaves }] = await Promise.all([
+        supabase.from('stamps').select('post_id').eq('author_id', viewerId).in('post_id', postIdsOnScreen),
+        supabase.from('reposts').select('post_id').eq('author_id', viewerId).in('post_id', postIdsOnScreen),
+        supabase.from('saved_items').select('post_id').eq('user_id', viewerId)
+          .eq('item_type', 'post').in('post_id', postIdsOnScreen),
+      ]);
+      return {
+        stamped: new Set((myStamps || []).map((s: any) => s.post_id as string)),
+        reposted: new Set((myReposts || []).map((r: any) => r.post_id as string)),
+        saved: new Set((mySaves || []).map((s: any) => s.post_id as string)),
+      };
+    },
+    enabled: !isAnonymous && postIdsOnScreen.length > 0,
+  });
+
+  // Every downstream consumer (visibleItems -> PostCard) reads from this, not
+  // from feedItems directly, so nothing ever renders the raw always-false
+  // placeholders as if they were a real answer.
+  const feedItemsWithInteractions = useMemo(() => {
+    if (!interactionState) return feedItems;
+    return feedItems.map((item: any) =>
+      item.type === 'post'
+        ? {
+            ...item,
+            isStamped: interactionState.stamped.has(item.id),
+            isReposted: interactionState.reposted.has(item.id),
+            isSaved: interactionState.saved.has(item.id),
+          }
+        : item
+    );
+  }, [feedItems, interactionState]);
+
   // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
   // Supabase read — this is the one ad surface that must return byte-identical bytes to
   // every visitor, which is what makes it safe to sit in Cloudflare's shared edge cache in
@@ -560,7 +610,7 @@ export function Feed() {
   // page and place an ad far too often.
   const visibleItems = useMemo(() => {
     const withInserts: any[] = [];
-    feedItems.forEach((item, index) => {
+    feedItemsWithInteractions.forEach((item, index) => {
       withInserts.push(item);
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
@@ -571,11 +621,11 @@ export function Feed() {
     });
     // A feed shorter than the drawn slot would drop the strip entirely — append it rather
     // than lose it, so a thin feed still shows one.
-    if (feedItems.length > 0 && feedItems.length < viralShortsSlotRef.current) {
+    if (feedItemsWithInteractions.length > 0 && feedItemsWithInteractions.length < viralShortsSlotRef.current) {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [feedItems, feedAds]);
+  }, [feedItemsWithInteractions, feedAds]);
 
   // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
   // Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the
@@ -732,7 +782,7 @@ export function Feed() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
+      <div className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
             <PostSkeleton />
@@ -758,7 +808,7 @@ export function Feed() {
       <Stories />
 
       <div
-        className="max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen"
+        className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen"
         data-loading={isLoading}
       >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen">

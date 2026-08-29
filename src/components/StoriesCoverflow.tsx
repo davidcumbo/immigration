@@ -144,7 +144,7 @@ export function StoriesCoverflow() {
           on the viewport's centre line, which is well right of the Texto/Videos
           bar once the left rail and the right sidebar are accounted for. Keep
           the three class strings in step with Feed.tsx if that grid changes. */}
-      <div className="relative max-w-7xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
+      <div className="relative max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
           {/* `pb-12` reserves the band's bottom edge for the feed column, which
               is pulled up over it by a negative margin. Posting a story is

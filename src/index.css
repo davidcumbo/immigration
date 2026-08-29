@@ -146,9 +146,12 @@
     @apply font-semibold;
   }
 
-  /* Links */
+  /* Links. No automatic hover underline: most `<a>`/`<Link>` elements across the
+     platform are styled as buttons, tabs or nav items (React Router's `<Link>` renders
+     an `<a>`), and a global underline-on-hover showed up on all of them — not just on
+     inline text links. A genuine prose link that wants an underline declares it itself. */
   a {
-    @apply text-accent hover:underline;
+    @apply text-accent;
   }
 
   /* Small text & labels */
