@@ -54,7 +54,7 @@ import {
   Minimize2,
   Star
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';

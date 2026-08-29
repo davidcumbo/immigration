@@ -19,6 +19,7 @@ import {
   STAMP_TOGGLE_CONFIG,
   __testing,
   buildToggleMutationOptions,
+  mergeFeedInteractions,
   type ToggleConfig,
 } from './feedInteractionMutations';
 import { queryKeys } from './queryKeys';
@@ -329,5 +330,43 @@ describe('useToggleSave', () => {
     const feed = queryClient.getQueryData<any>(FEED_QUERY_KEY);
     expect(feed.pages[0].items[0].likes).toBe(5);
     expect(feed.pages[0].items[0].reposts).toBe(2);
+  });
+});
+
+describe('mergeFeedInteractions — identity preservation (Phase 8, React.memo on PostCard)', () => {
+  const postA = { id: 'a', type: 'post', isStamped: false, isReposted: false, isSaved: false };
+  const postB = { id: 'b', type: 'post', isStamped: false, isReposted: false, isSaved: false };
+  const adRow = { id: 'ad-1', type: 'ad' };
+
+  it('returns the exact same array when there is no interaction state at all', () => {
+    const items = [postA, postB];
+    expect(mergeFeedInteractions(items, undefined)).toBe(items);
+  });
+
+  it("reuses a post's own reference when none of its flags actually change", () => {
+    const state = { stamped: new Set<string>(), reposted: new Set<string>(), saved: new Set<string>() };
+    const [resultA] = mergeFeedInteractions([postA], state);
+    expect(resultA).toBe(postA);
+  });
+
+  it("creates a new object ONLY for the post whose flags changed, reusing every other item's reference", () => {
+    const state = { stamped: new Set(['a']), reposted: new Set<string>(), saved: new Set<string>() };
+    const [resultA, resultB] = mergeFeedInteractions([postA, postB], state);
+
+    expect(resultA).not.toBe(postA);
+    expect(resultA.isStamped).toBe(true);
+    expect(resultB).toBe(postB); // untouched post keeps its identity
+  });
+
+  it('always passes non-post items through untouched, whatever the interaction state says', () => {
+    const state = { stamped: new Set(['ad-1']), reposted: new Set<string>(), saved: new Set<string>() };
+    const [result] = mergeFeedInteractions([adRow], state);
+    expect(result).toBe(adRow);
+  });
+
+  it('sets all three flags independently on the same changed item', () => {
+    const state = { stamped: new Set(['a']), reposted: new Set(['a']), saved: new Set(['a']) };
+    const [result] = mergeFeedInteractions([postA], state);
+    expect(result).toEqual({ ...postA, isStamped: true, isReposted: true, isSaved: true });
   });
 });

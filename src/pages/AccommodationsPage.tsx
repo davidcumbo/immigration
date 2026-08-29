@@ -649,7 +649,19 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
   });
 
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedFilePreviews, setSelectedFilePreviews] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+
+  // Phase 8 §17: the preview grid used to call URL.createObjectURL(file) directly
+  // in JSX, once per selected file, on every single render — none of them ever
+  // revoked. Regenerating the whole array here (capped at 5 files, so cheap) on
+  // every real change to the selection creates exactly one URL per file and
+  // revokes the previous set, instead of leaking a new set per render.
+  useEffect(() => {
+    const urls = selectedFiles.map((file) => URL.createObjectURL(file));
+    setSelectedFilePreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [selectedFiles]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -947,9 +959,9 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {selectedFiles.map((file, index) => (
                 <div key={index} className="relative aspect-square bg-border rounded-md overflow-hidden border border-border group">
-                  <img 
-                    src={URL.createObjectURL(file)} 
-                    alt={`Preview ${index}`} 
+                  <img
+                    src={selectedFilePreviews[index]}
+                    alt={`Preview ${index}`}
                     className="w-full h-full object-cover"
                   />
                   <button 

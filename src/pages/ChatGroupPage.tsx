@@ -316,6 +316,21 @@ export function ChatGroupPage() {
   };
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  // Phase 8 §17: the preview render used to call URL.createObjectURL(selectedImage)
+  // directly in JSX — a NEW blob URL on every single render while an image stayed
+  // attached (typing in the message box, any other state change), none of them ever
+  // revoked. Deriving it here, tied to selectedImage's own identity, creates exactly
+  // one URL per attached file and revokes it the moment that file is no longer
+  // the attachment (a new file picked, the attachment cleared, or unmount).
+  useEffect(() => {
+    if (!selectedImage) {
+      setImagePreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedImage);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedImage]);
   const [modalImage, setModalImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -1264,8 +1279,14 @@ export function ChatGroupPage() {
   };
 
   const deleteRecording = () => {
+    // Shared cleanup for both "cancel" and "sent successfully" (handleSendAudio
+    // calls this too) — without revoking here, every recorded voice note ever
+    // previewed in this session's chat leaked its blob URL (Phase 8 §17).
+    setAudioUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
     setAudioBlob(null);
-    setAudioUrl(null);
     setRecordingTime(0);
   };
 
@@ -2337,11 +2358,11 @@ export function ChatGroupPage() {
                   )}
 
                   {/* Selected image preview */}
-                  {selectedImage && (
+                  {imagePreview && (
                     <div className="mb-2 relative inline-block">
-                      <img 
-                        src={URL.createObjectURL(selectedImage)} 
-                        alt={t('previewAlt')} 
+                      <img
+                        src={imagePreview}
+                        alt={t('previewAlt')}
                         className="h-16 w-16 rounded-lg border-0 object-cover shadow-none"
                       />
                       <button 

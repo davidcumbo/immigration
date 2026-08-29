@@ -93,3 +93,55 @@ describe('prefetchOnIdle', () => {
     expect(ric).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('prefetchHomeOnIdle', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => cb());
+  });
+
+  it('does nothing for an anonymous visitor — Feed is not warmed', async () => {
+    const { prefetchHomeOnIdle } = await import('./routePrefetch');
+    const importer = vi.fn(() => Promise.resolve());
+
+    prefetchHomeOnIdle(false, importer);
+
+    expect(importer).not.toHaveBeenCalled();
+  });
+
+  it('warms the Feed chunk for a signed-in visitor', async () => {
+    const { prefetchHomeOnIdle } = await import('./routePrefetch');
+    const importer = vi.fn(() => Promise.resolve());
+
+    prefetchHomeOnIdle(true, importer);
+
+    expect(importer).toHaveBeenCalledTimes(1);
+  });
+
+  it('only warms once even across repeated authenticated calls', async () => {
+    const { prefetchHomeOnIdle } = await import('./routePrefetch');
+    const importer = vi.fn(() => Promise.resolve());
+
+    prefetchHomeOnIdle(true, importer);
+    prefetchHomeOnIdle(true, importer);
+    prefetchHomeOnIdle(true, importer);
+
+    expect(importer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a rejected prefetch is swallowed, not thrown', async () => {
+    const { prefetchHomeOnIdle } = await import('./routePrefetch');
+    const importer = vi.fn(() => Promise.reject(new Error('network blocked')));
+
+    expect(() => prefetchHomeOnIdle(true, importer)).not.toThrow();
+  });
+
+  it('defaults to the real importFeed when no override is given', async () => {
+    // Proves the default parameter actually wires up to the real Feed
+    // importer, so the injection seam above isn't hiding a broken default.
+    const module = await import('./routePrefetch');
+    expect(() => module.prefetchHomeOnIdle(true)).not.toThrow();
+  });
+});

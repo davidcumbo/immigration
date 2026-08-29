@@ -67,7 +67,7 @@ export interface PostProps {
   isTurismo?: boolean;
 }
 
-export const PostCard: React.FC<{
+const PostCardImpl: React.FC<{
   post: PostProps;
   session: Session | null;
   className?: string;
@@ -200,6 +200,7 @@ export const PostCard: React.FC<{
             fillHeight={fillHeight}
             clamped={clamped}
             reserveIndicatorSpace={hasSlides}
+            priority={priority}
           />
         </div>
       );
@@ -1190,3 +1191,17 @@ export const PostCard: React.FC<{
     </motion.div>
   );
 };
+
+/**
+ * Feed's highest-frequency render target — one instance per visible post,
+ * re-rendering on every stamp/repost/save anywhere in the list before this
+ * (Phase 8). Plain React.memo (default shallow prop comparison), not a
+ * custom comparator: `post` only changes identity when Feed.tsx's
+ * feedItemsWithInteractions actually recomputed THIS item's own flags (see
+ * that file), `session`/`className`/`onDeleted`/`priority` are all already
+ * stable or primitive from every real call site. A custom comparator would
+ * only buy back the rare case of a session-identity change (hourly token
+ * refresh) re-rendering every visible card — not worth the extra
+ * maintenance surface for that.
+ */
+export const PostCard = React.memo(PostCardImpl);

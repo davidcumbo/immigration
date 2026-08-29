@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+/* Newsreader itself is loaded from index.html's <head> (a real <link>, not this
+   @import) — Phase 8: a CSS @import is only discovered once this stylesheet has
+   already downloaded and started parsing, a full serial round trip later than a
+   <link> the HTML preload scanner finds immediately. This is the app's default
+   body font (--font-sans below), so that round trip was on the path to every
+   page's first text paint. */
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 

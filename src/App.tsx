@@ -2,7 +2,6 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Navbar, BottomNav, Sidebar } from './components/Navigation';
 import { cn } from './lib/utils';
-import { Feed } from './components/Feed';
 // DeactivatedPage and CompleteProfilePage are rendered outside <Routes> (before the shared
 // Suspense boundary further down), as early-exit branches in AppContent — so each gets its
 // own small local <Suspense> at its render site instead. Neither is on the Home critical path
@@ -25,7 +24,14 @@ const PAGE_FALLBACK = (
 // Shorts/Specialists/Blog/Events reuse the importer functions from routePrefetch.ts — the
 // same ones Navigation.tsx calls on hover/focus/idle — so there is exactly one import('./pages/X')
 // call site per route (see that file for why).
-import { routeImporters } from './lib/routePrefetch';
+import { importFeed, routeImporters } from './lib/routePrefetch';
+// Feed used to be a static import — every visitor downloaded it as part of the
+// entry chunk even on a route with nothing to do with Home (a shared blog
+// link, a business page). It is Home's own content, not app-shell code, so
+// it moved onto lazy() like every other route (Phase 8). Home navigation
+// itself stays fast for a signed-in visitor via prefetchHomeOnIdle (see
+// Navigation.tsx) warming this SAME importer in idle time.
+const Feed = lazy(importFeed);
 const SpecialistsPage = lazy(routeImporters['/specialists']);
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
 const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));

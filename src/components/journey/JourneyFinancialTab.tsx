@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { Wallet, ArrowDownRight, DollarSign, Activity, AlertCircle, Plus, Trash2, Clock } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { format, parseISO } from 'date-fns';

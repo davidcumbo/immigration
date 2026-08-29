@@ -372,7 +372,13 @@ export function AuthPage() {
                                 // Preview only; the avatar is uploaded to R2 after signup
                                 // (or later in Settings), since R2 uploads require a session.
                                 setAvatarFile(file);
-                                setAvatarPreview(URL.createObjectURL(file));
+                                setAvatarPreview((previous) => {
+                                  // Revoke a previously-picked file's preview before
+                                  // replacing it — picking twice used to leak the
+                                  // first blob URL for the rest of the session.
+                                  if (previous) URL.revokeObjectURL(previous);
+                                  return URL.createObjectURL(file);
+                                });
                               }}
                             />
                           </label>

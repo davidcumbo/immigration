@@ -17,7 +17,7 @@ import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
 import { AddToCalendarButton } from './AddToCalendarButton';
 import { toCalendarEvent, toBookingCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
-import { prefetchRoute, prefetchOnIdle } from '../lib/routePrefetch';
+import { prefetchRoute, prefetchOnIdle, prefetchHomeOnIdle } from '../lib/routePrefetch';
 
 // Best-effort normalizers for the "Minhas Reservas" list: a malformed or
 // incomplete row (missing date, no service/business name) must not crash the
@@ -567,9 +567,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
   // Warms the Shorts/Specialists/Blog/Events chunks once the browser is idle — a background
   // guess at Home's likeliest next navigations, not a blanket preload of every lazy route.
+  // Feed's own chunk is warmed the same way, but ONLY for a signed-in visitor — an anonymous
+  // visitor has no strong reason to end up on Home (see prefetchHomeOnIdle's docstring).
   useEffect(() => {
     prefetchOnIdle();
-  }, []);
+    prefetchHomeOnIdle(Boolean(session));
+  }, [session]);
   const [supportMessage, setSupportMessage] = useState('');
   const [supportEmail, setSupportEmail] = useState('');
   const [supportWhatsApp, setSupportWhatsApp] = useState('');

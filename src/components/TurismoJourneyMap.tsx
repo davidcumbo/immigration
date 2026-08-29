@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { TurismoJourney, TurismoJourneyStep, parseStepDescription, serializeStepDescription } from '../types/turismo';
 import { ZoomIn, ZoomOut, Maximize, MapPin, Calendar, Star, Info, ChevronRight, ChevronLeft, X, Heart, Globe, CheckCircle, Circle, Check, Trash2, Share2, Edit3, Image as ImageIcon } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';

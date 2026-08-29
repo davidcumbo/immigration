@@ -55,7 +55,11 @@ export default defineConfig(({mode}) => {
           // them into named manual chunks made Vite preload them on every visit.
           manualChunks: {
             'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-            'motion': ['framer-motion', 'motion'],
+            // 'framer-motion' was a second copy of this same library (the
+            // package was renamed/superseded by 'motion') — every import site
+            // was migrated onto 'motion/react' (Phase 8) and the dependency
+            // removed, so this only needs to name one package now.
+            'motion': ['motion'],
             // supabase-js is ~200KB raw / ~53KB gzip and is on the critical path
             // either way (the shell's auth bootstrap needs it). It is named here
             // for cache stability, not to defer it: it used to ride along in the

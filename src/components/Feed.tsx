@@ -26,6 +26,7 @@ import {
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
+import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -588,19 +589,18 @@ export function Feed() {
   // Every downstream consumer (visibleItems -> PostCard) reads from this, not
   // from feedItems directly, so nothing ever renders the raw always-false
   // placeholders as if they were a real answer.
-  const feedItemsWithInteractions = useMemo(() => {
-    if (!interactionState) return feedItems;
-    return feedItems.map((item: any) =>
-      item.type === 'post'
-        ? {
-            ...item,
-            isStamped: interactionState.stamped.has(item.id),
-            isReposted: interactionState.reposted.has(item.id),
-            isSaved: interactionState.saved.has(item.id),
-          }
-        : item
-    );
-  }, [feedItems, interactionState]);
+  //
+  // mergeFeedInteractions (feedInteractionMutations.ts) reuses the SAME item
+  // reference when its own flags didn't change — liking POST A used to
+  // produce a brand new object for every OTHER post in the feed too (a plain
+  // .map() always allocates), which meant PostCard could never memoize:
+  // every interaction re-rendered every card on screen, whether or not
+  // anything about it actually changed. Preserving identity here is what
+  // makes React.memo on PostCard (Phase 8) actually do something.
+  const feedItemsWithInteractions = useMemo(
+    () => mergeFeedInteractions(feedItems, interactionState),
+    [feedItems, interactionState]
+  );
 
   // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
   // Supabase read — this is the one ad surface that must return byte-identical bytes to

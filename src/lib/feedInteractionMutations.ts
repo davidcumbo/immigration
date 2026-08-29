@@ -57,6 +57,38 @@ const COUNTER_FOR_FIELD: Partial<Record<InteractionField, 'likes' | 'reposts'>> 
   // `saved` has no public counter on the feed item — saves are private.
 };
 
+/**
+ * Merges viewer interaction flags onto feed post items — Feed.tsx's
+ * `feedItemsWithInteractions`, extracted so its identity-preservation
+ * behaviour can be unit-tested directly rather than only through a
+ * component render.
+ *
+ * Returns the SAME item reference when a post's flags didn't actually
+ * change (Phase 8): a plain `.map()` that always spreads into a new object
+ * meant every interaction anywhere in the feed produced a brand new object
+ * for every OTHER post too, which is what made `React.memo` on PostCard
+ * unable to skip a single re-render — a changed prop reference looks
+ * identical to React whether or not anything inside it changed. Non-post
+ * items (ads, viral-shorts rows) are always passed through untouched.
+ */
+export function mergeFeedInteractions<T extends { id: string; type: string }>(
+  items: readonly T[],
+  interactionState: FeedInteractionState | undefined,
+): T[] {
+  if (!interactionState) return items as T[];
+  return items.map((item) => {
+    if (item.type !== 'post') return item;
+    const post = item as unknown as { isStamped?: boolean; isReposted?: boolean; isSaved?: boolean };
+    const isStamped = interactionState.stamped.has(item.id);
+    const isReposted = interactionState.reposted.has(item.id);
+    const isSaved = interactionState.saved.has(item.id);
+    if (post.isStamped === isStamped && post.isReposted === isReposted && post.isSaved === isSaved) {
+      return item;
+    }
+    return { ...item, isStamped, isReposted, isSaved };
+  });
+}
+
 /** Snapshot of everything a toggle touches, so onError can put it all back. */
 interface InteractionRollback {
   interactions: [readonly unknown[], FeedInteractionState | undefined][];

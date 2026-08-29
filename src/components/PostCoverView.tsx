@@ -52,6 +52,8 @@ export const PostCoverView: React.FC<{
    *  positioned over the bottom of the panel and would otherwise sit on the text. */
   reserveIndicatorSpace?: boolean;
   className?: string;
+  /** Above-the-fold cover (first card in the feed): load eager, not lazy — see TiledCoverImage. */
+  priority?: boolean;
 }> = ({
   image,
   title,
@@ -62,6 +64,7 @@ export const PostCoverView: React.FC<{
   clamped = false,
   reserveIndicatorSpace = false,
   className,
+  priority = false,
 }) => (
   <div
     className={cn(
@@ -71,7 +74,7 @@ export const PostCoverView: React.FC<{
     )}
   >
     <div className="absolute inset-0">
-      <TiledCoverImage src={image} alt="" />
+      <TiledCoverImage src={image} alt="" priority={priority} />
     </div>
     <div className={cn("absolute inset-0", coverScrimClass(verticalAlign))} />
 
