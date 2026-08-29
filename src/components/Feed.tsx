@@ -24,7 +24,7 @@ import {
   type FeedPageParam,
 } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
-import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { formatDistanceToNow } from 'date-fns';
@@ -76,6 +76,86 @@ const SIDEBAR_BLOG_FALLBACK = [
   },
 ];
 
+/**
+ * Placeholder sidebar content, shown when the Worker route returns nothing for
+ * a section (empty table, or a request that failed and degraded to null).
+ *
+ * Hoisted to module scope from inside the old fetch effect: they are static
+ * demo rows, and rebuilding them on every fetch produced a new array identity
+ * each time, which defeated memoisation downstream. `created_at` on the jobs
+ * is now fixed at module load rather than per fetch — it is a display date on
+ * hardcoded placeholder content, and a stable value is if anything the more
+ * correct behaviour.
+ */
+const SIDEBAR_JOBS_FALLBACK = [
+  {
+    id: 'job-default-1',
+    title: 'Consultor de Imigração Júnior',
+    location: 'Lisboa, Portugal',
+    country: 'Portugal',
+    description: 'Auxílio em processos de solicitação de visto e residência para cidadãos estrangeiros.',
+    created_at: new Date().toISOString(),
+    author: { full_name: 'HIMMIH Team' },
+  },
+  {
+    id: 'job-default-2',
+    title: 'Analista de Relocação',
+    location: 'Porto, Portugal',
+    country: 'Portugal',
+    description: 'Auxílio em integração de novos residentes, busca de moradia e serviços locais.',
+    created_at: new Date().toISOString(),
+    author: { full_name: 'EDX Group' },
+  },
+];
+
+const SIDEBAR_ACCOMMODATIONS_FALLBACK = [
+  {
+    id: 'acc-default-1',
+    title: 'Estúdio Moderno no Centro de Lisboa',
+    price: 850,
+    currency: 'EUR',
+    location_city: 'Lisboa',
+    location_country: 'Portugal',
+    property_type: 'Estúdio',
+    rooms: 1,
+    bathrooms: 1,
+    images: ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=600'],
+    expenses_included: true,
+  },
+  {
+    id: 'acc-default-2',
+    title: 'Quarto em Apartamento Compartilhado - Porto',
+    price: 450,
+    currency: 'EUR',
+    location_city: 'Porto',
+    location_country: 'Portugal',
+    property_type: 'Quarto',
+    rooms: 3,
+    bathrooms: 2,
+    images: ['https://images.unsplash.com/photo-1598928506311-c55ded91a20c?q=80&w=600'],
+    expenses_included: false,
+  },
+];
+
+const SIDEBAR_SPECIALISTS_FALLBACK = [
+  {
+    id: 'spec-default-1',
+    business_name: 'Dra. Sandra Ramos',
+    categories: ['Vistos'],
+    logo_url: '',
+    location: 'Lisboa, Portugal',
+    is_verified: true,
+  },
+  {
+    id: 'spec-default-2',
+    business_name: 'Global Relocation Services',
+    categories: ['Relocação'],
+    logo_url: '',
+    location: 'Porto, Portugal',
+    is_verified: true,
+  },
+];
+
 // How many Shorts the video tab's grid fetches per page. Larger than the vertical
 // player's own page size (SHORTS_PLAYBACK.feedPageSize) because a 3-column grid needs
 // several rows' worth of items to be worth a round trip.
@@ -98,12 +178,6 @@ export function Feed() {
   const mountedAtRef = useRef(performance.now());
   const loggedFirstFeedDataRef = useRef(false);
 
-  const [sidebarJobs, setSidebarJobs] = useState<any[]>([]);
-  const [sidebarAccommodations, setSidebarAccommodations] = useState<any[]>([]);
-  const [sidebarSpecialists, setSidebarSpecialists] = useState<any[]>([]);
-  const [sidebarNews, setSidebarNews] = useState<any[]>([]);
-  const [sidebarArticles, setSidebarArticles] = useState<any[]>([]);
-  const [loadingSidebar, setLoadingSidebar] = useState(false);
   // Text is the feed's main mode: videos are kept out of it entirely and only
   // shown when the reader switches to the video tab.
   const [feedMode, setFeedMode] = useState<FeedMode>('text');
@@ -134,147 +208,85 @@ export function Feed() {
   // anonymous render returns a static landing view instead of the feed, firing zero queries.
   const isAnonymous = !session;
 
-  useEffect(() => {
-    if (isAnonymous) return;
-    const fetchSidebarData = async () => {
-      try {
-        setLoadingSidebar(true);
-
-        // The sidebar has no per-caller data at all (see worker/cache/homeSidebar.ts) — every
-        // authenticated user gets the same jobs/accommodations/businesses/blog preview, so it
-        // is served by one Redis-cached Worker route instead of 4 direct Supabase reads per
-        // Home load. Falls through to an empty payload (same as an empty DB table) rather than
-        // throwing, so a Worker/network hiccup here degrades to the fallback content below
-        // instead of taking down the rest of Home — the main feed query above is unaffected
-        // either way, since this effect is independent of it.
-        const sidebarResponse = session
-          ? await fetch('/api/home/sidebar', {
-              headers: { Authorization: `Bearer ${session.access_token}` },
-            }).catch(() => null)
-          : null;
-        const sidebarData = sidebarResponse?.ok ? await sidebarResponse.json() : null;
-
-        const dbPosts = sidebarData?.blog ?? null;
-        let newsList: any[] = SIDEBAR_NEWS_FALLBACK;
-        let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
-
-        if (dbPosts && dbPosts.length > 0) {
-          const fetchedNews = dbPosts.filter(post => post.id.startsWith('news-') || post.category === 'Notícias');
-          const fetchedBlog = dbPosts.filter(post => !(post.id.startsWith('news-') || post.category === 'Notícias'));
-          
-          if (fetchedNews.length > 0) {
-            const uniqueNews = fetchedNews.filter(
-              dbNews => !SIDEBAR_NEWS_FALLBACK.some(defNews => defNews.slug === dbNews.slug)
-            );
-            newsList = [...uniqueNews, ...SIDEBAR_NEWS_FALLBACK];
-          }
-          if (fetchedBlog.length > 0) {
-            const uniqueBlog = fetchedBlog.filter(
-              dbBlog => !SIDEBAR_BLOG_FALLBACK.some(defBlog => defBlog.slug === dbBlog.slug)
-            );
-            blogList = [...uniqueBlog, ...SIDEBAR_BLOG_FALLBACK];
-          }
-        }
-        setSidebarNews(newsList.slice(0, 3));
-        setSidebarArticles(blogList.slice(0, 3));
-
-        const jobsData = sidebarData?.jobs ?? null;
-
-        const fallbackJobs = [
-          {
-            id: 'job-default-1',
-            title: 'Consultor de Imigração Júnior',
-            location: 'Lisboa, Portugal',
-            country: 'Portugal',
-            description: 'Auxílio em processos de solicitação de visto e residência para cidadãos estrangeiros.',
-            created_at: new Date().toISOString(),
-            author: {
-              full_name: 'HIMMIH Team'
-            }
-          },
-          {
-            id: 'job-default-2',
-            title: 'Analista de Relocação',
-            location: 'Porto, Portugal',
-            country: 'Portugal',
-            description: 'Auxílio em integração de novos residentes, busca de moradia e serviços locais.',
-            created_at: new Date().toISOString(),
-            author: {
-              full_name: 'EDX Group'
-            }
-          }
-        ];
-
-        setSidebarJobs(jobsData && jobsData.length > 0 ? jobsData : fallbackJobs);
-
-        const accData = sidebarData?.accommodations ?? null;
-
-        const fallbackAccommodations = [
-          {
-            id: 'acc-default-1',
-            title: 'Estúdio Moderno no Centro de Lisboa',
-            price: 850,
-            currency: 'EUR',
-            location_city: 'Lisboa',
-            location_country: 'Portugal',
-            property_type: 'Estúdio',
-            rooms: 1,
-            bathrooms: 1,
-            images: ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?q=80&w=600'],
-            expenses_included: true
-          },
-          {
-            id: 'acc-default-2',
-            title: 'Quarto em Apartamento Compartilhado - Porto',
-            price: 450,
-            currency: 'EUR',
-            location_city: 'Porto',
-            location_country: 'Portugal',
-            property_type: 'Quarto',
-            rooms: 3,
-            bathrooms: 2,
-            images: ['https://images.unsplash.com/photo-1598928506311-c55ded91a20c?q=80&w=600'],
-            expenses_included: false
-          }
-        ];
-
-        setSidebarAccommodations(accData && accData.length > 0 ? accData : fallbackAccommodations);
-
-        const specsData = sidebarData?.specialists ?? null;
-
-        const fallbackSpecialists = [
-          {
-            id: 'spec-default-1',
-            business_name: 'Dra. Sandra Ramos',
-            categories: ['Vistos'],
-            logo_url: '',
-            location: 'Lisboa, Portugal',
-            is_verified: true
-          },
-          {
-            id: 'spec-default-2',
-            business_name: 'Global Relocation Services',
-            categories: ['Relocação'],
-            logo_url: '',
-            location: 'Porto, Portugal',
-            is_verified: true
-          }
-        ];
-
-        setSidebarSpecialists(specsData && specsData.length > 0 ? specsData : fallbackSpecialists);
-
-      } catch (err) {
-        console.error('Error fetching sidebar data for Feed:', err);
-      } finally {
-        setLoadingSidebar(false);
-        if (import.meta.env.DEV) {
-          console.debug(`[home-perf] sidebar ready: ${Math.round(performance.now() - mountedAtRef.current)}ms`);
-        }
+  /**
+   * The Home sidebar payload.
+   *
+   * Was a useEffect writing six pieces of useState, which meant a fresh
+   * request on every single Home mount — navigating away and back re-fetched
+   * it unconditionally, no matter how recently it had loaded. It is now a
+   * normal query, so repeat Home navigation inside publicContentQueryOptions'
+   * staleTime is served from cache and issues no request at all.
+   *
+   * The Worker route behind it (worker/cache/homeSidebar.ts) is unchanged and
+   * still Redis-backed: this reuses that HTTP response rather than duplicating
+   * its caching. Every authenticated user gets identical bytes — there is no
+   * per-caller component — so the key is not viewer-scoped, and it is not
+   * persisted.
+   *
+   * Errors are swallowed into `null` rather than thrown, preserving the
+   * original documented behaviour: a Worker or network hiccup degrades to the
+   * fallback content below instead of taking down the rest of Home.
+   */
+  const { data: sidebarData, isLoading: loadingSidebar } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.home.sidebar(),
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/home/sidebar', {
+        headers: { Authorization: `Bearer ${session!.access_token}` },
+        signal,
+      }).catch(() => null);
+      if (!response?.ok) return null;
+      const payload = await response.json();
+      if (import.meta.env.DEV) {
+        console.debug(`[home-perf] sidebar ready: ${Math.round(performance.now() - mountedAtRef.current)}ms`);
       }
-    };
+      return payload;
+    },
+    enabled: !isAnonymous && !!session,
+  });
 
-    fetchSidebarData();
-  }, [isAnonymous]);
+  // Each list below is derived from that single payload, with the same
+  // fallback rules the effect applied. Split into separate memos so a change
+  // in one section does not re-create the arrays for the other four.
+  const { sidebarNews, sidebarArticles } = useMemo(() => {
+    const dbPosts = sidebarData?.blog ?? null;
+    let newsList: any[] = SIDEBAR_NEWS_FALLBACK;
+    let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
+
+    if (dbPosts && dbPosts.length > 0) {
+      const fetchedNews = dbPosts.filter((post: any) => post.id.startsWith('news-') || post.category === 'Notícias');
+      const fetchedBlog = dbPosts.filter((post: any) => !(post.id.startsWith('news-') || post.category === 'Notícias'));
+
+      if (fetchedNews.length > 0) {
+        const uniqueNews = fetchedNews.filter(
+          (dbNews: any) => !SIDEBAR_NEWS_FALLBACK.some(defNews => defNews.slug === dbNews.slug)
+        );
+        newsList = [...uniqueNews, ...SIDEBAR_NEWS_FALLBACK];
+      }
+      if (fetchedBlog.length > 0) {
+        const uniqueBlog = fetchedBlog.filter(
+          (dbBlog: any) => !SIDEBAR_BLOG_FALLBACK.some(defBlog => defBlog.slug === dbBlog.slug)
+        );
+        blogList = [...uniqueBlog, ...SIDEBAR_BLOG_FALLBACK];
+      }
+    }
+    return { sidebarNews: newsList.slice(0, 3), sidebarArticles: blogList.slice(0, 3) };
+  }, [sidebarData]);
+
+  const sidebarJobs = useMemo(() => {
+    const jobsData = sidebarData?.jobs ?? null;
+    return jobsData && jobsData.length > 0 ? jobsData : SIDEBAR_JOBS_FALLBACK;
+  }, [sidebarData]);
+
+  const sidebarAccommodations = useMemo(() => {
+    const accData = sidebarData?.accommodations ?? null;
+    return accData && accData.length > 0 ? accData : SIDEBAR_ACCOMMODATIONS_FALLBACK;
+  }, [sidebarData]);
+
+  const sidebarSpecialists = useMemo(() => {
+    const specsData = sidebarData?.specialists ?? null;
+    return specsData && specsData.length > 0 ? specsData : SIDEBAR_SPECIALISTS_FALLBACK;
+  }, [sidebarData]);
 
   const {
     data,
@@ -857,11 +869,8 @@ export function Feed() {
                 content flash outside the card edges mid-animation. */}
             {/* Narrower than the col-span-8 slot on desktop — a Twitter-width reading
                 column reads better than one stretched to fill a wide sidebar layout.
-                No `mx-auto`: it stays flush against the feed's left edge (matching the
-                stories gallery above it) and the freed space opens up toward the
-                sidebar instead of splitting into two symmetric gutters. Mobile is
-                unaffected — this is the desktop-only complaint. */}
-            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[560px] bg-surface border border-border rounded-sm overflow-hidden">
+                Centred with `mx-auto` within that slot. Mobile is unaffected. */}
+            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[560px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div
@@ -1019,7 +1028,11 @@ export function Feed() {
             {feedMode === 'video' ? (
               /* The Vídeos tab is the Shorts browse grid. It used to list posts carrying a
                  pasted YouTube link — an older idea of "video post" that predates Shorts
-                 and sent people off-platform. */
+                 and sent people off-platform.
+                 Same lg:max-w-[560px]/mx-auto as the mode bar and the text feed's card
+                 list above — the grid must stay on the feed's centre column rather than
+                 stretching to the full col-span-8 slot whenever the bar above it narrows. */
+              <div className="lg:max-w-[560px] lg:mx-auto">
               <ShortsGrid
                 items={shortsGridItems}
                 tokens={shortsGridTokens}
@@ -1031,9 +1044,10 @@ export function Feed() {
                   setSelectedShort(short);
                 }}
               />
+              </div>
             ) : (
             <div
-              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[560px]"
+              className="flex flex-col gap-1 sm:gap-[10px] relative overflow-hidden lg:max-w-[560px] lg:mx-auto"
             >
               {/* Mobile keeps every card's own rounded corners/border/container
                   inset — only the gap between cards shrinks (10px -> 4px) so
@@ -1073,7 +1087,11 @@ export function Feed() {
                     // come from a persisted snapshot written before the tab
                     // was closed, and the stories inside it may have expired
                     // in the meantime. Hide the whole card if nothing is left.
-                    const activeGroupPosts = filterActiveStories(item.posts);
+                    // `item` is `any` (the feed carries heterogeneous item
+                    // types), so the generic has nothing to infer from —
+                    // annotated explicitly rather than letting it collapse to
+                    // the bare constraint type.
+                    const activeGroupPosts = filterActiveStories<any>(item.posts);
                     if (activeGroupPosts.length === 0) return null;
                     return (
                       <div key={item.id} className="mb-0">
