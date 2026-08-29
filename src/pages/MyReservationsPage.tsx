@@ -4,6 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { queryKeys } from '../lib/queryKeys';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -33,7 +35,8 @@ export function MyReservationsPage() {
 
   // Fetch Business Profile
   const { data: businessProfile } = useQuery({
-    queryKey: ['businessProfile', session?.user?.id],
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.business.profile(session?.user?.id ?? ''),
     queryFn: async () => {
       if (!session?.user?.id) return null;
       const { data } = await supabase
@@ -48,7 +51,8 @@ export function MyReservationsPage() {
 
   // Fetch Bookings
   const { data: businessBookings = [], isLoading: loading } = useQuery({
-    queryKey: ['bookings', businessProfile?.id],
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.bookings.forBusiness(businessProfile?.id ?? ''),
     queryFn: async () => {
       if (!businessProfile?.id) return [];
       const { data, error } = await supabase
@@ -60,7 +64,7 @@ export function MyReservationsPage() {
         `)
         .eq('business_id', businessProfile.id)
         .order('booking_date', { ascending: false });
-      
+
       if (error) throw error;
       return data || [];
     },
@@ -71,7 +75,8 @@ export function MyReservationsPage() {
   // which is the business side (a specialist managing requests made TO them).
   // This is the customer side: events this account registered to attend.
   const { data: eventRegistrations = [], isLoading: loadingEventRegistrations } = useQuery({
-    queryKey: ['my-event-reservations', session?.user?.id],
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.bookings.eventReservations(session?.user?.id),
     queryFn: async () => {
       if (!session?.user?.id) return [];
       const { data, error } = await supabase
@@ -100,7 +105,7 @@ export function MyReservationsPage() {
       // Note: Notification is now handled by Postgres Trigger!
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forBusiness(businessProfile?.id ?? '') });
     },
     onError: (err) => {
       console.error('Error updating status:', err);
@@ -118,7 +123,7 @@ export function MyReservationsPage() {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forBusiness(businessProfile?.id ?? '') });
     },
     onError: (err) => {
       console.error('Error cancelling booking:', err);

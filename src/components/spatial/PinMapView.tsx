@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
 import { getNearbyPins, getWorldPins, MAP_PIN_RADIUS_METERS, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
 import { getNearbyTurismoStories, nearbyTurismoStoriesQueryKey } from '../../lib/turismoStoriesClient';
+import { socialQueryOptions } from '../../lib/queryOptions';
 import { PinDetailSheet } from './PinDetailSheet';
 import type { NearbyGeoPin } from '../../types/geoPin';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
@@ -62,14 +63,15 @@ export function PinMapView() {
 
   const pose = session.pose;
   const { data: worldPins = [], isLoading, refetch: refetchWorld } = useQuery({
+    ...socialQueryOptions(),
     queryKey: ['geo-pins-world'],
     queryFn: getWorldPins,
-    staleTime: 60000,
   });
   const nearbyKey = pose
     ? nearbyPinsQueryKey(pose.latitude, pose.longitude, MAP_PIN_RADIUS_METERS)
     : ['geo-pins-nearby', 0, 0, MAP_PIN_RADIUS_METERS] as const;
   const { data: nearbyPins = [], refetch: refetchNearby } = useQuery({
+    ...socialQueryOptions(),
     queryKey: nearbyKey,
     queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude, MAP_PIN_RADIUS_METERS),
     enabled: !!pose,
@@ -89,10 +91,10 @@ export function PinMapView() {
     ? nearbyTurismoStoriesQueryKey(pose.latitude, pose.longitude)
     : (['turismo-stories-nearby', 0, 0] as const);
   const { data: stories = [] } = useQuery({
+    ...socialQueryOptions(),
     queryKey: storiesKey,
     queryFn: () => getNearbyTurismoStories(pose!.latitude, pose!.longitude),
     enabled: !!pose,
-    staleTime: 60000,
   });
 
   const searchResults = useMemo(() => {

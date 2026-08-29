@@ -9,7 +9,10 @@ import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { queryKeys } from '../lib/queryKeys';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Badge, EmptyState, SectionCard } from '../components/community/CommunityShared';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -74,15 +77,25 @@ function participationByMonth(registrations: Registration[]) {
 export function InPersonCommunityPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [selectedCommunity, setSelectedCommunity] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['my-in-person-community'],
+    ...sensitiveQueryOptions(),
+    // Was ['my-in-person-community'] — no viewer identity in the key at all,
+    // despite the response being entirely this user's own data. Nothing has
+    // ever leaked from it in practice (the sign-out/account-switch purge in
+    // AuthContext clears the whole query cache regardless), but that made the
+    // guarantee depend entirely on the purge running, rather than on the key
+    // itself. queryKeys.community.myInPerson moves it into the key, per the
+    // Phase 3 viewer-scoping requirement.
+    queryKey: queryKeys.community.myInPerson(user?.id),
     queryFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('AUTH_REQUIRED');
+      // Reads the id AuthContext already resolved, instead of a second
+      // supabase.auth.getSession() call this queryFn used to make on its own.
+      const userId = user?.id;
+      if (!userId) throw new Error('AUTH_REQUIRED');
 
-      const userId = session.user.id;
       const [profileResult, registrationsResult, contributionsResult] = await Promise.all([
         supabase
           .from('profiles')
@@ -119,6 +132,7 @@ export function InPersonCommunityPage() {
 
       return { profile: profileResult.data, registrations, contributions, lastActivity };
     },
+    enabled: !!user?.id,
     retry: false,
   });
 

@@ -13,6 +13,8 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
+import { publicContentQueryOptions } from '../lib/queryOptions';
+import { queryKeys } from '../lib/queryKeys';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -303,7 +305,8 @@ export function Dashboard() {
   const averageRating = 5.0; // Mocked for now
 
   const { data: interactiveMenu } = useQuery({
-    queryKey: ['interactive-menu', businessProfile?.id],
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.business.interactiveMenu(businessProfile?.id ?? ''),
     queryFn: async () => {
       const { data: menuData, error: menuError } = await supabase
         .from('interactive_menus')
@@ -408,7 +411,7 @@ export function Dashboard() {
       
       setShowMenuEditor(false);
       addToast(t('menuSaved'), 'success');
-      queryClient.invalidateQueries({ queryKey: ['interactive-menu'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.business.interactiveMenu(businessProfile?.id ?? '') });
     } catch (err) {
       console.error('Error saving menu:', err);
       addToast(t('errorSavingMenu'), 'error');

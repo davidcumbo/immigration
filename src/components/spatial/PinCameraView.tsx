@@ -9,6 +9,7 @@ import { canAutoStartCamera } from '../../spatial-engine/permissions';
 import { projectToScreen, screenToWorld, bearingDegrees } from '../../spatial-engine/geoMath';
 import type { Pose } from '../../spatial-engine/types';
 import { getNearbyPins, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
+import { socialQueryOptions } from '../../lib/queryOptions';
 import { PinBubble } from './PinCard';
 import { PinDetailSheet } from './PinDetailSheet';
 import { CreatePinModal } from './CreatePinModal';
@@ -48,6 +49,7 @@ export function PinCameraView() {
   const pose = session.pose;
   const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0, 50] as const;
   const { data: pins = [], refetch } = useQuery({
+    ...socialQueryOptions(),
     queryKey,
     queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude),
     enabled: !!pose,

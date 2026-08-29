@@ -11,6 +11,8 @@ import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostSkeleton, ProfileSkeleton } from '../components/ui/Skeleton';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
+import { queryKeys } from '../lib/queryKeys';
 import type { Editor } from '@tiptap/react';
 import { RichTextEditor, RichTextToolbar } from '../components/RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';
@@ -302,7 +304,8 @@ export function ProfilePage() {
   });
 
   const { data: activationRequest } = useQuery({
-    queryKey: ['activation-request', businessProfile?.id],
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.business.activationRequest(businessProfile?.id ?? ''),
     queryFn: async () => {
       if (!isOwnProfile || !businessProfile || !sessionUser) return null;
       const { data, error } = await supabase
@@ -355,7 +358,12 @@ export function ProfilePage() {
   };
 
   const { data: rawSavedItems = [], isLoading: loadingSaved } = useQuery({
-    queryKey: ['saved-items', effectiveId],
+    ...sensitiveQueryOptions(),
+    // effectiveId doubles as the viewer's own id here: this query is gated
+    // `enabled: isOwnProfile && !!effectiveId` below, and isOwnProfile is by
+    // definition only true when effectiveId === the signed-in user's id — so
+    // queryKeys.profiles.saved's viewer scoping and this identity coincide.
+    queryKey: queryKeys.profiles.saved(effectiveId),
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
@@ -533,10 +541,15 @@ export function ProfilePage() {
   });
 
   const { data: userJourneys, isLoading: loadingJourneys } = useQuery({
-    queryKey: ['user-journeys', effectiveId],
-    queryFn: async () => {
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.profiles.journeys(effectiveId),
+    queryFn: async ({ signal }) => {
       if (!effectiveId) return [];
-      const { data, error } = await supabase
+      // Cancelled if the visitor navigates away before this resolves — a
+      // profile visit that immediately bounces to another page no longer
+      // leaves this fetch running to completion for a component that has
+      // already unmounted. postgrest-js supports this directly.
+      let journeyQuery = supabase
         .from('turismo_journeys')
         .select(`
           *,
@@ -547,8 +560,23 @@ export function ProfilePage() {
           )
         `)
         .eq('user_id', effectiveId)
-        .order('created_at', { ascending: false });
-      
+        .abortSignal(signal);
+
+      // SECURITY FIX: this used to fetch every journey regardless of viewer —
+      // drafts included — and rely ENTIRELY on filteredJourneys below to hide
+      // them from anyone but the owner. The filter ran only in the render, so
+      // the raw, unfiltered response (another user's unpublished drafts) still
+      // reached and sat in every visitor's browser and React Query cache,
+      // reachable by inspecting either one — the data was transmitted and
+      // cached, merely not painted. Filtering here means a draft never leaves
+      // the database for a visitor who is not its owner. Matches
+      // filteredJourneys' exact predicate: `status === 'published' || !status`.
+      if (!isOwnProfile) {
+        journeyQuery = journeyQuery.or('status.eq.published,status.is.null');
+      }
+
+      const { data, error } = await journeyQuery.order('created_at', { ascending: false });
+
       if (error) throw error;
       return (data || []).map((j: any) => {
         const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
@@ -582,7 +610,10 @@ export function ProfilePage() {
   }, [userJourneys, isOwnProfile]);
 
   const { data: rawUserBookings = [], isLoading: loadingBookings } = useQuery({
-    queryKey: ['user-bookings', effectiveId],
+    ...sensitiveQueryOptions(),
+    // Same reasoning as saved-items above: gated to isOwnProfile, so
+    // effectiveId is always the viewer's own id whenever this actually runs.
+    queryKey: queryKeys.bookings.forUser(effectiveId),
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
@@ -605,6 +636,14 @@ export function ProfilePage() {
   const userBookings = Array.isArray(rawUserBookings) ? rawUserBookings : [];
 
   const { data: userJoinedGroups } = useQuery({
+    // Not migrated to queryKeys.profiles.joinedGroups: that factory function
+    // is viewer-scoped (built for "MY OWN joined groups"), but this call has
+    // no isOwnProfile gate — it runs for any profile, showing that profile's
+    // public group affiliations to any visitor. Forcing it into the
+    // viewer-scoped factory would misdescribe genuinely public data as
+    // private. Left as its existing key; flagged in the Phase 3 report as a
+    // factory/call-site mismatch worth reconciling later.
+    ...publicContentQueryOptions(),
     queryKey: ['user-joined-groups', effectiveId],
     queryFn: async () => {
       if (!effectiveId) return [];
@@ -744,7 +783,7 @@ export function ProfilePage() {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user-bookings'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forUser(effectiveId) });
     },
   });
 
@@ -1613,7 +1652,7 @@ export function ProfilePage() {
                                   type="button"
                                   onClick={async () => {
                                     const { error } = await supabase.from('saved_items').delete().eq('id', saved.id);
-                                    if (!error) queryClient.invalidateQueries({ queryKey: ['saved-items'] });
+                                    if (!error) queryClient.invalidateQueries({ queryKey: queryKeys.profiles.saved(effectiveId) });
                                   }}
                                   title={t('delete') || 'Remover'}
                                   className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-2 hover:text-accent"

@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useSpatialSession } from '../../spatial-engine';
 import { bearingDegrees } from '../../spatial-engine/geoMath';
 import { getNearbyPins, nearbyPinsQueryKey } from '../../lib/geoPinsClient';
+import { socialQueryOptions } from '../../lib/queryOptions';
 import { PinRow } from './PinCard';
 import { PinDetailSheet } from './PinDetailSheet';
 import type { NearbyGeoPin } from '../../types/geoPin';
@@ -31,6 +32,7 @@ export function PinRadarView() {
   const queryKey = pose ? nearbyPinsQueryKey(pose.latitude, pose.longitude) : ['geo-pins-nearby', 0, 0, 50] as const;
 
   const { data: pins = [], isLoading, refetch } = useQuery({
+    ...socialQueryOptions(),
     queryKey,
     queryFn: () => getNearbyPins(pose!.latitude, pose!.longitude),
     enabled: !!pose,

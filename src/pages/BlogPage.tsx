@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchPublicBlogPost } from '../lib/publicSeoDetail';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 import {
   BookOpen,
   User,
@@ -158,7 +159,14 @@ export function BlogPage() {
   // The single article behind a `?slug=` deep link, via the public Worker endpoint. Fetched
   // the same way regardless of session — the payload has no per-caller component, and calling
   // it only for anonymous visitors would mean two different code paths to the same page.
+  // Key left as the existing literal string: 'blog-posts' is on
+  // PERSISTED_PUBLIC_QUERY_ROOTS (queryPolicy.ts). Renaming it to a
+  // centralized-factory shape (e.g. ['blog', 'list']) without also updating
+  // that allowlist entry would silently drop this query out of persistence —
+  // the exact class of bug fixed elsewhere this phase, just approached from
+  // the other direction. Policy is applied via the factory; identity is not.
   const { data: slugPost } = useQuery({
+    ...publicContentQueryOptions(),
     queryKey: ['blog-post-slug', deepLinkSlug],
     queryFn: () => fetchPublicBlogPost(deepLinkSlug as string),
     enabled: Boolean(deepLinkSlug),
@@ -169,6 +177,7 @@ export function BlogPage() {
   // list itself is not part of the public surface, anon holds no grant on `blog_posts`, and
   // the one article that matters is already covered by the query above.
   const { data: dbPosts, isLoading } = useQuery({
+    ...publicContentQueryOptions(),
     queryKey: ['blog-posts'],
     enabled: Boolean(user) || !deepLinkSlug,
     queryFn: async () => {

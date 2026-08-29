@@ -1,10 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../../lib/communityClient';
 import type { CommunityContext } from '../../lib/communityPermissions';
+import { sensitiveQueryOptions } from '../../lib/queryOptions';
 
 // Query keys are scoped by country/city so switching scope never reuses another
 // scope's cached rows — which also means a revoked leader's stale cache is
 // dropped as soon as their context resolves to a different (or empty) scope.
+//
+// Not migrated to the centralized `queryKeys` factory: this module already IS
+// a centralized, purpose-built factory for this domain (every hook lives here,
+// one KEY constant, one shared invalidation), and country/city — not a caller
+// id — is the correct identity for this data. Two leaders authorized for the
+// same country/city legitimately see the same shared operational view, the
+// same way `queryKeys.bookings.forBusiness` is scoped by business, not viewer.
+//
+// `sensitiveQueryOptions()` is applied below to the reads that had no explicit
+// timing (they inherited the old 10-minute global default, now 60s) — private,
+// role-gated data should leave memory in 5 minutes (sensitiveGcTime), not sit
+// for the general 30-minute default. The three hooks that already set their
+// own staleTime (useCommunityContext: 0, useCommunityEventParticipants /
+// useCommunityContributions: 30s) keep those deliberate values untouched, and
+// every hook's explicit `retry: false` is preserved — this domain's own reasoned
+// choice (permission failures should surface immediately, not retry) takes
+// precedence over the shared smart-retry classification.
 const KEY = 'community-management';
 
 export function useCommunityContext() {
@@ -22,6 +40,7 @@ export function useCommunityContext() {
 
 export function useCommunityOverview(countryId: string | null, city: string | null, enabled = true) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'overview', countryId, city],
     queryFn: () => api.fetchOverview(countryId, city),
     enabled,
@@ -31,6 +50,7 @@ export function useCommunityOverview(countryId: string | null, city: string | nu
 
 export function useCommunityMembers(query: api.MemberQuery | null) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'members', query],
     queryFn: () => api.fetchMembers(query as api.MemberQuery),
     enabled: !!query?.countryId,
@@ -44,6 +64,7 @@ export function useCommunityMemberDetail(
   city: string | null,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'member', userId, countryId, city],
     queryFn: () => api.fetchMemberDetail(userId as string, countryId as string, city),
     enabled: !!userId && !!countryId,
@@ -53,6 +74,7 @@ export function useCommunityMemberDetail(
 
 export function useCommunityTeam(countryId: string | null, city: string | null, enabled = true) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'team', countryId, city],
     queryFn: () => api.fetchTeam(countryId as string, city),
     enabled: enabled && !!countryId,
@@ -62,6 +84,7 @@ export function useCommunityTeam(countryId: string | null, city: string | null, 
 
 export function useCommunityCities(countryId: string | null, enabled = true) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'cities', countryId],
     queryFn: () => api.fetchCities(countryId as string),
     enabled: enabled && !!countryId,
@@ -74,6 +97,7 @@ export function useCommunityEvents(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'events', input],
     queryFn: () => api.fetchEvents(input),
     enabled,
@@ -96,6 +120,7 @@ export function useCommunityPendingRequests(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'pending-requests', input],
     queryFn: () => api.fetchPendingParticipations(input),
     enabled,
@@ -121,6 +146,7 @@ export function useCommunityContributionTotals(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'contribution-totals', input],
     queryFn: () => api.fetchContributionTotals(input),
     enabled,
@@ -133,6 +159,7 @@ export function useCommunityIncidents(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'incidents', input],
     queryFn: () => api.fetchIncidents(input as Parameters<typeof api.fetchIncidents>[0]),
     enabled: enabled && !!input?.countryId,
@@ -145,6 +172,7 @@ export function useCommunityReports(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'reports', input],
     queryFn: () => api.fetchReports(input as Parameters<typeof api.fetchReports>[0]),
     enabled: enabled && !!input?.countryId,
@@ -157,6 +185,7 @@ export function useCommunityCommunications(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'communications', input],
     queryFn: () => api.fetchCommunications(input as Parameters<typeof api.fetchCommunications>[0]),
     enabled: enabled && !!input?.countryId,
@@ -169,6 +198,7 @@ export function useCommunityAudit(
   enabled = true,
 ) {
   return useQuery({
+    ...sensitiveQueryOptions(),
     queryKey: [KEY, 'audit', input],
     queryFn: () => api.fetchAudit(input),
     enabled,
