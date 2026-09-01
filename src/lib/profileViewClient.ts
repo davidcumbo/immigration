@@ -2,11 +2,10 @@
  * Client for the cached "someone else is viewing this profile" Worker route
  * (`GET /api/profile/view`, see worker/cache/profileView.ts).
  *
- * ProfilePage.tsx fires 6 independent `useQuery` calls for a profile's data (profile row,
- * community stats, business summary, posts, reposts, journeys) — all `enabled` unconditionally,
- * so all 6 run on every profile visit regardless of which tab is open. For the "viewing someone
- * else's profile" case, all 6 can be satisfied from the ONE combined Worker response instead of
- * 6 separate Supabase round trips. Without de-duplication here, though, 6 queryFns each calling
+ * ProfilePage.tsx fires independent public queries for profile, business summary, posts,
+ * reposts and journeys. They can share one Worker response. Attendance statistics deliberately
+ * stay direct and uncached because event_participants RLS is viewer-dependent. Without
+ * de-duplication here, several queryFns each calling
  * `fetch('/api/profile/view?...')` on mount would just turn 6 direct-to-Postgres round trips
  * into 6 direct-to-Worker round trips — this module collapses concurrent callers for the same
  * profile id onto one in-flight request.
@@ -20,12 +19,6 @@ export interface ProfileViewPayload {
   posts: Record<string, unknown>[];
   reposts: Record<string, unknown>[];
   journeys: Record<string, unknown>[];
-  communityStats: {
-    eventsAttended: number;
-    lastEventTitle: string | null;
-    lastEventCity: string | null;
-    lastParticipationAt: string | null;
-  };
   businessProfile: Record<string, unknown> | null;
 }
 

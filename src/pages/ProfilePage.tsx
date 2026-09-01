@@ -210,10 +210,8 @@ export function ProfilePage() {
   const { data: communityStats } = useQuery({
     queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
     queryFn: async () => {
-      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && effectiveId && session?.access_token) {
-        const cached = await fetchProfileView(effectiveId, session.access_token);
-        if (cached) return cached.communityStats;
-      }
+      // Never use the shared profile cache here. Live event_participants RLS is
+      // viewer-dependent, so caching an admin/organizer result globally would leak attendance.
       const [{ count }, { data: lastAttended }] = await Promise.all([
         supabase.from('event_participants').select('id', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
         supabase.from('event_participants').select('checkin_at, events(title, city)').eq('user_id', effectiveId).eq('status', 'presente').order('checkin_at', { ascending: false }).limit(1).maybeSingle(),

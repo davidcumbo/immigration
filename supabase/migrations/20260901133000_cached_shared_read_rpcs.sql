@@ -159,15 +159,6 @@ as $function$
     left join public.profiles p on p.id = j.user_id
     where j.user_id = p_profile_id and (j.status = 'published' or j.status is null)
   ),
-  attendance as (
-    select count(*)::integer as events_attended,
-           (array_agg(e.title order by ep.checkin_at desc))[1] as last_title,
-           (array_agg(e.city order by ep.checkin_at desc))[1] as last_city,
-           max(ep.checkin_at) as last_at
-    from public.event_participants ep
-    left join public.events e on e.id = ep.event_id
-    where ep.user_id = p_profile_id and ep.status = 'presente'
-  ),
   business as (
     select jsonb_build_object('id', b.id, 'public_id', b.public_id, 'status', b.status, 'owner_id', b.owner_id) as value
     from public.business_profiles b
@@ -179,15 +170,9 @@ as $function$
     'posts', profile_posts.value,
     'reposts', profile_reposts.value,
     'journeys', profile_journeys.value,
-    'communityStats', jsonb_build_object(
-      'eventsAttended', attendance.events_attended,
-      'lastEventTitle', attendance.last_title,
-      'lastEventCity', attendance.last_city,
-      'lastParticipationAt', attendance.last_at
-    ),
     'businessProfile', (select value from business)
   )
-  from profile_posts, profile_reposts, profile_journeys, attendance;
+  from profile_posts, profile_reposts, profile_journeys;
 $function$;
 
 create or replace function public.get_cached_business_suggestions(p_business_id uuid)

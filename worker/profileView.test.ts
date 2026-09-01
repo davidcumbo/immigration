@@ -61,7 +61,6 @@ function stubUpstream() {
     if (url.includes('/rest/v1/rpc/get_cached_profile_view')) {
       return new Response(JSON.stringify({
         profile: PROFILE, posts: POSTS, reposts: [], journeys: [],
-        communityStats: { eventsAttended: 0, lastEventTitle: null, lastEventCity: null, lastParticipationAt: null },
         businessProfile: null,
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
@@ -152,7 +151,6 @@ describe('GET /api/profile/view — Redis behaviour', () => {
       posts: POSTS,
       reposts: [],
       journeys: [],
-      communityStats: { eventsAttended: 0, lastEventTitle: null, lastEventCity: null, lastParticipationAt: null },
       businessProfile: null,
     });
     const calls = stubUpstream();

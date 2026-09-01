@@ -12,12 +12,6 @@ export interface ProfileViewPayload {
   posts: Record<string, unknown>[];
   reposts: Record<string, unknown>[];
   journeys: Record<string, unknown>[];
-  communityStats: {
-    eventsAttended: number;
-    lastEventTitle: string | null;
-    lastEventCity: string | null;
-    lastParticipationAt: string | null;
-  };
   businessProfile: Record<string, unknown> | null;
 }
 
@@ -30,8 +24,7 @@ export function isProfileViewPayload(value: unknown): value is ProfileViewPayloa
   const payload = value as Record<string, unknown>;
   if (payload.profile !== null && typeof payload.profile !== 'object') return false;
   if (!isRecordArray(payload.posts) || !isRecordArray(payload.reposts) || !isRecordArray(payload.journeys)) return false;
-  const stats = payload.communityStats as Record<string, unknown> | undefined;
-  return typeof stats === 'object' && stats !== null && typeof stats.eventsAttended === 'number';
+  return payload.businessProfile === null || typeof payload.businessProfile === 'object';
 }
 
 export function loadProfileView(
