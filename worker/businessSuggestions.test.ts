@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Tests for GET /api/business/suggestions — the suggestions rail on a specialist page.
@@ -26,6 +28,7 @@ import { cacheKeys } from './cache/keys';
 const USER_ID = 'a2f6b4d0-6666-4a11-9999-abcdefabcdef';
 const BUSINESS_ID = 'b7f6b4d0-7777-4a11-9999-abcdefabcdef';
 const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
+const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
 const ENV: any = {
   SUPABASE_URL: 'https://db.test',
@@ -49,22 +52,13 @@ function stubUpstream(subjectCategories: string[] | null = ['Vistos']) {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200 });
     }
-    if (url.includes('/rest/v1/business_profiles')) {
-      // The subject lookup asks for the id itself; suggestion queries use id=neq.
-      if (url.includes(`id=eq.${BUSINESS_ID}`)) {
-        return new Response(JSON.stringify([{ id: BUSINESS_ID, categories: subjectCategories }]), { status: 200 });
-      }
-      return new Response(JSON.stringify([
+    if (url.includes('/rest/v1/rpc/get_cached_business_suggestions')) {
+      return new Response(JSON.stringify({ specialists: [
         { id: 'other-1', business_name: 'Dra. Ramos', logo_url: null },
         { id: 'other-2', business_name: 'Consultoria X', logo_url: null },
         { id: 'other-3', business_name: 'Vistos Já', logo_url: null },
-      ]), { status: 200 });
-    }
-    if (url.includes('/rest/v1/services')) {
-      return new Response(JSON.stringify([{ id: 's-1', business_id: 'other-1', title: 'Consulta' }]), { status: 200 });
-    }
-    if (url.includes('/rest/v1/community_groups')) {
-      return new Response(JSON.stringify([{ id: 'g-1', name: 'Angolanos em Lisboa' }]), { status: 200 });
+      ], communities: [{ id: 'g-1', name: 'Angolanos em Lisboa' }],
+      services: [{ id: 's-1', business_id: 'other-1', title: 'Consulta' }] }), { status: 200 });
     }
     return new Response('[]', { status: 200 });
   }));
@@ -122,24 +116,22 @@ describe('GET /api/business/suggestions — the RLS-leak-prevention filters', ()
     const calls = stubUpstream();
     await get(BUSINESS_ID, ENV, authed());
 
-    const businessCalls = calls.filter((c) => c.url.includes('/rest/v1/business_profiles'));
-    expect(businessCalls.length).toBeGreaterThan(0);
-    for (const call of businessCalls) {
-      expect(call.url).toContain('status=eq.active');
-    }
+    expect(MIGRATION).toMatch(/b\.id <> p_business_id and b\.status = 'active'/);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_business_suggestions'))).toHaveLength(1);
   });
 
   it('forces status=eq.active on the services read', async () => {
-    const calls = stubUpstream();
+    stubUpstream();
     await get(BUSINESS_ID, ENV, authed());
-    const servicesUrl = calls.find((c) => c.url.includes('/rest/v1/services'))?.url ?? '';
-    expect(servicesUrl).toContain('status=eq.active');
+    expect(MIGRATION).toMatch(/s\.status = 'active'/);
   });
 
   it('reads with the caller\'s own token, never a service-role credential', async () => {
     const calls = stubUpstream();
     await get(BUSINESS_ID, ENV, authed());
-    for (const call of calls.filter((c) => c.url.includes('/rest/v1/'))) {
+    const rpcCalls = calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_business_suggestions'));
+    expect(rpcCalls).toHaveLength(1);
+    for (const call of rpcCalls) {
       const headers = call.init.headers as Record<string, string>;
       expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);
       expect(JSON.stringify(headers)).not.toContain('service_role');
@@ -155,11 +147,9 @@ describe('GET /api/business/suggestions — the RLS-leak-prevention filters', ()
       ENV,
       ctx,
     );
-    const suggestionCall = calls.find(
-      (c) => c.url.includes('/rest/v1/business_profiles') && c.url.includes('id=neq.'),
-    );
-    expect(decodeURIComponent(suggestionCall?.url ?? '')).toContain('Vistos');
+    const suggestionCall = calls.find((c) => c.url.includes('/rest/v1/rpc/get_cached_business_suggestions'));
     expect(suggestionCall?.url).not.toContain('INJECTED');
+    expect(JSON.parse(String(suggestionCall?.init.body))).toEqual({ p_business_id: BUSINESS_ID });
   });
 });
 

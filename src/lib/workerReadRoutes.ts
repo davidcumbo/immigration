@@ -47,6 +47,23 @@
 export const WORKER_READ_ROUTES_ENABLED = false;
 
 /**
+ * 2026-09-01 RPC REWRITE (not yet activated):
+ *
+ * The three disabled routes now issue one PostgREST RPC per cache miss:
+ *   feed 4 -> 1, profile 7 -> 1, business suggestions up to 5 -> 1.
+ * Unit/integration proof: worker/feedPage.test.ts, worker/profileView.test.ts and
+ * worker/businessSuggestions.test.ts assert exactly one RPC and the mandatory public-status
+ * predicates in 20260901133000_cached_shared_read_rpcs.sql.
+ *
+ * This flag deliberately remains false until BOTH production gates are recorded here:
+ *   1. live pg_policies audit after applying the migration as SECURITY INVOKER;
+ *   2. concurrent npm run load:worker-reads result, correlated with pg_stat_activity and
+ *      Worker logs, showing no pool queue/timeouts in these or unrelated API routes.
+ *
+ * Local test counts are not substituted for those live measurements.
+ */
+
+/**
  * EMERGENCY DISABLE, 2026-09-01 ~18:15: re-disabled minutes after the KV fix above, on
  * production evidence that ALSO implicates routes this file never touches. `wrangler tail`
  * during a real page load showed `/api/public/ads` and `/api/shorts/playback-token` — both

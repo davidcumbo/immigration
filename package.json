@@ -21,6 +21,7 @@
     "pages:deploy": "npm run security:check && vite build && npm run build:sw && wrangler pages deploy",
     "pages:dev": "wrangler pages dev",
     "test:authz": "node supabase/tests/community_authorization.mjs",
+    "load:worker-reads": "node scripts/load-worker-read-routes.mjs",
     "bundle:budget": "node scripts/bundle-budget.mjs"
   },
   "dependencies": {

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Tests for GET /api/feed/page — the Feed's shared content (posts/turismo/journeys/events),
@@ -37,6 +39,7 @@ const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
 const POSTS = [{ id: 'p-1', title: 'Olá', content: 'texto', created_at: '2026-08-30T00:00:00Z', author_id: USER_ID }];
 const JOURNEYS = [{ id: 'j-1', title: 'Viagem', created_at: '2026-08-30T00:00:00Z', user_id: USER_ID }];
 const EVENTS = [{ id: 'e-1', title: 'Evento', created_at: '2026-08-30T00:00:00Z' }];
+const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
@@ -60,17 +63,10 @@ function stubUpstream() {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-    if (url.includes('/rest/v1/posts')) {
-      return new Response(JSON.stringify(POSTS), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    if (url.includes('/rest/v1/rpc/get_paginated_turismo_posts')) {
-      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    if (url.includes('/rest/v1/turismo_journeys')) {
-      return new Response(JSON.stringify(JOURNEYS), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    if (url.includes('/rest/v1/events')) {
-      return new Response(JSON.stringify(EVENTS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/rpc/get_cached_feed_page')) {
+      return new Response(JSON.stringify({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
     }
     return new Response('not found', { status: 404 });
   }));
@@ -121,22 +117,21 @@ describe('GET /api/feed/page — the RLS-leak-prevention filters', () => {
   it('forces status=eq.approved on posts regardless of who is asking', async () => {
     const calls = stubUpstream();
     await get(NO_CACHE_ENV, authed());
-    const postsUrl = calls.find((c) => c.url.includes('/rest/v1/posts'))?.url ?? '';
-    expect(postsUrl).toContain('status=eq.approved');
+    expect(MIGRATION).toMatch(/p\.status = 'approved'/);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_feed_page'))).toHaveLength(1);
   });
 
   it('forces the published-or-null filter on turismo_journeys regardless of who is asking', async () => {
-    const calls = stubUpstream();
+    stubUpstream();
     await get(NO_CACHE_ENV, authed());
-    const journeysUrl = calls.find((c) => c.url.includes('/rest/v1/turismo_journeys'))?.url ?? '';
-    expect(decodeURIComponent(journeysUrl)).toContain('(status.eq.published,status.is.null)');
+    expect(MIGRATION).toMatch(/tj\.status = 'published' or tj\.status is null/);
   });
 
   it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
     const calls = stubUpstream();
     await get(NO_CACHE_ENV, authed());
-    const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
-    expect(tableCalls.length).toBeGreaterThan(0);
+    const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_feed_page'));
+    expect(tableCalls).toHaveLength(1);
     for (const call of tableCalls) {
       const headers = call.init.headers as Record<string, string>;
       expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);

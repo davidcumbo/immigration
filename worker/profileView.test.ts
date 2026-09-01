@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Tests for GET /api/profile/view — the "someone else is viewing this profile" payload (see
@@ -32,6 +34,7 @@ const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
 
 const PROFILE = { id: PROFILE_ID, username: 'maria', full_name: 'Maria' };
 const POSTS = [{ id: 'p-1', author_id: PROFILE_ID, status: 'approved' }];
+const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
@@ -55,11 +58,12 @@ function stubUpstream() {
     if (url.includes('/auth/v1/user')) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
-    if (url.includes('/rest/v1/profiles')) {
-      return new Response(JSON.stringify([PROFILE]), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    }
-    if (url.includes('/rest/v1/posts')) {
-      return new Response(JSON.stringify(POSTS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/rest/v1/rpc/get_cached_profile_view')) {
+      return new Response(JSON.stringify({
+        profile: PROFILE, posts: POSTS, reposts: [], journeys: [],
+        communityStats: { eventsAttended: 0, lastEventTitle: null, lastEventCity: null, lastParticipationAt: null },
+        businessProfile: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     // reposts, turismo_journeys, event_participants, business_profiles all default to empty.
     return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -118,23 +122,21 @@ describe('GET /api/profile/view — the RLS-leak-prevention filter', () => {
   it('forces status=eq.approved on the profile\'s posts regardless of who is asking', async () => {
     const calls = stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    const postsUrl = calls.find((c) => c.url.includes('/rest/v1/posts'))?.url ?? '';
-    expect(postsUrl).toContain('status=eq.approved');
-    expect(postsUrl).toContain(`author_id=eq.${PROFILE_ID}`);
+    expect(MIGRATION).toMatch(/p\.author_id = p_profile_id and p\.business_id is null and p\.status = 'approved'/);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_profile_view'))).toHaveLength(1);
   });
 
   it('forces the published-or-null filter on the profile\'s journeys regardless of who is asking', async () => {
-    const calls = stubUpstream();
+    stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    const journeysUrl = calls.find((c) => c.url.includes('/rest/v1/turismo_journeys'))?.url ?? '';
-    expect(decodeURIComponent(journeysUrl)).toContain('(status.eq.published,status.is.null)');
+    expect(MIGRATION).toMatch(/j\.status = 'published' or j\.status is null/);
   });
 
   it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
     const calls = stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
-    expect(tableCalls.length).toBeGreaterThan(0);
+    const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_profile_view'));
+    expect(tableCalls).toHaveLength(1);
     for (const call of tableCalls) {
       const headers = call.init.headers as Record<string, string>;
       expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);
