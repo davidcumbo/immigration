@@ -61,6 +61,18 @@ export const WORKER_READ_ROUTES_ENABLED = false;
  *      Worker logs, showing no pool queue/timeouts in these or unrelated API routes.
  *
  * Local test counts are not substituted for those live measurements.
+ *
+ * LIVE POLICY AUDIT COMPLETED, project aqntoiismiwfjnknjhyk, 2026-09-01:
+ *   posts: approved OR author OR admin/staff       -> SQL forces approved
+ *   turismo_journeys: published OR owner           -> SQL forces published/null
+ *   business_profiles/services: active OR owner/admin/staff -> SQL forces active
+ *   community_groups/events/countries: invariant SELECT
+ *   event_participants: viewer/admin/organizer/permission dependent
+ *
+ * The last table was removed from get_cached_profile_view after this audit. Attendance remains
+ * a direct, uncached ProfilePage query. Catalog verification after applying the migration:
+ * all three functions prosecdef=false (SECURITY INVOKER), anon EXECUTE=false,
+ * authenticated EXECUTE=true; profile RPC contains no event_participants reference.
  */
 
 /**
