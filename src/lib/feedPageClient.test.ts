@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { WORKER_READ_ROUTES_ENABLED } from './workerReadRoutes';
 
 /**
  * The Feed's shared content (posts/turismo/journeys/events) is now servable from the
@@ -14,6 +15,27 @@ import { describe, expect, it } from 'vitest';
  */
 
 const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
+
+describe('the cached Worker read routes are gated behind a measured kill switch', () => {
+  it('is currently OFF — the Upstash tier answered a GET in 400-4537ms, slower than the direct reads', () => {
+    // See src/lib/workerReadRoutes.ts for the production `wrangler tail` numbers. This
+    // assertion is what makes flipping the flag a deliberate act with a test to update,
+    // rather than something that drifts back on unnoticed.
+    expect(WORKER_READ_ROUTES_ENABLED).toBe(false);
+  });
+
+  it('gates the feed fetch on the flag, so the direct Supabase path runs while it is off', () => {
+    expect(FEED_SOURCE).toContain('if (WORKER_READ_ROUTES_ENABLED && session?.access_token)');
+  });
+
+  it('gates every profile fetch on the same flag', () => {
+    const profileSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/ProfilePage.tsx'), 'utf8');
+    const gated = profileSource.match(/if \(WORKER_READ_ROUTES_ENABLED && !isOwnProfile/g) ?? [];
+    expect(gated.length).toBe(6);
+    // No ungated survivor: every fetchProfileView call sits inside one of those branches.
+    expect(profileSource).not.toMatch(/if \(!isOwnProfile && (effectiveId && )?session\?\.access_token\)/);
+  });
+});
 
 describe('Feed content is fetched from the cached Worker route, with a direct-read fallback', () => {
   it('calls the /api/feed/page route', () => {

@@ -24,6 +24,7 @@ import {
   type FeedPageParam,
 } from '../lib/feedQuery';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
+import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
@@ -327,7 +328,7 @@ export function Feed() {
       let journeysData: any[] | null = null;
       let eventsData: any[] | null = null;
 
-      if (session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
         try {
           const params = new URLSearchParams({ page: String(page) });
           if (turismoCursor) params.set('turismoCursor', turismoCursor);

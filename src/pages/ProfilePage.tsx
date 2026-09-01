@@ -23,6 +23,7 @@ import { PostCarousel } from '../components/PostCarousel';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 import { useAuth } from '../lib/AuthContext';
 import { fetchProfileView } from '../lib/profileViewClient';
+import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 
@@ -179,7 +180,7 @@ export function ProfilePage() {
       // Someone else's profile is servable from the Worker's Redis cache — see
       // src/lib/profileViewClient.ts and worker/cache/profileView.ts. Own-profile viewing
       // always uses the direct read below (private tabs need it regardless).
-      if (!isOwnProfile && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         // Cast to match the shape Supabase's typed query below infers — this route returns
         // the same PostgREST rows, just fetched through the Worker's cache instead.
@@ -209,7 +210,7 @@ export function ProfilePage() {
   const { data: communityStats } = useQuery({
     queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
     queryFn: async () => {
-      if (!isOwnProfile && effectiveId && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && effectiveId && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         if (cached) return cached.communityStats;
       }
@@ -328,7 +329,7 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
-      if (!isOwnProfile && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         if (cached) return cached.businessProfile as any;
       }
@@ -457,7 +458,7 @@ export function ProfilePage() {
     queryFn: async () => {
       if (!effectiveId) return [];
       let data: any[] | null = null;
-      if (!isOwnProfile && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         if (cached) data = cached.posts;
       }
@@ -529,7 +530,7 @@ export function ProfilePage() {
     queryFn: async () => {
       if (!effectiveId) return [];
       let data: any[] | null = null;
-      if (!isOwnProfile && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         if (cached) data = cached.reposts;
       }
@@ -604,7 +605,7 @@ export function ProfilePage() {
     queryFn: async ({ signal }) => {
       if (!effectiveId) return [];
       let data: any[] | null = null;
-      if (!isOwnProfile && session?.access_token) {
+      if (WORKER_READ_ROUTES_ENABLED && !isOwnProfile && session?.access_token) {
         const cached = await fetchProfileView(effectiveId, session.access_token);
         if (cached) data = cached.journeys;
       }
