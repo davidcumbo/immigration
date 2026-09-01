@@ -30,7 +30,7 @@ import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { PostSkeleton } from './ui/Skeleton';
+import { PostSkeleton, Skeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
 import { ShortsGrid } from './shorts/ShortsGrid';
 // Lazy on purpose: Feed sits in the entry chunk, and pulling the player (ShortsFeed ->
