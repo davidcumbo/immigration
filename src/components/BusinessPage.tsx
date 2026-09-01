@@ -1842,7 +1842,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     )}
                   </div>
 
-                  <div className="grid min-w-0 flex-1 grid-cols-4 pb-2 text-center">
+                  <div className="grid min-w-0 flex-1 grid-cols-4 pb-2 text-center sm:pb-6">
                     <button onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
                       <span className="block text-base font-bold text-foreground">{posts.length}</span>
                       <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('posts')}</span>
@@ -1895,7 +1895,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <button
                         onClick={() => setShowContactModal(true)}
                         aria-label={t('message')}
-                        className="hidden h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border md:flex"
+                        className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border lg:hidden"
                       >
                         <MessageSquare size={17} />
                       </button>
@@ -2312,7 +2312,18 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         <aside className="hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4">
           {/* Intro/About Card */}
           <div className="bg-surface border border-border rounded-sm p-6">
-            <h3 className="text-sm font-semibold mb-4 text-foreground">{t('intro') || 'Intro'}</h3>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="text-sm font-semibold text-foreground">{t('intro') || t('about') || 'Sobre'}</h3>
+              {!isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setShowContactModal(true)}
+                  className="shrink-0 rounded-sm border border-accent bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                >
+                  {t('message') || 'Mensagem'}
+                </button>
+              )}
+            </div>
 
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3 text-sm text-foreground">
