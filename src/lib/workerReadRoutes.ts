@@ -44,4 +44,15 @@
  * AND THE RULE THAT PRODUCED THE NUMBERS ABOVE: do not flip this flag on the theory that
  * something should be faster. Flip it on a `wrangler tail` line showing that it is.
  */
-export const WORKER_READ_ROUTES_ENABLED = true;
+export const WORKER_READ_ROUTES_ENABLED = false;
+
+/**
+ * EMERGENCY DISABLE, 2026-09-01 ~18:15: re-disabled minutes after the KV fix above, on
+ * production evidence that ALSO implicates routes this file never touches. `wrangler tail`
+ * during a real page load showed `/api/public/ads` and `/api/shorts/playback-token` — both
+ * pre-existing, neither behind this flag — timing out at ~10s alongside `/api/feed/page` and
+ * `/api/home/sidebar`. That points at Worker->Supabase load or pool pressure broader than
+ * this file's routes, not a defect specific to the KV-tier change. Cutting THESE routes'
+ * contribution to concurrent Postgres calls is the fastest lever available while that gets
+ * investigated properly — see the incident notes being gathered alongside this change.
+ */
