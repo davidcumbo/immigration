@@ -1,0 +1,187 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Tests for GET /api/profile/view — the "someone else is viewing this profile" payload (see
+ * worker/cache/profileView.ts). Never called for a profile owner's own view (enforced client
+ * side, ProfilePage.tsx's `isOwnProfile` gate); this route itself has no concept of "owner" —
+ * it always returns the public-safe subset, which is what makes it safe to share across every
+ * caller who does request a given profile id.
+ */
+
+const redis = {
+  get: vi.fn(),
+  set: vi.fn(),
+  del: vi.fn(),
+};
+
+vi.mock('@upstash/redis/cloudflare', () => ({
+  Redis: class {
+    get = (...args: unknown[]) => redis.get(...args);
+    set = (...args: unknown[]) => redis.set(...args);
+    del = (...args: unknown[]) => redis.del(...args);
+  },
+}));
+
+import worker from './index';
+import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
+import { cacheKeys } from './cache/keys';
+
+const USER_ID = 'a2f6b4d0-3333-4a11-9999-abcdefabcdef';
+const PROFILE_ID = 'b3f6b4d0-4444-4a11-9999-abcdefabcdef';
+const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
+
+const PROFILE = { id: PROFILE_ID, username: 'maria', full_name: 'Maria' };
+const POSTS = [{ id: 'p-1', author_id: PROFILE_ID, status: 'approved' }];
+
+const NO_CACHE_ENV: any = {
+  SUPABASE_URL: 'https://db.test',
+  SUPABASE_ANON_KEY: 'anon-key-not-a-real-secret',
+  SIGNING_SECRET: 'test-secret-123',
+};
+
+const CACHED_ENV: any = {
+  ...NO_CACHE_ENV,
+  UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
+  UPSTASH_REDIS_REST_TOKEN: 'test-token-not-a-real-secret',
+};
+
+const ctx: any = { waitUntil: vi.fn() };
+
+function stubUpstream() {
+  const calls: { url: string; init: RequestInit }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes('/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url.includes('/rest/v1/profiles')) {
+      return new Response(JSON.stringify([PROFILE]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (url.includes('/rest/v1/posts')) {
+      return new Response(JSON.stringify(POSTS), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    // reposts, turismo_journeys, event_participants, business_profiles all default to empty.
+    return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }));
+  return calls;
+}
+
+function get(id: string | null, env: any = NO_CACHE_ENV, init: RequestInit = {}) {
+  const url = id ? `https://immitrip.com/api/profile/view?id=${id}` : 'https://immitrip.com/api/profile/view';
+  return worker.fetch(new Request(url, init), env, ctx);
+}
+
+function authed(init: RequestInit = {}): RequestInit {
+  return { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${CALLER_TOKEN}` } };
+}
+
+beforeEach(() => {
+  redis.get.mockReset();
+  redis.set.mockReset();
+  redis.del.mockReset();
+  redis.set.mockResolvedValue('OK');
+  redis.del.mockResolvedValue(1);
+  resetCircuitBreaker();
+  resetRedisClient();
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('GET /api/profile/view — authorization and input', () => {
+  it('refuses a caller with no Authorization header at all', async () => {
+    stubUpstream();
+    const response = await get(PROFILE_ID);
+    expect(response.status).toBe(401);
+  });
+
+  it('answers 400 when the id param is missing', async () => {
+    stubUpstream();
+    const response = await get(null, NO_CACHE_ENV, authed());
+    expect(response.status).toBe(400);
+  });
+
+  it('answers 405 rather than 404 on a wrong method', async () => {
+    const response = await get(PROFILE_ID, NO_CACHE_ENV, { method: 'POST' });
+    expect(response.status).toBe(405);
+  });
+
+  it('is marked private, never publicly cacheable', async () => {
+    stubUpstream();
+    const response = await get(PROFILE_ID, NO_CACHE_ENV, authed());
+    expect(response.headers.get('Cache-Control')).toContain('private');
+  });
+});
+
+describe('GET /api/profile/view — the RLS-leak-prevention filter', () => {
+  it('forces status=eq.approved on the profile\'s posts regardless of who is asking', async () => {
+    const calls = stubUpstream();
+    await get(PROFILE_ID, NO_CACHE_ENV, authed());
+    const postsUrl = calls.find((c) => c.url.includes('/rest/v1/posts'))?.url ?? '';
+    expect(postsUrl).toContain('status=eq.approved');
+    expect(postsUrl).toContain(`author_id=eq.${PROFILE_ID}`);
+  });
+
+  it('forces the published-or-null filter on the profile\'s journeys regardless of who is asking', async () => {
+    const calls = stubUpstream();
+    await get(PROFILE_ID, NO_CACHE_ENV, authed());
+    const journeysUrl = calls.find((c) => c.url.includes('/rest/v1/turismo_journeys'))?.url ?? '';
+    expect(decodeURIComponent(journeysUrl)).toContain('(status.eq.published,status.is.null)');
+  });
+
+  it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
+    const calls = stubUpstream();
+    await get(PROFILE_ID, NO_CACHE_ENV, authed());
+    const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
+    expect(tableCalls.length).toBeGreaterThan(0);
+    for (const call of tableCalls) {
+      const headers = call.init.headers as Record<string, string>;
+      expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);
+      expect(JSON.stringify(headers)).not.toContain('service_role');
+    }
+  });
+});
+
+describe('GET /api/profile/view — Redis behaviour', () => {
+  it('serves a cache hit without querying Postgres, but still verifies the session', async () => {
+    redis.get.mockResolvedValue({
+      profile: PROFILE,
+      posts: POSTS,
+      reposts: [],
+      journeys: [],
+      communityStats: { eventsAttended: 0, lastEventTitle: null, lastEventCity: null, lastParticipationAt: null },
+      businessProfile: null,
+    });
+    const calls = stubUpstream();
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/'))).toHaveLength(0);
+    expect(calls.some((c) => c.url.includes('/auth/v1/user'))).toBe(true);
+  });
+
+  it('keys different profiles separately', async () => {
+    redis.get.mockResolvedValue(null);
+    stubUpstream();
+
+    const otherId = 'c4f6b4d0-5555-4a11-9999-abcdefabcdef';
+    await get(otherId, CACHED_ENV, authed());
+
+    const written = redis.set.mock.calls.map((call) => call[0]);
+    expect(written).toContain(cacheKeys.profileView(otherId));
+    expect(cacheKeys.profileView(otherId)).not.toBe(cacheKeys.profileView(PROFILE_ID));
+  });
+
+  it('falls back to Postgres when Redis is down (fail-open)', async () => {
+    redis.get.mockRejectedValue(new Error('ECONNREFUSED'));
+    redis.set.mockRejectedValue(new Error('ECONNREFUSED'));
+    const calls = stubUpstream();
+
+    const response = await get(PROFILE_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBeGreaterThan(0);
+  });
+});
