@@ -190,6 +190,63 @@ describe('Workers KV fallback', () => {
     expect(kvStore.has(cacheKeys.referenceGeo())).toBe(false);
   });
 
+  /**
+   * The production shape: both tiers bound at once. Nothing covered this before, which is
+   * how a Redis-first ordering survived into production and put a ~500ms (measured: up to
+   * 4537ms) cross-region round trip on every feed request. See the tier-order note in
+   * cache.ts for the numbers.
+   */
+  describe('with BOTH tiers bound (the production configuration)', () => {
+    const BOTH = { ...ENV, ...KV_ENV };
+
+    it('reads KV and never touches Redis on a hit', async () => {
+      await cacheGetOrSet(BOTH, options(vi.fn().mockResolvedValue(GEO)));
+      behaviour.get.mockClear();
+      behaviour.set.mockClear();
+
+      const secondLoad = vi.fn().mockResolvedValue(GEO);
+      const result = await cacheGetOrSet(BOTH, options(secondLoad));
+
+      expect(result).toEqual(GEO);
+      expect(secondLoad).not.toHaveBeenCalled();
+      expect(kv.get).toHaveBeenCalled();
+      expect(behaviour.get).not.toHaveBeenCalled();
+    });
+
+    it('never touches Redis on a miss either — no GET, no stampede lock, no write', async () => {
+      const load = vi.fn().mockResolvedValue(GEO);
+
+      await cacheGetOrSet(BOTH, options(load));
+
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(kv.put).toHaveBeenCalledTimes(1);
+      // The three Redis round trips a miss used to pay, all gone.
+      expect(behaviour.get).not.toHaveBeenCalled();
+      expect(behaviour.set).not.toHaveBeenCalled();
+    });
+
+    it('still serves from Postgres when KV itself fails (fail-open is unchanged)', async () => {
+      vi.mocked(kv.get).mockRejectedValueOnce(new Error('kv unavailable'));
+      const load = vi.fn().mockResolvedValue(GEO);
+
+      const result = await cacheGetOrSet(BOTH, options(load));
+
+      expect(result).toEqual(GEO);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to the Redis tier when KV is switched off', async () => {
+      behaviour.get.mockResolvedValue(GEO);
+      const load = vi.fn().mockResolvedValue(GEO);
+
+      const result = await cacheGetOrSet({ ...BOTH, KV_CACHE_ENABLED: 'false' }, options(load));
+
+      expect(result).toEqual(GEO);
+      expect(load).not.toHaveBeenCalled();
+      expect(behaviour.get).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('honours the independent KV kill switch', async () => {
     const load = vi.fn().mockResolvedValue(GEO);
     await cacheGetOrSet({ ...KV_ENV, KV_CACHE_ENABLED: 'false' }, options(load));

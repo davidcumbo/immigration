@@ -7,21 +7,52 @@
  * CACHE-ASIDE contract, in the order it executes:
  *
  *   1. deterministic key (built in keys.ts)
- *   2. Redis GET
+ *   2. GET from the active tier (see TIER ORDER below)
  *   3. HIT  -> validate the payload -> return it
- *   4. MISS -> take a short lock -> load from Postgres
+ *   4. MISS -> load from Postgres (taking a short lock first, on the Redis tier only)
  *   5. validate the loaded result
- *   6. Redis SET with a jittered TTL
+ *   6. SET with a jittered TTL
  *   7. return
  *
  * And the rule that matters most: if step 6 fails, step 7 still happens. A cache write
  * failure must never turn a successful database read into a user-facing error. The same
- * applies to steps 2 and 4 — every Redis interaction here is best-effort, and the loader's
+ * applies to steps 2 and 4 — every cache interaction here is best-effort, and the loader's
  * result is authoritative in all cases.
+ *
+ * TIER ORDER — WORKERS KV FIRST, UPSTASH REDIS ONLY WHEN KV IS UNAVAILABLE
+ * ------------------------------------------------------------------------
+ * This used to be the other way round (Redis first, KV only as a fallback when Redis
+ * failed). That was wrong, and production measurement is what proved it — `wrangler tail`
+ * against the live Worker, 2026-09-01:
+ *
+ *   /api/feed/page    200 OK  wallTime 5986ms  redis_latency_ms 4537 (miss)
+ *   /api/home/sidebar 200 OK  wallTime 5967ms  redis_latency_ms 4509 (miss)
+ *
+ *   Probes forcing a genuine miss per request: 1256, 689, 488, 384, 548, 408 ms per GET.
+ *
+ * Upstash over its REST transport answers in ~400-700 ms warm and over a second cold, from
+ * a Worker that is trying to save a ~200-600 ms Postgres read. Worse, a cache-aside MISS
+ * used to pay three of those in series (GET + lock SET + value SET), all before responding.
+ * The cache was costing more than the database it fronted.
+ *
+ * Workers KV is edge-local: the read is served from the colo the request already landed in.
+ * So KV is now the tier, and Redis is what runs when KV is not bound (local `wrangler dev`,
+ * or KV disabled by kill switch). When KV is active, Redis is not read, not written and not
+ * locked against — one tier, one round trip, no cross-ocean hop on the hot path.
+ *
+ * The stampede lock is Redis-only because KV has no atomic set-if-absent. On the KV tier a
+ * key expiring under concurrent load can let a few callers through to Postgres at once. That
+ * is the deliberate trade: a rare, bounded handful of duplicate reads costs far less than
+ * ~500 ms added to every single request to prevent them.
+ *
+ * NOTE ON THE REDIS TIMEOUT: `redisCall` races the operation against a `setTimeout`. The
+ * 4537 ms measurement above happened *despite* that 1 s ceiling, because a Workers isolate
+ * suspended awaiting I/O does not reliably fire a pending timer. Do not trust that ceiling
+ * as a latency guarantee — which is the other reason Redis no longer sits on the hot path.
  */
 
 import { cacheKeys } from './keys';
-import { logCacheOutcome, recordCacheEvent, recordRedisLatency } from './metrics';
+import { logCacheOutcome, recordCacheEvent, recordKvLatency, recordRedisLatency } from './metrics';
 import { cacheIsEnabled, kvCacheIsEnabled, redisCall, type RedisEnv } from './redis';
 import { TTL, withJitter } from './ttl';
 
@@ -46,13 +77,18 @@ function isKvEnvelope(value: unknown): value is KvEnvelope {
     && Number.isFinite(candidate.expiresAt);
 }
 
-async function kvGet(env: RedisEnv, key: string): Promise<unknown | null> {
+async function kvGet(env: RedisEnv, key: string, resource?: string): Promise<unknown | null> {
   if (!kvCacheIsEnabled(env)) return null;
+  const startedAt = Date.now();
   try {
     const envelope = await env.CACHE_KV!.get<KvEnvelope>(key, {
       type: 'json',
       cacheTtl: KV_EDGE_CACHE_TTL_SECONDS,
     });
+    // Recorded on the same metric as Redis so the two tiers are directly comparable in the
+    // logs. Measuring this is not optional: the tier order above was chosen from numbers,
+    // and it stays honest only if the numbers keep being collected.
+    if (resource) recordKvLatency(resource, Date.now() - startedAt);
     if (!isKvEnvelope(envelope)) {
       if (envelope !== null) void env.CACHE_KV!.delete(key);
       return null;
@@ -114,28 +150,36 @@ export async function cacheGet<T>(
 ): Promise<T | null> {
   if (!cacheIsEnabled(env)) return null;
 
+  // KV first — and, when KV is bound, ONLY KV. Reading Redis on a KV miss would put the
+  // ~500ms cross-region hop back on exactly the path this ordering exists to keep off it.
+  if (kvCacheIsEnabled(env)) {
+    const kvValue = await kvGet(env, key, resource);
+    if (kvValue === null || kvValue === undefined) return null;
+    if (!validate(kvValue)) {
+      recordCacheEvent(resource, 'cache_error');
+      void kvDelete(env, key);
+      return null;
+    }
+    return kvValue;
+  }
+
   const result = await redisCall(env, (redis) => redis.get<unknown>(key));
   if (result.latencyMs > 0) recordRedisLatency(resource, result.latencyMs);
 
   if (!result.ok) {
     if (!result.skipped) recordCacheEvent(resource, 'cache_error');
     else recordCacheEvent(resource, 'circuit_open');
-  } else if (result.value !== null && result.value !== undefined && validate(result.value)) {
+    return null;
+  }
+  if (result.value !== null && result.value !== undefined && validate(result.value)) {
     return result.value;
-  } else if (result.value !== null && result.value !== undefined) {
+  }
+  if (result.value !== null && result.value !== undefined) {
     // Poisoned or stale-shaped payload: drop it rather than let it be re-served.
     recordCacheEvent(resource, 'cache_error');
     void cacheDelete(env, key, resource);
   }
-
-  const kvValue = await kvGet(env, key);
-  if (kvValue === null || kvValue === undefined) return null;
-  if (!validate(kvValue)) {
-    recordCacheEvent(resource, 'cache_error');
-    void kvDelete(env, key);
-    return null;
-  }
-  return kvValue;
+  return null;
 }
 
 export async function cacheSet<T>(
@@ -148,14 +192,21 @@ export async function cacheSet<T>(
   if (!cacheIsEnabled(env)) return false;
 
   const ttl = withJitter(ttlSeconds);
-  const [result, kvWritten] = await Promise.all([
-    redisCall(env, (redis) => redis.set(key, value as unknown, { ex: ttl })),
-    kvSet(env, key, value, ttl),
-  ]);
+
+  // Mirrors the read path: when KV is the tier, it is the only thing written. Dual-writing
+  // to a tier that is never read would spend ~500ms of the caller's time (this is awaited,
+  // on the response path) and Upstash quota, to populate a copy nothing consults.
+  if (kvCacheIsEnabled(env)) {
+    const kvWritten = await kvSet(env, key, value, ttl);
+    recordCacheEvent(resource, kvWritten ? 'cache_write' : 'cache_error');
+    return kvWritten;
+  }
+
+  const result = await redisCall(env, (redis) => redis.set(key, value as unknown, { ex: ttl }));
   if (result.latencyMs > 0) recordRedisLatency(resource, result.latencyMs);
-  if (result.ok || kvWritten) recordCacheEvent(resource, 'cache_write');
-  else if (!result.skipped || kvCacheIsEnabled(env)) recordCacheEvent(resource, 'cache_error');
-  return result.ok || kvWritten;
+  if (result.ok) recordCacheEvent(resource, 'cache_write');
+  else if (!result.skipped) recordCacheEvent(resource, 'cache_error');
+  return result.ok;
 }
 
 export async function cacheDelete(env: RedisEnv, key: string, resource: string): Promise<boolean> {
@@ -258,32 +309,40 @@ export async function cacheGetOrSet<T>(
     return load();
   }
 
+  const tier = kvCacheIsEnabled(env) ? 'kv' : 'redis';
+
   const cached = await cacheGet(env, key, validate, resource);
   if (cached !== null) {
     recordCacheEvent(resource, 'cache_hit');
-    logCacheOutcome(resource, 'hit', Date.now() - startedAt);
+    logCacheOutcome(resource, 'hit', Date.now() - startedAt, tier);
     return cached;
   }
 
   recordCacheEvent(resource, 'cache_miss');
 
-  // Anti-stampede: the first caller to set the lock key refreshes; everyone else gets one
-  // short re-read before falling through. The lock is never deleted — it is left to expire
-  // on its own short TTL. That costs one fewer command per refresh and, more importantly,
-  // makes an abandoned lock impossible: there is no path where a killed isolate leaves a
-  // lock behind that outlives TTL.STAMPEDE_LOCK.
-  const lock = await redisCall(env, (redis) =>
-    redis.set(cacheKeys.lock(key), 1, { nx: true, ex: TTL.STAMPEDE_LOCK }),
-  );
-  const holdsLock = lock.ok && lock.value !== null;
+  // Anti-stampede, REDIS TIER ONLY: the first caller to set the lock key refreshes; everyone
+  // else gets one short re-read before falling through. The lock is never deleted — it is
+  // left to expire on its own short TTL. That costs one fewer command per refresh and, more
+  // importantly, makes an abandoned lock impossible: there is no path where a killed isolate
+  // leaves a lock behind that outlives TTL.STAMPEDE_LOCK.
+  //
+  // Skipped entirely on the KV tier: KV has no atomic set-if-absent to build a lock on, and
+  // reaching for Redis just for the lock would reintroduce the cross-region round trip on
+  // every miss. See the trade-off recorded in the module header.
+  if (tier === 'redis') {
+    const lock = await redisCall(env, (redis) =>
+      redis.set(cacheKeys.lock(key), 1, { nx: true, ex: TTL.STAMPEDE_LOCK }),
+    );
+    const holdsLock = lock.ok && lock.value !== null;
 
-  if (!holdsLock && lock.ok) {
-    await sleep(STAMPEDE_REREAD_DELAY_MS);
-    const republished = await cacheGet(env, key, validate, resource);
-    if (republished !== null) {
-      recordCacheEvent(resource, 'cache_hit');
-      logCacheOutcome(resource, 'hit', Date.now() - startedAt);
-      return republished;
+    if (!holdsLock && lock.ok) {
+      await sleep(STAMPEDE_REREAD_DELAY_MS);
+      const republished = await cacheGet(env, key, validate, resource);
+      if (republished !== null) {
+        recordCacheEvent(resource, 'cache_hit');
+        logCacheOutcome(resource, 'hit', Date.now() - startedAt, tier);
+        return republished;
+      }
     }
   }
 
@@ -299,6 +358,6 @@ export async function cacheGetOrSet<T>(
     await cacheSet(env, key, fresh, ttlForValue ? ttlForValue(fresh) : ttlSeconds, resource);
   }
 
-  logCacheOutcome(resource, 'miss', Date.now() - startedAt);
+  logCacheOutcome(resource, 'miss', Date.now() - startedAt, tier);
   return fresh;
 }

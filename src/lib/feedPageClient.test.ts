@@ -17,11 +17,11 @@ import { WORKER_READ_ROUTES_ENABLED } from './workerReadRoutes';
 const FEED_SOURCE = fs.readFileSync(path.join(process.cwd(), 'src/components/Feed.tsx'), 'utf8');
 
 describe('the cached Worker read routes are gated behind a measured kill switch', () => {
-  it('is currently OFF — the Upstash tier answered a GET in 400-4537ms, slower than the direct reads', () => {
-    // See src/lib/workerReadRoutes.ts for the production `wrangler tail` numbers. This
-    // assertion is what makes flipping the flag a deliberate act with a test to update,
-    // rather than something that drifts back on unnoticed.
-    expect(WORKER_READ_ROUTES_ENABLED).toBe(false);
+  it('is ON — the KV tier answers a hit in 3-5ms, where Upstash took 400-4537ms', () => {
+    // See src/lib/workerReadRoutes.ts for both sets of production `wrangler tail` numbers.
+    // This assertion is what makes flipping the flag a deliberate act with a test to update,
+    // rather than something that drifts either way unnoticed.
+    expect(WORKER_READ_ROUTES_ENABLED).toBe(true);
   });
 
   it('gates the feed fetch on the flag, so the direct Supabase path runs while it is off', () => {

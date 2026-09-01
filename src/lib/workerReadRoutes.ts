@@ -1,9 +1,20 @@
 /**
  * Kill switch for the cached Worker READ routes (`/api/feed/page`, `/api/profile/view`).
  *
- * CURRENTLY OFF — and this is not a placeholder, it is a measured decision.
+ * ON — and, like the reason it was ever off, this is a measured decision rather than a
+ * theory. Both sets of numbers are kept below, because the pair is the actual lesson.
  *
- * WHY (production measurements, 2026-09-01, via `wrangler tail` on the live Worker):
+ * AFTER (same probes, after worker/cache/cache.ts was changed to read Workers KV first
+ * instead of Upstash Redis; production, 2026-09-01):
+ *
+ *   cache hit   tier=kv   latency_ms 3, 3, 5
+ *   cache miss  tier=kv   latency_ms 222, 228, 320, 352, 417  (dominated by the upstream
+ *                                                              read, which is the point)
+ *
+ * A hit went from ~500 ms (worst observed 4537 ms) to 3 ms. That is the difference between
+ * a cache that costs more than the database it fronts and one that does its job.
+ *
+ * BEFORE (production measurements, 2026-09-01, via `wrangler tail` on the live Worker):
  *
  *   /api/feed/page?page=0   200 OK   wallTime 5986 ms
  *     {"resource":"feed_page","outcome":"miss","redis_latency_ms":4537}
@@ -25,11 +36,12 @@
  * force the public-safe subset — see worker/cache/feed.ts). Only the CLIENT's use of them is
  * disabled, so the call sites below fall back to the direct Supabase reads they always had.
  *
- * TO RE-ENABLE: fix the latency first, then flip this to `true` and re-measure the same two
- * numbers above. The likely fix is already half-built — `worker/cache/cache.ts` writes every
- * value to BOTH Upstash and Cloudflare KV (`CACHE_KV`), but `cacheGet` reads Redis FIRST and
- * only falls back to KV. KV is edge-local (single-digit to tens of ms). Reading KV first, with
- * Redis as the cross-colo backstop, removes this latency from the hot path. Do not flip this
- * flag on the theory that it should be faster — flip it on a `wrangler tail` line showing it.
+ * IF THIS EVER NEEDS TURNING OFF AGAIN: flipping it to `false` is a complete, safe rollback.
+ * Both call sites keep their original direct-Supabase reads behind this flag, the constant
+ * folds at build time (the route strings disappear from the bundle entirely), and the Worker
+ * routes stay deployed and harmless. No revert commit required.
+ *
+ * AND THE RULE THAT PRODUCED THE NUMBERS ABOVE: do not flip this flag on the theory that
+ * something should be faster. Flip it on a `wrangler tail` line showing that it is.
  */
-export const WORKER_READ_ROUTES_ENABLED = false;
+export const WORKER_READ_ROUTES_ENABLED = true;

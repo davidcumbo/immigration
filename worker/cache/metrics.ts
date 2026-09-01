@@ -32,6 +32,9 @@ export interface CacheMetricsSnapshot {
   /** Total observed Redis round-trip time in ms across this isolate's lifetime. */
   redis_latency_ms_total: number;
   redis_calls: number;
+  /** Same, for the Workers KV tier — the two are kept apart so they stay comparable. */
+  kv_latency_ms_total: number;
+  kv_calls: number;
 }
 
 function emptySnapshot(resource: string): CacheMetricsSnapshot {
@@ -46,6 +49,8 @@ function emptySnapshot(resource: string): CacheMetricsSnapshot {
     circuit_open: 0,
     redis_latency_ms_total: 0,
     redis_calls: 0,
+    kv_latency_ms_total: 0,
+    kv_calls: 0,
   };
 }
 
@@ -70,6 +75,12 @@ export function recordRedisLatency(resource: string, ms: number): void {
   entry.redis_calls += 1;
 }
 
+export function recordKvLatency(resource: string, ms: number): void {
+  const entry = slot(resource);
+  entry.kv_latency_ms_total += Math.max(0, Math.round(ms));
+  entry.kv_calls += 1;
+}
+
 export function readMetrics(resource: string): CacheMetricsSnapshot {
   return { ...slot(resource) };
 }
@@ -88,13 +99,18 @@ export function logCacheOutcome(
   resource: string,
   outcome: 'hit' | 'miss' | 'error' | 'bypass',
   latencyMs: number,
+  tier: 'kv' | 'redis' | 'none' = 'none',
 ): void {
   console.log(
     JSON.stringify({
       msg: 'cache',
       resource,
       outcome,
-      redis_latency_ms: Math.max(0, Math.round(latencyMs)),
+      tier,
+      // Total time inside the cache layer for this read, not one tier's round trip. Named
+      // plainly because the old field name, `redis_latency_ms`, described a number that was
+      // not always a Redis round trip — see the tier-order note in cache.ts.
+      latency_ms: Math.max(0, Math.round(latencyMs)),
     }),
   );
 }
