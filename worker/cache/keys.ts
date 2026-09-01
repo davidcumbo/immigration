@@ -103,6 +103,15 @@ export const cacheKeys = {
    */
   profileView: (profileId: string): string => key('profile', 'view', profileId),
 
+  /**
+   * The suggestions rail on one business/specialist page. Keyed by the subject business only:
+   * the category that shapes the rail is read from that business's own row inside the loader,
+   * never accepted from the caller, so no request can mint arbitrary keys. Safe as one shared
+   * entry because the loader forces status=eq.active on both business_profiles and services —
+   * see worker/cache/businessSuggestions.ts for the RLS proof.
+   */
+  businessSuggestions: (businessId: string): string => key('business', 'suggestions', businessId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;

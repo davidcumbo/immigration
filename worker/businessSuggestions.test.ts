@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Tests for GET /api/business/suggestions — the suggestions rail on a specialist page.
+ *
+ * Same leak class as the feed and profile routes: `business_profiles` and `services` both
+ * carry viewer-dependent RLS (`status='active' OR owner OR is_admin()`, plus staff policies),
+ * so whoever warms a key would otherwise decide what every later visitor sees. These tests
+ * pin the forced `status=eq.active` filters that make one shared entry safe.
+ */
+
+const redis = { get: vi.fn(), set: vi.fn(), del: vi.fn() };
+
+vi.mock('@upstash/redis/cloudflare', () => ({
+  Redis: class {
+    get = (...args: unknown[]) => redis.get(...args);
+    set = (...args: unknown[]) => redis.set(...args);
+    del = (...args: unknown[]) => redis.del(...args);
+  },
+}));
+
+import worker from './index';
+import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
+import { cacheKeys } from './cache/keys';
+
+const USER_ID = 'a2f6b4d0-6666-4a11-9999-abcdefabcdef';
+const BUSINESS_ID = 'b7f6b4d0-7777-4a11-9999-abcdefabcdef';
+const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
+
+const ENV: any = {
+  SUPABASE_URL: 'https://db.test',
+  SUPABASE_ANON_KEY: 'anon-key-not-a-real-secret',
+  SIGNING_SECRET: 'test-secret-123',
+};
+
+const CACHED_ENV: any = {
+  ...ENV,
+  UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
+  UPSTASH_REDIS_REST_TOKEN: 'test-token-not-a-real-secret',
+};
+
+const ctx: any = { waitUntil: vi.fn() };
+
+function stubUpstream(subjectCategories: string[] | null = ['Vistos']) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes('/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: USER_ID }), { status: 200 });
+    }
+    if (url.includes('/rest/v1/business_profiles')) {
+      // The subject lookup asks for the id itself; suggestion queries use id=neq.
+      if (url.includes(`id=eq.${BUSINESS_ID}`)) {
+        return new Response(JSON.stringify([{ id: BUSINESS_ID, categories: subjectCategories }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([
+        { id: 'other-1', business_name: 'Dra. Ramos', logo_url: null },
+        { id: 'other-2', business_name: 'Consultoria X', logo_url: null },
+        { id: 'other-3', business_name: 'Vistos Já', logo_url: null },
+      ]), { status: 200 });
+    }
+    if (url.includes('/rest/v1/services')) {
+      return new Response(JSON.stringify([{ id: 's-1', business_id: 'other-1', title: 'Consulta' }]), { status: 200 });
+    }
+    if (url.includes('/rest/v1/community_groups')) {
+      return new Response(JSON.stringify([{ id: 'g-1', name: 'Angolanos em Lisboa' }]), { status: 200 });
+    }
+    return new Response('[]', { status: 200 });
+  }));
+  return calls;
+}
+
+function get(id: string | null, env: any = ENV, init: RequestInit = {}) {
+  const url = id
+    ? `https://immitrip.com/api/business/suggestions?id=${id}`
+    : 'https://immitrip.com/api/business/suggestions';
+  return worker.fetch(new Request(url, init), env, ctx);
+}
+
+function authed(init: RequestInit = {}): RequestInit {
+  return { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${CALLER_TOKEN}` } };
+}
+
+beforeEach(() => {
+  redis.get.mockReset();
+  redis.set.mockReset();
+  redis.del.mockReset();
+  redis.set.mockResolvedValue('OK');
+  redis.del.mockResolvedValue(1);
+  resetCircuitBreaker();
+  resetRedisClient();
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('GET /api/business/suggestions — authorization and input', () => {
+  it('refuses a caller with no session', async () => {
+    stubUpstream();
+    expect((await get(BUSINESS_ID)).status).toBe(401);
+  });
+
+  it('answers 400 without an id', async () => {
+    stubUpstream();
+    expect((await get(null, ENV, authed())).status).toBe(400);
+  });
+
+  it('answers 405 on a wrong method', async () => {
+    expect((await get(BUSINESS_ID, ENV, { method: 'POST' })).status).toBe(405);
+  });
+
+  it('is marked private, never publicly cacheable', async () => {
+    stubUpstream();
+    const response = await get(BUSINESS_ID, ENV, authed());
+    expect(response.headers.get('Cache-Control')).toContain('private');
+  });
+});
+
+describe('GET /api/business/suggestions — the RLS-leak-prevention filters', () => {
+  it('forces status=eq.active on every business_profiles read, whoever is asking', async () => {
+    const calls = stubUpstream();
+    await get(BUSINESS_ID, ENV, authed());
+
+    const businessCalls = calls.filter((c) => c.url.includes('/rest/v1/business_profiles'));
+    expect(businessCalls.length).toBeGreaterThan(0);
+    for (const call of businessCalls) {
+      expect(call.url).toContain('status=eq.active');
+    }
+  });
+
+  it('forces status=eq.active on the services read', async () => {
+    const calls = stubUpstream();
+    await get(BUSINESS_ID, ENV, authed());
+    const servicesUrl = calls.find((c) => c.url.includes('/rest/v1/services'))?.url ?? '';
+    expect(servicesUrl).toContain('status=eq.active');
+  });
+
+  it('reads with the caller\'s own token, never a service-role credential', async () => {
+    const calls = stubUpstream();
+    await get(BUSINESS_ID, ENV, authed());
+    for (const call of calls.filter((c) => c.url.includes('/rest/v1/'))) {
+      const headers = call.init.headers as Record<string, string>;
+      expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);
+      expect(JSON.stringify(headers)).not.toContain('service_role');
+    }
+  });
+
+  it('derives the category from the subject business, never from the caller', async () => {
+    const calls = stubUpstream(['Vistos']);
+    // A caller-supplied category would be the obvious cache-key poisoning vector, so the
+    // route accepts no such parameter: this one is ignored entirely.
+    await worker.fetch(
+      new Request(`https://immitrip.com/api/business/suggestions?id=${BUSINESS_ID}&category=INJECTED`, authed()),
+      ENV,
+      ctx,
+    );
+    const suggestionCall = calls.find(
+      (c) => c.url.includes('/rest/v1/business_profiles') && c.url.includes('id=neq.'),
+    );
+    expect(decodeURIComponent(suggestionCall?.url ?? '')).toContain('Vistos');
+    expect(suggestionCall?.url).not.toContain('INJECTED');
+  });
+});
+
+describe('GET /api/business/suggestions — payload and caching', () => {
+  it('returns the three lists the rail renders', async () => {
+    stubUpstream();
+    const response = await get(BUSINESS_ID, ENV, authed());
+    expect(response.status).toBe(200);
+    const body = await response.json() as any;
+    expect(Array.isArray(body.specialists)).toBe(true);
+    expect(Array.isArray(body.communities)).toBe(true);
+    expect(Array.isArray(body.services)).toBe(true);
+  });
+
+  it('keys per business, and serves a hit without touching Postgres', async () => {
+    redis.get.mockResolvedValue({ specialists: [], communities: [], services: [] });
+    const calls = stubUpstream();
+
+    const response = await get(BUSINESS_ID, CACHED_ENV, authed());
+
+    expect(response.status).toBe(200);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/'))).toHaveLength(0);
+    expect(cacheKeys.businessSuggestions(BUSINESS_ID))
+      .not.toBe(cacheKeys.businessSuggestions('another-business'));
+  });
+});

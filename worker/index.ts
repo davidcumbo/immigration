@@ -57,6 +57,7 @@ import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
+import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import {
   isSeoEntity,
   loadPublicFeedAds,
@@ -155,6 +156,7 @@ const GET_API_PATHS = new Set([
   "/api/home/sidebar",
   "/api/feed/page",
   "/api/profile/view",
+  "/api/business/suggestions",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
   "/api/public/specialist",
@@ -1582,6 +1584,25 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   return json(payload, 200, { "Cache-Control": "private, max-age=60" });
 }
 
+/**
+ * The suggestions rail on a business/specialist page — see worker/cache/businessSuggestions.ts
+ * for the RLS proof and for what is deliberately NOT cached here (reviews, owner-edited
+ * services and menus, and everything per-viewer, all of which stay direct client reads).
+ */
+async function handleBusinessSuggestions(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const businessId = url.searchParams.get("id");
+  if (!businessId) return json({ error: "Missing id." }, 400);
+
+  const payload = await loadBusinessSuggestions(env, token, businessId);
+  // Private, not public: gated behind a verified session on every request, so a shared proxy
+  // must never keep a copy of it even though the payload itself carries no per-caller data.
+  return json(payload, 200, { "Cache-Control": "private, max-age=120" });
+}
+
 // --- Public surface: routes that intentionally serve unauthenticated callers ---------------
 /**
  * Both handlers below are in PUBLIC_API_PATHS and deliberately have no getUserId() call.
@@ -2584,6 +2605,9 @@ export default {
       }
       if (pathname === "/api/profile/view" && request.method === "GET") {
         return await handleProfileView(request, url, env);
+      }
+      if (pathname === "/api/business/suggestions" && request.method === "GET") {
+        return await handleBusinessSuggestions(request, url, env);
       }
       if (pathname === "/api/public/reference/geo" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicReferenceGeo(env));

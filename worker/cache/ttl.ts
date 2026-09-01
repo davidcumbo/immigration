@@ -72,6 +72,13 @@ export const TTL = {
   PROFILE_VIEW: 5 * 60,
 
   /**
+   * A business page's suggestions rail. Long-ish: the catalogue of active specialists and
+   * communities changes on a human timescale (an approval, a new listing), and this is a
+   * secondary rail where a few minutes of staleness is invisible.
+   */
+  BUSINESS_SUGGESTIONS: 10 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

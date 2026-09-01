@@ -12,6 +12,8 @@ import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { businessCache } from '../lib/businessCache';
+import { fetchBusinessSuggestions, mapSuggestedServices } from '../lib/businessSuggestionsClient';
+import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { ShareMenu } from './ShareMenu';
 import { ImageUpload } from './ImageUpload';
 import { LoginRequiredModal } from './LoginRequiredModal';
@@ -419,7 +421,30 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     const fetchSuggestions = async () => {
       try {
         setLoadingSuggestions(true);
-        
+
+        // The whole rail is the same for every viewer of this business, so it is served from
+        // the Worker's KV-backed cache when available — one request instead of the four
+        // below. worker/cache/businessSuggestions.ts also forces status=eq.active, which the
+        // client queries below never did: an owner/admin/staff viewer was being shown
+        // inactive businesses and unapproved services among the suggestions.
+        if (WORKER_READ_ROUTES_ENABLED) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            const cached = await fetchBusinessSuggestions(profile.id, session.access_token);
+            if (cached) {
+              setSuggestedSpecialists(cached.specialists as any[]);
+              setRelatedCommunities(cached.communities as any[]);
+              setSuggestedServices(mapSuggestedServices(cached.specialists, cached.services, {
+                id: profile.id,
+                name: profile.name,
+                avatar: profile.avatar,
+                services: profile.services,
+              }));
+              return;
+            }
+          }
+        }
+
         // 1. Fetch other specialists
         let specQuery = supabase
           .from('business_profiles')
