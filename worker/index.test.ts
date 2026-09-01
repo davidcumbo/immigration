@@ -7,6 +7,7 @@ import {
   makeSignedUrl,
   verifySignature,
   sanitizeChatMessages,
+  shouldFallbackChatStatus,
 } from './index';
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
@@ -38,7 +39,10 @@ function stubAuthedShortsFetch(id: string, userId = 'user-1') {
   }));
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('Shorts playback authorization', () => {
   it('refuses to mint for an anonymous request', async () => {
@@ -316,21 +320,225 @@ describe('sanitizeChatMessages (GLM-4.7-Flash chat input validation)', () => {
   it('truncates an overly long message instead of forwarding it whole', () => {
     const huge = 'a'.repeat(10000);
     const [result] = sanitizeChatMessages([{ role: 'user', content: huge }]);
-    expect(result.content.length).toBe(6000);
+    expect(result.content.length).toBe(2400);
   });
 
   it('keeps only the most recent turns when the conversation is too long', () => {
     const messages = Array.from({ length: 50 }, (_, i) => ({ role: 'user' as const, content: `msg-${i}` }));
     const result = sanitizeChatMessages(messages);
-    expect(result).toHaveLength(40);
-    expect(result[0].content).toBe('msg-10');
+    expect(result).toHaveLength(12);
+    expect(result[0].content).toBe('msg-38');
     expect(result[result.length - 1].content).toBe('msg-49');
+  });
+
+  it('enforces the aggregate budget newest-first', () => {
+    const messages = Array.from(
+      { length: 8 },
+      (_, index) => ({ role: 'user' as const, content: String(index).repeat(2400) }),
+    );
+    const result = sanitizeChatMessages(messages);
+    expect(result.reduce((total, message) => total + message.content.length, 0)).toBe(18_000);
+    expect(result[0].content).toHaveLength(1200);
+    expect(result[result.length - 1].content).toHaveLength(2400);
   });
 
   it('returns an empty array for non-array input', () => {
     expect(sanitizeChatMessages(undefined)).toEqual([]);
     expect(sanitizeChatMessages('not an array')).toEqual([]);
     expect(sanitizeChatMessages(null)).toEqual([]);
+  });
+});
+
+describe('streaming chat failover, privacy, and plan limits', () => {
+  const chatEnv = {
+    SIGNING_SECRET: 'chat-signing-secret',
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    CLOUDFLARE_ACCOUNT_ID: 'account-1',
+    CLOUDFLARE_API_TOKEN: 'workers-ai-token',
+    AI_GATEWAY_ID: 'immigration-chatbot',
+    CF_AI_GATEWAY_TOKEN: 'gateway-token',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const chatRequest = (extra: Record<string, unknown> = {}) =>
+    new Request('https://example.test/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer user-jwt',
+      },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'Pergunta privada sobre imigração' }],
+        max_tokens: 9999,
+        reasoning_effort: 'high',
+        ...extra,
+      }),
+    });
+
+  const usageSuccess = {
+    success: true,
+    source: 'plan',
+    usage_event_id: 'usage-1',
+    credit_transaction_id: null,
+    balance: 31,
+    status: {
+      session: { used: 1, limit: 300 },
+      week: { used: 1, limit: 2500 },
+    },
+  };
+
+  it('falls back through the managed Gemini gateway while consuming the plan exactly once', async () => {
+    const rpcCalls: string[] = [];
+    const aiBodies: any[] = [];
+    const aiHeaders: Headers[] = [];
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) {
+        return Response.json({ id: 'user-1' });
+      }
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        rpcCalls.push(fn);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+      }
+      if (url.includes('/compat/chat/completions')) {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        aiBodies.push(body);
+        aiHeaders.push(new Headers(init?.headers));
+        if (body.model === 'workers-ai/@cf/zai-org/glm-4.7-flash') {
+          return new Response('capacity detail that must not be logged', { status: 503 });
+        }
+        if (body.model === 'google-ai-studio/gemini-2.5-flash') {
+          return new Response(
+            'data: {"choices":[{"delta":{"content":"Resposta rápida"}}]}\n\ndata: [DONE]\n\n',
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const response = await worker.fetch(
+      chatRequest(),
+      chatEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Resposta rápida');
+    expect(response.headers.get('X-AI-Usage-Status')).toBeTruthy();
+    expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(0);
+    expect(aiBodies).toHaveLength(2);
+    expect(aiBodies[0]).toMatchObject({
+      model: 'workers-ai/@cf/zai-org/glm-4.7-flash',
+      max_completion_tokens: 1536,
+      reasoning_effort: 'low',
+    });
+    expect(aiBodies[1]).toMatchObject({
+      model: 'google-ai-studio/gemini-2.5-flash',
+      max_tokens: 1536,
+    });
+    for (const headers of aiHeaders) {
+      expect(headers.get('cf-aig-collect-log-payload')).toBe('false');
+      expect(headers.get('cf-aig-skip-cache')).toBe('true');
+      expect(headers.get('x-session-affinity')).toMatch(/^himmih-[a-f0-9]{32}$/);
+      expect(headers.get('x-session-affinity')).not.toContain('user-1');
+    }
+    expect(aiHeaders[0].get('authorization')).toBe('Bearer workers-ai-token');
+    expect(aiHeaders[1].get('authorization')).toBeNull();
+  });
+
+  it('refunds once when both providers fail and never logs provider bodies', async () => {
+    const rpcCalls: string[] = [];
+    const privateProviderBody = 'private-provider-detail-never-log';
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        rpcCalls.push(fn);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+      }
+      if (url.includes('/compat/chat/completions')) {
+        return new Response(privateProviderBody, { status: 503 });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const response = await worker.fetch(
+      chatRequest(),
+      chatEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+    expect(response.status).toBe(502);
+    expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(1);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateProviderBody);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('Pergunta privada');
+  });
+
+  it.each(['session', 'week'] as const)(
+    'blocks the upstream when the %s plan limit is exhausted',
+    async (limitType) => {
+      const rpcCalls: string[] = [];
+      let aiCalls = 0;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+        if (url.includes('/rest/v1/rpc/')) {
+          const fn = url.slice(url.lastIndexOf('/') + 1);
+          rpcCalls.push(fn);
+          if (fn === 'has_pending_compliance') return Response.json(false);
+          if (fn === 'consume_ai_usage') {
+            return Response.json(
+              {
+                code: 'D0005',
+                details: JSON.stringify({
+                  limit_type: limitType,
+                  session_limit: 300,
+                  weekly_limit: 2500,
+                  weekly_advanced_limit: 250,
+                  balance: 0,
+                }),
+              },
+              { status: 400 },
+            );
+          }
+        }
+        if (url.includes('/compat/chat/completions')) aiCalls += 1;
+        throw new Error(`Unexpected fetch: ${url}`);
+      }));
+
+      const response = await worker.fetch(
+        chatRequest(),
+        chatEnv,
+        { waitUntil: vi.fn() } as any,
+      );
+      const body = await response.json() as { limit?: { type?: string } };
+
+      expect(response.status).toBe(429);
+      expect(body.limit?.type).toBe(limitType);
+      expect(aiCalls).toBe(0);
+      expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
+      expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(0);
+    },
+  );
+
+  it('retries only statuses classified as transient', () => {
+    expect([408, 425, 429, 500, 503].every(shouldFallbackChatStatus)).toBe(true);
+    expect([400, 401, 403, 404].some(shouldFallbackChatStatus)).toBe(false);
   });
 });
 

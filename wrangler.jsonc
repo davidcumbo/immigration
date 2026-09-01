@@ -17,7 +17,7 @@
   // taken by an unrelated site, so this uses "immi7" to match the IMMIGRATION7 brand.
   "name": "immi7",
   "pages_build_output_dir": "dist",
-  "compatibility_date": "2025-06-05",
+  "compatibility_date": "2026-08-31",
   "compatibility_flags": ["nodejs_compat"],
 
   // Internal binding to the backend Worker deployed from wrangler.jsonc.

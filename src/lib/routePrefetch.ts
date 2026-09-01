@@ -1,6 +1,6 @@
 /**
  * Intent-based prefetching for the handful of routes a Home visitor is most likely to open
- * next (Shorts, Specialists, Blog, Events), plus Home's own Feed chunk for a signed-in visitor.
+ * next (Shorts, Specialists, Blog, Events, Profile), plus Home's own Feed chunk for a signed-in visitor.
  * Deliberately NOT a blanket "warm every lazy chunk" mechanism — that would just defeat code
  * splitting by downloading everything anyway, just slightly later. Two triggers, both cheap and
  * low-confidence-safe:
@@ -25,12 +25,14 @@ const importShortsPage = () => import('../pages/ShortsPage').then((m) => ({ defa
 const importSpecialistsPage = () => import('../pages/SpecialistsPage').then((m) => ({ default: m.SpecialistsPage }));
 const importBlogPage = () => import('../pages/BlogPage').then((m) => ({ default: m.BlogPage }));
 const importEventsPage = () => import('../pages/EventsPage').then((m) => ({ default: m.EventsPage }));
+const importProfilePage = () => import('../pages/ProfilePage').then((m) => ({ default: m.ProfilePage }));
 
 export const routeImporters = {
   '/shorts': importShortsPage,
   '/specialists': importSpecialistsPage,
   '/blog': importBlogPage,
   '/eventos': importEventsPage,
+  '/profile': importProfilePage,
 } as const;
 
 const alreadyPrefetched = new Set<string>();
@@ -61,7 +63,7 @@ function onIdle(run: () => void): void {
 let idlePrefetchScheduled = false;
 
 /**
- * Warms all four high-probability routes once the browser is idle. Safe to call from more than
+ * Warms all high-probability routes once the browser is idle. Safe to call from more than
  * one component — the internal guard means only the first call after a page load does anything.
  */
 export function prefetchOnIdle(): void {

@@ -14,6 +14,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { publicContentQueryOptions } from '../lib/queryOptions';
+import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
 import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 
@@ -29,7 +30,7 @@ export function Dashboard() {
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [user, setUser] = useState<any>(null);
+  const { user } = useAuth();
   const [showChat, setShowChat] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -81,15 +82,8 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => {
-    const getUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUser(user);
-      if (user) {
-        fetchAdminId();
-      }
-    };
-    getUser();
-  }, []);
+    if (user) fetchAdminId();
+  }, [user?.id]);
 
   const { data: businessProfile } = useQuery({
     queryKey: ['business-profile', user?.id],

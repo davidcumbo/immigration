@@ -12,6 +12,9 @@ import { Link, useParams } from 'react-router-dom';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface Accommodation {
   id: string;
@@ -43,8 +46,12 @@ interface Accommodation {
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
-  const [accommodations, setAccommodations] = useState<Accommodation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const accommodationsKey = queryKeys.catalog.accommodations();
+  const [accommodations, setAccommodations] = useState<Accommodation[]>(
+    () => queryClient.getQueryData<Accommodation[]>(accommodationsKey) || [],
+  );
+  const [loading, setLoading] = useState(() => !queryClient.getQueryData(accommodationsKey));
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -64,7 +71,9 @@ export function AccommodationsPage() {
   useEffect(() => {
     const init = async () => {
       try {
-        setLoading(true);
+        setLoading(!queryClient.getQueryData(
+          accId ? queryKeys.catalog.accommodationDetail(accId) : accommodationsKey,
+        ));
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
@@ -74,7 +83,11 @@ export function AccommodationsPage() {
         // to the public single-listing endpoint instead.
         if (!session) {
           if (accId) {
-            const publicAcc = await fetchPublicAccommodation(accId);
+            const publicAcc = await queryClient.fetchQuery({
+              ...publicContentQueryOptions(),
+              queryKey: queryKeys.catalog.accommodationDetail(accId),
+              queryFn: () => fetchPublicAccommodation(accId),
+            });
             if (publicAcc) {
               setAccommodations([publicAcc as unknown as Accommodation]);
               setSelectedAccommodation(publicAcc as unknown as Accommodation);
@@ -83,15 +96,20 @@ export function AccommodationsPage() {
           return;
         }
 
-        const [accRes, savedRes] = await Promise.all([
-          supabase
-            .from('accommodations')
-            .select(`
-              *,
-              profiles:owner_id(full_name, avatar_url)
-            `)
-            .eq('status', 'active')
-            .order('created_at', { ascending: false }),
+        const [cachedAccommodations, savedRes] = await Promise.all([
+          queryClient.fetchQuery({
+            ...publicContentQueryOptions(),
+            queryKey: accommodationsKey,
+            queryFn: async () => {
+              const { data, error } = await supabase
+                .from('accommodations')
+                .select(`*, profiles:owner_id(full_name, avatar_url)`)
+                .eq('status', 'active')
+                .order('created_at', { ascending: false });
+              if (error) throw error;
+              return (data || []) as Accommodation[];
+            },
+          }),
           supabase
             .from('saved_items')
             .select('accommodation_id')
@@ -99,8 +117,7 @@ export function AccommodationsPage() {
             .eq('item_type', 'accommodation')
         ]);
 
-        if (accRes.error) throw accRes.error;
-        setAccommodations(accRes.data || []);
+        setAccommodations(cachedAccommodations);
 
         if (savedRes && !savedRes.error) {
           setSavedAccIds(new Set(savedRes.data?.map((s: any) => s.accommodation_id) || []));
@@ -113,7 +130,7 @@ export function AccommodationsPage() {
     };
 
     init();
-  }, []);
+  }, [accId, queryClient]);
 
   const fetchSavedAccommodations = async (userId: string) => {
     try {
@@ -168,20 +185,24 @@ export function AccommodationsPage() {
     }
   };
 
-  const fetchAccommodations = async () => {
+  const fetchAccommodations = async (force = false) => {
     try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('accommodations')
-        .select(`
-          *,
-          profiles:owner_id(full_name, avatar_url)
-        `)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setAccommodations(data || []);
+      setLoading(!queryClient.getQueryData(accommodationsKey));
+      if (force) await queryClient.invalidateQueries({ queryKey: accommodationsKey });
+      const data = await queryClient.fetchQuery({
+        ...publicContentQueryOptions(),
+        queryKey: accommodationsKey,
+        queryFn: async () => {
+          const { data, error } = await supabase
+            .from('accommodations')
+            .select(`*, profiles:owner_id(full_name, avatar_url)`)
+            .eq('status', 'active')
+            .order('created_at', { ascending: false });
+          if (error) throw error;
+          return (data || []) as Accommodation[];
+        },
+      });
+      setAccommodations(data);
     } catch (err) {
       console.error('Error fetching accommodations:', err);
     } finally {
@@ -379,7 +400,7 @@ export function AccommodationsPage() {
             onClose={() => setShowCreateModal(false)} 
             onSuccess={() => {
               setShowCreateModal(false);
-              fetchAccommodations();
+              fetchAccommodations(true);
             }}
           />
         )}

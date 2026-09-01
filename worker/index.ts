@@ -80,6 +80,7 @@ import {
 export interface Env {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
+  CACHE_KV: KVNamespace;
   RATE_LIMITER: DurableObjectNamespace;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
@@ -105,12 +106,14 @@ export interface Env {
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini endpoint: vision + heavy generations)
 const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per user per hour
-const CHAT_MAX_MESSAGES = 40; // hard cap on conversation turns sent to the model
-const CHAT_MAX_CHARS = 6000; // per-message character cap (defense against abuse/cost)
+const CHAT_MAX_MESSAGES = 12; // recent turns are enough for continuity and materially reduce TTFT
+const CHAT_MAX_CHARS = 2400; // per-message character cap (defense against abuse/cost)
+const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newest-first
 const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
+const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash";
 const MAX_JSON_BYTES = 512 * 1024;
-const MAX_CHAT_TOKENS = 4096;
+const MAX_CHAT_TOKENS = 1536;
 const MAX_GEMINI_TOKENS = 8192;
 const MAX_GEMINI_CASCADE_ATTEMPTS = 3;
 const UPLOAD_RATE_LIMIT_MAX = 40; // uploads per account/hour
@@ -136,6 +139,12 @@ const POST_API_PATHS = new Set([
   "/api/shorts/upload/abort",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
+  "/api/social/stamp",
+  "/api/social/repost",
+  "/api/social/save",
+  "/api/social/follow",
+  "/api/social/short-like",
+  "/api/social/short-save",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -353,8 +362,8 @@ const FETCH_TIMEOUT = {
   AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
   RPC_MS: 10_000, // callUserRpc/callServiceRoleRpc — PostgREST RPC calls
   GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
-  CHAT_MS: 45_000, // callWorkersAI() — streaming SSE; generous so a normal slower
-  //                  generation isn't cut off mid-stream, still bounds a true hang
+  CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
+  //                            is cleared after the first byte and never cuts a healthy stream
   STRIPE_MS: 15_000,
 } as const;
 
@@ -474,6 +483,179 @@ async function allowRateLimit(
 const allowRequest = (userId: string, env: Env) => allowRateLimit(userId, "ai", 60, RATE_LIMIT_MAX, env);
 const allowChatRequest = (userId: string, env: Env) => allowRateLimit(userId, "chat", 3600, CHAT_RATE_LIMIT_MAX, env);
 const allowCheckoutRequest = (userId: string, env: Env) => allowRateLimit(userId, "checkout", 3600, CHECKOUT_RATE_LIMIT_MAX, env);
+
+// =====================================================================================
+// Production hardening — social toggle writes (stamp/repost/save/business-follow).
+//
+// These used to go straight from the browser to Supabase with nothing but RLS between
+// a tap and a row. RLS is authorization ("is this your row"), not throttling ("how many
+// of these per minute"), so a scripted client could hammer any of them at line speed.
+// This section moves the write behind the existing Durable Object RateLimiter and an
+// authenticated Worker route, WITHOUT changing the optimistic-UI contract the frontend
+// already relies on: same idempotent insert/delete semantics (a repeat of the same
+// desired state is success, not an error), same normalized shape either way.
+//
+// Two independent windows per action — a short burst cap (stops a machine-gunned tap
+// sequence) and a per-minute sustained cap (stops a scripted client) — both must pass.
+// Numbers are chosen to sit comfortably above real human tapping speed while bounding a
+// scripted client to roughly one action per second at most; revisit with real telemetry
+// rather than treating these as final.
+//
+// Fail-OPEN on limiter outage (unlike the AI/chat/checkout limits above, which fail
+// closed): these guard reversible, non-financial, low-blast-radius actions. A rare
+// Durable Object outage should not stop every like/save/repost/follow on the platform,
+// so a limiter failure here is logged and the action is allowed through instead.
+// =====================================================================================
+const SOCIAL_TOGGLE_LIMITS = {
+  stamp: { burst: [20, 10], sustained: [90, 60] },
+  repost: { burst: [15, 10], sustained: [60, 60] },
+  save: { burst: [20, 10], sustained: [90, 60] },
+  follow: { burst: [10, 10], sustained: [30, 60] },
+  shortLike: { burst: [20, 10], sustained: [90, 60] },
+  shortSave: { burst: [20, 10], sustained: [90, 60] },
+} as const satisfies Record<string, { burst: readonly [number, number]; sustained: readonly [number, number] }>;
+
+type SocialToggleKind = keyof typeof SOCIAL_TOGGLE_LIMITS;
+
+async function allowSocialAction(
+  userId: string, kind: SocialToggleKind, env: Env
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const policy = SOCIAL_TOGGLE_LIMITS[kind];
+  for (const [label, [max, windowSeconds]] of [["burst", policy.burst], ["sustained", policy.sustained]] as const) {
+    try {
+      const id = env.RATE_LIMITER.idFromName(`social:${kind}:${label}:${userId}`);
+      const response = await env.RATE_LIMITER.get(id).fetch("https://rate-limit/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ windowSeconds, max, cost: 1 }),
+      });
+      const result = response.ok
+        ? (await response.json() as { allowed?: boolean })
+        : { allowed: false };
+      if (!result.allowed) return { allowed: false, retryAfterSeconds: windowSeconds };
+    } catch (error) {
+      console.error("Social rate limiter unavailable, allowing through:", kind, label, error);
+    }
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface ToggleTableConfig {
+  table: string;
+  /** Column holding the entity id (post_id / business_id). */
+  idField: string;
+  /** Column holding the acting user's id (author_id / user_id). */
+  ownerField: string;
+  extraInsertFields?: Record<string, unknown>;
+  /** Insert should be refused while the account has a pending compliance demand. */
+  gateCompliance?: boolean;
+}
+
+const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
+  stamp: { table: "stamps", idField: "post_id", ownerField: "author_id" },
+  repost: { table: "reposts", idField: "post_id", ownerField: "author_id" },
+  save: { table: "saved_items", idField: "post_id", ownerField: "user_id", extraInsertFields: { item_type: "post" }, gateCompliance: true },
+  follow: { table: "business_followers", idField: "business_id", ownerField: "user_id", gateCompliance: true },
+  // Shorts use a separate likes table and a discriminated column on the shared
+  // saved_items table — same abuse profile as the feed-post equivalents above.
+  shortLike: { table: "short_likes", idField: "short_id", ownerField: "user_id", gateCompliance: true },
+  shortSave: { table: "saved_items", idField: "short_id", ownerField: "user_id", extraInsertFields: { item_type: "short" }, gateCompliance: true },
+};
+
+/**
+ * Shared handler for the four social toggles. Desired-state semantics (not
+ * "toggle from"): the caller says what it wants the end state to be, so a
+ * retried or duplicated request converges on the same result instead of
+ * flipping the value twice. Author/owner id is always the authenticated
+ * caller — never trusted from the request body.
+ */
+async function handleSocialToggle(request: Request, env: Env, kind: SocialToggleKind, bodyIdField: string): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const entityId = body[bodyIdField];
+  const desiredState = body.desiredState;
+  if (typeof entityId !== "string" || !UUID_RE.test(entityId) || typeof desiredState !== "boolean") {
+    return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const { allowed, retryAfterSeconds } = await allowSocialAction(userId, kind, env);
+  if (!allowed) {
+    return json(
+      { error: "Too many requests. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds },
+      429,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+
+  const cfg = TOGGLE_TABLES[kind];
+
+  if (desiredState && cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  if (desiredState) {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        apikey: env.SUPABASE_ANON_KEY,
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ [cfg.idField]: entityId, [cfg.ownerField]: userId, ...cfg.extraInsertFields }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    });
+    if (!r.ok) {
+      const errBody = (await r.json().catch(() => ({}))) as { code?: string };
+      // 23505 (unique_violation): the row already exists — the desired state already
+      // holds, which is exactly what was asked for. Idempotent success, not an error.
+      if (errBody?.code !== "23505") {
+        console.error(`social ${kind} insert failed:`, r.status, errBody);
+        const forbidden = r.status === 403 || errBody?.code === "42501";
+        return json(
+          { error: forbidden ? "You cannot perform this action." : "Could not complete the action.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+          forbidden ? 403 : 502,
+        );
+      }
+    }
+  } else {
+    const params = new URLSearchParams({ [cfg.idField]: `eq.${entityId}`, [cfg.ownerField]: `eq.${userId}` });
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}?${params.toString()}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=minimal" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    });
+    // A delete matching zero rows (already removed) is still a 2xx from PostgREST —
+    // idempotent by construction, nothing special to handle.
+    if (!r.ok) {
+      console.error(`social ${kind} delete failed:`, r.status, await r.text().catch(() => ""));
+      return json({ error: "Could not complete the action.", code: "SERVER_ERROR" }, 502);
+    }
+  }
+
+  return json({ success: true, state: desiredState });
+}
+
+const handleSocialStamp = (request: Request, env: Env) => handleSocialToggle(request, env, "stamp", "postId");
+const handleSocialRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "repost", "postId");
+const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(request, env, "save", "postId");
+const handleSocialFollow = (request: Request, env: Env) => handleSocialToggle(request, env, "follow", "businessId");
+const handleSocialShortLike = (request: Request, env: Env) => handleSocialToggle(request, env, "shortLike", "shortId");
+const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle(request, env, "shortSave", "shortId");
 
 // --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
@@ -658,7 +840,7 @@ interface ChatTurn {
 
 export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
   if (!Array.isArray(messages)) return [];
-  return messages
+  const bounded = messages
     .filter(
       (m): m is ChatTurn =>
         !!m &&
@@ -668,63 +850,196 @@ export function sanitizeChatMessages(messages: unknown): ChatTurn[] {
     )
     .map((m) => ({ role: m.role, content: normalizeUserText(m.content, CHAT_MAX_CHARS) }))
     .slice(-CHAT_MAX_MESSAGES);
+
+  // Preserve the most recent context when the aggregate budget is reached. This keeps
+  // latency and spend bounded even when every individual turn is at its own maximum.
+  let remaining = CHAT_MAX_TOTAL_CHARS;
+  const newestFirst: ChatTurn[] = [];
+  for (let index = bounded.length - 1; index >= 0 && remaining > 0; index -= 1) {
+    const message = bounded[index];
+    const content = normalizeUserText(message.content, Math.min(CHAT_MAX_CHARS, remaining));
+    if (!content.trim()) continue;
+    newestFirst.push({ role: message.role, content });
+    remaining -= content.length;
+  }
+  return newestFirst.reverse();
 }
 
-async function callWorkersAI(
+interface ChatCallOptions {
+  temperature?: number;
+  maxTokens?: number;
+  reasoningEffort?: "low" | "medium" | "high";
+  sessionAffinity?: string;
+}
+
+/**
+ * Wait only until a streaming provider produces its first byte. Once streaming
+ * begins the timer is cleared, so a valid long answer is never cut off by a fixed
+ * wall-clock timeout. Only one upstream chunk is buffered.
+ */
+async function fetchStreamingWithFirstByteTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS);
+  try {
+    const upstream = await fetch(url, { ...init, signal: controller.signal });
+    if (!upstream.ok) return upstream;
+    if (!upstream.body) throw new Error("CHAT_EMPTY_STREAM");
+
+    const reader = upstream.body.getReader();
+    let first = await reader.read();
+    while (!first.done && first.value.byteLength === 0) first = await reader.read();
+    if (first.done) throw new Error("CHAT_EMPTY_STREAM");
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        streamController.enqueue(first.value);
+        void (async () => {
+          try {
+            while (true) {
+              const next = await reader.read();
+              if (next.done) {
+                streamController.close();
+                return;
+              }
+              if (next.value.byteLength > 0) streamController.enqueue(next.value);
+            }
+          } catch (error) {
+            streamController.error(error);
+          }
+        })();
+      },
+      cancel(reason) {
+        return reader.cancel(reason);
+      },
+    });
+
+    return new Response(stream, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: upstream.headers,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function callWorkersAIModel(
+  modelId: string,
   conversation: Array<{ role: string; content: string }>,
   env: Env,
-  opts: {
-    temperature?: number;
-    max_tokens?: number;
-    reasoning_effort?: "low" | "medium" | "high";
-    session_affinity?: string;
-  } = {}
+  opts: ChatCallOptions = {}
 ): Promise<Response> {
-  // With an AI Gateway configured, use its universal ("compat") OpenAI endpoint, where the
-  // model must carry the provider prefix (`workers-ai/@cf/...`). Without a gateway, call the
-  // Workers AI OpenAI-compatible endpoint directly with the bare model id.
-  const url = env.AI_GATEWAY_ID
+  // The primary model is Cloudflare-hosted Workers AI. The separately authorized
+  // Gemini fallback below still passes through the same authenticated AI Gateway.
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
-  const model = env.AI_GATEWAY_ID ? `workers-ai/${GLM_MODEL}` : GLM_MODEL;
+  const model = useGateway ? `workers-ai/${modelId}` : modelId;
+  const maxTokens = opts.maxTokens ?? MAX_CHAT_TOKENS;
 
-  return fetch(url, {
+  return fetchStreamingWithFirstByteTimeout(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
       "Content-Type": "application/json",
-      // Only the gateway itself needs this (Authenticated Gateway is enabled on
-      // immigration-chatbot); the direct Workers AI endpoint ignores/doesn't need it.
-      ...(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN
-        ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` }
+      ...(useGateway
+        ? {
+            "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+            // Keep useful cost/latency metadata, but never persist prompts or answers.
+            "cf-aig-collect-log-payload": "false",
+            // Chat is personalized; never serve or store it as a shared gateway cache entry.
+            "cf-aig-skip-cache": "true",
+          }
         : {}),
-      ...(opts.session_affinity ? { "x-session-affinity": opts.session_affinity.slice(0, 128) } : {}),
+      ...(opts.sessionAffinity ? { "x-session-affinity": opts.sessionAffinity.slice(0, 128) } : {}),
     },
     body: JSON.stringify({
       model,
       messages: conversation,
       stream: true,
-      // GLM-4.7-Flash is a reasoning model: it spends completion tokens on an internal
-      // "reasoning" pass before emitting the final answer, and that reasoning is billed
-      // against max_tokens. A low cap (e.g. 1024) can exhaust the budget mid-thought and
-      // return empty content. Default generously; callers doing long-form generation pass
-      // an explicit, even higher max_tokens.
-      max_tokens: opts.max_tokens ?? 3072,
       temperature: opts.temperature ?? 0.7,
-      ...(opts.reasoning_effort ? { reasoning_effort: opts.reasoning_effort } : {}),
+      ...(modelId === GLM_MODEL
+        ? {
+            max_completion_tokens: maxTokens,
+            reasoning_effort: opts.reasoningEffort ?? "low",
+          }
+        : { max_tokens: maxTokens }),
     }),
-    // Bounds only "never got a response at all" — once bytes start streaming,
-    // AbortSignal.timeout still fires at this wall-clock mark regardless of
-    // activity, so this is intentionally generous (see FETCH_TIMEOUT.CHAT_MS)
-    // rather than tuned to a typical response time.
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.CHAT_MS),
   });
+}
+
+const callWorkersAI = (
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  opts: ChatCallOptions = {}
+) => callWorkersAIModel(GLM_MODEL, conversation, env, opts);
+
+const callWorkersAIFallback = (
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  opts: ChatCallOptions = {}
+) => {
+  if (!env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN) {
+    throw new Error("CHAT_FALLBACK_NOT_CONFIGURED");
+  }
+  const url =
+    `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`;
+  return fetchStreamingWithFirstByteTimeout(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      // The Google provider key stays in AI Gateway's managed Provider Keys store.
+      // Do not send the Workers AI credential as a provider Authorization header.
+      "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+      "cf-aig-collect-log-payload": "false",
+      "cf-aig-skip-cache": "true",
+      ...(opts.sessionAffinity ? { "x-session-affinity": opts.sessionAffinity.slice(0, 128) } : {}),
+    },
+    body: JSON.stringify({
+      model: CHAT_FALLBACK_MODEL,
+      messages: conversation,
+      stream: true,
+      max_tokens: opts.maxTokens ?? MAX_CHAT_TOKENS,
+      temperature: opts.temperature ?? 0.7,
+    }),
+  });
+};
+
+export function shouldFallbackChatStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+async function discardUpstream(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Best effort only; never read or log a provider error body.
+  }
+}
+
+function chatProviderConfigured(env: Env): boolean {
+  return !!(
+    env.CLOUDFLARE_ACCOUNT_ID &&
+    env.CLOUDFLARE_API_TOKEN &&
+    env.SIGNING_SECRET &&
+    (!env.AI_GATEWAY_ID || env.CF_AI_GATEWAY_TOKEN)
+  );
+}
+
+async function chatSessionAffinity(userId: string, env: Env): Promise<string> {
+  const pseudonym = await hmacHex(`chat-affinity:${userId}`, env.SIGNING_SECRET);
+  return `himmih-${pseudonym.slice(0, 32)}`;
 }
 
 async function handleChat(request: Request, env: Env): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!chatProviderConfigured(env)) {
+    console.error("chat_provider_configuration_missing");
+    return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
+  }
 
   let body: {
     messages?: unknown;
@@ -786,21 +1101,56 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     ? Math.min(2, Math.max(0, body.temperature)) : undefined;
   const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens)
     ? Math.min(MAX_CHAT_TOKENS, Math.max(1, Math.trunc(body.max_tokens))) : undefined;
-  const reasoningEffort = body.reasoning_effort === "low" || body.reasoning_effort === "medium" || body.reasoning_effort === "high"
-    ? body.reasoning_effort : undefined;
+  // The server owns the speed/cost policy. A modified client cannot opt into a slower,
+  // more expensive reasoning tier for the casual streaming chat route.
+  const reasoningEffort = "low" as const;
 
   try {
-    const upstream = await callWorkersAI(conversation, env, {
+    const callOptions: ChatCallOptions = {
       temperature,
-      max_tokens: maxTokens,
-      reasoning_effort: reasoningEffort,
-      session_affinity: `himmih-${userId}`,
-    });
+      maxTokens,
+      reasoningEffort,
+      // Never forward the Supabase user id. A stable HMAC keeps gateway affinity
+      // useful without creating a cross-system personal identifier.
+      sessionAffinity: await chatSessionAffinity(userId, env),
+    };
 
-    if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => "");
-      console.error("Workers AI error:", upstream.status, errText);
-      await refundUsage(token, usage.usageEventId, "Workers AI upstream error", env);
+    let upstream: Response | null = null;
+    let retryWithFallback = false;
+    let finalStage: "primary" | "fallback" = "primary";
+
+    try {
+      upstream = await callWorkersAI(conversation, env, callOptions);
+    } catch {
+      console.warn("chat_upstream_retry", { stage: "primary", reason: "first_byte_or_network" });
+      retryWithFallback = true;
+    }
+
+    if (upstream && !upstream.ok && shouldFallbackChatStatus(upstream.status)) {
+      console.warn("chat_upstream_retry", { stage: "primary", status: upstream.status });
+      await discardUpstream(upstream);
+      upstream = null;
+      retryWithFallback = true;
+    }
+
+    if (retryWithFallback) {
+      finalStage = "fallback";
+      try {
+        upstream = await callWorkersAIFallback(conversation, env, callOptions);
+      } catch {
+        console.error("chat_upstream_unavailable", {
+          stage: "fallback",
+          reason: "first_byte_or_network",
+        });
+        upstream = null;
+      }
+    }
+
+    if (!upstream || !upstream.ok) {
+      const status = upstream?.status ?? 0;
+      if (upstream) await discardUpstream(upstream);
+      console.error("chat_upstream_unavailable", { stage: finalStage, status });
+      await refundUsage(token, usage.usageEventId, "Chat upstream unavailable", env);
       return json(
         { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
         502
@@ -821,12 +1171,13 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
         ...SECURITY_HEADERS,
       },
     });
-  } catch (error: any) {
-    console.error("Chat handler error:", error);
+  } catch {
+    // Do not log exception messages: fetch errors may contain provider URLs or response detail.
+    console.error("chat_handler_exception");
     await refundUsage(token, usage.usageEventId, "Chat handler exception", env);
     return json(
       { error: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes." },
-      500
+      502
     );
   }
 }
@@ -862,14 +1213,20 @@ async function callGemini(model: string, body: any, env: Env): Promise<string> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(useGateway ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}` } : {}),
+      ...(useGateway
+        ? {
+            "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+            "cf-aig-collect-log-payload": "false",
+            "cf-aig-skip-cache": "true",
+          }
+        : {}),
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS),
   });
   if (!r.ok) {
-    const errText = await r.text();
-    const err = new Error(`Gemini ${r.status}: ${errText}`);
+    await discardUpstream(r);
+    const err = new Error("GEMINI_UPSTREAM_ERROR");
     (err as any).status = r.status;
     throw err;
   }
@@ -956,9 +1313,9 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   }
   // Every cascade attempt failed — no content was ever delivered, so refund the deduction.
   await refundUsage(token, usage.usageEventId, "Gemini generation failed", env);
-  // lastError.message carries the raw upstream response text (`Gemini ${status}: ${body}`) —
-  // useful for our own logs, not something to hand an end user. Log the real one, return generic.
-  console.error("Gemini cascade exhausted:", lastError?.message || lastError);
+  // Preserve operational status without persisting prompts, document payloads, provider
+  // response bodies, credential-bearing URLs, or exception messages.
+  console.error("gemini_cascade_exhausted", { status: Number(lastError?.status ?? 0) });
   return json({ error: "Não foi possível gerar o conteúdo. Tenta novamente em instantes." }, 500);
 }
 
@@ -2151,6 +2508,24 @@ export default {
       }
       if (pathname === "/api/delete" && request.method === "POST") {
         return await handleDelete(request, env);
+      }
+      if (pathname === "/api/social/stamp" && request.method === "POST") {
+        return await handleSocialStamp(request, env);
+      }
+      if (pathname === "/api/social/repost" && request.method === "POST") {
+        return await handleSocialRepost(request, env);
+      }
+      if (pathname === "/api/social/save" && request.method === "POST") {
+        return await handleSocialSave(request, env);
+      }
+      if (pathname === "/api/social/follow" && request.method === "POST") {
+        return await handleSocialFollow(request, env);
+      }
+      if (pathname === "/api/social/short-like" && request.method === "POST") {
+        return await handleSocialShortLike(request, env);
+      }
+      if (pathname === "/api/social/short-save" && request.method === "POST") {
+        return await handleSocialShortSave(request, env);
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);

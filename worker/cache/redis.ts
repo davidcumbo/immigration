@@ -30,10 +30,13 @@ import { Redis } from '@upstash/redis/cloudflare';
 
 /** Redis-relevant slice of the Worker env. Kept structural so Env stays the source of truth. */
 export interface RedisEnv {
+  CACHE_KV?: KVNamespace;
   UPSTASH_REDIS_REST_URL?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
   /** Kill switch. Set to the string "false" to run the platform with the cache bypassed. */
   REDIS_CACHE_ENABLED?: string;
+  /** Independent kill switch for the persistent Workers KV fallback. */
+  KV_CACHE_ENABLED?: string;
 }
 
 /** Hard ceiling on any single Redis round trip. Past this the answer is worth less than the wait. */
@@ -96,12 +99,20 @@ let clientKey = '';
  * if REDIS_CACHE_ENABLED is flipped to "false" without a redeploy of application code.
  */
 export function cacheIsEnabled(env: RedisEnv): boolean {
+  return redisCacheIsEnabled(env) || kvCacheIsEnabled(env);
+}
+
+export function redisCacheIsEnabled(env: RedisEnv): boolean {
   if (env.REDIS_CACHE_ENABLED === 'false') return false;
   return Boolean(env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
 }
 
+export function kvCacheIsEnabled(env: RedisEnv): boolean {
+  return env.KV_CACHE_ENABLED !== 'false' && Boolean(env.CACHE_KV);
+}
+
 function getClient(env: RedisEnv): Redis | null {
-  if (!cacheIsEnabled(env)) return null;
+  if (!redisCacheIsEnabled(env)) return null;
   // Re-create only if the binding actually changed (it does not, in practice). The URL is
   // used as the identity probe rather than the token so no secret is compared or retained
   // beyond the client the SDK already holds.

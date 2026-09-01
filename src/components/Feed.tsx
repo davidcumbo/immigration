@@ -45,6 +45,7 @@ import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
+import { useRouteUiState } from '../hooks/useRouteUiState';
 import { AnimatePresence, motion } from 'motion/react';
 
 type FeedMode = 'text' | 'video';
@@ -52,6 +53,7 @@ type FeedMode = 'text' | 'video';
 // Ordem das abas para o gesto de deslizar sobre o rodapé — a mesma da barra de
 // modos abaixo, para que "deslizar para a esquerda" siga o que se vê no ecrã.
 const FEED_MODES = ['text', 'video'] as const;
+const isFeedMode = (value: unknown): value is FeedMode => value === 'text' || value === 'video';
 
 // Keep the home feed independent from BlogPage. Importing the page's complete
 // article catalogue here used to pull the entire blog route into the first
@@ -181,7 +183,13 @@ export function Feed() {
 
   // Text is the feed's main mode: videos are kept out of it entirely and only
   // shown when the reader switches to the video tab.
-  const [feedMode, setFeedMode] = useState<FeedMode>('text');
+  const [feedMode, setFeedMode] = useRouteUiState(
+    session?.user?.id,
+    '/',
+    'mode',
+    'text' as FeedMode,
+    isFeedMode,
+  );
   // The story composer opens over the feed, from the + in the mode bar below —
   // posting a story never leaves the page for /turismo.
   const [isComposingStory, setIsComposingStory] = useState(false);
@@ -801,19 +809,30 @@ export function Feed() {
 
   if (isLoading) {
     return (
-      <div className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
+      <>
+      <Stories />
+      <div data-static-shell="home-feed" aria-busy="true" className="max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-4">
+            <nav aria-label="Modos do feed" className="flex min-h-14 items-center justify-between rounded-sm border border-border bg-surface p-3">
+              <button type="button" disabled className="px-4 text-sm font-bold text-accent">Texto</button>
+              <div className="flex gap-2">
+                <Link to="/search" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><Search size={15} /></Link>
+                <Link to="/messages" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><MessageSquare size={15} /></Link>
+              </div>
+              <button type="button" disabled className="px-4 text-sm font-bold text-muted-foreground">Shorts</button>
+            </nav>
             <PostSkeleton />
             <PostSkeleton />
             <PostSkeleton />
           </div>
           <div className="lg:col-span-4 space-y-6 hidden lg:block">
-            <div className="bg-surface border border-border/50 rounded-sm p-5 h-64 animate-pulse" />
-            <div className="bg-surface border border-border/50 rounded-sm p-5 h-64 animate-pulse" />
+            <div className="bg-surface border border-border/50 rounded-sm p-5 min-h-64"><h2 className="mb-4 font-bold text-foreground">Descobrir</h2><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-4/5" /></div>
+            <div className="bg-surface border border-border/50 rounded-sm p-5 min-h-64"><h2 className="mb-4 font-bold text-foreground">Sugestões</h2><Skeleton className="h-4 w-full mb-3" /><Skeleton className="h-4 w-3/4" /></div>
           </div>
         </div>
       </div>
+      </>
     );
   }
 

@@ -107,7 +107,9 @@ export function realtimeQueryOptions(): DomainQueryOptions {
   return {
     staleTime: QUERY_TIMING.realtimeStaleTime,
     gcTime: QUERY_TIMING.defaultGcTime,
-    refetchOnMount: true,
+    // Initial snapshot + Realtime owns normal freshness. A route remount is
+    // not a data-change signal and must not repeat the snapshot request.
+    refetchOnMount: false,
     // Reconnect is the one moment a Realtime-backed cache MUST reconcile: the
     // channel was down, so any event during the gap was missed entirely.
     refetchOnReconnect: true,

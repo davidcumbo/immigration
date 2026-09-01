@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, MapPin, Calendar, Search, Filter, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useParams } from 'react-router-dom';
@@ -9,6 +10,8 @@ import { supabase } from '../lib/supabase';
 import { ScholarshipCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface Scholarship {
   id: string;
@@ -28,8 +31,18 @@ export function ScholarshipsPage() {
   const { t } = useLanguage();
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [scholarships, setScholarships] = useState<Scholarship[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: scholarships = [], isLoading: loading } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.catalog.scholarships(),
+    queryFn: async (): Promise<Scholarship[]> => {
+      const { data, error } = await supabase
+        .from('scholarships')
+        .select('*')
+        .order('deadline', { ascending: true });
+      if (error) throw error;
+      return (data || []) as Scholarship[];
+    },
+  });
   const [selectedScholarship, setSelectedScholarship] = useState<Scholarship | null>(null);
 
   useEffect(() => {
@@ -38,27 +51,6 @@ export function ScholarshipsPage() {
       if (scholarship) setSelectedScholarship(scholarship);
     }
   }, [scholarshipId, scholarships]);
-
-  useEffect(() => {
-    fetchScholarships();
-  }, []);
-
-  const fetchScholarships = async () => {
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('scholarships')
-        .select('*')
-        .order('deadline', { ascending: true });
-
-      if (error) throw error;
-      setScholarships(data || []);
-    } catch (error) {
-      console.error('Error fetching scholarships:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const LEVELS = [
     { id: 'all', label: t('all') },

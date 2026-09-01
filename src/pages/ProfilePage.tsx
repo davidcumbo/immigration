@@ -21,6 +21,13 @@ import { CoverPicker } from '../components/CoverPicker';
 import { PostCoverEditor } from '../components/PostCoverEditor';
 import { PostCarousel } from '../components/PostCarousel';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
+import { useAuth } from '../lib/AuthContext';
+import { useRouteUiState } from '../hooks/useRouteUiState';
+import { shouldShowInitialSkeleton } from '../lib/initialLoading';
+
+type ProfileTab = 'posts' | 'about' | 'reposts' | 'reservations' | 'saved' | 'journey';
+const isProfileTab = (value: unknown): value is ProfileTab =>
+  ['posts', 'about', 'reposts', 'reservations', 'saved', 'journey'].includes(String(value));
 
 /** Short "25 Aug" style label for a cover event. Falls back to the raw value
  *  rather than rendering "Invalid Date" if the column is ever malformed. */
@@ -37,9 +44,12 @@ export function ProfilePage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { session, profile: authenticatedProfile } = useAuth();
+  const sessionUser = session?.user;
+  const effectiveId = profileId || sessionUser?.id;
+  const isOwnProfile = !profileId || profileId === sessionUser?.id;
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
-  const [session, setSession] = useState<any>(null);
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -58,7 +68,13 @@ export function ProfilePage() {
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'posts' | 'about' | 'reposts' | 'reservations' | 'saved' | 'journey'>('posts');
+  const [activeTab, setActiveTab] = useRouteUiState(
+    sessionUser?.id,
+    profileId ? '/profile/' + profileId : '/profile',
+    'tab',
+    (isOwnProfile ? 'journey' : 'posts') as ProfileTab,
+    isProfileTab,
+  );
   const [isActivating, setIsActivating] = useState(false);
   const [activationRequestSent, setActivationRequestSent] = useState(false);
   const [showRejectedModal, setShowRejectedModal] = useState(false);
@@ -87,12 +103,13 @@ export function ProfilePage() {
     };
   }, [selectedSavedItem]);
   useEffect(() => {
+    if (!showCreatePost) return;
     const fetchGroups = async () => {
       const { data } = await supabase.from('community_groups').select('id, name').order('name');
       if (data) setAllCommunityGroups(data);
     };
     fetchGroups();
-  }, []);
+  }, [showCreatePost]);
 
   useEffect(() => {
     const youtubeUrl = extractYouTubeUrl(newPostContent);
@@ -101,18 +118,6 @@ export function ProfilePage() {
       setNewPostVideoUrl(youtubeUrl);
     }
   }, [newPostContent, postType]);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session || null);
-      if (!profileId || profileId === session?.user?.id) {
-        setActiveTab('journey');
-      }
-    });
-  }, [profileId]);
-
-  const sessionUser = session?.user;
-  const effectiveId = profileId || sessionUser?.id;
 
   // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`): load the post
   // straight into the same composer used to create one, instead of a second form.
@@ -166,10 +171,8 @@ export function ProfilePage() {
     // Only re-run when the `edit` param itself changes, not on every session poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams.get('edit'), sessionUser?.id]);
-  const isOwnProfile = !profileId || profileId === sessionUser?.id;
-
   const { data: profile, isLoading: loadingProfile } = useQuery({
-    queryKey: ['profile', effectiveId],
+    queryKey: queryKeys.profiles.detail(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
       const { data, error } = await supabase
@@ -184,10 +187,17 @@ export function ProfilePage() {
     },
     enabled: !!effectiveId,
     staleTime: 1000 * 60 * 5,
+    // The auth bootstrap already fetched the signed-in member's profile. Reuse
+    // that data in this same query while it synchronizes instead of flashing a
+    // second full-page skeleton. Public profiles still cold-load normally.
+    placeholderData:
+      isOwnProfile && authenticatedProfile?.id === effectiveId
+        ? authenticatedProfile
+        : undefined,
   });
 
   const { data: communityStats } = useQuery({
-    queryKey: ['profile-community-stats', effectiveId],
+    queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
     queryFn: async () => {
       const [{ count }, { data: lastAttended }] = await Promise.all([
         supabase.from('event_participants').select('id', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
@@ -207,6 +217,11 @@ export function ProfilePage() {
   useEffect(() => {
     if (profile) {
       const fetchAds = async () => {
+        const cacheKey = ['profiles', 'cover-ads', profile.continent || '', profile.country || ''] as const;
+        const cached = queryClient.getQueryData<any[]>(cacheKey);
+        const cachedState = queryClient.getQueryState(cacheKey);
+        if (cached) setAds(cached);
+        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
         try {
           const now = new Date().toISOString();
           const { data: allAds } = await supabase
@@ -223,6 +238,7 @@ export function ProfilePage() {
               return continentMatch && countryMatch;
             });
             setAds(filtered);
+            queryClient.setQueryData(cacheKey, filtered);
           }
         } catch (error) {
           console.error('Error fetching ads:', error);
@@ -232,6 +248,11 @@ export function ProfilePage() {
 
       const fetchCoverEvents = async () => {
         if (!profile.country) return;
+        const cacheKey = ['profiles', 'cover-events', profile.country] as const;
+        const cached = queryClient.getQueryData<any[]>(cacheKey);
+        const cachedState = queryClient.getQueryState(cacheKey);
+        if (cached) setCoverEvents(cached);
+        if (cachedState && Date.now() - cachedState.dataUpdatedAt < publicContentQueryOptions().staleTime) return;
         try {
           // Match the member's country by name via the countries table, then take
           // the soonest upcoming events there. Columns are listed explicitly —
@@ -251,14 +272,16 @@ export function ProfilePage() {
             .gte('event_date', today)
             .order('event_date', { ascending: true })
             .limit(5);
-          setCoverEvents(eventRows || []);
+          const nextEvents = eventRows || [];
+          setCoverEvents(nextEvents);
+          queryClient.setQueryData(cacheKey, nextEvents);
         } catch (error) {
           console.error('Error fetching cover events:', error);
         }
       };
       fetchCoverEvents();
     }
-  }, [profile]);
+  }, [profile, queryClient]);
 
   // Auto-advance the cover slideshow. Pauses while the pointer is over it (or a
   // control has focus) so it can't slide out from under someone mid-interaction.
@@ -288,7 +311,7 @@ export function ProfilePage() {
   }, [coverSlides.length, isAdPaused]);
 
   const { data: businessProfile } = useQuery({
-    queryKey: ['profile-business-summary', effectiveId],
+    queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
       const { data, error } = await supabase
@@ -412,7 +435,7 @@ export function ProfilePage() {
   const savedItems = Array.isArray(rawSavedItems) ? rawSavedItems : [];
 
   const { data: userPosts, isLoading: loadingPosts } = useQuery({
-    queryKey: ['user-posts', effectiveId],
+    queryKey: queryKeys.profiles.posts(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
@@ -476,7 +499,7 @@ export function ProfilePage() {
   // post's own original timestamp, since repost recency is what the tab is
   // ordered by. Post shape mirrors userPosts above (same PostCard props).
   const { data: userReposts, isLoading: loadingReposts } = useQuery({
-    queryKey: ['user-reposts', effectiveId],
+    queryKey: queryKeys.profiles.reposts(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return [];
       const { data, error } = await supabase
@@ -765,7 +788,7 @@ export function ProfilePage() {
       // 'feed' and 'user-posts' below are the two that actually matter here.
       queryClient.invalidateQueries({ queryKey: ['feed'] });
       if (sessionUser) {
-        queryClient.invalidateQueries({ queryKey: ['user-posts', sessionUser.id] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
       }
     },
     onError: (err) => {
@@ -827,7 +850,7 @@ export function ProfilePage() {
         addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
         setSelectedGroupIds([]);
         resetComposer();
-        queryClient.invalidateQueries({ queryKey: ['user-posts', effectiveId] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(effectiveId || '') });
       } catch (err) {
         console.error('Error submitting video post:', err);
         addToast(t('errorPosting'), 'error');
@@ -855,7 +878,7 @@ export function ProfilePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (loadingProfile) {
+  if (shouldShowInitialSkeleton(profile, loadingProfile)) {
     return (
       <div className="min-h-screen bg-background text-foreground p-4">
         <div className="max-w-5xl mx-auto space-y-8">

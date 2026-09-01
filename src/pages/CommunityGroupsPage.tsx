@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Users, MessageSquare, TrendingUp, ShieldCheck, Loader2 } from 'lucide-react';
 import { CommunityGroupSkeleton } from '../components/ui/Skeleton';
@@ -9,6 +10,8 @@ import { supabase } from '../lib/supabase';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface Group {
   id: string;
@@ -20,17 +23,30 @@ interface Group {
 }
 
 export function CommunityGroupsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: groups = [], isLoading: loading } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.catalog.communityGroups(language),
+    queryFn: async (): Promise<Group[]> => {
+      const { data, error } = await supabase.from('community_groups').select('*').limit(6);
+      if (error) throw error;
+      return data.map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        members: '0',
+        activity: t('high'),
+        icon: item.flag || '',
+        description: `${t('communityGroup')} ${item.name}`,
+      }));
+    },
+  });
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     checkAuth();
-    fetchGroups();
   }, []);
 
   const checkAuth = async () => {
@@ -45,33 +61,6 @@ export function CommunityGroupsPage() {
       if (data?.role === 'admin') {
         setIsAdmin(true);
       }
-    }
-  };
-
-  const fetchGroups = async () => {
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('community_groups')
-        .select('*')
-        .limit(6);
-
-      if (error) throw error;
-
-      const formattedData = data.map((item: any) => ({
-        id: item.id,
-        name: item.name,
-        members: '0',
-        activity: t('high'),
-        icon: item.flag || '',
-        description: `${t('communityGroup')} ${item.name}`
-      }));
-
-      setGroups(formattedData);
-    } catch (err) {
-      console.error('Error fetching groups:', err);
-    } finally {
-      setLoading(false);
     }
   };
 

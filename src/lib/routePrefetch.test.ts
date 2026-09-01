@@ -23,10 +23,10 @@ describe('prefetchRoute', () => {
     expect(() => prefetchRoute(undefined)).not.toThrow();
   });
 
-  it('only ever registers the four high-probability routes named in the brief', async () => {
+  it('only ever registers the high-probability routes named in the brief', async () => {
     const { routeImporters } = await import('./routePrefetch');
     expect(Object.keys(routeImporters).sort()).toEqual(
-      ['/blog', '/eventos', '/shorts', '/specialists'].sort()
+      ['/blog', '/eventos', '/profile', '/shorts', '/specialists'].sort()
     );
   });
 

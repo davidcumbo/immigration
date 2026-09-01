@@ -26,14 +26,19 @@ interface Job {
 import { Avatar } from '../components/Avatar';
 import { useNavigate, useParams } from 'react-router-dom';
 import { JobCardSkeleton, Skeleton } from '../components/ui/Skeleton';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 export function JobsPage() {
   const { id: jobId } = useParams();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const jobsKey = queryKeys.catalog.jobs();
+  const [jobs, setJobs] = useState<Job[]>(() => queryClient.getQueryData<Job[]>(jobsKey) || []);
+  const [loading, setLoading] = useState(() => !queryClient.getQueryData(jobsKey));
   const [searchTerm, setSearchTerm] = useState('');
   const [locationTerm, setLocationTerm] = useState('');
   const [showPostModal, setShowPostModal] = useState(false);
@@ -61,7 +66,7 @@ export function JobsPage() {
   useEffect(() => {
     const init = async () => {
       try {
-        setLoading(true);
+        setLoading(!queryClient.getQueryData(jobId ? queryKeys.catalog.jobDetail(jobId) : jobsKey));
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
 
@@ -71,7 +76,11 @@ export function JobsPage() {
         // endpoint instead of attempting — and discarding the error from — the full list.
         if (!session) {
           if (jobId) {
-            const publicJob = await fetchPublicJob(jobId);
+            const publicJob = await queryClient.fetchQuery({
+              ...publicContentQueryOptions(),
+              queryKey: queryKeys.catalog.jobDetail(jobId),
+              queryFn: () => fetchPublicJob(jobId),
+            });
             if (publicJob) {
               setJobs([publicJob as unknown as Job]);
               setSelectedJob(publicJob as unknown as Job);
@@ -81,14 +90,19 @@ export function JobsPage() {
           return;
         }
 
-        const [jobsRes, savedRes] = await Promise.all([
-          supabase
-            .from('jobs')
-            .select(`
-              *,
-              author:profiles(full_name, avatar_url)
-            `)
-            .order('created_at', { ascending: false }),
+        const [cachedJobs, savedRes] = await Promise.all([
+          queryClient.fetchQuery({
+            ...publicContentQueryOptions(),
+            queryKey: jobsKey,
+            queryFn: async () => {
+              const { data, error } = await supabase
+                .from('jobs')
+                .select(`*, author:profiles(full_name, avatar_url)`)
+                .order('created_at', { ascending: false });
+              if (error) throw error;
+              return (data || []) as Job[];
+            },
+          }),
           supabase
             .from('saved_items')
             .select('job_id')
@@ -96,12 +110,11 @@ export function JobsPage() {
             .eq('item_type', 'job')
         ]);
 
-        if (jobsRes.error) throw jobsRes.error;
-        setJobs(jobsRes.data || []);
+        setJobs(cachedJobs);
 
         // Don't auto-set selectedJob for modal, unless from URL
-        if (jobId && jobsRes.data) {
-          const job = jobsRes.data.find((j: any) => j.id === jobId);
+        if (jobId) {
+          const job = cachedJobs.find((j: any) => j.id === jobId);
           if (job) {
             setSelectedJob(job);
             setShowDetailModal(true);
@@ -119,7 +132,7 @@ export function JobsPage() {
     };
 
     init();
-  }, [jobId]);
+  }, [jobId, queryClient]);
 
   const fetchSavedJobs = async (userId: string) => {
     try {
@@ -176,17 +189,20 @@ export function JobsPage() {
 
   const fetchJobs = async () => {
     try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('jobs')
-        .select(`
-          *,
-          author:profiles(full_name, avatar_url)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setJobs(data || []);
+      setLoading(!queryClient.getQueryData(jobsKey));
+      const data = await queryClient.fetchQuery({
+        ...publicContentQueryOptions(),
+        queryKey: jobsKey,
+        queryFn: async () => {
+          const { data, error } = await supabase
+            .from('jobs')
+            .select(`*, author:profiles(full_name, avatar_url)`)
+            .order('created_at', { ascending: false });
+          if (error) throw error;
+          return (data || []) as Job[];
+        },
+      });
+      setJobs(data);
       if (data && data.length > 0) {
         setSelectedJob(data[0]);
       }
@@ -214,6 +230,7 @@ export function JobsPage() {
       
       setShowPostModal(false);
       setNewJob({ title: '', location: '', country: '', description: '' });
+      await queryClient.invalidateQueries({ queryKey: jobsKey });
       fetchJobs();
       addToast(t('jobPosted'), 'success');
     } catch (err) {

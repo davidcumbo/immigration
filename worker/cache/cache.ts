@@ -22,7 +22,7 @@
 
 import { cacheKeys } from './keys';
 import { logCacheOutcome, recordCacheEvent, recordRedisLatency } from './metrics';
-import { cacheIsEnabled, redisCall, type RedisEnv } from './redis';
+import { cacheIsEnabled, kvCacheIsEnabled, redisCall, type RedisEnv } from './redis';
 import { TTL, withJitter } from './ttl';
 
 /**
@@ -30,6 +30,67 @@ import { TTL, withJitter } from './ttl';
  * has published. One short beat only — never a retry loop.
  */
 const STAMPEDE_REREAD_DELAY_MS = 60;
+const KV_EDGE_CACHE_TTL_SECONDS = 30;
+const KV_MIN_EXPIRATION_TTL_SECONDS = 60;
+
+interface KvEnvelope {
+  value: unknown;
+  expiresAt: number;
+}
+
+function isKvEnvelope(value: unknown): value is KvEnvelope {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<KvEnvelope>;
+  return 'value' in candidate
+    && typeof candidate.expiresAt === 'number'
+    && Number.isFinite(candidate.expiresAt);
+}
+
+async function kvGet(env: RedisEnv, key: string): Promise<unknown | null> {
+  if (!kvCacheIsEnabled(env)) return null;
+  try {
+    const envelope = await env.CACHE_KV!.get<KvEnvelope>(key, {
+      type: 'json',
+      cacheTtl: KV_EDGE_CACHE_TTL_SECONDS,
+    });
+    if (!isKvEnvelope(envelope)) {
+      if (envelope !== null) void env.CACHE_KV!.delete(key);
+      return null;
+    }
+    if (envelope.expiresAt <= Date.now()) {
+      void env.CACHE_KV!.delete(key);
+      return null;
+    }
+    return envelope.value;
+  } catch {
+    return null;
+  }
+}
+
+async function kvSet(env: RedisEnv, key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+  if (!kvCacheIsEnabled(env)) return false;
+  try {
+    await env.CACHE_KV!.put(key, JSON.stringify({
+      value,
+      expiresAt: Date.now() + ttlSeconds * 1_000,
+    } satisfies KvEnvelope), {
+      expirationTtl: Math.max(KV_MIN_EXPIRATION_TTL_SECONDS, ttlSeconds),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function kvDelete(env: RedisEnv, key: string): Promise<boolean> {
+  if (!kvCacheIsEnabled(env)) return false;
+  try {
+    await env.CACHE_KV!.delete(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -59,17 +120,22 @@ export async function cacheGet<T>(
   if (!result.ok) {
     if (!result.skipped) recordCacheEvent(resource, 'cache_error');
     else recordCacheEvent(resource, 'circuit_open');
-    return null;
-  }
-  if (result.value === null || result.value === undefined) return null;
-
-  if (!validate(result.value)) {
+  } else if (result.value !== null && result.value !== undefined && validate(result.value)) {
+    return result.value;
+  } else if (result.value !== null && result.value !== undefined) {
     // Poisoned or stale-shaped payload: drop it rather than let it be re-served.
     recordCacheEvent(resource, 'cache_error');
     void cacheDelete(env, key, resource);
+  }
+
+  const kvValue = await kvGet(env, key);
+  if (kvValue === null || kvValue === undefined) return null;
+  if (!validate(kvValue)) {
+    recordCacheEvent(resource, 'cache_error');
+    void kvDelete(env, key);
     return null;
   }
-  return result.value;
+  return kvValue;
 }
 
 export async function cacheSet<T>(
@@ -81,20 +147,25 @@ export async function cacheSet<T>(
 ): Promise<boolean> {
   if (!cacheIsEnabled(env)) return false;
 
-  const result = await redisCall(env, (redis) =>
-    redis.set(key, value as unknown, { ex: withJitter(ttlSeconds) }),
-  );
+  const ttl = withJitter(ttlSeconds);
+  const [result, kvWritten] = await Promise.all([
+    redisCall(env, (redis) => redis.set(key, value as unknown, { ex: ttl })),
+    kvSet(env, key, value, ttl),
+  ]);
   if (result.latencyMs > 0) recordRedisLatency(resource, result.latencyMs);
-  if (result.ok) recordCacheEvent(resource, 'cache_write');
-  else if (!result.skipped) recordCacheEvent(resource, 'cache_error');
-  return result.ok;
+  if (result.ok || kvWritten) recordCacheEvent(resource, 'cache_write');
+  else if (!result.skipped || kvCacheIsEnabled(env)) recordCacheEvent(resource, 'cache_error');
+  return result.ok || kvWritten;
 }
 
 export async function cacheDelete(env: RedisEnv, key: string, resource: string): Promise<boolean> {
   if (!cacheIsEnabled(env)) return false;
-  const result = await redisCall(env, (redis) => redis.del(key));
-  if (result.ok) recordCacheEvent(resource, 'cache_invalidation');
-  return result.ok;
+  const [result, kvDeleted] = await Promise.all([
+    redisCall(env, (redis) => redis.del(key)),
+    kvDelete(env, key),
+  ]);
+  if (result.ok || kvDeleted) recordCacheEvent(resource, 'cache_invalidation');
+  return result.ok || kvDeleted;
 }
 
 /**
@@ -113,7 +184,10 @@ export async function cacheInvalidate(
   if (!cacheIsEnabled(env) || keys.length === 0) return;
   // One pipelined round trip rather than one per key — the free tier bills commands, and a
   // multi-key invalidation is the common case.
-  await redisCall(env, (redis) => redis.del(...keys));
+  await Promise.all([
+    redisCall(env, (redis) => redis.del(...keys)),
+    ...keys.map((key) => kvDelete(env, key)),
+  ]);
   recordCacheEvent(resource, 'cache_invalidation');
 }
 

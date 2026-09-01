@@ -27,6 +27,8 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
 
 export function SpecialistSettingsPage() {
   const { t, translateValue } = useLanguage();
@@ -34,25 +36,30 @@ export function SpecialistSettingsPage() {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // Settings include private contact fields, so this key lives under a
+  // non-persisted viewer-scoped root rather than the public business cache.
+  const businessKey = queryKeys.admin.specialistSettings(user?.id);
+  const cachedBusinessProfile = queryClient.getQueryData<any>(businessKey);
+  const formValues = (data: any) => ({
+    bio: data?.bio || '',
+    address: data?.address || '',
+    email: data?.email || '',
+    phone: data?.phone || '',
+    logo_url: data?.logo_url || '',
+    cover_url: data?.cover_url || '',
+    continent_id: data?.continent_id || '',
+    country_id: data?.country_id || '',
+  });
   const [activeSection, setActiveSection] = useState<'info' | 'contact' | 'appearance'>('info');
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedBusinessProfile);
   const [isUploading, setIsUploading] = useState({ logo: false, cover: false });
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
 
-  const [formData, setFormData] = useState({
-    bio: '',
-    address: '',
-    email: '',
-    phone: '',
-    logo_url: '',
-    cover_url: '',
-    continent_id: '',
-    country_id: ''
-  });
-  const [originalData, setOriginalData] = useState<any>(null);
+  const [formData, setFormData] = useState(() => formValues(cachedBusinessProfile));
+  const [originalData, setOriginalData] = useState<any>(() => cachedBusinessProfile ? formValues(cachedBusinessProfile) : null);
 
   useEffect(() => {
     if (user) {
@@ -62,14 +69,20 @@ export function SpecialistSettingsPage() {
 
   const fetchBusinessProfile = async () => {
     try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('business_profiles')
-        .select('*')
-        .eq('owner_id', user?.id)
-        .maybeSingle();
-
-      if (error) throw error;
+      setLoading(!queryClient.getQueryData(businessKey));
+      const data = await queryClient.fetchQuery({
+        ...sensitiveQueryOptions(),
+        queryKey: businessKey,
+        queryFn: async () => {
+          const { data, error } = await supabase
+            .from('business_profiles')
+            .select('*')
+            .eq('owner_id', user?.id)
+            .maybeSingle();
+          if (error) throw error;
+          return data;
+        },
+      });
       
       if (!data) {
         addToast(t('noBusinessProfileFound') || 'Perfil de especialista não encontrado.', 'error');
@@ -77,16 +90,7 @@ export function SpecialistSettingsPage() {
         return;
       }
 
-      const initialValues = {
-        bio: data.bio || '',
-        address: data.address || '',
-        email: data.email || '',
-        phone: data.phone || '',
-        logo_url: data.logo_url || '',
-        cover_url: data.cover_url || '',
-        continent_id: data.continent_id || '',
-        country_id: data.country_id || ''
-      };
+      const initialValues = formValues(data);
 
       setFormData(initialValues);
       setOriginalData(initialValues);
@@ -179,6 +183,7 @@ export function SpecialistSettingsPage() {
       if (error) throw error;
       
       setOriginalData({ ...formData });
+      queryClient.setQueryData(businessKey, (current: any) => ({ ...current, ...updatePayload }));
       queryClient.invalidateQueries({ queryKey: ['business-profile', user.id] });
       addToast(t('specialistProfileSaved') || 'Perfil de especialista atualizado com sucesso!', 'success');
     } catch (err) {

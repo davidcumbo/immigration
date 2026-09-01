@@ -31,6 +31,21 @@ const ENV = {
   UPSTASH_REDIS_REST_TOKEN: 'test-token-not-a-real-secret',
 };
 
+const kvStore = new Map<string, string>();
+const kv = {
+  get: vi.fn(async (key: string) => {
+    const raw = kvStore.get(key);
+    return raw ? JSON.parse(raw) : null;
+  }),
+  put: vi.fn(async (key: string, value: string) => {
+    kvStore.set(key, value);
+  }),
+  delete: vi.fn(async (key: string) => {
+    kvStore.delete(key);
+  }),
+} as unknown as KVNamespace;
+const KV_ENV = { CACHE_KV: kv };
+
 const GEO = {
   continents: [{ id: 1, name: 'Europa' }],
   countries: [{ id: 10, name: 'Portugal', continent_id: 1 }],
@@ -52,6 +67,10 @@ beforeEach(() => {
   behaviour.del.mockReset();
   behaviour.set.mockResolvedValue('OK');
   behaviour.del.mockResolvedValue(1);
+  kvStore.clear();
+  vi.mocked(kv.get).mockClear();
+  vi.mocked(kv.put).mockClear();
+  vi.mocked(kv.delete).mockClear();
   resetCircuitBreaker();
   resetRedisClient();
   resetMetrics();
@@ -142,6 +161,41 @@ describe('D. Redis write failure', () => {
 
     expect(result).toEqual(GEO);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Workers KV fallback', () => {
+  it('serves the second read from KV without touching Postgres', async () => {
+    const firstLoad = vi.fn().mockResolvedValue(GEO);
+    await cacheGetOrSet(KV_ENV, options(firstLoad));
+
+    const secondLoad = vi.fn().mockResolvedValue(GEO);
+    const result = await cacheGetOrSet(KV_ENV, options(secondLoad));
+
+    expect(result).toEqual(GEO);
+    expect(firstLoad).toHaveBeenCalledTimes(1);
+    expect(secondLoad).not.toHaveBeenCalled();
+    expect(kv.put).toHaveBeenCalledTimes(1);
+    expect(kv.get).toHaveBeenCalled();
+  });
+
+  it('writes a bounded expiration TTL and deletes KV during invalidation', async () => {
+    await cacheGetOrSet(KV_ENV, options(vi.fn().mockResolvedValue(GEO)));
+    const putOptions = vi.mocked(kv.put).mock.calls[0]?.[2] as { expirationTtl?: number };
+    expect(putOptions.expirationTtl).toBeGreaterThanOrEqual(60);
+    expect(putOptions.expirationTtl).toBeLessThanOrEqual(TTL.REFERENCE_GEO);
+
+    await cacheInvalidate(KV_ENV, [cacheKeys.referenceGeo()], 'reference_geo');
+    expect(kv.delete).toHaveBeenCalledWith(cacheKeys.referenceGeo());
+    expect(kvStore.has(cacheKeys.referenceGeo())).toBe(false);
+  });
+
+  it('honours the independent KV kill switch', async () => {
+    const load = vi.fn().mockResolvedValue(GEO);
+    await cacheGetOrSet({ ...KV_ENV, KV_CACHE_ENABLED: 'false' }, options(load));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(kv.get).not.toHaveBeenCalled();
+    expect(kv.put).not.toHaveBeenCalled();
   });
 });
 

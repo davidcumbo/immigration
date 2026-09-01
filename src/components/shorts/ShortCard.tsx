@@ -4,7 +4,7 @@ import {
   Bookmark, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
   Volume2, VolumeX, X,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
+import { socialApi } from '../../lib/socialApi';
 import { useAuth } from '../../lib/AuthContext';
 import { useToast } from '../../lib/ToastContext';
 import { REPORT_REASONS } from '../../lib/reportReasons';
@@ -148,10 +148,7 @@ export function ShortCard({
     if (!requireAuth() || !user) return;
     setBusy('follow');
     try {
-      const { error } = await supabase
-        .from('business_followers')
-        .insert({ business_id: short.business_page_id, user_id: user.id });
-      if (error && error.code !== '23505') throw error;
+      await socialApi.follow(short.business_page_id, true);
       onCountsChange(short.id, { viewer_following: true });
       // "Followed after watching" is one of the strongest quality signals there is, so it
       // is reported explicitly rather than inferred from the follower table later.

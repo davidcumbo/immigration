@@ -90,6 +90,7 @@ export const QUERY_ROOTS = Object.freeze([
   'reference',
   'credits',
   'admin',
+  'catalog',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -165,6 +166,7 @@ export const queryKeys = {
 
   messages: {
     all: ['messages'] as const,
+    supportContact: () => ['messages', 'support-contact'] as const,
     conversations: (viewerId: ViewerId) => viewerScoped(['messages', 'conversations'], viewerId),
     thread: (viewerId: ViewerId, conversationId: string) =>
       viewerScoped(['messages', 'thread', conversationId], viewerId),
@@ -193,6 +195,8 @@ export const queryKeys = {
     all: ['bookings'] as const,
     forUser: (viewerId: ViewerId) => viewerScoped(['bookings', 'for-user'], viewerId),
     forBusiness: (businessId: string) => ['bookings', 'for-business', businessId] as const,
+    forConversation: (viewerId: ViewerId, conversationId: string) =>
+      viewerScoped(['bookings', 'for-conversation', conversationId], viewerId),
     eventReservations: (viewerId: ViewerId) =>
       viewerScoped(['bookings', 'event-reservations'], viewerId),
   },
@@ -237,9 +241,26 @@ export const queryKeys = {
     bySlug: (slug: string) => ['blog', 'slug', slug] as const,
   },
 
+  /** Public catalogue routes that previously refetched through mount effects. */
+  catalog: {
+    all: ['catalog'] as const,
+    specialists: () => ['catalog', 'specialists'] as const,
+    services: () => ['catalog', 'services'] as const,
+    scholarships: () => ['catalog', 'scholarships'] as const,
+    communityGroups: (language = 'default') => ['catalog', 'community-groups', language] as const,
+    jobs: () => ['catalog', 'jobs'] as const,
+    jobDetail: (jobId: string) => ['catalog', 'job', jobId] as const,
+    accommodations: () => ['catalog', 'accommodations'] as const,
+    accommodationDetail: (accommodationId: string) =>
+      ['catalog', 'accommodation', accommodationId] as const,
+    post: (postId: string, viewerId: ViewerId) =>
+      viewerScoped(['catalog', 'post', postId], viewerId),
+  },
+
   market: {
     all: ['market'] as const,
     preview: () => ['market', 'preview'] as const,
+    list: () => ['market', 'list'] as const,
   },
 
   geo: {
@@ -261,11 +282,20 @@ export const queryKeys = {
     all: ['credits'] as const,
     /** Never persisted, never an authorization source. */
     balance: (viewerId: ViewerId) => viewerScoped(['credits', 'balance'], viewerId),
+    dashboard: (viewerId: ViewerId) => viewerScoped(['credits', 'dashboard'], viewerId),
   },
 
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
+    employeeDashboard: (viewerId: ViewerId) =>
+      viewerScoped(['admin', 'employee-dashboard'], viewerId),
+    specialistSettings: (viewerId: ViewerId) =>
+      viewerScoped(['admin', 'specialist-settings'], viewerId),
+    relationships: (viewerId: ViewerId, language: string) =>
+      [...viewerScoped(['admin', 'relationships'], viewerId), language] as const,
+    page: (viewerId: ViewerId, tab: string) =>
+      [...viewerScoped(['admin', 'page'], viewerId), tab] as const,
   },
 } as const;
 

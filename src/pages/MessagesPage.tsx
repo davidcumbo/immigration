@@ -39,6 +39,9 @@ import {
   type OutgoingMessageIntent,
 } from '../lib/messagePayload';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { getRouteUiState, setRouteUiState } from '../lib/routeState';
 import {
   MESSAGE_PAGE_SIZE,
   appendRealtimeMessage,
@@ -72,6 +75,12 @@ interface Conversation {
   avatar?: string;
   isPinned?: boolean;
   businessId?: string;
+}
+
+interface CachedMessageThread {
+  messages: any[];
+  cursor: MessageCursor | null;
+  hasMore: boolean;
 }
 
 const AccommodationPreview = ({ id }: { id: string }) => {
@@ -213,25 +222,45 @@ export function MessagesPage() {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const cachedConversations = user
+    ? queryClient.getQueryData<Conversation[]>(queryKeys.messages.conversations(user.id))
+    : undefined;
+  const cachedSelectedId = user
+    ? getRouteUiState(user.id, '/messages', 'selectedConversation')
+    : undefined;
+  const initialSelected = cachedConversations?.find(item => item.id === cachedSelectedId) || null;
+  const initialThread = user && initialSelected
+    ? queryClient.getQueryData<CachedMessageThread>(queryKeys.messages.thread(user.id, initialSelected.id))
+    : undefined;
   const [adminId, setAdminId] = useState<string | null>(null);
   const [initialBusinessId] = useState(searchParams.get('businessId'));
   const [userToBusinessMap, setUserToBusinessMap] = useState<Map<string, string>>(new Map());
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
-  const [conversationSearch, setConversationSearch] = useState('');
+  const [conversations, setConversations] = useState<Conversation[]>(() => cachedConversations || []);
+  const [selectedConv, setSelectedConv] = useState<Conversation | null>(() => initialSelected);
+  const [conversationSearch, setConversationSearch] = useState(() => {
+    const cached = user ? getRouteUiState(user.id, '/messages', 'search') : undefined;
+    return typeof cached === 'string' ? cached : '';
+  });
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [messages, setMessages] = useState<any[]>(() => initialThread?.messages || []);
+  const [newMessage, setNewMessage] = useState(() => {
+    const draft = user && initialSelected
+      ? getRouteUiState(user.id, '/messages', 'draft:' + initialSelected.id)
+      : undefined;
+    return typeof draft === 'string' ? draft : '';
+  });
+  const [loading, setLoading] = useState(() => !cachedConversations);
+  const [loadingMessages, setLoadingMessages] = useState(() => !initialThread && Boolean(initialSelected));
   // Cursor pagination state. `messageCursor` points at the oldest row currently
   // on screen; null once the history is exhausted.
-  const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(null);
-  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(() => initialThread?.cursor || null);
+  const [hasMoreMessages, setHasMoreMessages] = useState(() => initialThread?.hasMore || false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const skipThreadCacheWriteRef = useRef(false);
 
   // Whether this conversation's table can store a reply. Derived from the
   // schema-backed capability map rather than checked inline, so the UI and the
@@ -245,6 +274,54 @@ export function MessagesPage() {
   useEffect(() => {
     setReplyingTo(null);
   }, [selectedConv?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    queryClient.setQueryData(queryKeys.messages.conversations(user.id), conversations);
+  }, [conversations, queryClient, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    setRouteUiState(user.id, '/messages', 'search', conversationSearch);
+  }, [conversationSearch, user]);
+
+  useEffect(() => {
+    if (!user || !selectedConv) return;
+    skipThreadCacheWriteRef.current = true;
+    setRouteUiState(user.id, '/messages', 'selectedConversation', selectedConv.id);
+    const cached = queryClient.getQueryData<CachedMessageThread>(
+      queryKeys.messages.thread(user.id, selectedConv.id),
+    );
+    if (cached) {
+      setMessages(cached.messages);
+      setMessageCursor(cached.cursor);
+      setHasMoreMessages(cached.hasMore);
+      setLoadingMessages(false);
+    } else {
+      setMessages([]);
+      setMessageCursor(null);
+      setHasMoreMessages(false);
+    }
+    const draft = getRouteUiState(user.id, '/messages', 'draft:' + selectedConv.id);
+    setNewMessage(typeof draft === 'string' ? draft : '');
+  }, [queryClient, selectedConv?.id, user]);
+
+  useEffect(() => {
+    if (!user || !selectedConv) return;
+    if (skipThreadCacheWriteRef.current) {
+      skipThreadCacheWriteRef.current = false;
+      return;
+    }
+    queryClient.setQueryData<CachedMessageThread>(
+      queryKeys.messages.thread(user.id, selectedConv.id),
+      { messages, cursor: messageCursor, hasMore: hasMoreMessages },
+    );
+  }, [hasMoreMessages, messageCursor, messages, queryClient, selectedConv?.id, user]);
+
+  useEffect(() => {
+    if (!user || !selectedConv) return;
+    setRouteUiState(user.id, '/messages', 'draft:' + selectedConv.id, newMessage);
+  }, [newMessage, selectedConv?.id, user]);
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [showServices, setShowServices] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -275,6 +352,13 @@ export function MessagesPage() {
 
   const fetchBookings = async () => {
     if (!selectedConv || !user) return;
+    const cacheKey = queryKeys.bookings.forConversation(user.id, selectedConv.id);
+    const cached = queryClient.getQueryData<any[]>(cacheKey);
+    if (cached) {
+      setBookings(cached);
+      setLoadingBookings(false);
+      return;
+    }
     setLoadingBookings(true);
     try {
       const businessIdFromMap = userToBusinessMap.get(selectedConv.id);
@@ -323,7 +407,9 @@ export function MessagesPage() {
 
       const { data, error } = await query.order('booking_date', { ascending: false });
       if (error) throw error;
-      setBookings(data || []);
+      const nextBookings = data || [];
+      setBookings(nextBookings);
+      queryClient.setQueryData(cacheKey, nextBookings);
     } catch (err) {
       console.error('Error fetching bookings:', err);
     } finally {
@@ -404,22 +490,62 @@ export function MessagesPage() {
   const suppressAutoScrollRef = useRef(false);
 
   useEffect(() => {
+    if (!user || !selectedConv) return;
+    const node = messagesContainerRef.current;
+    if (!node) return;
+    const field = 'scroll:' + selectedConv.id;
+    const saved = getRouteUiState(user.id, '/messages', field);
+    const save = () => {
+      setRouteUiState(user.id, '/messages', field, Math.max(0, Math.round(node.scrollTop)));
+    };
+    node.addEventListener('scroll', save, { passive: true });
+    if (typeof saved === 'number') {
+      suppressAutoScrollRef.current = true;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => { node.scrollTop = saved; });
+      });
+    }
+    return () => {
+      save();
+      node.removeEventListener('scroll', save);
+    };
+  }, [selectedConv?.id, user]);
+
+  useEffect(() => {
     const init = async () => {
       if (user) {
         const supportId = await fetchAdminId();
-        await fetchConversations(user.id, supportId);
+        const cached = queryClient.getQueryData<Conversation[]>(
+          queryKeys.messages.conversations(user.id),
+        );
+        if (cached) {
+          setConversations(cached);
+          const requestedId = searchParams.get('id');
+          if (requestedId) {
+            setSelectedConv(cached.find(item => item.id === requestedId) || null);
+          }
+          setLoading(false);
+        } else {
+          await fetchConversations(user.id, supportId);
+        }
       }
     };
     init();
-  }, [user]);
+  }, [queryClient, user]);
 
   const fetchAdminId = async () => {
+    const cached = queryClient.getQueryData<string | null>(queryKeys.messages.supportContact());
+    if (cached !== undefined) {
+      setAdminId(cached);
+      return cached;
+    }
     // Was a lookup by hardcoded email on profiles. profiles.email is admin-only
     // now, and every user opening Messages ran this — so the support account id
     // comes from an RPC that resolves it server-side instead.
     const { data } = await supabase.rpc('support_contact_id');
     const id = (data as string | null) ?? null;
     if (id) setAdminId(id);
+    queryClient.setQueryData(queryKeys.messages.supportContact(), id);
     // Returned as well as stored: setAdminId only lands on the next render, and
     // fetchConversations runs immediately after this in the same async flow.
     return id;
@@ -632,7 +758,10 @@ export function MessagesPage() {
 
   useEffect(() => {
     if (selectedConv && user) {
-      fetchMessages();
+      const cachedThread = queryClient.getQueryData<CachedMessageThread>(
+        queryKeys.messages.thread(user.id, selectedConv.id),
+      );
+      if (!cachedThread) void fetchMessages();
       fetchBookings(); // Fetch bookings info for count/badge
       
       const adminSubscription = supabase
@@ -695,7 +824,7 @@ export function MessagesPage() {
         void supabase.removeChannel(directSubscription);
       };
     }
-  }, [selectedConv, user, adminId]);
+  }, [selectedConv, user, adminId, queryClient]);
 
   // Both channels above auto-reconnect their own socket after a drop, but a
   // message sent to/from this conversation during the gap is simply missed —
@@ -772,7 +901,9 @@ export function MessagesPage() {
     if (!user || !selectedConv) return;
 
     try {
-      setLoadingMessages(true);
+      // Reconciliation must never replace a renderable cached thread with a
+      // skeleton. Only a conversation with no usable snapshot is initial load.
+      setLoadingMessages(messages.length === 0);
       const page = await fetchMessagePage(null);
       if (!page) return;
 
@@ -986,8 +1117,8 @@ export function MessagesPage() {
         <div className="flex h-[calc(100vh-48px)] bg-background overflow-hidden">
           <div className="w-full md:w-[360px] border-r border-border flex flex-col bg-surface">
             <div className="p-4 border-b border-border bg-surface shrink-0">
-              <div className="h-6 w-32 bg-surface-2 rounded-sm mb-4 animate-pulse" />
-              <div className="h-10 w-full bg-surface-2 rounded-sm animate-pulse" />
+              <h1 className="mb-4 text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
+              <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} /><input disabled aria-label={t('search')} placeholder={t('search')} className="h-10 w-full rounded-sm border border-border bg-background pl-10 pr-3 text-sm" /></div>
             </div>
             <div className="flex-1 overflow-y-auto pt-2 space-y-1.5 p-2">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -996,8 +1127,8 @@ export function MessagesPage() {
             </div>
           </div>
           <div className="flex-1 hidden md:flex flex-col bg-background p-8 justify-center items-center">
-            <Loader2 className="animate-spin text-accent mb-2" size={32} />
-            <span className="text-sm text-muted-foreground font-semibold opacity-85">{t('loadingMessagesPanel')}</span>
+            <MessageSquare className="mb-3 text-muted-foreground" size={32} />
+            <span className="text-sm text-muted-foreground font-semibold">{t('loadingMessagesPanel')}</span>
           </div>
         </div>
       );

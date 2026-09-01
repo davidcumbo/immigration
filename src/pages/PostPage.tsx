@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
@@ -6,27 +7,21 @@ import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostSkeleton } from '../components/ui/Skeleton';
+import { useAuth } from '../lib/AuthContext';
+import { queryKeys } from '../lib/queryKeys';
+import { socialQueryOptions } from '../lib/queryOptions';
+import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 
 export function PostPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const [post, setPost] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState<any>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-    if (id) {
-      fetchPost();
-    }
-  }, [id]);
-
-  const fetchPost = async () => {
-    try {
-      setLoading(true);
+  const { session } = useAuth();
+  const { data: post, isLoading: loading } = useQuery({
+    ...socialQueryOptions(),
+    queryKey: queryKeys.catalog.post(id || '', session?.user.id),
+    enabled: !!id,
+    queryFn: async () => {
       const { data, error } = await supabase
         .from('posts')
         .select(`
@@ -50,7 +45,7 @@ export function PostPage() {
         const isStamped = session ? data.stamps?.some((s: any) => s.author_id === session.user.id) : false;
         const isReposted = session ? data.reposts?.some((r: any) => r.author_id === session.user.id) : false;
 
-        setPost({
+        return {
           id: data.id,
           author: {
             id: isBusinessPost ? data.business.id : data.author_id,
@@ -74,16 +69,13 @@ export function PostPage() {
           isTurismo: data.is_turismo,
           isStamped,
           isReposted
-        });
+        };
       }
-    } catch (err) {
-      console.error('Error fetching post:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return null;
+    },
+  });
 
-  if (loading) {
+  if (shouldShowInitialSkeleton(post, loading)) {
     return (
       <div className="min-h-screen bg-background pt-24 pb-32">
         <div className="max-w-2xl mx-auto px-4">

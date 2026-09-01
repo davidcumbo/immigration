@@ -52,9 +52,10 @@ describe('domain query option factories', () => {
     }
   });
 
-  it('reference data alone skips mount revalidation, since it cannot go stale between deploys', () => {
+  it('reference and realtime data skip mount revalidation', () => {
     expect(referenceQueryOptions().refetchOnMount).toBe(false);
-    for (const factory of [publicContentQueryOptions, socialQueryOptions, realtimeQueryOptions, sensitiveQueryOptions, financialQueryOptions]) {
+    expect(realtimeQueryOptions().refetchOnMount).toBe(false);
+    for (const factory of [publicContentQueryOptions, socialQueryOptions, sensitiveQueryOptions, financialQueryOptions]) {
       expect(factory().refetchOnMount).toBe(true);
     }
   });

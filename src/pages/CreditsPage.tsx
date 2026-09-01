@@ -7,6 +7,10 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../lib/AuthContext';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
 import {
   getWallet,
   getTransactions,
@@ -118,43 +122,49 @@ export function CreditsPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const dashboardKey = queryKeys.credits.dashboard(session?.user.id);
+  const cached = queryClient.getQueryData<any>(dashboardKey);
 
-  const [wallet, setWallet] = useState<CreditWallet | null>(null);
-  const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
-  const [purchases, setPurchases] = useState<CreditPurchase[]>([]);
-  const [packages, setPackages] = useState<CreditPackage[]>([]);
-  const [costs, setCosts] = useState<CreditCost[]>([]);
-  const [usage, setUsage] = useState<AiUsageStatus | null>(null);
-  const [plans, setPlans] = useState<AiPlan[]>([]);
-  const [pendingPurchaseRequest, setPendingPurchaseRequest] = useState<CreditPurchaseRequest | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [wallet, setWallet] = useState<CreditWallet | null>(() => cached?.wallet || null);
+  const [transactions, setTransactions] = useState<CreditTransaction[]>(() => cached?.transactions || []);
+  const [purchases, setPurchases] = useState<CreditPurchase[]>(() => cached?.purchases || []);
+  const [packages, setPackages] = useState<CreditPackage[]>(() => cached?.packages || []);
+  const [costs, setCosts] = useState<CreditCost[]>(() => cached?.costs || []);
+  const [usage, setUsage] = useState<AiUsageStatus | null>(() => cached?.usage || null);
+  const [plans, setPlans] = useState<AiPlan[]>(() => cached?.plans || []);
+  const [pendingPurchaseRequest, setPendingPurchaseRequest] = useState<CreditPurchaseRequest | null>(() => cached?.pendingPurchaseRequest || null);
+  const [loading, setLoading] = useState(() => !cached);
   const [requestingPackageId, setRequestingPackageId] = useState<string | null>(null);
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
   const [activeSection, setActiveSection] = useState<'plans' | 'credits' | 'costs' | 'usage' | 'purchases'>('plans');
 
-  const loadAll = useCallback(async () => {
-    const [w, tx, p, pkgs, c, u, pl, pr] = await Promise.all([
-      getWallet(),
-      getTransactions(),
-      getPurchases(),
-      getPackages(),
-      getCosts(),
-      getMyUsageStatus(),
-      getPlans(),
-      getMyPendingPurchaseRequest(),
-    ]);
-    setWallet(w);
-    setTransactions(tx);
-    setPurchases(p);
-    setPackages(pkgs);
-    setCosts(c);
-    setUsage(u);
-    setPlans(pl);
-    setPendingPurchaseRequest(pr);
-    return w;
-  }, []);
+  const loadAll = useCallback(async (force = false) => {
+    if (force) await queryClient.invalidateQueries({ queryKey: dashboardKey });
+    const snapshot = await queryClient.fetchQuery({
+      ...sensitiveQueryOptions(),
+      queryKey: dashboardKey,
+      queryFn: async () => {
+        const [w, tx, p, pkgs, c, u, pl, pr] = await Promise.all([
+          getWallet(), getTransactions(), getPurchases(), getPackages(),
+          getCosts(), getMyUsageStatus(), getPlans(), getMyPendingPurchaseRequest(),
+        ]);
+        return { wallet: w, transactions: tx, purchases: p, packages: pkgs, costs: c, usage: u, plans: pl, pendingPurchaseRequest: pr };
+      },
+    });
+    setWallet(snapshot.wallet);
+    setTransactions(snapshot.transactions);
+    setPurchases(snapshot.purchases);
+    setPackages(snapshot.packages);
+    setCosts(snapshot.costs);
+    setUsage(snapshot.usage);
+    setPlans(snapshot.plans);
+    setPendingPurchaseRequest(snapshot.pendingPurchaseRequest);
+    return snapshot.wallet;
+  }, [dashboardKey, queryClient]);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,7 +191,7 @@ export function CreditsPage() {
       await requestCreditPurchase(pkg.id);
       addToast(t('aiCreditPurchaseRequestedToast'), 'success');
       navigate('/messages?type=admin');
-      await loadAll();
+      await loadAll(true);
     } catch (err: any) {
       addToast(err.message || 'Não foi possível registar o pedido.', 'error');
     } finally {
@@ -194,7 +204,7 @@ export function CreditsPage() {
       setCancellingPurchaseRequest(true);
       await cancelMyPurchaseRequest();
       addToast(t('aiCancelRequestToast'), 'info');
-      await loadAll();
+      await loadAll(true);
     } catch (err: any) {
       addToast(err.message || 'Não foi possível cancelar o pedido.', 'error');
     } finally {
@@ -223,7 +233,7 @@ export function CreditsPage() {
       setCancellingRequest(true);
       await cancelMyRequest();
       addToast(t('aiCancelRequestToast'), 'info');
-      await loadAll();
+      await loadAll(true);
     } catch (err: any) {
       addToast(err.message || 'Não foi possível cancelar o pedido.', 'error');
     } finally {

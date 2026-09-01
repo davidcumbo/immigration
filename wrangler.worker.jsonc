@@ -8,9 +8,22 @@
   //   React (Pages)  ->  fetch("/api/...")  ->  Worker  ->  Supabase
   "name": "immigration",
   "main": "worker/index.ts",
-  "compatibility_date": "2025-06-05",
+  "compatibility_date": "2026-08-31",
   "compatibility_flags": ["nodejs_compat"],
   "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  // Preserve dashboard-managed bindings and secrets during versioned uploads.
+  "keep_vars": true,
+
+  // Values never live in source. This list documents and validates the bindings
+  // needed for authenticated chat in local development.
+  "secrets": {
+    "required": [
+      "SUPABASE_ANON_KEY",
+      "SIGNING_SECRET",
+      "CLOUDFLARE_API_TOKEN",
+      "CF_AI_GATEWAY_TOKEN"
+    ]
+  },
 
   // No public *.workers.dev URL. Service Bindings don't need one, so keeping the
   // Worker unroutable removes it as a direct attack surface — the API is only
@@ -30,6 +43,11 @@
   // R2 bucket for all user media (replaces Supabase Storage).
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "immigration-media" }
+  ],
+
+  // Persistent, global fail-open fallback for reviewed cache-aside resources.
+  "kv_namespaces": [
+    { "binding": "CACHE_KV", "id": "b9d5f2e5a954497d983bb394b06c7255" }
   ],
 
   // Durable Objects serialize each counter increment. This is required for limits
@@ -55,5 +73,16 @@
     "AI_GATEWAY_ID": "immigration-chatbot"
   },
 
-  "observability": { "enabled": true }
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      // Automatic invocation logs can contain signed query strings. Keep only the
+      // explicit, payload-free operational events emitted by the Worker.
+      "invocation_logs": false,
+      "persist": true
+    },
+    "traces": { "enabled": false }
+  }
 }

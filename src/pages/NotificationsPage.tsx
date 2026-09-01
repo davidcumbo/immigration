@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog } from '../components/ui/PageFilters';
@@ -9,6 +10,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
 
 type Notification = { id: string; title: string | null; content: string | null; message?: string | null; type: string; created_at: string; is_read: boolean; link_path: string | null };
@@ -32,17 +34,25 @@ function getPeriod(createdAt: string): Period {
 }
 
 export function NotificationsPage() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterValue>('all');
   const { t, language } = useLanguage();
   const { session } = useAuth();
   const userId = session?.user?.id;
+  const queryClient = useQueryClient();
+  const cachedNotifications = userId
+    ? queryClient.getQueryData<Notification[]>(queryKeys.notifications.list(userId))
+    : undefined;
+  const [notifications, setNotifications] = useState<Notification[]>(() => cachedNotifications || []);
+  const [loading, setLoading] = useState(() => !cachedNotifications);
   const navigate = useNavigate();
   const labels = copy[language] ?? copy.pt;
 
   useEffect(() => {
-    void fetchNotifications();
+    if (queryClient.getQueryData(queryKeys.notifications.list(userId))) {
+      setLoading(false);
+    } else {
+      void fetchNotifications();
+    }
     if (!userId) return;
     const subscription = supabase.channel(`notifications_page_${userId}`).on('postgres_changes', {
       event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}`,
@@ -64,7 +74,13 @@ export function NotificationsPage() {
     }).subscribe();
     // removeChannel deregisters the channel as well as closing it.
     return () => { void supabase.removeChannel(subscription); };
-  }, [userId]);
+  }, [queryClient, userId]);
+
+  // Private viewer snapshot: memory-only, never on the persistence allowlist.
+  useEffect(() => {
+    if (!userId) return;
+    queryClient.setQueryData(queryKeys.notifications.list(userId), notifications);
+  }, [notifications, queryClient, userId]);
 
   // The Realtime channel above auto-reconnects its own socket after a drop,
   // but an INSERT that happened during the gap is simply missed — the
@@ -111,8 +127,6 @@ export function NotificationsPage() {
   const visibleCount = Object.values(grouped).flat().length;
   const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language];
 
-  if (loading) return <div className="min-h-screen bg-background pt-20 pb-32"><div className="mx-auto max-w-2xl space-y-3 px-4"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div></div>;
-
   return (
     <main className="min-h-screen bg-background pb-24 md:pb-12">
       <div className="mx-auto w-full max-w-3xl">
@@ -129,7 +143,7 @@ export function NotificationsPage() {
           </FilterDialog>}
         />
 
-        {visibleCount === 0 ? <div className="px-6 py-24 text-center">
+        {loading ? <div className="space-y-3 px-4 pt-7 sm:px-6" aria-busy="true"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>

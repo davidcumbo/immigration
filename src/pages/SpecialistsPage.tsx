@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Search, Filter, MapPin, Star, CheckCircle2, Check, ArrowRight, Loader2, User, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion } from 'motion/react';
@@ -9,6 +10,8 @@ import { useBooking } from '../lib/BookingContext';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface Specialist {
   id: string;
@@ -26,54 +29,39 @@ interface Specialist {
 export function SpecialistsPage() {
   const { t } = useLanguage();
   const { openBooking } = useBooking();
-  const [specialists, setSpecialists] = useState<Specialist[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterCategory, setFilterCategory] = useState('all');
-  const [filterLocation, setFilterLocation] = useState('all');
-
-  useEffect(() => {
-    fetchSpecialists();
-  }, []);
-
-  const fetchSpecialists = async () => {
-    try {
-      setLoading(true);
+  const { data: specialists = [], isLoading: loading } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.catalog.specialists(),
+    queryFn: async (): Promise<Specialist[]> => {
       const [businessRes, reviewsRes] = await Promise.all([
         supabase.from('business_profiles').select('*'),
-        supabase.from('reviews').select('business_id, rating')
+        supabase.from('reviews').select('business_id, rating'),
       ]);
-
       if (businessRes.error) throw businessRes.error;
       if (reviewsRes.error) throw reviewsRes.error;
-
-      const formattedData = businessRes.data.map((item: any) => {
-        const businessReviews = reviewsRes.data.filter(r => r.business_id === item.id);
-        const avgRating = businessReviews.length > 0 
-          ? (businessReviews.reduce((acc, r) => acc + r.rating, 0) / businessReviews.length).toFixed(1)
-          : 4.8; // Default if no reviews
-
+      return businessRes.data.map((item: any) => {
+        const businessReviews = reviewsRes.data.filter((review) => review.business_id === item.id);
+        const avgRating = businessReviews.length
+          ? businessReviews.reduce((sum, review) => sum + review.rating, 0) / businessReviews.length
+          : 4.8;
         return {
           id: item.id,
           name: item.business_name,
           categories: item.categories || (item.category ? [item.category] : []),
           avatar: item.logo_url || '',
           location: item.address || 'Portugal',
-          rating: Number(avgRating),
+          rating: Number(avgRating.toFixed(1)),
           reviews: businessReviews.length,
           isVerified: item.is_verified,
           tags: item.tags || [],
-          public_id: item.public_id
+          public_id: item.public_id,
         };
       });
-
-      setSpecialists(formattedData);
-    } catch (err) {
-      console.error('Error fetching specialists:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+  });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterLocation, setFilterLocation] = useState('all');
 
   const filteredSpecialists = specialists.filter(s => {
     const matchSearch = searchTerm.trim() === '' || 

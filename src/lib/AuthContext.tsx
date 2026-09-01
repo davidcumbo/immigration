@@ -8,6 +8,7 @@ import { claimPendingAvatar } from './pendingAvatar';
 import { uploadToR2 } from './storage';
 import { isCurrentUserWorker, logWorkerSession, type WorkerPermission } from './financeClient';
 import { clearPlaybackTokenCache } from './shortsClient';
+import { clearRouteState } from './routeState';
 
 interface WorkerInfo {
   permissions: WorkerPermission[];
@@ -187,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // so clearing the query cache alone would leave the previous account's still-valid
           // media authorization usable by whoever signs in next.
           clearPlaybackTokenCache();
+          clearRouteState();
         }
         lastUserIdRef.current = nextUserId ?? lastUserIdRef.current;
         setSession(session);
@@ -218,6 +220,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     await purgeAllUserData();
     queryClient.clear();
+    clearPlaybackTokenCache();
+    clearRouteState();
     await supabase.auth.signOut();
   };
 

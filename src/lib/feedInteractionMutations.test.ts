@@ -25,6 +25,7 @@ import {
 import { queryKeys } from './queryKeys';
 import { FEED_QUERY_KEY } from './feedQuery';
 import { supabase } from './supabase';
+import { socialApi } from './socialApi';
 
 const VIEWER_A = '11111111-1111-4111-8111-111111111111';
 const VIEWER_B = '22222222-2222-4222-8222-222222222222';
@@ -96,6 +97,9 @@ beforeEach(() => {
     makeFeedData([{ id: POST_ID, type: 'post', likes: 5, reposts: 2, isStamped: false, isReposted: false, isSaved: false }]),
   );
   queryClient.setQueryData(queryKeys.feedInteractions.forViewer(VIEWER_A, 1), makeInteractions());
+  vi.spyOn(socialApi, 'stamp').mockResolvedValue(undefined);
+  vi.spyOn(socialApi, 'repost').mockResolvedValue(undefined);
+  vi.spyOn(socialApi, 'save').mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -129,8 +133,8 @@ describe('withToggled (pure)', () => {
 
 describe('useToggleStamp — optimistic success', () => {
   it('flips the interaction flag immediately, before the mutation resolves', async () => {
-    const { promise, resolve } = deferred<{ error: null }>();
-    vi.spyOn(supabase, 'from').mockReturnValue({ insert: () => promise } as any);
+    const { promise, resolve } = deferred<{ success: true; state: boolean }>();
+    vi.mocked(socialApi.stamp).mockReturnValueOnce(promise);
 
     const { settled } = startMutation(queryClient, STAMP_TOGGLE_CONFIG, VIEWER_A, { postId: POST_ID, isActive: false });
     await flushMicrotasks();
@@ -140,7 +144,7 @@ describe('useToggleStamp — optimistic success', () => {
     const state = queryClient.getQueryData<any>(queryKeys.feedInteractions.forViewer(VIEWER_A, 1));
     expect(state.stamped.has(POST_ID)).toBe(true);
 
-    resolve({ error: null });
+    resolve({ success: true, state: true });
     await settled;
   });
 
@@ -156,9 +160,7 @@ describe('useToggleStamp — optimistic success', () => {
 
 describe('useToggleStamp — rollback on failure', () => {
   it('restores both the flag and the counter when the server rejects the write', async () => {
-    vi.spyOn(supabase, 'from').mockReturnValue({
-      insert: async () => ({ error: { code: '500', message: 'boom' } }),
-    } as any);
+    vi.mocked(socialApi.stamp).mockRejectedValueOnce(new Error('boom'));
 
     await expect(
       runMutation(queryClient, STAMP_TOGGLE_CONFIG, VIEWER_A, { postId: POST_ID, isActive: false }),
@@ -211,13 +213,12 @@ describe('rapid toggle race — like, then unlike before the first settles', () 
     // scenario cancelQueries actually guards — a BACKGROUND QUERY REFETCH
     // resolving after an optimistic write — is covered by the dedicated test
     // below instead.
-    const first = deferred<{ error: null }>();
-    const second = deferred<{ error: null }>();
+    const first = deferred<{ success: true; state: boolean }>();
+    const second = deferred<{ success: true; state: boolean }>();
     let call = 0;
-    vi.spyOn(supabase, 'from').mockImplementation(() => ({
-      insert: () => (++call === 1 ? first.promise : second.promise),
-      delete: () => ({ eq: () => ({ eq: () => (++call === 2 ? second.promise : first.promise) }) }),
-    } as any));
+    vi.mocked(socialApi.stamp).mockImplementation(
+      () => (++call === 1 ? first.promise : second.promise),
+    );
 
     // Tap like...
     const { settled: likeSettled } = startMutation(
@@ -237,8 +238,8 @@ describe('rapid toggle race — like, then unlike before the first settles', () 
       (queryClient.getQueryData<any>(queryKeys.feedInteractions.forViewer(VIEWER_A, 1))).stamped.has(POST_ID),
     ).toBe(false);
 
-    first.resolve({ error: null });
-    second.resolve({ error: null });
+    first.resolve({ success: true, state: true });
+    second.resolve({ success: true, state: false });
     await Promise.allSettled([likeSettled, unlikeSettled]);
 
     const finalState = queryClient.getQueryData<any>(queryKeys.feedInteractions.forViewer(VIEWER_A, 1));

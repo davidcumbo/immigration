@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Calendar, Users, MapPin, Search, Filter, PlusCircle, Clock, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
@@ -9,6 +10,8 @@ import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface EventRow {
   id: string;
@@ -29,8 +32,18 @@ export function EventsPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: events = [], isLoading } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.events.list(),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('events')
+        .select('id, organizer_id, title, category, description, city, event_date, start_time, end_time, max_participants, participant_count, countries(name)')
+        .order('event_date', { ascending: true });
+      if (error) throw error;
+      return (data || []) as unknown as EventRow[];
+    },
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -39,19 +52,6 @@ export function EventsPage() {
   const [onlyMine, setOnlyMine] = useState(false);
 
   const canCreate = profile?.role === 'admin' || ['leader', 'coordinator'].includes(profile?.platform_role);
-
-  useEffect(() => {
-    const fetchEvents = async () => {
-      setIsLoading(true);
-      const { data, error } = await supabase
-        .from('events')
-        .select('id, organizer_id, title, category, description, city, event_date, start_time, end_time, max_participants, participant_count, countries(name)')
-        .order('event_date', { ascending: true });
-      if (!error && data) setEvents(data as any);
-      setIsLoading(false);
-    };
-    fetchEvents();
-  }, []);
 
   const countryOptions = useMemo(() => {
     const names = new Set<string>();

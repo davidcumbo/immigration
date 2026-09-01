@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, Clock, MapPin, Ticket, MessageCircle, ExternalLink, Trash2 as CancelIcon, Loader2, ArrowLeft, Search, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import { Calendar, Clock, MapPin, Ticket, MessageCircle, ExternalLink, Trash2 as CancelIcon, ArrowLeft, Search, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
@@ -164,14 +164,6 @@ export function MyReservationsPage() {
       reg.event?.city?.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-  if (loading || loadingEventRegistrations) {
-    return (
-      <div className="min-h-screen bg-background px-4 py-8 text-foreground flex items-center justify-center">
-        <Loader2 className="animate-spin text-accent" size={32} />
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-10 text-foreground">
       {/* Header */}
@@ -225,7 +217,12 @@ export function MyReservationsPage() {
       </div>
 
       <div className="max-w-4xl mx-auto px-1 sm:px-4 py-8">
-        {filteredBookings.length === 0 && filteredEventRegistrations.length === 0 ? (
+        {loading || loadingEventRegistrations ? (
+          <div className="grid grid-cols-1 gap-4">
+            <BookingCardSkeleton />
+            <BookingCardSkeleton />
+          </div>
+        ) : filteredBookings.length === 0 && filteredEventRegistrations.length === 0 ? (
           <div className="text-center py-20 bg-surface border border-border rounded-sm">
             <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
               <Calendar size={28} className="text-accent" />

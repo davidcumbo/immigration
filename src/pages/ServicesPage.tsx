@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Search, Filter, Star, Clock, ArrowRight, CheckCircle2, Loader2, User, Calendar } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -8,44 +9,24 @@ import { useBooking } from '../lib/BookingContext';
 import { ServiceCardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 export function ServicesPage() {
   const { t, translateValue } = useLanguage();
   const { openBooking } = useBooking();
-  const [services, setServices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-
-  useEffect(() => {
-    fetchServices();
-  }, []);
-
-  const fetchServices = async () => {
-    try {
-      setLoading(true);
+  const { data: services = [], isLoading: loading } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: queryKeys.catalog.services(),
+    queryFn: async (): Promise<any[]> => {
       const { data, error } = await supabase
         .from('services')
-        .select(`
-          *,
-          business_profiles (
-            id,
-            business_name,
-            is_verified,
-            logo_url
-          )
-        `);
-
-      if (error) {
-        console.error('Error fetching services:', error);
-        return;
-      }
-      setServices(data || []);
-    } catch (err) {
-      console.error('Error in fetchServices:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+        .select(`*, business_profiles (id, business_name, is_verified, logo_url)`);
+      if (error) throw error;
+      return (data || []) as unknown as any[];
+    },
+  });
+  const [searchTerm, setSearchTerm] = useState('');
 
   const filteredServices = services.filter(service => 
     service.title.toLowerCase().includes(searchTerm.toLowerCase()) ||

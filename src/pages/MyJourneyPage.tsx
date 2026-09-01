@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { safeExternalHref, safeHref } from '../lib/safeUrl';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../lib/AuthContext';
 import {
   Plane,
   MapPin,
@@ -304,17 +305,25 @@ const invalidateJourneyCache = (userId?: string | null) => {
 export function MyJourneyPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<JourneyProfile | null>(null);
-  const [documents, setDocuments] = useState<JourneyDocument[]>([]);
-  const [expenses, setExpenses] = useState<JourneyExpense[]>([]);
-  const [tasks, setTasks] = useState<JourneyTask[]>([]);
-  const [notes, setNotes] = useState<string>('');
-  const [courses, setCourses] = useState<JourneyCourse[]>([]);
-  const [emergencyContacts, setEmergencyContacts] = useState<JourneyEmergencyContact[]>([]);
-  const [packingList, setPackingList] = useState<JourneyPackingItem[]>([]);
-  const [arrivalChecklist, setArrivalChecklist] = useState<JourneyArrivalStep[]>([]);
+  const { session } = useAuth();
+  const warmJourney =
+    session?.user?.id &&
+    JOURNEY_CACHE.userId === session.user.id &&
+    JOURNEY_CACHE.data &&
+    Date.now() - JOURNEY_CACHE.timestamp < CACHE_TTL
+      ? JOURNEY_CACHE.data
+      : null;
+  const [loading, setLoading] = useState(() => !warmJourney);
+  const [user, setUser] = useState<any>(() => session?.user || null);
+  const [profile, setProfile] = useState<JourneyProfile | null>(() => warmJourney?.profile || null);
+  const [documents, setDocuments] = useState<JourneyDocument[]>(() => warmJourney?.documents || []);
+  const [expenses, setExpenses] = useState<JourneyExpense[]>(() => warmJourney?.expenses || []);
+  const [tasks, setTasks] = useState<JourneyTask[]>(() => warmJourney?.tasks || []);
+  const [notes, setNotes] = useState<string>(() => warmJourney?.notes || '');
+  const [courses, setCourses] = useState<JourneyCourse[]>(() => warmJourney?.courses || []);
+  const [emergencyContacts, setEmergencyContacts] = useState<JourneyEmergencyContact[]>(() => warmJourney?.emergencyContacts || []);
+  const [packingList, setPackingList] = useState<JourneyPackingItem[]>(() => warmJourney?.packingList || []);
+  const [arrivalChecklist, setArrivalChecklist] = useState<JourneyArrivalStep[]>(() => warmJourney?.arrivalChecklist || []);
   const [aiInstructions, setAiInstructions] = useState<any[]>([]);
   // Guards the DB-sync effects below from firing with locally-seeded (localStorage) state
   // before fetchData has loaded the real values from journey_ai_outputs.
@@ -1473,7 +1482,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
   }, [discoveryPlan, user?.id]);  const [docLevel, setDocLevel] = useState<number>(1);
   const [isAutoListing, setIsAutoListing] = useState(false);
-  const [income, setIncome] = useState<any[]>([]);
+  const [income, setIncome] = useState<any[]>(() => warmJourney?.income || []);
   const [isFinancialModalOpen, setIsFinancialModalOpen] = useState(false);
   const [financialModalType, setFinancialModalType] = useState<'income' | 'expense'>('income');
   const [financialDescription, setFinancialDescription] = useState('');
@@ -1615,8 +1624,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     }
 
     try {
-      setLoading(true);
-      
       // Check cache — in-memory hot layer first, then the persistent layer that
       // survives closing the window (the reason revisits no longer refetch).
       const now = Date.now();
@@ -1668,6 +1675,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         return;
       }
 
+      setLoading(true);
       console.info('Loading journey data for:', targetUid);
 
       // Fetch all data in parallel

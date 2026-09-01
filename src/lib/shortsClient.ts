@@ -8,6 +8,7 @@
  */
 
 import { supabase } from './supabase';
+import { socialApi } from './socialApi';
 import type { Json } from './database.types';
 import type { ShortsConfig, ShortsSurface } from './shortsConfig';
 import { DEFAULT_SHORTS_CONFIG, SHORTS_PLAYBACK } from './shortsConfig';
@@ -394,35 +395,17 @@ export async function recordShortEngagement(
   if (error && import.meta.env.DEV) console.warn('shorts engagement failed', error);
 }
 
+// Writes go through the Worker's rate-limited /api/social/short-like and
+// /api/social/short-save routes (production hardening) rather than straight to
+// Supabase — see worker/index.ts handleSocialToggle. The Worker tolerates the
+// desired state already holding (an existing row, or nothing to delete) as
+// success, so a double-tap or retry converges safely without a special case here.
 export async function toggleShortLike(shortId: string, liked: boolean): Promise<void> {
-  const { data: session } = await supabase.auth.getSession();
-  const userId = session.session?.user.id;
-  if (!userId) throw new Error('not-authenticated');
-  if (liked) {
-    const { error } = await supabase.from('short_likes').insert({ short_id: shortId, user_id: userId });
-    // A double-tap racing itself lands as a duplicate key; the desired state is already
-    // reached, so that is a success, not an error worth showing.
-    if (error && error.code !== '23505') throw error;
-  } else {
-    const { error } = await supabase
-      .from('short_likes').delete().eq('short_id', shortId).eq('user_id', userId);
-    if (error) throw error;
-  }
+  await socialApi.shortLike(shortId, liked);
 }
 
 export async function toggleShortSave(shortId: string, saved: boolean): Promise<void> {
-  const { data: session } = await supabase.auth.getSession();
-  const userId = session.session?.user.id;
-  if (!userId) throw new Error('not-authenticated');
-  if (saved) {
-    const { error } = await supabase
-      .from('saved_items').insert({ user_id: userId, item_type: 'short', short_id: shortId });
-    if (error && error.code !== '23505') throw error;
-  } else {
-    const { error } = await supabase
-      .from('saved_items').delete().eq('short_id', shortId).eq('user_id', userId);
-    if (error) throw error;
-  }
+  await socialApi.shortSave(shortId, saved);
 }
 
 export async function setShortNotInterested(shortId: string, value = true): Promise<void> {

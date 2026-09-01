@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Award, Baby, Book, BookOpen, Building2, Calendar, Check, ExternalLink, GraduationCap, Heart, Languages, Mail, MapPin, Phone, Users, Wrench, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useSearchParams } from 'react-router-dom';
-import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { mockInstitutions } from '../data/mockEducationData';
@@ -15,8 +14,7 @@ const icons: Record<string, React.ElementType> = { all:GraduationCap, infantil:B
 
 export function EducationPage() {
   const [params, setParams] = useSearchParams();
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
-  const [loading, setLoading] = useState(true);
+  const institutions = mockInstitutions;
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(params.get('category') || 'all');
   const [country, setCountry] = useState('all');
@@ -26,7 +24,6 @@ export function EducationPage() {
   const categories = [
     ['all',t('all')],['infantil',t('eduInfantil')],['primaria',t('eduPrimaria')],['secundaria',t('eduSecundaria')],['tecnico',t('eduTecnico')],['superior',t('eduSuperior')],['linguas',t('eduLinguas')],['especializada',t('eduEspecializada')],['especial',t('eduEspecial')],['adultos',t('eduAdultos')]
   ];
-  useEffect(()=>{ setInstitutions(mockInstitutions); setLoading(false); },[]);
   useEffect(()=>setCategory(params.get('category') || 'all'),[params]);
   const countries = useMemo(()=>[...new Set(institutions.map(i=>i.country))].filter(Boolean).sort(),[institutions]);
   const results = useMemo(()=>institutions.filter(i=>{
@@ -46,7 +43,7 @@ export function EducationPage() {
         </PageFilterBar>
       </div>
       <div className="mb-5 flex min-h-9 flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground" aria-live="polite"><b className="text-foreground">{results.length}</b> {results.length===1?'instituição encontrada':'instituições encontradas'}</p>{active&&<button onClick={reset} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-surface hover:text-foreground"><X size={15}/>Limpar filtros</button>}</div>
-      {loading?<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">{Array.from({length:6}).map((_,i)=><CardSkeleton key={i}/>)}</div>:results.length===0?<Empty reset={reset} title={t('noInstitutionFound')} text={t('tryChangingFilters')}/>:<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">{results.map((i,n)=><InstitutionCard key={i.id} institution={i} label={categories.find(c=>c[0]===i.category)?.[1]||''} index={n} details={t('viewDetails')} website={t('officialWebsite')} onOpen={()=>setSelected(i)}/>)}</div>}
+      {results.length===0?<Empty reset={reset} title={t('noInstitutionFound')} text={t('tryChangingFilters')}/>:<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">{results.map((i,n)=><InstitutionCard key={i.id} institution={i} label={categories.find(c=>c[0]===i.category)?.[1]||''} index={n} details={t('viewDetails')} website={t('officialWebsite')} onOpen={()=>setSelected(i)}/>)}</div>}
     </div>
     <AnimatePresence>{selected&&<DetailModal institution={selected} onClose={()=>setSelected(null)}/>}</AnimatePresence>
   </main>;

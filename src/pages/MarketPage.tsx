@@ -10,6 +10,9 @@ import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 
 interface MarketItem {
   id: string;
@@ -230,6 +233,9 @@ export function MarketPage() {
   const { t, language } = useLanguage();
   const { session, profile: userProfile } = useAuth();
   const { addToast } = useToast();
+  const queryClient = useQueryClient();
+  const marketItemsKey = queryKeys.market.list();
+  const cachedMarketItems = queryClient.getQueryData<MarketItem[]>(marketItemsKey);
 
   const [activeTab, setActiveTab] = useState<'browse' | 'sell' | 'my-shop' | 'purchases'>('browse');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -240,8 +246,8 @@ export function MarketPage() {
   const [walletStats, setWalletStats] = useState({ total_spent: 0, total_earned: 0 });
 
   // Real Database Market Items List
-  const [marketItems, setMarketItems] = useState<MarketItem[]>([]);
-  const [isLoadingItems, setIsLoadingItems] = useState(true);
+  const [marketItems, setMarketItems] = useState<MarketItem[]>(() => cachedMarketItems || []);
+  const [isLoadingItems, setIsLoadingItems] = useState(() => !cachedMarketItems);
 
   // Real Database Purchase Records
   const [purchasedItems, setPurchasedItems] = useState<PurchaseRecord[]>([]);
@@ -345,12 +351,17 @@ export function MarketPage() {
     }
   };
 
-  const fetchMarketItems = async () => {
-    setIsLoadingItems(true);
+  const fetchMarketItems = async (force = false) => {
+    setIsLoadingItems(!queryClient.getQueryData(marketItemsKey));
     try {
-      const { data, error } = await supabase
-        .from('market_items')
-        .select(`
+      if (force) await queryClient.invalidateQueries({ queryKey: marketItemsKey });
+      const items = await queryClient.fetchQuery({
+        ...publicContentQueryOptions(),
+        queryKey: marketItemsKey,
+        queryFn: async (): Promise<MarketItem[]> => {
+          const { data, error } = await supabase
+            .from('market_items')
+            .select(`
           id,
           name,
           price,
@@ -363,14 +374,10 @@ export function MarketPage() {
           is_digital,
           status,
           seller:profiles(id, full_name, username, avatar_url)
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Erro ao buscar produtos:', error);
-        addToast(t('toastErrLoadMarketAds'), 'error');
-      } else if (data) {
-        const items: MarketItem[] = data.map((d: any) => {
+            `)
+            .order('created_at', { ascending: false });
+          if (error) throw error;
+          return (data || []).map((d: any) => {
           let desc = d.description || '';
           let displayCategory = mapDbCategoryToSubcategory(d.category);
           let currency = 'E';
@@ -412,9 +419,10 @@ export function MarketPage() {
             salesCount: d.sales_count || 0,
             isDigital: d.is_digital,
           };
-        });
-        setMarketItems(items);
-      }
+          });
+        },
+      });
+      setMarketItems(items);
     } catch (err) {
       console.error('Exceção ao buscar produtos:', err);
     } finally {
@@ -590,7 +598,7 @@ export function MarketPage() {
         setCustomImageUrl('');
         
         // Refresh items & stats
-        fetchMarketItems();
+        fetchMarketItems(true);
         
         // Redirect to Browse
         setActiveTab('browse');
@@ -619,7 +627,7 @@ export function MarketPage() {
         addToast(t('errRemoveListingPrefix') + error.message, 'error');
       } else {
         addToast(t('toastListingRemoved'), 'success');
-        fetchMarketItems();
+        fetchMarketItems(true);
       }
     } catch (err) {
       console.error('Exceção ao excluir item:', err);
@@ -676,7 +684,7 @@ export function MarketPage() {
         // Refresh all local databases & dashboards
         await Promise.all([
           fetchWallet(),
-          fetchMarketItems(),
+          fetchMarketItems(true),
           fetchPurchases(),
           fetchSales()
         ]);

@@ -13,11 +13,7 @@ const CompleteProfilePage = lazy(() => import('./pages/CompleteProfilePage').the
 // Same spinner used by the shared <Routes> Suspense boundary further down — kept as one
 // constant so both early-exit branches above render an identical, deliberate loading state
 // instead of a blank screen while their chunk downloads.
-const PAGE_FALLBACK = (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-  </div>
-);
+const PAGE_FALLBACK = <StaticRouteShell />;
 
 // Route pages are code-split (React.lazy) so the initial bundle stays small; each page
 // downloads on first navigation. Rendered inside a <Suspense> boundary (see AppContent).
@@ -46,7 +42,7 @@ const EmployeeDashboardPage = lazy(() => import('./pages/EmployeeDashboardPage')
 const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ default: m.CreditsPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then(m => ({ default: m.SearchPage })));
 const PostPage = lazy(() => import('./pages/PostPage').then(m => ({ default: m.PostPage })));
-const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const ProfilePage = lazy(routeImporters['/profile']);
 const InPersonCommunityPage = lazy(() => import('./pages/InPersonCommunityPage').then(m => ({ default: m.InPersonCommunityPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
@@ -87,7 +83,7 @@ const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then
 const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { supabase } from './lib/supabase';
 import { fetchPublicBusinessProfile } from './lib/publicSeoDetail';
-import { Skeleton, ProfileSkeleton, PostSkeleton } from './components/ui/Skeleton';
+import { Skeleton, ProfileSkeleton, PostSkeleton, StaticRouteShell } from './components/ui/Skeleton';
 import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
@@ -526,7 +522,7 @@ function AppContent() {
         <BookingProvider>
           <Layout>
             <RouteErrorBoundary>
-            <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" /></div>}>
+            <Suspense fallback={PAGE_FALLBACK}>
             <RedditNavigationManager>
               <Route path="/" element={<HomePage />} />
               <Route path="/post/:id" element={<PostPage />} />

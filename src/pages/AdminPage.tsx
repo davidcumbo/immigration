@@ -18,6 +18,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
@@ -337,36 +339,39 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
 export function AdminPage() {
   const { t, translateValue } = useLanguage();
   const { addToast } = useToast();
-  const { worker } = useAuth();
+  const { worker, session } = useAuth();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts';
+  const adminPageKey = queryKeys.admin.page(session?.user.id, activeTab);
+  const cachedAdminPage = queryClient.getQueryData<any>(adminPageKey);
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });
   };
-  const [continents, setContinents] = useState<any[]>([]);
-  const [countries, setCountries] = useState<any[]>([]);
-  const [groups, setGroups] = useState<any[]>([]);
-  const [publicities, setPublicities] = useState<any[]>([]);
+  const [continents, setContinents] = useState<any[]>(() => cachedAdminPage?.continents || []);
+  const [countries, setCountries] = useState<any[]>(() => cachedAdminPage?.countries || []);
+  const [groups, setGroups] = useState<any[]>(() => cachedAdminPage?.groups || []);
+  const [publicities, setPublicities] = useState<any[]>(() => cachedAdminPage?.publicities || []);
   // Pricing plans the administration sells to business pages, and the blank-slate form for
   // adding one. Editing an existing plan is deliberately not offered: a plan a page already
   // submitted against is a quoted price, so it is deactivated and replaced, never rewritten.
-  const [adPlans, setAdPlans] = useState<AdPlan[]>([]);
+  const [adPlans, setAdPlans] = useState<AdPlan[]>(() => cachedAdminPage?.adPlans || []);
   const [adPlanForm, setAdPlanForm] = useState({ name: '', placement: 'feed', duration_days: 7, price: '', display_seconds: 8 });
   const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
-  const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>({});
-  const [users, setUsers] = useState<any[]>([]);
+  const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>(() => cachedAdminPage?.approvalPendingCounts || {});
+  const [users, setUsers] = useState<any[]>(() => cachedAdminPage?.users || []);
   const [userSearch, setUserSearch] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'deactivated' | 'banned'>('all');
-  const [businesses, setBusinesses] = useState<any[]>([]);
-  const [oldUsers, setOldUsers] = useState<any[]>([]);
-  const [oldBusinesses, setOldBusinesses] = useState<any[]>([]);
-  const [activationRequests, setActivationRequests] = useState<any[]>([]);
-  const [chatUsers, setChatUsers] = useState<any[]>([]);
-  const [coverAds, setCoverAds] = useState<any[]>([]);
-  const [scholarships, setScholarships] = useState<any[]>([]);
-  const [reports, setReports] = useState<any[]>([]);
-  const [aiInstructions, setAiInstructions] = useState<any[]>([]);
-  const [instructionUsage, setInstructionUsage] = useState<any[]>([]);
+  const [businesses, setBusinesses] = useState<any[]>(() => cachedAdminPage?.businesses || []);
+  const [oldUsers, setOldUsers] = useState<any[]>(() => cachedAdminPage?.oldUsers || []);
+  const [oldBusinesses, setOldBusinesses] = useState<any[]>(() => cachedAdminPage?.oldBusinesses || []);
+  const [activationRequests, setActivationRequests] = useState<any[]>(() => cachedAdminPage?.activationRequests || []);
+  const [chatUsers, setChatUsers] = useState<any[]>(() => cachedAdminPage?.chatUsers || []);
+  const [coverAds, setCoverAds] = useState<any[]>(() => cachedAdminPage?.coverAds || []);
+  const [scholarships, setScholarships] = useState<any[]>(() => cachedAdminPage?.scholarships || []);
+  const [reports, setReports] = useState<any[]>(() => cachedAdminPage?.reports || []);
+  const [aiInstructions, setAiInstructions] = useState<any[]>(() => cachedAdminPage?.aiInstructions || []);
+  const [instructionUsage, setInstructionUsage] = useState<any[]>(() => cachedAdminPage?.instructionUsage || []);
 
   const usageByInstruction = useMemo(() => {
     const counts = new Map<string, number>();
@@ -424,13 +429,13 @@ export function AdminPage() {
     is_active: true,
     metadata: {}
   });
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [analyticsData, setAnalyticsData] = useState<any>(() => cachedAdminPage?.analyticsData || null);
   const [showCreatePublicityModal, setShowCreatePublicityModal] = useState(false);
 
   // --- AI credits management ---
-  const [creditWallets, setCreditWallets] = useState<any[]>([]);
-  const [creditPackages, setCreditPackages] = useState<any[]>([]);
-  const [creditCosts, setCreditCosts] = useState<any[]>([]);
+  const [creditWallets, setCreditWallets] = useState<any[]>(() => cachedAdminPage?.creditWallets || []);
+  const [creditPackages, setCreditPackages] = useState<any[]>(() => cachedAdminPage?.creditPackages || []);
+  const [creditCosts, setCreditCosts] = useState<any[]>(() => cachedAdminPage?.creditCosts || []);
   const [creditStats, setCreditStats] = useState<{ revenueCents: number; creditsSold: number; creditsUsed: number }>({
     revenueCents: 0,
     creditsSold: 0,
@@ -444,7 +449,7 @@ export function AdminPage() {
   const [editingPackage, setEditingPackage] = useState<any>(null);
   // Pending manual pack-purchase requests — same "confirm the bank transfer in chat, then
   // fulfill here" flow as AI plan subscriptions, just for one-off credit packs (no Stripe).
-  const [creditPurchaseRequests, setCreditPurchaseRequests] = useState<CreditPurchaseRequest[]>([]);
+  const [creditPurchaseRequests, setCreditPurchaseRequests] = useState<CreditPurchaseRequest[]>(() => cachedAdminPage?.creditPurchaseRequests || []);
   const [fulfillingRequest, setFulfillingRequest] = useState<CreditPurchaseRequest | null>(null);
   const [fulfillNote, setFulfillNote] = useState('');
   const [packageForm, setPackageForm] = useState({
@@ -470,9 +475,9 @@ export function AdminPage() {
   const [geralSection, setGeralSection] = useState<GeralSection>('charts');
 
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
-  const [aiPlans, setAiPlans] = useState<AiPlan[]>([]);
-  const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>([]);
-  const [aiActiveSubscriptions, setAiActiveSubscriptions] = useState<AiSubscriptionRow[]>([]);
+  const [aiPlans, setAiPlans] = useState<AiPlan[]>(() => cachedAdminPage?.aiPlans || []);
+  const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>(() => cachedAdminPage?.aiPendingRequests || []);
+  const [aiActiveSubscriptions, setAiActiveSubscriptions] = useState<AiSubscriptionRow[]>(() => cachedAdminPage?.aiActiveSubscriptions || []);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<AiPlan | null>(null);
   const emptyPlanForm = {
@@ -502,7 +507,7 @@ export function AdminPage() {
   const [activateNote, setActivateNote] = useState('');
 
   // Blog Management States
-  const [blogPosts, setBlogPosts] = useState<any[]>([]);
+  const [blogPosts, setBlogPosts] = useState<any[]>(() => cachedAdminPage?.blogPosts || []);
   const [showCreateBlogModal, setShowCreateBlogModal] = useState(false);
   const [editingBlogPost, setEditingBlogPost] = useState<any>(null);
   const [blogForm, setBlogForm] = useState({
@@ -899,7 +904,7 @@ export function AdminPage() {
     }
   };
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedAdminPage);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   // Id of the user whose full profile is open in the users tab (null = show the list).
   const [detailUserId, setDetailUserId] = useState<string | null>(null);
@@ -987,33 +992,13 @@ export function AdminPage() {
   const [deactivationType, setDeactivationType] = useState<'user' | 'business'>('user');
   const [targetId, setTargetId] = useState<string | null>(null);
   const [targetOwnerId, setTargetOwnerId] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(() =>
+    session ? session.user.email === 'edximmigration7@gmail.com' : null,
+  );
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.email === 'edximmigration7@gmail.com') {
-        setIsAdmin(true);
-      } else if (session) {
-        setIsAdmin(false);
-      } else {
-        setIsAdmin(null); // Still loading or not logged in
-      }
-    });
-
-    const checkAdmin = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user.email === 'edximmigration7@gmail.com') {
-        setIsAdmin(true);
-      } else if (session) {
-        setIsAdmin(false);
-      }
-    };
-    checkAdmin();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
+    setIsAdmin(session ? session.user.email === 'edximmigration7@gmail.com' : null);
+  }, [session]);
 
   // Layered on top of isAdmin rather than replacing it: the admin path is
   // unchanged, a worker is anyone (non-admin) with an active row in
@@ -1033,9 +1018,60 @@ export function AdminPage() {
 
   useEffect(() => {
     if (access === 'admin' || access === 'worker') {
+      const warm = queryClient.getQueryData<any>(adminPageKey);
+      if (warm) {
+        setContinents(warm.continents || []);
+        setCountries(warm.countries || []);
+        setGroups(warm.groups || []);
+        setPublicities(warm.publicities || []);
+        setAdPlans(warm.adPlans || []);
+        setApprovalPendingCounts(warm.approvalPendingCounts || {});
+        setUsers(warm.users || []);
+        setBusinesses(warm.businesses || []);
+        setOldUsers(warm.oldUsers || []);
+        setOldBusinesses(warm.oldBusinesses || []);
+        setActivationRequests(warm.activationRequests || []);
+        setChatUsers(warm.chatUsers || []);
+        setCoverAds(warm.coverAds || []);
+        setScholarships(warm.scholarships || []);
+        setReports(warm.reports || []);
+        setAiInstructions(warm.aiInstructions || []);
+        setInstructionUsage(warm.instructionUsage || []);
+        setAnalyticsData(warm.analyticsData || null);
+        setCreditWallets(warm.creditWallets || []);
+        setCreditPackages(warm.creditPackages || []);
+        setCreditCosts(warm.creditCosts || []);
+        setCreditPurchaseRequests(warm.creditPurchaseRequests || []);
+        setAiPlans(warm.aiPlans || []);
+        setAiPendingRequests(warm.aiPendingRequests || []);
+        setAiActiveSubscriptions(warm.aiActiveSubscriptions || []);
+        setBlogPosts(warm.blogPosts || []);
+        setBadReviewPages(warm.badReviewPages || []);
+        setLoading(false);
+        return;
+      }
       fetchData();
     }
-  }, [activeTab, access]);
+  }, [activeTab, access, adminPageKey, queryClient]);
+
+  useEffect(() => {
+    if (loading || (access !== 'admin' && access !== 'worker')) return;
+    queryClient.setQueryData(adminPageKey, {
+      continents, countries, groups, publicities, adPlans, approvalPendingCounts,
+      users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
+      coverAds, scholarships, reports, aiInstructions, instructionUsage,
+      analyticsData, creditWallets, creditPackages, creditCosts,
+      creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
+      blogPosts, badReviewPages,
+    });
+  }, [
+    loading, access, adminPageKey, queryClient, continents, countries, groups,
+    publicities, adPlans, approvalPendingCounts, users, businesses, oldUsers,
+    oldBusinesses, activationRequests, chatUsers, coverAds, scholarships,
+    reports, aiInstructions, instructionUsage, analyticsData, creditWallets,
+    creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
+    aiPendingRequests, aiActiveSubscriptions, blogPosts, badReviewPages,
+  ]);
 
   // A worker can only ever land on a tab their permissions map to — reachable
   // by the sidebar (which only renders permitted buttons) or a bookmarked/
@@ -1119,7 +1155,7 @@ export function AdminPage() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      setLoading(!queryClient.getQueryData(adminPageKey));
       if (activeTab === 'geral') {
         const [
           { data: profiles },

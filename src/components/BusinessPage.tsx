@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { socialApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
@@ -902,29 +903,14 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       }
 
       if (savedPostIds.has(postId)) {
-        const { error } = await supabase
-          .from('saved_items')
-          .delete()
-          .eq('user_id', session.user.id)
-          .eq('post_id', postId)
-          .eq('item_type', 'post');
-        
-        if (error) throw error;
+        await socialApi.save(postId, false);
         setSavedPostIds(prev => {
           const next = new Set(prev);
           next.delete(postId);
           return next;
         });
       } else {
-        const { error } = await supabase
-          .from('saved_items')
-          .insert({
-            user_id: session.user.id,
-            post_id: postId,
-            item_type: 'post'
-          });
-        
-        if (error) throw error;
+        await socialApi.save(postId, true);
         setSavedPostIds(prev => new Set(prev).add(postId));
       }
     } catch (err) {
@@ -941,13 +927,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       }
 
       if (stampedPostIds.has(postId)) {
-        const { error } = await supabase
-          .from('stamps')
-          .delete()
-          .eq('author_id', session.user.id)
-          .eq('post_id', postId);
-        
-        if (error) throw error;
+        await socialApi.stamp(postId, false);
         setStampedPostIds(prev => {
           const next = new Set(prev);
           next.delete(postId);
@@ -955,14 +935,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         });
         setPosts(prev => prev.map(p => p.id === postId ? { ...p, likes_count: Math.max(0, (p.likes_count || 0) - 1) } : p));
       } else {
-        const { error } = await supabase
-          .from('stamps')
-          .insert({
-            author_id: session.user.id,
-            post_id: postId
-          });
-        
-        if (error) throw error;
+        await socialApi.stamp(postId, true);
         setStampedPostIds(prev => new Set(prev).add(postId));
         setPosts(prev => prev.map(p => p.id === postId ? { ...p, likes_count: (p.likes_count || 0) + 1 } : p));
       }

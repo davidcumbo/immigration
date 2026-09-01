@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { supabase } from './supabase';
+import { socialApi } from './socialApi';
 import { queryKeys, type ViewerId } from './queryKeys';
 import { FEED_QUERY_KEY } from './feedQuery';
 
@@ -248,25 +248,16 @@ function useInteractionToggle(viewerId: ViewerId, config: ToggleConfig) {
 /**
  * Like / stamp.
  *
- * The insert tolerates 23505 (unique violation) as success: a double-tap, a
- * retry, or two devices racing all mean "the stamp exists", which is exactly
- * the state the caller asked for. That is what makes this toggle safe to
- * repeat — idempotent in effect, without needing an idempotency key.
+ * Writes go through the Worker's rate-limited `/api/social/stamp` route
+ * (production hardening) rather than straight to Supabase — see
+ * `worker/index.ts` `handleSocialToggle`. The Worker itself tolerates the
+ * desired state already holding (an existing row, or nothing to delete) as
+ * success, so this stays idempotent in effect without an idempotency key.
  */
 export const STAMP_TOGGLE_CONFIG: ToggleConfig = {
   field: 'stamped',
-  apply: async (postId, viewer, nextValue) => {
-    if (!nextValue) {
-      const { error } = await supabase
-        .from('stamps')
-        .delete()
-        .eq('post_id', postId)
-        .eq('author_id', viewer);
-      if (error) throw error;
-      return;
-    }
-    const { error } = await supabase.from('stamps').insert({ post_id: postId, author_id: viewer });
-    if (error && error.code !== '23505') throw error;
+  apply: async (postId, _viewer, nextValue) => {
+    await socialApi.stamp(postId, nextValue);
   },
 };
 
@@ -274,21 +265,11 @@ export function useToggleStamp(viewerId: ViewerId) {
   return useInteractionToggle(viewerId, STAMP_TOGGLE_CONFIG);
 }
 
-/** Repost. Same idempotency reasoning as the stamp above. */
+/** Repost. Same Worker-mediated idempotency reasoning as the stamp above. */
 export const REPOST_TOGGLE_CONFIG: ToggleConfig = {
   field: 'reposted',
-  apply: async (postId, viewer, nextValue) => {
-    if (!nextValue) {
-      const { error } = await supabase
-        .from('reposts')
-        .delete()
-        .eq('post_id', postId)
-        .eq('author_id', viewer);
-      if (error) throw error;
-      return;
-    }
-    const { error } = await supabase.from('reposts').insert({ post_id: postId, author_id: viewer });
-    if (error && error.code !== '23505') throw error;
+  apply: async (postId, _viewer, nextValue) => {
+    await socialApi.repost(postId, nextValue);
   },
 };
 
@@ -307,21 +288,8 @@ export function useToggleRepost(viewerId: ViewerId) {
  */
 export const SAVE_TOGGLE_CONFIG: ToggleConfig = {
   field: 'saved',
-  apply: async (postId, viewer, nextValue) => {
-    if (!nextValue) {
-      const { error } = await supabase
-        .from('saved_items')
-        .delete()
-        .eq('user_id', viewer)
-        .eq('post_id', postId)
-        .eq('item_type', 'post');
-      if (error) throw error;
-      return;
-    }
-    const { error } = await supabase
-      .from('saved_items')
-      .insert({ user_id: viewer, post_id: postId, item_type: 'post' });
-    if (error && error.code !== '23505') throw error;
+  apply: async (postId, _viewer, nextValue) => {
+    await socialApi.save(postId, nextValue);
   },
   onSettledExtra: (queryClient, viewer) => {
     queryClient.invalidateQueries({ queryKey: queryKeys.profiles.saved(viewer) });

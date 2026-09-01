@@ -37,6 +37,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 
@@ -326,7 +327,7 @@ export function SettingsPage() {
       }
 
       await refreshProfile();
-      queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.profiles.detail(user.id) });
       addToast(t('profileSavedSuccessfully'), 'success');
     } catch (err: any) {
       console.error('Error saving profile:', err);

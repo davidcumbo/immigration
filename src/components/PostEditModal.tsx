@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { FEED_QUERY_KEY } from '../lib/feedQuery';
+import { queryKeys } from '../lib/queryKeys';
 import {
   DEFAULT_TEXT_ALIGN,
   DEFAULT_VERTICAL_ALIGN,
@@ -81,7 +82,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
         queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY }),
         // No 'posts' root has ever existed as a query key — this used to
         // invalidate a key nothing had ever used, silently doing nothing.
-        queryClient.invalidateQueries({ queryKey: ['user-posts', session.user.id] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(session.user.id) }),
       ]);
       addToast(t('postUpdated') || 'Publicação atualizada.', 'success');
       onClose();

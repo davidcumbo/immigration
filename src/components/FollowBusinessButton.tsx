@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { UserPlus, UserCheck, Users, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { socialApi, describeSocialError } from '../lib/socialApi';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -12,7 +13,9 @@ import { cn } from '../lib/utils';
  * The row in business_followers IS the follow — RLS only lets a user create a row for
  * themselves and delete their own, and there is no UPDATE grant at all, so the button
  * cannot be used to act on anyone else's behalf. The count on business_profiles is
- * maintained by a database trigger, not by this component.
+ * maintained by a database trigger, not by this component. The write itself goes
+ * through the Worker's rate-limited `/api/social/follow` (production hardening) rather
+ * than straight to Supabase — see `worker/index.ts` `handleSocialToggle`.
  */
 export function FollowBusinessButton({
   businessId,
@@ -68,29 +71,13 @@ export function FollowBusinessButton({
     setCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
     setBusy(true);
     try {
-      if (next) {
-        const { error } = await supabase
-          .from('business_followers')
-          .insert({ business_id: businessId, user_id: user.id });
-        // 23505 (unique_violation on business_id+user_id) means the follow already
-        // exists — a retried request after a dropped response, or a second tap that
-        // slipped past `disabled`. Either way the desired state is already true, so
-        // this is success, not failure; the row's owner never actually changes.
-        if (error && error.code !== '23505') throw error;
-      } else {
-        const { error } = await supabase
-          .from('business_followers')
-          .delete()
-          .eq('business_id', businessId)
-          .eq('user_id', user.id);
-        if (error) throw error;
-      }
-    } catch (err: any) {
+      // The Worker tolerates the desired state already holding (an existing row, or
+      // nothing to delete) as success, so a retried request converges safely.
+      await socialApi.follow(businessId, next);
+    } catch (err) {
       setFollowing(!next);
       setCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
-      // A pending photo/GPS demand is enforced as an RLS veto, so surface that plainly.
-      const blocked = err?.code === '42501' || /row-level security/i.test(err?.message || '');
-      addToast(blocked ? t('accountLockedApi') : (err?.message || t('forcedSubmitError')), 'error');
+      addToast(describeSocialError(err, t('forcedSubmitError'), t('accountLockedApi')), 'error');
     } finally {
       setBusy(false);
     }

@@ -2,6 +2,9 @@ import { createContext, createElement, useCallback, useContext, useEffect, useSt
 import type { ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
+import { queryClient } from '../lib/queryClient';
+import { queryKeys } from '../lib/queryKeys';
+import { appendRealtimeMessage } from '../lib/messagePagination';
 
 /**
  * One Realtime channel per session for the "unread" badges.
@@ -37,13 +40,41 @@ export function UnreadCountsProvider({ children }: { children: ReactNode }) {
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
 
+  const patchMessageCaches = useCallback((uid: string, row: any, type: 'admin' | 'direct') => {
+    const otherId = row.sender_id === uid ? row.receiver_id : row.sender_id;
+    if (!otherId) return;
+    const normalized = { ...row, type, message: type === 'direct' ? row.content : row.message };
+    queryClient.setQueryData<any>(queryKeys.messages.thread(uid, otherId), (current: any) => {
+      if (!current?.messages) return current;
+      return { ...current, messages: appendRealtimeMessage(current.messages, normalized) };
+    });
+    queryClient.setQueryData<any[]>(queryKeys.messages.conversations(uid), current => {
+      if (!current) return current;
+      return current.map(item => item.id === otherId
+        ? {
+            ...item,
+            lastMessage: normalized.message || '',
+            lastMessageTime: row.created_at,
+            unreadCount: row.receiver_id === uid ? (item.unreadCount || 0) + 1 : item.unreadCount,
+          }
+        : item);
+    });
+  }, []);
+
   const countMessages = useCallback(async (uid: string) => {
-    const { count } = await supabase
-      .from('admin_user_messages')
-      .select('*', { count: 'exact', head: true })
-      .eq('receiver_id', uid)
-      .eq('is_read', false);
-    setHasNewMessages((count || 0) > 0);
+    const [adminResult, directResult] = await Promise.all([
+      supabase
+        .from('admin_user_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('receiver_id', uid)
+        .eq('is_read', false),
+      supabase
+        .from('direct_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('receiver_id', uid)
+        .eq('is_read', false),
+    ]);
+    setHasNewMessages((adminResult.count || 0) + (directResult.count || 0) > 0);
   }, []);
 
   const countNotifications = useCallback(async (uid: string) => {
@@ -81,7 +112,10 @@ export function UnreadCountsProvider({ children }: { children: ReactNode }) {
         schema: 'public',
         table: 'admin_user_messages',
         filter: `receiver_id=eq.${userId}`,
-      }, () => setHasNewMessages(true))
+      }, payload => {
+        setHasNewMessages(true);
+        patchMessageCaches(userId, payload.new, 'admin');
+      })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
@@ -91,9 +125,30 @@ export function UnreadCountsProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
+        table: 'direct_messages',
+        filter: `receiver_id=eq.${userId}`,
+      }, payload => {
+        setHasNewMessages(true);
+        patchMessageCaches(userId, payload.new, 'direct');
+      })
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'direct_messages',
+        filter: `receiver_id=eq.${userId}`,
+      }, () => countMessages(userId))
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
         table: 'notifications',
         filter: `user_id=eq.${userId}`,
-      }, () => setHasNewNotifications(true))
+      }, payload => {
+        setHasNewNotifications(true);
+        queryClient.setQueryData<any[]>(queryKeys.notifications.list(userId), current => {
+          if (!current || current.some(item => item.id === payload.new.id)) return current;
+          return [payload.new, ...current];
+        });
+      })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
@@ -110,7 +165,7 @@ export function UnreadCountsProvider({ children }: { children: ReactNode }) {
       // per session" guarantee above — it is what makes it true over time.
       void supabase.removeChannel(channel);
     };
-  }, [userId, countMessages, countNotifications]);
+  }, [userId, countMessages, countNotifications, patchMessageCaches]);
 
   return createElement(
     UnreadContext.Provider,

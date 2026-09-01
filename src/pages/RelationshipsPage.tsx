@@ -27,6 +27,8 @@ import { cn } from '../lib/utils';
 import { safeInstagramHref, safeWhatsAppHref } from '../lib/safeUrl';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -110,13 +112,16 @@ export function RelationshipsPage() {
   const [filterOrigin, setFilterOrigin] = useState<string>('all');
   const [filterGender, setFilterGender] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const queryClient = useQueryClient();
+  const relationshipsKey = queryKeys.admin.relationships(user?.id, language);
+  const cachedRelationships = queryClient.getQueryData<any>(relationshipsKey);
 
   // Real people who opted into discovery (dating_profiles.participating), and the
   // real like/match state derived from dating_likes. No more mock data.
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [likedIds, setLikedIds] = useState<string[]>([]);
-  const [matches, setMatches] = useState<Candidate[]>([]);
-  const [loadingCandidates, setLoadingCandidates] = useState(true);
+  const [candidates, setCandidates] = useState<Candidate[]>(() => cachedRelationships?.candidates || []);
+  const [likedIds, setLikedIds] = useState<string[]>(() => cachedRelationships?.likedIds || []);
+  const [matches, setMatches] = useState<Candidate[]>(() => cachedRelationships?.matches || []);
+  const [loadingCandidates, setLoadingCandidates] = useState(() => !cachedRelationships);
 
   // Identity fields (name, age, gender, origin, location, bio, photo) come straight from the
   // user's account profile — no separate dating-profile form to keep in sync with it.
@@ -137,13 +142,13 @@ export function RelationshipsPage() {
   // Dating-specific fields that have no equivalent on the account profile. Backed by
   // dating_profiles: `participating` is the real discoverability switch — flipping it
   // is what makes this user show up in other people's Descobrir tab.
-  const [datingSettings, setDatingSettings] = useState({
+  const [datingSettings, setDatingSettings] = useState(() => cachedRelationships?.datingSettings || ({
     participating: false,
     looking_for: 'both' as 'dating' | 'friendship' | 'both',
     interests: [] as string[],
     whatsapp: '',
     instagram: ''
-  });
+  }));
 
   const myProfile = { ...accountProfile, ...datingSettings };
 
@@ -152,6 +157,15 @@ export function RelationshipsPage() {
   // Load real discovery candidates, my own dating settings, and my likes/matches.
   const loadDatingData = useCallback(async () => {
     if (!user) {
+      setLoadingCandidates(false);
+      return;
+    }
+    const warm = queryClient.getQueryData<any>(relationshipsKey);
+    if (warm) {
+      setDatingSettings(warm.datingSettings);
+      setCandidates(warm.candidates);
+      setLikedIds(warm.likedIds);
+      setMatches(warm.matches);
       setLoadingCandidates(false);
       return;
     }
@@ -190,6 +204,7 @@ export function RelationshipsPage() {
       const receivedFromIds = new Set((receivedRes.data || []).map((l: any) => l.liker_id as string));
       const matchedIds = sentIds.filter((id) => receivedFromIds.has(id));
 
+      let resolvedMatches: Candidate[] = [];
       if (matchedIds.length === 0) {
         setMatches([]);
       } else {
@@ -204,15 +219,29 @@ export function RelationshipsPage() {
           (extraProfiles || []).forEach((p: any) => byId.set(p.id, toCandidate(p, undefined, language)));
         }
 
-        setMatches(matchedIds.map((id) => byId.get(id)).filter((c): c is Candidate => !!c));
+        resolvedMatches = matchedIds.map((id) => byId.get(id)).filter((c): c is Candidate => !!c);
+        setMatches(resolvedMatches);
       }
+      const resolvedSettings = mineRes.data ? {
+        participating: mineRes.data.participating,
+        looking_for: mineRes.data.looking_for as any,
+        interests: mineRes.data.interests || [],
+        whatsapp: mineRes.data.whatsapp || '',
+        instagram: mineRes.data.instagram || '',
+      } : datingSettings;
+      queryClient.setQueryData(relationshipsKey, {
+        datingSettings: resolvedSettings,
+        candidates: discovered,
+        likedIds: sentIds,
+        matches: resolvedMatches,
+      });
     } catch (err) {
       console.error('Error loading dating data:', err);
       addToast(language === 'pt' ? 'Erro ao carregar perfis.' : 'Error loading profiles.', 'error');
     } finally {
       setLoadingCandidates(false);
     }
-  }, [user, language]);
+  }, [user, language, queryClient, relationshipsKey]);
 
   useEffect(() => {
     loadDatingData();
@@ -245,6 +274,10 @@ export function RelationshipsPage() {
     // Tells the Sidebar (see Navigation.tsx) to re-check whether "Namoro & Amizade"
     // belongs in the menu now — it's only shown once participating is true.
     window.dispatchEvent(new Event('dating_participating_updated'));
+    queryClient.setQueryData(relationshipsKey, (current: any) => ({
+      ...current,
+      datingSettings: updated,
+    }));
   };
 
   const saveDatingSettings = (updated: typeof datingSettings) => {
@@ -297,6 +330,13 @@ export function RelationshipsPage() {
         'success'
       );
     }
+    queryClient.setQueryData(relationshipsKey, (current: any) => ({
+      ...current,
+      likedIds: Array.from(new Set([...(current?.likedIds || []), candidate.id])),
+      matches: reciprocal
+        ? [candidate, ...(current?.matches || []).filter((match: Candidate) => match.id !== candidate.id)]
+        : current?.matches || [],
+    }));
   };
 
   // Filter candidates

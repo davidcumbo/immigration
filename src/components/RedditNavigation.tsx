@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext } from 'react';
 import { Routes } from 'react-router-dom';
+import { RouteScrollRestoration } from './RouteScrollRestoration';
 
 interface NavigationContextType {
   isPending: boolean;
@@ -25,6 +26,7 @@ export const useRedditNavigation = () => useContext(NavigationContext);
 export function RedditNavigationManager({ children }: { children: React.ReactNode }) {
   return (
     <NavigationContext.Provider value={{ isPending: false, progress: 0 }}>
+      <RouteScrollRestoration />
       <Routes>{children}</Routes>
     </NavigationContext.Provider>
   );

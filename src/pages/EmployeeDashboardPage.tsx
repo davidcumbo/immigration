@@ -12,6 +12,9 @@ import { useToast } from '../lib/ToastContext';
 import { Avatar } from '../components/Avatar';
 import * as fin from '../lib/financeClient';
 import type { EmployeeShift, PendingModuleRow } from '../lib/financeClient';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
 
 const MODULE_META: Record<PendingModuleRow['module'], { label: string; icon: React.ElementType; href: string }> = {
   accommodations: { label: 'Alojamentos', icon: Home, href: '/admin?tab=postapprovals' },
@@ -31,45 +34,55 @@ export function EmployeeDashboardPage() {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const { profile } = useAuth();
+  const queryClient = useQueryClient();
+  const dashboardKey = queryKeys.admin.employeeDashboard(profile?.id);
+  const cached = queryClient.getQueryData<any>(dashboardKey);
 
-  const [access, setAccess] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [shift, setShift] = useState<EmployeeShift | null>(null);
-  const [recentShifts, setRecentShifts] = useState<EmployeeShift[]>([]);
-  const [performance, setPerformance] = useState<{ today: { approvals_count: number; revenue_usd: number }; week: { approvals_count: number; revenue_usd: number }; month: { approvals_count: number; revenue_usd: number } } | null>(null);
-  const [pendingModules, setPendingModules] = useState<PendingModuleRow[]>([]);
+  const [access, setAccess] = useState(() => cached?.access || false);
+  const [loading, setLoading] = useState(() => !cached);
+  const [shift, setShift] = useState<EmployeeShift | null>(() => cached?.shift || null);
+  const [recentShifts, setRecentShifts] = useState<EmployeeShift[]>(() => cached?.recentShifts || []);
+  const [performance, setPerformance] = useState<{ today: { approvals_count: number; revenue_usd: number }; week: { approvals_count: number; revenue_usd: number }; month: { approvals_count: number; revenue_usd: number } } | null>(() => cached?.performance || null);
+  const [pendingModules, setPendingModules] = useState<PendingModuleRow[]>(() => cached?.pendingModules || []);
   const [busy, setBusy] = useState(false);
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closeConfirmText, setCloseConfirmText] = useState('');
   const [closeSummary, setCloseSummary] = useState<EmployeeShift['summary'] | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (force = false) => {
+    setLoading(!queryClient.getQueryData(dashboardKey));
     try {
-      const canModerate = (await fin.getMyFinancialAccess()).canModerate;
-      setAccess(canModerate);
-      if (!canModerate) return;
-
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay()); startOfWeek.setHours(0, 0, 0, 0);
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-      const [s, recents, today, week, month, modules] = await Promise.all([
-        fin.getMyOpenShift(),
-        fin.getMyRecentShifts(5),
-        fin.getMyPerformance(startOfDay),
-        fin.getMyPerformance(startOfWeek),
-        fin.getMyPerformance(startOfMonth),
-        fin.getPendingApprovalModules(),
-      ]);
-      setShift(s); setRecentShifts(recents);
-      setPerformance({ today, week, month });
-      setPendingModules(modules.filter((m) => m.pending_count > 0).sort((a, b) => b.pending_count - a.pending_count));
+      if (force) await queryClient.invalidateQueries({ queryKey: dashboardKey });
+      const snapshot = await queryClient.fetchQuery({
+        ...sensitiveQueryOptions(),
+        queryKey: dashboardKey,
+        queryFn: async () => {
+          const canModerate = (await fin.getMyFinancialAccess()).canModerate;
+          if (!canModerate) return { access: false, shift: null, recentShifts: [], performance: null, pendingModules: [] };
+          const now = new Date();
+          const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay()); startOfWeek.setHours(0, 0, 0, 0);
+          const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+          const [s, recents, today, week, month, modules] = await Promise.all([
+            fin.getMyOpenShift(), fin.getMyRecentShifts(5), fin.getMyPerformance(startOfDay),
+            fin.getMyPerformance(startOfWeek), fin.getMyPerformance(startOfMonth), fin.getPendingApprovalModules(),
+          ]);
+          return {
+            access: true, shift: s, recentShifts: recents,
+            performance: { today, week, month },
+            pendingModules: modules.filter((m) => m.pending_count > 0).sort((a, b) => b.pending_count - a.pending_count),
+          };
+        },
+      });
+      setAccess(snapshot.access);
+      setShift(snapshot.shift);
+      setRecentShifts(snapshot.recentShifts);
+      setPerformance(snapshot.performance);
+      setPendingModules(snapshot.pendingModules);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dashboardKey, queryClient]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -82,7 +95,7 @@ export function EmployeeDashboardPage() {
         return;
       }
       addToast(t('finShiftOpenedToast') || 'Turno aberto com sucesso.', 'success');
-      await load();
+      await load(true);
     } catch (err: any) {
       addToast(err?.message || t('finGenericError') || 'Erro ao abrir turno.', 'error');
     } finally {
@@ -103,7 +116,7 @@ export function EmployeeDashboardPage() {
       addToast(t('finShiftClosedToast') || 'Turno fechado com sucesso.', 'success');
       setCloseModalOpen(false);
       setCloseConfirmText('');
-      await load();
+      await load(true);
     } catch (err: any) {
       addToast(err?.message || t('finGenericError') || 'Erro ao fechar turno.', 'error');
     } finally {

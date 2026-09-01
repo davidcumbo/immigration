@@ -14,6 +14,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
+import { describeSocialError } from '../lib/socialApi';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { PostCarousel } from './PostCarousel';
@@ -404,7 +405,10 @@ const PostCardImpl: React.FC<{
       console.error('Error toggling save:', err);
       setIsSaved(wasSaved);
       setSavesCount(prev => (wasSaved ? prev + 1 : Math.max(0, prev - 1)));
-      addToast(t('errorGeneric') || 'Não foi possível guardar. Tente novamente.', 'error');
+      addToast(
+        describeSocialError(err, t('errorGeneric') || 'Não foi possível guardar. Tente novamente.', t('accountLockedApi')),
+        'error',
+      );
     }
   };
 
@@ -515,7 +519,10 @@ const PostCardImpl: React.FC<{
       console.error('Error stamping post:', err);
       setIsStamped(wasStamped);
       setStampsCount(prev => (wasStamped ? prev + 1 : Math.max(0, prev - 1)));
-      addToast(t('errorGeneric') || 'Não foi possível registar a reação.', 'error');
+      addToast(
+        describeSocialError(err, t('errorGeneric') || 'Não foi possível registar a reação.', t('accountLockedApi')),
+        'error',
+      );
     }
   };
 
@@ -535,7 +542,10 @@ const PostCardImpl: React.FC<{
       console.error('Error reposting:', err);
       setIsReposted(wasReposted);
       setRepostsCount((prev) => (wasReposted ? prev + 1 : Math.max(0, prev - 1)));
-      addToast(t('errorGeneric') || 'Não foi possível republicar.', 'error');
+      addToast(
+        describeSocialError(err, t('errorGeneric') || 'Não foi possível republicar.', t('accountLockedApi')),
+        'error',
+      );
     }
   };
 
