@@ -8,6 +8,7 @@ import {
   verifySignature,
   sanitizeChatMessages,
   shouldFallbackChatStatus,
+  RateLimiter,
 } from './index';
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
@@ -588,5 +589,260 @@ describe('signed URLs (security-critical)', () => {
       { SIGNING_SECRET: 'a-different-secret' } as any
     );
     expect(ok).toBe(false);
+  });
+});
+
+describe('RateLimiter Durable Object (fixed-window counter)', () => {
+  function makeState() {
+    const store = new Map<string, unknown>();
+    return {
+      storage: {
+        get: async (key: string) => store.get(key),
+        put: async (key: string, value: unknown) => { store.set(key, value); },
+      },
+      blockConcurrencyWhile: async (fn: () => Promise<Response>) => fn(),
+    } as any;
+  }
+
+  const check = (state: any, body: Record<string, unknown>) =>
+    new RateLimiter(state).fetch(new Request('https://rate-limit/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }));
+
+  it('allows requests under the limit', async () => {
+    const state = makeState();
+    const r1 = await check(state, { windowSeconds: 60, max: 3 });
+    const r2 = await check(state, { windowSeconds: 60, max: 3 });
+    expect((await r1.json() as any).allowed).toBe(true);
+    expect((await r2.json() as any).allowed).toBe(true);
+  });
+
+  it('allows exactly up to the limit, then denies the next one', async () => {
+    const state = makeState();
+    for (let i = 0; i < 3; i++) {
+      const r = await check(state, { windowSeconds: 60, max: 3 });
+      expect((await r.json() as any).allowed).toBe(true);
+    }
+    const over = await check(state, { windowSeconds: 60, max: 3 });
+    expect((await over.json() as any).allowed).toBe(false);
+  });
+
+  it('resets the counter once the window elapses', async () => {
+    const state = makeState();
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await check(state, { windowSeconds: 1, max: 2 });
+    await check(state, { windowSeconds: 1, max: 2 });
+    const denied = await check(state, { windowSeconds: 1, max: 2 });
+    expect((await denied.json() as any).allowed).toBe(false);
+
+    nowSpy.mockReturnValue(1_000_000 + 1_500); // past the 1s window
+    const afterReset = await check(state, { windowSeconds: 1, max: 2 });
+    expect((await afterReset.json() as any).allowed).toBe(true);
+  });
+
+  it('keeps independent counters for independent identities (separate DO instances)', async () => {
+    const userA = makeState();
+    const userB = makeState();
+    for (let i = 0; i < 3; i++) await check(userA, { windowSeconds: 60, max: 3 });
+
+    const aOver = await check(userA, { windowSeconds: 60, max: 3 });
+    const bFirst = await check(userB, { windowSeconds: 60, max: 3 });
+    expect((await aOver.json() as any).allowed).toBe(false);
+    expect((await bFirst.json() as any).allowed).toBe(true);
+  });
+
+  it('supports a variable cost per request (byte-based limits)', async () => {
+    const state = makeState();
+    const r1 = await check(state, { windowSeconds: 60, max: 10, cost: 7 });
+    const r2 = await check(state, { windowSeconds: 60, max: 10, cost: 4 });
+    expect((await r1.json() as any).allowed).toBe(true);
+    expect((await r2.json() as any).allowed).toBe(false);
+  });
+
+  it('rejects malformed input rather than crashing', async () => {
+    const state = makeState();
+    const r = await check(state, { windowSeconds: 0, max: -1 });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe('Social toggle writes (production hardening)', () => {
+  const socialEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const deniedRateLimiter = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: false }), { status: 200 }) }),
+  };
+
+  function stubSocialFetch(opts: {
+    userId?: string | null;
+    insertStatus?: number;
+    insertBody?: unknown;
+    deleteStatus?: number;
+    hasPendingCompliance?: boolean;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId
+          ? Response.json({ id: opts.userId })
+          : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
+        return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (method === 'POST' && url.includes('/rest/v1/')) {
+        return new Response(
+          JSON.stringify(opts.insertBody ?? {}),
+          { status: opts.insertStatus ?? 201 },
+        );
+      }
+      if (method === 'DELETE' && url.includes('/rest/v1/')) {
+        return new Response(null, { status: opts.deleteStatus ?? 204 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+    worker.fetch(
+      new Request(`https://example.test${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+      socialEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  const POST_ID = '11111111-1111-1111-1111-111111111111';
+  const BUSINESS_ID = '22222222-2222-2222-2222-222222222222';
+
+  it('rejects an unauthenticated stamp request without touching Supabase', async () => {
+    const calls = stubSocialFetch({ userId: null });
+    const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: true }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/stamps'))).toBe(false);
+  });
+
+  it('rejects malformed input (bad id, non-boolean desiredState)', async () => {
+    stubSocialFetch({ userId: 'user-1' });
+    const badId = await post('/api/social/stamp', { postId: 'not-a-uuid', desiredState: true });
+    expect(badId.status).toBe(400);
+    const badState = await post('/api/social/stamp', { postId: POST_ID, desiredState: 'yes' });
+    expect(badState.status).toBe(400);
+  });
+
+  it('creates a stamp, deriving the author id from the session — a spoofed body id is ignored', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1' });
+    const response = await post('/api/social/stamp', {
+      postId: POST_ID,
+      desiredState: true,
+      author_id: 'someone-else', // must be ignored — identity comes from the bearer token only
+    });
+    const body = await response.json() as { success: boolean; state: boolean };
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true, state: true });
+
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/stamps'));
+    expect(insertCall).toBeTruthy();
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ post_id: POST_ID, author_id: 'user-1' });
+  });
+
+  it('tolerates a 23505 unique-violation on insert as idempotent success', async () => {
+    stubSocialFetch({ userId: 'user-1', insertStatus: 409, insertBody: { code: '23505', message: 'duplicate' } });
+    const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: true });
+    const body = await response.json() as { success: boolean; state: boolean };
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true, state: true });
+  });
+
+  it('surfaces a real insert failure as a 502, not a silent success', async () => {
+    stubSocialFetch({ userId: 'user-1', insertStatus: 500, insertBody: { message: 'db is down' } });
+    const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: true });
+    expect(response.status).toBe(502);
+    const body = await response.json() as { code: string };
+    expect(body.code).toBe('SERVER_ERROR');
+  });
+
+  it('deletes a stamp, and a delete matching nothing is still success (idempotent unlike)', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1', deleteStatus: 204 });
+    const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: false });
+    const body = await response.json() as { success: boolean; state: boolean };
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true, state: false });
+    const deleteCall = calls.find((c) => c.method === 'DELETE');
+    expect(deleteCall?.url).toContain(`post_id=eq.${POST_ID}`);
+    expect(deleteCall?.url).toContain('author_id=eq.user-1');
+  });
+
+  it('rate-limits with 429, Retry-After and a RATE_LIMITED code, without writing', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1' });
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/stamp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ postId: POST_ID, desiredState: true }),
+      }),
+      { ...socialEnv, RATE_LIMITER: deniedRateLimiter },
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string; retryAfterSeconds: number };
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBeTruthy();
+    expect(body.code).toBe('RATE_LIMITED');
+    expect(typeof body.retryAfterSeconds).toBe('number');
+    expect(calls.some((c) => c.url.includes('/rest/v1/stamps'))).toBe(false);
+  });
+
+  it('blocks a save insert while compliance is pending, without writing', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/save', { postId: POST_ID, desiredState: true });
+    expect(response.status).toBe(423);
+    expect(calls.some((c) => c.url.includes('/rest/v1/saved_items'))).toBe(false);
+  });
+
+  it('does NOT gate a stamp on compliance (stamps carry no compliance RLS, unlike saves)', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: true });
+    expect(response.status).toBe(200);
+    // The compliance RPC should never even be called for this action.
+    expect(calls.some((c) => c.url.includes('has_pending_compliance'))).toBe(false);
+  });
+
+  it('follows a business, using business_id/user_id rather than post_id/author_id', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1' });
+    const response = await post('/api/social/follow', { businessId: BUSINESS_ID, desiredState: true });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/business_followers'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ business_id: BUSINESS_ID, user_id: 'user-1' });
+  });
+
+  it('rejects a wrong HTTP method on a social route with 405, not 404', async () => {
+    stubSocialFetch({ userId: 'user-1' });
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/stamp', { method: 'GET' }),
+      socialEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+    expect(response.status).toBe(405);
+    expect(response.headers.get('Allow')).toBe('POST');
   });
 });
