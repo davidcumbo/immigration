@@ -56,6 +56,22 @@ export const TTL = {
   PUBLIC_FEED_ADS: 5 * 60,
 
   /**
+   * One page of the main Feed's shared content. Short: a newly-approved post should reach the
+   * feed within about a minute and a half, not sit behind a long cache window — but long
+   * enough that the same page, scrolled past by many different visitors within that window, is
+   * one Postgres read instead of one per visitor.
+   */
+  FEED_PAGE: 90,
+
+  /**
+   * An other-viewer's profile payload (profile row, approved posts, reposts, published
+   * journeys, community stats, business summary). Matches `QUERY_TIMING.standardStaleTime`
+   * (src/lib/queryPolicy.ts) — the client already tolerates 5 minutes of staleness on this same
+   * data, so the server cache is not adding any staleness the UI doesn't already accept.
+   */
+  PROFILE_VIEW: 5 * 60,
+
+  /**
    * Negative cache for a public resource that resolved to "not found". Kept very short so
    * a newly created row becomes visible almost immediately.
    */

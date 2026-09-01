@@ -55,6 +55,8 @@
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
+import { loadFeedPage } from './cache/feed';
+import { loadProfileView } from './cache/profileView';
 import {
   isSeoEntity,
   loadPublicFeedAds,
@@ -151,6 +153,8 @@ const POST_API_PATHS = new Set([
 const GET_API_PATHS = new Set([
   "/api/reference/geo",
   "/api/home/sidebar",
+  "/api/feed/page",
+  "/api/profile/view",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
   "/api/public/specialist",
@@ -1536,6 +1540,48 @@ async function handleHomeSidebar(request: Request, env: Env): Promise<Response> 
   return json(sidebar, 200, { "Cache-Control": "private, max-age=60" });
 }
 
+const FEED_MAX_PAGE = 500; // generous ceiling against a malformed/abusive page param, not a real limit
+
+/**
+ * One page of the Feed's shared content — see worker/cache/feed.ts for why this is safe to
+ * serve from one shared cache entry per (page, turismoCursor). Viewer interaction state and
+ * feed ads never go through this route or through Redis at all; they stay direct, per-caller
+ * Supabase reads from the client (src/components/Feed.tsx).
+ */
+async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const rawPage = Number(url.searchParams.get("page") ?? "0");
+  const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= FEED_MAX_PAGE ? rawPage : 0;
+  const turismoCursor = url.searchParams.get("turismoCursor") || null;
+
+  const payload = await loadFeedPage(env, token, page, turismoCursor);
+  // Private, not public: gated behind a verified session on every request, so a shared proxy
+  // must never keep a copy of it even though the payload itself carries no per-caller data.
+  return json(payload, 200, { "Cache-Control": "private, max-age=30" });
+}
+
+/**
+ * The "someone else is viewing this profile" payload — see worker/cache/profileView.ts. The
+ * OWNER's own view of their own profile never goes through this route; ProfilePage.tsx keeps
+ * that on the existing direct Supabase path (private tabs have no public-safe projection).
+ */
+async function handleProfileView(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const profileId = url.searchParams.get("id");
+  if (!profileId) return json({ error: "Missing id." }, 400);
+
+  const payload = await loadProfileView(env, token, profileId);
+  // Private, not public: gated behind a verified session on every request, so a shared proxy
+  // must never keep a copy of it even though the payload itself carries no per-caller data.
+  return json(payload, 200, { "Cache-Control": "private, max-age=60" });
+}
+
 // --- Public surface: routes that intentionally serve unauthenticated callers ---------------
 /**
  * Both handlers below are in PUBLIC_API_PATHS and deliberately have no getUserId() call.
@@ -2532,6 +2578,12 @@ export default {
       }
       if (pathname === "/api/home/sidebar" && request.method === "GET") {
         return await handleHomeSidebar(request, env);
+      }
+      if (pathname === "/api/feed/page" && request.method === "GET") {
+        return await handleFeedPage(request, url, env);
+      }
+      if (pathname === "/api/profile/view" && request.method === "GET") {
+        return await handleProfileView(request, url, env);
       }
       if (pathname === "/api/public/reference/geo" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicReferenceGeo(env));

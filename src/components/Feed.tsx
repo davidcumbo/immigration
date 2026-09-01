@@ -315,75 +315,109 @@ export function Feed() {
       const { page, turismoCursor } = normalizeFeedPageParam(pageParam);
       const PAGE_SIZE_POSTS = 20;
 
-      // The 4 sources below are independent of each other, so they run as one
-      // Promise.all round trip instead of 4 sequential awaits (previously the
-      // total latency was the SUM of all 4; now it's the slowest one).
-      //
-      // `posts` no longer embeds `stamps:stamps(author_id)` / `comments:comments(id)`
-      // — those pulled EVERY like and EVERY comment row for all 20 posts on the
-      // page just to read `.length`, so response size grew with a post's total
-      // engagement instead of with page size (a post with 50k likes made the
-      // feed unloadable for everyone). `likes_count`/`comments_count` are now
-      // maintained by triggers (see the 20260808101000 migration) and read
-      // directly; "did I like this?" is answered by one small batched query
-      // below instead of embedding the whole stamps table per post.
-      // posts.youtube_url stays excluded from this feed: a pasted YouTube link used to be
-      // this platform's only "video post" and got its own tab here, but that tab now shows
-      // Shorts instead (see the separate Shorts-grid query below) — the text feed never
-      // showed these rows either, so this keeps that half unchanged rather than suddenly
-      // surfacing old YouTube-link posts nobody has seen in the main feed before.
-      const postsQuery = supabase
-        .from('posts')
-        .select(`
-          id, title, content, image_url, youtube_url, created_at, author_id, business_id,
-          text_align, vertical_align, likes_count, comments_count, reposts_count,
-          author:profiles(name:full_name, avatar:avatar_url, role),
-          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-          ${POST_SLIDES_SELECT}
-        `)
-        .is('youtube_url', null)
-        .order('created_at', { ascending: false })
-        .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
+      // The shared, non-personalized part of this page (posts/turismo/journeys/events) is
+      // served from the Worker's Redis cache when possible — see worker/cache/feed.ts. It
+      // forces the same public-safe subset (approved posts, published journeys) that this
+      // client query relied on RLS for, so the response shape is a drop-in replacement. A
+      // fetch failure (network error, cold Worker, non-2xx) falls through to the original
+      // 4 direct Supabase calls below rather than ever leaving the feed empty — this is
+      // primary content, not a decorative rail like the Home sidebar.
+      let postsData: any[] | null = null;
+      let turismoData: any[] | null = null;
+      let journeysData: any[] | null = null;
+      let eventsData: any[] | null = null;
 
-      const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
-        postsQuery,
-        // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
-        // that made every page after the first refetch the same 10 rows).
-        // turismoCursor is carried in pageParam itself (see getNextPageParam
-        // below) rather than a ref, so it stays correct across refetches —
-        // React Query re-invokes queryFn once per already-fetched page in order
-        // when FEED_FRESHNESS triggers a refetch, and a ref would desync from
-        // which page is actually being re-run; deriving the next cursor from
-        // each page's own returned data does not have that problem.
-        supabase.rpc('get_paginated_turismo_posts', {
-          p_limit: 10,
-          p_cursor: turismoCursor,
-        }),
-        supabase
-          .from('turismo_journeys')
+      if (session?.access_token) {
+        try {
+          const params = new URLSearchParams({ page: String(page) });
+          if (turismoCursor) params.set('turismoCursor', turismoCursor);
+          const response = await fetch(`/api/feed/page?${params.toString()}`, {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (response.ok) {
+            const cached = await response.json();
+            postsData = cached.posts;
+            turismoData = cached.turismo;
+            journeysData = cached.journeys;
+            eventsData = cached.events;
+          }
+        } catch {
+          // Falls through to the direct Supabase reads below.
+        }
+      }
+
+      if (postsData === null) {
+        // The 4 sources below are independent of each other, so they run as one
+        // Promise.all round trip instead of 4 sequential awaits (previously the
+        // total latency was the SUM of all 4; now it's the slowest one).
+        //
+        // `posts` no longer embeds `stamps:stamps(author_id)` / `comments:comments(id)`
+        // — those pulled EVERY like and EVERY comment row for all 20 posts on the
+        // page just to read `.length`, so response size grew with a post's total
+        // engagement instead of with page size (a post with 50k likes made the
+        // feed unloadable for everyone). `likes_count`/`comments_count` are now
+        // maintained by triggers (see the 20260808101000 migration) and read
+        // directly; "did I like this?" is answered by one small batched query
+        // below instead of embedding the whole stamps table per post.
+        // posts.youtube_url stays excluded from this feed: a pasted YouTube link used to be
+        // this platform's only "video post" and got its own tab here, but that tab now shows
+        // Shorts instead (see the separate Shorts-grid query below) — the text feed never
+        // showed these rows either, so this keeps that half unchanged rather than suddenly
+        // surfacing old YouTube-link posts nobody has seen in the main feed before.
+        const postsQuery = supabase
+          .from('posts')
           .select(`
-            *,
-            profiles:user_id (
-              full_name,
-              avatar_url,
-              role
-            )
+            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+            text_align, vertical_align, likes_count, comments_count, reposts_count,
+            author:profiles(name:full_name, avatar:avatar_url, role),
+            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
+            ${POST_SLIDES_SELECT}
           `)
-          .or('status.eq.published,status.is.null')
+          .is('youtube_url', null)
           .order('created_at', { ascending: false })
-          .range(page * 5, (page + 1) * 5 - 1),
-        supabase
-          .from('events')
-          .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
-          .order('created_at', { ascending: false })
-          .range(page * 5, (page + 1) * 5 - 1),
-      ]);
+          .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
 
-      const { data: postsData, error: postsError } = postsRes;
-      if (postsError) throw postsError;
-      const { data: turismoData } = turismoRes;
-      const { data: journeysData } = journeysRes;
-      const { data: eventsData } = eventsRes;
+        const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
+          postsQuery,
+          // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
+          // that made every page after the first refetch the same 10 rows).
+          // turismoCursor is carried in pageParam itself (see getNextPageParam
+          // below) rather than a ref, so it stays correct across refetches —
+          // React Query re-invokes queryFn once per already-fetched page in order
+          // when FEED_FRESHNESS triggers a refetch, and a ref would desync from
+          // which page is actually being re-run; deriving the next cursor from
+          // each page's own returned data does not have that problem.
+          supabase.rpc('get_paginated_turismo_posts', {
+            p_limit: 10,
+            p_cursor: turismoCursor,
+          }),
+          supabase
+            .from('turismo_journeys')
+            .select(`
+              *,
+              profiles:user_id (
+                full_name,
+                avatar_url,
+                role
+              )
+            `)
+            .or('status.eq.published,status.is.null')
+            .order('created_at', { ascending: false })
+            .range(page * 5, (page + 1) * 5 - 1),
+          supabase
+            .from('events')
+            .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
+            .order('created_at', { ascending: false })
+            .range(page * 5, (page + 1) * 5 - 1),
+        ]);
+
+        const { data: postsD, error: postsError } = postsRes;
+        if (postsError) throw postsError;
+        postsData = postsD;
+        turismoData = turismoRes.data;
+        journeysData = journeysRes.data;
+        eventsData = eventsRes.data;
+      }
 
       // Oldest row this page returned — passed as next page's turismoCursor.
       const nextTurismoCursor =

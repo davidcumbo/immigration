@@ -277,11 +277,6 @@ export function MessagesPage() {
 
   useEffect(() => {
     if (!user) return;
-    queryClient.setQueryData(queryKeys.messages.conversations(user.id), conversations);
-  }, [conversations, queryClient, user]);
-
-  useEffect(() => {
-    if (!user) return;
     setRouteUiState(user.id, '/messages', 'search', conversationSearch);
   }, [conversationSearch, user]);
 
@@ -518,16 +513,19 @@ export function MessagesPage() {
         const cached = queryClient.getQueryData<Conversation[]>(
           queryKeys.messages.conversations(user.id),
         );
-        if (cached) {
+        const hasCachedSnapshot = cached !== undefined;
+        if (hasCachedSnapshot) {
           setConversations(cached);
           const requestedId = searchParams.get('id');
           if (requestedId) {
             setSelectedConv(cached.find(item => item.id === requestedId) || null);
           }
           setLoading(false);
-        } else {
-          await fetchConversations(user.id, supportId);
         }
+        // An empty array is a renderable snapshot, not proof that the inbox is
+        // still empty. Always reconcile after hydration so a first-render []
+        // can never suppress the only database request for this route.
+        await fetchConversations(user.id, supportId, !hasCachedSnapshot);
       }
     };
     init();
@@ -535,7 +533,7 @@ export function MessagesPage() {
 
   const fetchAdminId = async () => {
     const cached = queryClient.getQueryData<string | null>(queryKeys.messages.supportContact());
-    if (cached !== undefined) {
+    if (cached !== undefined && cached !== null) {
       setAdminId(cached);
       return cached;
     }
@@ -551,9 +549,13 @@ export function MessagesPage() {
     return id;
   };
 
-  const fetchConversations = async (userId: string, supportId: string | null = adminId) => {
+  const fetchConversations = async (
+    userId: string,
+    supportId: string | null = adminId,
+    showInitialLoading = true,
+  ) => {
     try {
-      setLoading(true);
+      if (showInitialLoading) setLoading(true);
       const convs: Conversation[] = [];
 
       // 1. Fetch all messages from both tables to find unique interactions
@@ -731,18 +733,19 @@ export function MessagesPage() {
       }
 
       setConversations(convs);
+      queryClient.setQueryData(queryKeys.messages.conversations(userId), convs);
 
       // Handle initial selection from search params
       const type = searchParams.get('type');
       const id = searchParams.get('id');
       
       if (type === 'admin' || (type === 'user' && id)) {
-        const targetId = type === 'admin' ? adminId : id;
+        const targetId = type === 'admin' ? supportId : id;
         const conv = convs.find(c => c.id === targetId);
         if (conv) setSelectedConv(conv);
-        else if (type === 'admin' && adminId) {
+        else if (type === 'admin' && supportId) {
            // If admin not in list but we want to talk to them
-           setSelectedConv(convs.find(c => c.id === adminId) || null);
+           setSelectedConv(convs.find(c => c.id === supportId) || null);
         }
       } else if (convs.length > 0 && !searchParams.get('id')) {
         // No auto-selection to show list first

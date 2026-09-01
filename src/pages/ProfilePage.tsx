@@ -22,6 +22,7 @@ import { PostCoverEditor } from '../components/PostCoverEditor';
 import { PostCarousel } from '../components/PostCarousel';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 import { useAuth } from '../lib/AuthContext';
+import { fetchProfileView } from '../lib/profileViewClient';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 
@@ -175,6 +176,15 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.detail(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
+      // Someone else's profile is servable from the Worker's Redis cache — see
+      // src/lib/profileViewClient.ts and worker/cache/profileView.ts. Own-profile viewing
+      // always uses the direct read below (private tabs need it regardless).
+      if (!isOwnProfile && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        // Cast to match the shape Supabase's typed query below infers — this route returns
+        // the same PostgREST rows, just fetched through the Worker's cache instead.
+        if (cached) return cached.profile as any;
+      }
       const { data, error } = await supabase
         .from('profiles')
         // Named columns, not `*`: profiles is column-restricted, and a public
@@ -199,6 +209,10 @@ export function ProfilePage() {
   const { data: communityStats } = useQuery({
     queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
     queryFn: async () => {
+      if (!isOwnProfile && effectiveId && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        if (cached) return cached.communityStats;
+      }
       const [{ count }, { data: lastAttended }] = await Promise.all([
         supabase.from('event_participants').select('id', { count: 'exact', head: true }).eq('user_id', effectiveId).eq('status', 'presente'),
         supabase.from('event_participants').select('checkin_at, events(title, city)').eq('user_id', effectiveId).eq('status', 'presente').order('checkin_at', { ascending: false }).limit(1).maybeSingle(),
@@ -314,6 +328,10 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return null;
+      if (!isOwnProfile && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        if (cached) return cached.businessProfile as any;
+      }
       const { data, error } = await supabase
         .from('business_profiles')
         .select('id, public_id, status, owner_id')
@@ -438,22 +456,30 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.posts(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return [];
-      const { data, error } = await supabase
-        .from('posts')
-        .select(`
-          *,
-          author:profiles(name:full_name, avatar:avatar_url, role),
-          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-          stamps:stamps(author_id),
-          comments:comments(id),
-          reposts:reposts(author_id),
-          ${POST_SLIDES_SELECT}
-        `)
-        .eq('author_id', effectiveId)
-        .is('business_id', null)
-        .order('created_at', { ascending: false });
+      let data: any[] | null = null;
+      if (!isOwnProfile && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        if (cached) data = cached.posts;
+      }
+      if (data === null) {
+        const res = await supabase
+          .from('posts')
+          .select(`
+            *,
+            author:profiles(name:full_name, avatar:avatar_url, role),
+            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
+            stamps:stamps(author_id),
+            comments:comments(id),
+            reposts:reposts(author_id),
+            ${POST_SLIDES_SELECT}
+          `)
+          .eq('author_id', effectiveId)
+          .is('business_id', null)
+          .order('created_at', { ascending: false });
 
-      if (error) throw error;
+        if (res.error) throw res.error;
+        data = res.data;
+      }
 
       return data.map((post: any) => {
         const isBusinessPost = !!post.business_id && !!post.business;
@@ -502,26 +528,35 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.reposts(effectiveId || ''),
     queryFn: async () => {
       if (!effectiveId) return [];
-      const { data, error } = await supabase
-        .from('reposts')
-        .select(`
-          created_at,
-          post:posts(
-            *,
-            author:profiles(name:full_name, avatar:avatar_url, role),
-            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
-            stamps:stamps(author_id),
-            comments:comments(id),
-            reposts:reposts(author_id),
-            ${POST_SLIDES_SELECT}
-          )
-        `)
-        .eq('author_id', effectiveId)
-        .order('created_at', { ascending: false });
+      let data: any[] | null = null;
+      if (!isOwnProfile && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        if (cached) data = cached.reposts;
+      }
+      if (data === null) {
+        const res = await supabase
+          .from('reposts')
+          .select(`
+            created_at,
+            post:posts(
+              *,
+              author:profiles(name:full_name, avatar:avatar_url, role),
+              business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
+              stamps:stamps(author_id),
+              comments:comments(id),
+              reposts:reposts(author_id),
+              ${POST_SLIDES_SELECT}
+            )
+          `)
+          .eq('author_id', effectiveId)
+          .order('created_at', { ascending: false });
 
-      if (error) throw error;
+        if (res.error) throw res.error;
+        data = res.data;
+      }
 
-      // A repost of a since-deleted post embeds `post: null` — drop those.
+      // A repost of a since-deleted (or, for the cached other-viewer path, non-approved)
+      // post embeds `post: null` — drop those.
       return data
         .filter((row: any) => !!row.post)
         .map((row: any) => {
@@ -568,39 +603,47 @@ export function ProfilePage() {
     queryKey: queryKeys.profiles.journeys(effectiveId),
     queryFn: async ({ signal }) => {
       if (!effectiveId) return [];
-      // Cancelled if the visitor navigates away before this resolves — a
-      // profile visit that immediately bounces to another page no longer
-      // leaves this fetch running to completion for a component that has
-      // already unmounted. postgrest-js supports this directly.
-      let journeyQuery = supabase
-        .from('turismo_journeys')
-        .select(`
-          *,
-          profiles:user_id (
-            full_name,
-            avatar_url,
-            role
-          )
-        `)
-        .eq('user_id', effectiveId)
-        .abortSignal(signal);
+      let data: any[] | null = null;
+      if (!isOwnProfile && session?.access_token) {
+        const cached = await fetchProfileView(effectiveId, session.access_token);
+        if (cached) data = cached.journeys;
+      }
+      if (data === null) {
+        // Cancelled if the visitor navigates away before this resolves — a
+        // profile visit that immediately bounces to another page no longer
+        // leaves this fetch running to completion for a component that has
+        // already unmounted. postgrest-js supports this directly.
+        let journeyQuery = supabase
+          .from('turismo_journeys')
+          .select(`
+            *,
+            profiles:user_id (
+              full_name,
+              avatar_url,
+              role
+            )
+          `)
+          .eq('user_id', effectiveId)
+          .abortSignal(signal);
 
-      // SECURITY FIX: this used to fetch every journey regardless of viewer —
-      // drafts included — and rely ENTIRELY on filteredJourneys below to hide
-      // them from anyone but the owner. The filter ran only in the render, so
-      // the raw, unfiltered response (another user's unpublished drafts) still
-      // reached and sat in every visitor's browser and React Query cache,
-      // reachable by inspecting either one — the data was transmitted and
-      // cached, merely not painted. Filtering here means a draft never leaves
-      // the database for a visitor who is not its owner. Matches
-      // filteredJourneys' exact predicate: `status === 'published' || !status`.
-      if (!isOwnProfile) {
-        journeyQuery = journeyQuery.or('status.eq.published,status.is.null');
+        // SECURITY FIX: this used to fetch every journey regardless of viewer —
+        // drafts included — and rely ENTIRELY on filteredJourneys below to hide
+        // them from anyone but the owner. The filter ran only in the render, so
+        // the raw, unfiltered response (another user's unpublished drafts) still
+        // reached and sat in every visitor's browser and React Query cache,
+        // reachable by inspecting either one — the data was transmitted and
+        // cached, merely not painted. Filtering here means a draft never leaves
+        // the database for a visitor who is not its owner. Matches
+        // filteredJourneys' exact predicate: `status === 'published' || !status`.
+        if (!isOwnProfile) {
+          journeyQuery = journeyQuery.or('status.eq.published,status.is.null');
+        }
+
+        const res = await journeyQuery.order('created_at', { ascending: false });
+        if (res.error) throw res.error;
+        data = res.data;
       }
 
-      const { data, error } = await journeyQuery.order('created_at', { ascending: false });
-
-      if (error) throw error;
       return (data || []).map((j: any) => {
         const authorName = j.profiles?.full_name || t('anonymous') || t('userSingular');
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;

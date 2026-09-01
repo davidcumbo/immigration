@@ -38,6 +38,14 @@ describe('route-wide warm return coverage', () => {
     expect(source).toContain('<BookingCardSkeleton />');
   });
 
+  it('messages renders an empty snapshot but still reconciles it with the database', () => {
+    const source = read('../pages/MessagesPage.tsx');
+
+    expect(source).toContain('const hasCachedSnapshot = cached !== undefined');
+    expect(source).toContain('await fetchConversations(user.id, supportId, !hasCachedSnapshot)');
+    expect(source).toContain('queryClient.setQueryData(queryKeys.messages.conversations(userId), convs)');
+  });
+
   it('private warm snapshots remain viewer scoped', () => {
     expect(queryKeys.credits.dashboard('user-a')).not.toEqual(queryKeys.credits.dashboard('user-b'));
     expect(queryKeys.admin.page('user-a', 'geral')).not.toEqual(queryKeys.admin.page('user-b', 'geral'));

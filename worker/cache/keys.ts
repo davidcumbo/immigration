@@ -79,6 +79,30 @@ export const cacheKeys = {
    */
   publicFeedAds: (): string => key('public', 'feed-ads'),
 
+  /**
+   * One page of the main Feed's shared content (posts + turismo + journeys + events), for an
+   * AUTHENTICATED caller. Global per (page, turismoCursor) pair, not per-user: the loader
+   * (worker/cache/feed.ts) forces `status=eq.approved` / `status=eq.published` on top of
+   * whatever RLS would additionally allow a specific caller (their own pending post, an
+   * admin's moderation queue), so the payload behind this key is the same public-safe subset
+   * for every caller regardless of which RLS branch would otherwise apply to them. Viewer
+   * interaction state (likes/saves/reposts) and feed ads are NEVER part of this key — they
+   * stay separate, per-viewer, uncached client queries (see Feed.tsx).
+   */
+  feedPage: (page: number, turismoCursor: string | null): string =>
+    key('feed', 'page', String(page), turismoCursor ?? 'none'),
+
+  /**
+   * The "someone else is viewing this profile" payload: profile row, their approved posts,
+   * their reposts, their published journeys, community stats, business summary. Keyed by the
+   * profile being viewed, not the viewer — safe for the same reason as feedPage above: posts
+   * and journeys are forced to the approved/published subset regardless of who warms the
+   * cache, so an admin or the profile owner's own request cannot leak their pending content to
+   * a later, different viewer. Never used for the OWNER's own view of their own profile — that
+   * stays a direct, uncached client read (see worker/cache/profileView.ts header comment).
+   */
+  profileView: (profileId: string): string => key('profile', 'view', profileId),
+
   /** Anti-stampede lock companion for any key. Never holds a value, only presence. */
   lock: (forKey: string): string => `${forKey}:lock`,
 } as const;
