@@ -262,7 +262,7 @@ export function SearchPage() {
         // Search Profiles
         // Named columns on purpose: profiles is column-restricted, and people search
         // has no business returning email or any other private field.
-        buildFilter(supabase.from('profiles').select('id, full_name, username, avatar_url, bio, current_city, country'), ['full_name', 'username']).limit(15),
+        buildFilter(supabase.from('profiles').select('id, full_name, avatar_url, bio, current_city, country'), ['full_name']).limit(15),
         // Search Businesses
         buildFilter(supabase.from('business_profiles').select('*'), ['business_name', 'category', 'bio', 'public_id']).limit(15),
         // Search Services
@@ -319,7 +319,7 @@ export function SearchPage() {
             id: item.id,
             type: 'profile',
             title: item.full_name,
-            subtitle: `${t('person')} • @${item.username || t('user')}`,
+            subtitle: t('person'),
             image: item.avatar_url,
             link: `/profile/${item.id}`,
             data: item
@@ -578,9 +578,6 @@ export function SearchPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <h4 className="truncate text-sm font-bold text-foreground sm:text-base">{result.title || t('user')}</h4>
-                      <p className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">
-                        @{result.data?.username || t('user')}
-                      </p>
                       {(result.data?.current_city || result.data?.country) && (
                         <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
                           <MapPin size={12} className="shrink-0 text-accent" />
@@ -961,7 +958,6 @@ function FullResultView({ result }: { result: SearchResult }) {
             </div>
             <div className="min-w-0 flex-1 text-center sm:text-left">
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-accent">@{result.data?.username || t('user')}</p>
                 <h2 className="mt-1 truncate text-xl font-black text-foreground sm:text-2xl">{result.title || t('user')}</h2>
               </div>
               {result.data?.bio && <p className="mx-auto mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-foreground sm:mx-0">{result.data.bio}</p>}
