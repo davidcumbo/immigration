@@ -1323,7 +1323,7 @@ export function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1 pb-1 sm:pb-3">
+                  <div className="min-w-0 flex-1 pb-1 sm:pb-7">
                     <div className="grid grid-cols-3 gap-2 text-center sm:max-w-md">
                       <button type="button" onClick={() => setActiveTab('posts')} className="group rounded-sm px-1 py-2 hover:bg-surface">
                         <strong className="block text-base font-black leading-none text-foreground sm:text-lg">{userPosts?.length || 0}</strong>
@@ -1341,7 +1341,7 @@ export function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="mt-4 sm:ml-[168px] sm:mt-[-34px]">
+                <div className="mt-4 sm:ml-[168px] sm:mt-[-14px] sm:pr-4">
                   <div className="flex min-w-0 items-center gap-2">
                     <h1 className="truncate text-base font-bold text-foreground sm:text-lg">
                       {profile.full_name || 'Utilizador'}
@@ -1397,7 +1397,7 @@ export function ProfilePage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                        className="min-w-[160px] rounded-sm border border-accent bg-accent px-5 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                        className="min-w-[160px] rounded-sm border border-accent bg-accent px-5 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover lg:hidden"
                       >
                         {t('message') || 'Mensagem'}
                       </button>
@@ -1746,10 +1746,19 @@ export function ProfilePage() {
                 same content instead (see aboutInfoRows above). Replaces what
                 used to be a static "join your country" promo card here. */}
             <div className="hidden lg:block bg-surface border border-border rounded-sm overflow-hidden">
-              <div className="p-4 border-b border-border">
+              <div className="flex items-center justify-between gap-3 border-b border-border p-4">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <User size={14} className="text-accent" /> {t('about') || 'Sobre'}
                 </h3>
+                {!isOwnProfile && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
+                    className="shrink-0 rounded-sm border border-accent bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                  >
+                    {t('message') || 'Mensagem'}
+                  </button>
+                )}
               </div>
               <div className="p-4 space-y-4">
                 {aboutInfoRows}
