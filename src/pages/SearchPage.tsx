@@ -262,7 +262,7 @@ export function SearchPage() {
         // Search Profiles
         // Named columns on purpose: profiles is column-restricted, and people search
         // has no business returning email or any other private field.
-        buildFilter(supabase.from('profiles').select('id, full_name, username, avatar_url'), ['full_name', 'username']).limit(15),
+        buildFilter(supabase.from('profiles').select('id, full_name, username, avatar_url, bio, current_city, country'), ['full_name', 'username']).limit(15),
         // Search Businesses
         buildFilter(supabase.from('business_profiles').select('*'), ['business_name', 'category', 'bio', 'public_id']).limit(15),
         // Search Services
@@ -567,6 +567,33 @@ export function SearchPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.03 }}
               >
+                {result.type === 'profile' ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedResult(result)}
+                    className="group flex w-full items-center gap-4 rounded-sm border border-border bg-surface px-4 py-4 text-left transition-colors hover:border-muted-foreground sm:px-5"
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2 sm:h-16 sm:w-16">
+                      <Avatar src={result.image} className="h-full w-full object-cover" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="truncate text-sm font-bold text-foreground sm:text-base">{result.title || t('user')}</h4>
+                      <p className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">
+                        @{result.data?.username || t('user')}
+                      </p>
+                      {(result.data?.current_city || result.data?.country) && (
+                        <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                          <MapPin size={12} className="shrink-0 text-accent" />
+                          {[result.data?.current_city, result.data?.country].filter(Boolean).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                    <span className="hidden shrink-0 rounded-sm border border-border bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors group-hover:bg-border sm:inline">
+                      {t('viewProfile')}
+                    </span>
+                    <ArrowRight size={18} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-foreground" />
+                  </button>
+                ) : (
                 <div
                   onClick={() => {
                     if (result.type === 'post') {
@@ -605,6 +632,7 @@ export function SearchPage() {
                     <ArrowRight size={18} className="text-muted-foreground group-hover:text-foreground transition-all transform group-hover:translate-x-1" />
                   </div>
                 </div>
+                )}
               </motion.div>
             ))}
           </div>
@@ -926,58 +954,34 @@ function FullResultView({ result }: { result: SearchResult }) {
 
     case 'profile':
       return (
-        <div className="bg-surface border border-border rounded-xl overflow-hidden p-8">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
-            <div className="w-32 h-32 rounded-full border-4 border-border overflow-hidden shrink-0">
-              <Avatar 
-                src={result.image} 
-                className="w-full h-full"
-              />
+        <section className="overflow-hidden rounded-sm border border-border bg-surface">
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:gap-8 sm:p-8">
+            <div className="mx-auto h-28 w-28 shrink-0 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:mx-0 sm:h-32 sm:w-32">
+              <Avatar src={result.image} className="h-full w-full object-cover" />
             </div>
-            <div className="flex-1">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                <div>
-                  <h2 className="text-3xl font-bold text-foreground mb-1">{result.title}</h2>
-                  <p className="text-accent font-bold">@{result.data?.username}</p>
-                </div>
-                <div className="flex gap-3">
-                  <Link 
-                    to={result.link}
-                    className="px-6 py-2 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent-hover transition-colors text-sm"
-                  >
-                    {t('followBtn')}
-                  </Link>
-                  <Link 
-                    to={result.link}
-                    className="px-6 py-2 bg-surface-2 text-foreground font-semibold rounded-full hover:bg-border transition-all text-sm border border-border"
-                  >
-                    {t('messageBtn')}
-                  </Link>
-                </div>
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-accent">@{result.data?.username || t('user')}</p>
+                <h2 className="mt-1 truncate text-xl font-black text-foreground sm:text-2xl">{result.title || t('user')}</h2>
               </div>
-              
-              <div className="flex gap-8 mb-8">
-                <div className="text-center">
-                  <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-muted-foreground">{t('followers')}</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-muted-foreground">{t('following')}</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-xl font-semibold text-foreground">0</p>
-                  <p className="text-sm font-bold text-muted-foreground">{t('postsLabel')}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-muted-foreground text-sm mb-4">
-                <Globe size={16} />
-                <span>Baseado em {result.data?.country || 'N/A'}</span>
+              {result.data?.bio && <p className="mx-auto mt-3 max-w-xl whitespace-pre-line text-sm leading-relaxed text-foreground sm:mx-0">{result.data.bio}</p>}
+              {(result.data?.current_city || result.data?.country) && (
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground sm:justify-start">
+                  <MapPin size={14} className="shrink-0 text-accent" />
+                  {[result.data?.current_city, result.data?.country].filter(Boolean).join(', ')}
+                </p>
+              )}
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <Link to={result.link} className="min-h-10 flex-1 rounded-sm bg-accent px-5 py-2.5 text-center text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none">
+                  {t('viewProfile')}
+                </Link>
+                <Link to={`/messages?type=user&id=${result.id}`} className="min-h-10 flex-1 rounded-sm border border-border bg-surface-2 px-5 py-2.5 text-center text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex-none">
+                  {t('messageBtn')}
+                </Link>
               </div>
             </div>
           </div>
-        </div>
+        </section>
       );
 
     case 'post':

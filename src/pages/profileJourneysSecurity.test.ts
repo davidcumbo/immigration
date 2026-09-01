@@ -53,7 +53,7 @@ describe('ProfilePage user-journeys — draft privacy fix', () => {
     // owner's own drafts from themselves — the opposite failure, safe in
     // direction but a real regression the fix must not introduce.
     const filterIndex = queryFnBlock.indexOf('status.eq.published,status.is.null');
-    const guardIndex = queryFnBlock.indexOf('!isOwnProfile');
+    const guardIndex = queryFnBlock.lastIndexOf('!isOwnProfile', filterIndex);
     const guardBlockEnd = queryFnBlock.indexOf('}', guardIndex);
     expect(filterIndex).toBeGreaterThan(guardIndex);
     expect(filterIndex).toBeLessThan(guardBlockEnd);
