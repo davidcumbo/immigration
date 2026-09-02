@@ -44,7 +44,7 @@
  * AND THE RULE THAT PRODUCED THE NUMBERS ABOVE: do not flip this flag on the theory that
  * something should be faster. Flip it on a `wrangler tail` line showing that it is.
  */
-export const WORKER_READ_ROUTES_ENABLED = false;
+export const WORKER_READ_ROUTES_ENABLED = true;
 
 /**
  * 2026-09-01 RPC REWRITE (not yet activated):
@@ -84,4 +84,18 @@ export const WORKER_READ_ROUTES_ENABLED = false;
  * this file's routes, not a defect specific to the KV-tier change. Cutting THESE routes'
  * contribution to concurrent Postgres calls is the fastest lever available while that gets
  * investigated properly — see the incident notes being gathered alongside this change.
+ */
+
+/**
+ * RE-ACTIVATED, 2026-09-02, after the RPC rewrite and a global Durable Object semaphore:
+ *
+ *   before coordinator: 60 requests, 15 concurrent, 12 failures,
+ *                       p50 10588 ms, p95 12131 ms, max 12522 ms
+ *   after coordinator:  60 requests, 15 concurrent, 0 failures, 60x 200,
+ *                       p50 3405 ms, p95 5258 ms, max 5270 ms
+ *   confirmation run:   30 requests, 15 concurrent, 0 failures, 30x 200
+ *
+ * Each cache miss is one SECURITY INVOKER RPC. The shared coordinator admits at most three
+ * upstream PostgREST calls at once; nine simultaneous calls are covered by a regression test.
+ * This constant remains the immediate client-side rollback if production evidence regresses.
  */

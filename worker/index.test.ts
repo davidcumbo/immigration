@@ -666,6 +666,59 @@ describe('RateLimiter Durable Object (fixed-window counter)', () => {
     const r = await check(state, { windowSeconds: 0, max: -1 });
     expect(r.status).toBe(400);
   });
+
+  it('bounds shared cache-miss RPC concurrency to three globally', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const upstream = vi.fn(async () => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      active -= 1;
+      return Response.json({ posts: [], turismo: [], journeys: [], events: [] });
+    });
+    vi.stubGlobal('fetch', upstream);
+
+    const coordinator = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+    } as any);
+    const request = () => coordinator.fetch(new Request('https://rpc-coordinator/shared-read-rpc', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-jwt', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ functionName: 'get_cached_feed_page', body: { p_page: 0 } }),
+    }));
+
+    try {
+      const responses = await Promise.all(Array.from({ length: 9 }, request));
+      expect(responses.every((response) => response.status === 200)).toBe(true);
+      expect(upstream).toHaveBeenCalledTimes(9);
+      expect(maxActive).toBe(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects non-whitelisted RPC names before an upstream request', async () => {
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const coordinator = new RateLimiter(makeState(), {
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_ANON_KEY: 'anon-key',
+    } as any);
+    try {
+      const response = await coordinator.fetch(new Request('https://rpc-coordinator/shared-read-rpc', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer test-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ functionName: 'private_admin_rpc', body: {} }),
+      }));
+      expect(response.status).toBe(400);
+      expect(upstream).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
 });
 
 describe('Social toggle writes (production hardening)', () => {

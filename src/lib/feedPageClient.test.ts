@@ -21,7 +21,7 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
     // See src/lib/workerReadRoutes.ts for the full incident notes. This assertion is what
     // makes flipping the flag a deliberate act with a test to update, rather than something
     // that drifts either way unnoticed.
-    expect(WORKER_READ_ROUTES_ENABLED).toBe(false);
+    expect(WORKER_READ_ROUTES_ENABLED).toBe(true);
   });
 
   it('gates the feed fetch on the flag, so the direct Supabase path runs while it is off', () => {
@@ -31,7 +31,9 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
   it('gates every profile fetch on the same flag', () => {
     const profileSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/ProfilePage.tsx'), 'utf8');
     const gated = profileSource.match(/if \(WORKER_READ_ROUTES_ENABLED && !isOwnProfile/g) ?? [];
-    expect(gated.length).toBe(6);
+    const workerReads = profileSource.match(/await fetchProfileView\(/g) ?? [];
+    expect(workerReads.length).toBeGreaterThan(0);
+    expect(gated.length).toBe(workerReads.length);
     // No ungated survivor: every fetchProfileView call sits inside one of those branches.
     expect(profileSource).not.toMatch(/if \(!isOwnProfile && (effectiveId && )?session\?\.access_token\)/);
   });

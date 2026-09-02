@@ -405,11 +405,93 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
   }
 }
 
+const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
+const SHARED_READ_RPC_MAX_QUEUE = 24;
+const SHARED_READ_RPC_FUNCTIONS = new Set([
+  "get_cached_feed_page",
+  "get_cached_profile_view",
+  "get_cached_business_suggestions",
+]);
+
 /** A serialized, durable counter used for cost and abuse controls. */
 export class RateLimiter implements DurableObject {
-  constructor(private readonly state: DurableObjectState) {}
+  private sharedRpcActive = 0;
+  private readonly sharedRpcQueue: Array<() => void> = [];
+
+  constructor(private readonly state: DurableObjectState, private readonly env?: Env) {}
+
+  private acquireSharedRpcSlot(): Promise<void> {
+    if (this.sharedRpcActive < SHARED_READ_RPC_MAX_CONCURRENCY) {
+      this.sharedRpcActive += 1;
+      return Promise.resolve();
+    }
+    if (this.sharedRpcQueue.length >= SHARED_READ_RPC_MAX_QUEUE) {
+      return Promise.reject(new Error("shared_rpc_queue_full"));
+    }
+    return new Promise((resolve) => this.sharedRpcQueue.push(resolve));
+  }
+
+  private releaseSharedRpcSlot(): void {
+    const next = this.sharedRpcQueue.shift();
+    if (next) next();
+    else this.sharedRpcActive = Math.max(0, this.sharedRpcActive - 1);
+  }
+
+  private async proxySharedReadRpc(request: Request): Promise<Response> {
+    if (!this.env) return Response.json({ error: "RPC coordinator unavailable." }, { status: 503 });
+    let input: { functionName?: unknown; body?: unknown };
+    try {
+      input = await readBoundedJson<typeof input>(request, 4096);
+    } catch {
+      return Response.json({ error: "Invalid RPC request." }, { status: 400 });
+    }
+    const functionName = typeof input.functionName === "string" ? input.functionName : "";
+    if (!SHARED_READ_RPC_FUNCTIONS.has(functionName) || !input.body || typeof input.body !== "object" || Array.isArray(input.body)) {
+      return Response.json({ error: "RPC not allowed." }, { status: 400 });
+    }
+    const token = getBearerToken(request);
+    if (!token || token.length > 4096) return Response.json({ error: "Unauthorized." }, { status: 401 });
+    const queuedAt = Date.now();
+    try {
+      await this.acquireSharedRpcSlot();
+    } catch {
+      return Response.json({ error: "RPC queue full." }, { status: 503, headers: { "Retry-After": "2" } });
+    }
+    const startedAt = Date.now();
+    try {
+      const response = await fetch(`${this.env.SUPABASE_URL}/rest/v1/rpc/${functionName}`, {
+        method: "POST",
+        headers: {
+          apikey: this.env.SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(input.body),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+      });
+      console.log(JSON.stringify({
+        msg: "shared_read_rpc",
+        function: functionName,
+        status: response.status,
+        queued_ms: startedAt - queuedAt,
+        upstream_ms: Date.now() - startedAt,
+      }));
+      return new Response(response.body, {
+        status: response.status,
+        headers: { "Content-Type": response.headers.get("Content-Type") || "application/json" },
+      });
+    } catch {
+      return Response.json({ error: "RPC upstream timeout." }, { status: 504 });
+    } finally {
+      this.releaseSharedRpcSlot();
+    }
+  }
 
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === "/shared-read-rpc") {
+      return this.proxySharedReadRpc(request);
+    }
+
     let input: { windowSeconds?: unknown; max?: unknown; cost?: unknown };
     try { input = await readBoundedJson<typeof input>(request, 2048); } catch { return Response.json({ allowed: false }, { status: 400 }); }
     const windowSeconds = Number(input.windowSeconds);
