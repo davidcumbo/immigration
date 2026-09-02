@@ -1,0 +1,13 @@
+-- Supabase's storage linter flags "News images are publicly readable" (SELECT on
+-- storage.objects, bucket_id = 'news') as unnecessary and overly broad: for a PUBLIC bucket,
+-- individual object GET already works with no RLS policy at all (the public object URL,
+-- exactly what getPublicUrl()/uploadToSupabaseStorage() hand back, bypasses RLS entirely for
+-- public buckets). The only thing this SELECT policy was actually granting was the ability to
+-- LIST every object in the bucket via the Storage API/PostgREST — enumerating every leader's
+-- uploaded file paths — which the app never needs and nothing here uses.
+--
+-- Dropping it does not change what a visitor/crawler can see: news cover images keep loading
+-- exactly the same way, by direct public URL. It only removes bucket-listing capability that
+-- had no legitimate use. compliance-photos is untouched — it is a private bucket where its
+-- own SELECT policy (ownership/admin-scoped) is the thing that makes reads work at all.
+drop policy if exists "News images are publicly readable" on storage.objects;
