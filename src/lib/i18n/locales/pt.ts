@@ -2321,6 +2321,19 @@ const pt: Record<string, string> = {
   "readArticle": "Ler Artigo",
   "featuredBreaking": "PLANTÃO DESTAQUE",
   "readNews": "Ler Notícia",
+  "createNews": "Criar Notícia",
+  "newsModalCreateTitle": "Publicar Nova Notícia",
+  "newsModalEditTitle": "Editar Notícia",
+  "newsSummaryLabel": "Resumo",
+  "newsContentLabel": "Conteúdo",
+  "newsContentPlaceholder": "Escreva a notícia... (use # para títulos, ## para subtítulos)",
+  "confirmDeleteNews": "Tem a certeza que deseja eliminar esta notícia?",
+  "newsPublishedToast": "Notícia publicada!",
+  "newsUpdatedToast": "Notícia atualizada!",
+  "newsDeletedToast": "Notícia eliminada!",
+  "errPublishNews": "Erro ao publicar notícia: ",
+  "editNews": "Editar notícia",
+  "fillAllFields": "Preencha todos os campos.",
   "saveArticleTitle": "Salvar artigo",
   "consularInterviewPrepDesc": "Prepare-se para a sua entrevista consular com o Panfilo.ai. Uma simulação personalizada baseada no seu perfil completo e documentos submetidos para garantir sua aprovação.",
   "analysingProfileCaps": "ANALISANDO PERFIL...",
@@ -3322,7 +3335,16 @@ const pt: Record<string, string> = {
   "pathsDiagContentTitle": "O motor está limitado pelo conteúdo, não pelos limiares",
   "pathsDiagNoDataTitle": "Ainda sem sinais suficientes para avaliar a calibração",
   "pathsDiagThresholdTitle": "Há utilizadores perto de HIGH sem lá chegar",
-  "pathsDiagOkTitle": "O motor está a produzir intenção"
+  "pathsDiagOkTitle": "O motor está a produzir intenção",
+  "pathsEnrichTitle": "Metadados do YouTube",
+  "pathsEnrichDesc": "Vídeos sem título nem texto não podem ser classificados. Isto vai buscar o título real ao YouTube (endpoint público, sem API key) e guarda-o à parte — o post do autor não é alterado.",
+  "pathsEnrichRun": "Buscar títulos",
+  "pathsEnriched": "enriquecidos",
+  "pathsAwaiting": "por processar",
+  "pathsNoText": "sem texto nenhum",
+  "pathsEnrichFailed": "falharam",
+  "pathsEnrichStored": "títulos obtidos",
+  "pathsEnrichUnavailable": "indisponíveis"
 };
 
 export default pt;

@@ -2321,6 +2321,19 @@ const en: Record<string, string> = {
   "readArticle": "Read Article",
   "featuredBreaking": "FEATURED BREAKING",
   "readNews": "Read News",
+  "createNews": "Create News",
+  "newsModalCreateTitle": "Publish New News Item",
+  "newsModalEditTitle": "Edit News Item",
+  "newsSummaryLabel": "Summary",
+  "newsContentLabel": "Content",
+  "newsContentPlaceholder": "Write the news item... (use # for headings, ## for subheadings)",
+  "confirmDeleteNews": "Are you sure you want to delete this news item?",
+  "newsPublishedToast": "News published!",
+  "newsUpdatedToast": "News updated!",
+  "newsDeletedToast": "News deleted!",
+  "errPublishNews": "Error publishing news: ",
+  "editNews": "Edit news",
+  "fillAllFields": "Please fill in all fields.",
   "saveArticleTitle": "Save article",
   "consularInterviewPrepDesc": "Prepare for your consular interview with Panfilo.ai — a personalised simulation based on your full profile and submitted documents to help secure your approval.",
   "analysingProfileCaps": "ANALYSING PROFILE...",
@@ -3322,7 +3335,16 @@ const en: Record<string, string> = {
   "pathsDiagContentTitle": "The engine is limited by content, not by thresholds",
   "pathsDiagNoDataTitle": "Not enough signal yet to judge calibration",
   "pathsDiagThresholdTitle": "Users are close to HIGH without reaching it",
-  "pathsDiagOkTitle": "The engine is producing intent"
+  "pathsDiagOkTitle": "The engine is producing intent",
+  "pathsEnrichTitle": "YouTube metadata",
+  "pathsEnrichDesc": "Videos with no title and no text cannot be classified. This fetches the real title from YouTube (public endpoint, no API key) and stores it separately — the author’s post is not modified.",
+  "pathsEnrichRun": "Fetch titles",
+  "pathsEnriched": "enriched",
+  "pathsAwaiting": "pending",
+  "pathsNoText": "with no text at all",
+  "pathsEnrichFailed": "failed",
+  "pathsEnrichStored": "titles fetched",
+  "pathsEnrichUnavailable": "unavailable"
 };
 
 export default en;

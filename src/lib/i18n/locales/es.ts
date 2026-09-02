@@ -2321,6 +2321,19 @@ const es: Record<string, string> = {
   "readArticle": "Leer Artículo",
   "featuredBreaking": "DESTACADO DE ÚLTIMA HORA",
   "readNews": "Leer Noticia",
+  "createNews": "Crear Noticia",
+  "newsModalCreateTitle": "Publicar Nueva Noticia",
+  "newsModalEditTitle": "Editar Noticia",
+  "newsSummaryLabel": "Resumen",
+  "newsContentLabel": "Contenido",
+  "newsContentPlaceholder": "Escribe la noticia... (usa # para títulos, ## para subtítulos)",
+  "confirmDeleteNews": "¿Seguro que deseas eliminar esta noticia?",
+  "newsPublishedToast": "¡Noticia publicada!",
+  "newsUpdatedToast": "¡Noticia actualizada!",
+  "newsDeletedToast": "¡Noticia eliminada!",
+  "errPublishNews": "Error al publicar la noticia: ",
+  "editNews": "Editar noticia",
+  "fillAllFields": "Completa todos los campos.",
   "saveArticleTitle": "Guardar artículo",
   "consularInterviewPrepDesc": "Prepárate para tu entrevista consular con Panfilo.ai: una simulación personalizada basada en tu perfil completo y los documentos enviados para asegurar tu aprobación.",
   "analysingProfileCaps": "ANALIZANDO PERFIL...",
@@ -3322,7 +3335,16 @@ const es: Record<string, string> = {
   "pathsDiagContentTitle": "El motor está limitado por el contenido, no por los umbrales",
   "pathsDiagNoDataTitle": "Todavía no hay señal suficiente para juzgar la calibración",
   "pathsDiagThresholdTitle": "Hay usuarios cerca de HIGH sin alcanzarlo",
-  "pathsDiagOkTitle": "El motor está produciendo intención"
+  "pathsDiagOkTitle": "El motor está produciendo intención",
+  "pathsEnrichTitle": "Metadatos de YouTube",
+  "pathsEnrichDesc": "Los vídeos sin título ni texto no pueden clasificarse. Esto obtiene el título real de YouTube (endpoint público, sin clave de API) y lo guarda aparte — la publicación del autor no se modifica.",
+  "pathsEnrichRun": "Obtener títulos",
+  "pathsEnriched": "enriquecidos",
+  "pathsAwaiting": "pendientes",
+  "pathsNoText": "sin texto alguno",
+  "pathsEnrichFailed": "fallaron",
+  "pathsEnrichStored": "títulos obtenidos",
+  "pathsEnrichUnavailable": "no disponibles"
 };
 
 export default es;

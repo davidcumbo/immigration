@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicBlogPost } from '../lib/publicSeoDetail';
 import { publicContentQueryOptions } from '../lib/queryOptions';
@@ -22,15 +23,22 @@ import {
   Newspaper,
   Rss,
   AlertTriangle,
-  Languages
+  Languages,
+  Plus,
+  X,
+  Trash2,
+  Pencil,
+  Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
+import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { openSafeExternalUrl } from '../lib/safeUrl';
+import { ImageUpload } from '../components/ImageUpload';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -46,7 +54,56 @@ export interface BlogPostItem {
   created_at: string | null;
   content: string;
   urgency?: string | null;
+  // Set on rows created through the News Centre (see 20260903120000_news_center.sql).
+  // Absent/false on evergreen blog articles and on the hardcoded news defaults below.
+  is_news?: boolean;
+  author_id?: string | null;
 }
+
+// A news row is created by admins, national leaders (platform_role 'leader') and city
+// leaders (platform_role 'coordinator') — see is_platform_leader() in the migration above.
+// Kept as a plain heuristic on `profile` rather than a network round trip: `profile` already
+// carries `role`/`platform_role` via profiles_private (AuthContext.tsx).
+function canManageNews(profile: any): boolean {
+  return profile?.role === 'admin' || profile?.platform_role === 'leader' || profile?.platform_role === 'coordinator';
+}
+
+// One id both distinguishes a news row from an article (see `isNewsPost` heuristic used
+// across BlogPage/Feed) and keeps titles that collide (two leaders covering the same event)
+// from colliding on the unique `slug` column.
+function slugifyNewsTitle(title: string): string {
+  const base = title
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  return `${base || 'noticia'}-${Date.now().toString(36)}`;
+}
+
+const NEWS_CREATE_CATEGORIES = ['Imigração', 'Viagens'];
+const NEWS_URGENCY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'alta', label: 'Urgente' },
+  { value: 'media', label: 'Alerta' },
+  { value: 'normal', label: 'Informação' },
+];
+
+interface NewsFormState {
+  title: string;
+  summary: string;
+  content: string;
+  cover_image: string;
+  category: string;
+  urgency: string;
+}
+
+const EMPTY_NEWS_FORM: NewsFormState = {
+  title: '',
+  summary: '',
+  content: '',
+  cover_image: '',
+  category: NEWS_CREATE_CATEGORIES[0],
+  urgency: 'normal',
+};
 
 // High-quality default news posts for the live news section
 export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
@@ -144,7 +201,9 @@ function handleCoverImageError(e: React.SyntheticEvent<HTMLImageElement>) {
 
 export function BlogPage() {
   const { t, language } = useLanguage();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const { addToast } = useToast();
+  const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   // `/blog?slug=X` is the platform's public individual-article surface (the `/blog` list is
   // not). A shared link or a search result lands here with a slug and no other context, so
@@ -155,6 +214,14 @@ export function BlogPage() {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [savedPosts, setSavedPosts] = useState<string[]>([]);
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
+
+  // News Centre: create/edit modal state. Only rendered/reachable for admins, national
+  // leaders and city leaders (canManageNews) — see the migration for the matching RLS gate.
+  const [showNewsModal, setShowNewsModal] = useState(false);
+  const [editingNewsId, setEditingNewsId] = useState<string | null>(null);
+  const [newsForm, setNewsForm] = useState<NewsFormState>(EMPTY_NEWS_FORM);
+  const [savingNews, setSavingNews] = useState(false);
+  const [deletingNewsId, setDeletingNewsId] = useState<string | null>(null);
 
   // The single article behind a `?slug=` deep link, via the public Worker endpoint. Fetched
   // the same way regardless of session — the payload has no per-caller component, and calling
@@ -198,8 +265,8 @@ export function BlogPage() {
   const [activeSection, setActiveSection] = useState<'artigos' | 'noticias'>('artigos');
   const [newsCategory, setNewsCategory] = useState<string>('Todos');
 
-  // Real articles come from the database; news still falls back to curated defaults
-  // since there is no `news_posts` table yet.
+  // Real articles come from the database; hardcoded news defaults still fill in until a
+  // real news item exists for that slug (see DEFAULT_NEWS_POSTS above).
   const allPosts = React.useMemo<BlogPostItem[]>(() => {
     const fetched: BlogPostItem[] = dbPosts || [];
     const uniqueNewsDefaults = DEFAULT_NEWS_POSTS.filter(
@@ -208,13 +275,20 @@ export function BlogPage() {
     return [...fetched, ...uniqueNewsDefaults];
   }, [dbPosts]);
 
+  // A row counts as news if it was created through the News Centre (`is_news`) or matches
+  // the older id-prefix/category heuristic the hardcoded defaults still rely on.
+  const isNewsPost = React.useCallback(
+    (post: BlogPostItem) => post.id.startsWith('news-') || post.category === 'Notícias' || post.is_news === true,
+    []
+  );
+
   const allArticles = React.useMemo(() => {
-    return allPosts.filter(post => !(post.id.startsWith('news-') || post.category === 'Notícias'));
-  }, [allPosts]);
+    return allPosts.filter(post => !isNewsPost(post));
+  }, [allPosts, isNewsPost]);
 
   const allNews = React.useMemo(() => {
-    return allPosts.filter(post => post.id.startsWith('news-') || post.category === 'Notícias');
-  }, [allPosts]);
+    return allPosts.filter(isNewsPost);
+  }, [allPosts, isNewsPost]);
 
   const categories = ['Todos', 'Visas', 'Citizenship', 'Work', 'Estudo', 'Life Abroad'];
   const newsCategories = ['Todos', 'Imigração', 'Viagens'];
@@ -264,6 +338,98 @@ export function BlogPage() {
       setSavedPosts(prev => prev.filter(pId => pId !== id));
     } else {
       setSavedPosts(prev => [...prev, id]);
+    }
+  };
+
+  const openCreateNewsModal = () => {
+    setEditingNewsId(null);
+    setNewsForm(EMPTY_NEWS_FORM);
+    setShowNewsModal(true);
+  };
+
+  const openEditNewsModal = (post: BlogPostItem) => {
+    setEditingNewsId(post.id);
+    setNewsForm({
+      title: post.title,
+      summary: post.summary || '',
+      content: post.content || '',
+      cover_image: post.cover_image || '',
+      category: post.category || NEWS_CREATE_CATEGORIES[0],
+      urgency: post.urgency || 'normal',
+    });
+    setShowNewsModal(true);
+  };
+
+  // Insert/update a `blog_posts` row with is_news = true. RLS (blog_posts_insert_leadership /
+  // _update_leadership, migration 20260903120000) is the real gate here — this only shapes
+  // the payload the same way for both cases; a caller without the leadership role gets a
+  // policy violation back from Postgres, not a client-side bypass of the check.
+  const handleSubmitNews = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user) return;
+    if (!newsForm.title.trim() || !newsForm.summary.trim() || !newsForm.content.trim() || !newsForm.cover_image) {
+      addToast(t('fillAllFields') || 'Preencha todos os campos.', 'error');
+      return;
+    }
+
+    setSavingNews(true);
+    try {
+      if (editingNewsId) {
+        const { error } = await supabase
+          .from('blog_posts')
+          .update({
+            title: newsForm.title.trim(),
+            summary: newsForm.summary.trim(),
+            content: newsForm.content.trim(),
+            cover_image: newsForm.cover_image,
+            category: newsForm.category,
+            urgency: newsForm.urgency,
+          })
+          .eq('id', editingNewsId);
+        if (error) throw error;
+        addToast(t('newsUpdatedToast'), 'success');
+      } else {
+        const wordCount = newsForm.content.trim().split(/\s+/).filter(Boolean).length;
+        const { error } = await supabase.from('blog_posts').insert([{
+          title: newsForm.title.trim(),
+          slug: slugifyNewsTitle(newsForm.title),
+          summary: newsForm.summary.trim(),
+          content: newsForm.content.trim(),
+          cover_image: newsForm.cover_image,
+          category: newsForm.category,
+          urgency: newsForm.urgency,
+          author_name: profile?.full_name || 'Comunidade HIMMIH',
+          author_id: user.id,
+          read_time: Math.max(1, Math.round(wordCount / 200)),
+          is_published: true,
+          is_news: true,
+        }]);
+        if (error) throw error;
+        addToast(t('newsPublishedToast'), 'success');
+      }
+      setShowNewsModal(false);
+      queryClient.invalidateQueries({ queryKey: ['blog-posts'] });
+    } catch (err: any) {
+      console.error('Failed to save news:', err);
+      addToast(t('errPublishNews') + (err.message || err), 'error');
+    } finally {
+      setSavingNews(false);
+    }
+  };
+
+  const handleDeleteNews = async (post: BlogPostItem) => {
+    if (!confirm(t('confirmDeleteNews'))) return;
+    setDeletingNewsId(post.id);
+    try {
+      const { error } = await supabase.from('blog_posts').delete().eq('id', post.id);
+      if (error) throw error;
+      addToast(t('newsDeletedToast'), 'success');
+      queryClient.invalidateQueries({ queryKey: ['blog-posts'] });
+    } catch (err: any) {
+      console.error('Failed to delete news:', err);
+      addToast(t('errPublishNews') + (err.message || err), 'error');
+    } finally {
+      setDeletingNewsId(null);
     }
   };
 
@@ -594,6 +760,21 @@ export function BlogPage() {
           {/* Curated 24h Headline Ticker */}
           <NewsTicker />
 
+          {/* News Centre: create — admins, national leaders and city leaders only.
+              See canManageNews() above and blog_posts_insert_leadership (migration
+              20260903120000_news_center.sql), which is the real enforcement point. */}
+          {canManageNews(profile) && (
+            <div className="flex justify-end mb-6 -mt-4">
+              <button
+                id="btn-create-news"
+                onClick={openCreateNewsModal}
+                className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
+              >
+                <Plus size={16} /> {t('createNews')}
+              </button>
+            </div>
+          )}
+
           {/* News Grid / Content list */}
           {filteredNews.length === 0 ? (
             <div id="news-empty-state" className="text-center py-20 bg-surface border border-border rounded-sm">
@@ -644,17 +825,38 @@ export function BlogPage() {
                       </p>
                     </div>
 
-                    <div className="pt-6 border-t border-border mt-6 flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                        <User size={12} className="text-accent" />
-                        <span>{featuredNews.author_name}</span>
+                    <div className="pt-6 border-t border-border mt-6 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground min-w-0">
+                        <User size={12} className="text-accent shrink-0" />
+                        <span className="truncate">{featuredNews.author_name}</span>
                       </div>
-                      <button 
-                        onClick={() => setSelectedPostId(featuredNews.id)}
-                        className="flex items-center gap-1.5 text-sm font-semibold text-accent hover:text-foreground transition-colors"
-                      >
-                        {t('readNews')} <ChevronRight size={14} />
-                      </button>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {featuredNews.author_id === user?.id && (
+                          <>
+                            <button
+                              onClick={() => openEditNewsModal(featuredNews)}
+                              title={t('editNews')}
+                              className="p-1 text-muted-foreground hover:text-accent transition-colors"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteNews(featuredNews)}
+                              disabled={deletingNewsId === featuredNews.id}
+                              title={t('delete')}
+                              className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
+                            >
+                              {deletingNewsId === featuredNews.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => setSelectedPostId(featuredNews.id)}
+                          className="flex items-center gap-1.5 text-sm font-semibold text-accent hover:text-foreground transition-colors"
+                        >
+                          {t('readNews')} <ChevronRight size={14} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -704,16 +906,37 @@ export function BlogPage() {
                     </div>
 
                     <div className="p-5 pt-0">
-                      <div className="border-t border-border pt-4 flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[120px] inline-flex items-center gap-1">
+                      <div className="border-t border-border pt-4 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground truncate max-w-[100px] inline-flex items-center gap-1">
                           <User size={10} className="text-accent" /> {post.author_name}
                         </span>
-                        <button 
-                          onClick={() => setSelectedPostId(post.id)}
-                          className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
-                        >
-                          {t('readNews')} <ChevronRight size={12} />
-                        </button>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {post.author_id === user?.id && (
+                            <>
+                              <button
+                                onClick={() => openEditNewsModal(post)}
+                                title={t('editNews')}
+                                className="p-1 text-muted-foreground hover:text-accent transition-colors"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteNews(post)}
+                                disabled={deletingNewsId === post.id}
+                                title={t('delete')}
+                                className="p-1 text-muted-foreground hover:text-accent transition-colors disabled:opacity-50"
+                              >
+                                {deletingNewsId === post.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => setSelectedPostId(post.id)}
+                            className="text-xs font-semibold text-accent group-hover:text-foreground flex items-center gap-1 transition-colors"
+                          >
+                            {t('readNews')} <ChevronRight size={12} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -723,6 +946,125 @@ export function BlogPage() {
           )}
         </>
       )}
+
+      {/* News Centre create/edit modal — admins, national leaders and city leaders only
+          (canManageNews). Cover image goes through ImageUpload, the same crop + magic-byte
+          validation + rate-limited R2 upload pipeline every other image on the platform
+          uses (bucket "news", see ALLOWED_UPLOAD_BUCKETS in worker/index.ts) — no separate
+          upload path was introduced for this feature. */}
+      <AnimatePresence>
+        {showNewsModal && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 overflow-y-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-surface border border-border rounded-sm w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 relative text-left"
+            >
+              <button
+                onClick={() => setShowNewsModal(false)}
+                className="absolute top-6 right-6 p-2 text-muted-foreground hover:text-foreground hover:bg-surface-2 rounded-sm transition-colors"
+              >
+                <X size={20} />
+              </button>
+
+              <h4 className="text-base font-semibold text-foreground mb-6 flex items-center gap-2">
+                <Newspaper className="text-accent" size={20} />
+                {editingNewsId ? t('newsModalEditTitle') : t('newsModalCreateTitle')}
+              </h4>
+
+              <form onSubmit={handleSubmitNews} className="space-y-6 text-sm">
+                <ImageUpload
+                  bucket="news"
+                  label={t('coverImage')}
+                  currentUrl={newsForm.cover_image}
+                  onUpload={(url) => setNewsForm(prev => ({ ...prev, cover_image: url }))}
+                />
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-muted-foreground">{t('articleTitle')}</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors"
+                    value={newsForm.title}
+                    onChange={(e) => setNewsForm(prev => ({ ...prev, title: e.target.value }))}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-muted-foreground">{t('category')}</label>
+                    <select
+                      className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
+                      value={newsForm.category}
+                      onChange={(e) => setNewsForm(prev => ({ ...prev, category: e.target.value }))}
+                    >
+                      {NEWS_CREATE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-muted-foreground">{t('urgency')}</label>
+                    <select
+                      className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors appearance-none"
+                      value={newsForm.urgency}
+                      onChange={(e) => setNewsForm(prev => ({ ...prev, urgency: e.target.value }))}
+                    >
+                      {NEWS_URGENCY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-muted-foreground">{t('newsSummaryLabel')}</label>
+                  <textarea
+                    required
+                    rows={2}
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors resize-none"
+                    value={newsForm.summary}
+                    onChange={(e) => setNewsForm(prev => ({ ...prev, summary: e.target.value }))}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-muted-foreground">{t('newsContentLabel')}</label>
+                  <textarea
+                    required
+                    rows={8}
+                    placeholder={t('newsContentPlaceholder')}
+                    className="w-full bg-surface-2 border border-border rounded-sm p-3 text-sm font-semibold text-foreground outline-none focus:border-accent/50 transition-colors resize-none"
+                    value={newsForm.content}
+                    onChange={(e) => setNewsForm(prev => ({ ...prev, content: e.target.value }))}
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewsModal(false)}
+                    className="px-5 py-2.5 bg-surface-2 text-foreground border border-border font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingNews}
+                    className="px-5 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {savingNews && <Loader2 size={14} className="animate-spin" />}
+                    {t('publish')}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

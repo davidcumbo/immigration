@@ -75,6 +75,7 @@ export interface SidebarBlogPost {
   category: string | null;
   cover_image: string | null;
   read_time: number | null;
+  is_news: boolean | null;
 }
 
 export interface HomeSidebarData {
@@ -159,7 +160,7 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
           limit: '3',
         }),
         selectRest<SidebarBlogPost>(env, token, 'blog_posts', {
-          select: 'id,title,slug,category,cover_image,read_time',
+          select: 'id,title,slug,category,cover_image,read_time,is_news',
           is_published: 'eq.true',
           order: 'created_at.desc',
           limit: '8',

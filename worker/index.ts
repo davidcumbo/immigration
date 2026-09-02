@@ -193,6 +193,11 @@ const PUBLIC_API_PATHS = new Set([
 // Shorts rate limits, layered on top of the per-page quotas the database enforces.
 // Counting PARTS rather than only sessions is what stops a caller from opening one upload
 // and then hammering the part endpoint.
+// Paths metadata enrichment. Each run makes one outbound request per video to YouTube's
+// public oEmbed endpoint, so it is rate limited per admin as well as bounded per batch.
+const PATHS_ENRICH_RATE_LIMIT_MAX = 20;  // enrichment runs per admin per hour
+const PATHS_ENRICH_MAX_BATCH = 25;       // videos resolved in one run
+
 const SHORTS_INIT_RATE_LIMIT_MAX = 20;   // upload sessions per user per hour
 const SHORTS_PART_RATE_LIMIT_MAX = 400;  // part uploads per user per hour
 const SHORTS_TOKEN_RATE_LIMIT_MAX = 600; // playback-token mints per user per hour
@@ -242,7 +247,7 @@ const ALLOWED_UPLOAD_TYPES = [
 ];
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
-  "accommodation-photos", "message-images", "audios", "business_profile_images",
+  "accommodation-photos", "message-images", "audios", "business_profile_images", "news",
 ]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
@@ -1685,6 +1690,143 @@ async function handleBusinessSuggestions(request: Request, url: URL, env: Env): 
   return json(payload, 200, { "Cache-Control": "private, max-age=120" });
 }
 
+// --- Paths: YouTube metadata enrichment ----------------------------------------------------
+/**
+ * The video id inside a stored `posts.youtube_url`.
+ *
+ * That column does not hold a URL on this platform — it holds a full <iframe> snippet the
+ * author pasted. The pattern therefore has to match an embed URL sitting inside markup,
+ * and it mirrors src/lib/utils.ts getYouTubeId() so both ends agree on what an id is.
+ */
+const YOUTUBE_ID_PATTERN =
+  /(?:youtu\.be\/|\/v\/|\/embed\/|watch\?v=|&v=|\/shorts\/)([A-Za-z0-9_-]{11})/;
+
+function extractYouTubeId(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string" || !raw) return null;
+  const match = YOUTUBE_ID_PATTERN.exec(raw);
+  return match ? match[1] : null;
+}
+
+/**
+ * One video's public metadata from YouTube's oEmbed endpoint.
+ *
+ * oEmbed is a documented, key-less, read-only endpoint that returns the title and channel
+ * for a public video. Nothing is downloaded, rehosted, proxied or scraped, and playback is
+ * untouched — this asks YouTube for the same title it already shows on the embed.
+ *
+ * Never throws: a deleted, private or region-locked video is a normal outcome, recorded as
+ * a failed attempt so it stops being retried rather than failing the whole run.
+ */
+async function fetchYouTubeOEmbed(
+  videoId: string
+): Promise<{ ok: boolean; title?: string; author?: string }> {
+  try {
+    const response = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${videoId}`
+      )}&format=json`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!response.ok) return { ok: false };
+    const data = (await response.json()) as { title?: string; author_name?: string };
+    if (typeof data?.title !== "string" || !data.title.trim()) return { ok: false };
+    return { ok: true, title: data.title, author: data.author_name };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * POST /api/paths/enrich — fill in titles for video posts that have no text of their own.
+ *
+ * Why this route exists: most YouTube posts here carry no title and no body, so the Paths
+ * classifier has nothing to read, the content graph stays empty and no intent can ever
+ * accumulate. Fetching the video's own title is what gives the engine its input.
+ *
+ * Authorization is enforced TWICE and neither layer is decorative: the RPCs are
+ * admin-gated in their own bodies (this Worker holds no service-role key and cannot
+ * bypass them), and the rate limiter caps how often any one admin can trigger outbound
+ * requests. The result is written to a Paths-owned sidecar, never to posts.title.
+ */
+async function handlePathsEnrich(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowRateLimit(userId, "paths-enrich", 3600, PATHS_ENRICH_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Too many enrichment runs. Try again later." }, 429, {
+      "Retry-After": "3600",
+    });
+  }
+
+  let limit = PATHS_ENRICH_MAX_BATCH;
+  try {
+    const body = await readBoundedJson<{ limit?: number }>(request, 1024);
+    if (typeof body?.limit === "number" && Number.isFinite(body.limit)) {
+      limit = Math.max(1, Math.min(PATHS_ENRICH_MAX_BATCH, Math.floor(body.limit)));
+    }
+  } catch {
+    // An absent or malformed body is fine — the default batch size applies.
+  }
+
+  // callUserRpc, not callJsonRpc: the latter funnels through the shared-read Durable
+  // Object semaphore, which exists to bound concurrency on three hot cached reads. An
+  // admin maintenance action has no business queueing behind those.
+  //
+  // The admin check happens inside paths_admin_pending_enrichment itself. This Worker
+  // holds no service-role key, so a non-admin caller is refused by the database and never
+  // reaches the fetch loop below.
+  const pendingResult = await callUserRpc(
+    "paths_admin_pending_enrichment",
+    { p_limit: limit },
+    token,
+    env
+  );
+  if (!pendingResult.ok) {
+    return json(
+      { error: "Administrator access required." },
+      pendingResult.status === 403 ? 403 : 500
+    );
+  }
+
+  const pending = pendingResult.data as Array<{ post_id: string; youtube_url: string | null }>;
+  if (!Array.isArray(pending) || pending.length === 0) {
+    return json({ pending: 0, stored: 0, failed: 0 });
+  }
+
+  // Sequential on purpose. This is an admin-triggered maintenance action against a
+  // third-party endpoint, not a hot path, and a burst of parallel requests to YouTube
+  // from one Worker IP is exactly what gets an IP throttled.
+  const items: Array<{ postId: string; ok: boolean; title?: string; author?: string }> = [];
+  for (const row of pending) {
+    const videoId = extractYouTubeId(row.youtube_url);
+    if (!videoId) {
+      items.push({ postId: row.post_id, ok: false });
+      continue;
+    }
+    const meta = await fetchYouTubeOEmbed(videoId);
+    items.push({ postId: row.post_id, ...meta });
+  }
+
+  const storeResult = await callUserRpc(
+    "paths_admin_store_enrichment",
+    { p_items: items },
+    token,
+    env
+  );
+  if (!storeResult.ok) {
+    console.error("paths enrich: store failed", storeResult.status);
+    return json({ error: "Could not store enrichment results." }, 500);
+  }
+
+  const stored = storeResult.data as { stored?: number; failed?: number };
+  return json({
+    pending: pending.length,
+    stored: stored?.stored ?? 0,
+    failed: stored?.failed ?? 0,
+  });
+}
+
 // --- Public surface: routes that intentionally serve unauthenticated callers ---------------
 /**
  * Both handlers below are in PUBLIC_API_PATHS and deliberately have no getUserId() call.
@@ -2698,6 +2840,9 @@ export default {
       }
       if (pathname === "/api/business/suggestions" && request.method === "GET") {
         return await handleBusinessSuggestions(request, url, env);
+      }
+      if (pathname === "/api/paths/enrich" && request.method === "POST") {
+        return await handlePathsEnrich(request, env);
       }
       if (pathname === "/api/public/reference/geo" && request.method === "GET") {
         return await withEdgeCache(request, ctx, () => handlePublicReferenceGeo(env));

@@ -2321,6 +2321,19 @@ const fr: Record<string, string> = {
   "readArticle": "Lire l'article",
   "featuredBreaking": "À LA UNE",
   "readNews": "Lire l'actualité",
+  "createNews": "Créer une actualité",
+  "newsModalCreateTitle": "Publier une nouvelle actualité",
+  "newsModalEditTitle": "Modifier l'actualité",
+  "newsSummaryLabel": "Résumé",
+  "newsContentLabel": "Contenu",
+  "newsContentPlaceholder": "Rédigez l'actualité... (utilisez # pour les titres, ## pour les sous-titres)",
+  "confirmDeleteNews": "Voulez-vous vraiment supprimer cette actualité ?",
+  "newsPublishedToast": "Actualité publiée !",
+  "newsUpdatedToast": "Actualité mise à jour !",
+  "newsDeletedToast": "Actualité supprimée !",
+  "errPublishNews": "Erreur lors de la publication : ",
+  "editNews": "Modifier l'actualité",
+  "fillAllFields": "Veuillez remplir tous les champs.",
   "saveArticleTitle": "Enregistrer l'article",
   "consularInterviewPrepDesc": "Préparez votre entretien consulaire avec Panfilo.ai : une simulation personnalisée basée sur votre profil complet et vos documents soumis pour favoriser votre approbation.",
   "analysingProfileCaps": "ANALYSE DU PROFIL...",
@@ -3322,7 +3335,16 @@ const fr: Record<string, string> = {
   "pathsDiagContentTitle": "Le moteur est limité par le contenu, pas par les seuils",
   "pathsDiagNoDataTitle": "Pas encore assez de signal pour juger le calibrage",
   "pathsDiagThresholdTitle": "Des utilisateurs sont proches de HIGH sans l’atteindre",
-  "pathsDiagOkTitle": "Le moteur produit de l’intention"
+  "pathsDiagOkTitle": "Le moteur produit de l’intention",
+  "pathsEnrichTitle": "Métadonnées YouTube",
+  "pathsEnrichDesc": "Les vidéos sans titre ni texte ne peuvent pas être classées. Ceci récupère le vrai titre depuis YouTube (point d’accès public, sans clé API) et le stocke séparément — la publication de l’auteur n’est pas modifiée.",
+  "pathsEnrichRun": "Récupérer les titres",
+  "pathsEnriched": "enrichies",
+  "pathsAwaiting": "en attente",
+  "pathsNoText": "sans aucun texte",
+  "pathsEnrichFailed": "échouées",
+  "pathsEnrichStored": "titres récupérés",
+  "pathsEnrichUnavailable": "indisponibles"
 };
 
 export default fr;

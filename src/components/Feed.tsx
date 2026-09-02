@@ -264,8 +264,9 @@ export function Feed() {
     let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
 
     if (dbPosts && dbPosts.length > 0) {
-      const fetchedNews = dbPosts.filter((post: any) => post.id.startsWith('news-') || post.category === 'Notícias');
-      const fetchedBlog = dbPosts.filter((post: any) => !(post.id.startsWith('news-') || post.category === 'Notícias'));
+      const isNewsPost = (post: any) => post.id.startsWith('news-') || post.category === 'Notícias' || post.is_news === true;
+      const fetchedNews = dbPosts.filter(isNewsPost);
+      const fetchedBlog = dbPosts.filter((post: any) => !isNewsPost(post));
 
       if (fetchedNews.length > 0) {
         const uniqueNews = fetchedNews.filter(
