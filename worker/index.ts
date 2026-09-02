@@ -1806,6 +1806,14 @@ async function handlePublicSeoDetail(entity: SeoEntity, url: URL, env: Env): Pro
   if (!id || id.length > 200) {
     return json({ error: "Not found." }, 404, { "Cache-Control": "public, max-age=30" });
   }
+  // Every entity but `blog` keys on a uuid (p_id). A malformed id would reach the RPC and fail
+  // the uuid cast in Postgres (22P02) — surfacing as a 500 that, being non-ok, is never cached,
+  // so a flood of unique junk ids bypasses the edge tier entirely and hits the database on every
+  // request. Reject non-uuids here as an ordinary, cacheable 404: a malformed id could never
+  // match a real row anyway, so this narrows nothing a valid caller could reach.
+  if (entity !== 'blog' && !UUID_RE.test(id)) {
+    return json({ error: "Not found." }, 404, { "Cache-Control": "public, max-age=30" });
+  }
 
   const envelope = await loadPublicSeoDetail(env, entity, id);
   const maxAge = seoDetailTtl(envelope);

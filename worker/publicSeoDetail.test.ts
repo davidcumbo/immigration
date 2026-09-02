@@ -61,7 +61,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const SPECIALIST = {
-  id: 'b-1', name: 'Sandra', business_name: 'Sandra Vistos', category: 'Vistos',
+  id: '11111111-1111-4111-8111-111111111111', name: 'Sandra', business_name: 'Sandra Vistos', category: 'Vistos',
   categories: ['Vistos'], bio: 'Bio', address: 'Lisboa', logo_url: null, cover_url: null,
   is_verified: true, reviews_count: 12, followers_count: 40, continent_id: 'c1',
   country_id: 'p1', public_id: 'EDX-BUS-000001', created_at: '2026-01-01T00:00:00Z',
@@ -77,14 +77,14 @@ const BLOG_POST = {
 describe('specialist detail — GET /api/public/specialist', () => {
   it('serves a logged-out caller with no Authorization header', async () => {
     stubRpc({ public_business_profile: SPECIALIST });
-    const response = await get('/api/public/specialist?id=b-1');
+    const response = await get('/api/public/specialist?id=11111111-1111-4111-8111-111111111111');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(SPECIALIST);
   });
 
   it('never returns contact details — email and phone are not in the allowlisted fields', async () => {
     stubRpc({ public_business_profile: SPECIALIST });
-    const body = await (await get('/api/public/specialist?id=b-1')).json() as Record<string, unknown>;
+    const body = await (await get('/api/public/specialist?id=11111111-1111-4111-8111-111111111111')).json() as Record<string, unknown>;
     expect(body).not.toHaveProperty('email');
     expect(body).not.toHaveProperty('phone');
     expect(body).not.toHaveProperty('owner_id');
@@ -92,7 +92,7 @@ describe('specialist detail — GET /api/public/specialist', () => {
 
   it('renders a missing/non-public specialist as 404, not a 500 or an empty 200', async () => {
     stubRpc({ public_business_profile: null });
-    const response = await get('/api/public/specialist?id=does-not-exist');
+    const response = await get('/api/public/specialist?id=99999999-9999-4999-8999-999999999999');
     expect(response.status).toBe(404);
   });
 
@@ -103,9 +103,20 @@ describe('specialist detail — GET /api/public/specialist', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('renders a malformed (non-uuid) id as a cacheable 404, never a 500, without reaching the RPC', async () => {
+    // A uuid-keyed entity cast a junk id in Postgres (22P02) and surfaced as a 500. Because a
+    // 500 is not cached, a flood of unique junk ids bypassed the edge tier and hit the database
+    // on every request. The id is now rejected as an ordinary 404 before any Redis/Postgres call.
+    const calls = stubRpc({ public_business_profile: SPECIALIST });
+    const response = await get('/api/public/specialist?id=deadbeef-not-a-uuid');
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+    expect(response.headers.get('Cache-Control')).toContain('max-age=');
+  });
+
   it('answers 405 on a wrong method', async () => {
     const response = await worker.fetch(
-      new Request('https://immitrip.com/api/public/specialist?id=b-1', { method: 'POST' }),
+      new Request('https://immitrip.com/api/public/specialist?id=11111111-1111-4111-8111-111111111111', { method: 'POST' }),
       NO_CACHE_ENV, ctx,
     );
     expect(response.status).toBe(405);
@@ -137,18 +148,18 @@ describe('blog article detail — GET /api/public/blog', () => {
 describe('job detail — GET /api/public/job', () => {
   it('returns the job with only a display-name/avatar author, never author_id', async () => {
     stubRpc({ public_job: {
-      id: 'j-1', title: 'Consultant', location: 'Lisboa', country: 'Portugal',
+      id: '22222222-2222-4222-8222-222222222222', title: 'Consultant', location: 'Lisboa', country: 'Portugal',
       description: 'desc', created_at: '2026-01-01T00:00:00Z',
       author: { full_name: 'Maria', avatar_url: null },
     } });
-    const body = await (await get('/api/public/job?id=j-1')).json() as any;
+    const body = await (await get('/api/public/job?id=22222222-2222-4222-8222-222222222222')).json() as any;
     expect(body.author).toEqual({ full_name: 'Maria', avatar_url: null });
     expect(body).not.toHaveProperty('author_id');
   });
 
   it('404s a job id that does not exist', async () => {
     stubRpc({ public_job: null });
-    expect((await get('/api/public/job?id=nope')).status).toBe(404);
+    expect((await get('/api/public/job?id=99999999-9999-4999-8999-999999999999')).status).toBe(404);
   });
 });
 
@@ -160,7 +171,7 @@ describe('accommodation detail — GET /api/public/accommodation', () => {
       property_type: 'apartment', rooms: 1, bathrooms: 1, amenities: [],
       expenses_included: true, rental_contract: true, images: [], created_at: '2026-01-01T00:00:00Z',
     } });
-    const body = await (await get('/api/public/accommodation?id=a-1')).json() as Record<string, unknown>;
+    const body = await (await get('/api/public/accommodation?id=33333333-3333-4333-8333-333333333333')).json() as Record<string, unknown>;
     expect(body).not.toHaveProperty('contact_email');
     expect(body).not.toHaveProperty('contact_phone');
     expect(body).not.toHaveProperty('owner_id');
@@ -168,7 +179,7 @@ describe('accommodation detail — GET /api/public/accommodation', () => {
 
   it('404s a suspended or unknown listing', async () => {
     stubRpc({ public_accommodation: null });
-    expect((await get('/api/public/accommodation?id=suspended-1')).status).toBe(404);
+    expect((await get('/api/public/accommodation?id=99999999-9999-4999-8999-999999999999')).status).toBe(404);
   });
 });
 
@@ -182,21 +193,21 @@ describe('event detail — GET /api/public/event', () => {
       contributions_enabled: false, contribution_currency: null, contribution_minimum: null,
       created_at: '2026-01-01T00:00:00Z', organizer: { full_name: 'João' },
     } });
-    const body = await (await get('/api/public/event?id=e-1')).json() as any;
+    const body = await (await get('/api/public/event?id=44444444-4444-4444-8444-444444444444')).json() as any;
     expect(body.organizer).toEqual({ full_name: 'João' });
     expect(body).not.toHaveProperty('organizer_id');
   });
 
   it('404s an unknown event id', async () => {
     stubRpc({ public_event: null });
-    expect((await get('/api/public/event?id=nope')).status).toBe(404);
+    expect((await get('/api/public/event?id=99999999-9999-4999-8999-999999999999')).status).toBe(404);
   });
 });
 
 describe('negative caching for SEO detail routes', () => {
   it('caches a miss far more briefly than a hit', async () => {
     stubRpc({ public_job: null });
-    const response = await get('/api/public/job?id=nope');
+    const response = await get('/api/public/job?id=99999999-9999-4999-8999-999999999999');
     const cacheControl = response.headers.get('Cache-Control') ?? '';
     const maxAge = Number(/max-age=(\d+)/.exec(cacheControl)?.[1] ?? 'NaN');
     expect(maxAge).toBe(TTL.NEGATIVE);
@@ -208,8 +219,8 @@ describe('negative caching for SEO detail routes', () => {
     // the RPC (the predicate excludes both), so the Worker cannot and does not distinguish them.
     stubRpc({ public_job: null });
     const [hiddenResponse, absentResponse] = await Promise.all([
-      get('/api/public/job?id=hidden-but-real'),
-      get('/api/public/job?id=never-existed'),
+      get('/api/public/job?id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+      get('/api/public/job?id=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
     ]);
     expect(hiddenResponse.status).toBe(absentResponse.status);
     expect(await hiddenResponse.text()).toBe(await absentResponse.text());
@@ -219,32 +230,32 @@ describe('negative caching for SEO detail routes', () => {
 describe('SEO detail caching, keys and Redis behaviour', () => {
   it('uses one namespaced key per entity type and id', async () => {
     redis.get.mockResolvedValue(null);
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
 
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
-    await get('/api/public/job?id=j-1', cachedEnv);
+    await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
 
-    expect(cacheKeys.publicSeoDetail('job', 'j-1')).toBe('himmi:v1:public:job:j-1');
+    expect(cacheKeys.publicSeoDetail('job', '22222222-2222-4222-8222-222222222222')).toBe('himmi:v1:public:job:22222222-2222-4222-8222-222222222222');
     const written = redis.set.mock.calls.map((call) => call[0]);
-    expect(written).toContain('himmi:v1:public:job:j-1');
+    expect(written).toContain('himmi:v1:public:job:22222222-2222-4222-8222-222222222222');
   });
 
   it('falls back to Postgres when Redis is down', async () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     redis.get.mockRejectedValue(new Error('down'));
     redis.set.mockRejectedValue(new Error('down'));
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
 
-    const response = await get('/api/public/job?id=j-1', cachedEnv);
+    const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
     expect(response.status).toBe(200);
   });
 
   it('rejects a malformed cache envelope and re-derives from Postgres', async () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     redis.get.mockResolvedValue({ found: 'not-a-boolean' });
-    const calls = stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const calls = stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
 
-    const response = await get('/api/public/job?id=j-1', cachedEnv);
+    const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
     expect(response.status).toBe(200);
     expect(calls.length).toBeGreaterThan(0);
   });
@@ -293,19 +304,19 @@ describe('security validation — allowlisted fields across all five entities', 
   const NEVER_RETURNED = ['owner_id', 'author_id', 'organizer_id', 'email', 'phone', 'contact_email', 'contact_phone'];
 
   const CASES: Array<{ path: string; rpc: string; row: Record<string, unknown> }> = [
-    { path: '/api/public/specialist?id=b-1', rpc: 'public_business_profile', row: SPECIALIST },
+    { path: '/api/public/specialist?id=11111111-1111-4111-8111-111111111111', rpc: 'public_business_profile', row: SPECIALIST },
     { path: '/api/public/blog?slug=moving-to-portugal', rpc: 'public_blog_post', row: BLOG_POST },
-    { path: '/api/public/job?id=j-1', rpc: 'public_job', row: {
-      id: 'j-1', title: 'X', location: null, country: null, description: null,
+    { path: '/api/public/job?id=22222222-2222-4222-8222-222222222222', rpc: 'public_job', row: {
+      id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null,
       created_at: null, author: { full_name: 'A', avatar_url: null },
     } },
-    { path: '/api/public/accommodation?id=a-1', rpc: 'public_accommodation', row: {
+    { path: '/api/public/accommodation?id=33333333-3333-4333-8333-333333333333', rpc: 'public_accommodation', row: {
       id: 'a-1', title: 'X', description: null, price: null, security_deposit: null,
       currency: null, location_country: null, location_city: null, property_type: null,
       rooms: null, bathrooms: null, amenities: [], expenses_included: null,
       rental_contract: null, images: [], created_at: null,
     } },
-    { path: '/api/public/event?id=e-1', rpc: 'public_event', row: {
+    { path: '/api/public/event?id=44444444-4444-4444-8444-444444444444', rpc: 'public_event', row: {
       id: 'e-1', title: 'X', category: null, description: null, country_id: null,
       country_name: null, city: null, venue_name: null, address: null, event_date: null,
       start_time: null, end_time: null, timezone: null, max_participants: null,
@@ -326,21 +337,21 @@ describe('security validation — allowlisted fields across all five entities', 
 
 describe('edge cache tier (Cloudflare Cache API)', () => {
   it('without a caches binding (this test environment), calls straight through with no crash', async () => {
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
-    const response = await get('/api/public/job?id=j-1');
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(response.status).toBe(200);
     expect(response.headers.has('X-Edge-Cache')).toBe(false);
   });
 
   it('MISSes then HITs the edge on a repeat request, without a second Postgres/Redis round trip', async () => {
     installFakeEdgeCache();
-    const calls = stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const calls = stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
 
-    const first = await get('/api/public/job?id=j-1');
+    const first = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(first.headers.get('X-Edge-Cache')).toBe('MISS');
     expect(calls.length).toBe(1);
 
-    const second = await get('/api/public/job?id=j-1');
+    const second = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(second.headers.get('X-Edge-Cache')).toBe('HIT');
     // The defining property of the edge tier: a second identical request never reaches the
     // origin (Redis or Postgres) at all.
@@ -350,8 +361,8 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
 
   it('is applied to public routes and not to the authenticated one', async () => {
     installFakeEdgeCache();
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
-    const publicResponse = await get('/api/public/job?id=j-1');
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const publicResponse = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(publicResponse.headers.has('X-Edge-Cache')).toBe(true);
 
     const authResponse = await get('/api/reference/geo');
@@ -362,10 +373,10 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
 
   it('never varies by an Authorization header, since the public payload never does', async () => {
     installFakeEdgeCache();
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
-    const anon = await worker.fetch(new Request('https://immitrip.com/api/public/job?id=j-1'), NO_CACHE_ENV, ctx);
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    const anon = await worker.fetch(new Request('https://immitrip.com/api/public/job?id=22222222-2222-4222-8222-222222222222'), NO_CACHE_ENV, ctx);
     const withToken = await worker.fetch(
-      new Request('https://immitrip.com/api/public/job?id=j-1', { headers: { Authorization: 'Bearer some-jwt' } }),
+      new Request('https://immitrip.com/api/public/job?id=22222222-2222-4222-8222-222222222222', { headers: { Authorization: 'Bearer some-jwt' } }),
       NO_CACHE_ENV, ctx,
     );
     expect(await anon.text()).toBe(await withToken.text());
@@ -376,9 +387,9 @@ describe('edge cache tier (Cloudflare Cache API)', () => {
       match: async () => { throw new Error('cache read failed'); },
       put: async () => { throw new Error('cache write failed'); },
     } });
-    stubRpc({ public_job: { id: 'j-1', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
+    stubRpc({ public_job: { id: '22222222-2222-4222-8222-222222222222', title: 'X', location: null, country: null, description: null, created_at: null, author: null } });
 
-    const response = await get('/api/public/job?id=j-1');
+    const response = await get('/api/public/job?id=22222222-2222-4222-8222-222222222222');
     expect(response.status).toBe(200);
   });
 });
