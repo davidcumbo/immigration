@@ -104,6 +104,44 @@ export async function uploadToR2(
   return (await res.json()) as UploadResult;
 }
 
+// Uploads a file straight to Supabase Storage (not R2/the Worker) and returns its public URL.
+// Deliberately separate from uploadToR2: this is for the one case that has to live in
+// Supabase Storage specifically (the News Centre's cover images), so a caller has to opt into
+// it by name rather than it quietly becoming a second default. `bucket` must be a public
+// bucket with `allowed_mime_types`/`file_size_limit` already set on it (see the bucket's
+// creating migration) — that server-side config, not this function, is the real backstop;
+// the client-side magic-byte check below is the same UX pre-check uploadToR2 does, not the
+// authoritative one. Row Level Security on storage.objects decides who may actually write
+// into this bucket; this function has no elevated privilege of its own.
+export async function uploadToSupabaseStorage(
+  bucket: string,
+  file: File | Blob,
+  options: UploadOptions = {}
+): Promise<UploadResult> {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('You must be signed in to upload files.');
+
+  const contentType = (file instanceof File ? file.type : (file as Blob).type) || 'application/octet-stream';
+  if (file instanceof File) {
+    if (!await validateMagicBytesClient(file, contentType)) {
+      throw new Error('File content does not match its type. Please check the file and try again.');
+    }
+  }
+
+  // Namespaced by uploader id, same convention as the R2 keys above — it's what the
+  // matching storage.objects RLS policy checks ownership against.
+  const rawName = options.filename || (file instanceof File ? file.name : 'upload');
+  const ext = rawName.includes('.') ? rawName.split('.').pop() : 'jpg';
+  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType, upsert: false });
+  if (error) throw new Error(error.message || 'Upload failed.');
+
+  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
+  return { url: data.publicUrl, key: path };
+}
+
 // Mints a fresh short-lived signed URL for a private object key the current user owns.
 export async function getSignedUrl(key: string): Promise<string> {
   const { data } = await supabase.auth.getSession();

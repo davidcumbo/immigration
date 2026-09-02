@@ -948,10 +948,11 @@ export function BlogPage() {
       )}
 
       {/* News Centre create/edit modal — admins, national leaders and city leaders only
-          (canManageNews). Cover image goes through ImageUpload, the same crop + magic-byte
-          validation + rate-limited R2 upload pipeline every other image on the platform
-          uses (bucket "news", see ALLOWED_UPLOAD_BUCKETS in worker/index.ts) — no separate
-          upload path was introduced for this feature. */}
+          (canManageNews). Cover image goes through ImageUpload with useSupabaseStorage: same
+          crop-to-16:9 + client-side magic-byte pre-check as every other image upload on the
+          platform, but landing in Supabase Storage's "news" bucket (not R2/the Worker) per
+          product requirement — see uploadToSupabaseStorage in src/lib/storage.ts and the
+          bucket's storage.objects policies in 20260903150000_news_storage_bucket.sql. */}
       <AnimatePresence>
         {showNewsModal && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 overflow-y-auto">
@@ -976,6 +977,7 @@ export function BlogPage() {
               <form onSubmit={handleSubmitNews} className="space-y-6 text-sm">
                 <ImageUpload
                   bucket="news"
+                  useSupabaseStorage
                   label={t('coverImage')}
                   currentUrl={newsForm.cover_image}
                   onUpload={(url) => setNewsForm(prev => ({ ...prev, cover_image: url }))}

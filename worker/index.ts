@@ -247,7 +247,7 @@ const ALLOWED_UPLOAD_TYPES = [
 ];
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
-  "accommodation-photos", "message-images", "audios", "business_profile_images", "news",
+  "accommodation-photos", "message-images", "audios", "business_profile_images",
 ]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {

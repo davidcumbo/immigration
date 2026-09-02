@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { uploadToR2 } from '../lib/storage';
+import { uploadToR2, uploadToSupabaseStorage } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { ImageCropperModal } from './ImageCropperModal';
@@ -12,9 +12,13 @@ interface ImageUploadProps {
   currentUrl?: string;
   label?: string;
   isCircular?: boolean;
+  // Opt-in only — every existing caller keeps going through R2/the Worker unchanged.
+  // Set for the one bucket that has to live in Supabase Storage specifically (News Centre
+  // covers) rather than the platform's usual upload path.
+  useSupabaseStorage?: boolean;
 }
 
-export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }: ImageUploadProps) {
+export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, useSupabaseStorage }: ImageUploadProps) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [uploading, setUploading] = useState(false);
@@ -38,7 +42,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular }:
       };
       reader.readAsDataURL(file);
 
-      const { url } = await uploadToR2(bucket, file);
+      const { url } = useSupabaseStorage ? await uploadToSupabaseStorage(bucket, file) : await uploadToR2(bucket, file);
       onUpload(url);
     } catch (error) {
       console.error('Error uploading image:', error);
