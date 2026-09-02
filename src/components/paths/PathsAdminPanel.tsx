@@ -42,6 +42,7 @@ import {
   fetchPathsFunnel,
   fetchPathsOverview,
   fetchPathsPerformance,
+  runPathsEnrichment,
   type PathsAdminRange,
 } from '../../lib/paths/pathsAdminClient';
 
@@ -164,6 +165,37 @@ export function PathsAdminPanel() {
   const o = overview.data;
   const d = distance.data;
   const c = coverage.data;
+
+  const [enriching, setEnriching] = useState(false);
+  const [enrichResult, setEnrichResult] = useState<string | null>(null);
+
+  /**
+   * Fetches missing video titles, then refreshes the coverage numbers.
+   *
+   * Deliberately not a mutation with optimistic state: the run makes one outbound request
+   * per video and its real outcome (how many resolved, how many were deleted or private)
+   * is the whole point, so the reported counts come back from the server.
+   */
+  const runEnrichment = async () => {
+    setEnriching(true);
+    setEnrichResult(null);
+    try {
+      const result = await runPathsEnrichment(25);
+      setEnrichResult(
+        `${result.stored} ${t('pathsEnrichStored') || 'títulos obtidos'}` +
+          (result.failed > 0
+            ? `, ${result.failed} ${t('pathsEnrichUnavailable') || 'indisponíveis'}`
+            : '')
+      );
+      await Promise.all([coverage.refetch(), overview.refetch()]);
+    } catch (error) {
+      setEnrichResult(
+        error instanceof Error ? error.message : t('pathsAdminError') || 'Falhou.'
+      );
+    } finally {
+      setEnriching(false);
+    }
+  };
 
   /**
    * The headline diagnosis.
@@ -450,6 +482,47 @@ export function PathsAdminPanel() {
             label={t('pathsPathsNoVideos') || 'Paths sem vídeos'}
             value={c ? `${c.path_coverage.none}/${c.path_coverage.total_paths}` : '—'}
           />
+        </div>
+
+        {/*
+          Enrichment. Separated from the counters above because it is the ACTION that fixes
+          the most common cause of an empty content graph: a video post whose author pasted
+          an embed and no text at all, leaving the classifier nothing to read.
+        */}
+        <div className="bg-surface border border-border rounded-sm p-4 mb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground mb-1">
+                {t('pathsEnrichTitle') || 'Metadados do YouTube'}
+              </p>
+              <p className="text-xs font-bold text-muted-foreground leading-relaxed max-w-xl">
+                {t('pathsEnrichDesc') ||
+                  'Vídeos sem título nem texto não podem ser classificados. Isto vai buscar o título real ao YouTube (endpoint público, sem API key) e guarda-o à parte — o post do autor não é alterado.'}
+              </p>
+              {c && (
+                <p className="text-xs font-bold text-muted-foreground mt-2">
+                  {c.totals.enriched} {t('pathsEnriched') || 'enriquecidos'} ·{' '}
+                  {c.totals.awaiting_enrichment} {t('pathsAwaiting') || 'por processar'} ·{' '}
+                  {c.totals.no_text_at_all} {t('pathsNoText') || 'sem texto nenhum'}
+                  {c.totals.enrichment_failed > 0 &&
+                    ` · ${c.totals.enrichment_failed} ${t('pathsEnrichFailed') || 'falharam'}`}
+                </p>
+              )}
+              {enrichResult && (
+                <p className="text-xs font-bold text-accent mt-2">{enrichResult}</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={runEnrichment}
+              disabled={enriching || !c || c.totals.awaiting_enrichment === 0}
+              className="shrink-0 flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40 disabled:active:scale-100"
+            >
+              {enriching && <Loader2 size={14} className="animate-spin" />}
+              {t('pathsEnrichRun') || 'Buscar títulos'}
+            </button>
+          </div>
         </div>
 
         {c && c.by_destination.length > 0 && (

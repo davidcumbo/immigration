@@ -64,7 +64,10 @@ async function discoverActors() {
         order by p.id limit 1) as user_a,
       (select p.id from public.profiles p
         where not exists (select 1 from public.user_roles ur where ur.user_id = p.id and ur.role = 'admin')
-        order by p.id offset 1 limit 1) as user_b;`);
+        order by p.id offset 1 limit 1) as user_b,
+      -- The admin-only cases need a real admin; without one they are skipped rather than
+      -- silently passing against a caller who was never going to be refused anyway.
+      (select ur.user_id from public.user_roles ur where ur.role = 'admin' limit 1) as admin;`);
   if (!res.ok) {
     console.error('Could not discover test users:', res.text);
     process.exit(2);
@@ -460,11 +463,14 @@ insert into results select 'unrelated content yields no intent',
                                     where title like 'Receita%'), 1), 0) = 0
        then 'PASS' else 'FAIL' end;
 
--- Classification is cached: without p_force, a second pass must not run again.
+-- Classification is cached: without p_force, a second pass must not run again. Compared
+-- against whatever the current classifier version is, rather than a literal, so a version
+-- bump does not turn this into a false failure.
 insert into results select 'classification is not repeated without force',
   case when (select count(*) from public.path_content_tags t
               join temp_classified c on c.id = t.post_id
-             where t.classifier_version = 2) = 5
+             where t.classifier_version
+                   = (select max(classifier_version) from public.path_content_tags)) = 5
        then 'PASS' else 'FAIL' end;`;
 }
 
@@ -593,7 +599,9 @@ begin
     'select public.paths_admin_intent_breakdown(30)',
     'select public.paths_admin_path_performance(30,25,0)',
     'select public.paths_admin_content_coverage()',
-    'select public.paths_admin_funnel(30)'
+    'select public.paths_admin_funnel(30)',
+    'select public.paths_admin_pending_enrichment(5)',
+    'select public.paths_admin_store_enrichment(''[]''::jsonb)'
   ] loop
     begin
       execute fn;
@@ -606,7 +614,125 @@ end $$;`;
 }
 
 // ---------------------------------------------------------------------------
+// ENRICHMENT — YouTube metadata written into the Paths sidecar.
+//
+// The property that matters most here is what this must NOT do: it must never write into
+// posts.title. A fetched title is Paths' own view of a video, and silently rewriting an
+// author's post would be a platform-wide content change nobody asked for.
+//
+// Runs as an admin, since these are admin RPCs; the non-admin refusal is covered above.
+// ---------------------------------------------------------------------------
+function enrichmentCases(admin) {
+  // Uses an EXISTING video post rather than inserting one. enforce_platform_text_safety
+  // validates URLs in text columns and rejects synthesised iframe markup, and reusing a
+  // real row also means these cases run against the exact shape production stores. The
+  // whole group is inside begin/rollback, so the row is restored either way.
+  return `${preamble()}
+create temp table enr(id uuid, original_title text) on commit drop;
+
+insert into enr
+select p.id, p.title
+from public.posts p
+where p.youtube_url is not null and p.status = 'approved'
+order by p.created_at desc
+limit 1;
+
+-- Put the row back into a pre-enrichment state so the queue behaviour is observable.
+update public.path_content_tags
+   set youtube_title = null, youtube_author = null,
+       youtube_fetched_at = null, youtube_fetch_attempts = 0
+ where post_id = (select id from enr);
+
+${actAs(admin)}
+
+-- A text-less video is exactly what enrichment exists for, so it must be listed.
+insert into results select 'enrichment: text-less video is pending',
+  case when exists (
+    select 1 from jsonb_array_elements(public.paths_admin_pending_enrichment(50)) e
+     where (e->>'post_id')::uuid = (select id from enr))
+       then 'PASS' else 'FAIL' end;
+
+-- Storing a title must populate the sidecar and re-classify in one step.
+select public.paths_admin_store_enrichment(jsonb_build_array(jsonb_build_object(
+  'postId', (select id from enr), 'ok', true,
+  'title', 'Como emigrar para Portugal e arranjar emprego', 'author', 'Canal Teste')));
+
+insert into results select 'enrichment: title lands in the sidecar',
+  case when (select youtube_title from public.path_content_tags where post_id=(select id from enr))
+            = 'Como emigrar para Portugal e arranjar emprego'
+       then 'PASS' else 'FAIL' end;
+
+-- THE CRITICAL ONE: the author's own post is untouched. Compared against the title as it
+-- was before the run, so this holds whether or not the post already had one.
+insert into results select 'enrichment: never writes into posts.title',
+  case when (select title from public.posts where id=(select id from enr))
+         is not distinct from (select original_title from enr)
+       then 'PASS' else 'FAIL: posts.title was modified' end;
+
+-- The fetched title must actually reach the classifier, otherwise the whole exercise is
+-- pointless: a video that classified to nothing should now carry destination + intent.
+insert into results select 'enrichment: fetched title feeds the classifier',
+  case when (select country_id from public.path_content_tags where post_id=(select id from enr))
+            = (select id from public.countries where name='Portugal')
+        and (select intent_types from public.path_content_tags where post_id=(select id from enr))
+            @> array['work_in_country']
+       then 'PASS' else 'FAIL' end;
+
+-- Once fetched it leaves the queue, so a second run does not redo the same work.
+insert into results select 'enrichment: fetched video leaves the pending queue',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.paths_admin_pending_enrichment(50)) e
+     where (e->>'post_id')::uuid = (select id from enr))
+       then 'PASS' else 'FAIL' end;
+
+-- A failed fetch increments the attempt counter, and three strikes retires the video so
+-- an unavailable one cannot consume the batch budget forever.
+do $$
+declare v_id uuid := (select id from enr);
+begin
+  update public.path_content_tags
+     set youtube_fetched_at = null, youtube_title = null, youtube_fetch_attempts = 0
+   where post_id = v_id;
+  for i in 1..3 loop
+    perform public.paths_admin_store_enrichment(
+      jsonb_build_array(jsonb_build_object('postId', v_id, 'ok', false)));
+  end loop;
+end $$;
+
+insert into results select 'enrichment: three failures retire the video',
+  case when (select youtube_fetch_attempts from public.path_content_tags where post_id=(select id from enr)) >= 3
+        and not exists (
+          select 1 from jsonb_array_elements(public.paths_admin_pending_enrichment(50)) e
+           where (e->>'post_id')::uuid = (select id from enr))
+       then 'PASS' else 'FAIL' end;
+
+-- Hostile payloads: an over-long title must be truncated rather than stored whole, and a
+-- malformed entry must be skipped rather than aborting the batch.
+select public.paths_admin_store_enrichment(jsonb_build_array(
+  jsonb_build_object('postId', (select id from enr), 'ok', true, 'title', repeat('x', 5000)),
+  jsonb_build_object('postId', 'not-a-uuid', 'ok', true, 'title', 'ignored'),
+  jsonb_build_object('postId', '00000000-0000-0000-0000-000000000000', 'ok', true, 'title', 'ignored'),
+  '"a string"'::jsonb
+));
+insert into results select 'enrichment: over-long title is truncated',
+  case when length((select youtube_title from public.path_content_tags where post_id=(select id from enr))) <= 300
+       then 'PASS' else 'FAIL' end;
+
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_admin_store_enrichment('{"not":"an array"}'::jsonb);
+    v := 'FAIL: non-array accepted';
+  exception when others then v := 'PASS';
+  end;
+  insert into results values ('enrichment: non-array payload rejected', v);
+end $$;`;
+}
+
+// ---------------------------------------------------------------------------
 const actors = await discoverActors();
+/* eslint-disable prefer-const */
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
   ['INPUT VALIDATION', validationCases(actors.user_b)],
@@ -615,6 +741,12 @@ const groups = [
   ['ADMIN ACCESS', adminCases(actors.user_b)],
   ['BEHAVIOUR', behaviourCases(actors.user_a)],
 ];
+
+if (actors.admin) {
+  groups.push(['ENRICHMENT', enrichmentCases(actors.admin)]);
+} else {
+  console.log('\nENRICHMENT\n skip  no admin account found to run admin-only cases');
+}
 
 let failed = 0;
 let skipped = 0;

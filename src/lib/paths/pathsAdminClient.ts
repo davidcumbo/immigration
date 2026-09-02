@@ -136,9 +136,19 @@ export interface PathsAdminCoverage {
     total_videos: number;
     classified: number;
     unclassified: number;
+    /** Has text, but none of it matched the keyword vocabulary. Fix: add keywords. */
     no_signal: number;
     with_destination: number;
     with_intent: number;
+    /** Had its title fetched from YouTube, so the classifier had something to read. */
+    enriched: number;
+    awaiting_enrichment: number;
+    enrichment_failed: number;
+    /**
+     * No title, no body, no fetched title — literally nothing to classify. Distinct from
+     * `no_signal`, and the reason the enrichment run exists.
+     */
+    no_text_at_all: number;
   };
   by_destination: Array<{
     destination: string;
@@ -220,6 +230,32 @@ export function fetchPathsCoverage() {
 
 export function fetchPathsFunnel(days: PathsAdminRange) {
   return rpc<PathsAdminFunnel>('paths_admin_funnel', { p_days: days });
+}
+
+/**
+ * Fetches missing video titles from YouTube and re-classifies.
+ *
+ * Goes through the Worker rather than straight to Supabase because the outbound request
+ * to YouTube has to happen server-side — Postgres cannot make one, and doing it from the
+ * browser would expose the admin's session to a third-party origin's timing.
+ */
+export async function runPathsEnrichment(
+  limit = 25
+): Promise<{ pending: number; stored: number; failed: number }> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('No active session.');
+
+  const response = await fetch('/api/paths/enrich', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ limit }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || `Enrichment failed (${response.status}).`);
+  }
+  return (await response.json()) as { pending: number; stored: number; failed: number };
 }
 
 /**
