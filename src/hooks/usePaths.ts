@@ -1,0 +1,137 @@
+/**
+ * Paths — React Query hooks.
+ *
+ * Every hook here is a PROGRESSIVE ENHANCEMENT of a page that already works. They are
+ * gated on the feature flag, they never block a render, and they resolve to an empty
+ * result rather than an error when Paths is off, unavailable or simply has nothing to say
+ * (§26, §27). Nothing in this file should ever be the reason a video fails to play.
+ */
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useAuth } from '../lib/AuthContext';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import {
+  fetchMyPaths,
+  fetchPathDetail,
+  fetchPathsConfig,
+  fetchRelatedVideos,
+  setPathState,
+} from '../lib/paths/pathsClient';
+import { setPathSignalsDisabled } from '../lib/paths/signals';
+import {
+  DEFAULT_PATHS_CONFIG,
+  type PathDetail,
+  type PathStatus,
+  type PathSummary,
+  type PathsConfig,
+  type RelatedVideosResult,
+} from '../lib/paths/types';
+
+/**
+ * Resolved feature flags for this viewer.
+ *
+ * Also the place signal collection is switched off: if Paths is not enabled for this
+ * account there is no reason to buffer behavioural events the server would discard.
+ */
+export function usePathsConfig(): PathsConfig {
+  const { session } = useAuth();
+  const viewerId = session?.user.id;
+
+  const { data } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.config(viewerId),
+    enabled: Boolean(session),
+    queryFn: fetchPathsConfig,
+  });
+
+  const config = data ?? DEFAULT_PATHS_CONFIG;
+
+  useEffect(() => {
+    setPathSignalsDisabled(!config.paths_enabled);
+  }, [config.paths_enabled]);
+
+  return config;
+}
+
+/** The viewer's eligible Paths. Empty whenever suggestions are not enabled for them. */
+export function useMyPaths(): { paths: PathSummary[]; isLoading: boolean } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+
+  const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.myState(session?.user.id),
+    enabled: Boolean(session) && config.path_suggestions_enabled,
+    queryFn: fetchMyPaths,
+  });
+
+  return { paths: data ?? [], isLoading };
+}
+
+/**
+ * Related videos for one video post.
+ *
+ * Deliberately NOT gated on intent existing: the rail is useful with pure content
+ * relatedness and no personalization at all, which is exactly what makes it a safe
+ * fallback when the intent layer has nothing to contribute.
+ */
+export function useRelatedVideos(
+  postId: string | null | undefined,
+  limit = 6
+): { result: RelatedVideosResult; isLoading: boolean } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+
+  const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.related(session?.user.id, postId ?? ''),
+    enabled: Boolean(session) && Boolean(postId) && config.related_videos_enabled,
+    queryFn: () => fetchRelatedVideos(postId as string, limit),
+  });
+
+  return {
+    result: data ?? { videos: [], personalized: false },
+    isLoading,
+  };
+}
+
+/** One Path's stages, with content resolved fresh for this viewer. */
+export function usePathDetail(
+  slug: string | undefined,
+  perStage = 3
+): { detail: PathDetail | undefined; isLoading: boolean } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+
+  const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.detail(session?.user.id, slug ?? ''),
+    enabled: Boolean(session) && Boolean(slug) && config.paths_enabled,
+    queryFn: () => fetchPathDetail(slug as string, perStage),
+  });
+
+  return { detail: data, isLoading };
+}
+
+/**
+ * Open, dismiss or complete a Path.
+ *
+ * Invalidates the viewer's Path state on success so a dismissal disappears immediately
+ * rather than lingering until the next natural refetch — being shown something you just
+ * rejected is the worst failure mode this feature has (§11).
+ */
+export function useSetPathState() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const viewerId = session?.user.id;
+
+  return useMutation({
+    mutationFn: ({ pathId, status }: { pathId: string; status: PathStatus }) =>
+      setPathState(pathId, status),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.paths.myState(viewerId) });
+    },
+  });
+}

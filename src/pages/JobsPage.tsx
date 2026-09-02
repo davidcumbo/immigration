@@ -24,7 +24,7 @@ interface Job {
 }
 
 import { Avatar } from '../components/Avatar';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { JobCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -32,6 +32,7 @@ import { publicContentQueryOptions } from '../lib/queryOptions';
 
 export function JobsPage() {
   const { id: jobId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { addToast } = useToast();
@@ -40,7 +41,12 @@ export function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>(() => queryClient.getQueryData<Job[]>(jobsKey) || []);
   const [loading, setLoading] = useState(() => !queryClient.getQueryData(jobsKey));
   const [searchTerm, setSearchTerm] = useState('');
-  const [locationTerm, setLocationTerm] = useState('');
+  // `?location=` seeds the existing location filter, which already matches job.location
+  // and job.country. Used by the Paths contextual action so "Explore jobs" from a
+  // "Working in Portugal" Path lands on jobs actually filtered for Portugal. Purely an
+  // initial value: the user remains free to change or clear it, and with no parameter
+  // present the page behaves exactly as before.
+  const [locationTerm, setLocationTerm] = useState(() => searchParams.get('location')?.trim() ?? '');
   const [showPostModal, setShowPostModal] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isPosting, setIsPosting] = useState(false);

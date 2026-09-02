@@ -8,7 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -46,13 +46,17 @@ interface Accommodation {
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const accommodationsKey = queryKeys.catalog.accommodations();
   const [accommodations, setAccommodations] = useState<Accommodation[]>(
     () => queryClient.getQueryData<Accommodation[]>(accommodationsKey) || [],
   );
   const [loading, setLoading] = useState(() => !queryClient.getQueryData(accommodationsKey));
-  const [searchTerm, setSearchTerm] = useState('');
+  // `?q=` seeds the existing search box, whose predicate already matches location_city and
+  // location_country — so a Paths "Find accommodation" action for Porto arrives filtered.
+  // Initial value only; clearing it restores the unfiltered list.
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q')?.trim() ?? '');
   const [selectedType, setSelectedType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedAccommodation, setSelectedAccommodation] = useState<Accommodation | null>(null);

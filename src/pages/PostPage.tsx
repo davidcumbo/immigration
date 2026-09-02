@@ -11,6 +11,7 @@ import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
 import { socialQueryOptions } from '../lib/queryOptions';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
+import { PathVideoExtras } from '../components/paths/PathVideoExtras';
 
 export function PostPage() {
   const { id } = useParams();
@@ -116,6 +117,15 @@ export function PostPage() {
         </button>
         
         <PostCard post={post} session={session} />
+
+        {/*
+          Paths enrichment, rendered BELOW the untouched PostCard: a related-video rail and
+          — only at high confidence — a compact Path indicator. It is additive by
+          construction. The player, the card and every existing interaction above are not
+          modified, and if any of this fails, is disabled, or has nothing to say, it
+          renders nothing and the page is exactly what it was before (§24, §27).
+        */}
+        {post.youtube_url && <PathVideoExtras postId={post.id} />}
       </div>
     </div>
   );

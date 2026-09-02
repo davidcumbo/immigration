@@ -1,0 +1,410 @@
+#!/usr/bin/env node
+/**
+ * Paths — authorization, input-validation and inference-behaviour tests.
+ *
+ *   node supabase/tests/paths_authorization.mjs
+ *
+ * These cannot run under vitest: the boundary being tested is RLS, the grants and the
+ * SECURITY DEFINER RPCs, which only exist in Postgres. The pure scoring formula IS unit
+ * tested — see src/lib/paths/intentScoring.test.ts — but nothing there can prove that one
+ * user cannot write into another's intent profile. That is what this file is for.
+ *
+ * Two groups of cases:
+ *   AUTHORIZATION — cross-user reads and writes, forged payloads, admin gating.
+ *   BEHAVIOUR     — the product rules from the brief: one video must not produce a Path,
+ *                   sustained varied engagement must raise confidence, a rival
+ *                   destination must reduce it, a dismissal must stick.
+ *
+ * Nothing is written: every case runs inside begin/rollback against the live database,
+ * impersonating real users the way PostgREST does.
+ *
+ * Credentials: SUPABASE_ACCESS_TOKEN from the environment, or the repo's gitignored
+ * .mcp.json. Project ref: SUPABASE_PROJECT_REF or the default below.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
+
+function accessToken() {
+  if (process.env.SUPABASE_ACCESS_TOKEN) return process.env.SUPABASE_ACCESS_TOKEN;
+  try {
+    return JSON.parse(readFileSync(`${REPO}/.mcp.json`, 'utf8'))
+      .mcpServers.supabase.env.SUPABASE_ACCESS_TOKEN;
+  } catch {
+    console.error('No SUPABASE_ACCESS_TOKEN in the environment and no .mcp.json to read it from.');
+    process.exit(2);
+  }
+}
+
+const token = accessToken();
+
+async function query(sql) {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: sql }),
+  });
+  const text = await res.text();
+  return { ok: res.ok, text };
+}
+
+/**
+ * Two distinct real users. Discovered rather than hardcoded so the suite survives the
+ * data changing, and deliberately excluding admins from user B so the admin-gating cases
+ * are meaningful.
+ */
+async function discoverActors() {
+  const res = await query(`
+    select
+      (select p.id from public.profiles p
+        where not exists (select 1 from public.user_roles ur where ur.user_id = p.id and ur.role = 'admin')
+        order by p.id limit 1) as user_a,
+      (select p.id from public.profiles p
+        where not exists (select 1 from public.user_roles ur where ur.user_id = p.id and ur.role = 'admin')
+        order by p.id offset 1 limit 1) as user_b;`);
+  if (!res.ok) {
+    console.error('Could not discover test users:', res.text);
+    process.exit(2);
+  }
+  const row = JSON.parse(res.text)[0];
+  if (!row?.user_a || !row?.user_b) {
+    console.error('Need at least two non-admin profiles to run these tests.');
+    process.exit(2);
+  }
+  return row;
+}
+
+/**
+ * Shared preamble.
+ *
+ * Enables the feature and forces the rollout to 100% inside the transaction, so the tests
+ * exercise the real code path regardless of how the flags happen to be set in production.
+ * Rolled back with everything else.
+ */
+function preamble() {
+  return `
+begin;
+update public.paths_settings
+   set paths_enabled = true, path_suggestions_enabled = true,
+       related_videos_enabled = true, rollout_percent = 100
+ where id;
+create temp table results(check_name text, outcome text) on commit drop;`;
+}
+
+function actAs(uid) {
+  return `select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true);`;
+}
+
+async function run(name, sql) {
+  const res = await query(`${sql}\nselect check_name, outcome from results order by check_name;\nrollback;`);
+  if (!res.ok) {
+    console.error(`\n${name}: SQL ERROR`);
+    console.error(res.text);
+    return [{ check_name: name, outcome: 'ERROR' }];
+  }
+  return JSON.parse(res.text);
+}
+
+// ---------------------------------------------------------------------------
+// AUTHORIZATION
+// ---------------------------------------------------------------------------
+function authorizationCases(a, b) {
+  return `${preamble()}
+
+${actAs(a)}
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','job_view','countryId',(select id from public.countries where name='Portugal'),'intentType','work_in_country'),
+  jsonb_build_object('type','job_view','countryId',(select id from public.countries where name='Portugal'),'intentType','work_in_country')
+), 'video_page');
+
+insert into results select 'A accumulates its own intent',
+  case when (select count(*) from public.user_intent_scores where user_id='${a}') > 0
+       then 'PASS' else 'FAIL' end;
+
+${actAs(b)}
+
+-- B must not see A's inferred Paths, though both call the identical RPC.
+insert into results select 'B cannot read A intent via paths_my_state',
+  case when jsonb_array_length(public.paths_my_state()->'paths') = 0
+       then 'PASS' else 'FAIL' end;
+
+-- A user id in the PAYLOAD must be ignored: identity comes from auth.uid() only.
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','job_view','userId','${a}',
+                     'countryId',(select id from public.countries where name='Espanha'),
+                     'intentType','work_in_country')
+), 'video_page');
+insert into results select 'forged userId in payload ignored',
+  case when (select count(*) from public.path_signal_events where user_id='${b}') = 1
+        and (select count(*) from public.path_signal_events where user_id='${a}') = 2
+       then 'PASS' else 'FAIL' end;
+
+-- Path state is keyed by auth.uid(), so B dismissing writes B's row and never A's.
+select public.paths_set_state((select id from public.paths where slug='trabalhar-em-portugal'), 'dismissed');
+insert into results select 'set_state writes only the caller row',
+  case when (select count(*) from public.user_path_state where user_id='${b}' and status='dismissed') = 1
+        and (select count(*) from public.user_path_state where user_id='${a}' and status='dismissed') = 0
+       then 'PASS' else 'FAIL' end;
+
+-- An unknown Path id must be rejected rather than silently creating state.
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_set_state('00000000-0000-0000-0000-000000000000', 'active');
+    v := 'FAIL: unknown path accepted';
+  exception when others then v := 'PASS';
+  end;
+  insert into results values ('unknown path id rejected', v);
+end $$;
+
+-- An unsupported status must be rejected: the state machine is closed.
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_set_state((select id from public.paths where slug='trabalhar-em-portugal'), 'god_mode');
+    v := 'FAIL: arbitrary status accepted';
+  exception when others then v := 'PASS';
+  end;
+  insert into results values ('invalid status rejected', v);
+end $$;
+
+-- Admin surfaces re-check authorization in the function body, not only via RLS.
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_admin_overview(30);
+    v := case when public.is_admin() then 'SKIP (actor is admin)' else 'FAIL: non-admin allowed' end;
+  exception when insufficient_privilege then v := 'PASS';
+  end;
+  insert into results values ('non-admin blocked from admin_overview', v);
+end $$;
+
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_admin_update_settings('{"rollout_percent":100}'::jsonb);
+    v := case when public.is_admin() then 'SKIP (actor is admin)' else 'FAIL: non-admin allowed' end;
+  exception when insufficient_privilege then v := 'PASS';
+  end;
+  insert into results values ('non-admin blocked from admin_update_settings', v);
+end $$;`;
+}
+
+// ---------------------------------------------------------------------------
+// INPUT VALIDATION — hostile and malformed payloads.
+// ---------------------------------------------------------------------------
+function validationCases(b) {
+  return `${preamble()}
+
+${actAs(b)}
+
+-- Every one of these is invalid in a different way. None may raise, and none may write a
+-- row: one bad event must not discard the good events sent alongside it either.
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','definitely_not_an_event'),
+  jsonb_build_object('type','video_open','postId','not-a-uuid'),
+  jsonb_build_object('type','video_open','postId','00000000-0000-0000-0000-000000000000'),
+  jsonb_build_object('type','job_view','intentType','religion'),
+  jsonb_build_object('type','video_watch','watchSeconds',-99999),
+  jsonb_build_object('type','video_watch','percentWatched',999),
+  '"a string, not an object"'::jsonb,
+  'null'::jsonb,
+  '42'::jsonb
+), 'video_page');
+
+insert into results select 'unknown event type not stored',
+  case when (select count(*) from public.path_signal_events where event_type='definitely_not_an_event') = 0
+       then 'PASS' else 'FAIL' end;
+
+-- The privacy boundary: a sensitive category must not be storable as an intent, even if
+-- a client asks for it explicitly.
+insert into results select 'sensitive intent_type rejected',
+  case when (select count(*) from public.path_signal_events where intent_type='religion') = 0
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'negative watch time clamped',
+  case when (select count(*) from public.path_signal_events where watch_seconds < 0) = 0
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'out-of-range percent clamped',
+  case when (select count(*) from public.path_signal_events where percent_watched > 100) = 0
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'dangling post reference nulled not fatal',
+  case when (select count(*) from public.path_signal_events
+             where post_id='00000000-0000-0000-0000-000000000000') = 0
+       then 'PASS' else 'FAIL' end;
+
+-- Batch size is clamped server-side no matter what the client sends.
+select public.paths_record_signals(
+  (select jsonb_agg(jsonb_build_object('type','video_impression')) from generate_series(1,200)),
+  'video_page');
+insert into results select 'oversized batch clamped',
+  case when (select count(*) from public.path_signal_events
+             where user_id='${b}' and event_type='video_impression') <= 20
+       then 'PASS' else 'FAIL' end;
+
+-- A non-array payload is a client bug and should be refused loudly, not half-processed.
+do $$
+declare v text;
+begin
+  begin
+    perform public.paths_record_signals('{"type":"video_open"}'::jsonb);
+    v := 'FAIL: non-array accepted';
+  exception when others then v := 'PASS';
+  end;
+  insert into results values ('non-array payload rejected', v);
+end $$;`;
+}
+
+// ---------------------------------------------------------------------------
+// BEHAVIOUR — the product rules the feature lives or dies by.
+// ---------------------------------------------------------------------------
+function behaviourCases(a) {
+  return `${preamble()}
+
+-- Synthetic classified videos: three about working in Portugal, one about Spain.
+create temp table tv(post_id uuid, label text) on commit drop;
+do $$
+declare
+  v_pt uuid := (select id from public.countries where name='Portugal');
+  v_es uuid := (select id from public.countries where name='Espanha');
+  v_id uuid;
+  v_labels text[] := array['jobs-pt','cv-pt','salary-pt'];
+  v_topics text[] := array['jobs','cv','salaries'];
+  i int;
+begin
+  for i in 1..3 loop
+    insert into public.posts(author_id, content, title, youtube_url, status)
+    values ('${a}', 'test', v_labels[i], 'https://youtu.be/t'||i, 'approved')
+    returning id into v_id;
+    insert into public.path_content_tags(post_id, topics, intent_types, country_id, match_strength, classifier_version)
+    values (v_id, array[v_topics[i]], array['work_in_country'], v_pt, 5, 1);
+    insert into tv values (v_id, v_labels[i]);
+  end loop;
+  insert into public.posts(author_id, content, title, youtube_url, status)
+  values ('${a}', 'test', 'jobs-es', 'https://youtu.be/te1', 'approved')
+  returning id into v_id;
+  insert into public.path_content_tags(post_id, topics, intent_types, country_id, match_strength, classifier_version)
+  values (v_id, array['jobs'], array['work_in_country'], v_es, 5, 1);
+  insert into tv values (v_id, 'jobs-es');
+end $$;
+
+${actAs(a)}
+
+-- RULE: one video is interest, not intent. It must NOT produce a Path.
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','video_open','postId',(select post_id from tv where label='jobs-pt'))
+), 'video_page');
+insert into results select 'one video does not surface a Path',
+  case when jsonb_array_length(public.paths_my_state()->'paths') = 0
+       then 'PASS' else 'FAIL' end;
+insert into results select 'one video stays low confidence',
+  case when (select confidence from public.user_intent_scores where user_id='${a}' limit 1) = 'low'
+       then 'PASS' else 'FAIL' end;
+
+-- RULE: sustained, VARIED engagement raises confidence.
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','video_watch','postId',(select post_id from tv where label='jobs-pt'),'watchSeconds',400),
+  jsonb_build_object('type','video_open','postId',(select post_id from tv where label='cv-pt')),
+  jsonb_build_object('type','video_save','postId',(select post_id from tv where label='cv-pt')),
+  jsonb_build_object('type','video_open','postId',(select post_id from tv where label='salary-pt')),
+  jsonb_build_object('type','video_watch','postId',(select post_id from tv where label='salary-pt'),'watchSeconds',400),
+  jsonb_build_object('type','job_view','countryId',(select id from public.countries where name='Portugal'),'intentType','work_in_country')
+), 'video_page');
+
+insert into results select 'sustained varied engagement raises confidence',
+  case when (select confidence from public.user_intent_scores
+             where user_id='${a}' and country_id=(select id from public.countries where name='Portugal'))
+            in ('medium','high')
+       then 'PASS' else 'FAIL' end;
+insert into results select 'distinct videos counted separately from repeats',
+  case when (select entity_count from public.user_intent_scores
+             where user_id='${a}' and country_id=(select id from public.countries where name='Portugal')) >= 3
+       then 'PASS' else 'FAIL' end;
+
+-- RULE: a rival destination REDUCES the incumbent, rather than merely outranking it.
+create temp table before_pivot as
+  select score from public.user_intent_scores
+   where user_id='${a}' and country_id=(select id from public.countries where name='Portugal');
+
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','video_open','postId',(select post_id from tv where label='jobs-es')),
+  jsonb_build_object('type','video_save','postId',(select post_id from tv where label='jobs-es')),
+  jsonb_build_object('type','video_watch','postId',(select post_id from tv where label='jobs-es'),'watchSeconds',400)
+), 'video_page');
+
+insert into results select 'competing destination decays the incumbent',
+  case when (select score from public.user_intent_scores
+             where user_id='${a}' and country_id=(select id from public.countries where name='Portugal'))
+           < (select score from before_pivot)
+       then 'PASS' else 'FAIL' end;
+
+-- RULE: a dismissal sticks, and is not re-suggested on the next read.
+select public.paths_set_state((select id from public.paths where slug='trabalhar-em-portugal'), 'dismissed');
+insert into results select 'dismissed Path is not re-suggested',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.paths_my_state()->'paths') e
+     where e->>'slug' = 'trabalhar-em-portugal')
+       then 'PASS' else 'FAIL' end;
+
+-- RULE: related videos work regardless of intent, and never include the current video.
+insert into results select 'related videos exclude the current video',
+  case when not exists (
+    select 1 from jsonb_array_elements(
+      public.paths_related_videos((select post_id from tv where label='jobs-pt'), 6)->'videos') e
+     where (e->>'id')::uuid = (select post_id from tv where label='jobs-pt'))
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'related videos returned',
+  case when jsonb_array_length(
+         public.paths_related_videos((select post_id from tv where label='jobs-pt'), 6)->'videos') > 0
+       then 'PASS' else 'FAIL' end;
+
+-- RULE: the flag is a real kill switch. Off means the engine accepts nothing.
+update public.paths_settings set paths_enabled = false where id;
+insert into results select 'master flag off disables ingestion',
+  case when (public.paths_record_signals(
+              jsonb_build_array(jsonb_build_object('type','video_open',
+                'postId',(select post_id from tv where label='cv-pt'))), 'video_page')->>'enabled') = 'false'
+       then 'PASS' else 'FAIL' end;
+insert into results select 'master flag off returns no related videos',
+  case when jsonb_array_length(
+         public.paths_related_videos((select post_id from tv where label='jobs-pt'), 6)->'videos') = 0
+       then 'PASS' else 'FAIL' end;`;
+}
+
+// ---------------------------------------------------------------------------
+const actors = await discoverActors();
+const groups = [
+  ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
+  ['INPUT VALIDATION', validationCases(actors.user_b)],
+  ['BEHAVIOUR', behaviourCases(actors.user_a)],
+];
+
+let failed = 0;
+let skipped = 0;
+let passed = 0;
+
+for (const [name, sql] of groups) {
+  console.log(`\n${name}`);
+  const rows = await run(name, sql);
+  for (const row of rows) {
+    const outcome = row.outcome ?? 'ERROR';
+    if (outcome === 'PASS') passed++;
+    else if (outcome.startsWith('SKIP')) skipped++;
+    else failed++;
+    const mark = outcome === 'PASS' ? '  ok  ' : outcome.startsWith('SKIP') ? ' skip ' : ' FAIL ';
+    console.log(`${mark} ${row.check_name}${outcome === 'PASS' ? '' : ` — ${outcome}`}`);
+  }
+}
+
+console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
+process.exit(failed > 0 ? 1 : 0);

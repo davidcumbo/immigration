@@ -91,6 +91,7 @@ export const QUERY_ROOTS = Object.freeze([
   'credits',
   'admin',
   'catalog',
+  'paths',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -285,6 +286,27 @@ export const queryKeys = {
     dashboard: (viewerId: ViewerId) => viewerScoped(['credits', 'dashboard'], viewerId),
   },
 
+  /**
+   * Paths — the intent/navigation layer over video content.
+   *
+   * Every entry is viewer-scoped, including the related-video rail: its ranking blends in
+   * the viewer's own intent, so two accounts asking about the SAME post legitimately get
+   * different answers, and sharing one cache entry between them would show one person a
+   * list shaped by another person's behaviour. The root is on PRIVATE_QUERY_ROOTS below,
+   * so none of it is ever written to the persisted cache.
+   */
+  paths: {
+    all: ['paths'] as const,
+    config: (viewerId: ViewerId) => viewerScoped(['paths', 'config'], viewerId),
+    myState: (viewerId: ViewerId) => viewerScoped(['paths', 'my-state'], viewerId),
+    related: (viewerId: ViewerId, postId: string) =>
+      viewerScoped(['paths', 'related', postId], viewerId),
+    detail: (viewerId: ViewerId, slug: string) =>
+      viewerScoped(['paths', 'detail', slug], viewerId),
+    adminOverview: (viewerId: ViewerId, days: number) =>
+      [...viewerScoped(['paths', 'admin-overview'], viewerId), days] as const,
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -310,4 +332,7 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   'credits',
   'admin',
   'feed-interactions',
+  // Inferred intent is behavioural data about one person. It stays in memory for the
+  // session and is never written to the persisted cache.
+  'paths',
 ] as const);

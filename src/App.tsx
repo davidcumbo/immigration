@@ -34,6 +34,7 @@ const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ defaul
 const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetailPage').then(m => ({ default: m.TurismoJourneyDetailPage })));
 const BusinessPage = lazy(() => import('./components/BusinessPage').then(m => ({ default: m.BusinessPage })));
 const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
+const PathPage = lazy(() => import('./pages/PathPage').then(m => ({ default: m.PathPage })));
 const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage').then(m => ({ default: m.CommunityGroupsPage })));
 const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
@@ -566,6 +567,11 @@ function AppContent() {
               {/* The detail page a sponsored card over a Short opens. Not on the public
                   allowlist: ad copy is inventory sold to reach members, not an SEO surface. */}
               <Route path="/publicidade/:id" element={<AdDetailPage />} />
+              {/* Paths — the intent layer over video discovery. Authenticated only:
+                  an inferred Path is personal, and this platform has no guest-persistence
+                  mechanism to attach one to safely, so it is deliberately absent for
+                  logged-out visitors rather than approximated. */}
+              <Route path="/paths/:slug" element={<PathPage />} />
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobsPage />} />
               <Route path="/market" element={<MarketPage />} />
