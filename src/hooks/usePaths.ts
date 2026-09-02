@@ -13,6 +13,7 @@ import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import {
+  fetchContextualPath,
   fetchMyPaths,
   fetchPathDetail,
   fetchPathsConfig,
@@ -22,6 +23,7 @@ import {
 import { setPathSignalsDisabled } from '../lib/paths/signals';
 import {
   DEFAULT_PATHS_CONFIG,
+  type ContextualPath,
   type PathDetail,
   type PathStatus,
   type PathSummary,
@@ -95,6 +97,29 @@ export function useRelatedVideos(
     result: data ?? { videos: [], personalized: false },
     isLoading,
   };
+}
+
+/**
+ * The thematic Path for the video being watched.
+ *
+ * Independent of the viewer's history by design: a brand new account gets exactly the
+ * same answer as a long-standing one, because the question is "what is this video about",
+ * not "what does this person want".
+ */
+export function useContextualPath(
+  postId: string | null | undefined
+): { contextual: ContextualPath; isLoading: boolean } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+
+  const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.contextual(session?.user.id, postId ?? ''),
+    enabled: Boolean(session) && Boolean(postId) && config.contextual_paths_enabled,
+    queryFn: () => fetchContextualPath(postId as string),
+  });
+
+  return { contextual: data ?? { found: false }, isLoading };
 }
 
 /** One Path's stages, with content resolved fresh for this viewer. */

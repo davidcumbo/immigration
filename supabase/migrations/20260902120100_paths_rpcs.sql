@@ -157,6 +157,14 @@ GRANT EXECUTE ON FUNCTION public.paths_get_config() TO authenticated;
 -- classifier_version moves. Callers treat a missing row as "not classified yet" and
 -- degrade to an unclassified candidate rather than blocking a page render.
 -- ---------------------------------------------------------------------------
+-- SUPERSEDED by 20260903... no — by 20260902140000_paths_classifier_origin_vs_destination,
+-- which replaces this function with a version-2 classifier that distinguishes destination
+-- from origin. A chronological replay applies that one after this one and ends up correct.
+--
+-- BUT: re-running THIS file by hand after the fact silently reverts the classifier to v1,
+-- because both use CREATE OR REPLACE on the same name. That happened once and was caught
+-- by the CLASSIFIER group in supabase/tests/paths_authorization.mjs. If you re-apply this
+-- migration manually, re-apply 20260902140000 straight afterwards.
 CREATE OR REPLACE FUNCTION public.paths_classify_post(p_post_id uuid, p_force boolean DEFAULT false)
 RETURNS void
 LANGUAGE plpgsql
@@ -441,12 +449,23 @@ BEGIN
 
     -- Closed vocabulary. A malformed or unknown event is skipped silently rather than
     -- failing the batch: one bad event must not discard the good ones alongside it.
+    -- This allowlist is SEPARATE from the table's CHECK constraint and both must be kept
+    -- in sync. Widening only the constraint silently drops the new events here instead of
+    -- rejecting them, which is exactly what happened when the contextual types were added
+    -- (caught by supabase/tests/paths_authorization.mjs). If you add an event type, add it
+    -- in BOTH places.
     CONTINUE WHEN v_type NOT IN (
       'video_impression', 'video_open', 'video_watch', 'video_complete', 'video_repeat',
       'video_save', 'video_share', 'related_click', 'quick_abandon',
+      'related_impression',
       'search', 'country_view',
       'job_view', 'accommodation_view', 'specialist_view', 'community_view', 'event_view',
+      -- Personalized Path product events.
       'path_impression', 'path_open', 'path_dismiss', 'path_action_click', 'path_return',
+      -- Thematic Path product events. Accepted and logged for analytics, but the scoring
+      -- CASE below has no branch for them, so they contribute exactly zero intent weight —
+      -- being shown a topic label says nothing about what anyone is trying to accomplish.
+      'path_contextual_impression', 'path_contextual_open',
       'not_interested'
     );
 

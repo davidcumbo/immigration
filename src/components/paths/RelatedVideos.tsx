@@ -11,6 +11,7 @@
  */
 
 import { Link } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { getYouTubeId } from '../../lib/utils';
 import { recordPathSignal } from '../../lib/paths/signals';
@@ -79,6 +80,21 @@ function RelatedVideoRow({ video }: { video: RelatedVideo }) {
 
 export function RelatedVideos({ videos, isLoading, personalized }: RelatedVideosProps) {
   const { t } = useLanguage();
+  const impressionRef = useRef(false);
+
+  /**
+   * One impression per rail, recorded once the rail actually has content.
+   *
+   * Without this the rail's click-through rate has no denominator: we would know how many
+   * related videos were clicked but not how often any were offered, which makes the
+   * number unreadable. Fired once per mount rather than per video, so the unit is "a
+   * viewer was shown the rail" — the same unit the click is measured against.
+   */
+  useEffect(() => {
+    if (impressionRef.current || isLoading || videos.length === 0) return;
+    impressionRef.current = true;
+    recordPathSignal({ type: 'related_impression' }, 'related_rail');
+  }, [isLoading, videos.length]);
 
   // Nothing to add to the page — leave it exactly as it was.
   if (!isLoading && videos.length === 0) return null;

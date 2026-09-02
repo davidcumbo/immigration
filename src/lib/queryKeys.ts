@@ -301,6 +301,13 @@ export const queryKeys = {
     myState: (viewerId: ViewerId) => viewerScoped(['paths', 'my-state'], viewerId),
     related: (viewerId: ViewerId, postId: string) =>
       viewerScoped(['paths', 'related', postId], viewerId),
+    /**
+     * The thematic Path for a video. Its CONTENT is the same for everyone, but whether
+     * there is an answer at all depends on the viewer's rollout bucket, so the viewer
+     * still belongs in the key.
+     */
+    contextual: (viewerId: ViewerId, postId: string) =>
+      viewerScoped(['paths', 'contextual', postId], viewerId),
     detail: (viewerId: ViewerId, slug: string) =>
       viewerScoped(['paths', 'detail', slug], viewerId),
     adminOverview: (viewerId: ViewerId, days: number) =>

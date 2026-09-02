@@ -8921,8 +8921,17 @@ export type Database = {
         Returns: Json
       }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
+      paths_admin_content_coverage: { Args: never; Returns: Json }
+      paths_admin_distance_to_high: { Args: never; Returns: Json }
+      paths_admin_funnel: { Args: { p_days?: number }; Returns: Json }
+      paths_admin_intent_breakdown: { Args: { p_days?: number }; Returns: Json }
       paths_admin_overview: { Args: { p_days?: number }; Returns: Json }
+      paths_admin_path_performance: {
+        Args: { p_days?: number; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
       paths_admin_update_settings: { Args: { p_patch: Json }; Returns: Json }
+      paths_contextual_for_post: { Args: { p_post_id: string }; Returns: Json }
       paths_detail: { Args: { p_per_stage?: number; p_slug: string }; Returns: Json }
       paths_get_config: { Args: never; Returns: Json }
       paths_my_state: { Args: never; Returns: Json }

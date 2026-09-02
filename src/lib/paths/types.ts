@@ -84,11 +84,19 @@ export type PathSignalType =
   | 'specialist_view'
   | 'community_view'
   | 'event_view'
+  | 'related_impression'
+  // PERSONALIZED Path events — these accompany a claim about the person.
   | 'path_impression'
   | 'path_open'
   | 'path_dismiss'
   | 'path_action_click'
   | 'path_return'
+  // THEMATIC Path events — a property of the content, not of the viewer. Deliberately
+  // separate types so their CTR is never averaged together with the personalized one:
+  // clicking "Explore: Moving to Luxembourg" under a Luxembourg video says nothing about
+  // whether the personalization was any good.
+  | 'path_contextual_impression'
+  | 'path_contextual_open'
   | 'not_interested';
 
 /** Where a signal happened. A closed list so analytics stays groupable. */
@@ -117,7 +125,10 @@ export interface PathSignal {
 export interface PathsConfig {
   paths_enabled: boolean;
   related_videos_enabled: boolean;
+  /** Governs the PERSONALIZED surface, which makes a claim about the viewer. */
   path_suggestions_enabled: boolean;
+  /** Governs the THEMATIC surface, which only describes the content. Rolls out separately. */
+  contextual_paths_enabled: boolean;
   max_events_per_batch: number;
 }
 
@@ -125,6 +136,7 @@ export const DEFAULT_PATHS_CONFIG: PathsConfig = Object.freeze({
   paths_enabled: false,
   related_videos_enabled: false,
   path_suggestions_enabled: false,
+  contextual_paths_enabled: false,
   max_events_per_batch: 20,
 });
 
@@ -185,6 +197,47 @@ export interface PathDetail {
   state?: { status: PathStatus; confidence: PathConfidence };
   stages?: PathStage[];
 }
+
+/**
+ * A Path offered because of what the CURRENT VIDEO is about.
+ *
+ * Never derived from the viewer's behaviour, so it is identical for everyone watching the
+ * same video and is safe to describe with navigational language ("Explore this topic")
+ * rather than personal language ("Your Path"). See CONTEXTUAL_PATH_COPY_RULE below.
+ */
+export interface ContextualPath {
+  found: boolean;
+  path?: {
+    id: string;
+    slug: string;
+    type: PathType;
+    title_pt: string;
+    title_en: string;
+    icon: string | null;
+    destination_country_id: string | null;
+    destination_country: string | null;
+    destination_city: string | null;
+    industry: string | null;
+  };
+  /** Stage labels shown as the card's subtitle ("Vistos · Documentos · Trabalho"). */
+  stages?: Array<{ slug: string; title_pt: string; title_en: string; position: number }>;
+  /**
+   * Which matching tier produced this. Observability only — it tells the admin whether
+   * the classifier is extracting objectives or merely falling back to destinations.
+   */
+  match?: 'exact_with_industry' | 'intent_and_destination' | 'destination_fallback';
+}
+
+/**
+ * The copy rule, stated once so it is not re-derived per component.
+ *
+ * A thematic Path is a fact about a VIDEO. A personalized Path is a claim about a PERSON.
+ * Only the second may use second-person intent language, and only once the intent engine
+ * has actually reached HIGH confidence. Anything in the thematic surface saying "your",
+ * "you are planning", "you want" would be asserting something the system does not know.
+ */
+export const CONTEXTUAL_PATH_COPY_RULE =
+  'Thematic Path copy describes the content ("Explore: Moving to X"), never the viewer.';
 
 export interface RelatedVideo {
   id: string;

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard } from 'lucide-react';
+import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, MapPin, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
 import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
+import { PathsAdminPanel } from '../components/paths/PathsAdminPanel';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { AdminPostApprovals } from '../components/AdminPostApprovals';
 import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
@@ -342,7 +343,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths';
   const adminPageKey = queryKeys.admin.page(session?.user.id, activeTab);
   const cachedAdminPage = queryClient.getQueryData<any>(adminPageKey);
   const setActiveTab = (tab: string) => {
@@ -1755,6 +1756,7 @@ export function AdminPage() {
             { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
             { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
             { id: 'shorts', label: t('shorts'), icon: Clapperboard },
+            { id: 'paths', label: t('pathsTab') || 'Paths', icon: Compass },
             { id: 'financial', label: t('finTab') || 'Financeiro', icon: Landmark },
           ].filter((tab) => tab.id === 'home' ? access === 'worker' : (access === 'admin' || workerPermittedTabs.includes(tab.id))).map((tab) => {
             const isActive = activeTab === tab.id;
@@ -1833,6 +1835,7 @@ export function AdminPage() {
               {activeTab === 'badreviews' && t('tabBadReviews')}
               {activeTab === 'credits' && t('aiCredits')}
               {activeTab === 'financial' && (t('finTab') || 'Financeiro')}
+              {activeTab === 'paths' && (t('pathsTab') || 'Paths')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
               {activeTab === 'home' && (t('workerHomeDesc') || 'O teu turno e a tua atividade nesta plataforma.')}
@@ -1853,6 +1856,7 @@ export function AdminPage() {
               {activeTab === 'badreviews' && t('adminBadReviewsDesc')}
               {activeTab === 'credits' && t('adminCreditsSubtitle')}
               {activeTab === 'financial' && (t('finTabDesc') || 'Preços, receita, contas bancárias, colaboradores e definições financeiras.')}
+              {activeTab === 'paths' && (t('pathsTabDesc') || 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.')}
             </p>
           </div>
         </header>
@@ -3663,6 +3667,7 @@ export function AdminPage() {
           )}
 
           {activeTab === 'shorts' && <ShortsAdminPanel />}
+          {activeTab === 'paths' && <PathsAdminPanel />}
 
           {activeTab === 'credits' && (
             <div className="space-y-8">

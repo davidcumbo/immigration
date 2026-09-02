@@ -469,11 +469,150 @@ insert into results select 'classification is not repeated without force',
 }
 
 // ---------------------------------------------------------------------------
+// CONTEXTUAL PATHS — thematic discovery, which must stay free of intent inference.
+//
+// The defining property under test: the answer depends ONLY on the video. A brand new
+// account with no history gets the same result as a heavy user, because the question is
+// "what is this video about" rather than "what does this person want".
+// ---------------------------------------------------------------------------
+function contextualCases(a, b) {
+  const video = (title, label) => `
+do $$
+declare v_id uuid;
+begin
+  insert into public.posts(author_id, title, content, youtube_url, status)
+  values ('${a}', ${title}, '', 'https://youtu.be/ctx', 'approved')
+  returning id into v_id;
+  perform public.paths_classify_post(v_id, true);
+  insert into ctx_videos values (v_id, ${label});
+end $$;`;
+
+  return `${preamble()}
+create temp table ctx_videos(id uuid, label text) on commit drop;
+
+${video(`'Como mudar para Luxemburgo: guia completo'`, `'move-lux'`)}
+${video(`'Como arranjar emprego em Portugal para estrangeiros'`, `'jobs-pt'`)}
+${video(`'Receita de bolo de chocolate'`, `'unrelated'`)}
+${video(`'Turismo: o que visitar'`, `'no-country'`)}
+
+${actAs(b)}
+
+-- Case 1: a destination-led video resolves to that destination's Path.
+insert into results select 'contextual: move-to video resolves to destination Path',
+  case when public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))
+            ->'path'->>'slug' = 'mudar-para-luxemburgo'
+       then 'PASS' else 'FAIL: got ' || coalesce(
+         public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))
+           ->'path'->>'slug', 'null') end;
+
+-- Case 2: an employment video prefers the WORK Path over the generic "moving there" one.
+-- This is the tier-2 ordering rule; without it every video would collapse to move_to_country.
+insert into results select 'contextual: jobs video prefers work Path over generic',
+  case when public.paths_contextual_for_post((select id from ctx_videos where label='jobs-pt'))
+            ->'path'->>'slug' = 'trabalhar-em-portugal'
+       then 'PASS' else 'FAIL: got ' || coalesce(
+         public.paths_contextual_for_post((select id from ctx_videos where label='jobs-pt'))
+           ->'path'->>'slug', 'null') end;
+
+-- Case 3: no reliable classification means NO block, not a generic filler Path.
+insert into results select 'contextual: unrelated content yields no Path',
+  case when (public.paths_contextual_for_post((select id from ctx_videos where label='unrelated'))
+             ->>'found') = 'false'
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'contextual: no destination yields no Path',
+  case when (public.paths_contextual_for_post((select id from ctx_videos where label='no-country'))
+             ->>'found') = 'false'
+       then 'PASS' else 'FAIL' end;
+
+-- The whole point of the thematic surface: it works for someone with zero history.
+insert into results select 'contextual: works for a user with no behavioural data',
+  case when (select count(*) from public.path_signal_events where user_id='${b}') = 0
+        and (public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))
+             ->>'found') = 'true'
+       then 'PASS' else 'FAIL' end;
+
+-- Identical for two different viewers — the proof it is not personalization in disguise.
+-- B's answer is captured first, then the same question is asked again as A.
+create temp table ctx_seen_by_b as
+  select public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))->'path'->>'slug' as slug;
+${actAs(a)}
+insert into results select 'contextual: same answer for a different account',
+  case when (select slug from ctx_seen_by_b)
+          = public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))->'path'->>'slug'
+       then 'PASS' else 'FAIL' end;
+
+-- Stage labels ride along so the card can render without a second round trip.
+insert into results select 'contextual: returns stage labels for the card',
+  case when jsonb_array_length(
+         public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))->'stages') > 0
+       then 'PASS' else 'FAIL' end;
+
+-- The contextual events must carry NO intent weight: showing or clicking a topic label
+-- is navigation, and must never push someone toward HIGH confidence.
+${actAs(b)}
+select public.paths_record_signals(jsonb_build_array(
+  jsonb_build_object('type','path_contextual_impression'),
+  jsonb_build_object('type','path_contextual_open'),
+  jsonb_build_object('type','path_contextual_impression'),
+  jsonb_build_object('type','path_contextual_open')
+), 'video_page');
+insert into results select 'contextual events carry no intent weight',
+  case when coalesce((select sum(score) from public.user_intent_scores where user_id='${b}'), 0) = 0
+       then 'PASS' else 'FAIL' end;
+insert into results select 'contextual events are still logged for analytics',
+  case when (select count(*) from public.path_signal_events
+              where user_id='${b}' and event_type like 'path_contextual%') = 4
+       then 'PASS' else 'FAIL' end;
+
+-- Its own flag: turning thematic discovery off must not touch anything else.
+update public.paths_settings set contextual_paths_enabled = false where id;
+insert into results select 'contextual flag off disables only the thematic surface',
+  case when (public.paths_contextual_for_post((select id from ctx_videos where label='move-lux'))
+             ->>'found') = 'false'
+        and (public.paths_get_config()->>'related_videos_enabled') = 'true'
+       then 'PASS' else 'FAIL' end;`;
+}
+
+// ---------------------------------------------------------------------------
+// ADMIN OBSERVABILITY — aggregate only, admin only.
+// ---------------------------------------------------------------------------
+function adminCases(b) {
+  return `${preamble()}
+
+${actAs(b)}
+
+-- Every analytics RPC must refuse a non-admin in its own body, not merely be hidden
+-- from the menu. Each is invoked directly, the way a crafted request would.
+do $$
+declare v text; fn text;
+begin
+  foreach fn in array array[
+    'select public.paths_admin_overview(30)',
+    'select public.paths_admin_distance_to_high()',
+    'select public.paths_admin_intent_breakdown(30)',
+    'select public.paths_admin_path_performance(30,25,0)',
+    'select public.paths_admin_content_coverage()',
+    'select public.paths_admin_funnel(30)'
+  ] loop
+    begin
+      execute fn;
+      v := case when public.is_admin() then 'SKIP (actor is admin)' else 'FAIL: allowed' end;
+    exception when insufficient_privilege then v := 'PASS';
+    end;
+    insert into results values ('non-admin blocked: ' || fn, v);
+  end loop;
+end $$;`;
+}
+
+// ---------------------------------------------------------------------------
 const actors = await discoverActors();
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
   ['INPUT VALIDATION', validationCases(actors.user_b)],
   ['CLASSIFIER', classifierCases(actors.user_a)],
+  ['CONTEXTUAL PATHS', contextualCases(actors.user_a, actors.user_b)],
+  ['ADMIN ACCESS', adminCases(actors.user_b)],
   ['BEHAVIOUR', behaviourCases(actors.user_a)],
 ];
 

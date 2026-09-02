@@ -12,6 +12,7 @@ import { supabase } from '../supabase';
 import type { Json } from '../database.types';
 import {
   DEFAULT_PATHS_CONFIG,
+  type ContextualPath,
   type PathDetail,
   type PathSignal,
   type PathStatus,
@@ -89,6 +90,28 @@ export async function fetchRelatedVideos(
   } catch (error) {
     quiet('related-videos', error);
     return empty;
+  }
+}
+
+/**
+ * The thematic Path for one video.
+ *
+ * `found: false` is the normal answer for any video whose classification names no
+ * destination — showing an unrelated Path would be noise dressed as relevance, so the
+ * caller renders nothing at all.
+ */
+export async function fetchContextualPath(postId: string): Promise<ContextualPath> {
+  const none: ContextualPath = { found: false };
+  if (!postId) return none;
+  try {
+    const { data, error } = await supabase.rpc('paths_contextual_for_post', {
+      p_post_id: postId,
+    });
+    if (error || !data) return none;
+    return data as unknown as ContextualPath;
+  } catch (error) {
+    quiet('contextual', error);
+    return none;
   }
 }
 
