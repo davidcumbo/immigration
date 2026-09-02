@@ -43,6 +43,13 @@ INSERT INTO public.path_keywords (keyword, locale, topic, intent_type, industry,
 -- write "migração" as often as "imigração", and the classifier matches whole words only.
 ('migracao',                'pt', 'getting_started', 'move_to_country', NULL, NULL,          2.0),
 ('migrar',                  'pt', 'getting_started', 'move_to_country', NULL, 'researching', 2.0),
+-- Matching is whole-word, so "migrar" does NOT match inside "imigrar"/"emigrar". Each
+-- prefix therefore needs its own row; this is the single easiest thing to get wrong when
+-- extending the vocabulary.
+('imigrar',                 'pt', 'getting_started', 'move_to_country', NULL, 'researching', 2.5),
+('emigrar',                 'pt', 'getting_started', 'move_to_country', NULL, 'researching', 2.5),
+('vale a pena',             'pt', 'getting_started', 'move_to_country', NULL, 'researching', 1.5),
+('passo a passo',           'pt', 'getting_started', NULL,              NULL, 'preparing',   1.0),
 ('migrante',                'pt', 'getting_started', 'move_to_country', NULL, NULL,          1.5),
 ('emigracao',               'pt', 'getting_started', 'move_to_country', NULL, NULL,          2.0),
 ('emigrante',               'pt', 'getting_started', 'move_to_country', NULL, NULL,          1.5),

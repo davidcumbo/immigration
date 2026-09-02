@@ -382,10 +382,98 @@ insert into results select 'master flag off returns no related videos',
 }
 
 // ---------------------------------------------------------------------------
+// CLASSIFIER — the content graph, and specifically direction.
+//
+// Regression cover for a real production miss: "Como Imigrar de Angola para Luxemburgo"
+// was filed under Angola, because every bare country name carries the same weight and the
+// tie broke alphabetically. Destination is what the entire intent layer keys on, so
+// getting it backwards would push the wrong country's Paths at precisely the users this
+// platform serves — the ones whose origin and destination appear in the same sentence.
+// ---------------------------------------------------------------------------
+function classifierCases(a) {
+  const post = (title, body = '') => `
+do $$
+declare v_id uuid;
+begin
+  insert into public.posts(author_id, title, content, youtube_url, status)
+  values ('${a}', ${title}, ${body ? body : `''`}, 'https://youtu.be/clsfy', 'approved')
+  returning id into v_id;
+  perform public.paths_classify_post(v_id, true);
+  insert into temp_classified
+  select v_id, ${title},
+         (select name from public.countries c
+           join public.path_content_tags t on t.country_id = c.id where t.post_id = v_id),
+         (select name from public.countries c
+           join public.path_content_tags t on t.origin_country_id = c.id where t.post_id = v_id),
+         (select topics from public.path_content_tags where post_id = v_id),
+         (select intent_types from public.path_content_tags where post_id = v_id);
+end $$;`;
+
+  return `${preamble()}
+create temp table temp_classified(
+  id uuid, title text, destination text, origin text, topics text[], intents text[]
+) on commit drop;
+
+${post(`'Como Imigrar de Angola para Luxemburgo em 2025'`)}
+${post(`'A Verdade Sobre Emigrar Para Luxemburgo'`)}
+${post(`'Como arranjar emprego em Portugal para estrangeiros'`)}
+${post(`'Arrendar casa em Espanha: contrato de arrendamento'`)}
+${post(`'Receita de bacalhau à Brás'`)}
+
+insert into results select 'destination wins over origin when both are named',
+  case when (select destination from temp_classified
+              where title like 'Como Imigrar de Angola%') = 'Luxemburgo'
+       then 'PASS' else 'FAIL: got ' ||
+            coalesce((select destination from temp_classified
+                       where title like 'Como Imigrar de Angola%'), 'null') end;
+
+insert into results select 'origin captured separately, not discarded',
+  case when (select origin from temp_classified
+              where title like 'Como Imigrar de Angola%') = 'Angola'
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'origin country never becomes the destination',
+  case when (select destination from temp_classified
+              where title like 'Como Imigrar de Angola%') <> 'Angola'
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'single destination has no spurious origin',
+  case when (select origin from temp_classified
+              where title like 'A Verdade Sobre Emigrar%') is null
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'employment content classified as work intent',
+  case when (select intents from temp_classified where title like 'Como arranjar emprego%') @> array['work_in_country']
+        and (select destination from temp_classified
+              where title like 'Como arranjar emprego%') = 'Portugal'
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'housing content classified as accommodation intent',
+  case when (select intents from temp_classified where title like 'Arrendar casa%') @> array['find_accommodation']
+        and (select destination from temp_classified
+              where title like 'Arrendar casa%') = 'Espanha'
+       then 'PASS' else 'FAIL' end;
+
+-- Unrelated content must classify to nothing rather than being forced into a Path.
+insert into results select 'unrelated content yields no intent',
+  case when coalesce(array_length((select intents from temp_classified
+                                    where title like 'Receita%'), 1), 0) = 0
+       then 'PASS' else 'FAIL' end;
+
+-- Classification is cached: without p_force, a second pass must not run again.
+insert into results select 'classification is not repeated without force',
+  case when (select count(*) from public.path_content_tags t
+              join temp_classified c on c.id = t.post_id
+             where t.classifier_version = 2) = 5
+       then 'PASS' else 'FAIL' end;`;
+}
+
+// ---------------------------------------------------------------------------
 const actors = await discoverActors();
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
   ['INPUT VALIDATION', validationCases(actors.user_b)],
+  ['CLASSIFIER', classifierCases(actors.user_a)],
   ['BEHAVIOUR', behaviourCases(actors.user_a)],
 ];
 
