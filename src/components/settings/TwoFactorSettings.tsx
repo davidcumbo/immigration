@@ -194,11 +194,19 @@ export function TwoFactorSettings() {
 
         <div className="mt-5 flex flex-col sm:flex-row gap-6">
           <div className="shrink-0 mx-auto sm:mx-0">
-            {/* QR must sit on white to scan reliably in either theme. */}
-            <div
-              className="w-40 h-40 bg-white rounded-md p-2 border border-border [&>svg]:w-full [&>svg]:h-full"
-              dangerouslySetInnerHTML={{ __html: enroll.qrSvg }}
-            />
+            {/* QR must sit on white to scan reliably in either theme. Rendered as an <img>
+                data-URI (not dangerouslySetInnerHTML) so the SVG cannot execute script. */}
+            <div className="w-40 h-40 bg-white rounded-md p-2 border border-border">
+              <img
+                src={
+                  enroll.qrSvg.startsWith('data:')
+                    ? enroll.qrSvg
+                    : `data:image/svg+xml;utf8,${encodeURIComponent(enroll.qrSvg)}`
+                }
+                alt={t('mfaQrAlt') || 'Código QR de autenticação'}
+                className="w-full h-full"
+              />
+            </div>
           </div>
 
           <div className="flex-1 min-w-0 space-y-4">
