@@ -94,7 +94,19 @@ export interface HomeSidebarData {
   jobs: SidebarJob[];
   accommodations: SidebarAccommodation[];
   specialists: SidebarSpecialist[];
+  /** Guides and articles — everything that is NOT news. */
   blog: SidebarBlogPost[];
+  /**
+   * News, fetched as its own query rather than filtered out of `blog`.
+   *
+   * These used to share one "newest 8 posts" list that the client split by is_news, which
+   * meant whichever type had the more recent timestamps starved the other. It did: the
+   * seeded SEO articles carry future publication dates, so all eight slots were articles
+   * and a news item published today never reached the payload at all — the rail showed
+   * "Nenhuma notícia disponível" while the News Centre had a live post. Separate queries
+   * make that impossible regardless of dates or publishing volume.
+   */
+  blogNews: SidebarBlogPost[];
 }
 
 interface HomeSidebarEnv extends RedisEnv {
@@ -119,7 +131,10 @@ export function isHomeSidebarData(value: unknown): value is HomeSidebarData {
     isRecordArray(payload.jobs) &&
     isRecordArray(payload.accommodations) &&
     isRecordArray(payload.specialists) &&
-    isRecordArray(payload.blog)
+    isRecordArray(payload.blog) &&
+    // Requiring blogNews is also how entries cached by the previous deploy are evicted:
+    // they lack the key, fail this check, and are reloaded rather than served stale.
+    isRecordArray(payload.blogNews)
   );
 }
 
@@ -154,7 +169,7 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
     resource: 'home_sidebar',
     validate: isHomeSidebarData,
     load: async () => {
-      const [jobs, accommodations, specialists, blog] = await Promise.all([
+      const [jobs, accommodations, specialists, blog, blogNews] = await Promise.all([
         selectRest<SidebarJob>(env, token, 'jobs', {
           select: 'id,title,location,country,author:profiles(full_name,avatar_url)',
           order: 'created_at.desc',
@@ -171,17 +186,29 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
           status: 'eq.active',
           limit: '3',
         }),
+        // Articles. `is_news` is NOT NULL DEFAULT false, so `eq.false` is exact and total —
+        // and it matches the predicate of idx_blog_posts_published_articles_created, which
+        // is what lets the LIMIT stop the index walk instead of filtering after the fact.
         selectRest<SidebarBlogPost>(env, token, 'blog_posts', {
           // summary/urgency/author_name/created_at feed the Home news preview modal.
           // Every one of these is a public field on an is_published row, so they do not
           // widen what this globally-cached payload exposes.
           select: 'id,title,slug,category,cover_image,read_time,is_news,summary,urgency,author_name,created_at',
           is_published: 'eq.true',
+          is_news: 'eq.false',
           order: 'created_at.desc',
-          limit: '8',
+          limit: '4',
+        }),
+        // News, with its own budget so articles can never crowd it out.
+        selectRest<SidebarBlogPost>(env, token, 'blog_posts', {
+          select: 'id,title,slug,category,cover_image,read_time,is_news,summary,urgency,author_name,created_at',
+          is_published: 'eq.true',
+          is_news: 'eq.true',
+          order: 'created_at.desc',
+          limit: '4',
         }),
       ]);
-      return { jobs, accommodations, specialists, blog };
+      return { jobs, accommodations, specialists, blog, blogNews };
     },
   });
 }

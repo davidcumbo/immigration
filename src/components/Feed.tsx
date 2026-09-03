@@ -250,21 +250,21 @@ export function Feed() {
   // preview is a transient reading decision, not routing state worth putting in the URL.
   const [previewNews, setPreviewNews] = useState<NewsPreviewItem | null>(null);
 
-  const { sidebarNews, sidebarArticles } = useMemo(() => {
-    const dbPosts = sidebarData?.blog ?? null;
-    if (!dbPosts || dbPosts.length === 0) {
-      return { sidebarNews: [] as any[], sidebarArticles: [] as any[] };
-    }
-
-    // A row is news when it was published through the News Centre. `category` is still
-    // honoured because real rows predate the is_news column; the old
-    // `id.startsWith('news-')` branch only ever matched the removed demo rows.
-    const isNewsPost = (post: any) => post.is_news === true || post.category === 'Notícias';
-    return {
-      sidebarNews: dbPosts.filter(isNewsPost).slice(0, 3),
-      sidebarArticles: dbPosts.filter((post: any) => !isNewsPost(post)).slice(0, 3),
-    };
-  }, [sidebarData]);
+  /**
+   * News and articles arrive as two separate lists from the Worker.
+   *
+   * They used to be one "newest 8 posts" query split here by is_news, which let whichever
+   * type had the more recent timestamps starve the other — and it did, because the seeded
+   * SEO articles are future-dated, so news published today never made the cut. Splitting
+   * at the query keeps each rail's budget its own.
+   *
+   * `blogNews` is optional on the payload type so an entry cached by the previous deploy
+   * (which had no such key) degrades to an empty rail instead of throwing.
+   */
+  const { sidebarNews, sidebarArticles } = useMemo(() => ({
+    sidebarNews: (sidebarData?.blogNews ?? []).slice(0, 3),
+    sidebarArticles: (sidebarData?.blog ?? []).slice(0, 3),
+  }), [sidebarData]);
 
   const sidebarJobs = useMemo(() => {
     const jobsData = sidebarData?.jobs ?? null;

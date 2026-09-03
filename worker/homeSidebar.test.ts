@@ -35,9 +35,10 @@ const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
 const JOBS = [{ id: 'j-1', title: 'Consultor', location: 'Lisboa', country: 'Portugal', author: { full_name: 'A', avatar_url: null } }];
 const ACCOMMODATIONS = [{ id: 'a-1', title: 'Estúdio', price: 800, currency: 'EUR', location_city: 'Lisboa', location_country: 'Portugal', property_type: 'Estúdio', images: [] }];
 const SPECIALISTS = [{ id: 's-1', business_name: 'Dra. Ramos', categories: ['Vistos'], logo_url: null, is_verified: true }];
-const BLOG = [{ id: 'b-1', title: 'Notícia', slug: 'noticia', category: 'Notícias', cover_image: null, read_time: 4 }];
+const BLOG = [{ id: 'b-1', title: 'Guia de vistos', slug: 'guia-vistos', category: 'Visas', cover_image: null, read_time: 4, is_news: false }];
+const BLOG_NEWS = [{ id: 'n-1', title: 'Notícia', slug: 'noticia', category: 'Imigração', cover_image: null, read_time: 1, is_news: true }];
 
-const SIDEBAR = { jobs: JOBS, accommodations: ACCOMMODATIONS, specialists: SPECIALISTS, blog: BLOG };
+const SIDEBAR = { jobs: JOBS, accommodations: ACCOMMODATIONS, specialists: SPECIALISTS, blog: BLOG, blogNews: BLOG_NEWS };
 
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
@@ -53,7 +54,7 @@ const CACHED_ENV: any = {
 
 const ctx: any = { waitUntil: vi.fn() };
 
-/** Stubs auth verification + the 4 upstream table reads, and records every call made. */
+/** Stubs auth verification + the 5 upstream table reads, and records every call made. */
 function stubUpstream() {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -72,7 +73,11 @@ function stubUpstream() {
       return new Response(JSON.stringify(SPECIALISTS), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.includes('/rest/v1/blog_posts')) {
-      return new Response(JSON.stringify(BLOG), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      // News and articles are two separate queries, told apart by their is_news filter.
+      // Answering both with the same rows would hide the very bug this split exists to
+      // fix, so the stub distinguishes them the way PostgREST would.
+      const body = url.includes('is_news=eq.true') ? BLOG_NEWS : BLOG;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     return new Response('not found', { status: 404 });
   }));
@@ -142,7 +147,7 @@ describe('GET /api/home/sidebar — payload and upstream calls', () => {
     await get(NO_CACHE_ENV, authed());
 
     const tableCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
-    expect(tableCalls.length).toBe(4);
+    expect(tableCalls.length).toBe(5);
     for (const call of tableCalls) {
       const headers = call.init.headers as Record<string, string>;
       expect(headers.Authorization).toBe(`Bearer ${CALLER_TOKEN}`);
@@ -156,10 +161,34 @@ describe('GET /api/home/sidebar — payload and upstream calls', () => {
 
     const accUrl = calls.find((c) => c.url.includes('/rest/v1/accommodations'))?.url ?? '';
     const bizUrl = calls.find((c) => c.url.includes('/rest/v1/business_profiles'))?.url ?? '';
-    const blogUrl = calls.find((c) => c.url.includes('/rest/v1/blog_posts'))?.url ?? '';
+    const blogUrls = calls.filter((c) => c.url.includes('/rest/v1/blog_posts')).map((c) => c.url);
     expect(accUrl).toContain('status=eq.active');
     expect(bizUrl).toContain('status=eq.active');
-    expect(blogUrl).toContain('is_published=eq.true');
+    // BOTH blog queries must be filtered — an unfiltered one would put unpublished drafts
+    // into a payload every authenticated caller shares.
+    expect(blogUrls).toHaveLength(2);
+    for (const url of blogUrls) expect(url).toContain('is_published=eq.true');
+  });
+
+  /**
+   * Regression guard for a real production bug: news and articles shared one "newest 8
+   * posts" query that the client split afterwards, so whichever type had the more recent
+   * timestamps starved the other. The seeded SEO guides are future-dated, so every slot
+   * was an article and a news item published that same day never reached the payload —
+   * the rail read "Nenhuma notícia disponível" while the News Centre had a live post.
+   */
+  it('fetches news and articles as SEPARATE queries, so neither can crowd the other out', async () => {
+    const calls = stubUpstream();
+    // One request only: a second would double the cache writes another test counts.
+    const payload = await (await get(NO_CACHE_ENV, authed())).json() as any;
+
+    const blogUrls = calls.filter((c) => c.url.includes('/rest/v1/blog_posts')).map((c) => c.url);
+    expect(blogUrls.some((url) => url.includes('is_news=eq.true'))).toBe(true);
+    expect(blogUrls.some((url) => url.includes('is_news=eq.false'))).toBe(true);
+
+    // And each lands in its own field, rather than being merged back into one list.
+    expect(payload.blogNews).toEqual(BLOG_NEWS);
+    expect(payload.blog).toEqual(BLOG);
   });
 
   it('bounds each list with a limit, so a page load can never pull an unbounded table scan', async () => {
@@ -207,7 +236,7 @@ describe('GET /api/home/sidebar — Redis behaviour', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(SIDEBAR);
-    expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBe(4);
+    expect(calls.filter((c) => c.url.includes('/rest/v1/')).length).toBe(5);
   });
 
   it('rejects a malformed cached payload and falls back to Postgres', async () => {
@@ -234,7 +263,9 @@ describe('GET /api/home/sidebar — Redis behaviour', () => {
     const response = await get(CACHED_ENV, authed());
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ jobs: [], accommodations: [], specialists: [], blog: [] });
+    expect(await response.json()).toEqual({
+      jobs: [], accommodations: [], specialists: [], blog: [], blogNews: [],
+    });
     const written = redis.set.mock.calls.filter((call) => call[0] === cacheKeys.homeSidebar());
     expect(written).toHaveLength(1);
   });
