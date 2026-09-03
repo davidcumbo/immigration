@@ -148,6 +148,12 @@ const POST_API_PATHS = new Set([
   "/api/social/follow",
   "/api/social/short-like",
   "/api/social/short-save",
+  "/api/social/comment-like",
+  "/api/social/journey-comment-like",
+  "/api/social/comment",
+  "/api/social/journey-comment",
+  "/api/social/comment-delete",
+  "/api/social/journey-comment-delete",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -606,6 +612,8 @@ const SOCIAL_TOGGLE_LIMITS = {
   follow: { burst: [10, 10], sustained: [30, 60] },
   shortLike: { burst: [20, 10], sustained: [90, 60] },
   shortSave: { burst: [20, 10], sustained: [90, 60] },
+  commentLike: { burst: [20, 10], sustained: [90, 60] },
+  journeyCommentLike: { burst: [20, 10], sustained: [90, 60] },
 } as const satisfies Record<string, { burst: readonly [number, number]; sustained: readonly [number, number] }>;
 
 type SocialToggleKind = keyof typeof SOCIAL_TOGGLE_LIMITS;
@@ -655,6 +663,8 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
   // saved_items table — same abuse profile as the feed-post equivalents above.
   shortLike: { table: "short_likes", idField: "short_id", ownerField: "user_id", gateCompliance: true },
   shortSave: { table: "saved_items", idField: "short_id", ownerField: "user_id", extraInsertFields: { item_type: "short" }, gateCompliance: true },
+  commentLike: { table: "comment_likes", idField: "comment_id", ownerField: "author_id" },
+  journeyCommentLike: { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" },
 };
 
 /**
@@ -749,6 +759,182 @@ const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(requ
 const handleSocialFollow = (request: Request, env: Env) => handleSocialToggle(request, env, "follow", "businessId");
 const handleSocialShortLike = (request: Request, env: Env) => handleSocialToggle(request, env, "shortLike", "shortId");
 const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle(request, env, "shortSave", "shortId");
+const handleSocialCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentLike", "commentId");
+const handleSocialJourneyCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentLike", "commentId");
+
+// =====================================================================================
+// Production hardening — comment writes (posts, shorts and Turismo journeys).
+//
+// Unlike the toggles above, a comment is HIGH abuse risk: it is public content, not a
+// private flag, so a spam/harassment flood here is far more damaging than an extra like.
+// The rate limiter therefore fails CLOSED (same choice as the AI/checkout limits, opposite
+// of the toggles' fail-open), and the max length mirrors the real product limit already
+// enforced by comments_content_length_check in the database (turismo_journey_comments has
+// no such constraint today — 5000 is applied here as the same conservative default rather
+// than leaving it unbounded).
+//
+// The client-generated id is preserved end to end (same pattern CommentSection.tsx already
+// relied on before this migration): the caller may supply its own `id`, and a retried send
+// of that same id lands on the row's unique-violation and is treated as success rather than
+// a duplicate — the same idempotency shape the toggles use for insert/delete.
+// =====================================================================================
+const COMMENT_MAX_LENGTH = 5000; // matches comments_content_length_check on public.comments
+const COMMENT_CREATE_BURST_MAX = 8;       // per minute
+const COMMENT_CREATE_SUSTAINED_MAX = 50;  // per hour — both within a 5-10/min, 30-60/hour band
+
+/** Fail-closed by construction: reuses allowRateLimit's own fail-closed catch twice. */
+async function allowCommentCreate(userId: string, env: Env): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  if (!(await allowRateLimit(userId, "comment-create-burst", 60, COMMENT_CREATE_BURST_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 60 };
+  }
+  if (!(await allowRateLimit(userId, "comment-create-sustained", 3600, COMMENT_CREATE_SUSTAINED_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 3600 };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+interface CommentCreateConfig {
+  table: string;
+  gateCompliance?: boolean;
+  /** Validates the body and returns the DB column+value to set, or null if invalid. */
+  resolveTarget: (body: Record<string, unknown>) => { column: string; value: string } | null;
+}
+
+function resolvePostOrShortTarget(body: Record<string, unknown>): { column: string; value: string } | null {
+  const postId = body.postId;
+  const shortId = body.shortId;
+  const postValid = typeof postId === "string" && UUID_RE.test(postId);
+  const shortValid = typeof shortId === "string" && UUID_RE.test(shortId);
+  if (postValid === shortValid) return null; // exactly one of postId/shortId is required
+  return postValid ? { column: "post_id", value: postId as string } : { column: "short_id", value: shortId as string };
+}
+
+function resolveJourneyTarget(body: Record<string, unknown>): { column: string; value: string } | null {
+  const journeyId = body.journeyId;
+  return typeof journeyId === "string" && UUID_RE.test(journeyId) ? { column: "journey_id", value: journeyId } : null;
+}
+
+async function handleCommentCreate(request: Request, env: Env, cfg: CommentCreateConfig): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, COMMENT_MAX_LENGTH + 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const target = cfg.resolveTarget(body);
+  const parentId = body.parentId;
+  const parentValid = parentId === null || parentId === undefined || (typeof parentId === "string" && UUID_RE.test(parentId));
+  if (!target || !parentValid) {
+    return json({ error: "Invalid request.", code: "INVALID_INPUT" }, 400);
+  }
+  const trimmed = typeof body.content === "string" ? body.content.trim() : "";
+  if (!trimmed || trimmed.length > COMMENT_MAX_LENGTH) {
+    return json({ error: `Comment must be between 1 and ${COMMENT_MAX_LENGTH} characters.`, code: "INVALID_INPUT" }, 400);
+  }
+  const commentId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+
+  const { allowed, retryAfterSeconds } = await allowCommentCreate(userId, env);
+  if (!allowed) {
+    return json(
+      { error: "Too many comments. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds },
+      429,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+
+  if (cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      id: commentId,
+      [target.column]: target.value,
+      author_id: userId,
+      parent_id: typeof parentId === "string" ? parentId : null,
+      content: trimmed,
+    }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+
+  if (!r.ok) {
+    const errBody = (await r.json().catch(() => ({}))) as { code?: string };
+    if (errBody?.code === "23505") {
+      // Retried send of the same client-generated id — the comment already exists.
+      return json({ success: true, id: commentId, created_at: new Date().toISOString() });
+    }
+    console.error(`${cfg.table} insert failed:`, r.status, errBody);
+    const forbidden = r.status === 403 || errBody?.code === "42501";
+    return json(
+      { error: forbidden ? "You cannot comment here." : "Could not post the comment.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+      forbidden ? 403 : 502,
+    );
+  }
+
+  const rows = (await r.json().catch(() => [])) as Array<{ id: string; created_at: string }>;
+  const row = rows[0];
+  return json({ success: true, id: row?.id ?? commentId, created_at: row?.created_at ?? new Date().toISOString() });
+}
+
+const handleComment = (request: Request, env: Env) =>
+  handleCommentCreate(request, env, { table: "comments", gateCompliance: true, resolveTarget: resolvePostOrShortTarget });
+const handleJourneyComment = (request: Request, env: Env) =>
+  handleCommentCreate(request, env, { table: "turismo_journey_comments", resolveTarget: resolveJourneyTarget });
+
+/**
+ * Deletes a comment the caller owns. No rate limit: deleting your own content is
+ * inherently bounded by how much of it you could have created, which the burst/
+ * sustained caps above already limit.
+ */
+async function handleCommentDelete(request: Request, env: Env, table: string): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, 512);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+  const commentId = body.commentId;
+  if (typeof commentId !== "string" || !UUID_RE.test(commentId)) {
+    return json({ error: "Invalid commentId.", code: "INVALID_INPUT" }, 400);
+  }
+
+  const params = new URLSearchParams({ id: `eq.${commentId}`, author_id: `eq.${userId}` });
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?${params.toString()}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY, Prefer: "return=minimal" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+  if (!r.ok) {
+    console.error(`${table} delete failed:`, r.status, await r.text().catch(() => ""));
+    return json({ error: "Could not delete the comment.", code: "SERVER_ERROR" }, 502);
+  }
+  return json({ success: true });
+}
+
+const handleCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "comments");
+const handleJourneyCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "turismo_journey_comments");
 
 // --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
@@ -2825,6 +3011,24 @@ export default {
       }
       if (pathname === "/api/social/short-save" && request.method === "POST") {
         return await handleSocialShortSave(request, env);
+      }
+      if (pathname === "/api/social/comment-like" && request.method === "POST") {
+        return await handleSocialCommentLike(request, env);
+      }
+      if (pathname === "/api/social/journey-comment-like" && request.method === "POST") {
+        return await handleSocialJourneyCommentLike(request, env);
+      }
+      if (pathname === "/api/social/comment" && request.method === "POST") {
+        return await handleComment(request, env);
+      }
+      if (pathname === "/api/social/journey-comment" && request.method === "POST") {
+        return await handleJourneyComment(request, env);
+      }
+      if (pathname === "/api/social/comment-delete" && request.method === "POST") {
+        return await handleCommentDeleteRoute(request, env);
+      }
+      if (pathname === "/api/social/journey-comment-delete" && request.method === "POST") {
+        return await handleJourneyCommentDeleteRoute(request, env);
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);

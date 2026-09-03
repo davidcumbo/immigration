@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { supabase } from '../lib/supabase';
+import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { Session } from '@supabase/supabase-js';
 import { Send, Heart, X } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -227,19 +228,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     }
 
     try {
-      const { data, error } = await (supabase as any)
-        .from(commentsTable)
-        .insert({
-          id: tempId,
-          [resourceColumn]: postId,
-          author_id: session.user.id,
-          parent_id: parentId,
-          content,
-        })
-        .select('created_at')
-        .single();
-
-      if (error) throw error;
+      const data = isJourney
+        ? await commentApi.createOnJourney(tempId, postId, parentId, content)
+        : resourceType === 'short'
+          ? await commentApi.createOnShort(tempId, postId, parentId, content)
+          : await commentApi.createOnPost(tempId, postId, parentId, content);
 
       setComments((prev) =>
         updateCommentInTree(prev, tempId, (c) => ({
@@ -262,7 +255,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
       } else {
         setNewComment(content);
       }
-      addToast(t('errorGeneric') || 'Não foi possível publicar o comentário. Tente novamente.', 'error');
+      addToast(
+        describeSocialError(err, t('errorGeneric') || 'Não foi possível publicar o comentário. Tente novamente.', t('accountLockedApi')),
+        'error',
+      );
     }
   };
 
@@ -278,13 +274,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     if (removed > 0) onCommentCountChange?.(-removed);
 
     try {
-      const { error } = await (supabase as any)
-        .from(commentsTable)
-        .delete()
-        .eq('id', commentId)
-        .eq('author_id', session.user.id);
-
-      if (error) throw error;
+      if (isJourney) await commentApi.deleteOnJourney(commentId);
+      else await commentApi.deleteOnPostOrShort(commentId);
     } catch (err) {
       console.error('Error deleting comment:', err);
       // Delete didn't actually happen server-side — put it back.
@@ -307,22 +298,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
     );
 
     try {
-      if (wasLiked) {
-        const { error } = await (supabase as any)
-          .from(commentLikesTable)
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('author_id', session.user.id);
-        if (error) throw error;
-      } else {
-        const { error } = await (supabase as any)
-          .from(commentLikesTable)
-          .insert({ comment_id: comment.id, author_id: session.user.id });
-        if (error) {
-          if (error.code === '23505') return; // already liked — optimistic state is already correct
-          throw error;
-        }
-      }
+      if (isJourney) await socialApi.journeyCommentLike(comment.id, !wasLiked);
+      else await socialApi.commentLike(comment.id, !wasLiked);
     } catch (err) {
       console.error('Error toggling comment like:', err);
       setComments((prev) =>

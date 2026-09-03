@@ -73,6 +73,34 @@ export const socialApi = {
     authedWorkerPost<ToggleResult>('/api/social/short-like', { shortId, desiredState }),
   shortSave: (shortId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/short-save', { shortId, desiredState }),
+  commentLike: (commentId: string, desiredState: boolean) =>
+    authedWorkerPost<ToggleResult>('/api/social/comment-like', { commentId, desiredState }),
+  journeyCommentLike: (commentId: string, desiredState: boolean) =>
+    authedWorkerPost<ToggleResult>('/api/social/journey-comment-like', { commentId, desiredState }),
+};
+
+export interface CommentCreateResult {
+  success: true;
+  id: string;
+  created_at: string;
+}
+
+/**
+ * Worker-mediated comment create/delete — see worker/index.ts handleCommentCreate.
+ * `id` is the client-generated id CommentSection already relies on for its
+ * optimistic-pending reconciliation; the Worker preserves it end to end.
+ */
+export const commentApi = {
+  createOnPost: (id: string, postId: string, parentId: string | null, content: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, postId, parentId, content }),
+  createOnShort: (id: string, shortId: string, parentId: string | null, content: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/comment', { id, shortId, parentId, content }),
+  createOnJourney: (id: string, journeyId: string, parentId: string | null, content: string) =>
+    authedWorkerPost<CommentCreateResult>('/api/social/journey-comment', { id, journeyId, parentId, content }),
+  deleteOnPostOrShort: (commentId: string) =>
+    authedWorkerPost<{ success: true }>('/api/social/comment-delete', { commentId }),
+  deleteOnJourney: (commentId: string) =>
+    authedWorkerPost<{ success: true }>('/api/social/journey-comment-delete', { commentId }),
 };
 
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */

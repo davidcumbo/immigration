@@ -899,3 +899,166 @@ describe('Social toggle writes (production hardening)', () => {
     expect(response.headers.get('Allow')).toBe('POST');
   });
 });
+
+describe('Comment writes (production hardening)', () => {
+  const commentEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const denyingRateLimiter = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: false }), { status: 200 }) }),
+  };
+
+  function stubCommentFetch(opts: {
+    userId?: string | null;
+    insertStatus?: number;
+    insertRows?: unknown;
+    insertErrorBody?: unknown;
+    deleteStatus?: number;
+    hasPendingCompliance?: boolean;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
+        return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (method === 'POST' && url.includes('/rest/v1/')) {
+        if (opts.insertStatus && opts.insertStatus >= 400) {
+          return new Response(JSON.stringify(opts.insertErrorBody ?? {}), { status: opts.insertStatus });
+        }
+        return new Response(JSON.stringify(opts.insertRows ?? [{ id: 'server-id', created_at: '2026-01-01T00:00:00Z' }]), { status: 201 });
+      }
+      if (method === 'DELETE' && url.includes('/rest/v1/')) {
+        return new Response(null, { status: opts.deleteStatus ?? 204 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+    worker.fetch(
+      new Request(`https://example.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      commentEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  const POST_ID = '33333333-3333-3333-3333-333333333333';
+  const COMMENT_ID = '44444444-4444-4444-4444-444444444444';
+
+  it('rejects an unauthenticated comment without touching Supabase', async () => {
+    const calls = stubCommentFetch({ userId: null });
+    const response = await post('/api/social/comment', { postId: POST_ID, content: 'hi' }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/comments'))).toBe(false);
+  });
+
+  it('rejects a body with neither postId nor shortId, and one with both', async () => {
+    stubCommentFetch({ userId: 'user-1' });
+    const neither = await post('/api/social/comment', { content: 'hi' });
+    expect(neither.status).toBe(400);
+    const both = await post('/api/social/comment', { postId: POST_ID, shortId: POST_ID, content: 'hi' });
+    expect(both.status).toBe(400);
+  });
+
+  it('rejects empty and over-length content', async () => {
+    stubCommentFetch({ userId: 'user-1' });
+    const empty = await post('/api/social/comment', { postId: POST_ID, content: '   ' });
+    expect(empty.status).toBe(400);
+    const tooLong = await post('/api/social/comment', { postId: POST_ID, content: 'x'.repeat(5001) });
+    expect(tooLong.status).toBe(400);
+  });
+
+  it('creates a comment, preserving the client-generated id and deriving the author from the session', async () => {
+    const calls = stubCommentFetch({
+      userId: 'user-1',
+      insertRows: [{ id: COMMENT_ID, created_at: '2026-01-01T00:00:00Z' }],
+    });
+    const response = await post('/api/social/comment', {
+      postId: POST_ID,
+      id: COMMENT_ID,
+      content: 'Olá!',
+      author_id: 'someone-else', // must be ignored
+    });
+    const responseBody = await response.json() as { success: boolean; id: string; created_at: string };
+
+    expect(response.status).toBe(200);
+    expect(responseBody).toEqual({ success: true, id: COMMENT_ID, created_at: '2026-01-01T00:00:00Z' });
+
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comments'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ id: COMMENT_ID, post_id: POST_ID, author_id: 'user-1', parent_id: null, content: 'Olá!' });
+  });
+
+  it('tolerates a 23505 on a retried client id as idempotent success', async () => {
+    stubCommentFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23505' } });
+    const response = await post('/api/social/comment', { postId: POST_ID, id: COMMENT_ID, content: 'retry' });
+    const body = await response.json() as { success: boolean; id: string };
+    expect(response.status).toBe(200);
+    expect(body).toEqual(expect.objectContaining({ success: true, id: COMMENT_ID }));
+  });
+
+  it('rate-limits comment creation with 429 and RATE_LIMITED, without writing', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1' });
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ postId: POST_ID, content: 'spam?' }),
+      }),
+      { ...commentEnv, RATE_LIMITER: denyingRateLimiter },
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBeTruthy();
+    expect(body.code).toBe('RATE_LIMITED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/comments'))).toBe(false);
+  });
+
+  it('blocks a comment while compliance is pending, without writing', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/comment', { postId: POST_ID, content: 'hi' });
+    expect(response.status).toBe(423);
+    expect(calls.some((c) => c.url.includes('/rest/v1/comments'))).toBe(false);
+  });
+
+  it('deletes only the caller\'s own comment (id + author_id both in the filter)', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1' });
+    const response = await post('/api/social/comment-delete', { commentId: COMMENT_ID });
+    expect(response.status).toBe(200);
+    const deleteCall = calls.find((c) => c.method === 'DELETE');
+    expect(deleteCall?.url).toContain(`id=eq.${COMMENT_ID}`);
+    expect(deleteCall?.url).toContain('author_id=eq.user-1');
+  });
+
+  it('creates a journey comment against turismo_journey_comments, no compliance gate', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/journey-comment', { journeyId: POST_ID, content: 'bonita jornada' });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/turismo_journey_comments'));
+    expect(insertCall).toBeTruthy();
+  });
+
+  it('toggles a comment like via the shared toggle machinery', async () => {
+    const calls = stubCommentFetch({ userId: 'user-1' });
+    const response = await post('/api/social/comment-like', { commentId: COMMENT_ID, desiredState: true });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/comment_likes'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ comment_id: COMMENT_ID, author_id: 'user-1' });
+  });
+});
