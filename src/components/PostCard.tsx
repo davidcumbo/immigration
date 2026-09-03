@@ -857,18 +857,6 @@ const PostCardImpl: React.FC<{
               </button>
             )}
 
-            {hasSlides && post.content && (
-              <button
-                type="button"
-                onClick={handleTranslate}
-                title={t('translate')}
-                aria-label={t('translate')}
-                className="rounded-sm p-2 text-white/90 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
-              >
-                <Languages size={17} aria-hidden="true" />
-              </button>
-            )}
-
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}
@@ -999,6 +987,18 @@ const PostCardImpl: React.FC<{
           )}
 
           <div className="ml-auto flex min-w-0 items-center gap-0.5">
+
+            {hasSlides && post.content && (
+              <button
+                type="button"
+                onClick={handleTranslate}
+                title={t('translate')}
+                aria-label={t('translate')}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+              >
+                <Languages size={18} aria-hidden="true" />
+              </button>
+            )}
 
             <button
               type="button"
