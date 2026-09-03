@@ -10,6 +10,7 @@ import { useBooking } from '../lib/BookingContext';
 import { PostCard, PostProps } from './PostCard';
 import { Stories } from './Stories';
 import { StoryComposer } from './StoryComposer';
+import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
@@ -186,6 +187,7 @@ export function Feed() {
   // action above, a post action below — instead of jumping straight to the
   // story composer the way it used to.
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
+  const [showCreatePost, setShowCreatePost] = useState(false);
   const navigate = useNavigate();
 
   // Deslizar para o lado SOBRE o rodapé troca de aba, sem ter de chegar à barra
@@ -1034,7 +1036,7 @@ export function Feed() {
                   >
                     <div className="p-2 pt-0">
                       <button
-                        onClick={() => { setIsCreateMenuOpen(false); navigate('/profile?create=true'); }}
+                        onClick={() => { setIsCreateMenuOpen(false); setShowCreatePost(true); }}
                         className="w-full h-11 flex items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 text-xs font-semibold text-foreground hover:bg-background transition-all active:scale-95"
                       >
                         <FileText size={14} className="text-accent shrink-0" />
@@ -1458,6 +1460,17 @@ export function Feed() {
       </div>
 
       <StoryComposer open={isComposingStory} onClose={() => setIsComposingStory(false)} />
+
+      {/* Opens right here instead of navigating to /profile?create=true first
+          — the composer is the same component ProfilePage uses, just mounted
+          without the intermediate page hop. */}
+      {showCreatePost && (
+        <CreatePostModal
+          session={session}
+          avatarUrl={profile?.avatar_url}
+          onClose={() => setShowCreatePost(false)}
+        />
+      )}
 
       {selectedShort && (
         // No fallback: the modal paints its own full-screen black surface, and a spinner

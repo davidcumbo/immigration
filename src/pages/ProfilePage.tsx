@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn, extractYouTubeUrl } from '../lib/utils';
+import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -13,12 +13,8 @@ import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
-import type { Editor } from '@tiptap/react';
-import { RichTextEditor, RichTextToolbar } from '../components/RichTextEditor';
-import { PostSlidesEditor, COVER_KEY } from '../components/PostSlidesEditor';
-import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
-import { CoverPicker } from '../components/CoverPicker';
-import { PostCoverEditor } from '../components/PostCoverEditor';
+import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { CreatePostModal } from '../components/CreatePostModal';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
@@ -56,21 +52,6 @@ export function ProfilePage() {
   const [showProfileShare, setShowProfileShare] = useState(false);
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [newPostContent, setNewPostContent] = useState('');
-  const [newPostTitle, setNewPostTitle] = useState('');
-  const [newPostImage, setNewPostImage] = useState<string | null>(null);
-  const [newPostTextAlign, setNewPostTextAlign] = useState<TextAlign>(DEFAULT_TEXT_ALIGN);
-  const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
-  const [showCoverPicker, setShowCoverPicker] = useState(false);
-  const [newPostVideoUrl, setNewPostVideoUrl] = useState('');
-  const [postType, setPostType] = useState<'image' | 'video'>('image');
-  const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
-  const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
-  const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
-  const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
   const [activeTab, setActiveTab] = useRouteUiState(
     sessionUser?.id,
@@ -106,75 +87,12 @@ export function ProfilePage() {
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [selectedSavedItem]);
+
+  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`) — CreatePostModal
+  // does the actual fetch/authorize/pre-fill itself; this just needs to mount it.
   useEffect(() => {
-    if (!showCreatePost) return;
-    const fetchGroups = async () => {
-      const { data } = await supabase.from('community_groups').select('id, name').order('name');
-      if (data) setAllCommunityGroups(data);
-    };
-    fetchGroups();
-  }, [showCreatePost]);
-
-  useEffect(() => {
-    const youtubeUrl = extractYouTubeUrl(newPostContent);
-    if (youtubeUrl && postType !== 'video') {
-      setPostType('video');
-      setNewPostVideoUrl(youtubeUrl);
-    }
-  }, [newPostContent, postType]);
-
-  // Opened from PostCard's "Editar" menu (`/profile?edit=<id>`): load the post
-  // straight into the same composer used to create one, instead of a second form.
-  useEffect(() => {
-    const editId = searchParams.get('edit');
-    if (!editId || !sessionUser) return;
-
-    let cancelled = false;
-    (async () => {
-      const { data, error } = await supabase
-        .from('posts')
-        .select(`id, title, content, image_url, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}`)
-        .eq('id', editId)
-        .maybeSingle();
-
-      if (cancelled) return;
-
-      if (error || !data) {
-        console.error('Error loading post for editing:', error);
-        addToast(t('errorLoadingPost') || 'Não foi possível carregar a publicação.', 'error');
-        setSearchParams({}, { replace: true });
-        return;
-      }
-      if (data.author_id !== sessionUser.id) {
-        addToast(t('notYourPost') || 'Só pode editar as suas próprias publicações.', 'error');
-        setSearchParams({}, { replace: true });
-        return;
-      }
-      // Video posts are create/delete only — the composer has no video-edit path
-      // (youtube_url is set once at creation and PostCard doesn't offer "Editar"
-      // for them either), so bounce out rather than open a broken edit state.
-      if (data.youtube_url) {
-        addToast(t('videoPostsNotEditable') || 'Publicações de vídeo não podem ser editadas.', 'error');
-        setSearchParams({}, { replace: true });
-        return;
-      }
-
-      setEditingPostId(data.id);
-      setNewPostTitle(data.title || '');
-      setNewPostContent(data.content || '');
-      setNewPostImage(data.image_url || null);
-      setNewPostTextAlign((data as any).text_align === 'left' || (data as any).text_align === 'right' ? (data as any).text_align : DEFAULT_TEXT_ALIGN);
-      setNewPostVerticalAlign((data as any).vertical_align === 'top' || (data as any).vertical_align === 'bottom' ? (data as any).vertical_align : DEFAULT_VERTICAL_ALIGN);
-      setPostType('image');
-      setNewPostSlides(slidesToDrafts(mapSlideRows(data.slides as any)));
-      setActiveSlideKey(COVER_KEY);
-      setShowCreatePost(true);
-    })();
-
-    return () => { cancelled = true; };
-    // Only re-run when the `edit` param itself changes, not on every session poll.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams.get('edit'), sessionUser?.id]);
+    if (searchParams.get('edit')) setShowCreatePost(true);
+  }, [searchParams]);
   const { data: profile, isLoading: loadingProfile } = useQuery({
     queryKey: queryKeys.profiles.detail(effectiveId || ''),
     queryFn: async () => {
@@ -756,91 +674,6 @@ export function ProfilePage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  // Shared by both the success path and the modal's own close button, so
-  // reopening "create" after an edit never carries over stale post state.
-  const resetComposer = () => {
-    setNewPostContent('');
-    setNewPostTitle('');
-    setNewPostImage(null);
-    setNewPostTextAlign(DEFAULT_TEXT_ALIGN);
-    setNewPostVerticalAlign(DEFAULT_VERTICAL_ALIGN);
-    setNewPostVideoUrl('');
-    setNewPostSlides([]);
-    setActiveSlideKey(COVER_KEY);
-    setPostType('image');
-    setShowCreatePost(false);
-    setEditingPostId(null);
-    if (searchParams.get('edit')) setSearchParams({}, { replace: true });
-  };
-
-  const createPostMutation = useMutation({
-    mutationFn: async ({ title, content, image, slides }: { title: string; content: string; image: string | null; slides: SlideDraft[] }) => {
-      if (!sessionUser) return;
-      let postId = editingPostId;
-
-      if (editingPostId) {
-        const { error } = await supabase
-          .from('posts')
-          .update({ title, content, image_url: image, text_align: newPostTextAlign, vertical_align: newPostVerticalAlign })
-          .eq('id', editingPostId);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase
-          .from('posts')
-          .insert({
-            author_id: sessionUser.id,
-            title: title,
-            content: content,
-            image_url: image,
-            text_align: newPostTextAlign,
-            vertical_align: newPostVerticalAlign
-          })
-          .select('id')
-          .single();
-        if (error) throw error;
-        postId = data?.id ?? null;
-      }
-
-      // Slides are written through the RPC (the table itself is read-only to
-      // clients). A failure here must not silently lose the author's deck.
-      // Editing always calls it, even with zero slides — that's what clears
-      // slides the author deleted; a brand-new post with none has nothing to
-      // clear, so it's skipped there to save the round trip.
-      const payload = toSlidePayload(slides);
-      if (postId && (editingPostId || payload.length > 0)) {
-        const { error: slidesError } = await supabase.rpc('save_post_slides', {
-          p_post_id: postId,
-          p_slides: payload,
-        });
-        if (slidesError) throw slidesError;
-      }
-    },
-    onSuccess: () => {
-      // Posts enter the moderation queue rather than the feed — say so, otherwise
-      // the author thinks publishing failed when the post doesn't appear. An
-      // edit isn't re-queued (only title/content/image_url change, status is
-      // left alone), so it gets its own, non-approval-flavoured toast.
-      addToast(
-        editingPostId
-          ? (t('postUpdated') || 'Publicação atualizada.')
-          : (t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.'),
-        'success'
-      );
-      resetComposer();
-      // No 'posts' root has ever existed as a query key — this used to
-      // invalidate a key nothing had ever used, silently doing nothing.
-      // 'feed' and 'user-posts' below are the two that actually matter here.
-      queryClient.invalidateQueries({ queryKey: ['feed'] });
-      if (sessionUser) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
-      }
-    },
-    onError: (err) => {
-      console.error('Error creating post:', err);
-      addToast(t('errorPosting'), 'error');
-    },
-  });
-
   const deleteBookingMutation = useMutation({
     mutationFn: async (bookingId: string) => {
       const { error } = await supabase
@@ -853,57 +686,6 @@ export function ProfilePage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.bookings.forUser(effectiveId) });
     },
   });
-
-  const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
-
-  const handleCreatePost = async () => {
-    // A deck with slides is publishable even if the cover description is empty.
-    if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
-    if (postType === 'video' && !newPostVideoUrl.trim()) return;
-    
-    if (postType === 'video') {
-      // Video posts are create/delete only — no edit path (see handleEditPost).
-      if (!newPostVideoUrl.trim()) {
-        addToast(t('enterVideoUrl'), 'error');
-        return;
-      }
-
-      try {
-        const { data: postData, error: postError } = await supabase
-          .from('posts')
-          .insert({
-            author_id: sessionUser.id,
-            business_id: businessProfile?.id || null,
-            title: newPostTitle,
-            content: newPostContent,
-            youtube_url: newPostVideoUrl
-          })
-          .select()
-          .single();
-
-        if (postError) throw postError;
-
-        if (selectedGroupIds.length > 0) {
-          const groupLinks = selectedGroupIds.map(groupId => ({
-            post_id: postData.id,
-            group_id: groupId
-          }));
-          await supabase.from('post_community_groups').insert(groupLinks);
-        }
-
-        addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
-        setSelectedGroupIds([]);
-        resetComposer();
-        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(effectiveId || '') });
-      } catch (err) {
-        console.error('Error submitting video post:', err);
-        addToast(t('errorPosting'), 'error');
-      }
-    } else {
-      createPostMutation.mutate({ title: newPostTitle, content: newPostContent, image: newPostImage, slides: newPostSlides });
-    }
-  };
-
 
   const handleSaveGeminiKey = () => {
     localStorage.setItem('GEMINI_API_KEY', geminiKey);
@@ -1943,234 +1725,16 @@ export function ProfilePage() {
         </div>
       </div>
 
-      {/* Create Post Modal */}
       {showCreatePost && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-stretch sm:items-center justify-center p-0 sm:p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="bg-surface border-0 sm:border border-border sm:rounded-md w-full max-w-5xl flex flex-col h-full sm:h-auto sm:max-h-[94vh] overflow-hidden shadow-2xl shadow-black/40"
-          >
-            {/* Word-style composer header: identity and document state stay
-                separate from the ribbon, so every tool remains easy to scan. */}
-            <div className="shrink-0 px-4 sm:px-5 pt-4 pb-3 border-b border-border bg-surface">
-              <div className="flex items-center justify-between gap-3 mb-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
-                    <Avatar src={profile.avatar_url} className="w-full h-full" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-foreground truncate">
-                      {editingPostId ? (t('editingPostBanner') || 'A editar publicação') : t('createPost')}
-                    </h3>
-                    <p className="hidden sm:block text-xs text-muted-foreground truncate">
-                      {t('postEditorHelper')}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={resetComposer}
-                  aria-label={t('close') || 'Fechar'}
-                  className="w-9 h-9 shrink-0 flex items-center justify-center border border-transparent hover:border-border hover:bg-surface-2 rounded-sm transition-colors"
-                >
-                  <X size={20} className="text-muted-foreground" />
-                </button>
-              </div>
-              <RichTextToolbar editor={editor} />
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-5">
-                <div className="min-w-0 space-y-4">
-                  {/* Photo posts get their title on the cover itself (see
-                      PostCoverEditor); only video posts still need a plain field. */}
-                  {postType === 'video' && (
-                    <input
-                      type="text"
-                      placeholder={t('postTitlePlaceholder')}
-                      className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
-                      value={newPostTitle}
-                      onChange={(e) => setNewPostTitle(e.target.value)}
-                    />
-                  )}
-
-                  {postType === 'video' ? (
-                    <div className="space-y-4">
-                      <div className="bg-surface-2 rounded-sm border border-border p-4">
-                        <div className="flex items-center justify-between mb-4">
-                          <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
-                          <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
-                            <Search size={14} className="text-muted-foreground" />
-                            <input
-                              type="text"
-                              placeholder={t('filterGroupsPlaceholder')}
-                              value={groupSearchQuery}
-                              onChange={(e) => setGroupSearchQuery(e.target.value)}
-                              className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
-                          {allCommunityGroups
-                            .filter(group => {
-                              const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
-                              if (searchTerms.length === 0) return true;
-                              const groupName = group.name.toLowerCase();
-                              return searchTerms.every(term => groupName.includes(term));
-                            })
-                            .map(group => (
-                            <button
-                              key={group.id}
-                              onClick={() => {
-                                if (selectedGroupIds.includes(group.id)) {
-                                  setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
-                                } else {
-                                  setSelectedGroupIds(prev => [...prev, group.id]);
-                                }
-                              }}
-                              className={cn(
-                                "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
-                                selectedGroupIds.includes(group.id) 
-                                  ? "bg-accent text-black border-accent"
-                                  : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
-                              )}
-                            >
-                              {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                              {group.name}
-                            </button>
-                          ))}
-                        </div>
-                        
-                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
-                          <span>Selecionados: {selectedGroupIds.length}</span>
-                          {selectedGroupIds.length > 0 && (
-                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="bg-surface-2 rounded-sm border border-border p-4">
-                        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
-                        <RichTextEditor 
-                          content={newPostContent}
-                          onChange={setNewPostContent}
-                          placeholder={t('whatsOnYourMind')}
-                          onEditorReady={setEditor}
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    /* Cover + slides. The right-hand pane is the same editor as
-                       before; only the slide sidebar is new. */
-                    <PostSlidesEditor
-                      slides={newPostSlides}
-                      onSlidesChange={setNewPostSlides}
-                      activeKey={activeSlideKey}
-                      onActiveKeyChange={setActiveSlideKey}
-                      onEditorReady={setEditor}
-                    >
-                      {/* The cover is written on directly — title and description
-                          are typed over the artwork, not in fields above it. */}
-                      <PostCoverEditor
-                        image={newPostImage}
-                        title={newPostTitle}
-                        onTitleChange={setNewPostTitle}
-                        content={newPostContent}
-                        onContentChange={setNewPostContent}
-                        textAlign={newPostTextAlign}
-                        onTextAlignChange={setNewPostTextAlign}
-                        verticalAlign={newPostVerticalAlign}
-                        onVerticalAlignChange={setNewPostVerticalAlign}
-                        onEditorReady={setEditor}
-                        onPickCover={() => setShowCoverPicker(true)}
-                      />
-                    </PostSlidesEditor>
-                  )}
-                  
-                  {/* Sticky document status bar, mirroring a desktop editor: the
-                      content type, contextual media action and primary save live
-                      in one predictable place on desktop and mobile. */}
-                  <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-3 border-t border-border bg-surface/95 backdrop-blur-md flex flex-wrap items-center gap-3">
-                    {/* Editing is image/slide-post only (see handleEditPost / the
-                        loader effect), so switching to Video mid-edit isn't offered. */}
-                    {editingPostId ? (
-                      <div className="px-3 py-1.5 rounded-sm bg-accent text-black flex items-center gap-2 text-sm font-bold">
-                        <ImageIcon size={16} />
-                        {t('photo')}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
-                        <button
-                          onClick={() => setPostType('image')}
-                          className={cn(
-                            "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                            postType === 'image' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <ImageIcon size={16} />
-                          {t('photo')}
-                        </button>
-                        <button
-                          onClick={() => setPostType('video')}
-                          className={cn(
-                            "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                            postType === 'video' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <Video size={16} />
-                          {t('video')}
-                        </button>
-                      </div>
-                    )}
-
-                    {postType === 'image' ? (
-                      /* The cover is the only place an image is allowed, so the
-                         upload control is hidden while a slide is selected. */
-                      activeSlideKey === COVER_KEY ? (
-                        <button
-                          onClick={() => setShowCoverPicker(true)}
-                          className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors border border-border"
-                        >
-                          <ImageIcon size={16} className="text-accent" />
-                          {t('chooseCover')}
-                        </button>
-                      ) : (
-                        <span className="text-xs font-bold text-muted-foreground">
-                          {t('slidesNoImagesHint') || 'Imagens só na capa.'}
-                        </span>
-                      )
-                    ) : (
-                      <input
-                        type="text"
-                        placeholder={t('youtubeLinkPlaceholder')}
-                        value={newPostVideoUrl}
-                        onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                        className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all"
-                      />
-                    )}
-
-                    <button
-                      onClick={handleCreatePost}
-                      disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newPostVideoUrl.trim())}
-                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-black border border-accent font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
-                    >
-                      {createPostMutation.isPending
-                        ? t('posting')
-                        : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
-                      <Send size={16} />
-                    </button>
-                  </div>
-              </div>
-            </div>
-          </motion.div>
-
-          <CoverPicker
-            open={showCoverPicker}
-            value={newPostImage}
-            onSelect={setNewPostImage}
-            onClose={() => setShowCoverPicker(false)}
-          />
-        </div>
+        <CreatePostModal
+          session={session}
+          avatarUrl={profile?.avatar_url}
+          editPostId={searchParams.get('edit') || undefined}
+          onClose={() => {
+            setShowCreatePost(false);
+            if (searchParams.get('edit')) setSearchParams({}, { replace: true });
+          }}
+        />
       )}
       <AnimatePresence>
         {selectedSavedItem && (() => {
