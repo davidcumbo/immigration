@@ -3368,7 +3368,29 @@ const fr: Record<string, string> = {
   "pathsEnrichFailed": "échouées",
   "pathsEnrichStored": "titres récupérés",
   "pathsEnrichUnavailable": "indisponibles",
-  "newsBadge": "Actualité"
+  "newsBadge": "Actualité",
+  "mfaLostAccess": "Vous avez perdu l’accès à votre authentificateur ?",
+  "mfaRecoveryHowTitle": "Comment récupérer l’accès",
+  "mfaRecoveryStep1": "Nous envoyons un lien à usage unique à l’adresse e‑mail de votre compte.",
+  "mfaRecoveryStep2": "Ouvrez l’e‑mail et cliquez sur le bouton pour désactiver la double authentification.",
+  "mfaRecoveryStep3": "Reconnectez-vous uniquement avec votre e‑mail et votre mot de passe.",
+  "mfaRecoveryStep4": "Réactivez la double authentification dans les Paramètres avec une nouvelle application.",
+  "mfaSendRecovery": "Envoyer le lien de récupération",
+  "mfaRecoverySentTitle": "Lien envoyé",
+  "mfaRecoverySentDesc": "Vérifiez la boîte de :",
+  "mfaRecoveryExpiry": "Le lien est valide pendant 30 minutes et ne peut être utilisé qu’une seule fois.",
+  "mfaRecoveryCheckSpam": "Si vous ne le voyez pas, vérifiez aussi votre dossier spam.",
+  "mfaRecoveryError": "Impossible d’envoyer l’e‑mail. Réessayez.",
+  "mfaRecoveryCooldown": "Vous avez déjà demandé un lien récemment. Réessayez dans",
+  "mfaRecoveryLimit": "Vous avez atteint la limite de demandes. Réessayez dans",
+  "mfaRecoveryNoFactor": "Ce compte n’a pas la double authentification activée.",
+  "mfaResetVerifying": "Vérification du lien...",
+  "mfaResetSuccessTitle": "Double authentification désactivée",
+  "mfaResetSuccessDesc": "Vous pouvez maintenant vous connecter avec votre e‑mail et votre mot de passe.",
+  "mfaResetGoToLogin": "Aller à la connexion",
+  "mfaResetReenableHint": "Nous recommandons de réactiver la double authentification dans les Paramètres.",
+  "mfaResetInvalidTitle": "Lien invalide ou expiré",
+  "mfaResetInvalidDesc": "Ce lien a déjà été utilisé ou a expiré. Demandez-en un nouveau depuis l’écran de vérification."
 };
 
 export default fr;

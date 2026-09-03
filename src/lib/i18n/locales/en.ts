@@ -3368,7 +3368,29 @@ const en: Record<string, string> = {
   "pathsEnrichFailed": "failed",
   "pathsEnrichStored": "titles fetched",
   "pathsEnrichUnavailable": "unavailable",
-  "newsBadge": "News"
+  "newsBadge": "News",
+  "mfaLostAccess": "Lost access to your authenticator?",
+  "mfaRecoveryHowTitle": "How to recover access",
+  "mfaRecoveryStep1": "We send a single-use link to your account email.",
+  "mfaRecoveryStep2": "Open the email and click the button to disable two-step verification.",
+  "mfaRecoveryStep3": "Sign in again with just your email and password.",
+  "mfaRecoveryStep4": "Turn two-step verification back on in Settings using a fresh app.",
+  "mfaSendRecovery": "Send recovery link",
+  "mfaRecoverySentTitle": "Link sent",
+  "mfaRecoverySentDesc": "Check the inbox at:",
+  "mfaRecoveryExpiry": "The link is valid for 30 minutes and can only be used once.",
+  "mfaRecoveryCheckSpam": "If you don’t see it, check your spam folder too.",
+  "mfaRecoveryError": "Could not send the email. Try again.",
+  "mfaRecoveryCooldown": "You already requested a link recently. Try again in",
+  "mfaRecoveryLimit": "You’ve hit the request limit. Try again in",
+  "mfaRecoveryNoFactor": "This account does not have two-step verification enabled.",
+  "mfaResetVerifying": "Verifying link...",
+  "mfaResetSuccessTitle": "Two-step verification disabled",
+  "mfaResetSuccessDesc": "You can now sign in with just your email and password.",
+  "mfaResetGoToLogin": "Go to sign in",
+  "mfaResetReenableHint": "We recommend re-enabling two-step verification in Settings.",
+  "mfaResetInvalidTitle": "Invalid or expired link",
+  "mfaResetInvalidDesc": "This link has already been used or has expired. Request a new one from the verification screen."
 };
 
 export default en;

@@ -3368,7 +3368,29 @@ const es: Record<string, string> = {
   "pathsEnrichFailed": "fallaron",
   "pathsEnrichStored": "títulos obtenidos",
   "pathsEnrichUnavailable": "no disponibles",
-  "newsBadge": "Noticia"
+  "newsBadge": "Noticia",
+  "mfaLostAccess": "¿Perdiste el acceso a tu autenticador?",
+  "mfaRecoveryHowTitle": "Cómo recuperar el acceso",
+  "mfaRecoveryStep1": "Enviamos un enlace de un solo uso al correo de tu cuenta.",
+  "mfaRecoveryStep2": "Abre el correo y pulsa el botón para desactivar la verificación en dos pasos.",
+  "mfaRecoveryStep3": "Inicia sesión de nuevo solo con tu correo y contraseña.",
+  "mfaRecoveryStep4": "Vuelve a activar la verificación en dos pasos desde Ajustes con una app nueva.",
+  "mfaSendRecovery": "Enviar enlace de recuperación",
+  "mfaRecoverySentTitle": "Enlace enviado",
+  "mfaRecoverySentDesc": "Revisa la bandeja de:",
+  "mfaRecoveryExpiry": "El enlace es válido durante 30 minutos y solo puede usarse una vez.",
+  "mfaRecoveryCheckSpam": "Si no lo ves, comprueba también la carpeta de spam.",
+  "mfaRecoveryError": "No se pudo enviar el correo. Inténtalo de nuevo.",
+  "mfaRecoveryCooldown": "Ya solicitaste un enlace recientemente. Inténtalo de nuevo en",
+  "mfaRecoveryLimit": "Alcanzaste el límite de solicitudes. Inténtalo de nuevo en",
+  "mfaRecoveryNoFactor": "Esta cuenta no tiene la verificación en dos pasos activa.",
+  "mfaResetVerifying": "Verificando el enlace...",
+  "mfaResetSuccessTitle": "Verificación en dos pasos desactivada",
+  "mfaResetSuccessDesc": "Ya puedes iniciar sesión solo con tu correo y contraseña.",
+  "mfaResetGoToLogin": "Ir al inicio de sesión",
+  "mfaResetReenableHint": "Te recomendamos reactivar la verificación en dos pasos en Ajustes.",
+  "mfaResetInvalidTitle": "Enlace no válido o caducado",
+  "mfaResetInvalidDesc": "Este enlace ya se usó o ha caducado. Solicita uno nuevo desde la pantalla de verificación."
 };
 
 export default es;

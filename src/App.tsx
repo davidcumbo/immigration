@@ -62,6 +62,10 @@ const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ de
 const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));
 const AuthPage = lazy(() => import('./pages/AuthPage').then(m => ({ default: m.AuthPage })));
 const ResetPassword = lazy(() => import('./pages/ResetPassword').then(m => ({ default: m.ResetPassword })));
+// Recovery landing for the 2FA reset link emailed to the account address. Public on purpose
+// (the mail is very often opened on a device where the person is not signed in); the token
+// itself is the only credential and is validated server-side by redeem_mfa_reset().
+const MfaResetPage = lazy(() => import('./pages/MfaResetPage').then(m => ({ default: m.MfaResetPage })));
 const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
 const CookiePage = lazy(() => import('./pages/CookiePage').then(m => ({ default: m.CookiePage })));
@@ -501,7 +505,7 @@ function AppContent() {
   const isBlogArticleDeepLink = location.pathname === '/blog' && location.search.includes('slug=');
 
   const isPublicRoute =
-    ['/auth', '/reset-password', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
+    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
       .includes(location.pathname) ||
     ['/specialists/', '/jobs/', '/accommodations/', '/eventos/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
@@ -538,7 +542,9 @@ function AppContent() {
   }
 
   // A user who enabled 2FA must clear the TOTP challenge (AAL1 -> AAL2) before reaching the app.
-  if (session && mfaRequired) {
+  // '/mfa-reset' is deliberately exempt: someone stuck behind this gate must still be able to
+  // open their own recovery link in the same browser, or the recovery flow would be unreachable.
+  if (session && mfaRequired && location.pathname !== '/mfa-reset') {
     return (
       <Suspense fallback={PAGE_FALLBACK}>
         <MfaChallengeGate onVerified={() => setMfaRequired(false)} />
@@ -568,6 +574,7 @@ function AppContent() {
                   : <AuthPage />
               } />
               <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/mfa-reset" element={<MfaResetPage />} />
               <Route path="/community-groups" element={<CommunityGroupsPage />} />
               <Route path="/groups" element={<Navigate to="/community-groups" replace />} />
               <Route path="/countries" element={<CountriesPage />} />

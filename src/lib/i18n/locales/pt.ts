@@ -3368,7 +3368,29 @@ const pt: Record<string, string> = {
   "pathsEnrichFailed": "falharam",
   "pathsEnrichStored": "títulos obtidos",
   "pathsEnrichUnavailable": "indisponíveis",
-  "newsBadge": "Notícia"
+  "newsBadge": "Notícia",
+  "mfaLostAccess": "Perdeu o acesso ao seu autenticador?",
+  "mfaRecoveryHowTitle": "Como recuperar o acesso",
+  "mfaRecoveryStep1": "Enviamos um link único para o email da sua conta.",
+  "mfaRecoveryStep2": "Ao abrir o email, clique no botão para desativar a verificação em dois passos.",
+  "mfaRecoveryStep3": "Volta a iniciar sessão só com o seu email e palavra-passe.",
+  "mfaRecoveryStep4": "Nas Definições, volte a ativar a verificação em dois passos com uma nova app.",
+  "mfaSendRecovery": "Enviar link de recuperação",
+  "mfaRecoverySentTitle": "Link enviado",
+  "mfaRecoverySentDesc": "Verifique a caixa de entrada de:",
+  "mfaRecoveryExpiry": "O link é válido durante 30 minutos e só pode ser usado uma vez.",
+  "mfaRecoveryCheckSpam": "Se não o encontrar, verifique também o spam.",
+  "mfaRecoveryError": "Não foi possível enviar o email. Tente novamente.",
+  "mfaRecoveryCooldown": "Já pediu um link recentemente. Tente de novo em",
+  "mfaRecoveryLimit": "Atingiu o limite de pedidos. Tente de novo em",
+  "mfaRecoveryNoFactor": "Esta conta não tem verificação em dois passos ativa.",
+  "mfaResetVerifying": "A verificar o link...",
+  "mfaResetSuccessTitle": "Verificação em dois passos desativada",
+  "mfaResetSuccessDesc": "Já pode iniciar sessão só com o seu email e palavra-passe.",
+  "mfaResetGoToLogin": "Ir para o início de sessão",
+  "mfaResetReenableHint": "Recomendamos que volte a ativar a verificação em dois passos nas Definições.",
+  "mfaResetInvalidTitle": "Link inválido ou expirado",
+  "mfaResetInvalidDesc": "Este link já foi usado ou expirou. Peça um novo a partir do ecrã de verificação."
 };
 
 export default pt;
