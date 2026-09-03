@@ -10,14 +10,17 @@ const identity = profileSource.slice(
 );
 
 describe('profile header layout', () => {
-  it('orders name, optional leadership title and metrics in one identity stack', () => {
+  // The user profile deliberately mirrors the specialist page (BusinessPage):
+  // metrics sit beside the avatar on the top row, and the name/subtitle/bio
+  // stack begins underneath it.
+  it('puts the metrics row beside the avatar, then the name and subtitle below', () => {
+    const metrics = identity.indexOf('userPosts?.length || 0');
     const name = identity.indexOf("profile.full_name || 'Utilizador'");
     const title = identity.indexOf("profile.platform_role === 'leader'");
-    const metrics = identity.indexOf('userPosts?.length || 0');
 
-    expect(name).toBeGreaterThan(-1);
+    expect(metrics).toBeGreaterThan(-1);
+    expect(name).toBeGreaterThan(metrics);
     expect(title).toBeGreaterThan(name);
-    expect(metrics).toBeGreaterThan(title);
   });
 
   it('uses the same avatar sizing, overlap and verification badge as the business page', () => {
@@ -30,6 +33,44 @@ describe('profile header layout', () => {
 
     for (const fragment of sharedAvatarFragments) {
       expect(identity).toContain(fragment);
+      expect(businessSource).toContain(fragment);
+    }
+  });
+
+  it('shares the identity block and metrics row with the business page', () => {
+    const sharedIdentityFragments = [
+      // Identity section shell and the avatar/metrics row it opens with.
+      'border-b border-border bg-background px-4 pb-0 sm:px-6',
+      'flex items-end gap-4 sm:gap-6',
+      'pb-2 text-center sm:pb-6',
+      'px-1 py-2 transition-opacity hover:opacity-75',
+      'block text-base font-bold text-foreground',
+      'block text-[11px] text-muted-foreground sm:text-xs',
+    ];
+
+    for (const fragment of sharedIdentityFragments) {
+      expect(identity).toContain(fragment);
+      expect(businessSource).toContain(fragment);
+    }
+  });
+
+  it('shares the page shell, cover, tab bar and sidebar with the business page', () => {
+    const sharedShellFragments = [
+      // Two-column shell.
+      'max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4',
+      'grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20',
+      'lg:col-span-8 min-w-0',
+      'hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4',
+      // Cover band.
+      'relative h-40 sm:h-48 md:h-56 overflow-hidden bg-surface-2 border-y sm:border border-border sm:rounded-sm',
+      'flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75',
+      // Tab bar: full-width icon+label buttons with an inset underline.
+      'relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2',
+      '<span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />',
+    ];
+
+    for (const fragment of sharedShellFragments) {
+      expect(profileSource).toContain(fragment);
       expect(businessSource).toContain(fragment);
     }
   });
