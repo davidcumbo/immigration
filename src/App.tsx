@@ -9,6 +9,7 @@ import { cn } from './lib/utils';
 // reason for their code to ship in the entry bundle every visitor downloads.
 const DeactivatedPage = lazy(() => import('./pages/DeactivatedPage').then(m => ({ default: m.DeactivatedPage })));
 const CompleteProfilePage = lazy(() => import('./pages/CompleteProfilePage').then(m => ({ default: m.CompleteProfilePage })));
+const MfaChallengeGate = lazy(() => import('./components/auth/MfaChallengeGate').then(m => ({ default: m.MfaChallengeGate })));
 
 // Same spinner used by the shared <Routes> Suspense boundary further down — kept as one
 // constant so both early-exit branches above render an identical, deliberate loading state
@@ -416,6 +417,24 @@ function AppContent() {
   const location = useLocation();
   usePageTitle();
 
+  // Second-factor gate: a session is AAL1 right after sign-in even when the user has a verified
+  // TOTP factor, so we must challenge them up to AAL2 before letting them into the app. The check
+  // runs in the background (never blocking a normal, non-MFA user's load) and only flips
+  // `mfaRequired` true once Supabase confirms this session can, and has not yet, reached aal2.
+  // Fail-open on any error so a transient failure can never lock anyone out.
+  const [mfaRequired, setMfaRequired] = useState(false);
+  useEffect(() => {
+    if (!session) { setMfaRequired(false); return; }
+    let cancelled = false;
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+      .then(({ data, error }) => {
+        if (cancelled || error || !data) return;
+        setMfaRequired(data.currentLevel === 'aal1' && data.nextLevel === 'aal2');
+      })
+      .catch(() => { /* fail open — never block on a check failure */ });
+    return () => { cancelled = true; };
+  }, [session]);
+
   // Gate on `sessionLoading`, not `loading`: every route below decides whether to render off
   // `session` alone (see isPublicRoute and the per-route `session ? X : <Navigate>` checks),
   // and `sessionLoading` clears as soon as that's known — normally a synchronous localStorage
@@ -514,6 +533,15 @@ function AppContent() {
     return (
       <Suspense fallback={PAGE_FALLBACK}>
         <CompleteProfilePage userId={session.user.id} onComplete={() => refreshProfile()} />
+      </Suspense>
+    );
+  }
+
+  // A user who enabled 2FA must clear the TOTP challenge (AAL1 -> AAL2) before reaching the app.
+  if (session && mfaRequired) {
+    return (
+      <Suspense fallback={PAGE_FALLBACK}>
+        <MfaChallengeGate onVerified={() => setMfaRequired(false)} />
       </Suspense>
     );
   }

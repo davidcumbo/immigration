@@ -41,6 +41,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
@@ -741,6 +742,16 @@ export function SettingsPage() {
                         </div>
                         <span className="text-xs text-muted-foreground">{t('active') || 'Ativo'}</span>
                       </div>
+                    </div>
+
+                    {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
+                        that enforces it lives in App.tsx / MfaChallengeGate. */}
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <Lock size={16} className="text-muted-foreground" />
+                        {t('mfaSectionTitle') || 'Autenticação de dois fatores'}
+                      </h4>
+                      <TwoFactorSettings />
                     </div>
 
                     <div className="pt-8 border-t border-border">
