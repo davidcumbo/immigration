@@ -101,6 +101,10 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { addToast } = useToast();
   const { user, profile, refreshProfile } = useAuth();
+  // "Contas Conectadas" should only surface a provider the user actually
+  // signed in with — Supabase records that on user.identities.
+  const hasGoogleIdentity =
+    user?.identities?.some((identity) => identity.provider === 'google') ?? false;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -730,19 +734,21 @@ export function SettingsPage() {
                       </div>
                     </div>
 
-                    <div className="p-6 bg-surface-2 rounded-lg border border-border">
-                      <h4 className="font-medium text-sm text-foreground mb-4">{t('connectedAccounts')}</h4>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5" />
-                          <div>
-                            <p className="text-sm font-medium text-foreground">Google</p>
-                            <p className="text-xs text-muted-foreground">{t('loginViaGoogle')}</p>
+                    {hasGoogleIdentity && (
+                      <div className="p-6 bg-surface-2 rounded-lg border border-border">
+                        <h4 className="font-medium text-sm text-foreground mb-4">{t('connectedAccounts')}</h4>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <img src="https://www.google.com/favicon.ico" alt="Google" className="w-5 h-5" />
+                            <div>
+                              <p className="text-sm font-medium text-foreground">Google</p>
+                              <p className="text-xs text-muted-foreground">{t('loginViaGoogle')}</p>
+                            </div>
                           </div>
+                          <span className="text-xs text-muted-foreground">{t('active') || 'Ativo'}</span>
                         </div>
-                        <span className="text-xs text-muted-foreground">{t('active') || 'Ativo'}</span>
                       </div>
-                    </div>
+                    )}
 
                     {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
                         that enforces it lives in App.tsx / MfaChallengeGate. */}
