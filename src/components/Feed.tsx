@@ -59,26 +59,13 @@ const isFeedMode = (value: unknown): value is FeedMode => value === 'text' || va
 // Keep the home feed independent from BlogPage. Importing the page's complete
 // article catalogue here used to pull the entire blog route into the first
 // download and defeated route-level code splitting.
-const SIDEBAR_NEWS_FALLBACK = [
-  {
-    id: 'news-fallback-1',
-    title: 'Atualizacoes importantes para a comunidade migrante',
-    slug: 'atualizacoes-comunidade-migrante',
-    category: 'Noticias',
-    urgency: 'normal',
-  },
-];
-
-const SIDEBAR_BLOG_FALLBACK = [
-  {
-    id: 'blog-fallback-1',
-    title: 'Mercado de Trabalho no Canada: Areas em Alta',
-    slug: 'mercado-de-trabalho-canada-areas-alta-demanda-2026',
-    category: 'Trabalho',
-    cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=600',
-    read_time: 5,
-  },
-];
+// There are deliberately NO hardcoded fallback rows for the news and article rails.
+//
+// The two that used to live here ("Atualizacoes importantes para a comunidade migrante"
+// and a Canada jobs piece) were invented, and they were appended even when real posts
+// existed — so a fabricated headline sat alongside genuine ones, linking to a slug that
+// resolves to nothing. On a platform whose readers act on immigration information, an
+// empty rail is the honest outcome and a made-up one is not.
 
 /**
  * Placeholder sidebar content, shown when the Worker route returns nothing for
@@ -260,28 +247,18 @@ export function Feed() {
   // in one section does not re-create the arrays for the other four.
   const { sidebarNews, sidebarArticles } = useMemo(() => {
     const dbPosts = sidebarData?.blog ?? null;
-    let newsList: any[] = SIDEBAR_NEWS_FALLBACK;
-    let blogList: any[] = SIDEBAR_BLOG_FALLBACK;
-
-    if (dbPosts && dbPosts.length > 0) {
-      const isNewsPost = (post: any) => post.id.startsWith('news-') || post.category === 'Notícias' || post.is_news === true;
-      const fetchedNews = dbPosts.filter(isNewsPost);
-      const fetchedBlog = dbPosts.filter((post: any) => !isNewsPost(post));
-
-      if (fetchedNews.length > 0) {
-        const uniqueNews = fetchedNews.filter(
-          (dbNews: any) => !SIDEBAR_NEWS_FALLBACK.some(defNews => defNews.slug === dbNews.slug)
-        );
-        newsList = [...uniqueNews, ...SIDEBAR_NEWS_FALLBACK];
-      }
-      if (fetchedBlog.length > 0) {
-        const uniqueBlog = fetchedBlog.filter(
-          (dbBlog: any) => !SIDEBAR_BLOG_FALLBACK.some(defBlog => defBlog.slug === dbBlog.slug)
-        );
-        blogList = [...uniqueBlog, ...SIDEBAR_BLOG_FALLBACK];
-      }
+    if (!dbPosts || dbPosts.length === 0) {
+      return { sidebarNews: [] as any[], sidebarArticles: [] as any[] };
     }
-    return { sidebarNews: newsList.slice(0, 3), sidebarArticles: blogList.slice(0, 3) };
+
+    // A row is news when it was published through the News Centre. `category` is still
+    // honoured because real rows predate the is_news column; the old
+    // `id.startsWith('news-')` branch only ever matched the removed demo rows.
+    const isNewsPost = (post: any) => post.is_news === true || post.category === 'Notícias';
+    return {
+      sidebarNews: dbPosts.filter(isNewsPost).slice(0, 3),
+      sidebarArticles: dbPosts.filter((post: any) => !isNewsPost(post)).slice(0, 3),
+    };
   }, [sidebarData]);
 
   const sidebarJobs = useMemo(() => {

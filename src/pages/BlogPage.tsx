@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -105,79 +105,30 @@ const EMPTY_NEWS_FORM: NewsFormState = {
   urgency: 'normal',
 };
 
-// High-quality default news posts for the live news section
-export const DEFAULT_NEWS_POSTS: BlogPostItem[] = [
-  {
-    id: 'news-etias-europa-2026',
-    title: 'União Europeia confirma início oficial do ETIAS para Novembro de 2026',
-    slug: 'etias-europa-novembro-2026',
-    summary: 'A partir de novembro de 2026, cidadãos de países isentos de visto (como o Brasil) precisarão obter uma autorização prévia de viagem online para entrar no Espaço Schengen.',
-    cover_image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=1200',
-    category: 'Viagens',
-    author_name: 'Redação HIMMIH',
-    read_time: 4,
-    created_at: '2026-06-28T09:00:00Z',
-    urgency: 'alta',
-    content: '# ETIAS confirmado para Novembro de 2026\n\nO Conselho da União Europeia e a Comissão Europeia confirmaram o cronograma final de implementação do ETIAS (Sistema Europeu de Informação e Autorização de Viagem).\n\n## O que muda?\n\nA partir de novembro de 2026, todos os cidadãos brasileiros e de outros países que atualmente viajam sem visto precisarão dessa autorização digital antes de embarcar. O processo será feito pela internet e a taxa será de 7 euros.'
-  },
-  {
-    id: 'news-aima-reagrupamento-portugal',
-    title: 'AIMA prioriza mutirão de Reagrupamento Familiar em Portugal',
-    slug: 'aima-prioriza-reagrupamento-familiar-portugal',
-    summary: 'Nova resolução da Agência para a Integração, Migrações e Asilo (AIMA) cria fluxo urgente para agendamentos de cônjuges e filhos menores de residentes legais.',
-    cover_image: 'https://images.unsplash.com/photo-1580872851458-406a4bc6aa64?q=80&w=1200',
-    category: 'Imigração',
-    author_name: 'Redação HIMMIH',
-    read_time: 3,
-    created_at: '2026-06-27T14:30:00Z',
-    urgency: 'alta',
-    content: '# Mutirão de Reagrupamento Familiar em Portugal\n\nA Agência para a Integração, Migrações e Asilo (AIMA) anunciou um plano especial para acelerar processos de reagrupamento familiar pendentes.\n\n## Quem tem prioridade?\n\nFamílias com filhos menores de idade em idade escolar obrigatória e cônjuges de residentes legais que esperam há mais de 12 meses serão atendidos de forma preferencial nos novos postos de atendimento.'
-  },
-  {
-    id: 'news-passagens-aereas-viagem-queda',
-    title: 'Companhias aéreas Low-Cost anunciam novas rotas transatlânticas para 2026',
-    slug: 'low-cost-rotas-transatlanticas-2026',
-    summary: 'Novas operadoras recebem aprovação regulatória para oferecer voos de baixo custo ligando a América Latina à Europa com tarifas até 40% reduzidas.',
-    cover_image: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?q=80&w=1200',
-    category: 'Viagens',
-    author_name: 'Redação HIMMIH',
-    read_time: 4,
-    created_at: '2026-06-26T17:10:00Z',
-    urgency: 'media',
-    content: '# Novas Rotas Low-Cost Transatlânticas\n\nDuas grandes companhias aéreas de baixo custo receberam autorização para operar voos internacionais ligando a América do Sul a hubs na Europa por tarifas promocionais.\n\n## Principais destinos\n\nOs novos voos conectarão São Paulo e Rio de Janeiro a Lisboa, Porto e Madrid, com descontos significativos no valor básico da tarifa aérea.'
-  },
-  {
-    id: 'news-canada-francofonos-2026',
-    title: 'Canadá amplia incentivos e pontuação para imigrantes francófonos',
-    slug: 'canada-amplia-incentivos-francofonos-2026',
-    summary: 'O Ministério da Imigração do Canadá (IRCC) aumentou significativamente a meta de imigração fora de Quebec para candidatos com proficiência em francês.',
-    cover_image: 'https://images.unsplash.com/photo-1517090504586-fde19ea6066f?q=80&w=1200',
-    category: 'Imigração',
-    author_name: 'Redação HIMMIH',
-    read_time: 5,
-    created_at: '2026-06-25T11:20:00Z',
-    urgency: 'normal',
-    content: '# Canadá Incentiva Candidatos Francófonos\n\nO Ministério de Imigração do Canadá (IRCC) anunciou novas metas históricas para a recepção de imigrantes que possuem proficiência no idioma francês.\n\n## Vantagens do Francês\n\nCandidatos francófonos ganham pontos extras no sistema Express Entry, tornando o processo de conquista do visto permanente muito mais ágil fora da província de Quebec.'
-  }
-];
-
-// Curated live updated News Ticker helper
-function NewsTicker() {
+/**
+ * The rolling headline bar above the news section.
+ *
+ * Cycles through REAL published headlines. It used to cycle through four hardcoded
+ * sentences about consulate appointments and visa fee changes — invented copy, presented
+ * with a live "24h" badge, on a platform whose readers make immigration decisions. Someone
+ * could plan around a fabricated deadline, so the strings are gone and this now shows
+ * nothing at all when there is no real news to show.
+ */
+function NewsTicker({ headlines }: { headlines: string[] }) {
   const { t } = useLanguage();
   const [currentTickerIndex, setCurrentTickerIndex] = React.useState(0);
-  const tickers = [
-    "Aviso: Consulado de Portugal no Brasil abre novas vagas de agendamento para Visto de Estudo na próxima segunda-feira.",
-    "AIMA em Portugal otimiza renovação automática de títulos de residência vencidos via novo portal digital.",
-    "Alerta: Novas taxas consulares e requisitos de visto de turismo do Reino Unido entram em vigor nos próximos dias.",
-    "Canadá acelera processos de Residência Permanente em sorteio do Express Entry para imigrantes bilíngues."
-  ];
 
   React.useEffect(() => {
+    if (headlines.length <= 1) return;
     const timer = setInterval(() => {
-      setCurrentTickerIndex((prev) => (prev + 1) % tickers.length);
+      setCurrentTickerIndex((prev) => (prev + 1) % headlines.length);
     }, 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [headlines.length]);
+
+  // Guards against an index left over from a longer list after news is republished.
+  const headline = headlines[currentTickerIndex % Math.max(1, headlines.length)];
+  if (!headline) return null;
 
   return (
     <div id="news-ticker-bar" className="bg-surface border border-accent/20 rounded-sm p-4 mb-8 flex items-center gap-3 text-xs">
@@ -185,7 +136,7 @@ function NewsTicker() {
         <Rss size={12} className="animate-pulse text-foreground" /> {t('breakingNews24h')}
       </span>
       <span className="text-slate-300 font-semibold transition-all duration-500 animate-in fade-in slide-in-from-right-2">
-        {tickers[currentTickerIndex]}
+        {headline}
       </span>
     </div>
   );
@@ -265,20 +216,17 @@ export function BlogPage() {
   const [activeSection, setActiveSection] = useState<'artigos' | 'noticias'>('artigos');
   const [newsCategory, setNewsCategory] = useState<string>('Todos');
 
-  // Real articles come from the database; hardcoded news defaults still fill in until a
-  // real news item exists for that slug (see DEFAULT_NEWS_POSTS above).
-  const allPosts = React.useMemo<BlogPostItem[]>(() => {
-    const fetched: BlogPostItem[] = dbPosts || [];
-    const uniqueNewsDefaults = DEFAULT_NEWS_POSTS.filter(
-      defNews => !fetched.some(dbPost => dbPost.slug === defNews.slug)
-    );
-    return [...fetched, ...uniqueNewsDefaults];
-  }, [dbPosts]);
+  // Everything shown here comes from the database. There are deliberately no hardcoded
+  // fallback articles: this is an immigration platform, and a fabricated headline about a
+  // visa rule is something a reader could act on. An empty section is honest; an invented
+  // one is not.
+  const allPosts = React.useMemo<BlogPostItem[]>(() => dbPosts || [], [dbPosts]);
 
-  // A row counts as news if it was created through the News Centre (`is_news`) or matches
-  // the older id-prefix/category heuristic the hardcoded defaults still rely on.
+  // A row counts as news when it was published through the News Centre. The old
+  // `id.startsWith('news-')` branch existed only to catch the hardcoded demo rows and went
+  // with them; `category` is kept because real rows predate the is_news column.
   const isNewsPost = React.useCallback(
-    (post: BlogPostItem) => post.id.startsWith('news-') || post.category === 'Notícias' || post.is_news === true,
+    (post: BlogPostItem) => post.is_news === true || post.category === 'Notícias',
     []
   );
 
@@ -757,8 +705,9 @@ export function BlogPage() {
         </>
       ) : (
         <>
-          {/* Curated 24h Headline Ticker */}
-          <NewsTicker />
+          {/* Rolling headlines, drawn from the real published news below. Renders nothing
+              when there is none — see NewsTicker for why it no longer invents any. */}
+          <NewsTicker headlines={allNews.map((post) => post.title).filter(Boolean)} />
 
           {/* News Centre: create — admins, national leaders and city leaders only.
               See canManageNews() above and blog_posts_insert_leadership (migration
