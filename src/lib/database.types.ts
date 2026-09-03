@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -200,39 +200,6 @@ export type Database = {
           },
         ]
       }
-      admin_user_messages: {
-        Row: {
-          created_at: string
-          id: string
-          image_url: string | null
-          is_read: boolean | null
-          message: string | null
-          receiver_id: string
-          reply_to_id: string | null
-          sender_id: string | null
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          image_url?: string | null
-          is_read?: boolean | null
-          message?: string | null
-          receiver_id: string
-          reply_to_id?: string | null
-          sender_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          image_url?: string | null
-          is_read?: boolean | null
-          message?: string | null
-          receiver_id?: string
-          reply_to_id?: string | null
-          sender_id?: string | null
-        }
-        Relationships: []
-      }
       ad_plans: {
         Row: {
           created_at: string
@@ -272,13 +239,42 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_user_messages: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string | null
+          is_read: boolean | null
+          message: string | null
+          receiver_id: string
+          reply_to_id: string | null
+          sender_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_read?: boolean | null
+          message?: string | null
+          receiver_id: string
+          reply_to_id?: string | null
+          sender_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_read?: boolean | null
+          message?: string | null
+          receiver_id?: string
+          reply_to_id?: string | null
+          sender_id?: string | null
+        }
+        Relationships: []
+      }
       advertisements: {
         Row: {
           business_page_id: string | null
-          plan_id: string | null
-          submitted_by: string | null
-          review_note: string | null
-          reviewed_at: string | null
           code_ref: string | null
           content: string | null
           created_at: string | null
@@ -290,7 +286,11 @@ export type Database = {
           image_url: string | null
           link_url: string | null
           placement: string | null
+          plan_id: string | null
+          review_note: string | null
+          reviewed_at: string | null
           status: string | null
+          submitted_by: string | null
           target_continent: string | null
           target_country: string | null
           target_group_id: string | null
@@ -299,10 +299,6 @@ export type Database = {
         }
         Insert: {
           business_page_id?: string | null
-          plan_id?: string | null
-          submitted_by?: string | null
-          review_note?: string | null
-          reviewed_at?: string | null
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
@@ -314,7 +310,11 @@ export type Database = {
           image_url?: string | null
           link_url?: string | null
           placement?: string | null
+          plan_id?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
           status?: string | null
+          submitted_by?: string | null
           target_continent?: string | null
           target_country?: string | null
           target_group_id?: string | null
@@ -323,10 +323,6 @@ export type Database = {
         }
         Update: {
           business_page_id?: string | null
-          plan_id?: string | null
-          submitted_by?: string | null
-          review_note?: string | null
-          reviewed_at?: string | null
           code_ref?: string | null
           content?: string | null
           created_at?: string | null
@@ -338,7 +334,11 @@ export type Database = {
           image_url?: string | null
           link_url?: string | null
           placement?: string | null
+          plan_id?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
           status?: string | null
+          submitted_by?: string | null
           target_continent?: string | null
           target_country?: string | null
           target_group_id?: string | null
@@ -346,6 +346,20 @@ export type Database = {
           type?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "advertisements_business_page_id_fkey"
+            columns: ["business_page_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "advertisements_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ad_plans"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "advertisements_target_group_id_fkey"
             columns: ["target_group_id"]
@@ -1313,12 +1327,14 @@ export type Database = {
       }
       blog_posts: {
         Row: {
+          author_id: string | null
           author_name: string | null
           category: string | null
           content: string
           cover_image: string | null
           created_at: string | null
           id: string
+          is_news: boolean
           is_published: boolean | null
           read_time: number | null
           slug: string
@@ -1327,12 +1343,14 @@ export type Database = {
           urgency: string | null
         }
         Insert: {
+          author_id?: string | null
           author_name?: string | null
           category?: string | null
           content: string
           cover_image?: string | null
           created_at?: string | null
           id?: string
+          is_news?: boolean
           is_published?: boolean | null
           read_time?: number | null
           slug: string
@@ -1341,12 +1359,14 @@ export type Database = {
           urgency?: string | null
         }
         Update: {
+          author_id?: string | null
           author_name?: string | null
           category?: string | null
           content?: string
           cover_image?: string | null
           created_at?: string | null
           id?: string
+          is_news?: boolean
           is_published?: boolean | null
           read_time?: number | null
           slug?: string
@@ -1354,7 +1374,22 @@ export type Database = {
           title?: string
           urgency?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "blog_posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blog_posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       bookings: {
         Row: {
@@ -4945,6 +4980,33 @@ export type Database = {
           },
         ]
       }
+      mfa_reset_tokens: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           booking_id: string | null
@@ -5006,6 +5068,401 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      path_content_tags: {
+        Row: {
+          city: string | null
+          classified_at: string
+          classifier_version: number
+          country_id: string | null
+          immigration_stage: string | null
+          industry: string | null
+          intent_types: string[]
+          language: string | null
+          match_strength: number
+          origin_country_id: string | null
+          post_id: string
+          topics: string[]
+          youtube_author: string | null
+          youtube_fetch_attempts: number
+          youtube_fetched_at: string | null
+          youtube_title: string | null
+        }
+        Insert: {
+          city?: string | null
+          classified_at?: string
+          classifier_version?: number
+          country_id?: string | null
+          immigration_stage?: string | null
+          industry?: string | null
+          intent_types?: string[]
+          language?: string | null
+          match_strength?: number
+          origin_country_id?: string | null
+          post_id: string
+          topics?: string[]
+          youtube_author?: string | null
+          youtube_fetch_attempts?: number
+          youtube_fetched_at?: string | null
+          youtube_title?: string | null
+        }
+        Update: {
+          city?: string | null
+          classified_at?: string
+          classifier_version?: number
+          country_id?: string | null
+          immigration_stage?: string | null
+          industry?: string | null
+          intent_types?: string[]
+          language?: string | null
+          match_strength?: number
+          origin_country_id?: string | null
+          post_id?: string
+          topics?: string[]
+          youtube_author?: string | null
+          youtube_fetch_attempts?: number
+          youtube_fetched_at?: string | null
+          youtube_title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "path_content_tags_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_content_tags_origin_country_id_fkey"
+            columns: ["origin_country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_content_tags_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: true
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      path_keywords: {
+        Row: {
+          city: string | null
+          country_id: string | null
+          created_at: string
+          id: string
+          immigration_stage: string | null
+          industry: string | null
+          intent_type: string | null
+          is_active: boolean
+          keyword: string
+          locale: string
+          topic: string | null
+          weight: number
+        }
+        Insert: {
+          city?: string | null
+          country_id?: string | null
+          created_at?: string
+          id?: string
+          immigration_stage?: string | null
+          industry?: string | null
+          intent_type?: string | null
+          is_active?: boolean
+          keyword: string
+          locale?: string
+          topic?: string | null
+          weight?: number
+        }
+        Update: {
+          city?: string | null
+          country_id?: string | null
+          created_at?: string
+          id?: string
+          immigration_stage?: string | null
+          industry?: string | null
+          intent_type?: string | null
+          is_active?: boolean
+          keyword?: string
+          locale?: string
+          topic?: string | null
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "path_keywords_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      path_signal_events: {
+        Row: {
+          country_id: string | null
+          created_at: string
+          event_type: string
+          id: number
+          intent_type: string | null
+          path_id: string | null
+          percent_watched: number | null
+          post_id: string | null
+          surface: string | null
+          user_id: string
+          watch_seconds: number | null
+        }
+        Insert: {
+          country_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: never
+          intent_type?: string | null
+          path_id?: string | null
+          percent_watched?: number | null
+          post_id?: string | null
+          surface?: string | null
+          user_id: string
+          watch_seconds?: number | null
+        }
+        Update: {
+          country_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: never
+          intent_type?: string | null
+          path_id?: string | null
+          percent_watched?: number | null
+          post_id?: string | null
+          surface?: string | null
+          user_id?: string
+          watch_seconds?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "path_signal_events_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_signal_events_path_id_fkey"
+            columns: ["path_id"]
+            isOneToOne: false
+            referencedRelation: "paths"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_signal_events_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_signal_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "path_signal_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      path_stages: {
+        Row: {
+          created_at: string
+          id: string
+          path_id: string
+          position: number
+          slug: string
+          title_en: string
+          title_pt: string
+          topics: string[]
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          path_id: string
+          position?: number
+          slug: string
+          title_en: string
+          title_pt: string
+          topics?: string[]
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          path_id?: string
+          position?: number
+          slug?: string
+          title_en?: string
+          title_pt?: string
+          topics?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "path_stages_path_id_fkey"
+            columns: ["path_id"]
+            isOneToOne: false
+            referencedRelation: "paths"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      paths: {
+        Row: {
+          created_at: string
+          description_en: string | null
+          description_pt: string | null
+          destination_city: string | null
+          destination_country_id: string | null
+          icon: string | null
+          id: string
+          industry: string | null
+          metadata: Json
+          origin_country_id: string | null
+          slug: string
+          status: string
+          title_en: string
+          title_pt: string
+          topics: string[]
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description_en?: string | null
+          description_pt?: string | null
+          destination_city?: string | null
+          destination_country_id?: string | null
+          icon?: string | null
+          id?: string
+          industry?: string | null
+          metadata?: Json
+          origin_country_id?: string | null
+          slug: string
+          status?: string
+          title_en: string
+          title_pt: string
+          topics?: string[]
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description_en?: string | null
+          description_pt?: string | null
+          destination_city?: string | null
+          destination_country_id?: string | null
+          icon?: string | null
+          id?: string
+          industry?: string | null
+          metadata?: Json
+          origin_country_id?: string | null
+          slug?: string
+          status?: string
+          title_en?: string
+          title_pt?: string
+          topics?: string[]
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paths_destination_country_id_fkey"
+            columns: ["destination_country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paths_origin_country_id_fkey"
+            columns: ["origin_country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      paths_settings: {
+        Row: {
+          contextual_paths_enabled: boolean
+          coverage_thresholds: Json
+          id: boolean
+          max_events_per_batch: number
+          max_watch_seconds: number
+          path_suggestions_enabled: boolean
+          paths_enabled: boolean
+          ranking: Json
+          related_videos_enabled: boolean
+          rollout_percent: number
+          scoring: Json
+          staff_always_enabled: boolean
+          thresholds: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          contextual_paths_enabled?: boolean
+          coverage_thresholds?: Json
+          id?: boolean
+          max_events_per_batch?: number
+          max_watch_seconds?: number
+          path_suggestions_enabled?: boolean
+          paths_enabled?: boolean
+          ranking?: Json
+          related_videos_enabled?: boolean
+          rollout_percent?: number
+          scoring?: Json
+          staff_always_enabled?: boolean
+          thresholds?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          contextual_paths_enabled?: boolean
+          coverage_thresholds?: Json
+          id?: boolean
+          max_events_per_batch?: number
+          max_watch_seconds?: number
+          path_suggestions_enabled?: boolean
+          paths_enabled?: boolean
+          ranking?: Json
+          related_videos_enabled?: boolean
+          rollout_percent?: number
+          scoring?: Json
+          staff_always_enabled?: boolean
+          thresholds?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paths_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "paths_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
             referencedColumns: ["id"]
           },
         ]
@@ -7415,6 +7872,66 @@ export type Database = {
           },
         ]
       }
+      user_intent_scores: {
+        Row: {
+          confidence: string
+          country_id: string
+          decayed_at: string
+          entity_count: number
+          first_signal_at: string
+          intent_type: string
+          last_signal_at: string
+          negative_count: number
+          score: number
+          signal_count: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          confidence?: string
+          country_id?: string
+          decayed_at?: string
+          entity_count?: number
+          first_signal_at?: string
+          intent_type: string
+          last_signal_at?: string
+          negative_count?: number
+          score?: number
+          signal_count?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          confidence?: string
+          country_id?: string
+          decayed_at?: string
+          entity_count?: number
+          first_signal_at?: string
+          intent_type?: string
+          last_signal_at?: string
+          negative_count?: number
+          score?: number
+          signal_count?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_intent_scores_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_intent_scores_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_locations: {
         Row: {
           accuracy_meters: number | null
@@ -7472,6 +7989,67 @@ export type Database = {
           },
           {
             foreignKeyName: "user_locations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_path_state: {
+        Row: {
+          confidence: string
+          created_at: string
+          dismissed_at: string | null
+          last_activity_at: string
+          opened_at: string | null
+          path_id: string
+          score: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          confidence?: string
+          created_at?: string
+          dismissed_at?: string | null
+          last_activity_at?: string
+          opened_at?: string | null
+          path_id: string
+          score?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          confidence?: string
+          created_at?: string
+          dismissed_at?: string | null
+          last_activity_at?: string
+          opened_at?: string | null
+          path_id?: string
+          score?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_path_state_path_id_fkey"
+            columns: ["path_id"]
+            isOneToOne: false
+            referencedRelation: "paths"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_path_state_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_path_state_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles_private"
@@ -8809,6 +9387,15 @@ export type Database = {
         Returns: Json
       }
       generate_business_public_id: { Args: never; Returns: string }
+      get_cached_business_suggestions: {
+        Args: { p_business_id: string }
+        Returns: Json
+      }
+      get_cached_feed_page: {
+        Args: { p_page?: number; p_turismo_cursor?: string }
+        Returns: Json
+      }
+      get_cached_profile_view: { Args: { p_profile_id: string }; Returns: Json }
       get_nearby_geo_pins: {
         Args: {
           p_latitude: number
@@ -8898,6 +9485,7 @@ export type Database = {
       increment_turismo_views: { Args: { post_id: string }; Returns: undefined }
       is_active_worker: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      is_platform_leader: { Args: never; Returns: boolean }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
       moderate_accommodation: {
@@ -8924,20 +9512,61 @@ export type Database = {
       paths_admin_content_coverage: { Args: never; Returns: Json }
       paths_admin_distance_to_high: { Args: never; Returns: Json }
       paths_admin_funnel: { Args: { p_days?: number }; Returns: Json }
+      paths_admin_guard: { Args: never; Returns: undefined }
       paths_admin_intent_breakdown: { Args: { p_days?: number }; Returns: Json }
       paths_admin_overview: { Args: { p_days?: number }; Returns: Json }
       paths_admin_path_performance: {
         Args: { p_days?: number; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      paths_admin_pending_enrichment: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
+      paths_admin_since: { Args: { p_days: number }; Returns: string }
+      paths_admin_store_enrichment: { Args: { p_items: Json }; Returns: Json }
       paths_admin_update_settings: { Args: { p_patch: Json }; Returns: Json }
+      paths_classify_pending: { Args: { p_limit?: number }; Returns: number }
+      paths_classify_post: {
+        Args: { p_force?: boolean; p_post_id: string }
+        Returns: undefined
+      }
       paths_contextual_for_post: { Args: { p_post_id: string }; Returns: Json }
-      paths_detail: { Args: { p_per_stage?: number; p_slug: string }; Returns: Json }
+      paths_detail: {
+        Args: { p_per_stage?: number; p_slug: string }
+        Returns: Json
+      }
       paths_get_config: { Args: never; Returns: Json }
+      paths_is_enabled_for: { Args: { p_user_id: string }; Returns: boolean }
+      paths_knob: {
+        Args: {
+          p_config: Json
+          p_default: number
+          p_key: string
+          p_max: number
+          p_min: number
+        }
+        Returns: number
+      }
       paths_my_state: { Args: never; Returns: Json }
-      paths_record_signals: { Args: { p_events: Json; p_surface?: string }; Returns: Json }
-      paths_related_videos: { Args: { p_limit?: number; p_post_id: string }; Returns: Json }
-      paths_set_state: { Args: { p_path_id: string; p_status: string }; Returns: Json }
+      paths_normalize_text: { Args: { p_text: string }; Returns: string }
+      paths_recompute_intent: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      paths_record_signals: {
+        Args: { p_events: Json; p_surface?: string }
+        Returns: Json
+      }
+      paths_regex_quote: { Args: { p_text: string }; Returns: string }
+      paths_related_videos: {
+        Args: { p_limit?: number; p_post_id: string }
+        Returns: Json
+      }
+      paths_set_state: {
+        Args: { p_path_id: string; p_status: string }
+        Returns: Json
+      }
       platform_text_limit_for_column: {
         Args: { column_name: string }
         Returns: number
@@ -8954,6 +9583,22 @@ export type Database = {
       public_blog_post: { Args: { p_slug: string }; Returns: Json }
       public_business_profile: { Args: { p_id: string }; Returns: Json }
       public_event: { Args: { p_id: string }; Returns: Json }
+      public_feed_ads: {
+        Args: never
+        Returns: {
+          code_ref: string
+          content: string
+          created_at: string
+          cta_label: string
+          id: string
+          image_url: string
+          link_url: string
+          target_continent: string
+          target_country: string
+          title: string
+          type: string
+        }[]
+      }
       public_job: { Args: { p_id: string }; Returns: Json }
       public_reference_geo: { Args: never; Returns: Json }
       public_sitemap_data: { Args: never; Returns: Json }
@@ -8974,6 +9619,7 @@ export type Database = {
         Args: { p_registration_id: string }
         Returns: undefined
       }
+      redeem_mfa_reset: { Args: { p_token: string }; Returns: Json }
       refund_ai_credits: {
         Args: { p_reason?: string; p_transaction_id: string }
         Returns: Json
@@ -8981,10 +9627,6 @@ export type Database = {
       refund_ai_usage: {
         Args: { p_reason?: string; p_usage_event_id: string }
         Returns: Json
-      }
-      review_advertisement: {
-        Args: { p_ad_id: string; p_approve: boolean; p_note?: string }
-        Returns: Database["public"]["Tables"]["advertisements"]["Row"]
       }
       register_for_event: {
         Args: { p_contribution?: number; p_event_id: string }
@@ -9005,6 +9647,40 @@ export type Database = {
         Returns: Json
       }
       request_client_meta: { Args: never; Returns: Json }
+      request_mfa_reset: { Args: never; Returns: Json }
+      review_advertisement: {
+        Args: { p_ad_id: string; p_approve: boolean; p_note?: string }
+        Returns: {
+          business_page_id: string | null
+          code_ref: string | null
+          content: string | null
+          created_at: string | null
+          cta_label: string | null
+          display_seconds: number | null
+          duration_days: number | null
+          expires_at: string | null
+          id: string
+          image_url: string | null
+          link_url: string | null
+          placement: string | null
+          plan_id: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          status: string | null
+          submitted_by: string | null
+          target_continent: string | null
+          target_country: string | null
+          target_group_id: string | null
+          title: string | null
+          type: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "advertisements"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       save_post_slides: {
         Args: { p_post_id: string; p_slides: Json }
         Returns: number
@@ -9474,12 +10150,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -9503,11 +10179,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -9528,11 +10204,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -9553,11 +10229,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -9570,11 +10246,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
