@@ -4,6 +4,7 @@ import { MessageCircle, Share2, Bookmark, CheckCircle2, Compass, ArrowRight, Rep
 import { Session } from '@supabase/supabase-js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
+import { TiledCoverImage } from './TiledCoverImage';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -172,10 +173,10 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
   const handleCardClick = () => navigate(`/turismo/jornada/${journey.id}`, {
     state: { journeyPreview: journey },
   });
-  const handleAuthorClick = (event: React.MouseEvent) => {
-    event.stopPropagation();
-    navigate(`/profile/${journey.author.id}`);
-  };
+  // No stopPropagation wrapper needed — unlike the old design, nothing above
+  // this handler's callers captures clicks any more (see the header CTA
+  // below), matching how PostCard's own handleAuthorClick is wired.
+  const handleAuthorClick = () => navigate(`/profile/${journey.author.id}`);
 
   return (
     <motion.div
@@ -184,122 +185,157 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
       animate={{ opacity: 1, y: 0 }}
       onPointerEnter={prefetchJourney}
       onTouchStart={prefetchJourney}
-      className={cn('h-[456px] overflow-hidden rounded-sm border border-border bg-surface flex flex-col group transition-colors hover:border-muted-foreground', className)}
+      className={cn('h-[560px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
     >
-      <div className="flex min-h-0 flex-1 cursor-pointer flex-col" onClick={handleCardClick}>
-        <div className="relative min-h-0 flex-1 overflow-hidden border-y border-border/60 bg-background">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-24 bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
+        {/* Title sits above the media, exactly like a regular post's title
+            (PostCard.tsx) — the old design instead baked title+objective into
+            a floating panel over the image, which is why journey cards used
+            to look like a different component from the rest of the feed. The
+            objective line has no equivalent slot on a post card, so it no
+            longer shows here; it is still on the journey's own detail page. */}
+        <div className="px-3 pb-2">
+          <h3 className="text-lg font-bold text-foreground leading-snug tracking-tight">
+            {journey.title}
+          </h3>
+        </div>
 
-          <div className="absolute inset-x-0 top-0 z-10 flex min-w-0 items-center p-3">
-            <button onClick={handleAuthorClick} className="flex min-w-0 items-center gap-2 text-left">
-              <span className="relative shrink-0">
-                <span className="block h-8 w-8 overflow-hidden rounded-full border border-white/50 bg-surface-2">
-                  <Avatar src={journey.author.avatar} className="h-full w-full" iconClassName="text-muted-foreground" />
-                </span>
+        {/* Media Content — same fixed-height, overlaid-chrome treatment as
+            PostCard's non-slide, non-video cover. */}
+        <div className="relative flex-1 min-h-0 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              backgroundColor: 'rgba(0, 0, 0, 0.06)',
+              boxShadow: [
+                'inset 0 92px 58px -46px rgba(0, 0, 0, 0.92)',
+                'inset 0 -108px 66px -50px rgba(0, 0, 0, 0.94)',
+              ].join(', '),
+            }}
+          />
+          <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="relative shrink-0">
+                <div
+                  className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2 shadow-[0_2px_8px_rgba(0,0,0,0.75)]"
+                  onClick={handleAuthorClick}
+                >
+                  <Avatar src={journey.author.avatar} className="w-full h-full" iconClassName="text-muted-foreground" />
+                </div>
                 {journey.author.isVerified && (
-                  <span className="absolute -bottom-0.5 -right-0.5 rounded-full bg-surface p-0.5">
-                    <CheckCircle2 className="h-3 w-3 fill-accent text-accent stroke-surface stroke-1" />
-                  </span>
+                  <div className="absolute -bottom-0.5 -right-0.5 bg-surface rounded-full p-0.5">
+                    <CheckCircle2 className="w-3 h-3 text-accent fill-accent stroke-surface stroke-1" />
+                  </div>
                 )}
-              </span>
-
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span className="truncate text-sm font-bold text-white drop-shadow-sm hover:underline">
+              </div>
+              <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                <span
+                  className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
+                  onClick={handleAuthorClick}
+                >
                   {journey.author.name}
                 </span>
-                <span className="shrink-0 text-sm text-white/70 drop-shadow-sm">·</span>
-                <span className="shrink-0 text-sm text-white/70 drop-shadow-sm">
+                <span className="text-white/70 text-sm shrink-0">•</span>
+                <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
                   {formatRelativeTime(journey.timestamp, language)}
                 </span>
-                <span className="shrink-0 rounded-sm border border-white/20 bg-black/40 px-1.5 py-0.5 text-xs font-bold text-white">
-                  {t('interactiveJourney')}
-                </span>
-              </span>
-            </button>
-          </div>
-
-          {journey.image ? (
-            <img
-              src={journey.image}
-              alt={journey.title}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.01]"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface-2">
-              <Compass size={72} className="text-muted-foreground/30" />
-            </div>
-          )}
-
-          <div className="absolute bottom-3 left-3 max-w-[62%] rounded-sm border border-border bg-background/90 p-2.5 text-left backdrop-blur-sm">
-            <h3 className="line-clamp-1 text-base font-bold leading-tight text-foreground">
-              {journey.title}
-            </h3>
-            {journey.objective && (
-              <div className="mt-1.5 border-t border-border pt-1.5">
-                <span className="mb-0.5 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
-                <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
               </div>
-            )}
+            </div>
+
+            {/* Same header slot PostCard reserves for its "bookNow" business
+                pill — a journey's own equivalent CTA lives here now instead of
+                the big floating button that used to sit over the bottom-right
+                of the image. Unlike bookNow, the label never hides on mobile:
+                this is the only control in the slot, so there's no crowding
+                to save space from. */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
+                className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+              >
+                {t('interact')}
+                <ArrowRight size={14} className="shrink-0" />
+              </button>
+            </div>
           </div>
 
-          <button
-            onClick={(event) => { event.stopPropagation(); handleCardClick(); }}
-            className="absolute bottom-3 right-3 flex h-9 items-center gap-1.5 rounded-sm bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover"
-          >
-            {t('interact')}
-            <ArrowRight size={14} />
-          </button>
+          <div className="w-full bg-background flex flex-col h-full overflow-hidden">
+            <div className="w-full overflow-hidden bg-black h-full min-h-0 flex-1">
+              {journey.image ? (
+                <TiledCoverImage src={journey.image} alt={journey.title} referrerPolicy="no-referrer" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-surface-2">
+                  <Compass size={72} className="text-muted-foreground/30" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* One compact social bar over the media — identical markup to
+              PostCard's, minus the slide-dot indicator (a journey card is
+              never a carousel). */}
+          <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
+            <button
+              type="button"
+              onClick={handleStamp}
+              title={t('like') || 'Gostar'}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+                isStamped && "text-accent"
+              )}
+            >
+              <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
+              <span className="text-sm font-bold tabular-nums">{stampsCount}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowComments(true)}
+              title={t('comments') || 'Comentários'}
+              className="inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
+            >
+              <MessageCircle size={18} />
+              <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRepost}
+              title={t('repost') || 'Repostar'}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-sm px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
+                isReposted && "text-accent"
+              )}
+            >
+              <Repeat2 size={18} />
+              <span className="text-sm font-bold tabular-nums">{repostsCount}</span>
+            </button>
+
+            <div className="ml-auto flex min-w-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setShowShareMenu(true)}
+                title={t('share') || 'Partilhar'}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
+              >
+                <Share2 size={18} />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleSave}
+                title={t('save') || 'Guardar'}
+                className={cn(
+                  "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
+                  isSaved && "text-accent"
+                )}
+              >
+                <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1 px-2 py-1">
-        <div className="mr-1 flex items-center rounded-sm bg-surface-2">
-          <button
-            onClick={handleStamp}
-            aria-label={t('like') || 'Like'}
-            className={cn('rounded-sm p-2 transition-colors hover:bg-border', isStamped ? 'text-accent' : 'text-muted-foreground')}
-          >
-            <CheckCircle2 size={18} className={cn(isStamped && 'fill-accent text-foreground')} />
-          </button>
-          <span className="px-1 text-sm font-bold text-foreground">{stampsCount}</span>
-        </div>
-
-        <button
-          onClick={() => setShowComments(true)}
-          className="flex items-center gap-2 rounded-sm p-2 text-muted-foreground transition-colors hover:bg-surface-2"
-        >
-          <MessageCircle size={18} />
-          <span className="whitespace-nowrap text-sm font-bold">
-            {commentsCount} <span className="hidden md:inline">{t('comments')}</span>
-          </span>
-        </button>
-
-        <button
-          onClick={handleRepost}
-          className={cn('flex items-center gap-2 rounded-sm p-2 transition-colors hover:bg-surface-2', isReposted ? 'text-accent' : 'text-muted-foreground')}
-        >
-          <Repeat2 size={18} />
-          <span className="text-sm font-bold">
-            {repostsCount} <span className="hidden md:inline">{t('repost')}</span>
-          </span>
-        </button>
-
-        <button
-          onClick={() => setShowShareMenu(true)}
-          className="flex items-center gap-2 rounded-sm p-2 text-muted-foreground transition-colors hover:bg-surface-2"
-        >
-          <Share2 size={18} />
-          <span className="hidden text-sm font-bold md:inline">{t('share')}</span>
-        </button>
-
-        <button
-          onClick={handleToggleSave}
-          aria-label={t('save') || 'Save'}
-          className={cn('ml-auto rounded-sm p-2 transition-colors hover:bg-surface-2', isSaved ? 'text-accent' : 'text-muted-foreground')}
-        >
-          <Bookmark size={18} className={cn(isSaved && 'fill-accent')} />
-        </button>
       </div>
 
       {createPortal(
