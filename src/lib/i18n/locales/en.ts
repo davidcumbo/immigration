@@ -515,6 +515,7 @@ const en: Record<string, string> = {
   "myReservations": "My Reservations",
   "visitSite": "Visit Website",
   "sponsored": "Sponsored",
+  "profileCoverClickCta": "CLICK!",
   "adDetailSubtitle": "Details of the sponsored offer.",
   "adNotAvailable": "This ad is no longer available.",
   "promoCode": "Promo code",

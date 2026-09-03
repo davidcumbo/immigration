@@ -15,6 +15,8 @@ interface PostCarouselProps {
   onIndexChange?: (index: number) => void;
   /** Discrete ● ○ ○ dots + "3 / 8" counter under the track. */
   showIndicator?: boolean;
+  /** Optional text that replaces the numeric counter without changing the dots. */
+  indicatorText?: React.ReactNode;
   /** Thin progress bar across the top of the track. */
   showProgress?: boolean;
   /** ← → move between slides once the carousel has focus. */
@@ -37,6 +39,7 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
   activeIndex: controlledIndex,
   onIndexChange,
   showIndicator = false,
+  indicatorText,
   showProgress = false,
   enableKeyboard = false,
   staticHeight = false,
@@ -217,8 +220,11 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
                 )}
               />
             ))}
-            <span className="ml-1 text-xs font-bold text-muted-foreground tabular-nums">
-              {activeIndex + 1}/{count}
+            <span className={cn(
+              "ml-1 text-xs font-black",
+              indicatorText ? "text-accent" : "text-muted-foreground tabular-nums"
+            )}>
+              {indicatorText ?? (activeIndex + 1) + '/' + count}
             </span>
           </div>
         </div>

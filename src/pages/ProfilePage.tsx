@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, Send, Image as ImageIcon, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Search, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -1216,6 +1216,7 @@ export function ProfilePage() {
           
           {/* Left Column (Banner, Profile Info, Navigation Tabs, and Dynamic Content) */}
           <div className="lg:col-span-8 space-y-6">
+            <div>
             
             {/* Cover publicity slideshow. Driven by the platform's own
                 PostCarousel rather than a bespoke fader, so it inherits swipe,
@@ -1234,6 +1235,7 @@ export function ProfilePage() {
                   activeIndex={currentAdIndex}
                   onIndexChange={setCurrentAdIndex}
                   showIndicator={coverSlides.length > 1}
+                  indicatorText={t('profileCoverClickCta') || 'CLICK!'}
                   showProgress={coverSlides.length > 1}
                   enableKeyboard={coverSlides.length > 1}
                   staticHeight
@@ -1309,21 +1311,49 @@ export function ProfilePage() {
             {/* Profile Info & Tabs Container */}
             <div className="bg-transparent">
               {/* Instagram-inspired identity: avatar, real profile metrics, bio and actions. */}
-              <section className="relative -mt-11 px-3 pb-6 sm:px-10">
-                <div className="flex items-end gap-5 sm:gap-10">
-                  <div className="relative shrink-0">
-                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-32 sm:w-32">
+              <section className="relative px-4 pb-6 sm:px-6">
+                <div className="flex items-start gap-4 sm:gap-6">
+                  <div className="relative -mt-10 shrink-0 sm:-mt-12">
+                    <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-28 sm:w-28">
                       <Avatar src={profile.avatar_url} className="h-full w-full object-cover" />
                     </div>
                     {profile.role === 'admin' && (
-                      <div className="absolute bottom-1 right-1 rounded-full border-2 border-background bg-accent p-1">
-                        <CheckCircle2 size={13} className="fill-accent text-black" />
-                      </div>
+                      <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-black">
+                        <Check size={14} strokeWidth={3} />
+                      </span>
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1 pb-1 sm:pb-7">
-                    <div className="grid grid-cols-3 gap-2 text-center sm:max-w-md">
+                  <div className="min-w-0 flex-1 pt-7 sm:pt-9">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <h1 className="truncate text-base font-bold text-foreground sm:text-lg">
+                        {profile.full_name || 'Utilizador'}
+                      </h1>
+                      {profile.role === 'admin' && <CheckCircle size={15} className="shrink-0 text-accent" aria-label={t('verified') || 'Perfil verificado'} />}
+                    </div>
+
+                    {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
+                      isOwnProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/community-management')}
+                          title={t('communityManagement')}
+                          className="mt-1 block max-w-full truncate bg-transparent p-0 text-left text-[11px] font-bold text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
+                        >
+                          {profile.platform_role === 'leader'
+                            ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                            : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                        </button>
+                      ) : (
+                        <p className="mt-1 max-w-full truncate text-[11px] font-bold text-accent">
+                          {profile.platform_role === 'leader'
+                            ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+                            : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
+                        </p>
+                      )
+                    )}
+
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-center sm:mt-3 sm:max-w-md">
                       <button type="button" onClick={() => setActiveTab('posts')} className="group rounded-sm px-1 py-2 hover:bg-surface">
                         <strong className="block text-base font-black leading-none text-foreground sm:text-lg">{userPosts?.length || 0}</strong>
                         <span className="mt-1 block truncate text-[10px] font-semibold text-muted-foreground sm:text-xs">{t('posts') || 'Publicações'}</span>
@@ -1340,34 +1370,7 @@ export function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="mt-4 sm:ml-[168px] sm:mt-[-14px] sm:pr-4">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h1 className="truncate text-base font-bold text-foreground sm:text-lg">
-                      {profile.full_name || 'Utilizador'}
-                    </h1>
-                    {profile.role === 'admin' && <CheckCircle size={15} className="shrink-0 text-accent" aria-label="Perfil verificado" />}
-                  </div>
-
-                  {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
-                    isOwnProfile ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/community-management')}
-                        title={t('communityManagement')}
-                        className="mt-1 block max-w-full truncate bg-transparent p-0 text-left text-[11px] font-bold text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
-                      >
-                        {profile.platform_role === 'leader'
-                          ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                          : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                      </button>
-                    ) : (
-                      <p className="mt-1 max-w-full truncate text-[11px] font-bold text-accent">
-                        {profile.platform_role === 'leader'
-                          ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                          : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                      </p>
-                    )
-                  )}
+                <div className="mt-3 sm:ml-[136px] sm:pr-4">
                   {profile.bio && (
                     <p className="mt-1 max-w-xl whitespace-pre-line text-sm font-medium leading-relaxed text-foreground">
                       {profile.bio}
@@ -1463,6 +1466,7 @@ export function ProfilePage() {
                     </button>
                   ))}
                 </div>
+              </div>
               </div>
             </div>
 

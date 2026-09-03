@@ -515,6 +515,7 @@ const pt: Record<string, string> = {
   "myReservations": "Minhas Reservas",
   "visitSite": "Visitar Website",
   "sponsored": "Patrocinado",
+  "profileCoverClickCta": "CLIQUE!",
   "adDetailSubtitle": "Detalhes da oferta patrocinada.",
   "adNotAvailable": "Esta publicidade já não está disponível.",
   "promoCode": "Código promocional",
