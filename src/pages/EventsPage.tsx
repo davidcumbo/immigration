@@ -9,7 +9,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
+import { PageFilterBar, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 
@@ -47,7 +47,6 @@ export function EventsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [cityFilter, setCityFilter] = useState('');
   const [timeframe, setTimeframe] = useState<'upcoming' | 'completed'>('upcoming');
   const [onlyMine, setOnlyMine] = useState(false);
 
@@ -70,11 +69,10 @@ export function EventsPage() {
       if (onlyMine && e.organizer_id !== profile?.id) return false;
       if (selectedCountry !== 'all' && e.countries?.name !== selectedCountry) return false;
       if (selectedCategory !== 'all' && e.category !== selectedCategory) return false;
-      if (cityFilter.trim() && !e.city.toLowerCase().includes(cityFilter.trim().toLowerCase())) return false;
       if (query && !e.title.toLowerCase().includes(query) && !(e.description || '').toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [events, searchQuery, selectedCountry, selectedCategory, cityFilter, timeframe, onlyMine, profile?.id]);
+  }, [events, searchQuery, selectedCountry, selectedCategory, timeframe, onlyMine, profile?.id]);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl bg-background px-4 pb-24 text-foreground sm:px-6 lg:px-8">
@@ -117,13 +115,6 @@ export function EventsPage() {
             <option key={key} value={key}>{t(`eventCategory_${key}`)}</option>
           ))}
         </select>
-        <SearchField
-          value={cityFilter}
-          onValueChange={setCityFilter}
-          placeholder={t('city') || 'Cidade'}
-          icon={MapPin}
-          wrapperClassName="w-full sm:w-36 md:w-36"
-        />
       </PageFilterBar>
 
       <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8">
