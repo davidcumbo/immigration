@@ -32,6 +32,7 @@ import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import {
   buildMessagePayload,
   messageTableFor,
@@ -475,6 +476,7 @@ export function MessagesPage() {
     }
   };
   const [uploadingImage, setUploadingImage] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
   const chatEndRef = useRef<HTMLDivElement>(null);
   // The scrollable message column. Needed to hold the reader's position when an
   // older page is prepended, and to tell an initial load (scroll to newest)
@@ -1097,6 +1099,7 @@ export function MessagesPage() {
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !user || !selectedConv) return;
 
     if (selectedConv.type === 'user') {
@@ -1104,9 +1107,14 @@ export function MessagesPage() {
       return;
     }
 
+    // Chat bubbles render at the image's own shape, so nothing is cropped away by
+    // default — the cropper is here to trim and reframe, not to impose a ratio.
+    const cropped = await requestCrop(file, 'chatImage');
+    if (!cropped) return;
+
     try {
       setUploadingImage(true);
-      const { url: publicUrl } = await uploadToR2('chat_images', file);
+      const { url: publicUrl } = await uploadToR2('chat_images', cropped);
       await handleSendMessage(publicUrl);
     } catch (err) {
       console.error('Error uploading image:', err);
@@ -1619,6 +1627,7 @@ export function MessagesPage() {
         t={t}
       />
       <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
+      {cropper}
     </div>
   );
 }

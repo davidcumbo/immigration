@@ -22,6 +22,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,6 +55,7 @@ export function SpecialistSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(() => !cachedBusinessProfile);
   const [isUploading, setIsUploading] = useState({ logo: false, cover: false });
+  const { requestCrop, cropper } = useImageCropper();
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
@@ -196,11 +198,17 @@ export function SpecialistSettingsPage() {
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'cover') => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    
+
+    // The logo sits in a square Avatar tile, the cover in a wide banner — each is framed
+    // to the shape it will actually be displayed in.
+    const cropped = await requestCrop(file, type === 'logo' ? 'avatar' : 'cover');
+    if (!cropped) return;
+
     try {
       setIsUploading({ ...isUploading, [type]: true });
-      const { url: publicUrl } = await uploadToR2('avatars', file);
+      const { url: publicUrl } = await uploadToR2('avatars', cropped);
       setFormData({ ...formData, [type === 'logo' ? 'logo_url' : 'cover_url']: publicUrl });
     } catch (err) {
       console.error(`Error uploading ${type}:`, err);
@@ -478,6 +486,7 @@ export function SpecialistSettingsPage() {
           </main>
         </div>
       </div>
+      {cropper}
     </div>
   );
 }

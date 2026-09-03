@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Clock, Globe, Plus, Tag } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadToR2 } from '../../lib/storage';
+import { useImageCropper } from '../useImageCropper';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { fetchContinents, fetchCountriesByContinent, type GeoRow } from '../../lib/referenceGeo';
@@ -60,6 +61,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
   const [countries, setCountries] = useState<GeoRow[]>([]);
   const [plans, setPlans] = useState<AdPlan[]>([]);
   const [busy, setBusy] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
 
   useEffect(() => {
     void fetchContinents().then(setContinents).catch(() => setContinents([]));
@@ -112,10 +114,17 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
+
+    // An image ad is a full-bleed feed card, so it is framed 4:5 — the ratio that survives
+    // both the 640x600 desktop card and the taller one on a phone.
+    const cropped = await requestCrop(file, 'feedAd');
+    if (!cropped) return;
+
     try {
       setBusy(true);
-      const { url } = await uploadToR2('publicity', file);
+      const { url } = await uploadToR2('publicity', cropped);
       setImage(url);
       addToast(t('toastImageUploaded'), 'success');
     } catch (error: any) {
@@ -460,6 +469,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
           </button>
         </div>
       </motion.div>
+      {cropper}
     </div>
   );
 }

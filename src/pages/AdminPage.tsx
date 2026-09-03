@@ -24,6 +24,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { AdComposerModal } from '../components/ads/AdComposerModal';
 import { AD_PLAN_COLUMNS, formatAdPrice, parseAdPriceToCents, type AdPlan } from '../lib/adPlans';
 import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
@@ -943,6 +944,7 @@ export function AdminPage() {
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
   const [actionLoading, setActionLoading] = useState(false);
   const [deactivationMonths, setDeactivationMonths] = useState(1);
 
@@ -1628,11 +1630,17 @@ export function AdminPage() {
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !selectedUser) return;
+
+    // Same as the member-facing chats: 'original' mode, so a screenshot sent to a user
+    // arrives whole and can still be trimmed to the relevant part first.
+    const cropped = await requestCrop(file, 'chatImage');
+    if (!cropped) return;
 
     try {
       setUploadingImage(true);
-      const { url: publicUrl } = await uploadToR2('chat_images', file);
+      const { url: publicUrl } = await uploadToR2('chat_images', cropped);
       await sendMessage(selectedUser.id, publicUrl);
     } catch (err) {
       console.error('Error uploading image:', err);
@@ -5188,6 +5196,7 @@ export function AdminPage() {
       </AnimatePresence>
       </main>
       </div>
+      {cropper}
     </div>
   );
 }

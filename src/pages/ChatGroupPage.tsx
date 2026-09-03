@@ -62,6 +62,7 @@ import { supabase } from '../lib/supabase';
 import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGeo';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useToast } from '../lib/ToastContext';
 import { useReconnectEffect } from '../lib/networkStatus';
 
@@ -315,6 +316,7 @@ export function ChatGroupPage() {
     }
   };
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const { requestCrop, cropper } = useImageCropper();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   // Phase 8 §17: the preview render used to call URL.createObjectURL(selectedImage)
   // directly in JSX — a NEW blob URL on every single render while an image stayed
@@ -2455,9 +2457,15 @@ export function ChatGroupPage() {
                       <input 
                         type="file" 
                         ref={fileInputRef} 
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) setSelectedImage(e.target.files[0]);
-                        }} 
+                        onChange={async (e) => {
+                          const picked = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!picked) return;
+                          // Group chat renders attachments at their own shape, so this is
+                          // 'original' mode: reframe and trim, nothing forced away.
+                          const cropped = await requestCrop(picked, 'chatImage');
+                          if (cropped) setSelectedImage(cropped);
+                        }}
                         className="hidden" 
                         accept="image/*" 
                       />
@@ -3225,6 +3233,7 @@ export function ChatGroupPage() {
           </div>
         )}
       </AnimatePresence>
+      {cropper}
     </div>
   );
 }

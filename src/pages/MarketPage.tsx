@@ -5,6 +5,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
@@ -268,6 +269,7 @@ export function MarketPage() {
   const [customImageUrl, setCustomImageUrl] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
 
   const handleFileUpload = async (file: File) => {
     if (!file) return;
@@ -275,10 +277,14 @@ export function MarketPage() {
       addToast(t('toastSelectImageFilesOnly'), 'error');
       return;
     }
-    
+
+    // The item cover is shown in an aspect-video frame, so it is framed 16:9 here.
+    const cropped = await requestCrop(file, 'cover');
+    if (!cropped) return;
+
     setIsUploading(true);
     try {
-      const { url: publicUrl } = await uploadToR2('market', file);
+      const { url: publicUrl } = await uploadToR2('market', cropped);
       setCustomImageUrl(publicUrl);
       setCustomImageActive(true);
       addToast(t('toastCoverUploaded'), 'success');
@@ -1835,6 +1841,7 @@ export function MarketPage() {
           </div>
         )}
       </AnimatePresence>
+      {cropper}
     </div>
   );
 }

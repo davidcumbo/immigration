@@ -5,7 +5,7 @@ import { Plus, X, Camera, Image as ImageIcon, Star, Loader2, AlertCircle, Trash2
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
-import { ImageCropperModal } from './ImageCropperModal';
+import { useImageCropper } from './useImageCropper';
 
 interface TurismoJourneyEditorProps {
   initialJourney?: TurismoJourney | null;
@@ -72,9 +72,7 @@ export function TurismoJourneyEditor({
   const [imageTab, setImageTab] = useState<'upload' | 'gallery'>('upload');
 
   // Pending crop state
-  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
-  const [cropAspectRatio, setCropAspectRatio] = useState<number>(16/9);
-  const [isMainJourneyImagePending, setIsMainJourneyImagePending] = useState<boolean>(true);
+  const { requestCrop, cropper } = useImageCropper();
 
   useEffect(() => {
     getCurrentUserAndGallery();
@@ -446,13 +444,13 @@ export function TurismoJourneyEditor({
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setPendingCropFile(file);
-                          setCropAspectRatio(16/9);
-                          setIsMainJourneyImagePending(true);
-                        }
+                      onChange={async e => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        // The journey's main photo sits in an aspect-video frame.
+                        const cropped = await requestCrop(picked, 'cover');
+                        if (cropped) handleFileUpload(cropped, true);
                       }}
                     />
                   </label>
@@ -936,13 +934,13 @@ export function TurismoJourneyEditor({
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setPendingCropFile(file);
-                          setCropAspectRatio(2/1);
-                          setIsMainJourneyImagePending(false);
-                        }
+                      onChange={async e => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        // A step's photo is the wide 2:1 strip at the top of the step.
+                        const cropped = await requestCrop(picked, 'banner');
+                        if (cropped) handleFileUpload(cropped, false);
                       }}
                     />
                   </label>
@@ -1047,21 +1045,7 @@ export function TurismoJourneyEditor({
       )}
 
       {/* IMAGE CROPPER MODAL */}
-      {pendingCropFile && (
-        <ImageCropperModal
-          imageFile={pendingCropFile}
-          aspectRatio={cropAspectRatio}
-          targetWidth={cropAspectRatio === 16/9 ? 1200 : 1000}
-          targetHeight={cropAspectRatio === 16/9 ? 675 : 500}
-          onCrop={(croppedFile) => {
-            handleFileUpload(croppedFile, isMainJourneyImagePending);
-            setPendingCropFile(null);
-          }}
-          onCancel={() => {
-            setPendingCropFile(null);
-          }}
-        />
-      )}
+      {cropper}
     </div>
   );
 }

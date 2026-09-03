@@ -1,13 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ZoomIn, ZoomOut, Move, Check, X, RotateCcw } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
+import { CropAspect, cropRatioLabel } from '../lib/imageCropPresets';
 
 interface ImageCropperModalProps {
   imageFile: File;
-  aspectRatio: number; // e.g. 16/9 or 2/1
-  targetWidth?: number; // default 1200
-  targetHeight?: number; // default 675
+  /**
+   * The shape of the container this image will be displayed in — 16/9, 1, 9/16 — or
+   * 'original' for a surface that renders images at their natural shape. In 'original'
+   * mode the frame adopts the photo's own ratio, so the user reframes and zooms without
+   * anything being cut off by default.
+   */
+  aspectRatio: CropAspect;
+  targetWidth?: number; // default 1200; ignored when aspectRatio is 'original'
+  targetHeight?: number; // default 675; ignored when aspectRatio is 'original'
+  /** 'original' mode only: longest output edge, so a 12MP phone photo still shrinks. */
+  maxDimension?: number;
   onCrop: (croppedFile: File) => void;
   onCancel: () => void;
 }
@@ -17,6 +25,7 @@ export function ImageCropperModal({
   aspectRatio,
   targetWidth = 1200,
   targetHeight = 675,
+  maxDimension = 2000,
   onCrop,
   onCancel,
 }: ImageCropperModalProps) {
@@ -26,10 +35,32 @@ export function ImageCropperModal({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [imageAspect, setImageAspect] = useState<number>(aspectRatio);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+
+  // The ratio the crop frame actually uses. Fixed presets impose theirs; 'original'
+  // borrows the photo's, which is only known once the file has decoded.
+  const frameAspect = aspectRatio === 'original'
+    ? (natural ? natural.width / natural.height : 1)
+    : aspectRatio;
+
+  // The canvas the crop is rendered into. 'original' keeps the source resolution,
+  // capped so a huge upload doesn't sail through untouched.
+  const output = useMemo(() => {
+    if (aspectRatio !== 'original') return { width: targetWidth, height: targetHeight };
+    if (!natural) return null;
+    const scale = Math.min(1, maxDimension / Math.max(natural.width, natural.height));
+    return {
+      width: Math.max(1, Math.round(natural.width * scale)),
+      height: Math.max(1, Math.round(natural.height * scale)),
+    };
+  }, [aspectRatio, targetWidth, targetHeight, maxDimension, natural]);
+
+  const ratioLabel = output
+    ? cropRatioLabel({ aspectRatio, targetWidth: output.width, targetHeight: output.height })
+    : null;
 
   // Load image file into an object URL
   useEffect(() => {
@@ -44,7 +75,7 @@ export function ImageCropperModal({
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
     if (img.naturalWidth && img.naturalHeight) {
-      setImageAspect(img.naturalWidth / img.naturalHeight);
+      setNatural({ width: img.naturalWidth, height: img.naturalHeight });
     }
     setZoom(1);
     setOffset({ x: 0, y: 0 });
@@ -108,8 +139,9 @@ export function ImageCropperModal({
 
   // Crop calculation and save
   const handleConfirmCrop = () => {
-    if (!imageRef.current || !containerRef.current) return;
+    if (!imageRef.current || !containerRef.current || !output) return;
 
+    const { width: outWidth, height: outHeight } = output;
     const img = imageRef.current;
     const viewRect = containerRef.current.getBoundingClientRect();
 
@@ -118,7 +150,7 @@ export function ImageCropperModal({
 
     // Base dimensions mapping
     const imgAspect = img.naturalWidth / img.naturalHeight;
-    const cropAspect = aspectRatio;
+    const cropAspect = frameAspect;
 
     let baseWidth = viewWidth;
     let baseHeight = viewHeight;
@@ -134,22 +166,22 @@ export function ImageCropperModal({
     }
 
     // Scale factor from screen viewport to high-res target canvas
-    const S = targetWidth / viewWidth;
+    const S = outWidth / viewWidth;
 
     const canvas = document.createElement('canvas');
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
+    canvas.width = outWidth;
+    canvas.height = outHeight;
     const ctx = canvas.getContext('2d');
 
     if (!ctx) return;
 
     // Fill background (just in case)
     ctx.fillStyle = '#0a0a0b';
-    ctx.fillRect(0, 0, targetWidth, targetHeight);
+    ctx.fillRect(0, 0, outWidth, outHeight);
 
     ctx.save();
     // 1. Move origin to the center of the crop canvas
-    ctx.translate(targetWidth / 2, targetHeight / 2);
+    ctx.translate(outWidth / 2, outHeight / 2);
     // 2. Apply scaled offsets
     ctx.translate(offset.x * S, offset.y * S);
     // 3. Apply zoom
@@ -161,11 +193,15 @@ export function ImageCropperModal({
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
-    // Convert canvas to File and callback
+    // Convert canvas to File and callback. The canvas always encodes JPEG, so the name
+    // has to lose the source extension too: the Worker keys the stored object off the
+    // filename (extFromName), and Supabase Storage derives its path extension the same
+    // way — a "photo.png" holding JPEG bytes would be served under the wrong type.
     canvas.toBlob(
       (blob) => {
         if (blob) {
-          const croppedFile = new File([blob], imageFile.name, {
+          const baseName = imageFile.name.replace(/\.[^./\\]+$/, '') || 'image';
+          const croppedFile = new File([blob], `${baseName}.jpg`, {
             type: 'image/jpeg',
             lastModified: Date.now(),
           });
@@ -177,17 +213,23 @@ export function ImageCropperModal({
     );
   };
 
-  const isWider = imageAspect > aspectRatio;
-  const imgWidthStyle = isWider ? `${(imageAspect / aspectRatio) * 100}%` : '100%';
-  const imgHeightStyle = isWider ? '100%' : `${(aspectRatio / imageAspect) * 100}%`;
+  const imageAspect = natural ? natural.width / natural.height : frameAspect;
+  const isWider = imageAspect > frameAspect;
+  const imgWidthStyle = isWider ? `${(imageAspect / frameAspect) * 100}%` : '100%';
+  const imgHeightStyle = isWider ? '100%' : `${(frameAspect / imageAspect) * 100}%`;
 
   return (
     <div className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
       <div className="bg-background border border-surface-2 rounded-sm w-full max-w-2xl overflow-hidden flex flex-col">
         {/* Modal Header */}
         <div className="p-4 border-b border-surface-2 bg-surface flex items-center justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span className="text-xs font-semibold text-accent">{t('organiseCropImage')}</span>
+            {/* The shape being framed to, so the ratio is never a surprise after upload.
+                Digits and a colon read the same in all four languages. */}
+            <span className="px-1.5 py-0.5 rounded-sm border border-border bg-surface-2 text-[10px] font-mono font-bold text-muted-foreground">
+              {ratioLabel ?? 'Original'}
+            </span>
           </div>
           <button
             onClick={onCancel}
@@ -204,14 +246,20 @@ export function ImageCropperModal({
             {t('dragToAdjustPhoto')}
           </p>
 
-          {/* Outer container to bound the overflow/background image with transparent mask walls */}
-          <div className="w-full max-w-lg aspect-[4/3] bg-[#050506] border border-surface-2 rounded-sm flex items-center justify-center overflow-hidden relative">
-            
-            {/* Aspect-ratio parent container (not overflow-hidden!) */}
+          {/* Outer container to bound the overflow/background image with transparent mask walls.
+              Its own ratio is fixed at 4/3, which is what lets the frame below decide whether
+              width or height is its limiting edge without having to measure anything. */}
+          <div className="w-full max-w-lg aspect-[4/3] p-3 bg-[#050506] border border-surface-2 rounded-sm flex items-center justify-center overflow-hidden relative">
+
+            {/* Aspect-ratio parent container (not overflow-hidden!). A frame narrower than the
+                4/3 box — a 9:16 story, a portrait document — is bounded by the height instead,
+                so it never gets clipped by the mask walls. */}
             <div
               ref={containerRef}
-              style={{ aspectRatio }}
-              className="w-full max-w-md relative cursor-move select-none z-10"
+              style={{ aspectRatio: frameAspect }}
+              className={`relative cursor-move select-none z-10 ${
+                frameAspect < 4 / 3 ? 'h-full w-auto' : 'w-full max-w-md'
+              }`}
               onMouseDown={onMouseDown}
               onMouseMove={onMouseMove}
               onMouseUp={handleEnd}

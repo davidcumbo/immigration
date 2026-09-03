@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { savePendingAvatar } from '../lib/pendingAvatar';
 import { useLanguage, Language } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -48,6 +49,7 @@ export function AuthPage() {
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [signUpSuccess, setSignUpSuccess] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const { requestCrop, cropper } = useImageCropper();
   const [avatarPreview, setAvatarPreview] = useState('');
 
   useEffect(() => {
@@ -366,8 +368,15 @@ export function AuthPage() {
                               type="file" 
                               accept="image/*"
                               className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
+                              onChange={async (e) => {
+                                const picked = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!picked) return;
+                                // Framed square here rather than after signup: the file is
+                                // parked in pendingAvatar.ts and claimed by AuthContext once
+                                // a session exists, so this is the only moment the person
+                                // who chose it is still around to frame it.
+                                const file = await requestCrop(picked, 'avatar');
                                 if (!file) return;
                                 // Preview only; the avatar is uploaded to R2 after signup
                                 // (or later in Settings), since R2 uploads require a session.
@@ -651,6 +660,7 @@ export function AuthPage() {
           © {new Date().getFullYear()} HIMMIH, Inc.
         </div>
       </footer>
+      {cropper}
     </div>
   );
 }

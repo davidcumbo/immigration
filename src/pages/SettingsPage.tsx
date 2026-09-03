@@ -34,6 +34,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -112,6 +113,7 @@ export function SettingsPage() {
   const [savingDating, setSavingDating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
   const [continents, setContinents] = useState<any[]>([]);
   const [countries, setCountries] = useState<any[]>([]);
   const [loadingLocations, setLoadingLocations] = useState(false);
@@ -343,11 +345,16 @@ export function SettingsPage() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    
+
+    // Avatars render in a circle everywhere, so they are framed square before upload.
+    const cropped = await requestCrop(file, 'avatar');
+    if (!cropped) return;
+
     try {
       setIsUploading(true);
-      const { url: publicUrl } = await uploadToR2('avatars', file);
+      const { url: publicUrl } = await uploadToR2('avatars', cropped);
       setEditForm({ ...editForm, avatar_url: publicUrl });
     } catch (err) {
       console.error('Error uploading avatar:', err);
@@ -890,6 +897,7 @@ export function SettingsPage() {
           </main>
         </div>
       </div>
+      {cropper}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Camera, Loader2, Plus, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from './useImageCropper';
 import { captureStoryPosition } from '../lib/turismoStoriesClient';
 import { useLanguage } from '../lib/LanguageContext';
 
@@ -34,6 +35,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   const [media, setMedia] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [description, setDescription] = useState('');
+  const { requestCrop, cropper } = useImageCropper();
 
   const reset = () => {
     setMedia(null);
@@ -83,8 +85,12 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     },
   });
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = e.target.files?.[0];
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    // Stories are read on a phone-shaped screen, so they are framed 9:16.
+    const selected = await requestCrop(picked, 'story');
     if (!selected) return;
     setFile(selected);
     const reader = new FileReader();
@@ -93,7 +99,8 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   };
 
   return (
-    <AnimatePresence>
+    <>
+      <AnimatePresence>
       {open && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -168,6 +175,8 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+      </AnimatePresence>
+      {cropper}
+    </>
   );
 }

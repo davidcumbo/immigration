@@ -4,6 +4,7 @@ import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
 import { fetchPublicAccommodation } from '../lib/publicSeoDetail';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -676,6 +677,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [selectedFilePreviews, setSelectedFilePreviews] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const { requestCropMany, cropper } = useImageCropper();
 
   // Phase 8 §17: the preview grid used to call URL.createObjectURL(file) directly
   // in JSX, once per selected file, on every single render — none of them ever
@@ -688,15 +690,20 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [selectedFiles]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const files = Array.from(e.target.files);
-      if (selectedFiles.length + files.length > 5) {
-        addToast(t('maxImagesWarning'), 'warning');
-        return;
-      }
-      setSelectedFiles([...selectedFiles, ...files]);
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const files = Array.from(e.target.files);
+    e.target.value = '';
+    if (selectedFiles.length + files.length > 5) {
+      addToast(t('maxImagesWarning'), 'warning');
+      return;
     }
+    // Framed 4:3 — the shape of the listing card's photo and of the gallery thumbnails.
+    // The picker is multiple, so the cropper is presented once per file, in order; files
+    // the user cancels out of are simply not added to the selection.
+    const cropped = await requestCropMany(files, 'accommodation');
+    if (cropped.length === 0) return;
+    setSelectedFiles((previous) => [...previous, ...cropped]);
   };
 
   const removeFile = (index: number) => {
@@ -1083,6 +1090,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
           </div>
         </form>
       </motion.div>
+      {cropper}
     </div>
   );
 }

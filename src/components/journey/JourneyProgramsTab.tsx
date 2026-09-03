@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { generateAI } from '../../lib/aiClient';
+import { useImageCropper } from '../useImageCropper';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 
 interface JourneyProgramsTabProps {
@@ -179,9 +180,18 @@ export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
 
   // Photo Section States
   const [photoUploading, setPhotoUploading] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+
+    // The DV Lottery rejects anything that isn't exactly 600x600, and until now that was
+    // a check the applicant could fail with no way to fix it from inside the app. Framing
+    // to the official box first turns the dimension rule into something they can satisfy
+    // here; the AI analysis below still judges background, focus and expression.
+    const file = await requestCrop(picked, 'dvPhoto');
     if (!file) return;
 
     setPhotoUploading(true);
@@ -1111,6 +1121,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
           </motion.div>
         )}
       </AnimatePresence>
+      {cropper}
     </motion.div>
   );
 };

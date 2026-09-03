@@ -11,6 +11,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { publicContentQueryOptions } from '../lib/queryOptions';
@@ -35,6 +36,7 @@ export function Dashboard() {
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const { requestCrop, cropper } = useImageCropper();
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [adminId, setAdminId] = useState<string | null>(null);
   const [isSavingMenu, setIsSavingMenu] = useState(false);
@@ -172,11 +174,18 @@ export function Dashboard() {
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !user || !adminId) return;
+
+    // A chat bubble renders the attachment at its own shape, so the cropper opens in
+    // 'original' mode: the sender can trim or zoom in on the part that matters, and a
+    // screenshot sent as-is arrives whole.
+    const cropped = await requestCrop(file, 'chatImage');
+    if (!cropped) return;
 
     try {
       setUploadingImage(true);
-      const { url: publicUrl } = await uploadToR2('chat_images', file);
+      const { url: publicUrl } = await uploadToR2('chat_images', cropped);
       await sendMessage(publicUrl);
     } catch (err) {
       console.error('Error uploading image:', err);
@@ -1173,6 +1182,7 @@ export function Dashboard() {
           </div>
         )}
       </AnimatePresence>
+      {cropper}
     </div>
   );
 }

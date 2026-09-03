@@ -3,7 +3,8 @@ import { Camera, Loader2, X } from 'lucide-react';
 import { uploadToR2, uploadToSupabaseStorage } from '../lib/storage';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
-import { ImageCropperModal } from './ImageCropperModal';
+import { useImageCropper } from './useImageCropper';
+import { ImageCropPresetName } from '../lib/imageCropPresets';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface ImageUploadProps {
@@ -12,23 +13,29 @@ interface ImageUploadProps {
   currentUrl?: string;
   label?: string;
   isCircular?: boolean;
+  // The shape this image will be displayed in, which is the shape the cropper frames to.
+  // Defaults to the two the component has always implied: square for a circular avatar,
+  // 16:9 for everything else.
+  preset?: ImageCropPresetName;
   // Opt-in only — every existing caller keeps going through R2/the Worker unchanged.
   // Set for the one bucket that has to live in Supabase Storage specifically (News Centre
   // covers) rather than the platform's usual upload path.
   useSupabaseStorage?: boolean;
 }
 
-export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, useSupabaseStorage }: ImageUploadProps) {
+export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, preset, useSupabaseStorage }: ImageUploadProps) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(currentUrl || null);
-  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+  const { requestCrop, cropper } = useImageCropper();
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setPendingCropFile(file);
+    const cropped = await requestCrop(file, preset ?? (isCircular ? 'avatar' : 'cover'));
+    if (cropped) handleUpload(cropped);
   };
 
   const handleUpload = async (file: File) => {
@@ -93,21 +100,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, u
         </div>
       </div>
 
-      {pendingCropFile && (
-        <ImageCropperModal
-          imageFile={pendingCropFile}
-          aspectRatio={isCircular ? 1 : 16/9}
-          targetWidth={isCircular ? 500 : 1200}
-          targetHeight={isCircular ? 500 : 675}
-          onCrop={(croppedFile) => {
-            handleUpload(croppedFile);
-            setPendingCropFile(null);
-          }}
-          onCancel={() => {
-            setPendingCropFile(null);
-          }}
-        />
-      )}
+      {cropper}
     </div>
   );
 }

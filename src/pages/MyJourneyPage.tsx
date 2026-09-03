@@ -73,6 +73,7 @@ import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
+import { useImageCropper } from '../components/useImageCropper';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
 import { format, differenceInDays, parseISO } from 'date-fns';
 import Markdown from 'react-markdown';
@@ -1493,6 +1494,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newDocDesc, setNewDocDesc] = useState('');
   const [newDocFile, setNewDocFile] = useState<File | null>(null);
+  const { requestCrop, cropper } = useImageCropper();
   const [expandedAIFeedback, setExpandedAIFeedback] = useState<string[]>([]);
 
   const toggleAIFeedback = (docId: string) => {
@@ -4596,7 +4598,16 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                     type="file" 
                                     className="hidden" 
                                     accept="image/*"
-                                    onChange={(e) => e.target.files?.[0] && handleUploadDocument(doc.id, e.target.files[0])}
+                                    onChange={async (e) => {
+                                      const picked = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!picked) return;
+                                      // 'document' mode keeps the page's own shape and its
+                                      // resolution — a passport cropped to a fixed ratio is
+                                      // no longer a passport, and analyzeDocument reads it.
+                                      const framed = await requestCrop(picked, 'document');
+                                      if (framed) handleUploadDocument(doc.id, framed);
+                                    }}
                                   />
                                 </label>
                                 <button 
@@ -4616,7 +4627,16 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   type="file" 
                                   className="hidden" 
                                   accept="image/*"
-                                  onChange={(e) => e.target.files?.[0] && handleUploadDocument(doc.id, e.target.files[0])}
+                                  onChange={async (e) => {
+                                      const picked = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!picked) return;
+                                      // 'document' mode keeps the page's own shape and its
+                                      // resolution — a passport cropped to a fixed ratio is
+                                      // no longer a passport, and analyzeDocument reads it.
+                                      const framed = await requestCrop(picked, 'document');
+                                      if (framed) handleUploadDocument(doc.id, framed);
+                                    }}
                                 />
                               </label>
                             )}
@@ -4825,7 +4845,16 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                     type="file" 
                                     className="hidden" 
                                     accept="image/*"
-                                    onChange={(e) => e.target.files?.[0] && handleUploadDocument(doc.id, e.target.files[0])}
+                                    onChange={async (e) => {
+                                      const picked = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!picked) return;
+                                      // 'document' mode keeps the page's own shape and its
+                                      // resolution — a passport cropped to a fixed ratio is
+                                      // no longer a passport, and analyzeDocument reads it.
+                                      const framed = await requestCrop(picked, 'document');
+                                      if (framed) handleUploadDocument(doc.id, framed);
+                                    }}
                                   />
                                 </label>
                                 <button 
@@ -4845,7 +4874,16 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   type="file" 
                                   className="hidden" 
                                   accept="image/*"
-                                  onChange={(e) => e.target.files?.[0] && handleUploadDocument(doc.id, e.target.files[0])}
+                                  onChange={async (e) => {
+                                      const picked = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!picked) return;
+                                      // 'document' mode keeps the page's own shape and its
+                                      // resolution — a passport cropped to a fixed ratio is
+                                      // no longer a passport, and analyzeDocument reads it.
+                                      const framed = await requestCrop(picked, 'document');
+                                      if (framed) handleUploadDocument(doc.id, framed);
+                                    }}
                                 />
                               </label>
                             )}
@@ -5097,7 +5135,13 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       className="hidden" 
                       id="doc-file-upload"
                       accept="image/*"
-                      onChange={(e) => setNewDocFile(e.target.files?.[0] || null)}
+                      onChange={async (e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!picked) return;
+                        const framed = await requestCrop(picked, 'document');
+                        if (framed) setNewDocFile(framed);
+                      }}
                     />
                     <label 
                       htmlFor="doc-file-upload"
@@ -5360,6 +5404,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           </div>
         )}
       </AnimatePresence>
+      {cropper}
     </div>
   );
 }

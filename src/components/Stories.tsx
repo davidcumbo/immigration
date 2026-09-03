@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { StoriesCoverflow } from './StoriesCoverflow';
 
@@ -63,6 +64,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [newPublicityMedia, setNewPublicityMedia] = useState<string | null>(null);
   const [newPublicityFile, setNewPublicityFile] = useState<File | null>(null);
+  const { requestCrop, cropper } = useImageCropper();
   const [newPublicityDescription, setNewPublicityDescription] = useState('');
   const [newPublicityLink, setNewPublicityLink] = useState('');
   const [newPublicityPublicId, setNewPublicityPublicId] = useState('');
@@ -243,16 +245,20 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
   const deg2rad = (deg: number) => deg * (Math.PI / 180);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setNewPublicityFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setNewPublicityMedia(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    // Shared by the photo and the video input; requestCrop passes non-images straight
+    // through, so a video is never sent to a canvas.
+    const file = await requestCrop(picked, 'story');
+    if (!file) return;
+    setNewPublicityFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setNewPublicityMedia(reader.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handlePost = async () => {
@@ -720,6 +726,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
           </motion.div>
         )}
       </AnimatePresence>
+      {cropper}
     </div>
   );
 }
