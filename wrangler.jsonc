@@ -25,6 +25,15 @@
     { "binding": "API", "service": "immigration" }
   ],
 
+  // Cross-script binding to the backend Worker's RateLimiter Durable Object, so functions/api
+  // can enforce a per-IP flood cap at the Pages edge without standing up new infrastructure.
+  // The class lives in the "immigration" Worker (wrangler.worker.jsonc); Pages only references it.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter", "script_name": "immigration" }
+    ]
+  },
+
   // Read-only, public-data lookups for functions/sitemap.xml.ts (published specialists,
   // accommodations, blog posts, jobs). SUPABASE_ANON_KEY is the same key already shipped
   // in the client bundle (import.meta.env.VITE_SUPABASE_ANON_KEY) — not a secret.
