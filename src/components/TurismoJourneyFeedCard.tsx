@@ -4,7 +4,6 @@ import { MessageCircle, Share2, Bookmark, CheckCircle2, Compass, ArrowRight, Rep
 import { Session } from '@supabase/supabase-js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
-import { TiledCoverImage } from './TiledCoverImage';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -188,18 +187,6 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
       className={cn('h-[560px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
-        {/* Title sits above the media, exactly like a regular post's title
-            (PostCard.tsx) — the old design instead baked title+objective into
-            a floating panel over the image, which is why journey cards used
-            to look like a different component from the rest of the feed. The
-            objective line has no equivalent slot on a post card, so it no
-            longer shows here; it is still on the journey's own detail page. */}
-        <div className="px-3 pb-2">
-          <h3 className="text-lg font-bold text-foreground leading-snug tracking-tight">
-            {journey.title}
-          </h3>
-        </div>
-
         {/* Media Content — same fixed-height, overlaid-chrome treatment as
             PostCard's non-slide, non-video cover. */}
         <div className="relative flex-1 min-h-0 overflow-hidden">
@@ -260,13 +247,33 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             </div>
           </div>
 
-          <div className="w-full bg-background flex flex-col h-full overflow-hidden">
-            <div className="w-full overflow-hidden bg-black h-full min-h-0 flex-1">
-              {journey.image ? (
-                <TiledCoverImage src={journey.image} alt={journey.title} referrerPolicy="no-referrer" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-surface-2">
-                  <Compass size={72} className="text-muted-foreground/30" />
+          {journey.image ? (
+            <img
+              src={journey.image}
+              alt={journey.title}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.01]"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface-2">
+              <Compass size={72} className="text-muted-foreground/30" />
+            </div>
+          )}
+
+          {/* Title + objective, centred over the image — the journey's own
+              equivalent of a post's caption. A post's title sits above the
+              media instead, but a journey has no separate caption slot to put
+              the objective in, so both stay together here as a single
+              centred panel rather than being split across two places. */}
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
+            <div className="pointer-events-auto max-w-[80%] rounded-sm border border-border bg-background/90 p-3 text-center backdrop-blur-sm sm:max-w-md sm:p-4">
+              <h3 className="line-clamp-1 text-base font-bold leading-tight text-foreground sm:text-lg">
+                {journey.title}
+              </h3>
+              {journey.objective && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <span className="mb-1 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
+                  <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
                 </div>
               )}
             </div>
