@@ -48,6 +48,7 @@ import { useFooterSwipeTabs } from '../hooks/useFooterSwipeTabs';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { AnimatePresence, motion } from 'motion/react';
+import { NewsPreviewModal, type NewsPreviewItem } from './NewsPreviewModal';
 
 type FeedMode = 'text' | 'video';
 
@@ -245,6 +246,10 @@ export function Feed() {
   // Each list below is derived from that single payload, with the same
   // fallback rules the effect applied. Split into separate memos so a change
   // in one section does not re-create the arrays for the other four.
+  // The news item being previewed in the modal, or null. Local to the Home rail: the
+  // preview is a transient reading decision, not routing state worth putting in the URL.
+  const [previewNews, setPreviewNews] = useState<NewsPreviewItem | null>(null);
+
   const { sidebarNews, sidebarArticles } = useMemo(() => {
     const dbPosts = sidebarData?.blog ?? null;
     if (!dbPosts || dbPosts.length === 0) {
@@ -1208,10 +1213,21 @@ export function Feed() {
             ) : (
               <div className="space-y-4">
                 {sidebarNews.map((news) => (
-                  <div 
-                    key={news.id} 
-                    onClick={() => navigate(`/blog?slug=${news.slug}`)}
-                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 transition-all flex gap-3"
+                  <div
+                    key={news.id}
+                    // Opens a preview in place rather than navigating away. Deciding whether
+                    // a headline is worth reading should not cost the reader their position
+                    // in the feed; the modal's "Ler notícia" button is what leaves.
+                    onClick={() => setPreviewNews(news)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setPreviewNews(news);
+                      }
+                    }}
+                    className="group cursor-pointer bg-surface-2/30 p-3 rounded-sm border border-border/50 hover:border-accent/30 focus-visible:border-accent/50 focus-visible:outline-none transition-all flex gap-3"
                   >
                     {news.cover_image && (
                       <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
@@ -1465,6 +1481,18 @@ export function Feed() {
         />
         </Suspense>
       )}
+
+      {/* Home news preview. Portals to document.body, so it is unaffected by the sidebar's
+          own sticky/overflow context — rendering it inside that rail would clip the sheet
+          to a 340px column. Navigation stays here rather than in the modal. */}
+      <NewsPreviewModal
+        news={previewNews}
+        onClose={() => setPreviewNews(null)}
+        onRead={(news) => {
+          setPreviewNews(null);
+          navigate(`/blog?slug=${encodeURIComponent(news.slug)}`);
+        }}
+      />
     </>
   );
 }

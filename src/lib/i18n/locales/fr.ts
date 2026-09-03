@@ -3344,7 +3344,8 @@ const fr: Record<string, string> = {
   "pathsNoText": "sans aucun texte",
   "pathsEnrichFailed": "échouées",
   "pathsEnrichStored": "titres récupérés",
-  "pathsEnrichUnavailable": "indisponibles"
+  "pathsEnrichUnavailable": "indisponibles",
+  "newsBadge": "Actualité"
 };
 
 export default fr;

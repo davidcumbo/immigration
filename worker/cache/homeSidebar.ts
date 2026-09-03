@@ -76,6 +76,18 @@ export interface SidebarBlogPost {
   cover_image: string | null;
   read_time: number | null;
   is_news: boolean | null;
+  /**
+   * Preview fields, added so the Home rail can show a news item in a modal without a
+   * second round-trip for content the reader may not even open.
+   *
+   * All optional: an entry cached before these were selected still validates (the shape
+   * check only asserts the arrays exist) and simply arrives without them, so consumers
+   * must tolerate their absence until the TTL rolls over.
+   */
+  summary?: string | null;
+  urgency?: string | null;
+  author_name?: string | null;
+  created_at?: string | null;
 }
 
 export interface HomeSidebarData {
@@ -160,7 +172,10 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
           limit: '3',
         }),
         selectRest<SidebarBlogPost>(env, token, 'blog_posts', {
-          select: 'id,title,slug,category,cover_image,read_time,is_news',
+          // summary/urgency/author_name/created_at feed the Home news preview modal.
+          // Every one of these is a public field on an is_published row, so they do not
+          // widen what this globally-cached payload exposes.
+          select: 'id,title,slug,category,cover_image,read_time,is_news,summary,urgency,author_name,created_at',
           is_published: 'eq.true',
           order: 'created_at.desc',
           limit: '8',
