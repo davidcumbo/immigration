@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
-import { socialApi } from '../lib/socialApi';
+import { socialApi, messageApi } from '../lib/socialApi';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useBooking } from '../lib/BookingContext';
@@ -1392,16 +1392,12 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         return;
       }
 
-      const { error } = await supabase
-        .from('direct_messages')
-        .insert({
-          sender_id: session.user.id,
-          receiver_id: contactRecipient?.id || profile.ownerId,
-          content: contactMessage.trim(),
-          business_id: profile.id
-        });
-
-      if (error) throw error;
+      await messageApi.sendDirect({
+        id: crypto.randomUUID(),
+        receiverId: contactRecipient?.id || profile.ownerId,
+        text: contactMessage.trim(),
+        businessId: profile.id,
+      });
 
       setContactMessage('');
       setContactRecipient(null);

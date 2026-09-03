@@ -154,6 +154,8 @@ const POST_API_PATHS = new Set([
   "/api/social/journey-comment",
   "/api/social/comment-delete",
   "/api/social/journey-comment-delete",
+  "/api/social/message",
+  "/api/social/admin-message",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -935,6 +937,166 @@ async function handleCommentDelete(request: Request, env: Env, table: string): P
 
 const handleCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "comments");
 const handleJourneyCommentDeleteRoute = (request: Request, env: Env) => handleCommentDelete(request, env, "turismo_journey_comments");
+
+// =====================================================================================
+// Production hardening — direct message writes.
+//
+// Same treatment as comments (HIGH abuse risk — a flood here lands directly in another
+// user's inbox, not just a public thread), but with the higher throughput a private
+// 1:1 conversation actually needs: sustained is per-minute, not per-hour. Rate limiting
+// fails CLOSED, matching comments and the AI/checkout limits — the opposite of the
+// social toggles above, which fail open on purpose because they guard reversible,
+// low-blast-radius actions.
+//
+// Two backing tables, same as the frontend already knows (see messagePayload.ts):
+// direct_messages (ordinary user-to-user, compliance-gated) and admin_user_messages
+// (support conversations — RLS lets ANY authenticated user send one, not just admins,
+// since this is also how a user reaches support; no compliance gate on that one either,
+// matching the live RLS exactly). Both carry a real FK from receiver_id to auth.users,
+// so a bogus receiver is rejected by the database itself (23503) rather than needing a
+// separate membership check invented here.
+//
+// The client-generated message id is preserved end to end: MessagesPage already treats
+// its own optimistic bubble's id as the row's real primary key (for realtime-echo dedup
+// AND for safe retry), and this endpoint keeps that contract — a retried send of the
+// same id lands on 23505 and is idempotent success, never a duplicate message.
+//
+// Images are never proxied through this endpoint: the frontend uploads to R2 first
+// (uploadToR2('chat_images', ...)) and only the resulting URL string reaches here as
+// `imageUrl` — this endpoint just caps its length, it does not touch bytes.
+// =====================================================================================
+const MESSAGE_MAX_LENGTH = 5000;      // no DB constraint exists today; same conservative default as comments
+const MESSAGE_IMAGE_URL_MAX_LENGTH = 2048;
+const MESSAGE_CREATE_BURST_MAX = 25;      // per 10 seconds
+const MESSAGE_CREATE_SUSTAINED_MAX = 90;  // per minute — within the brief's 60-120/min band
+
+async function allowMessageCreate(userId: string, env: Env): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  if (!(await allowRateLimit(userId, "message-create-burst", 10, MESSAGE_CREATE_BURST_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 10 };
+  }
+  if (!(await allowRateLimit(userId, "message-create-sustained", 60, MESSAGE_CREATE_SUSTAINED_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 60 };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+interface MessageTableConfig {
+  table: "direct_messages" | "admin_user_messages";
+  textField: "content" | "message";
+  supportsImage: boolean;
+  supportsReply: boolean;
+  supportsBusiness: boolean;
+  supportsAccommodation: boolean;
+  gateCompliance?: boolean;
+}
+
+const MESSAGE_TABLES: Record<"direct" | "admin", MessageTableConfig> = {
+  direct: { table: "direct_messages", textField: "content", supportsImage: false, supportsReply: false, supportsBusiness: true, supportsAccommodation: true, gateCompliance: true },
+  admin: { table: "admin_user_messages", textField: "message", supportsImage: true, supportsReply: true, supportsBusiness: false, supportsAccommodation: false },
+};
+
+async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin"): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, MESSAGE_MAX_LENGTH + MESSAGE_IMAGE_URL_MAX_LENGTH + 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const cfg = MESSAGE_TABLES[kind];
+  const receiverId = body.receiverId;
+  const text = typeof body.text === "string" ? body.text : "";
+  const imageUrl = cfg.supportsImage && typeof body.imageUrl === "string" ? body.imageUrl : undefined;
+  const replyToId = cfg.supportsReply && typeof body.replyToId === "string" ? body.replyToId : undefined;
+  const businessId = cfg.supportsBusiness && typeof body.businessId === "string" ? body.businessId : undefined;
+  const accommodationId = cfg.supportsAccommodation && typeof body.accommodationId === "string" ? body.accommodationId : undefined;
+
+  if (typeof receiverId !== "string" || !UUID_RE.test(receiverId)) {
+    return json({ error: "Invalid receiverId.", code: "INVALID_INPUT" }, 400);
+  }
+  // A message needs text or an image — an empty bubble with neither is not a real send.
+  if ((!text.trim() && !imageUrl) || text.length > MESSAGE_MAX_LENGTH) {
+    return json({ error: `Message must be non-empty and at most ${MESSAGE_MAX_LENGTH} characters.`, code: "INVALID_INPUT" }, 400);
+  }
+  if (imageUrl !== undefined && imageUrl.length > MESSAGE_IMAGE_URL_MAX_LENGTH) {
+    return json({ error: "Invalid imageUrl.", code: "INVALID_INPUT" }, 400);
+  }
+  if (replyToId !== undefined && !UUID_RE.test(replyToId)) {
+    return json({ error: "Invalid replyToId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (businessId !== undefined && !UUID_RE.test(businessId)) {
+    return json({ error: "Invalid businessId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (accommodationId !== undefined && !UUID_RE.test(accommodationId)) {
+    return json({ error: "Invalid accommodationId.", code: "INVALID_INPUT" }, 400);
+  }
+  const messageId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+
+  const { allowed, retryAfterSeconds } = await allowMessageCreate(userId, env);
+  if (!allowed) {
+    return json(
+      { error: "Too many messages. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds },
+      429,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+
+  if (cfg.gateCompliance && (await hasPendingCompliance(token, env))) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  const payload: Record<string, unknown> = {
+    id: messageId,
+    sender_id: userId,
+    receiver_id: receiverId,
+    [cfg.textField]: text,
+  };
+  if (imageUrl !== undefined) payload.image_url = imageUrl;
+  if (replyToId !== undefined) payload.reply_to_id = replyToId;
+  if (businessId !== undefined) payload.business_id = businessId;
+  if (accommodationId !== undefined) payload.accommodation_id = accommodationId;
+
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+
+  if (!r.ok) {
+    const errBody = (await r.json().catch(() => ({}))) as { code?: string };
+    if (errBody?.code === "23505") {
+      // Retried send of the same client-generated id — the message already exists.
+      return json({ success: true, id: messageId });
+    }
+    if (errBody?.code === "23503") {
+      return json({ error: "That recipient does not exist.", code: "INVALID_INPUT" }, 400);
+    }
+    console.error(`${cfg.table} insert failed:`, r.status, errBody);
+    const forbidden = r.status === 403 || errBody?.code === "42501";
+    return json(
+      { error: forbidden ? "You cannot message this recipient." : "Could not send the message.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+      forbidden ? 403 : 502,
+    );
+  }
+
+  return json({ success: true, id: messageId });
+}
+
+const handleDirectMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "direct");
+const handleAdminMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "admin");
 
 // --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
@@ -3029,6 +3191,12 @@ export default {
       }
       if (pathname === "/api/social/journey-comment-delete" && request.method === "POST") {
         return await handleJourneyCommentDeleteRoute(request, env);
+      }
+      if (pathname === "/api/social/message" && request.method === "POST") {
+        return await handleDirectMessage(request, env);
+      }
+      if (pathname === "/api/social/admin-message" && request.method === "POST") {
+        return await handleAdminMessage(request, env);
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);

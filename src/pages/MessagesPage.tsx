@@ -32,9 +32,9 @@ import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
+import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useImageCropper } from '../components/useImageCropper';
 import {
-  buildMessagePayload,
   messageTableFor,
   supportsReplies,
   type OutgoingMessageIntent,
@@ -1008,14 +1008,19 @@ export function MessagesPage() {
     intent: OutgoingMessageIntent
   ) => {
     try {
-      // Branching on the literal table name rather than passing a union lets
-      // the compiler check each payload against that table's generated row
-      // type — a second, independent guard against a stray column.
-      const { error } = table === 'admin_user_messages'
-        ? await supabase.from('admin_user_messages').insert(buildMessagePayload('admin_user_messages', intent))
-        : await supabase.from('direct_messages').insert(buildMessagePayload('direct_messages', intent));
-
-      if (error && error.code !== '23505') throw error;
+      // Writes go through the Worker's rate-limited /api/social/message and
+      // /api/social/admin-message routes (production hardening) rather than
+      // straight to Supabase — see worker/index.ts handleMessageCreate, which
+      // picks the right column shape per table itself.
+      const send = table === 'admin_user_messages' ? messageApi.sendAdmin : messageApi.sendDirect;
+      await send({
+        id: intent.id ?? tempId,
+        receiverId: intent.receiverId,
+        text: intent.text,
+        imageUrl: intent.imageUrl ?? undefined,
+        replyToId: intent.replyToId ?? undefined,
+        businessId: intent.businessId ?? undefined,
+      });
 
       setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, pending: false, failed: false } : m)));
     } catch (err) {
@@ -1025,7 +1030,10 @@ export function MessagesPage() {
       // the send failed, the composer kept the text, and nothing told the user.
       // Now the failed bubble itself is also the retry affordance, so this
       // toast does not need to duplicate one.
-      addToast(t('toastMessageSendFailed') || 'Não foi possível enviar a mensagem.', 'error');
+      addToast(
+        describeSocialError(err, t('toastMessageSendFailed') || 'Não foi possível enviar a mensagem.', t('accountLockedApi')),
+        'error',
+      );
     }
   };
 

@@ -103,6 +103,31 @@ export const commentApi = {
     authedWorkerPost<{ success: true }>('/api/social/journey-comment-delete', { commentId }),
 };
 
+export interface MessageSendResult {
+  success: true;
+  id: string;
+}
+
+export interface MessageSendIntent {
+  id: string;
+  receiverId: string;
+  text: string;
+  imageUrl?: string;
+  replyToId?: string;
+  businessId?: string;
+  accommodationId?: string;
+}
+
+/**
+ * Worker-mediated message send — see worker/index.ts handleMessageCreate.
+ * `id` is the client-generated id MessagesPage already relies on for
+ * realtime-echo dedup and safe retry; the Worker preserves it end to end.
+ */
+export const messageApi = {
+  sendDirect: (intent: MessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/message', intent),
+  sendAdmin: (intent: MessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/admin-message', intent),
+};
+
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */
 export function describeSocialError(err: unknown, fallback: string, lockedMessage: string): string {
   if (err instanceof WorkerApiError) {

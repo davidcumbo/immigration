@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, MapPin, Bed, Bath, Home, Plus, Filter, Loader2, Heart, Share2, Info, CheckCircle2, Building2, Globe, DollarSign, ArrowRight, FileText, Camera, Trash2, MessageSquare, X, Send, AlertTriangle, Bookmark } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { supabase } from '../lib/supabase';
+import { messageApi } from '../lib/socialApi';
 import { fetchPublicAccommodation } from '../lib/publicSeoDetail';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
@@ -434,17 +435,13 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
         return;
       }
 
-      const { error } = await supabase
-        .from('direct_messages')
-        .insert({
-          sender_id: session.user.id,
-          receiver_id: accommodation.owner_id,
-          content: message.trim(),
-          accommodation_id: accommodation.id
-        });
+      await messageApi.sendDirect({
+        id: crypto.randomUUID(),
+        receiverId: accommodation.owner_id,
+        text: message.trim(),
+        accommodationId: accommodation.id,
+      });
 
-      if (error) throw error;
-      
       addToast(t('messageSent'), 'success');
       setMessage('');
       setShowChat(false);

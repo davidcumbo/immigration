@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { messageApi } from '../lib/socialApi';
 import { Shield, MessageSquare, Send, Loader2, LogOut } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
@@ -86,14 +87,11 @@ export function DeactivatedPage({ profile, onActivateRequest }: { profile: any, 
     if (!newMessage.trim() || !adminId) return;
 
     try {
-      const { error } = await supabase
-        .from('admin_user_messages')
-        .insert({
-          sender_id: profile.id,
-          receiver_id: adminId,
-          message: newMessage.trim()
-        });
-      if (error) throw error;
+      await messageApi.sendAdmin({
+        id: crypto.randomUUID(),
+        receiverId: adminId,
+        text: newMessage.trim(),
+      });
       setNewMessage('');
       fetchMessages();
     } catch (err) {

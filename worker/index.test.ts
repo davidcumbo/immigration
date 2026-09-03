@@ -1062,3 +1062,172 @@ describe('Comment writes (production hardening)', () => {
     expect(payload).toEqual({ comment_id: COMMENT_ID, author_id: 'user-1' });
   });
 });
+
+describe('Message writes (production hardening)', () => {
+  const messageEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const denyingRateLimiter = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: false }), { status: 200 }) }),
+  };
+
+  function stubMessageFetch(opts: {
+    userId?: string | null;
+    insertStatus?: number;
+    insertErrorBody?: unknown;
+    hasPendingCompliance?: boolean;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
+        return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (method === 'POST' && url.includes('/rest/v1/')) {
+        if (opts.insertStatus && opts.insertStatus >= 400) {
+          return new Response(JSON.stringify(opts.insertErrorBody ?? {}), { status: opts.insertStatus });
+        }
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+    worker.fetch(
+      new Request(`https://example.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      messageEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  const RECEIVER_ID = '55555555-5555-5555-5555-555555555555';
+  const MESSAGE_ID = '66666666-6666-6666-6666-666666666666';
+
+  it('rejects an unauthenticated message without touching Supabase', async () => {
+    const calls = stubMessageFetch({ userId: null });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  it('rejects an empty message with no text and no image', async () => {
+    stubMessageFetch({ userId: 'user-1' });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: '   ' });
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects over-length text', async () => {
+    stubMessageFetch({ userId: 'user-1' });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'x'.repeat(5001) });
+    expect(response.status).toBe(400);
+  });
+
+  it('sends a direct message, deriving sender_id from the session — a spoofed sender_id is ignored', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1' });
+    const response = await post('/api/social/message', {
+      id: MESSAGE_ID,
+      receiverId: RECEIVER_ID,
+      text: 'Olá!',
+      sender_id: 'someone-else',
+    });
+    const body = await response.json() as { success: boolean; id: string };
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true, id: MESSAGE_ID });
+
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_messages'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({ id: MESSAGE_ID, sender_id: 'user-1', receiver_id: RECEIVER_ID, content: 'Olá!' });
+  });
+
+  it('strips reply_to_id/image_url from a direct message — direct_messages has neither column', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1' });
+    await post('/api/social/message', {
+      id: MESSAGE_ID,
+      receiverId: RECEIVER_ID,
+      text: 'sem anexos',
+      imageUrl: 'https://x.dev/media/a.png',
+      replyToId: RECEIVER_ID,
+    });
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/direct_messages'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).not.toHaveProperty('image_url');
+    expect(payload).not.toHaveProperty('reply_to_id');
+  });
+
+  it('sends an admin (support) message with the message/image_url/reply_to_id shape, no compliance gate', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/admin-message', {
+      id: MESSAGE_ID,
+      receiverId: RECEIVER_ID,
+      text: 'preciso de ajuda',
+      imageUrl: 'https://x.dev/media/a.png',
+      replyToId: MESSAGE_ID,
+    });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/admin_user_messages'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toEqual({
+      id: MESSAGE_ID,
+      sender_id: 'user-1',
+      receiver_id: RECEIVER_ID,
+      message: 'preciso de ajuda',
+      image_url: 'https://x.dev/media/a.png',
+      reply_to_id: MESSAGE_ID,
+    });
+  });
+
+  it('tolerates a 23505 on a retried client id as idempotent success', async () => {
+    stubMessageFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23505' } });
+    const response = await post('/api/social/message', { id: MESSAGE_ID, receiverId: RECEIVER_ID, text: 'retry' });
+    const body = await response.json() as { success: boolean; id: string };
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ success: true, id: MESSAGE_ID });
+  });
+
+  it('maps a foreign-key violation (bogus receiver) to 400, not 502', async () => {
+    stubMessageFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23503' } });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(400);
+    expect(body.code).toBe('INVALID_INPUT');
+  });
+
+  it('rate-limits message sends with 429 and RATE_LIMITED, without writing', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1' });
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        body: JSON.stringify({ receiverId: RECEIVER_ID, text: 'spam?' }),
+      }),
+      { ...messageEnv, RATE_LIMITER: denyingRateLimiter },
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBeTruthy();
+    expect(body.code).toBe('RATE_LIMITED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+
+  it('blocks a direct message while compliance is pending, without writing', async () => {
+    const calls = stubMessageFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
+    expect(response.status).toBe(423);
+    expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+});

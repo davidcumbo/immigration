@@ -23,6 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
+import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { AdComposerModal } from '../components/ads/AdComposerModal';
@@ -1681,15 +1682,13 @@ export function AdminPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { error } = await supabase.from('admin_user_messages').insert({
-        sender_id: user.id,
-        receiver_id: receiverId,
-        message: adminMessage,
-        image_url: imageUrl,
-        reply_to_id: replyingTo?.id
+      await messageApi.sendAdmin({
+        id: crypto.randomUUID(),
+        receiverId,
+        text: adminMessage,
+        imageUrl,
+        replyToId: replyingTo?.id,
       });
-
-      if (error) throw error;
       setAdminMessage('');
       setReplyingTo(null);
     } catch (err) {

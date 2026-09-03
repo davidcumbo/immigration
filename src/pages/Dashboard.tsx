@@ -10,6 +10,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
+import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -200,14 +201,12 @@ export function Dashboard() {
     if (!user || !adminId) return;
 
     try {
-      const { error } = await supabase.from('admin_user_messages').insert({
-        sender_id: user.id,
-        receiver_id: adminId,
-        message: newMessage,
-        image_url: imageUrl
+      await messageApi.sendAdmin({
+        id: crypto.randomUUID(),
+        receiverId: adminId,
+        text: newMessage,
+        imageUrl,
       });
-
-      if (error) throw error;
       setNewMessage('');
     } catch (err) {
       console.error('Error sending message:', err);
