@@ -128,6 +128,21 @@ export const messageApi = {
   sendAdmin: (intent: MessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/admin-message', intent),
 };
 
+export interface GroupMessageSendIntent {
+  groupId: string;
+  topicId?: string | null;
+  type: 'text' | 'image' | 'audio';
+  text?: string;
+  mediaUrl?: string;
+  replyTo?: string | null;
+  isAnonymous?: boolean;
+}
+
+/** Worker-mediated community/group chat send — see worker/index.ts handleGroupMessageCreate. */
+export const groupMessageApi = {
+  send: (intent: GroupMessageSendIntent) => authedWorkerPost<MessageSendResult>('/api/social/group-message', intent),
+};
+
 /** A short, user-facing message for a failed toggle — rate-limit-aware, falls back otherwise. */
 export function describeSocialError(err: unknown, fallback: string, lockedMessage: string): string {
   if (err instanceof WorkerApiError) {

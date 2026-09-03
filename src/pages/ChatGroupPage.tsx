@@ -59,6 +59,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
+import { groupMessageApi } from '../lib/socialApi';
 import { matchDestinationCountry, getNationalityLabel } from '../lib/communityGeo';
 import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import { uploadToR2 } from '../lib/storage';
@@ -1147,23 +1148,15 @@ export function ChatGroupPage() {
         mediaUrl = publicUrl;
       }
 
-      const { error } = await supabase
-        .from('messages')
-        .insert({
-          group_id: id,
-          sender_id: userId,
-          text: inputText.trim(),
-          is_anonymous: isAnonymous,
-          reply_to: replyingTo?.id,
-          type: mediaUrl ? 'image' : 'text',
-          media_url: mediaUrl,
-          topic_id: (currentTopicId && currentTopicId !== 'general') ? currentTopicId : null
-        });
-
-      if (error) {
-        console.error('Supabase RLS/Insert Error:', error);
-        throw error;
-      }
+      await groupMessageApi.send({
+        groupId: id!,
+        topicId: (currentTopicId && currentTopicId !== 'general') ? currentTopicId : null,
+        type: mediaUrl ? 'image' : 'text',
+        text: inputText.trim(),
+        mediaUrl,
+        isAnonymous,
+        replyTo: replyingTo?.id,
+      });
 
       setInputText('');
       setReplyingTo(null);
@@ -1314,20 +1307,14 @@ export function ChatGroupPage() {
     try {
       const { url: publicUrl } = await uploadToR2('audios', audioBlob, { filename: 'audio.ogg' });
 
-      const { error } = await supabase
-        .from('messages')
-        .insert({
-          group_id: id,
-          sender_id: userId,
-          text: '',
-          is_anonymous: false, // Audio cannot be anonymous as per user request
-          reply_to: replyingTo?.id,
-          type: 'audio',
-          media_url: publicUrl,
-          topic_id: (currentTopicId && currentTopicId !== 'general') ? currentTopicId : null
-        });
-
-      if (error) throw error;
+      await groupMessageApi.send({
+        groupId: id!,
+        topicId: (currentTopicId && currentTopicId !== 'general') ? currentTopicId : null,
+        type: 'audio',
+        isAnonymous: false, // Audio cannot be anonymous as per user request
+        replyTo: replyingTo?.id,
+        mediaUrl: publicUrl,
+      });
 
       deleteRecording();
       setReplyingTo(null);

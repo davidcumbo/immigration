@@ -156,6 +156,7 @@ const POST_API_PATHS = new Set([
   "/api/social/journey-comment-delete",
   "/api/social/message",
   "/api/social/admin-message",
+  "/api/social/group-message",
 ]);
 
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
@@ -401,8 +402,130 @@ function getBearerToken(request: Request): string | null {
   return auth.startsWith("Bearer ") ? auth.slice(7) : null;
 }
 
-async function getUserId(token: string | null, env: Env): Promise<string | null> {
-  if (!token) return null;
+// --- Local access-token verification (ES256) ----------------------------------------------
+//
+// Supabase signs access tokens with ES256 and publishes the public keys at
+// /auth/v1/.well-known/jwks.json. Verifying the signature HERE means a forged, malformed or
+// expired token is rejected without any network call. Before this, every request carrying any
+// token — including a flood of random junk ones — forced a GET /auth/v1/user, which turned this
+// Worker into an amplifier pointed at our own Auth service (found during authorized load
+// testing). A genuine token still gets a real /auth/v1/user check, so revocation, ban and
+// deletion are all still enforced; that result is just cached briefly per token.
+//
+// Two deliberate choices:
+//   * The algorithm is PINNED to ES256 and never read from the token to pick a verifier — that
+//     is the classic algorithm-confusion bug. A token declaring anything else is not trusted
+//     locally; it falls through to the remote check rather than being accepted here.
+//   * `iss` is not asserted, because tokens are issued with the project's original
+//     <ref>.supabase.co issuer while the app now calls the himmih.supabase.co vanity host. The
+//     signature already proves the issuer, so asserting the string would only break on rename.
+const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
+const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
+const AUTH_CACHE_MAX_ENTRIES = 500;      // bounded: a flood of distinct valid tokens must not grow memory without limit
+
+let jwksKeys: Map<string, CryptoKey> | null = null;
+let jwksFetchedAt = 0;
+const authCache = new Map<string, { userId: string | null; expiresAt: number }>();
+
+function base64UrlToBytes(value: string): Uint8Array {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/** Fetches and imports the project's ES256 public keys. Returns null if they cannot be loaded. */
+async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey> | null> {
+  const now = Date.now();
+  if (!force && jwksKeys) return jwksKeys;
+  if (now - jwksFetchedAt < JWKS_MIN_REFETCH_MS) return jwksKeys;
+  jwksFetchedAt = now;
+  try {
+    const response = await fetch(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`, {
+      headers: { apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.AUTH_MS),
+    });
+    if (!response.ok) return jwksKeys;
+    const body = (await response.json()) as { keys?: Array<Record<string, unknown>> };
+    const imported = new Map<string, CryptoKey>();
+    for (const jwk of body.keys ?? []) {
+      if (jwk.kty !== "EC" || jwk.alg !== "ES256" || typeof jwk.kid !== "string") continue;
+      try {
+        imported.set(
+          jwk.kid,
+          await crypto.subtle.importKey("jwk", jwk as unknown as JsonWebKey, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]),
+        );
+      } catch {
+        // A single unusable key must not discard the rest of the set.
+      }
+    }
+    if (imported.size > 0) jwksKeys = imported;
+    return jwksKeys;
+  } catch {
+    return jwksKeys;  // keep whatever we already had; the caller falls back to the remote check
+  }
+}
+
+/**
+ * Verifies the signature and expiry locally.
+ *   "valid"    — genuine, unexpired token; `sub` is trustworthy
+ *   "invalid"  — provably not ours (bad signature/expired/malformed): reject with no network call
+ *   "unknown"  — cannot decide here (unrecognised alg, JWKS unavailable): fall back to the remote check
+ */
+async function verifyAccessTokenLocally(
+  token: string,
+  env: Env,
+): Promise<{ state: "valid"; sub: string } | { state: "invalid" | "unknown" }> {
+  const parts = token.split(".");
+  if (parts.length !== 3) return { state: "invalid" };
+
+  let header: Record<string, unknown>;
+  let payload: Record<string, unknown>;
+  try {
+    header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
+    payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
+  } catch {
+    return { state: "invalid" };
+  }
+
+  // Pinned algorithm — never taken from the token to select a verifier.
+  if (header.alg !== "ES256" || typeof header.kid !== "string") return { state: "invalid" };
+
+  let keys = await loadJwks(env);
+  if (!keys) return { state: "unknown" };
+  let key = keys?.get(header.kid);
+  if (!key) {
+    // Unknown kid: the signing key may have rotated. Re-fetch once (rate-floored above).
+    keys = await loadJwks(env, true);
+    if (!keys) return { state: "unknown" };
+    key = keys?.get(header.kid);
+  }
+  if (!key) return { state: "invalid" };
+
+  let signatureOk = false;
+  try {
+    signatureOk = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      base64UrlToBytes(parts[2]),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+    );
+  } catch {
+    return { state: "invalid" };
+  }
+  if (!signatureOk) return { state: "invalid" };
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp === "number" && payload.exp <= nowSeconds) return { state: "invalid" };
+  if (typeof payload.nbf === "number" && payload.nbf > nowSeconds) return { state: "invalid" };
+  if (typeof payload.sub !== "string" || payload.sub.length === 0) return { state: "invalid" };
+
+  return { state: "valid", sub: payload.sub };
+}
+
+/** Confirms the token against Supabase Auth (catches revoked/banned/deleted users). */
+async function fetchUserIdRemotely(token: string, env: Env): Promise<string | null> {
   try {
     const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
       headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
@@ -416,6 +539,31 @@ async function getUserId(token: string | null, env: Env): Promise<string | null>
     // than letting every route this gates (every authenticated endpoint) hang.
     return null;
   }
+}
+
+async function getUserId(token: string | null, env: Env): Promise<string | null> {
+  if (!token) return null;
+
+  // Cheap, network-free rejection of anything not signed by this project.
+  const local = await verifyAccessTokenLocally(token, env);
+  if (local.state === "invalid") return null;
+
+  const cached = authCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) return cached.userId;
+
+  const userId = await fetchUserIdRemotely(token, env);
+
+  // Only a locally-verified token is worth remembering. Caching an "unknown" result would let a
+  // caller pin an answer for a token we could not authenticate ourselves.
+  if (local.state === "valid") {
+    // Simple bounded cache: drop the oldest entry once full (insertion-ordered Map).
+    if (authCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+      const oldest = authCache.keys().next();
+      if (!oldest.done) authCache.delete(oldest.value);
+    }
+    authCache.set(token, { userId, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+  }
+  return userId;
 }
 
 const SHARED_READ_RPC_MAX_CONCURRENCY = 3;
@@ -1097,6 +1245,139 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
 
 const handleDirectMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "direct");
 const handleAdminMessage = (request: Request, env: Env) => handleMessageCreate(request, env, "admin");
+
+// =====================================================================================
+// Production hardening — community/group chat message writes (public.messages).
+//
+// A genuinely separate table from direct_messages/admin_user_messages above, backing
+// ChatGroupPage.tsx's group chat. Same HIGH-risk treatment (public within the group,
+// fail-closed rate limit), but its own shape: group_id + optional topic_id instead of a
+// receiver, a type enum (text/image/audio), and a real membership check already enforced
+// by RLS (messages_insert_authenticated_sender_group — sender must be a group_members row
+// for the target group), so this handler does not duplicate that check itself; a
+// non-member's insert simply comes back 403 from PostgREST like any other RLS denial.
+//
+// A DB-side backstop trigger (rate_limit_message_insert, 90/min) already exists on this
+// table independently of this endpoint — this Worker route's own limit is deliberately
+// set BELOW that ceiling so it is what a legitimate client meets first; the trigger only
+// ever catches a caller who bypassed this route entirely.
+// =====================================================================================
+const GROUP_MESSAGE_MAX_LENGTH = 6000; // matches messages_text_length_check / messages_body_length_check
+const GROUP_MESSAGE_MEDIA_URL_MAX_LENGTH = 2048;
+const GROUP_MESSAGE_TYPES = new Set(["text", "image", "audio"]);
+const GROUP_MESSAGE_BURST_MAX = 15;      // per 10 seconds
+const GROUP_MESSAGE_SUSTAINED_MAX = 60;  // per minute — below the 90/min DB backstop
+
+async function allowGroupMessageCreate(userId: string, env: Env): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  if (!(await allowRateLimit(userId, "group-message-burst", 10, GROUP_MESSAGE_BURST_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 10 };
+  }
+  if (!(await allowRateLimit(userId, "group-message-sustained", 60, GROUP_MESSAGE_SUSTAINED_MAX, env))) {
+    return { allowed: false, retryAfterSeconds: 60 };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+async function handleGroupMessageCreate(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await readBoundedJson<Record<string, unknown>>(request, GROUP_MESSAGE_MAX_LENGTH + GROUP_MESSAGE_MEDIA_URL_MAX_LENGTH + 1024);
+  } catch (error) {
+    return json(
+      { error: error instanceof RangeError ? "Request body too large." : "Invalid request body.", code: "INVALID_INPUT" },
+      error instanceof RangeError ? 413 : 400,
+    );
+  }
+
+  const groupId = body.groupId;
+  const topicId = body.topicId;
+  const type = typeof body.type === "string" ? body.type : "text";
+  const text = typeof body.text === "string" ? body.text : "";
+  const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl : undefined;
+  const replyTo = body.replyTo;
+  const isAnonymous = body.isAnonymous === true;
+
+  if (typeof groupId !== "string" || !UUID_RE.test(groupId)) {
+    return json({ error: "Invalid groupId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (topicId !== null && topicId !== undefined && (typeof topicId !== "string" || !UUID_RE.test(topicId))) {
+    return json({ error: "Invalid topicId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (!GROUP_MESSAGE_TYPES.has(type)) {
+    return json({ error: "Invalid message type.", code: "INVALID_INPUT" }, 400);
+  }
+  // Text/image need real body text; audio (and image, matching existing behaviour) may send none.
+  if ((type === "text" && !text.trim()) || text.length > GROUP_MESSAGE_MAX_LENGTH) {
+    return json({ error: `Message must be non-empty and at most ${GROUP_MESSAGE_MAX_LENGTH} characters.`, code: "INVALID_INPUT" }, 400);
+  }
+  if (type !== "text" && !mediaUrl) {
+    return json({ error: "Media messages require a mediaUrl.", code: "INVALID_INPUT" }, 400);
+  }
+  if (mediaUrl !== undefined && mediaUrl.length > GROUP_MESSAGE_MEDIA_URL_MAX_LENGTH) {
+    return json({ error: "Invalid mediaUrl.", code: "INVALID_INPUT" }, 400);
+  }
+  if (replyTo !== null && replyTo !== undefined && (typeof replyTo !== "string" || !UUID_RE.test(replyTo))) {
+    return json({ error: "Invalid replyTo.", code: "INVALID_INPUT" }, 400);
+  }
+  const messageId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
+
+  const { allowed, retryAfterSeconds } = await allowGroupMessageCreate(userId, env);
+  if (!allowed) {
+    return json(
+      { error: "Too many messages. Please slow down.", code: "RATE_LIMITED", retryAfterSeconds },
+      429,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+
+  if (await hasPendingCompliance(token, env)) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE, code: "FORBIDDEN" }, 423);
+  }
+
+  const payload: Record<string, unknown> = {
+    id: messageId,
+    group_id: groupId,
+    sender_id: userId,
+    text,
+    type,
+    is_anonymous: isAnonymous,
+    topic_id: typeof topicId === "string" ? topicId : null,
+  };
+  if (mediaUrl !== undefined) payload.media_url = mediaUrl;
+  if (typeof replyTo === "string") payload.reply_to = replyTo;
+
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/messages`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      apikey: env.SUPABASE_ANON_KEY,
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+
+  if (!r.ok) {
+    const errBody = (await r.json().catch(() => ({}))) as { code?: string };
+    if (errBody?.code === "23505") {
+      return json({ success: true, id: messageId });
+    }
+    console.error("group message insert failed:", r.status, errBody);
+    // 403/42501 also covers "not a member of this group" — messages_insert_authenticated_sender_group's own check.
+    const forbidden = r.status === 403 || errBody?.code === "42501";
+    return json(
+      { error: forbidden ? "You cannot post in this group." : "Could not send the message.", code: forbidden ? "FORBIDDEN" : "SERVER_ERROR" },
+      forbidden ? 403 : 502,
+    );
+  }
+
+  return json({ success: true, id: messageId });
+}
 
 // --- AI usage gating: Claude-Code-style plan session/week allowances that fall through to the
 // pay-as-you-go credit wallet when exhausted (see supabase/migrations/20260814120000_* and
@@ -3197,6 +3478,9 @@ export default {
       }
       if (pathname === "/api/social/admin-message" && request.method === "POST") {
         return await handleAdminMessage(request, env);
+      }
+      if (pathname === "/api/social/group-message" && request.method === "POST") {
+        return await handleGroupMessageCreate(request, env);
       }
       if (pathname === "/api/reference/geo" && request.method === "GET") {
         return await handleReferenceGeo(request, env);

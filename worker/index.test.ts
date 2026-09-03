@@ -12,6 +12,9 @@ import {
 } from './index';
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
+const encodeTestJwtPart = (value: unknown) =>
+  btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const TEST_JWT = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', typ: 'JWT' })}.${encodeTestJwtPart({ sub: 'user-1', exp: 4_102_444_800 })}.AA`;
 
 // A stub Durable Object namespace that always allows. Real rate limiting is covered
 // elsewhere; these tests are about authorization and token lifecycle, and without this the
@@ -75,7 +78,7 @@ describe('Shorts playback authorization', () => {
     const response = await worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ short_ids: [id] }),
       }),
       { ...env, SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', RATE_LIMITER: allowingRateLimiter },
@@ -101,7 +104,7 @@ describe('Shorts playback authorization', () => {
     const mintOnce = () => worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ short_ids: [id] }),
       }),
       mediaEnv,
@@ -149,7 +152,7 @@ describe('Shorts playback authorization', () => {
     const tokenResponse = await worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ short_ids: [id] }),
       }),
       mediaEnv,
@@ -220,7 +223,7 @@ describe('Shorts playback authorization', () => {
     const tokenResponse = await worker.fetch(
       new Request('https://example.test/api/shorts/playback-token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ short_ids: [id] }),
       }),
       mediaEnv,
@@ -367,7 +370,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer user-jwt',
+        Authorization: `Bearer ${TEST_JWT}`,
       },
       body: JSON.stringify({
         messages: [{ role: 'user', content: 'Pergunta privada sobre imigração' }],
@@ -767,7 +770,7 @@ describe('Social toggle writes (production hardening)', () => {
     return calls;
   }
 
-  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+  const post = (path: string, body: unknown, token: string | null = TEST_JWT) =>
     worker.fetch(
       new Request(`https://example.test${path}`, {
         method: 'POST',
@@ -849,7 +852,7 @@ describe('Social toggle writes (production hardening)', () => {
     const response = await worker.fetch(
       new Request('https://example.test/api/social/stamp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ postId: POST_ID, desiredState: true }),
       }),
       { ...socialEnv, RATE_LIMITER: deniedRateLimiter },
@@ -945,7 +948,7 @@ describe('Comment writes (production hardening)', () => {
     return calls;
   }
 
-  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+  const post = (path: string, body: unknown, token: string | null = TEST_JWT) =>
     worker.fetch(
       new Request(`https://example.test${path}`, {
         method: 'POST',
@@ -1016,7 +1019,7 @@ describe('Comment writes (production hardening)', () => {
     const response = await worker.fetch(
       new Request('https://example.test/api/social/comment', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ postId: POST_ID, content: 'spam?' }),
       }),
       { ...commentEnv, RATE_LIMITER: denyingRateLimiter },
@@ -1103,7 +1106,7 @@ describe('Message writes (production hardening)', () => {
     return calls;
   }
 
-  const post = (path: string, body: unknown, token: string | null = 'user-jwt') =>
+  const post = (path: string, body: unknown, token: string | null = TEST_JWT) =>
     worker.fetch(
       new Request(`https://example.test${path}`, {
         method: 'POST',
@@ -1211,7 +1214,7 @@ describe('Message writes (production hardening)', () => {
     const response = await worker.fetch(
       new Request('https://example.test/api/social/message', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
         body: JSON.stringify({ receiverId: RECEIVER_ID, text: 'spam?' }),
       }),
       { ...messageEnv, RATE_LIMITER: denyingRateLimiter },
@@ -1229,5 +1232,156 @@ describe('Message writes (production hardening)', () => {
     const response = await post('/api/social/message', { receiverId: RECEIVER_ID, text: 'oi' });
     expect(response.status).toBe(423);
     expect(calls.some((c) => c.url.includes('/rest/v1/direct_messages'))).toBe(false);
+  });
+});
+
+describe('Group chat message writes (production hardening)', () => {
+  const groupEnv = {
+    SUPABASE_URL: 'https://db.test',
+    SUPABASE_ANON_KEY: 'anon-key',
+    RATE_LIMITER: allowingRateLimiter,
+  } as any;
+
+  const denyingRateLimiter = {
+    idFromName: (name: string) => name,
+    get: () => ({ fetch: async () => new Response(JSON.stringify({ allowed: false }), { status: 200 }) }),
+  };
+
+  function stubGroupFetch(opts: {
+    userId?: string | null;
+    insertStatus?: number;
+    insertErrorBody?: unknown;
+    hasPendingCompliance?: boolean;
+  } = {}) {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined });
+      if (url.includes('/auth/v1/user')) {
+        return opts.userId ? Response.json({ id: opts.userId }) : new Response(JSON.stringify({}), { status: 401 });
+      }
+      if (url.includes('/rest/v1/rpc/has_pending_compliance')) {
+        return Response.json(opts.hasPendingCompliance ?? false);
+      }
+      if (method === 'POST' && url.includes('/rest/v1/')) {
+        if (opts.insertStatus && opts.insertStatus >= 400) {
+          return new Response(JSON.stringify(opts.insertErrorBody ?? {}), { status: opts.insertStatus });
+        }
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    }));
+    return calls;
+  }
+
+  const post = (path: string, body: unknown, token: string | null = TEST_JWT) =>
+    worker.fetch(
+      new Request(`https://example.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      }),
+      groupEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+  const GROUP_ID = '77777777-7777-7777-7777-777777777777';
+  const TOPIC_ID = '88888888-8888-8888-8888-888888888888';
+
+  it('rejects an unauthenticated group message without touching Supabase', async () => {
+    const calls = stubGroupFetch({ userId: null });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'oi', type: 'text' }, null);
+    expect(response.status).toBe(401);
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
+  });
+
+  it('rejects a text message with no text', async () => {
+    stubGroupFetch({ userId: 'user-1' });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: '   ', type: 'text' });
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a media message with no mediaUrl', async () => {
+    stubGroupFetch({ userId: 'user-1' });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, type: 'image' });
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects an unknown message type', async () => {
+    stubGroupFetch({ userId: 'user-1' });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'hi', type: 'video' });
+    expect(response.status).toBe(400);
+  });
+
+  it('sends a text message, deriving sender_id from the session and defaulting topic_id to null', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1' });
+    const response = await post('/api/social/group-message', {
+      groupId: GROUP_ID,
+      text: 'Olá grupo!',
+      type: 'text',
+      sender_id: 'someone-else',
+    });
+    const body = await response.json() as { success: boolean };
+    expect(response.status).toBe(200);
+    expect(body.success).toBe(true);
+
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/messages'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toMatchObject({
+      group_id: GROUP_ID,
+      sender_id: 'user-1',
+      text: 'Olá grupo!',
+      type: 'text',
+      is_anonymous: false,
+      topic_id: null,
+    });
+  });
+
+  it('sends an audio message into a specific topic with empty text', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1' });
+    const response = await post('/api/social/group-message', {
+      groupId: GROUP_ID,
+      topicId: TOPIC_ID,
+      type: 'audio',
+      mediaUrl: 'https://x.dev/media/audios/a.ogg',
+    });
+    expect(response.status).toBe(200);
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/messages'));
+    const payload = JSON.parse(insertCall!.body!);
+    expect(payload).toMatchObject({ topic_id: TOPIC_ID, type: 'audio', text: '', media_url: 'https://x.dev/media/audios/a.ogg' });
+  });
+
+  it('maps a non-member RLS denial to 403 FORBIDDEN', async () => {
+    stubGroupFetch({ userId: 'user-1', insertStatus: 403, insertErrorBody: { code: '42501' } });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'hi', type: 'text' });
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('FORBIDDEN');
+  });
+
+  it('rate-limits group messages with 429 and RATE_LIMITED, without writing', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1' });
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/group-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ groupId: GROUP_ID, text: 'spam?', type: 'text' }),
+      }),
+      { ...groupEnv, RATE_LIMITER: denyingRateLimiter },
+      { waitUntil: vi.fn() } as any,
+    );
+    const body = await response.json() as { code: string };
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBeTruthy();
+    expect(body.code).toBe('RATE_LIMITED');
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
+  });
+
+  it('blocks a group message while compliance is pending, without writing', async () => {
+    const calls = stubGroupFetch({ userId: 'user-1', hasPendingCompliance: true });
+    const response = await post('/api/social/group-message', { groupId: GROUP_ID, text: 'hi', type: 'text' });
+    expect(response.status).toBe(423);
+    expect(calls.some((c) => c.url.includes('/rest/v1/messages'))).toBe(false);
   });
 });

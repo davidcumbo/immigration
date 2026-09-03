@@ -30,7 +30,13 @@ import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
 import { cacheKeys } from './cache/keys';
 
 const USER_ID = 'a2f6b4d0-1111-4a11-9999-abcdefabcdef';
-const CALLER_TOKEN = 'caller-jwt-not-a-real-secret';
+// Shaped like a real access token (3 dot-separated base64url parts, ES256 header) so
+// verifyAccessTokenLocally's structural checks pass and it falls through to "unknown"
+// (unresolvable kid) rather than short-circuiting to "invalid" — getUserId then resolves
+// identity via the stubbed /auth/v1/user fetch below, same as before local verification existed.
+const encodeTestJwtPart = (value: unknown) =>
+  btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', typ: 'JWT' })}.${encodeTestJwtPart({ sub: USER_ID, exp: 4_102_444_800 })}.AA`;
 
 const JOBS = [{ id: 'j-1', title: 'Consultor', location: 'Lisboa', country: 'Portugal', author: { full_name: 'A', avatar_url: null } }];
 const ACCOMMODATIONS = [{ id: 'a-1', title: 'Estúdio', price: 800, currency: 'EUR', location_city: 'Lisboa', location_country: 'Portugal', property_type: 'Estúdio', images: [] }];
