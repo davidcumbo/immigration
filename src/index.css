@@ -302,6 +302,19 @@
   scrollbar-color: var(--color-border) transparent;
 }
 
+/* Never on mobile — the rail is a full-screen menu page there (Navigation.tsx's
+   `max-md:` layout), and a touchscreen can leave `:hover` stuck after a tap, which
+   would defeat the hover-only rule above. `!important` forces it off regardless of
+   any hover state. */
+@media (max-width: 767px) {
+  .sidebar-scrollbar {
+    scrollbar-width: none !important;
+  }
+  .sidebar-scrollbar::-webkit-scrollbar {
+    display: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }
