@@ -274,6 +274,34 @@
   border-radius: 10px;
 }
 
+/* Left nav Sidebar only. The track/gutter is always reserved (so hovering never
+   shifts layout), but the thumb itself stays invisible until the pointer is over
+   the rail — same 6px sizing as .custom-scrollbar, just hover-gated visibility. */
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 10px;
+}
+.sidebar-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+}
+.sidebar-scrollbar:hover::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-foreground);
+}
+/* Firefox: no per-thumb pseudo-elements, so the whole scrollbar toggles instead. */
+.sidebar-scrollbar {
+  scrollbar-width: none;
+}
+.sidebar-scrollbar:hover {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }

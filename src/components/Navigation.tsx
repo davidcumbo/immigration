@@ -848,7 +848,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       )}
 
       <aside className={cn(
-        "fixed z-[70] p-0 overflow-y-auto custom-scrollbar transition-all duration-300",
+        "fixed z-[70] p-0 overflow-y-auto sidebar-scrollbar transition-all duration-300",
         // Mobile: a full-screen Menu page (native-app style), not a narrow
         // slide-in drawer — it takes the whole viewport and sits on the page
         // background so the tiles below read as cards.
