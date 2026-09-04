@@ -50,6 +50,32 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Mobile-only hide-on-scroll-down / show-on-scroll-up, at the owner's request —
+  // same thresholds and direction logic as BottomNav's own scroll listener below
+  // (kept as a separate copy rather than a shared hook: BottomNav's version lives
+  // inside a larger effect that also drives its swipe gesture, so extracting one
+  // would mean touching the other's working, delicate gesture-handling code for no
+  // real gain). Desktop is unaffected — see the `max-md:` on the className below.
+  const [isNavVisible, setIsNavVisible] = useState(true);
+  const lastNavScrollYRef = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      const lastY = lastNavScrollYRef.current;
+      if (currentY < 80) {
+        setIsNavVisible(true);
+      } else if (currentY > lastY + 4) {
+        setIsNavVisible(false);
+      } else if (currentY < lastY - 4) {
+        setIsNavVisible(true);
+      }
+      lastNavScrollYRef.current = currentY;
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   // Home keeps the full logo/search/icons bar on mobile. Every other route gets
   // a minimal "← Page Name" header on mobile instead — see the mobile-only block
   // below. Desktop is unaffected either way (its own "hidden md:flex" blocks).
@@ -138,7 +164,13 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   // border-border divider no longer separates two surfaces — it just reads as a
   // stray light line, so it's dropped in dark mode only (light mode keeps it).
   return (
-    <nav className="fixed top-0 left-0 right-0 h-11 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4">
+    <nav className={cn(
+      "fixed top-0 left-0 right-0 h-11 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
+      // `max-md:` scopes the hide/show to mobile only — at `md` and up this class
+      // never applies, so isNavVisible has no visual effect there and the header
+      // stays put like before.
+      !isNavVisible && "max-md:-translate-y-full"
+    )}>
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
