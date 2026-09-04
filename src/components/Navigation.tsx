@@ -207,24 +207,26 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           )}        </div>
       )}
 
-      {/* Search Bar (Reddit Style) */}
-      <div className="flex-1 hidden md:flex justify-center max-w-[690px]">
+      {/* Search Bar (Reddit Style). Narrower than before (max-w-[690px] -> 420px) —
+          the owner's call, a compact search box rather than one stretching most of
+          the header. */}
+      <div className="flex-1 hidden md:flex justify-center max-w-[420px]">
         <form onSubmit={handleSearch} className="w-full">
           <div className="relative group">
             <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
               <Search size={18} />
             </div>
-            {/* dark:border-transparent on the resting state only — hover/focus keep
-                their own border colors, since those are the interaction feedback the
-                line still earns its place for. Same reasoning as the header dividers:
-                against the header's own solid black, the idle border-border outline
-                just reads as a stray line. */}
+            {/* dark:bg-background (pure black, matching the header behind it) and
+                dark:border-transparent on the resting state only — hover/focus keep
+                their own bg/border, since those are real interaction feedback. Same
+                reasoning as the other header chrome: against solid black, the
+                idle `bg-input`/`border-border` combo read as a lighter box. */}
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
-              className="w-full bg-input border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
+              className="w-full bg-input dark:bg-background border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
