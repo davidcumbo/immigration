@@ -119,6 +119,7 @@ export function CommunityPage() {
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('searchGroups')}
+        className="mb-6"
       />
 
       <div className="space-y-4">

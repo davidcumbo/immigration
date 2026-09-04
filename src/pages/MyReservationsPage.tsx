@@ -180,7 +180,7 @@ export function MyReservationsPage() {
             searchValue={searchTerm}
             onSearchChange={setSearchTerm}
             searchPlaceholder={t('search') || 'Pesquisar'}
-            className="mb-4"
+            className="mb-6"
           />
 
           {/* Previously gated on `businessProfile` alone — fine while this page

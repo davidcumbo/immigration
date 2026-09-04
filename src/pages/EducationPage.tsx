@@ -35,7 +35,7 @@ export function EducationPage() {
   return <main className="min-h-screen bg-background pb-20 text-foreground">
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <PageHeader backTo="/" icon={<GraduationCap className="shrink-0 text-accent" size={28}/>} title={t('eduInstitutions')} subtitle={t('educationDesc')}/>
-      <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="mb-6 overflow-hidden rounded-lg border border-border bg-surface">
         <PageFilterBar label={t('filters')||'Filtrar por:'} searchValue={search} onSearchChange={setSearch} searchPlaceholder={t('searchInstitutions')||'Pesquisar instituição, cidade ou país...'}>
           <select aria-label="Categoria" value={category} onChange={e=>{setCategory(e.target.value);setParams(e.target.value==='all'?{}:{category:e.target.value});}} className={filterSelectClassName}>{categories.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
           <select aria-label="País" value={country} onChange={e=>setCountry(e.target.value)} className={filterSelectClassName}><option value="all">{t('allCountries')||'Todos os países'}</option>{countries.map(c=><option key={c} value={c}>{c}</option>)}</select>

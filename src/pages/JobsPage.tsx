@@ -279,6 +279,7 @@ export function JobsPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder={t('searchJobs') || 'Pesquisar empregos...'}
+          className="mb-6"
         >
           <SearchField
             value={locationTerm}

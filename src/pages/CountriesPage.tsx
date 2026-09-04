@@ -307,6 +307,7 @@ export function CountriesPage() {
           searchValue={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('searchCountries') || 'Procurar país...'}
+          className="mb-6"
         >
           <select value={selectedContinent} onChange={(e) => setSelectedContinent(e.target.value)} className={filterSelectClassName}>
             <option value="all">{t('allContinents') || 'Todos os Continentes'}</option>

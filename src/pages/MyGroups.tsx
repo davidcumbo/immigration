@@ -189,7 +189,7 @@ export default function MyGroups() {
           searchValue={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('searchGroups') || 'Search your groups...'}
-          className="mb-8"
+          className="mb-6"
         />
 
         {/* Groups Grid */}

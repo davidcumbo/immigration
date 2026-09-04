@@ -252,6 +252,7 @@ export function AccommodationsPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder={t('searchAccommodations') || 'Pesquisar alojamentos...'}
+          className="mb-6"
         >
           <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className={filterSelectClassName}>
             <option value="all">{t('all') || 'Todos'}</option>

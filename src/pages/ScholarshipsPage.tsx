@@ -86,6 +86,7 @@ export function ScholarshipsPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder={t('searchScholarships') || 'Pesquisar bolsas, instituições ou países...'}
+          className="mb-6"
         >
           <select value={selectedLevel} onChange={(e) => setSelectedLevel(e.target.value)} className={filterSelectClassName} aria-label={t('studyLevel')}>
             {LEVELS.map(level => (

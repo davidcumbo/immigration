@@ -90,6 +90,7 @@ export function CommunityGroupsPage() {
           searchValue={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('searchGroups') || 'Pesquisar grupos...'}
+          className="mb-6"
         />
 
         {loading ? (

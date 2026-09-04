@@ -93,6 +93,7 @@ export function SpecialistsPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder={t('searchSpecialists') || 'Procurar por nome ou categoria...'}
+          className="mb-6"
         >
           <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={filterSelectClassName}>
             <option value="all">{t('allCategories') || 'Qualquer Categoria'}</option>

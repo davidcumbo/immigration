@@ -48,6 +48,7 @@ export function ServicesPage() {
           searchValue={searchTerm}
           onSearchChange={setSearchTerm}
           searchPlaceholder={t('searchServices') || 'Procurar serviços ou empresas...'}
+          className="mb-6"
         />
       </div>
 
