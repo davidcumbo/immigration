@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { animate, useMotionValue } from 'motion/react';
 import { Link } from 'react-router-dom';
 import {
   Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
@@ -152,19 +153,42 @@ export function ShortCard({
     y: number;
     axis: 'undecided' | 'horizontal' | 'vertical';
     pointerId: number;
+    width: number;
+    /** Last few samples, for the flick check on release. */
+    lastX: number;
+    lastT: number;
+    velocity: number;
   } | null>(null);
-  // How far the panel is pulled in, in px. 0 = closed. Positive = revealed width.
-  const [dragReveal, setDragReveal] = useState(0);
 
-  const panelWidth = useCallback(
+  /**
+   * The panel's horizontal offset in px, as a MotionValue rather than React state.
+   *
+   * This is the difference between a drag that feels like scrolling and one that stutters.
+   * A `useState` here re-runs the component and reconciles the whole card subtree on every
+   * pointermove — at 120Hz that is 120 renders a second and the panel visibly lags the
+   * finger. A MotionValue writes straight to the element's transform, off the React render
+   * path entirely, so the panel is composited on the GPU and tracks the hand exactly the
+   * way a native scroll does.
+   *
+   * `panelWidth` = fully closed (off-screen right), 0 = fully open.
+   */
+  const drawerX = useMotionValue(9999);
+  const [dragging, setDragging] = useState(false);
+
+  const measurePanel = useCallback(
     () => (typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth)),
     [],
   );
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     if (!hasPathToShow || pathDrawer) return;
-    dragState.current = { x: e.clientX, y: e.clientY, axis: 'undecided', pointerId: e.pointerId };
-  }, [hasPathToShow, pathDrawer]);
+    const width = measurePanel();
+    drawerX.set(width);
+    dragState.current = {
+      x: e.clientX, y: e.clientY, axis: 'undecided', pointerId: e.pointerId,
+      width, lastX: e.clientX, lastT: e.timeStamp, velocity: 0,
+    };
+  }, [hasPathToShow, pathDrawer, measurePanel, drawerX]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const st = dragState.current;
@@ -181,29 +205,47 @@ export function ShortCard({
         // Capture so the rest of the gesture comes back to this element even when the
         // cursor crosses the video, the action rail, or leaves the card entirely.
         try { (e.currentTarget as HTMLElement).setPointerCapture(st.pointerId); } catch { /* not fatal */ }
+        // One render, at the moment the gesture is claimed — never per move.
+        setDragging(true);
       }
     }
     if (st.axis !== 'horizontal') return;
 
+    // Velocity in px/ms, sampled between moves. Used on release so a fast flick opens even
+    // when it did not travel far — the same forgiveness a native scroll has.
+    const dt = e.timeStamp - st.lastT;
+    if (dt > 0) st.velocity = (e.clientX - st.lastX) / dt;
+    st.lastX = e.clientX;
+    st.lastT = e.timeStamp;
+
     // Dragging LEFT pulls the panel in from the right edge — the panel follows the hand,
-    // which is what makes it read as dragging rather than as a hidden shortcut. Rightward
-    // travel is clamped to 0 so you cannot drag a closed panel further closed.
-    setDragReveal(Math.max(0, Math.min(panelWidth(), -dx)));
-  }, [panelWidth]);
+    // which is what makes it read as dragging rather than as a hidden shortcut. Clamped so
+    // it can neither overshoot open nor be pushed further closed than it already is.
+    drawerX.set(Math.max(0, Math.min(st.width, st.width + dx)));
+  }, [drawerX]);
 
   const endDrag = useCallback((e: React.PointerEvent) => {
     const st = dragState.current;
     dragState.current = null;
-    if (st?.axis === 'horizontal') {
-      try { (e.currentTarget as HTMLElement).releasePointerCapture(st.pointerId); } catch { /* already gone */ }
-    }
-    // Past a third of the panel's width it opens; short of that it springs back. A third
-    // is forgiving enough that a confident flick always lands, without opening on the
-    // stray horizontal wobble of a vertical scroll.
-    const opened = dragReveal > panelWidth() / 3;
-    setDragReveal(0);
+    if (!st || st.axis !== 'horizontal') return;
+
+    try { (e.currentTarget as HTMLElement).releasePointerCapture(st.pointerId); } catch { /* already gone */ }
+    setDragging(false);
+
+    // Open if it travelled past a third of the way, OR if it was released as a fast
+    // leftward flick. Distance alone punishes a quick confident gesture; velocity alone
+    // fires on a twitch. Together they behave the way a scroll does.
+    const revealed = st.width - drawerX.get();
+    const flicked = st.velocity < -0.5;
+    const opened = revealed > st.width / 3 || flicked;
+
+    // Hand off to a spring from wherever the finger left it, so there is no jump between
+    // the drag and the settle.
+    animate(drawerX, opened ? 0 : st.width, {
+      type: 'spring', damping: 30, stiffness: 320,
+    });
     if (opened) openPath();
-  }, [dragReveal, panelWidth, openPath]);
+  }, [drawerX, openPath]);
 
   // Escape/route-change safety: if the reader scrolls to a neighbour (isActive → false)
   // while the drawer is open, close it. Otherwise the drawer stays anchored to a Path
@@ -575,14 +617,17 @@ export function ShortCard({
       {/* Right-side Path drawer. Portals to document.body (see ShortPathDrawer for why)
           and is gated on `pathDrawer`, so a neighbouring short becoming active
           (isActive→false) tears it down via the effect above. */}
-      {(pathDrawer || dragReveal > 0) && (
+      {/* Mounted for the whole time the active card has a Path to offer — NOT only while
+          open. Mounting mid-drag was a visible hitch on the first pointermove (a whole
+          subtree constructing while the finger is already moving); keeping it resident and
+          parked off-screen means the drag only ever moves an element that already exists. */}
+      {isActive && hasPathToShow && (
         <ShortPathDrawer
           contextual={shortPath}
           myPaths={myPaths}
           open={pathDrawer}
-          // While the finger is down this is how much of the panel is showing, so it
-          // tracks the hand instead of waiting for a threshold to fire.
-          dragReveal={dragReveal}
+          dragging={dragging}
+          x={drawerX}
           onClose={() => setPathDrawer(false)}
         />
       )}

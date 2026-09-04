@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { animate, motion, useTransform, type MotionValue } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { X, Compass } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -41,20 +41,43 @@ interface ShortPathDrawerProps {
   myPaths: PathSummary[];
   /** True once the drag committed (or the rail button was pressed) — the panel rests open. */
   open: boolean;
+  /** True only while a finger is actively dragging — used to disable pointer capture here. */
+  dragging: boolean;
   /**
-   * Live drag progress in px while the finger is still down, 0 when it is not. The panel
-   * renders partially revealed at exactly this width so it tracks the hand; the spring
-   * only takes over on release, when `open` decides where it settles.
+   * The panel's horizontal offset in px: `panelWidth` = closed, `0` = open.
+   *
+   * A MotionValue, not a number prop, on purpose. The parent writes to it on every
+   * pointermove; if this were a plain prop each write would re-render this whole subtree
+   * and the panel would lag the finger. As a MotionValue it drives the transform directly
+   * on the DOM node, so the drag is composited on the GPU and never touches React.
    */
-  dragReveal: number;
+  x: MotionValue<number>;
   onClose: () => void;
 }
 
 export function ShortPathDrawer({
-  contextual, myPaths, open, dragReveal, onClose,
+  contextual, myPaths, open, dragging, x, onClose,
 }: ShortPathDrawerProps) {
   const { t, language } = useLanguage();
-  const dragging = dragReveal > 0 && !open;
+
+  // Backdrop opacity tracks the panel's position, so a half-finished drag reads as
+  // half-committed. Derived from the same MotionValue — also off the render path.
+  const backdropOpacity = useTransform(x, (value) => {
+    const width = typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth);
+    return Math.max(0, Math.min(1, 1 - value / width));
+  });
+
+  // The panel is mounted for as long as the card is active, so `open` changing is what
+  // animates it — not a mount. Springs from wherever the drag left it, so there is never
+  // a jump between letting go and settling.
+  useEffect(() => {
+    if (dragging) return; // the finger owns the position; do not fight it
+    const width = typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth);
+    const controls = animate(x, open ? 0 : width, {
+      type: 'spring', damping: 30, stiffness: 320,
+    });
+    return () => controls.stop();
+  }, [open, dragging, x]);
 
   // The single Path we're going to render. Contextual wins; else fall back to the viewer's
   // most-confident personalized Path. The parent already checked that at least one exists
@@ -65,7 +88,12 @@ export function ShortPathDrawer({
 
   // Escape closes; body scroll locked so the vertical scroll-snap feed underneath doesn't
   // start dragging when the reader flicks inside the drawer.
+  //
+  // Gated on `open`, NOT on mount: the drawer is now resident for the whole time the card
+  // is active (parked off-screen), so locking on mount would freeze the feed's vertical
+  // scroll permanently.
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -76,7 +104,7 @@ export function ShortPathDrawer({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
+  }, [open, onClose]);
 
   if (typeof document === 'undefined' || !activePath) return null;
 
@@ -98,56 +126,52 @@ export function ShortPathDrawer({
   const actions = pathActions(activePath.type, actionContext);
 
   return createPortal(
-    <AnimatePresence>
-      <div
-        key="short-path-drawer"
-        // z-[140] is deliberate and load-bearing. The Shorts viewer is itself a modal at
-        // z-[120] with its own close button at z-[130], and this drawer is opened FROM
-        // inside it — so anything below 130 renders underneath the video and reads as a
-        // dimmed ghost behind the backdrop. 140 puts it above both while staying under
-        // the app's genuinely top-level dialogs (150+), which must always win.
-        className="fixed inset-0 z-[140] flex justify-end"
-        // Vertical pan-y stays with the browser (the Shorts feed underneath) so the drawer
-        // itself doesn't hijack scroll intent that the user aimed at the video.
-        style={{ touchAction: 'pan-y' }}
-      >
-        {/* Backdrop dims in proportion to how far the panel is out, so a half-finished
-            drag looks half-committed rather than fully modal. */}
-        <motion.button
-          type="button"
-          aria-label={t('close') || 'Fechar'}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: dragging ? Math.min(1, dragReveal / 320) : 1 }}
-          exit={{ opacity: 0 }}
-          transition={dragging ? { duration: 0 } : { duration: 0.18 }}
-          className="absolute inset-0 bg-black/70"
-          onClick={onClose}
-          // While the finger is down the backdrop must not eat the pointer stream — the
-          // card underneath owns the drag and needs every move event.
-          style={{ pointerEvents: dragging ? 'none' : 'auto' }}
-        />
+    <div
+      // z-[140] is deliberate and load-bearing. The Shorts viewer is itself a modal at
+      // z-[120] with its own close button at z-[130], and this drawer is opened FROM
+      // inside it — so anything below 130 renders underneath the video and reads as a
+      // dimmed ghost behind the backdrop. 140 puts it above both while staying under
+      // the app's genuinely top-level dialogs (150+), which must always win.
+      className="fixed inset-0 z-[140] flex justify-end"
+      // Resident but inert when closed: the whole overlay ignores the pointer unless the
+      // panel is actually open, so a parked drawer never blocks the video, the action rail
+      // or the drag that opens it.
+      style={{ touchAction: 'pan-y', pointerEvents: open ? 'auto' : 'none' }}
+      aria-hidden={!open}
+    >
+      {/* Backdrop dims in proportion to the panel's position — derived from the same
+          MotionValue, so it tracks the finger without a re-render. */}
+      <motion.button
+        type="button"
+        aria-label={t('close') || 'Fechar'}
+        className="absolute inset-0 bg-black/70"
+        onClick={onClose}
+        style={{ opacity: backdropOpacity, pointerEvents: open ? 'auto' : 'none' }}
+        tabIndex={open ? 0 : -1}
+      />
 
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="short-path-title"
-          // Two regimes. While the finger is down the panel is positioned directly from
-          // the drag distance with NO transition, so it tracks 1:1 and never lags behind
-          // the hand. On release the spring takes over and carries it to open or closed —
-          // the same spring family the platform's bottom sheets use, so opening a Path
-          // from a Short and opening a comment sheet from a post feel like one verb on
-          // two different axes.
-          initial={{ x: '100%' }}
-          animate={dragging ? { x: `calc(100% - ${dragReveal}px)` } : { x: 0 }}
-          exit={{ x: '100%' }}
-          transition={dragging ? { duration: 0 } : { type: 'spring', damping: 30, stiffness: 320 }}
-          className={cn(
-            'relative w-full sm:w-[420px] h-full bg-surface border-l border-border',
-            'flex flex-col overflow-y-auto rounded-l-sm',
-          )}
-          // Same reason as the backdrop: mid-drag the card underneath owns the gesture.
-          style={{ pointerEvents: dragging ? 'none' : 'auto' }}
-        >
+      <motion.div
+        role="dialog"
+        aria-modal={open}
+        aria-labelledby="short-path-title"
+        // Position comes straight from the MotionValue the parent writes on every
+        // pointermove. No `animate` prop, no transition: motion writes the transform to
+        // the DOM directly, so the panel is GPU-composited and tracks the hand exactly the
+        // way a native scroll does. The spring only runs on release, driven imperatively
+        // by `animate()` in the effect above.
+        style={{
+          x,
+          // Promotes the panel to its own compositor layer up front, so the first frame of
+          // a drag doesn't pay for layer creation — the usual cause of a stutter on the
+          // very first pixel of movement.
+          willChange: 'transform',
+          pointerEvents: open ? 'auto' : 'none',
+        }}
+        className={cn(
+          'relative w-full sm:w-[420px] h-full bg-surface border-l border-border',
+          'flex flex-col overflow-y-auto rounded-l-sm',
+        )}
+      >
           {/* Header. Sticky so long stage lists don't push the close control out of view
               on a phone. Same top-strip pattern the news modal uses. */}
           <div className="sticky top-0 z-10 flex items-center justify-between gap-3 p-4 border-b border-border bg-surface">
@@ -242,9 +266,8 @@ export function ShortPathDrawer({
               </div>
             )}
           </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>,
+      </motion.div>
+    </div>,
     document.body,
   );
 }
