@@ -14,6 +14,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import {
   fetchContextualPath,
+  fetchContextualPathForShort,
   fetchMyPaths,
   fetchPathDetail,
   fetchPathsConfig,
@@ -117,6 +118,36 @@ export function useContextualPath(
     queryKey: queryKeys.paths.contextual(session?.user.id, postId ?? ''),
     enabled: Boolean(session) && Boolean(postId) && config.contextual_paths_enabled,
     queryFn: () => fetchContextualPath(postId as string),
+  });
+
+  return { contextual: data ?? { found: false }, isLoading };
+}
+
+/**
+ * The thematic Path for the SHORT being watched.
+ *
+ * Same contract as `useContextualPath` — same-for-everyone, `found:false` when there's
+ * no destination match — just wired to a different tag source (`kind='short'`) and a
+ * separate query key so a post and a short with colliding uuids don't share a cache row.
+ */
+export function useContextualPathForShort(
+  shortId: string | null | undefined,
+  options: { enabled?: boolean } = {},
+): { contextual: ContextualPath; isLoading: boolean } {
+  const { session } = useAuth();
+  const config = usePathsConfig();
+
+  const enabled =
+    Boolean(session) &&
+    Boolean(shortId) &&
+    config.contextual_paths_enabled &&
+    (options.enabled ?? true);
+
+  const { data, isLoading } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.paths.contextualShort(session?.user.id, shortId ?? ''),
+    enabled,
+    queryFn: () => fetchContextualPathForShort(shortId as string),
   });
 
   return { contextual: data ?? { found: false }, isLoading };

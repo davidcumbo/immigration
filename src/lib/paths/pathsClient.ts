@@ -115,6 +115,33 @@ export async function fetchContextualPath(postId: string): Promise<ContextualPat
   }
 }
 
+/**
+ * The thematic Path for one Short.
+ *
+ * Mirrors `fetchContextualPath` but keys on `shorts.id`. The server-side RPC
+ * (`paths_contextual_for_short`) also classifies-on-demand if the Short has no tag row
+ * yet — cheap because a Short's caption is small — so the first call for a fresh Short
+ * pays the classification cost, and every subsequent one is a straight lookup.
+ *
+ * Same "found:false is a normal answer" contract as the post variant: the caller renders
+ * nothing rather than substituting an unrelated Path.
+ */
+export async function fetchContextualPathForShort(shortId: string): Promise<ContextualPath> {
+  const none: ContextualPath = { found: false };
+  if (!shortId) return none;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await supabase.rpc('paths_contextual_for_short' as any, {
+      p_short_id: shortId,
+    });
+    if (error || !data) return none;
+    return data as unknown as ContextualPath;
+  } catch (error) {
+    quiet('contextual-short', error);
+    return none;
+  }
+}
+
 /** One Path's stages, with content resolved fresh for this viewer. */
 export async function fetchPathDetail(slug: string, perStage = 3): Promise<PathDetail> {
   try {

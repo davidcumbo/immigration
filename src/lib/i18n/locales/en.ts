@@ -3390,7 +3390,8 @@ const en: Record<string, string> = {
   "mfaResetGoToLogin": "Go to sign in",
   "mfaResetReenableHint": "We recommend re-enabling two-step verification in Settings.",
   "mfaResetInvalidTitle": "Invalid or expired link",
-  "mfaResetInvalidDesc": "This link has already been used or has expired. Request a new one from the verification screen."
+  "mfaResetInvalidDesc": "This link has already been used or has expired. Request a new one from the verification screen.",
+  "pathsOpenPanel": "View Path"
 };
 
 export default en;

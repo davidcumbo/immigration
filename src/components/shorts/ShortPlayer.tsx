@@ -29,6 +29,14 @@ interface ShortPlayerProps {
   muted: boolean;
   surface: ShortsSurface;
   onFirstMeaningfulView?: (shortId: string) => void;
+  /**
+   * External pause request — used by overlays that temporarily take focus over the video
+   * (comment sheet, Path drawer, report modal). When true the video pauses without
+   * changing `isActive`, so the resume path is a clean flip back to `false` rather than a
+   * full deactivate/reactivate cycle. Deliberately additive to the existing
+   * `isActive`-driven lifecycle: `isActive && !pauseOverride` is the play condition.
+   */
+  pauseOverride?: boolean;
 }
 
 /**
@@ -59,6 +67,7 @@ export function ShortPlayer({
   muted,
   surface,
   onFirstMeaningfulView,
+  pauseOverride = false,
 }: ShortPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [paused, setPaused] = useState(false);
@@ -154,11 +163,12 @@ export function ShortPlayer({
     const video = videoRef.current;
     if (!video) return;
 
-    if (!isActive) {
+    if (!isActive || pauseOverride) {
       video.pause();
-      // Rewind so returning to a short starts it again rather than resuming a stale
-      // position the viewer has long forgotten.
-      if (video.currentTime > 0) video.currentTime = 0;
+      // Rewind only on true inactivity — a pauseOverride (e.g. Path drawer open on this
+      // exact short) is TEMPORARY, and the viewer expects to resume from where the video
+      // was when they closed the overlay.
+      if (!isActive && video.currentTime > 0) video.currentTime = 0;
       setPaused(false);
       // Pausing stops PLAYBACK; it does not stop the browser finishing the download it
       // already started. For a card that is no longer next in line, re-running resource
@@ -185,7 +195,7 @@ export function ShortPlayer({
     };
     void play();
     return () => { cancelled = true; };
-  }, [isActive, isNext, videoUrl]);
+  }, [isActive, isNext, pauseOverride, videoUrl]);
 
   // Leaving the tab (or backgrounding the app) must stop audio and stop burning data.
   useEffect(() => {

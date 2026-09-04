@@ -3390,7 +3390,8 @@ const pt: Record<string, string> = {
   "mfaResetGoToLogin": "Ir para o início de sessão",
   "mfaResetReenableHint": "Recomendamos que volte a ativar a verificação em dois passos nas Definições.",
   "mfaResetInvalidTitle": "Link inválido ou expirado",
-  "mfaResetInvalidDesc": "Este link já foi usado ou expirou. Peça um novo a partir do ecrã de verificação."
+  "mfaResetInvalidDesc": "Este link já foi usado ou expirou. Peça um novo a partir do ecrã de verificação.",
+  "pathsOpenPanel": "Ver Path"
 };
 
 export default pt;

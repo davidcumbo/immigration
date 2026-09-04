@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bookmark, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
+  Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Send, UserPlus,
   Volume2, VolumeX, X,
 } from 'lucide-react';
 import { socialApi } from '../../lib/socialApi';
@@ -25,6 +25,9 @@ import { Avatar } from '../Avatar';
 import { CommentSection } from '../CommentSection';
 import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
+import { ShortPathDrawer } from './ShortPathDrawer';
+import { useContextualPathForShort, useMyPaths } from '../../hooks/usePaths';
+import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
 
 interface ShortCardProps {
@@ -100,6 +103,59 @@ export function ShortCard({
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState<'like' | 'save' | 'follow' | null>(null);
   const [expanded, setExpanded] = useState(false);
+
+  // --- Swipe-right Path panel -------------------------------------------------------
+  //
+  // Only the ACTIVE card runs the Paths queries — otherwise every mounted card in the
+  // feed would fire RPCs just to sit idle. Contextual for THIS short comes first; the
+  // viewer's HIGH-confidence Paths are the fallback for shorts with no destination match
+  // (the common case, since only a fraction of shorts name a country).
+  const [pathDrawer, setPathDrawer] = useState(false);
+  const { contextual: shortPath } = useContextualPathForShort(short.id, { enabled: isActive });
+  const { paths: myPaths } = useMyPaths();
+
+  // The gesture only OPENS a drawer if we have something to show. Silent when both
+  // contextual and personalized are empty — no empty panel, no "sorry" state.
+  const hasPathToShow = shortPath.found || myPaths.length > 0;
+
+  const openPath = useCallback(() => {
+    if (!hasPathToShow || pathDrawer) return;
+    setPathDrawer(true);
+    // Stamped with surface='shorts' so admin analytics can tell Short-driven Path opens
+    // apart from post-driven ones. Fires on OPEN, so the CTR denominator is "the reader
+    // asked for a Path", not "we happened to have one".
+    const pathId = shortPath.found ? shortPath.path?.id : myPaths[0]?.id;
+    if (pathId) {
+      recordPathSignal({ type: 'path_contextual_impression', pathId }, 'shorts');
+    }
+  }, [hasPathToShow, pathDrawer, shortPath, myPaths]);
+
+  // Horizontal-swipe detector. Pointer-based (no library — StoryLightbox precedent) with
+  // a 50px threshold and a horizontal-dominance check so a diagonal drag that is mostly
+  // vertical is left to the browser's scroll-snap feed underneath.
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    // Only track touch/pen. Mouse users have keyboard + the Compass rail button.
+    if (e.pointerType === 'mouse') return;
+    dragStart.current = { x: e.clientX, y: e.clientY };
+  }, []);
+  const onPointerUp = useCallback((e: React.PointerEvent) => {
+    const start = dragStart.current;
+    dragStart.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    // LEFT-swipe (drawer slides in from the right, so the reader pulls the content left).
+    // Threshold matches StoryLightbox. Horizontal dominance test lets vertical scroll win.
+    if (dx < -50 && Math.abs(dx) > Math.abs(dy)) openPath();
+  }, [openPath]);
+
+  // Escape/route-change safety: if the reader scrolls to a neighbour (isActive → false)
+  // while the drawer is open, close it. Otherwise the drawer stays anchored to a Path
+  // whose short is no longer on screen.
+  useEffect(() => {
+    if (!isActive && pathDrawer) setPathDrawer(false);
+  }, [isActive, pathDrawer]);
 
   const requireAuth = useCallback(() => {
     if (user) return true;
@@ -213,6 +269,13 @@ export function ShortCard({
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-black"
       aria-roledescription="Short"
       aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
+      // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
+      // the pointer handler below only tracks horizontal intent. Without this, a firm
+      // horizontal drag would swallow the vertical gesture underneath.
+      style={{ touchAction: 'pan-y' }}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => { dragStart.current = null; }}
     >
       <ShortPlayer
         short={short}
@@ -226,6 +289,9 @@ export function ShortCard({
         isNext={isNext}
         muted={muted}
         surface={surface}
+        // Pause the video while any overlay steals focus. Same principle as when the
+        // comment sheet is open: the reader is no longer looking at the video.
+        pauseOverride={pathDrawer || comments}
       />
 
       {/*
@@ -280,6 +346,20 @@ export function ShortCard({
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
           <Send size={20} />
         </RailButton>
+
+        {/* Path button — the button-based entry point for people who don't swipe
+            (desktop mouse users, screen-reader users, keyboard nav). Only rendered when
+            we actually have something to show, so it never becomes a dead affordance.
+            The swipe-left gesture on the section itself is the primary way in on touch. */}
+        {isActive && hasPathToShow && (
+          <RailButton
+            label={t('pathsOpenPanel') || 'Ver Path'}
+            active={pathDrawer}
+            onClick={openPath}
+          >
+            <Compass size={20} />
+          </RailButton>
+        )}
 
         <RailButton label="Mais opções" onClick={() => setMenu(true)}>
           <MoreVertical size={20} />
@@ -434,6 +514,17 @@ export function ShortCard({
             }
           />
         </div>
+      )}
+
+      {/* Right-side Path drawer. Portals to document.body (see ShortPathDrawer for why)
+          and is gated on `pathDrawer`, so a neighbouring short becoming active
+          (isActive→false) tears it down via the effect above. */}
+      {pathDrawer && (
+        <ShortPathDrawer
+          contextual={shortPath}
+          myPaths={myPaths}
+          onClose={() => setPathDrawer(false)}
+        />
       )}
     </section>
   );

@@ -308,6 +308,12 @@ export const queryKeys = {
      */
     contextual: (viewerId: ViewerId, postId: string) =>
       viewerScoped(['paths', 'contextual', postId], viewerId),
+    // Deliberately a different sub-key ('contextual-short') from the post variant above:
+    // shorts and posts share a uuid space via `path_content_tags.target_id`, and while
+    // collisions are astronomically improbable, keying them together would let a cached
+    // post row satisfy a short query and vice versa. Two keys, no risk.
+    contextualShort: (viewerId: ViewerId, shortId: string) =>
+      viewerScoped(['paths', 'contextual-short', shortId], viewerId),
     detail: (viewerId: ViewerId, slug: string) =>
       viewerScoped(['paths', 'detail', slug], viewerId),
     adminOverview: (viewerId: ViewerId, days: number) =>

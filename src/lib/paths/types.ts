@@ -106,7 +106,12 @@ export type PathSurface =
   | 'path_view'
   | 'path_indicator'
   | 'feed'
-  | 'search';
+  | 'search'
+  // A Path was surfaced from the Shorts viewer via the swipe-right side panel — kept
+  // distinct from `video_page` so the admin can compare CTR of the two channels
+  // independently (the two surfaces have different intent shapes: a Short is a passing
+  // frame in a stream, a long video is a deliberate landing).
+  | 'shorts';
 
 export interface PathSignal {
   type: PathSignalType;

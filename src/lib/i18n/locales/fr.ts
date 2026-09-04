@@ -3390,7 +3390,8 @@ const fr: Record<string, string> = {
   "mfaResetGoToLogin": "Aller à la connexion",
   "mfaResetReenableHint": "Nous recommandons de réactiver la double authentification dans les Paramètres.",
   "mfaResetInvalidTitle": "Lien invalide ou expiré",
-  "mfaResetInvalidDesc": "Ce lien a déjà été utilisé ou a expiré. Demandez-en un nouveau depuis l’écran de vérification."
+  "mfaResetInvalidDesc": "Ce lien a déjà été utilisé ou a expiré. Demandez-en un nouveau depuis l’écran de vérification.",
+  "pathsOpenPanel": "Voir le Path"
 };
 
 export default fr;

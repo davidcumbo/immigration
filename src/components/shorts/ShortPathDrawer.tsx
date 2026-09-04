@@ -1,0 +1,224 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { Link } from 'react-router-dom';
+import { X, Compass } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { cn } from '../../lib/utils';
+import { recordPathSignal } from '../../lib/paths/signals';
+import { pathActions, type PathActionContext } from '../../lib/paths/deepLinks';
+import type { ContextualPath, PathSummary } from '../../lib/paths/types';
+
+/**
+ * The right-side Path drawer, opened from the Shorts viewer with a swipe-right gesture.
+ *
+ * Design contract:
+ *   * Full-cover on mobile (`inset-0`), 420px right-anchored on desktop — the reader is
+ *     inside a scroll-snap vertical feed on their phone, so half-a-screen would leave the
+ *     Short competing with the Path for attention on a device that has no room for both.
+ *   * Backdrop is a SIBLING of the sheet, not its parent — same rule as NewsPreviewModal
+ *     and StoryLightbox: as a parent the backdrop's exit fade multiplies into the sheet
+ *     and closing reads as a flat fade rather than the sheet sliding out.
+ *   * Escape closes; body-scroll locked while open (the swipe-vertical feed underneath is
+ *     the browser scroller, and unlocked scroll would drag it too).
+ *   * Portal to `document.body` — rendered inside the ShortCard the drawer would inherit
+ *     that card's `absolute inset-0` stacking and get clipped by its rounded corners.
+ *
+ * Fallback chain:
+ *   * `contextual.found === true` → single card for THIS short's Path (destination match).
+ *   * else `myPaths[0]` → the viewer's HIGH-confidence personalized Path (deliberately
+ *     announced with different wording — "based on your activity" — so the two states
+ *     are visibly distinct).
+ *   * else this component is never rendered by the parent; the parent's own gate
+ *     decides whether to open the drawer at all, matching the "no match → nothing"
+ *     product decision.
+ */
+
+interface ShortPathDrawerProps {
+  /** Present when there's a Path that matches THIS specific short. */
+  contextual: ContextualPath;
+  /** The viewer's own HIGH-confidence Paths, used as the fallback when contextual has none. */
+  myPaths: PathSummary[];
+  onClose: () => void;
+}
+
+export function ShortPathDrawer({ contextual, myPaths, onClose }: ShortPathDrawerProps) {
+  const { t, language } = useLanguage();
+
+  // The single Path we're going to render. Contextual wins; else fall back to the viewer's
+  // most-confident personalized Path. The parent already checked that at least one exists
+  // before mounting us, but defend against a race where both drain between mount and paint.
+  const contextualHit = contextual.found && contextual.path ? contextual.path : null;
+  const fallbackHit = !contextualHit && myPaths.length > 0 ? myPaths[0] : null;
+  const activePath = contextualHit ?? fallbackHit;
+
+  // Escape closes; body scroll locked so the vertical scroll-snap feed underneath doesn't
+  // start dragging when the reader flicks inside the drawer.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose]);
+
+  if (typeof document === 'undefined' || !activePath) return null;
+
+  const title = language === 'en' ? activePath.title_pt || activePath.title_en : activePath.title_pt;
+  const stageLabels = contextualHit
+    ? (contextual.stages ?? [])
+        .map((stage) => (language === 'en' ? stage.title_en : stage.title_pt))
+        .filter(Boolean)
+    : [];
+
+  // Deep-link chips into real HIMMIH modules (Jobs / Housing / Specialists / …) — same
+  // module-crossing action set the long-video page uses, so a swipe-right on a short and
+  // a scroll-below on a long video route to the same destinations for the same Path.
+  const actionContext: PathActionContext = {
+    country: activePath.destination_country ?? null,
+    city: activePath.destination_city ?? null,
+    industry: activePath.industry ?? null,
+  };
+  const actions = pathActions(activePath.type, actionContext);
+
+  return createPortal(
+    <AnimatePresence>
+      <div
+        key="short-path-drawer"
+        className="fixed inset-0 z-[100] flex justify-end"
+        // Vertical pan-y stays with the browser (the Shorts feed underneath) so the drawer
+        // itself doesn't hijack scroll intent that the user aimed at the video.
+        style={{ touchAction: 'pan-y' }}
+      >
+        <motion.button
+          type="button"
+          aria-label={t('close') || 'Fechar'}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="absolute inset-0 bg-black/70"
+          onClick={onClose}
+        />
+
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="short-path-title"
+          // Slide from the right. Same spring family the platform's bottom sheets use, so
+          // opening a Path from a Short and opening a comment sheet from a post feel
+          // like the same interaction verb — just a different axis.
+          initial={{ x: '100%' }}
+          animate={{ x: 0 }}
+          exit={{ x: '100%' }}
+          transition={{ type: 'spring', damping: 30, stiffness: 320 }}
+          className={cn(
+            'relative w-full sm:w-[420px] h-full bg-surface border-l border-border',
+            'flex flex-col overflow-y-auto rounded-l-sm',
+          )}
+        >
+          {/* Header. Sticky so long stage lists don't push the close control out of view
+              on a phone. Same top-strip pattern the news modal uses. */}
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 p-4 border-b border-border bg-surface">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-accent min-w-0">
+              <Compass size={12} className="shrink-0" />
+              <span className="truncate">
+                {contextualHit
+                  ? t('pathsExploreTopic') || 'Explorar este tema'
+                  : t('pathsBasedOnActivity') || 'Com base na tua atividade'}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('close') || 'Fechar'}
+              className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="p-5">
+            {/* Title block. Icon + name + optional stage labels — mirrors ContextualPathCard
+                so a reader who saw it on a long video recognises the shape here. */}
+            <div className="flex items-start gap-3">
+              <span aria-hidden="true" className="text-2xl leading-none mt-0.5 shrink-0">
+                {activePath.icon || '🧭'}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="short-path-title" className="text-base font-semibold text-foreground leading-snug">
+                  {title}
+                </h2>
+                {stageLabels.length > 0 && (
+                  <p className="text-xs font-bold text-muted-foreground mt-1 line-clamp-2">
+                    {stageLabels.join(' · ')}
+                  </p>
+                )}
+                {activePath.destination_country && !contextualHit && (
+                  // Only shown on the fallback branch: the reader knows their own recent
+                  // activity, but a summary of what "based on your activity" boils down to
+                  // is more informative than a naked title.
+                  <p className="text-xs font-bold text-muted-foreground mt-1">
+                    {activePath.destination_country}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Primary CTA — opens the Path detail page. Signal fires before navigation so
+                the CTR denominator/numerator both stamp with surface='shorts', and the
+                admin sees Path opens from the Shorts channel as their own counter. */}
+            <Link
+              to={`/paths/${activePath.slug}`}
+              onClick={() =>
+                recordPathSignal({ type: 'path_contextual_open', pathId: activePath.id }, 'shorts')
+              }
+              className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+            >
+              {t('pathsExplorePath') || 'Explorar'}
+            </Link>
+
+            {/* Cross-module action chips. Same set as PathActions, inlined here rather
+                than nesting that component so the drawer stays one file and the actions
+                report surface='shorts' consistently. */}
+            {actions.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-xs font-bold text-muted-foreground mb-3">
+                  {t('pathsTakeAction') || 'Passar à ação'}
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {actions.map((action) => (
+                    <Link
+                      key={action.key}
+                      to={action.href}
+                      onClick={() => {
+                        recordPathSignal(
+                          { type: 'path_action_click', pathId: activePath.id },
+                          'shorts',
+                        );
+                        recordPathSignal(
+                          { type: action.signalType, pathId: activePath.id, intentType: activePath.type },
+                          'shorts',
+                        );
+                      }}
+                      className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-surface-2 border border-border font-semibold text-xs text-foreground rounded-sm transition-all active:scale-95 hover:border-accent/30"
+                    >
+                      <span aria-hidden="true">{action.icon}</span>
+                      <span className="truncate">{t(action.labelKey) || action.key}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </div>
+    </AnimatePresence>,
+    document.body,
+  );
+}
