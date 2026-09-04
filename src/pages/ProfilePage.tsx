@@ -1227,14 +1227,9 @@ export function ProfilePage() {
                 </PostCarousel>
               )}
 
-              {/* Labels the CURRENT slide, so an event slide is never mislabelled
-                  as sponsored content. Sits bottom-right because the top-right
-                  corner now carries the owner's edit control, as on BusinessPage. */}
-              {coverSlides[currentAdIndex] && (
-                <div className="absolute bottom-3 right-3 bg-black/40 backdrop-blur-md text-xs font-semibold tracking-[0.2em] text-white/70 px-2 py-0.5 rounded-sm border border-white/10 z-30 pointer-events-none">
-                  {coverSlides[currentAdIndex].kind === 'ad' ? t('sponsored') : t('events')}
-                </div>
-              )}
+              {/* The bottom-right slide label ("Patrocinado" / "Eventos") was removed
+                  at the owner's request — the cover keeps only the carousel indicator
+                  and the two round controls. */}
 
               {/* Same cover controls as the specialist page: a round back button
                   on the left, and the owner's edit shortcut on the right. */}
