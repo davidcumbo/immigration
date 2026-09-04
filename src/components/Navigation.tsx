@@ -146,7 +146,9 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center overflow-hidden shrink-0 border border-accent-hover">
             <span className="font-black text-black text-sm">I</span>
           </div>
-          <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH</span>
+          {/* Visible at every width on Home (mobile included, at the owner's request);
+              other routes keep it icon-only until `lg`, unchanged. */}
+          <span className={cn("font-bold text-foreground text-base", isHome ? "block" : "hidden lg:block")}>HIMMIH</span>
         </Link>
       </div>
 
