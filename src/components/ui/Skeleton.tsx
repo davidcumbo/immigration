@@ -36,7 +36,9 @@ export function PostSkeleton() {
 export function ProfileSkeleton() {
   return (
     <section data-static-shell="profile-card" aria-busy="true" className="space-y-6">
-      <div className="h-48 w-full rounded-sm bg-surface overflow-hidden relative border border-border">
+      {/* Same height as the real cover it stands in for (ProfilePage / BusinessPage,
+          which in turn track the group banner in ChatGroupPage). */}
+      <div className="h-32 md:h-48 w-full rounded-sm bg-surface overflow-hidden relative border border-border">
         <Skeleton className="w-full h-full" />
         <div className="absolute -bottom-12 left-8">
           <Skeleton className="w-24 h-24 rounded-full border-4 border-surface" />

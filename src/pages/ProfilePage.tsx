@@ -1156,8 +1156,14 @@ export function ProfilePage() {
                 dot indicators, arrows and keyboard nav — and stays consistent
                 with the carousels in the feed. The timer above just moves the
                 controlled index; the carousel animates the transition. */}
+            {/* Mobile: full-bleed, same as the specialist page (BusinessPage.tsx).
+                `-mx-1 -mt-4` cancel the wrapper's `px-1 pt-4`, so the cover reaches
+                both screen edges and its top meets the fixed 48px navbar with no
+                seam — hence `border-b` instead of `border-y` under sm.
+                `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every
+                cover on the platform is the same size. */}
             <section
-              className="relative h-40 sm:h-48 md:h-56 overflow-hidden bg-surface-2 border-y sm:border border-border sm:rounded-sm"
+              className="relative -mx-1 -mt-4 h-32 border-b sm:mx-0 sm:mt-0 sm:rounded-sm sm:border md:h-48 overflow-hidden bg-surface-2 border-border"
               onMouseEnter={() => setIsAdPaused(true)}
               onMouseLeave={() => setIsAdPaused(false)}
               onFocusCapture={() => setIsAdPaused(true)}

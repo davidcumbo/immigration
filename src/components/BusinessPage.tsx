@@ -1819,7 +1819,15 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             <main className="lg:col-span-8 min-w-0">
               {/* The platform keeps its cover, while the information below follows
                   the compact hierarchy users expect from an Instagram profile. */}
-              <section className="relative h-40 sm:h-48 md:h-56 overflow-hidden bg-surface-2 border-y sm:border border-border sm:rounded-sm">
+              {/* Mobile: the cover is full-bleed. `-mx-1 -mt-4` cancel the wrapper's
+                  own `px-1 pt-4` (and the 0.25rem `platform-mobile-card-gutter`
+                  override, which resolves to the same 4px), so it reaches both screen
+                  edges and its top edge meets the fixed 48px navbar with no seam —
+                  hence `border-b` rather than `border-y` under sm. From sm up the
+                  card keeps its full border and radius.
+                  `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every
+                  cover on the platform is the same size. */}
+              <section className="relative -mx-1 -mt-4 h-32 border-b sm:mx-0 sm:mt-0 sm:rounded-sm sm:border md:h-48 overflow-hidden bg-surface-2 border-border">
                 {profile.cover ? (
                   <img
                     src={profile.cover}
