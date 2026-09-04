@@ -26,7 +26,7 @@ import { Avatar } from '../Avatar';
 import { CommentSection } from '../CommentSection';
 import { ShortAdOverlay } from './ShortAdOverlay';
 import { ShortPlayer } from './ShortPlayer';
-import { ShortPathDrawer } from './ShortPathDrawer';
+import { ShortPathDrawer, shortPathPanelWidth } from './ShortPathDrawer';
 import { useContextualPathForShort, useMyPaths } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
@@ -172,13 +172,30 @@ export function ShortCard({
    *
    * `panelWidth` = fully closed (off-screen right), 0 = fully open.
    */
-  const drawerX = useMotionValue(9999);
+  // Initialised to the real parked position, NOT a sentinel. Starting at an arbitrary
+  // large number meant the very first effect run animated the panel from far off-screen
+  // into place — a transition nobody asked for that was visible as a twitch each time a
+  // new card became active while scrolling.
+  const drawerX = useMotionValue(shortPathPanelWidth());
   const [dragging, setDragging] = useState(false);
 
-  const measurePanel = useCallback(
-    () => (typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth)),
-    [],
-  );
+  const measurePanel = useCallback(shortPathPanelWidth, []);
+
+  // Re-park on rotate/resize. The panel's width is viewport-derived, so a device rotation
+  // while it is closed would otherwise leave it parked at the OLD width — i.e. partly on
+  // screen — until the next drag corrected it.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => {
+      if (!pathDrawer && !dragging) drawerX.set(shortPathPanelWidth());
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, [pathDrawer, dragging, drawerX]);
 
   // Everything the gesture needs, in refs, so the native listeners below never have to be
   // torn down and re-attached when a callback identity changes mid-drag.
@@ -224,6 +241,22 @@ export function ShortCard({
     // overshoot open nor be pushed further closed than it already is.
     drawerX.set(Math.max(0, Math.min(st.width, st.width + dx)));
     return true;
+  }, [drawerX]);
+
+  /**
+   * Abandon the gesture and snap the panel back, without opening.
+   *
+   * Used when the feed starts scrolling underneath us: the reader is changing Short, not
+   * asking for a Path, and the panel must not so much as twitch in response.
+   */
+  const cancelDrag = useCallback(() => {
+    const st = dragState.current;
+    dragState.current = null;
+    if (!st) return;
+    if (st.axis === 'horizontal') {
+      setDragging(false);
+      animate(drawerX, st.width, { type: 'spring', damping: 30, stiffness: 320 });
+    }
   }, [drawerX]);
 
   const finishDrag = useCallback(() => {
@@ -287,6 +320,24 @@ export function ShortCard({
       node.removeEventListener('touchcancel', finishDrag);
     };
   }, [beginDrag, moveDrag, finishDrag]);
+
+  /**
+   * The feed scrolling is an unambiguous "I am changing Short, not opening a Path".
+   *
+   * The axis test already refuses to claim a mostly-vertical gesture, but it decides on
+   * the first 8px — a drag that starts sideways and turns into a scroll would otherwise
+   * keep the panel half-out while the feed moves underneath it. Listening to the scroller
+   * itself catches that case at the source: any scroll aborts the drag outright and springs
+   * the panel closed, so it can never appear except as the result of a deliberate sideways
+   * pull that stayed sideways.
+   */
+  useEffect(() => {
+    const node = sectionRef.current;
+    const scroller = node?.closest('.snap-y') as HTMLElement | null;
+    if (!scroller) return;
+    scroller.addEventListener('scroll', cancelDrag, { passive: true });
+    return () => scroller.removeEventListener('scroll', cancelDrag);
+  }, [cancelDrag]);
 
   // Mouse path, kept on React's pointer events. Desktop has no scroll-arbitration problem
   // to fight, and pointer capture is the cleaner way to survive the cursor leaving the card.

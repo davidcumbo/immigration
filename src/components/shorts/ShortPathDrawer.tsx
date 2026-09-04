@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { animate, motion, useTransform, type MotionValue } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -8,6 +8,20 @@ import { cn } from '../../lib/utils';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { pathActions, type PathActionContext } from '../../lib/paths/deepLinks';
 import type { ContextualPath, PathSummary } from '../../lib/paths/types';
+
+/**
+ * The panel's rendered width in px — the single source of truth for "fully parked".
+ *
+ * MUST track the panel's own `w-full sm:w-[420px]` classes exactly. They disagreed once
+ * (this measured `min(420, innerWidth)` while the CSS used a 640px breakpoint) and on any
+ * screen between 420 and 640 the panel parked short of its own width, leaving a permanent
+ * sliver of it stuck to the right edge — visible as a flicker while scrolling the feed.
+ * `640` is Tailwind's `sm` breakpoint; if that class changes, change this with it.
+ */
+export function shortPathPanelWidth(): number {
+  if (typeof window === 'undefined') return 420;
+  return window.innerWidth >= 640 ? 420 : window.innerWidth;
+}
 
 /**
  * The right-side Path drawer, opened from the Shorts viewer with a swipe-right gesture.
@@ -63,19 +77,28 @@ export function ShortPathDrawer({
   // Backdrop opacity tracks the panel's position, so a half-finished drag reads as
   // half-committed. Derived from the same MotionValue — also off the render path.
   const backdropOpacity = useTransform(x, (value) => {
-    const width = typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth);
+    const width = shortPathPanelWidth();
     return Math.max(0, Math.min(1, 1 - value / width));
   });
 
   // The panel is mounted for as long as the card is active, so `open` changing is what
   // animates it — not a mount. Springs from wherever the drag left it, so there is never
   // a jump between letting go and settling.
+  //
+  // On the FIRST run it snaps instead of animating: the panel is already parked correctly
+  // at mount, and springing it "into" a position it is already in produced a visible
+  // twitch every time scrolling made a new card active.
+  const settled = useRef(false);
   useEffect(() => {
     if (dragging) return; // the finger owns the position; do not fight it
-    const width = typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth);
-    const controls = animate(x, open ? 0 : width, {
-      type: 'spring', damping: 30, stiffness: 320,
-    });
+    const width = shortPathPanelWidth();
+    const target = open ? 0 : width;
+    if (!settled.current) {
+      settled.current = true;
+      x.set(target);
+      return;
+    }
+    const controls = animate(x, target, { type: 'spring', damping: 30, stiffness: 320 });
     return () => controls.stop();
   }, [open, dragging, x]);
 
