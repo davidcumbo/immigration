@@ -180,72 +180,139 @@ export function ShortCard({
     [],
   );
 
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if (!hasPathToShow || pathDrawer) return;
+  // Everything the gesture needs, in refs, so the native listeners below never have to be
+  // torn down and re-attached when a callback identity changes mid-drag.
+  const gestureDeps = useRef({ hasPathToShow, pathDrawer, openPath });
+  gestureDeps.current = { hasPathToShow, pathDrawer, openPath };
+
+  /** Shared drag core, driven by either a touch or a mouse stream. */
+  const beginDrag = useCallback((clientX: number, clientY: number, time: number) => {
+    const { hasPathToShow: can, pathDrawer: isOpen } = gestureDeps.current;
+    if (!can || isOpen) return;
     const width = measurePanel();
     drawerX.set(width);
     dragState.current = {
-      x: e.clientX, y: e.clientY, axis: 'undecided', pointerId: e.pointerId,
-      width, lastX: e.clientX, lastT: e.timeStamp, velocity: 0,
+      x: clientX, y: clientY, axis: 'undecided', pointerId: -1,
+      width, lastX: clientX, lastT: time, velocity: 0,
     };
-  }, [hasPathToShow, pathDrawer, measurePanel, drawerX]);
+  }, [measurePanel, drawerX]);
 
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
+  /** Returns true once the gesture is ours, so the caller knows to preventDefault. */
+  const moveDrag = useCallback((clientX: number, clientY: number, time: number): boolean => {
     const st = dragState.current;
-    if (!st) return;
-    const dx = e.clientX - st.x;
-    const dy = e.clientY - st.y;
+    if (!st) return false;
+    const dx = clientX - st.x;
+    const dy = clientY - st.y;
 
     // Decide the axis once, after ~8px of travel — enough to tell a deliberate sideways
     // pull from the first pixels of a vertical flick.
     if (st.axis === 'undecided') {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
       st.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
-      if (st.axis === 'horizontal') {
-        // Capture so the rest of the gesture comes back to this element even when the
-        // cursor crosses the video, the action rail, or leaves the card entirely.
-        try { (e.currentTarget as HTMLElement).setPointerCapture(st.pointerId); } catch { /* not fatal */ }
-        // One render, at the moment the gesture is claimed — never per move.
-        setDragging(true);
-      }
+      if (st.axis === 'horizontal') setDragging(true); // one render, at claim time only
     }
-    if (st.axis !== 'horizontal') return;
+    if (st.axis !== 'horizontal') return false;
 
-    // Velocity in px/ms, sampled between moves. Used on release so a fast flick opens even
-    // when it did not travel far — the same forgiveness a native scroll has.
-    const dt = e.timeStamp - st.lastT;
-    if (dt > 0) st.velocity = (e.clientX - st.lastX) / dt;
-    st.lastX = e.clientX;
-    st.lastT = e.timeStamp;
+    // Velocity in px/ms. Used on release so a fast flick opens even when it did not travel
+    // far — the same forgiveness a native scroll has.
+    const dt = time - st.lastT;
+    if (dt > 0) st.velocity = (clientX - st.lastX) / dt;
+    st.lastX = clientX;
+    st.lastT = time;
 
-    // Dragging LEFT pulls the panel in from the right edge — the panel follows the hand,
-    // which is what makes it read as dragging rather than as a hidden shortcut. Clamped so
-    // it can neither overshoot open nor be pushed further closed than it already is.
+    // Dragging LEFT pulls the panel in from the right edge. Clamped so it can neither
+    // overshoot open nor be pushed further closed than it already is.
     drawerX.set(Math.max(0, Math.min(st.width, st.width + dx)));
+    return true;
   }, [drawerX]);
 
-  const endDrag = useCallback((e: React.PointerEvent) => {
+  const finishDrag = useCallback(() => {
     const st = dragState.current;
     dragState.current = null;
     if (!st || st.axis !== 'horizontal') return;
-
-    try { (e.currentTarget as HTMLElement).releasePointerCapture(st.pointerId); } catch { /* already gone */ }
     setDragging(false);
 
     // Open if it travelled past a third of the way, OR if it was released as a fast
     // leftward flick. Distance alone punishes a quick confident gesture; velocity alone
     // fires on a twitch. Together they behave the way a scroll does.
     const revealed = st.width - drawerX.get();
-    const flicked = st.velocity < -0.5;
-    const opened = revealed > st.width / 3 || flicked;
+    const opened = revealed > st.width / 3 || st.velocity < -0.5;
 
-    // Hand off to a spring from wherever the finger left it, so there is no jump between
-    // the drag and the settle.
-    animate(drawerX, opened ? 0 : st.width, {
-      type: 'spring', damping: 30, stiffness: 320,
-    });
-    if (opened) openPath();
-  }, [drawerX, openPath]);
+    // Spring from wherever the finger left it, so there is no jump between drag and settle.
+    animate(drawerX, opened ? 0 : st.width, { type: 'spring', damping: 30, stiffness: 320 });
+    if (opened) gestureDeps.current.openPath();
+  }, [drawerX]);
+
+  /**
+   * NATIVE touch listeners, attached with `{ passive: false }`.
+   *
+   * This is the whole reason the gesture did nothing on a phone. React registers its
+   * `onTouchMove` as a PASSIVE listener, which means `preventDefault()` inside a React
+   * touch handler is silently ignored — and inside this `overflow-y-auto` scroll-snap feed
+   * the browser then claims the gesture as a scroll and cancels the pointer stream
+   * mid-drag. `touch-action: pan-y` narrows what the browser will claim but does not
+   * guarantee we keep receiving events once it starts arbitrating.
+   *
+   * Attaching by hand lets us call `preventDefault()` the moment the drag is decided to be
+   * horizontal, which definitively takes the gesture from the scroller for its duration.
+   */
+  const sectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return; // ignore pinch/multi-touch entirely
+      const touch = e.touches[0];
+      beginDrag(touch.clientX, touch.clientY, e.timeStamp);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      // Claim the gesture the instant it is ours — otherwise the scroll-snap container
+      // takes it and our stream dies.
+      if (moveDrag(touch.clientX, touch.clientY, e.timeStamp) && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    node.addEventListener('touchstart', onTouchStart, { passive: true });
+    node.addEventListener('touchmove', onTouchMove, { passive: false });
+    node.addEventListener('touchend', finishDrag, { passive: true });
+    node.addEventListener('touchcancel', finishDrag, { passive: true });
+    return () => {
+      node.removeEventListener('touchstart', onTouchStart);
+      node.removeEventListener('touchmove', onTouchMove);
+      node.removeEventListener('touchend', finishDrag);
+      node.removeEventListener('touchcancel', finishDrag);
+    };
+  }, [beginDrag, moveDrag, finishDrag]);
+
+  // Mouse path, kept on React's pointer events. Desktop has no scroll-arbitration problem
+  // to fight, and pointer capture is the cleaner way to survive the cursor leaving the card.
+  const onPointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return; // touch is handled natively above
+    beginDrag(e.clientX, e.clientY, e.timeStamp);
+    if (dragState.current) dragState.current.pointerId = e.pointerId;
+  }, [beginDrag]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const claimed = moveDrag(e.clientX, e.clientY, e.timeStamp);
+    const st = dragState.current;
+    if (claimed && st && st.pointerId >= 0) {
+      try { (e.currentTarget as HTMLElement).setPointerCapture(st.pointerId); } catch { /* not fatal */ }
+    }
+  }, [moveDrag]);
+
+  const onPointerUp = useCallback((e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const st = dragState.current;
+    if (st && st.pointerId >= 0) {
+      try { (e.currentTarget as HTMLElement).releasePointerCapture(st.pointerId); } catch { /* gone */ }
+    }
+    finishDrag();
+  }, [finishDrag]);
 
   // Escape/route-change safety: if the reader scrolls to a neighbour (isActive → false)
   // while the drawer is open, close it. Otherwise the drawer stays anchored to a Path
@@ -369,11 +436,12 @@ export function ShortCard({
       // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
       // the pointer handler below only tracks horizontal intent. Without this, a firm
       // horizontal drag would swallow the vertical gesture underneath.
+      ref={sectionRef}
       style={{ touchAction: 'pan-y' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
       <ShortPlayer
         short={short}
