@@ -20,7 +20,11 @@ export function PageHeader({ icon, title, subtitle, backTo, onBack, right, class
 
   return (
     <>
-      <header className={cn(showOnMobile ? 'flex' : 'hidden md:flex', 'mb-8 flex-col items-start justify-between gap-5 border-b border-border pb-7 pt-10 md:flex-row md:items-center', className)}>
+      {/* `dark:border-transparent`: in dark mode the page background is pure black
+          (see index.css), so this divider no longer separates two different
+          surfaces — it just reads as a stray light line across solid black. Light
+          mode keeps the line; it still separates the title from the paper canvas. */}
+      <header className={cn(showOnMobile ? 'flex' : 'hidden md:flex', 'mb-8 flex-col items-start justify-between gap-5 border-b border-border dark:border-transparent pb-7 pt-10 md:flex-row md:items-center', className)}>
         <div className="flex min-w-0 flex-col gap-2.5">
           <div className="flex items-center gap-3.5">
             {backTo ? (

@@ -1408,7 +1408,7 @@ export function ChatGroupPage() {
   );
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-48px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
+    <div className="flex flex-col min-h-[calc(100vh-44px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
         {/* Centered Banner Wrapper */}
@@ -1724,7 +1724,7 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <div 
                 className={cn(
-                  isFullChat && "fixed inset-0 md:top-[48px] md:bottom-0 md:left-56 lg:left-64 md:right-0 z-[90] flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
+                  isFullChat && "fixed inset-0 md:top-11 md:bottom-0 md:left-56 lg:left-64 md:right-0 z-[90] flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
                 )}
                 onClick={isFullChat ? () => setIsFullChat(false) : undefined}
               >
@@ -1733,12 +1733,15 @@ export function ChatGroupPage() {
                   className={cn(
                     "bg-surface border border-border overflow-hidden flex flex-col relative transition-all duration-300 w-full",
                     isFullChat
-                      ? "max-w-5xl h-[100dvh] md:h-[calc(100vh-48px)] rounded-none md:rounded-t-xl border-b-0"
+                      ? "max-w-5xl h-[100dvh] md:h-[calc(100vh-44px)] rounded-none md:rounded-t-xl border-b-0"
                       : "rounded-xl h-[70vh]"
                   )}
                 >
                 {/* Chat Header */}
-                <header className="h-14 border-b border-border bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10">
+                {/* dark:border-transparent: header and body are both pure black in dark
+                    mode now, so this divider is dropped there (see PageHeader.tsx for
+                    the same reasoning); light mode keeps it. */}
+                <header className="h-14 border-b border-border dark:border-transparent bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10">
                   <button 
                     onClick={() => {
                         setCurrentTopicId(null);

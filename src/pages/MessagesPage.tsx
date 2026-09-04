@@ -1133,7 +1133,7 @@ export function MessagesPage() {
 
     if (loading) {
       return (
-        <div className="flex h-[calc(100vh-48px)] bg-background overflow-hidden">
+        <div className="flex h-[calc(100vh-44px)] bg-background overflow-hidden">
           <div className="w-full md:w-[360px] border-r border-border flex flex-col bg-surface">
             <div className="p-4 border-b border-border bg-surface shrink-0">
               <h1 className="mb-4 text-base font-black tracking-tight text-foreground">{t('messages')}</h1>
@@ -1154,7 +1154,7 @@ export function MessagesPage() {
     }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-48px)] w-full max-w-[1440px] overflow-hidden border-x border-border bg-background">
+    <div className="mx-auto flex h-[calc(100vh-44px)] w-full max-w-[1440px] overflow-hidden border-x border-border bg-background">
       {/* Sidebar */}
       <div className={cn(
         "relative z-20 flex w-full flex-col border-r border-border bg-background md:w-[360px] lg:w-[390px]",

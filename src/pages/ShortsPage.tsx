@@ -19,7 +19,7 @@ type Tab = 'for_you' | 'following';
  * The Shorts surface.
  *
  * Sized against the app chrome rather than the raw viewport: the Layout already reserves
- * 48px for the navbar and 5rem for the mobile bottom nav, so the feed claims exactly what
+ * 44px for the navbar and 5rem for the mobile bottom nav, so the feed claims exactly what
  * is left. `dvh` rather than `vh` so an iOS address bar collapsing does not leave a card
  * cropped or a gap under it.
  */
@@ -88,7 +88,7 @@ export function ShortsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-48px-5rem)] w-full justify-center overflow-hidden bg-[#1a1a1b] md:h-[calc(100dvh-48px)]">
+    <div className="flex h-[calc(100dvh-44px-5rem)] w-full justify-center overflow-hidden bg-[#1a1a1b] md:h-[calc(100dvh-44px)]">
       <div className="relative h-full w-full overflow-hidden bg-black md:w-auto md:aspect-[9/16] md:border-x md:border-white/10">
       {/* Tabs float over the video rather than pushing it down, so a Short always fills
           the full height it was shot for. */}

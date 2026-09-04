@@ -134,8 +134,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
   // `dark:bg-background` (pure black) instead of the surface grey: in dark mode the
   // header reads as part of the same black canvas as the page, like the Shorts player.
+  // `dark:border-transparent`: with the header and the page both pure black, the
+  // border-border divider no longer separates two surfaces — it just reads as a
+  // stray light line, so it's dropped in dark mode only (light mode keeps it).
   return (
-    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface dark:bg-background border-b border-border z-50 flex items-center px-4 gap-4">
+    <nav className="fixed top-0 left-0 right-0 h-11 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4">
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>
@@ -555,7 +558,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const location = useLocation();
   // Home renders no Navbar at all any more (App.tsx's `hideNavbar`), so this
   // rail has nothing to duck under there — everywhere else it still docks
-  // under the 48px header, same as always.
+  // under the 44px header, same as always.
   const isFeed = location.pathname === '/';
   const [searchParams] = useSearchParams();
   const { session, profile: authProfile, worker, signOut } = useAuth();
@@ -860,7 +863,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // input rather than the viewport edge: navbar px-4 + the logo block
         // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
         "md:translate-x-0 md:left-[72px] lg:left-[136px] md:bottom-0 md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none",
-        isFeed ? "md:top-0 md:h-screen" : "md:top-[48px] md:h-[calc(100vh-48px)]"
+        isFeed ? "md:top-0 md:h-screen" : "md:top-11 md:h-[calc(100vh-44px)]"
       )}>
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3">
