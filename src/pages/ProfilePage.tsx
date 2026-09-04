@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, ArrowLeft, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -1227,19 +1227,12 @@ export function ProfilePage() {
                 </PostCarousel>
               )}
 
-              {/* The bottom-right slide label ("Patrocinado" / "Eventos") was removed
-                  at the owner's request — the cover keeps only the carousel indicator
-                  and the two round controls. */}
-
-              {/* Same cover controls as the specialist page: a round back button
-                  on the left, and the owner's edit shortcut on the right. */}
-              <button
-                onClick={() => navigate(-1)}
-                aria-label={t('back')}
-                className="absolute left-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
-              >
-                <ArrowLeft size={18} />
-              </button>
+              {/* Cover chrome, trimmed at the owner's request and matching the
+                  specialist page: the bottom-right slide label ("Patrocinado" /
+                  "Eventos") and the round back button on the left are both gone, so
+                  all that remains is the carousel indicator and the owner's edit
+                  shortcut below. On mobile the fixed navbar already carries a back
+                  arrow for internal routes. */}
               {isOwnProfile && (
                 <button
                   onClick={() => navigate('/settings')}
@@ -1339,13 +1332,10 @@ export function ProfilePage() {
                     >
                       {t('createPost') || 'Nova publicação'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/settings')}
-                      className="min-w-[132px] flex-1 rounded-sm border border-border bg-surface-2 px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex-none"
-                    >
-                      {t('editProfile') || 'Editar perfil'}
-                    </button>
+                    {/* The "Editar perfil" button that sat here, next to the share
+                        control, was removed at the owner's request. /settings stays
+                        one tap away: the cover's round edit shortcut from md up, and
+                        the navbar's Edit3 link on mobile. */}
                   </>
                 ) : (
                   <>

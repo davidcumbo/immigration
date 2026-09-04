@@ -207,10 +207,10 @@ export const PostCarousel: React.FC<PostCarouselProps> = ({
 
       {showIndicator && count > 1 && (
         <div className="absolute bottom-3 left-0 right-0 z-20 flex items-center justify-center gap-2 pointer-events-none">
-          {/* No border: the only call site that shows this indicator is the profile
-              cover, where the outline around the CLICK! label read as clutter. The
-              translucent surface stays — the dots need contrast over a photo. */}
-          <div className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 bg-surface/85 rounded-sm backdrop-blur-sm">
+          {/* No pill at all — no border, no surface, no blur. The only call site that
+              shows this indicator is the profile cover, and the owner wants the CLICK!
+              label to read as bare text over the image, with the dots beside it. */}
+          <div className="pointer-events-auto flex items-center gap-1.5">
             {items.map((_, index) => (
               <button
                 key={index}

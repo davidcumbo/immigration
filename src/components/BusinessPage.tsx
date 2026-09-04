@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, ArrowLeft, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone } from 'lucide-react';
+import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -1839,13 +1839,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="h-full w-full bg-surface-2" />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20" />
-                <button
-                  onClick={() => navigate('/specialists')}
-                  aria-label={t('back')}
-                  className="absolute left-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75"
-                >
-                  <ArrowLeft size={18} />
-                </button>
+                {/* The round back button that used to sit at the cover's top-left was
+                    removed at the owner's request, same as on ProfilePage — on mobile
+                    the fixed navbar already carries a back arrow for internal routes. */}
                 {isOwner && (
                   <button
                     onClick={handleEdit}
