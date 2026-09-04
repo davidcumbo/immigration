@@ -101,7 +101,12 @@ export function ShortPathDrawer({
     <AnimatePresence>
       <div
         key="short-path-drawer"
-        className="fixed inset-0 z-[100] flex justify-end"
+        // z-[140] is deliberate and load-bearing. The Shorts viewer is itself a modal at
+        // z-[120] with its own close button at z-[130], and this drawer is opened FROM
+        // inside it — so anything below 130 renders underneath the video and reads as a
+        // dimmed ghost behind the backdrop. 140 puts it above both while staying under
+        // the app's genuinely top-level dialogs (150+), which must always win.
+        className="fixed inset-0 z-[140] flex justify-end"
         // Vertical pan-y stays with the browser (the Shorts feed underneath) so the drawer
         // itself doesn't hijack scroll intent that the user aimed at the video.
         style={{ touchAction: 'pan-y' }}
