@@ -133,10 +133,13 @@ export function ShortCard({
   // Horizontal-swipe detector. Pointer-based (no library — StoryLightbox precedent) with
   // a 50px threshold and a horizontal-dominance check so a diagonal drag that is mostly
   // vertical is left to the browser's scroll-snap feed underneath.
+  //
+  // Accepts mouse pointers too: while phones are the primary Shorts surface, desktop
+  // users testing on a trackpad or click-and-drag with a mouse deserve the same shortcut
+  // as the touch users. The 50px + dominance check keeps stray clicks from opening the
+  // drawer by accident.
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    // Only track touch/pen. Mouse users have keyboard + the Compass rail button.
-    if (e.pointerType === 'mouse') return;
     dragStart.current = { x: e.clientX, y: e.clientY };
   }, []);
   const onPointerUp = useCallback((e: React.PointerEvent) => {
@@ -145,9 +148,10 @@ export function ShortCard({
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    // LEFT-swipe (drawer slides in from the right, so the reader pulls the content left).
-    // Threshold matches StoryLightbox. Horizontal dominance test lets vertical scroll win.
-    if (dx < -50 && Math.abs(dx) > Math.abs(dy)) openPath();
+    // Swipe RIGHT to open — the direction the user asked for. Drawer still slides in from
+    // the right edge; the gesture is a shortcut, not a physical drag of the panel. The
+    // horizontal-dominance check keeps a mostly-vertical diagonal drag with the feed.
+    if (dx > 50 && Math.abs(dx) > Math.abs(dy)) openPath();
   }, [openPath]);
 
   // Escape/route-change safety: if the reader scrolls to a neighbour (isActive → false)
