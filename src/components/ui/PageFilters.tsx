@@ -78,7 +78,11 @@ type FilterDialogProps = {
 
 export function FilterDialog({ title, children, triggerLabel = 'Filtros', triggerClassName }: FilterDialogProps) {
   const [open, setOpen] = useState(false);
-  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
+  // Three states, not two: undefined means "haven't looked yet" (still the
+  // initial render, before the effect below runs), so the fallback button
+  // doesn't flash on screen for a frame on every page that DOES have a
+  // header target. null means "looked, there truly isn't one".
+  const [headerTarget, setHeaderTarget] = useState<HTMLElement | null | undefined>(undefined);
   const titleId = useId();
 
   useEffect(() => {
@@ -99,25 +103,38 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
     };
   }, [open]);
 
+  const triggerButtonClassName = cn(
+    'hidden h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground transition-colors md:flex',
+    'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
+    triggerClassName,
+  );
+  const triggerButtonProps = {
+    type: 'button' as const,
+    onClick: () => setOpen(true),
+    'aria-label': triggerLabel,
+    'aria-haspopup': 'dialog' as const,
+    'aria-expanded': open,
+  };
+
   return (
     <>
       {headerTarget && createPortal(
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={triggerLabel}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className={cn(
-            'hidden h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground transition-colors md:flex',
-            'hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-            triggerClassName,
-          )}
-        >
+        <button {...triggerButtonProps} className={triggerButtonClassName}>
           <Filter size={17} aria-hidden="true" />
           <span>{triggerLabel}</span>
         </button>,
         headerTarget,
+      )}
+
+      {/* Some PageFilterBar hosts (a tab embedded without its own PageHeader)
+          have no #page-header-filter-actions to portal into — headerTarget
+          settles to null rather than an element. Render the same trigger in
+          place instead of silently losing the desktop entry point to filters. */}
+      {headerTarget === null && (
+        <button {...triggerButtonProps} className={triggerButtonClassName}>
+          <Filter size={17} aria-hidden="true" />
+          <span>{triggerLabel}</span>
+        </button>
       )}
 
       {typeof document !== 'undefined' && createPortal(
@@ -215,7 +232,11 @@ export function PageFilterBar({
           </SearchButton>
         )}
       </div>
-      {hasFilters && <div className="hidden min-w-0 flex-wrap items-center justify-end gap-2 md:flex [&>*]:min-w-[150px]">{children}</div>}
+      {/* Filters live only in the "Filtros" dialog (its trigger sits in the
+          page header, parallel to the page title) — they used to also render
+          inline here on desktop, which duplicated that button and, on a page
+          with enough filters to wrap, visually collided with the search
+          field above it. */}
       {hasFilters && <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>{children}</FilterDialog>}
     </section>
   );
