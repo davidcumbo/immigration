@@ -741,6 +741,36 @@ export function ProfilePage() {
     profile.spoken_languages?.length || profile.interests?.length
   );
 
+  // Defined before `aboutInfoRows` because that block now renders it: a const
+  // referenced inside another const's JSX has to exist by then or it hits the TDZ.
+  const specialistCta = isOwnProfile && (
+    businessProfile ? (
+      <div className="pt-4 border-t border-border space-y-2">
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
+        >
+           {t('specialistDashboard')}
+        </button>
+        <button
+          onClick={() => navigate(`/specialists/${businessProfile.id}`)}
+          className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
+        >
+           {t('viewBusinessProfile')}
+        </button>
+      </div>
+    ) : (
+      <div className="pt-4 border-t border-border">
+        <button
+          onClick={() => navigate('/register-business')}
+          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
+        >
+           {t('becomeSpecialist')}
+        </button>
+      </div>
+    )
+  );
+
   // Everything about the profile except bio (that sits by itself right under
   // the avatar instead — see the identity section below). Rendered in two
   // different spots depending on width: the desktop sidebar card replaces what
@@ -827,38 +857,22 @@ export function ProfilePage() {
           {t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}
         </p>
       )}
-    </>
-  );
 
-  // Shared with the desktop-only Intro/About Card below so the CTA is not
-  // duplicated there while also reaching mobile, where that card never
-  // renders (see aboutInfoRows above for the same mirroring pattern).
-  const specialistCta = isOwnProfile && (
-    businessProfile ? (
-      <div className="pt-4 border-t border-border space-y-2">
-        <button
-          onClick={() => navigate('/dashboard')}
-          className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
-        >
-           {t('specialistDashboard')}
-        </button>
-        <button
-          onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-          className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
-        >
-           {t('viewBusinessProfile')}
-        </button>
+      {/* Absorbed from the old "Sobre o cidadão" card, which duplicated this one:
+          it repeated the country already shown above and added only these two
+          things. Same row shape as the rows above, so it reads as one card. */}
+      <div className="flex items-start gap-3">
+        <Calendar size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-muted-foreground">{t('joinedIn')}</p>
+          <p className="text-sm font-semibold text-foreground">
+            {new Date(profile.created_at).toLocaleDateString()}
+          </p>
+        </div>
       </div>
-    ) : (
-      <div className="pt-4 border-t border-border">
-        <button
-          onClick={() => navigate('/register-business')}
-          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
-        >
-           {t('becomeSpecialist')}
-        </button>
-      </div>
-    )
+
+      {specialistCta}
+    </>
   );
 
   const getSavedItemPresentation = (saved: any) => {
@@ -1113,26 +1127,11 @@ export function ProfilePage() {
       </div>
     </div>
 
-    {/* Intro/About Card */}
-    <div className="bg-surface border border-border rounded-sm p-4">
-       <h3 className="text-sm font-semibold text-muted-foreground mb-4">{t('aboutTheCitizen')}</h3>
-       <div className="space-y-4">
-         <div className="flex items-center gap-3">
-           <div className="p-2 bg-surface-2 rounded-sm border border-border">
-             <MapPin size={14} className="text-muted-foreground" />
-           </div>
-           <span className="text-xs font-bold text-foreground">{profile.country || 'Estados Federados'}</span>
-         </div>
-         <div className="flex items-center gap-3">
-           <div className="p-2 bg-surface-2 rounded-sm border border-border">
-             <Calendar size={14} className="text-muted-foreground" />
-           </div>
-           <span className="text-xs font-bold text-foreground">{t('joinedIn')} {new Date(profile.created_at).toLocaleDateString()}</span>
-         </div>
-         
-         {specialistCta}
-       </div>
-    </div>
+    {/* The "Sobre o cidadão" card that used to close this list is gone: it was a
+        second About card in the same column, repeating the country the "Sobre"
+        card already shows. Its two unique pieces — the join date and the
+        specialist CTA — moved into `aboutInfoRows`, so they still reach both the
+        desktop sidebar and the mobile "Sobre" tab. */}
     </>
   );
 
@@ -1470,10 +1469,10 @@ export function ProfilePage() {
                         {aboutInfoRows}
                       </div>
                     </div>
-                    {/* The sidebar is desktop-only (same as the specialist page),
-                        so its cards ride along here below lg — including the
-                        "Sobre o cidadão" card that carries specialistCta, which
-                        is why this card above no longer repeats it. */}
+                    {/* The sidebar is desktop-only (same as the specialist page), so
+                        its cards ride along here below lg. The About card above now
+                        carries the join date and specialistCta itself — they used to
+                        live in a second "Sobre o cidadão" card down here. */}
                     {sidebarCards}
                   </div>
                 )}

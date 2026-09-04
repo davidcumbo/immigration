@@ -61,9 +61,9 @@ describe('profile header layout', () => {
       'grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20',
       'lg:col-span-8 min-w-0',
       'hidden lg:col-span-4 lg:block lg:self-start lg:sticky lg:top-4 space-y-4',
-      // Cover band.
-      'relative h-40 sm:h-48 md:h-56 overflow-hidden bg-surface-2 border-y sm:border border-border sm:rounded-sm',
-      'flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75',
+      // Cover band: full-bleed on mobile (cancels the shell's own gutter/padding),
+      // sized to match the group banner (ChatGroupPage), full border/radius from sm up.
+      'relative -mx-1 -mt-4 h-32 border-b sm:mx-0 sm:mt-0 sm:rounded-sm sm:border md:h-48 overflow-hidden bg-surface-2 border-border',
       // Tab bar: full-width icon+label buttons with an inset underline.
       'relative flex min-w-[64px] flex-1 shrink-0 items-center justify-center gap-1.5 px-2 py-3 text-xs font-semibold transition-colors sm:gap-2',
       '<span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />',
