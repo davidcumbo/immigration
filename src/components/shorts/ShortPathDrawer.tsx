@@ -39,11 +39,22 @@ interface ShortPathDrawerProps {
   contextual: ContextualPath;
   /** The viewer's own HIGH-confidence Paths, used as the fallback when contextual has none. */
   myPaths: PathSummary[];
+  /** True once the drag committed (or the rail button was pressed) — the panel rests open. */
+  open: boolean;
+  /**
+   * Live drag progress in px while the finger is still down, 0 when it is not. The panel
+   * renders partially revealed at exactly this width so it tracks the hand; the spring
+   * only takes over on release, when `open` decides where it settles.
+   */
+  dragReveal: number;
   onClose: () => void;
 }
 
-export function ShortPathDrawer({ contextual, myPaths, onClose }: ShortPathDrawerProps) {
+export function ShortPathDrawer({
+  contextual, myPaths, open, dragReveal, onClose,
+}: ShortPathDrawerProps) {
   const { t, language } = useLanguage();
+  const dragging = dragReveal > 0 && !open;
 
   // The single Path we're going to render. Contextual wins; else fall back to the viewer's
   // most-confident personalized Path. The parent already checked that at least one exists
@@ -95,32 +106,42 @@ export function ShortPathDrawer({ contextual, myPaths, onClose }: ShortPathDrawe
         // itself doesn't hijack scroll intent that the user aimed at the video.
         style={{ touchAction: 'pan-y' }}
       >
+        {/* Backdrop dims in proportion to how far the panel is out, so a half-finished
+            drag looks half-committed rather than fully modal. */}
         <motion.button
           type="button"
           aria-label={t('close') || 'Fechar'}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+          animate={{ opacity: dragging ? Math.min(1, dragReveal / 320) : 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={dragging ? { duration: 0 } : { duration: 0.18 }}
           className="absolute inset-0 bg-black/70"
           onClick={onClose}
+          // While the finger is down the backdrop must not eat the pointer stream — the
+          // card underneath owns the drag and needs every move event.
+          style={{ pointerEvents: dragging ? 'none' : 'auto' }}
         />
 
         <motion.div
           role="dialog"
           aria-modal="true"
           aria-labelledby="short-path-title"
-          // Slide from the right. Same spring family the platform's bottom sheets use, so
-          // opening a Path from a Short and opening a comment sheet from a post feel
-          // like the same interaction verb — just a different axis.
+          // Two regimes. While the finger is down the panel is positioned directly from
+          // the drag distance with NO transition, so it tracks 1:1 and never lags behind
+          // the hand. On release the spring takes over and carries it to open or closed —
+          // the same spring family the platform's bottom sheets use, so opening a Path
+          // from a Short and opening a comment sheet from a post feel like one verb on
+          // two different axes.
           initial={{ x: '100%' }}
-          animate={{ x: 0 }}
+          animate={dragging ? { x: `calc(100% - ${dragReveal}px)` } : { x: 0 }}
           exit={{ x: '100%' }}
-          transition={{ type: 'spring', damping: 30, stiffness: 320 }}
+          transition={dragging ? { duration: 0 } : { type: 'spring', damping: 30, stiffness: 320 }}
           className={cn(
             'relative w-full sm:w-[420px] h-full bg-surface border-l border-border',
             'flex flex-col overflow-y-auto rounded-l-sm',
           )}
+          // Same reason as the backdrop: mid-drag the card underneath owns the gesture.
+          style={{ pointerEvents: dragging ? 'none' : 'auto' }}
         >
           {/* Header. Sticky so long stage lists don't push the close control out of view
               on a phone. Same top-strip pattern the news modal uses. */}

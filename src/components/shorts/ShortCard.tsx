@@ -130,29 +130,80 @@ export function ShortCard({
     }
   }, [hasPathToShow, pathDrawer, shortPath, myPaths]);
 
-  // Horizontal-swipe detector. Pointer-based (no library — StoryLightbox precedent) with
-  // a 50px threshold and a horizontal-dominance check so a diagonal drag that is mostly
-  // vertical is left to the browser's scroll-snap feed underneath.
-  //
-  // Accepts mouse pointers too: while phones are the primary Shorts surface, desktop
-  // users testing on a trackpad or click-and-drag with a mouse deserve the same shortcut
-  // as the touch users. The 50px + dominance check keeps stray clicks from opening the
-  // drawer by accident.
-  const dragStart = useRef<{ x: number; y: number } | null>(null);
+  /**
+   * Interactive horizontal drag that pulls the Path panel in from the right edge.
+   *
+   * A threshold-only "swipe detector" was the first attempt and it was wrong twice over:
+   * it gave no feedback during the gesture (the panel just popped in once you crossed
+   * 50px), and without pointer capture the `pointerup` landed on whatever element was
+   * under the cursor at release — so a drag that started on the <video> and ended
+   * anywhere else never reached this handler at all. That is why mouse drags did nothing.
+   *
+   * This version captures the pointer on down, so every move and the release all route
+   * back here regardless of what the cursor passes over, and reports live progress so the
+   * panel tracks the finger.
+   *
+   * Axis arbitration: the first few pixels decide. Until the drag is unambiguously
+   * horizontal we do nothing and let the browser's vertical scroll-snap own the gesture;
+   * once horizontal wins we take it and suppress the scroll for the rest of the drag.
+   */
+  const dragState = useRef<{
+    x: number;
+    y: number;
+    axis: 'undecided' | 'horizontal' | 'vertical';
+    pointerId: number;
+  } | null>(null);
+  // How far the panel is pulled in, in px. 0 = closed. Positive = revealed width.
+  const [dragReveal, setDragReveal] = useState(0);
+
+  const panelWidth = useCallback(
+    () => (typeof window === 'undefined' ? 420 : Math.min(420, window.innerWidth)),
+    [],
+  );
+
   const onPointerDown = useCallback((e: React.PointerEvent) => {
-    dragStart.current = { x: e.clientX, y: e.clientY };
-  }, []);
-  const onPointerUp = useCallback((e: React.PointerEvent) => {
-    const start = dragStart.current;
-    dragStart.current = null;
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    // Swipe RIGHT to open — the direction the user asked for. Drawer still slides in from
-    // the right edge; the gesture is a shortcut, not a physical drag of the panel. The
-    // horizontal-dominance check keeps a mostly-vertical diagonal drag with the feed.
-    if (dx > 50 && Math.abs(dx) > Math.abs(dy)) openPath();
-  }, [openPath]);
+    if (!hasPathToShow || pathDrawer) return;
+    dragState.current = { x: e.clientX, y: e.clientY, axis: 'undecided', pointerId: e.pointerId };
+  }, [hasPathToShow, pathDrawer]);
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const st = dragState.current;
+    if (!st) return;
+    const dx = e.clientX - st.x;
+    const dy = e.clientY - st.y;
+
+    // Decide the axis once, after ~8px of travel — enough to tell a deliberate sideways
+    // pull from the first pixels of a vertical flick.
+    if (st.axis === 'undecided') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      st.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical';
+      if (st.axis === 'horizontal') {
+        // Capture so the rest of the gesture comes back to this element even when the
+        // cursor crosses the video, the action rail, or leaves the card entirely.
+        try { (e.currentTarget as HTMLElement).setPointerCapture(st.pointerId); } catch { /* not fatal */ }
+      }
+    }
+    if (st.axis !== 'horizontal') return;
+
+    // Dragging LEFT pulls the panel in from the right edge — the panel follows the hand,
+    // which is what makes it read as dragging rather than as a hidden shortcut. Rightward
+    // travel is clamped to 0 so you cannot drag a closed panel further closed.
+    setDragReveal(Math.max(0, Math.min(panelWidth(), -dx)));
+  }, [panelWidth]);
+
+  const endDrag = useCallback((e: React.PointerEvent) => {
+    const st = dragState.current;
+    dragState.current = null;
+    if (st?.axis === 'horizontal') {
+      try { (e.currentTarget as HTMLElement).releasePointerCapture(st.pointerId); } catch { /* already gone */ }
+    }
+    // Past a third of the panel's width it opens; short of that it springs back. A third
+    // is forgiving enough that a confident flick always lands, without opening on the
+    // stray horizontal wobble of a vertical scroll.
+    const opened = dragReveal > panelWidth() / 3;
+    setDragReveal(0);
+    if (opened) openPath();
+  }, [dragReveal, panelWidth, openPath]);
 
   // Escape/route-change safety: if the reader scrolls to a neighbour (isActive → false)
   // while the drawer is open, close it. Otherwise the drawer stays anchored to a Path
@@ -278,8 +329,9 @@ export function ShortCard({
       // horizontal drag would swallow the vertical gesture underneath.
       style={{ touchAction: 'pan-y' }}
       onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => { dragStart.current = null; }}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
     >
       <ShortPlayer
         short={short}
@@ -523,10 +575,14 @@ export function ShortCard({
       {/* Right-side Path drawer. Portals to document.body (see ShortPathDrawer for why)
           and is gated on `pathDrawer`, so a neighbouring short becoming active
           (isActive→false) tears it down via the effect above. */}
-      {pathDrawer && (
+      {(pathDrawer || dragReveal > 0) && (
         <ShortPathDrawer
           contextual={shortPath}
           myPaths={myPaths}
+          open={pathDrawer}
+          // While the finger is down this is how much of the panel is showing, so it
+          // tracks the hand instead of waiting for a threshold to fire.
+          dragReveal={dragReveal}
           onClose={() => setPathDrawer(false)}
         />
       )}
