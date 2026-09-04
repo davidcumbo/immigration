@@ -240,29 +240,21 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
           {session ? (
             <>
-              {/* On the mobile feed, creation belongs in the header just like
-                  search and messaging. Internal pages keep their own compact
-                  back/title header, so the action is intentionally Home-only. */}
-              {isHome && (
+              {/* Create Post Button. Home-only route used to also get a mobile icon
+                  version of this right here — removed along with this desktop one: on
+                  Home the header is trimmed to just the logo/name and search, since
+                  Feed's own mode bar already carries Create Post (and messages,
+                  notifications, avatar) at every width. */}
+              {!isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="md:hidden p-2 flex items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors shrink-0"
+                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-background text-foreground border border-border rounded-full transition-all text-xs font-bold"
                   title={t('createPost') || 'Criar Publicação'}
-                  aria-label={t('createPost') || 'Criar Publicação'}
                 >
-                  <PlusCircle size={20} className="text-accent" />
+                  <PlusCircle size={14} className="text-accent" />
+                  <span className="text-sm">{t('createPost') || 'Criar'}</span>
                 </Link>
               )}
-
-              {/* Create Post Button */}
-              <Link
-                to="/profile?create=true"
-                className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-background text-foreground border border-border rounded-full transition-all text-xs font-bold"
-                title={t('createPost') || 'Criar Publicação'}
-              >
-                <PlusCircle size={14} className="text-accent" />
-                <span className="text-sm">{t('createPost') || 'Criar'}</span>
-              </Link>
 
               {/* Messages/Notifications/Avatar: on every OTHER route, mobile-hidden
                   (back+title header covers mobile there instead) and always visible on
@@ -561,10 +553,6 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
 
 export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClose?: () => void; profile?: any }) {
   const location = useLocation();
-  // Home renders no Navbar at all any more (App.tsx's `hideNavbar`), so this
-  // rail has nothing to duck under there — everywhere else it still docks
-  // under the 44px header, same as always.
-  const isFeed = location.pathname === '/';
   const [searchParams] = useSearchParams();
   const { session, profile: authProfile, worker, signOut } = useAuth();
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
@@ -868,7 +856,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // input rather than the viewport edge: navbar px-4 + the logo block
         // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
         "md:translate-x-0 md:left-[72px] lg:left-[136px] md:bottom-0 md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none",
-        isFeed ? "md:top-0 md:h-screen" : "md:top-11 md:h-[calc(100vh-44px)]"
+        // Home shows the trimmed header too now, so every route docks the same way.
+        "md:top-11 md:h-[calc(100vh-44px)]"
       )}>
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3">

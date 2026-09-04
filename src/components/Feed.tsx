@@ -858,9 +858,9 @@ export function Feed() {
 
   return (
     <>
-      {/* Full-bleed stories gallery: sits flush at the top of the page (Home
-          has no site header any more — see App.tsx's `hideNavbar`) and spans
-          the platform's full content width — deliberately outside the
+      {/* Full-bleed stories gallery: sits at the top of the page content (below
+          the site header, which reserves its own 44px via App.tsx's `pt-11`) and
+          spans the platform's full content width — deliberately outside the
           max-w-7xl/max-w-2xl wrappers below, which is what caps everything
           else to the centered reading column. */}
       <Stories />
@@ -888,14 +888,15 @@ export function Feed() {
             {/* Mode bar. Deliberately the same box as a post card's header row:
                 same width (same container as the cards), same surface/border/
                 radius, and the same 56px height — p-3 around a 32px control,
-                exactly like the header's 32px avatar. Home has no site header
-                any more (search/messages/notifications/profile all live in
-                this bar now — see App.tsx's `hideNavbar`), so this sticks
-                directly to the top of the viewport instead of ducking under
-                one. It sits OUTSIDE the wrapper below on purpose: that
-                wrapper is `overflow-hidden`, which would kill `sticky`.
-                Gap to the first card matches the card-to-card gap (4px mobile,
-                10px desktop). */}
+                exactly like the header's 32px avatar. Home's site header is back
+                (trimmed to logo/name/search — see Navigation.tsx's `isHome`
+                branches), so this ducks under it at `top-11` like every other
+                sticky element on the platform, instead of the viewport's own
+                top-0 — search/messages/notifications/profile still live in this
+                bar rather than the header, unchanged. It sits OUTSIDE the wrapper
+                below on purpose: that wrapper is `overflow-hidden`, which would
+                kill `sticky`. Gap to the first card matches the card-to-card gap
+                (4px mobile, 10px desktop). */}
             {/* The + expands this same card in place — a "post a story" row
                 grows in above the Texto/+/Shorts row, "create a post" grows
                 in below it — rather than floating panels positioned off the
@@ -909,7 +910,7 @@ export function Feed() {
             {/* Narrower than the col-span-8 slot on desktop — a Twitter-width reading
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
-            <div className="sticky top-0 z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
+            <div className="sticky top-11 z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div
