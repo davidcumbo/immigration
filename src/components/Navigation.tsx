@@ -214,12 +214,17 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-foreground">
               <Search size={18} />
             </div>
+            {/* dark:border-transparent on the resting state only — hover/focus keep
+                their own border colors, since those are the interaction feedback the
+                line still earns its place for. Same reasoning as the header dividers:
+                against the header's own solid black, the idle border-border outline
+                just reads as a stray line. */}
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
-              className="w-full bg-input border border-border hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
+              className="w-full bg-input border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
