@@ -368,7 +368,7 @@ export function CommunityGroupSkeleton() {
 export function JourneySkeleton() {
   return (
     <div data-static-shell="journey" aria-busy="true" className="min-h-screen bg-background">
-      <header className="bg-surface border-b border-border p-4">
+      <header className="bg-surface dark:bg-background border-b border-border p-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Skeleton className="w-12 h-12 rounded-full" />

@@ -1738,7 +1738,7 @@ export function ChatGroupPage() {
                   )}
                 >
                 {/* Chat Header */}
-                <header className="h-14 border-b border-border bg-surface/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10">
+                <header className="h-14 border-b border-border bg-surface/95 dark:bg-background/95 flex items-center px-4 gap-3 backdrop-blur-md sticky top-0 z-10">
                   <button 
                     onClick={() => {
                         setCurrentTopicId(null);

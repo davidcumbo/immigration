@@ -25,7 +25,8 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     document.documentElement.classList.add('theme-transitioning');
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#1A1A1B');
+      // Dark mode's browser chrome matches the black header bar, not the card grey.
+      ?.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#000000');
     // Remove transition class after animation completes to avoid transition on initial load
     const timer = setTimeout(() => {
       document.documentElement.classList.remove('theme-transitioning');

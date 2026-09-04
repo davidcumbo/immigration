@@ -52,7 +52,7 @@ window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
 const initialTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
 document.documentElement.dataset.theme = initialTheme;
 document.querySelector('meta[name="theme-color"]')
-  ?.setAttribute('content', initialTheme === 'light' ? '#F5F5F2' : '#1A1A1B');
+  ?.setAttribute('content', initialTheme === 'light' ? '#F5F5F2' : '#000000');
 
 // First-ever visit (no stored preference yet): default to the visitor's browser/
 // device language, falling back to English when it isn't one we support. Ensure

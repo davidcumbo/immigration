@@ -132,8 +132,10 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     { code: 'fr', label: 'Français', flag: '🇫🇷' },
   ];
 
+  // `dark:bg-background` (pure black) instead of the surface grey: in dark mode the
+  // header reads as part of the same black canvas as the page, like the Shorts player.
   return (
-    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface border-b border-border z-50 flex items-center px-4 gap-4">
+    <nav className="fixed top-0 left-0 right-0 h-[48px] bg-surface dark:bg-background border-b border-border z-50 flex items-center px-4 gap-4">
       {/* Left: Logo — visible on mobile only for Home; on internal routes it's
           desktop-only (mobile shows the back+title header below instead) */}
       <div className={cn("items-center gap-2", isHome ? "flex" : "hidden md:flex")}>

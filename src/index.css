@@ -54,7 +54,9 @@
   --paper-muted: #66666A;
 
   color-scheme: dark;
-  --theme-background: #0A0A0B;
+  /* Pure black — matches the Shorts/Stories full-screen player background
+     (bg-black), which the platform's dark mode should be as dark as. */
+  --theme-background: #000000;
   --theme-surface: #1A1A1B;
   --theme-surface-2: #272729;
   --theme-input: #111113;

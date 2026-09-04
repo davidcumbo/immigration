@@ -1820,7 +1820,7 @@ export function AdminPage() {
 
       {/* Admin Main Content Container */}
       <div className="flex-1 flex flex-col min-w-0 bg-surface">
-        <header className="bg-surface border-b border-border p-6 md:p-8 relative overflow-hidden flex flex-col justify-center">
+        <header className="bg-surface dark:bg-background border-b border-border p-6 md:p-8 relative overflow-hidden flex flex-col justify-center">
           <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div className="relative z-10">
             <h2 className="text-xl md:text-2xl font-semibold text-foreground">
