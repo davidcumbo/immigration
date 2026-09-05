@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, CheckCircle, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -1277,10 +1277,9 @@ export function ProfilePage() {
 
               <div className="pt-3">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-lg font-bold text-foreground sm:text-xl">
+                  <h1 className="truncate text-lg font-bold leading-none text-foreground sm:text-xl">
                     {profile.full_name || 'Utilizador'}
                   </h1>
-                  {profile.role === 'admin' && <CheckCircle size={16} className="shrink-0 text-accent" aria-label={t('verified') || 'Perfil verificado'} />}
                 </div>
 
                 {/* Same slot the specialist page uses for its category line. */}
@@ -1290,14 +1289,14 @@ export function ProfilePage() {
                       type="button"
                       onClick={() => navigate('/community-management')}
                       title={t('communityManagement')}
-                      className="mt-0.5 block max-w-full truncate bg-transparent p-0 text-left text-sm font-medium text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
+                      className="-mt-4 block max-w-full truncate bg-transparent p-0 text-left text-sm font-medium leading-none text-accent transition-colors hover:text-accent-hover hover:underline focus:outline-none focus-visible:underline"
                     >
                       {profile.platform_role === 'leader'
                         ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
                         : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
                     </button>
                   ) : (
-                    <p className="mt-0.5 max-w-full truncate text-sm font-medium text-accent">
+                    <p className="-mt-4 max-w-full truncate text-sm font-medium leading-none text-accent">
                       {profile.platform_role === 'leader'
                         ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
                         : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
@@ -1308,7 +1307,7 @@ export function ProfilePage() {
                 ) : null}
 
                 {profile.bio && (
-                  <p className="mt-3 max-w-2xl whitespace-pre-line text-sm font-medium leading-5 text-foreground">
+                  <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
                     {profile.bio}
                   </p>
                 )}

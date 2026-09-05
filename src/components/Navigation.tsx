@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowRight, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Clock, ExternalLink, MessageCircle, Trash2 as CancelIcon, Building2, Pin, Briefcase, AlertCircle, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, QrCode, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
+import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -16,30 +16,7 @@ import { emitFooterSwipe, hasFooterSwipeHandlers } from '../lib/footerSwipe';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
 import { getPageTitleKey } from '../lib/pageTitles';
 import { getPageIcon } from '../lib/pageIcons';
-import { AddToCalendarButton } from './AddToCalendarButton';
-import { toCalendarEvent, toBookingCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
 import { prefetchRoute, prefetchOnIdle, prefetchHomeOnIdle } from '../lib/routePrefetch';
-
-// Best-effort normalizers for the "Minhas Reservas" list: a malformed or
-// incomplete row (missing date, no service/business name) must not crash the
-// drawer — it just means no calendar button renders for that one row.
-function safeEventCalendarEvent(row: any): CalendarEvent | null {
-  try {
-    return toCalendarEvent(row);
-  } catch (err) {
-    if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
-    return null;
-  }
-}
-
-function safeBookingCalendarEvent(row: any): CalendarEvent | null {
-  try {
-    return toBookingCalendarEvent(row);
-  } catch (err) {
-    if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
-    return null;
-  }
-}
 
 export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; profile?: any }) {
   const { session, signOut } = useAuth();
@@ -589,10 +566,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [searchParams] = useSearchParams();
   const { session, profile: authProfile, worker, signOut } = useAuth();
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
-  const [userBookings, setUserBookings] = useState<any[]>([]);
-  const [loadingBookings, setLoadingBookings] = useState(false);
-  const [eventRegistrations, setEventRegistrations] = useState<any[]>([]);
-  const [showReservationsModal, setShowReservationsModal] = useState(false);
   const [pinnedTopics, setPinnedTopics] = useState<any[]>([]);
   const [pinnedSearch, setPinnedSearch] = useState('');
 
@@ -613,7 +586,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [eduSectionExpanded, setEduSectionExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [selectedBookingForDetail, setSelectedBookingForDetail] = useState<any>(null);
   const [datingParticipating, setDatingParticipating] = useState<boolean | null>(null);
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -643,11 +615,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
 
   useEffect(() => {
     if (session) {
-      fetchUserBookings(session.user.id);
-      fetchEventRegistrations(session.user.id);
       fetchPinnedTopics();
     } else {
-      setUserBookings([]);
       setPinnedTopics([]);
     }
   }, [session]);
@@ -743,66 +712,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     fetchPinnedTopics();
   };
 
-  const fetchUserBookings = async (userId: string) => {
-    try {
-      setLoadingBookings(true);
-      const { data, error } = await supabase
-        .from('bookings')
-        .select(`
-          *,
-          business:business_profiles(id, business_name, logo_url, owner_id, address),
-          service:services(title)
-        `)
-        .eq('user_id', userId)
-        .order('booking_date', { ascending: false })
-        .order('booking_time', { ascending: false });
-
-      if (error) throw error;
-      setUserBookings(data || []);
-    } catch (err) {
-      console.error('Error fetching user bookings:', err);
-    } finally {
-      setLoadingBookings(false);
-    }
-  };
-
-  const fetchEventRegistrations = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('event_participants')
-        .select('id, status, event_id, events(id, title, description, city, venue_name, address, event_date, start_time, end_time, timezone, category)')
-        .eq('user_id', userId)
-        .neq('status', 'cancelou')
-        .order('registered_at', { ascending: false });
-
-      if (error) throw error;
-      setEventRegistrations(data || []);
-    } catch (err) {
-      console.error('Error fetching event registrations:', err);
-    }
-  };
-
-  // `bookings` is not in the supabase_realtime publication, so the channel this
-  // used to open could never fire — it only cost a subscription. Bookings are
-  // low-frequency and every mutation path here already refetches explicitly.
-
-  const handleCancelBooking = async (bookingId: string) => {
-    if (!confirm(t('confirmCancel'))) return;
-
-    try {
-      const { error } = await supabase
-        .from('bookings')
-        .delete()
-        .eq('id', bookingId);
-
-      if (error) throw error;
-      addToast(t('bookingCancelled'), 'success');
-      if (session) fetchUserBookings(session.user.id);
-    } catch (err) {
-      console.error('Error cancelling booking:', err);
-    }
-  };
-
   useEffect(() => {
     if (onClose) onClose();
   }, [location.pathname]);
@@ -828,7 +737,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries', color: 'text-accent group-hover:text-foreground' },
     { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog', color: 'text-accent group-hover:text-foreground' },
     { icon: Star, label: t('scholarships') || 'Bolsas de Estudo', path: '/statistics', color: 'text-accent group-hover:text-foreground' },
-    { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true), color: 'text-accent group-hover:text-foreground' },
+    { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', path: '/reservations', color: 'text-accent group-hover:text-foreground' },
   ];
 
   const utilityItems: MoreItem[] = [
@@ -1558,376 +1467,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       </AnimatePresence>
 
 
-      {/* Reservations Modal */}
-      <AnimatePresence>
-        {showReservationsModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowReservationsModal(false)}
-              className="absolute inset-0 bg-black/85 backdrop-blur-sm"
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl bg-surface border border-border rounded-sm overflow-hidden max-h-[80vh] flex flex-col text-left"
-            >
-              <div className="p-6 border-b border-border flex items-center justify-between bg-surface">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center">
-                    <Calendar className="text-accent" size={18} />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground mb-0.5">{t('myReservations')}</h2>
-                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('manageYourBookings')}</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => setShowReservationsModal(false)}
-                  className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar bg-background text-foreground">
-                {loadingBookings ? (
-                  <div className="flex flex-col items-center justify-center py-16">
-                    <Loader2 className="animate-spin text-accent mb-4" size={28} />
-                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('loadingBookings')}</p>
-                  </div>
-                ) : userBookings.length === 0 && eventRegistrations.length === 0 ? (
-                  <div className="text-center py-16">
-                    <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
-                      <Calendar size={28} className="text-accent" />
-                    </div>
-                    <h3 className="text-sm font-semibold text-foreground mb-2">{t('noReservations')}</h3>
-                    <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-80 leading-relaxed">
-                      {t('noBookingsExploreSpecialists')}
-                    </p>
-                    <Link
-                      to="/specialists"
-                      onClick={() => setShowReservationsModal(false)}
-                      className="inline-block mt-8 px-6 py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
-                    >
-                      {t('findSpecialists')}
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="space-y-8">
-                    {eventRegistrations.length > 0 && (
-                      <div>
-                        <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                          <QrCode size={16} className="text-accent" /> {t('events')}
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {eventRegistrations.map((reg) => {
-                            const isConfirmed = reg.status === 'inscrito' || reg.status === 'presente';
-                            const calendarEvent = isConfirmed && reg.events ? safeEventCalendarEvent(reg.events) : null;
-                            return (
-                            <Link
-                              key={reg.id}
-                              to={`/eventos/${reg.event_id}`}
-                              onClick={() => setShowReservationsModal(false)}
-                              className="p-5 bg-surface border border-border rounded-sm space-y-3 hover:border-accent/30 transition-all group block"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">{reg.events?.title}</h4>
-                                <span className="text-xs px-2.5 py-1 rounded-sm font-semibold border shrink-0 bg-accent/10 text-accent border-accent/20">
-                                  {reg.status === 'presente' ? t('statusPresente')
-                                    : reg.status === 'nao_compareceu' ? t('statusNaoCompareceu')
-                                    : reg.status === 'pendente' ? t('statusPendente')
-                                    : reg.status === 'rejeitado' ? t('statusRejeitado')
-                                    : t('statusInscrito')}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-4 text-sm font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
-                                <div className="flex items-center gap-2">
-                                  <Calendar size={13} className="text-accent" />
-                                  <span>{reg.events?.event_date ? new Date(reg.events.event_date).toLocaleDateString() : ''}</span>
-                                </div>
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <MapPin size={13} className="text-accent shrink-0" />
-                                  <span className="truncate">{reg.events?.city}</span>
-                                </div>
-                              </div>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-                                  <QrCode size={14} /> {isConfirmed ? t('yourQrCode') : t('viewDetails')}
-                                </span>
-                                {/* Only for an accepted registration — never for a pending
-                                    request, and never marks anyone as attending. */}
-                                {calendarEvent && <AddToCalendarButton event={calendarEvent} compact />}
-                              </div>
-                            </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {userBookings.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {userBookings.map((booking) => (
-                      <div 
-                        key={booking.id}
-                        onClick={() => setSelectedBookingForDetail(booking)}
-                        className="p-5 bg-surface border border-border rounded-sm space-y-4 hover:border-accent/30 transition-all group cursor-pointer"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0">
-                              <Avatar src={booking.business?.logo_url} className="w-full h-full" />
-                            </div>
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">{booking.business?.business_name}</h4>
-                              <p className="text-sm text-muted-foreground font-semibold truncate mt-0.5">{booking.service?.title}</p>
-                            </div>
-                          </div>
-                          <div className={cn(
-                            "text-xs px-2.5 py-1 rounded-sm font-semibold border shrink-0",
-                            booking.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
-                            booking.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
-                            booking.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
-                          )}>
-                            {booking.status === 'approved' ? t('confirmed') : 
-                             booking.status === 'rejected' ? t('rejected') : t('pending')}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4 text-sm font-semibold text-foreground bg-surface-2/30 p-2.5 rounded-sm border border-border">
-                          <div className="flex items-center gap-2">
-                            <Calendar size={13} className="text-accent" />
-                            <span>{booking.booking_date}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Clock size={13} className="text-accent" />
-                            <span>{booking.booking_time}</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
-                          <div className="grid grid-cols-2 gap-2 pt-1">
-                            <Link 
-                              to={`/specialists/${booking.business?.id}`}
-                              onClick={() => setShowReservationsModal(false)}
-                              className="flex items-center justify-center gap-2 py-3 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold transition-colors text-foreground"
-                            >
-                              <ExternalLink size={12} />
-                              {t('viewBusiness')}
-                            </Link>
-
-                            {booking.status === 'approved' ? (
-                              <Link 
-                                to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                                onClick={() => setShowReservationsModal(false)}
-                                className="flex items-center justify-center gap-2 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
-                              >
-                                <MessageCircle size={12} />
-                                {t('messageBusiness')}
-                              </Link>
-                            ) : booking.status === 'pending' ? (
-                              <button 
-                                onClick={() => handleCancelBooking(booking.id)}
-                                className="flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
-                              >
-                                <CancelIcon size={12} />
-                                {t('cancelBooking')}
-                              </button>
-                            ) : null}
-                          </div>
-
-                          {/* Only for an approved booking — never marks anyone as
-                              attending, and using it never changes the booking status. */}
-                          {booking.status === 'approved' && (
-                            <AddToCalendarButton event={safeBookingCalendarEvent(booking)} compact />
-                          )}
-
-                          {booking.status === 'rejected' && (
-                            <div className="space-y-2 pt-2 border-t border-border">
-                              <div className="flex items-start gap-2.5 text-xs text-accent font-semibold bg-accent/5 p-3 rounded-sm border border-accent/10 leading-relaxed">
-                                <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                                <span>{t('specialistUnavailableMsg')} <Link to="/specialists" onClick={() => setShowReservationsModal(false)} className="text-foreground hover:text-accent underline">{t('viewOtherSpecialistsBtn')}</Link></span>
-                              </div>
-                              <button 
-                                onClick={() => handleCancelBooking(booking.id)}
-                                className="w-full flex items-center justify-center gap-2 py-3 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-colors"
-                              >
-                                <CancelIcon size={12} />
-                                {t('deleteBooking')}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="p-4 border-t border-border bg-surface flex justify-end">
-                <Link 
-                  to="/reservations"
-                  onClick={() => setShowReservationsModal(false)}
-                  className="text-sm font-semibold text-accent hover:text-accent/80 flex items-center gap-1.5 transition-colors"
-                >
-                  {t('viewFullHistory')}
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-      {/* Booking Detail Modal */}
-      <AnimatePresence>
-        {selectedBookingForDetail && (
-          <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 md:p-6 bg-black/85 backdrop-blur-md">
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-sm border border-border overflow-hidden flex flex-col relative z-[1000] text-left"
-            >
-              <div className="p-4 border-b border-border flex items-center justify-between bg-surface shrink-0">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-sm bg-surface border border-border flex items-center justify-center">
-                    <Calendar size={18} className="text-accent" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    {t('bookingDetails') || 'Detalhes da Reserva'}
-                  </h3>
-                </div>
-                <button 
-                  onClick={() => setSelectedBookingForDetail(null)}
-                  className="p-3 bg-surface border border-border hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-8 space-y-8 bg-background text-foreground">
-                {/* Header Info */}
-                <div className="flex items-center gap-6">
-                  <div className="w-20 h-20 rounded-sm bg-surface-2 border border-border overflow-hidden shrink-0">
-                    <Avatar src={selectedBookingForDetail.business?.logo_url} className="w-full h-full rounded-sm" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-semibold text-foreground mb-2">
-                      {selectedBookingForDetail.business?.business_name}
-                    </h2>
-                    <div className="flex items-center gap-3">
-                      <span className={cn(
-                        "text-xs px-2.5 py-1 rounded-sm font-semibold border",
-                        selectedBookingForDetail.status === 'approved' && "bg-accent/10 text-accent border-accent/20",
-                        selectedBookingForDetail.status === 'pending' && "bg-accent/10 text-accent border-accent/20",
-                        selectedBookingForDetail.status === 'rejected' && "bg-accent/10 text-accent border-accent/20"
-                      )}>
-                        {selectedBookingForDetail.status === 'approved' ? t('confirmed') : 
-                         selectedBookingForDetail.status === 'rejected' ? t('rejected') : t('pending')}
-                      </span>
-                      <span className="text-sm text-muted-foreground font-semibold opacity-75">
-                        ID: #{selectedBookingForDetail.id.slice(0, 8).toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Service Details */}
-                <div className="bg-surface-2/30 border border-border rounded-sm p-6 relative overflow-hidden">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-1 h-3.5 bg-accent rounded-sm" />
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('serviceScheduled')}</h4>
-                  </div>
-                  <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-                    <p className="text-md font-semibold text-foreground">{selectedBookingForDetail.service?.title}</p>
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                        <Calendar size={14} className="text-accent" />
-                        <span>{selectedBookingForDetail.booking_date}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                        <Clock size={14} className="text-accent" />
-                        <span>{selectedBookingForDetail.booking_time}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="grid grid-cols-2 gap-4">
-                  <Link 
-                    to={`/specialists/${selectedBookingForDetail.business?.id}`}
-                    onClick={() => setSelectedBookingForDetail(null)}
-                    className="flex items-center justify-center gap-3 py-4 bg-surface hover:bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground transition-all active:scale-95"
-                  >
-                    <ExternalLink size={16} />
-                    {t('viewBusiness')}
-                  </Link>
-
-                  {selectedBookingForDetail.status === 'approved' ? (
-                    <Link 
-                      to={`/messages?type=user&id=${selectedBookingForDetail.business?.owner_id}`}
-                      onClick={() => setSelectedBookingForDetail(null)}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
-                    >
-                      <MessageCircle size={16} />
-                      {t('messageBusiness')}
-                    </Link>
-                  ) : selectedBookingForDetail.status === 'pending' ? (
-                    <button 
-                      onClick={() => {
-                        handleCancelBooking(selectedBookingForDetail.id);
-                        setSelectedBookingForDetail(null);
-                      }}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-all active:scale-95"
-                    >
-                      <CancelIcon size={16} />
-                      {t('cancelBooking')}
-                    </button>
-                  ) : (
-                    <button 
-                      onClick={() => {
-                        handleCancelBooking(selectedBookingForDetail.id);
-                        setSelectedBookingForDetail(null);
-                      }}
-                      className="flex items-center justify-center gap-3 py-4 bg-accent/10 hover:bg-accent/20 border border-accent/20 text-accent rounded-sm text-sm font-semibold transition-all active:scale-95"
-                    >
-                      <CancelIcon size={16} />
-                      {t('deleteRecord')}
-                    </button>
-                  )}
-                </div>
-
-                {selectedBookingForDetail.status === 'rejected' && (
-                  <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
-                    <AlertCircle size={18} className="text-accent shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p className="text-sm font-semibold text-accent">{t('importantInformation')}</p>
-                      <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed">
-                        {t('specialistCouldNotConfirm')}
-                      </p>
-                      <Link 
-                        to="/specialists" 
-                        onClick={() => setSelectedBookingForDetail(null)}
-                        className="inline-block text-accent hover:text-foreground font-semibold text-xs hover:underline mt-2"
-                      >
-                        {t('discoverOtherSpecialists')}
-                      </Link>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
       {/* Support Modal */}
       <AnimatePresence>
         {showSupportModal && (

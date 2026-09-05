@@ -1888,14 +1888,13 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
 
                 <div className="pt-3">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h1 className="truncate text-lg font-bold text-foreground sm:text-xl">{profile.name}</h1>
-                    {profile.isVerified && <CheckCircle size={16} className="shrink-0 fill-accent text-black" />}
+                    <h1 className="truncate text-lg font-bold leading-none text-foreground sm:text-xl">{profile.name}</h1>
                   </div>
-                  <p className="mt-0.5 text-sm font-medium text-muted-foreground">
+                  <p className="-mt-4 text-sm font-medium leading-none text-muted-foreground">
                     {translateValue(profile.categories[0]) || t('specialist')}
                   </p>
                   {profile.bio && (
-                    <p className="mt-3 max-w-2xl whitespace-pre-line text-sm font-medium leading-5 text-foreground">
+                    <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
                       {profile.bio}
                     </p>
                   )}
