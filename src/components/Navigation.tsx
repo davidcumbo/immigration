@@ -187,7 +187,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
             <ArrowLeft size={20} />
           </button>
           {MobilePageIcon && !location.pathname.startsWith('/specialists') && <MobilePageIcon size={18} className="text-accent shrink-0" />}
-          <span className="font-bold text-foreground text-base truncate">{mobilePageTitle}</span>
+          {/* `leading-none` so the title's line box hugs its glyphs: with the header
+              down to 32px, the default 20px line-height left the serif face sitting
+              visibly off the back arrow's optical centre. Now both centre on the same
+              line. */}
+          <span className="font-bold text-foreground text-base leading-none truncate">{mobilePageTitle}</span>
 
           {/* Same corner slot, two different actions: editing your own
               profile, or messaging someone else's. Lives here instead of

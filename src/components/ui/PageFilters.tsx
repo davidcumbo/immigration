@@ -144,7 +144,13 @@ export function FilterDialog({ title, children, triggerLabel = 'Filtros', trigge
           aria-label={triggerLabel}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="mobile-filter-trigger fixed right-2.5 top-2 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
+          // `top-0`, not the `top-2` this used to carry: this button is portaled to
+          // <body> and positioned against the viewport, so it has to match the header
+          // band by hand. The header is h-8 (32px) and this button is size-8 (32px),
+          // so top-0 makes the two boxes coincide exactly and puts this icon's centre
+          // on the same 16px line as the back arrow's. At top-2 it sat 8px low and
+          // overhung the header's bottom edge — the misalignment the owner flagged.
+          className="mobile-filter-trigger fixed right-2.5 top-0 z-[60] grid size-8 place-items-center rounded text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 md:hidden"
         >
           <Filter size={18} aria-hidden="true" />
         </button>,
