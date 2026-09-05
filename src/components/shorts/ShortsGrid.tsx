@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { Clapperboard, Eye, Loader2 } from 'lucide-react';
 import { formatShortCount } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
@@ -11,22 +10,18 @@ interface ShortsGridProps {
   tokens: Record<string, ShortPlaybackToken>;
   loading: boolean;
   emptyMessage: string;
-  /**
-   * Opens the Short in place (a modal over the current surface) instead of navigating to
-   * /shorts/:id. The href stays on the tile either way, so ctrl/cmd/middle-click still
-   * opens the standalone page in a new tab — only a plain click is intercepted.
-   */
-  onSelect?: (short: ShortFeedItem) => void;
+  /** Opens the Short directly over this grid, without an intermediate route. */
+  onSelect: (short: ShortFeedItem) => void;
 }
 
 /**
  * The Shorts browse grid — the discovery half of the Shorts surface.
  *
- * Three tight columns of 9:16 posters, the layout every short-video product converged on
- * because it shows the most thumbnails per screen while keeping each one's real aspect
- * ratio. Deliberately NOT a second vertical player: tapping one hands the Short to the
- * existing full-screen player — in a modal when the caller passes `onSelect`, otherwise
- * by navigating to /shorts/:id — rather than forking a parallel playback implementation.
+ * Three tight columns of compact 3:4 poster crops, matching the Reels discovery grid and
+ * showing more Shorts per screen. The original 9:16 video is preserved in the player;
+ * only this browse thumbnail is cropped. Deliberately NOT a second vertical player:
+ * tapping one hands the Short to the existing full-screen modal player rather than
+ * navigating through an intermediate page or forking a parallel playback implementation.
  *
  * Nothing here mounts a <video>. A grid of autoplaying videos is what makes a feed
  * download hundreds of megabytes and stall a mid-range phone — the posters are static
@@ -51,29 +46,23 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect }: S
 
   return (
     <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
-      {items.map((short) => {
+      {items.map((short, index) => {
         const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
         return (
-          <Link
+          <button
+            type="button"
             key={short.id}
-            to={`/shorts/${short.id}`}
-            onClick={(event) => {
-              if (!onSelect) return;
-              // Leave every "open in a new tab" gesture to the browser — the href is real
-              // and still works. Only a plain primary click becomes the in-place modal.
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              if (event.button !== 0) return;
-              event.preventDefault();
-              onSelect(short);
-            }}
+            onClick={() => onSelect(short)}
             aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
-            className="group relative block aspect-[9/16] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            className="group relative block aspect-[3/4] overflow-hidden bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
             {posterUrl ? (
               <img
                 src={posterUrl}
                 alt={short.caption ?? ''}
-                loading="lazy"
+                loading={index < 6 ? 'eager' : 'lazy'}
+                fetchPriority={index < 3 ? 'high' : 'auto'}
+                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
               />
             ) : (
@@ -89,7 +78,7 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect }: S
               <Eye size={11} />
               {formatShortCount(short.views_count)}
             </span>
-          </Link>
+          </button>
         );
       })}
     </div>
