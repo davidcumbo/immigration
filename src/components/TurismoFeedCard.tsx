@@ -111,48 +111,54 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
       >
         {posts.map((post) => (
-          <div 
+          <div
             key={post.id}
-            className="group/item relative h-[218px] w-[142px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground sm:h-[236px] sm:w-[154px]"
+            // Mobile-only size cut (owner's request, same reduction as the feed's
+            // viral Shorts strip — ViralShortsRow.tsx): 142x218 -> 78x120, same
+            // aspect ratio. sm: (desktop) is untouched.
+            className="group/item relative h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground sm:h-[236px] sm:w-[154px]"
             onClick={(event) => handleView(post, event.currentTarget)}
           >
             {/* Background Image */}
-            <img 
-              src={post.media_url} 
-              alt={post.description || 'Turismo'} 
+            <img
+              src={post.media_url}
+              alt={post.description || 'Turismo'}
               className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"
               referrerPolicy="no-referrer"
             />
-            
+
             {/* Overlay */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
 
             {/* Avatar and Info Overlay (FB Style) */}
-            <div className="absolute inset-0 flex flex-col justify-between p-3.5">
+            <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3.5">
               <div className="flex justify-start">
-                <div className="h-8 w-8 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md">
+                <div className="h-5 w-5 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
                   <Avatar src={post.avatar_url} className="w-full h-full" />
                 </div>
               </div>
 
               <div>
-                 <p className="m-0 line-clamp-2 text-sm font-bold leading-snug text-white">
+                 <p className="m-0 line-clamp-2 text-[11px] font-bold leading-snug text-white sm:text-sm">
                    {post.description || post.full_name || t('anonymous')}
                  </p>
-                 <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-white/90">
-                   <Heart size={11} className="fill-white" />
+                 <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/90 sm:mt-2 sm:gap-1.5 sm:text-xs">
+                   <Heart size={9} className="fill-white sm:hidden" />
+                   <Heart size={11} className="hidden fill-white sm:block" />
                    {localReactions[post.id] || post.reactions_count}
                  </div>
               </div>
             </div>
-            
-            {/* Reaction Button Overlay */}
-            <button 
+
+            {/* Reaction Button Overlay. Kept at its current size on mobile too
+                (unlike the info overlay above) — it's a tap target, not a label,
+                so it stays comfortable to hit even on the smaller card. */}
+            <button
               onClick={(e) => handleReaction(post.id, e)}
               className={cn(
                 "absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 backdrop-blur-md transition-all",
-                reactedPosts[post.id] 
-                  ? "bg-accent text-accent-foreground scale-110" 
+                reactedPosts[post.id]
+                  ? "bg-accent text-accent-foreground scale-110"
                   : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-foreground"
               )}
             >
