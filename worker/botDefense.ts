@@ -42,6 +42,18 @@ const ALLOWED_CRAWLERS =
 const SCRAPERS =
   /(?:AhrefsBot|SemrushBot|MJ12bot|DotBot\b|BLEXBot|DataForSeo|SeoKicks|SEOkicks|serpstat|MegaIndex|spbot|ZoominfoBot|Barkrowler|PetalBot|Bytespider|YisouSpider|Sogou|Sitebulb|Screaming\s?Frog|Cocolyze|magpie-crawler|Diffbot|TurnitinBot|VelenPublicWebCrawler|trendictionbot|LinkpadBot|Awario|SurdotlyBot|Riddler|netEstate|WebMeUp|LinkdexBot|Mediatoolkitbot|SEOlyzer|SiteAuditBot|Seekport|ADmantX|proximic|CheckMarkNetwork)/i;
 
+/**
+ * TEMPORARY — allowed while the platform is still being built, at the owner's request
+ * (2026-09-05), so their own tooling and assistants can read the live site without being turned
+ * away. These names ALSO appear in AI_HARVESTERS below; this check runs first and wins.
+ *
+ * TO RE-BLOCK: delete this constant and its one line in classifyUserAgent(). Nothing else needs
+ * to change — the names are still in the harvester list, so they start being blocked again.
+ * Keep in step with DEV_ALLOWED in scripts/cloudflare-bot-defense.mjs and public/robots.txt.
+ */
+const DEV_ALLOWED_ASSISTANTS =
+  /(?:GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-User|Claude-Web|Claude-SearchBot|anthropic-ai)/i;
+
 /** AI training / answer-engine harvesters. Kept separate so this policy can be relaxed alone. */
 const AI_HARVESTERS =
   /(?:GPTBot|ChatGPT-User|OAI-SearchBot|CCBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Perplexity-User|Amazonbot|Omgili|omgilibot|cohere-ai|YouBot|Meta-ExternalAgent|Meta-ExternalFetcher|FacebookBot|ImagesiftBot|Timpibot|Webzio|Kangaroo\s?Bot|AI2Bot|Ai2Bot|Scrapy)/i;
@@ -69,6 +81,7 @@ export type BotVerdict = "allow" | "scraper" | "ai" | "tool";
 export function classifyUserAgent(ua: string | null): BotVerdict {
   if (!ua) return "allow"; // Blocking empty UAs outright is too blunt here — the WAF challenges them.
   if (ALLOWED_CRAWLERS.test(ua)) return "allow";
+  if (DEV_ALLOWED_ASSISTANTS.test(ua)) return "allow"; // temporary — see the constant
   if (ATTACK_TOOLS.test(ua)) return "tool";
   if (SCRAPERS.test(ua)) return "scraper";
   if (AI_HARVESTERS.test(ua)) return "ai";

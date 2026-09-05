@@ -120,8 +120,23 @@ describe('classifyUserAgent', () => {
   });
 
   it('flags AI harvesters separately from scrapers', () => {
-    expect(classifyUserAgent(UA.gptbot)).toBe('ai');
     expect(classifyUserAgent(UA.ccbot)).toBe('ai');
+    expect(classifyUserAgent('Mozilla/5.0 (compatible; PerplexityBot/1.0)')).toBe('ai');
+  });
+
+  it("lets OpenAI's and Anthropic's crawlers through while the platform is in development", () => {
+    // Temporary exception, requested 2026-09-05. When it is lifted these become 'ai' again —
+    // this test is the reminder that three files (here, the WAF script, robots.txt) must agree.
+    for (const ua of [
+      UA.gptbot,
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +claudebot@anthropic.com',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Claude-User/1.0',
+      'anthropic-ai',
+    ]) {
+      expect(classifyUserAgent(ua), ua).toBe('allow');
+    }
   });
 
   it('flags vulnerability scanners and attack tooling', () => {
@@ -147,9 +162,17 @@ describe('worker bot defense', () => {
 
   it('blocks an AI harvester on the public SEO surface', async () => {
     const calls = stubRpc(SEO_RPC);
-    expect((await fetchAs(SEO_PATH, UA.gptbot)).status).toBe(403);
+    expect((await fetchAs(SEO_PATH, UA.ccbot)).status).toBe(403);
     expect((await fetchAs(SEO_PATH, UA.bytespider)).status).toBe(403);
     expect(calls).toHaveLength(0);
+  });
+
+  it('lets GPTBot and ClaudeBot reach the API during development', async () => {
+    stubRpc(SEO_RPC);
+    expect((await fetchAs(SEO_PATH, UA.gptbot)).status).toBe(200);
+    expect(
+      (await fetchAs(SEO_PATH, 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)')).status,
+    ).toBe(200);
   });
 
   it('blocks a vulnerability scanner on an authenticated route', async () => {

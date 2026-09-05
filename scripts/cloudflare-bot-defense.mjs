@@ -78,6 +78,20 @@ const SCRAPERS = [
   'seolyzer', 'siteauditbot', 'seekport', 'admantx', 'proximic', 'checkmarknetwork',
 ];
 
+/**
+ * TEMPORARY — allowed while the platform is still being built, at the owner's request
+ * (2026-09-05), so their own tooling and assistants can read the live site. These names also
+ * appear in AI_HARVESTERS below, but rule 1 is a `skip`, so being listed here wins.
+ *
+ * TO RE-BLOCK: empty this array and re-run `apply`. Nothing else changes — the names are still
+ * in the harvester list, so rule 4 starts catching them again. Keep in step with
+ * DEV_ALLOWED_ASSISTANTS in worker/botDefense.ts and public/robots.txt.
+ */
+const DEV_ALLOWED = [
+  'gptbot', 'chatgpt-user', 'oai-searchbot',
+  'claudebot', 'claude-user', 'claude-web', 'claude-searchbot', 'anthropic-ai',
+];
+
 /** AI training / answer-engine harvesters. Separate rule so this policy can be relaxed alone. */
 const AI_HARVESTERS = [
   'gptbot', 'chatgpt-user', 'oai-searchbot', 'ccbot', 'claudebot', 'claude-web',
@@ -135,8 +149,12 @@ const RULES = [
     // cf.client.bot is Cloudflare's own verification (reverse DNS), so this cannot be spoofed by
     // simply putting "Googlebot" in the header. Link-preview fetchers are matched on the string
     // alone because several are not in the verified-bot directory; they are harmless either way,
-    // since everything below is explicit deny rather than default deny.
-    expression: `(cf.client.bot and (${uaAny(SEARCH_ENGINES)})) or (${uaAny(LINK_PREVIEW)}) or ${ALWAYS_ALLOW_PATHS}`,
+    // since everything below is explicit deny rather than default deny. DEV_ALLOWED is the same
+    // string-only trade, and is temporary — see that constant.
+    expression:
+      `(cf.client.bot and (${uaAny(SEARCH_ENGINES)})) or (${uaAny(LINK_PREVIEW)})` +
+      (DEV_ALLOWED.length ? ` or (${uaAny(DEV_ALLOWED)})` : '') +
+      ` or ${ALWAYS_ALLOW_PATHS}`,
   },
   {
     description: `${MARKER} 2/5 Block vulnerability scanners and attack tooling`,
