@@ -522,7 +522,9 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         // forma, por isso é seguro deixar sempre posto.
         style={{ x: dragX, touchAction: 'pan-y' }}
         className={cn(
-          "h-14 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
+          // h-12 (was h-14) at the owner's request — still comfortably clears the
+          // 42px icon buttons (22px icon + p-2.5 padding) centered inside it.
+          "h-12 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
           swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
