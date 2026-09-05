@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, Ban, Check, Eye, HardDrive, Loader2, RefreshCw, RotateCcw, Search, Trash2, X,
 } from 'lucide-react';
@@ -10,6 +10,8 @@ import {
   retryShortProcessing, setShortsPageSuspension, shortMediaUrl, shortsErrorMessage,
   updateShortsSettings,
 } from '../../lib/shortsClient';
+import { uploadPoster } from '../../lib/shortsUpload';
+import { encodePosterFrame } from '../../lib/resumableUpload';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
 
@@ -60,6 +62,8 @@ export function ShortsAdminPanel() {
   const [preview, setPreview] = useState<{ row: ShortsAdminRow; url: string } | null>(null);
   const [rejectFor, setRejectFor] = useState<ShortsAdminRow | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [generatingPoster, setGeneratingPoster] = useState(false);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,6 +111,41 @@ export function ShortsAdminPanel() {
     }
     setPreview({ row, url });
   }, [addToast]);
+
+  /**
+   * Captures the frame currently on screen and attaches it as the Short's poster.
+   *
+   * Exists because a poster could previously only be attached BEFORE publication, so a
+   * Short whose poster upload failed (every one posted from an iPhone, while the route
+   * demanded a WebP that Safari cannot encode) kept a blank tile with no way back. The
+   * server-side function this reaches writes poster_path/thumbnail_path and nothing else.
+   */
+  const generatePoster = useCallback(async () => {
+    const video = previewVideoRef.current;
+    const row = preview?.row;
+    if (!video || !row) return;
+
+    setGeneratingPoster(true);
+    try {
+      const blob = await encodePosterFrame(video);
+      if (!blob) {
+        addToast('Não foi possível capturar este fotograma. Tente outro momento do vídeo.', 'error');
+        return;
+      }
+      const ok = await uploadPoster(row.id, blob);
+      if (!ok) {
+        addToast('Não foi possível guardar a miniatura.', 'error');
+        return;
+      }
+      addToast('Miniatura gerada.', 'success');
+      setPreview(null);
+      await load();
+    } catch (error) {
+      addToast(shortsErrorMessage(error), 'error');
+    } finally {
+      setGeneratingPoster(false);
+    }
+  }, [preview, addToast, load]);
 
   const toggleSuspension = useCallback(async (row: ShortsAdminRow) => {
     setBusyId(row.id);
@@ -417,12 +456,37 @@ export function ShortsAdminPanel() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setPreview(null)}>
           <div className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
             <video
+              ref={previewVideoRef}
               src={preview.url}
               controls
               autoPlay
               playsInline
+              crossOrigin="anonymous"
               className="max-h-[75vh] w-auto rounded-sm border border-border bg-black"
             />
+
+            {/* Repairing a missing thumbnail. Only offered when there is none: the frame is
+                taken from the video ALREADY playing here, so no re-upload and no second
+                download — and it is the one place a moderator is already looking at the
+                content they are about to illustrate. */}
+            {!preview.row.poster_path && (
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  disabled={generatingPoster}
+                  onClick={generatePoster}
+                  className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  {generatingPoster ? <Loader2 size={13} className="animate-spin" /> : null}
+                  {generatingPoster ? 'A gerar miniatura…' : 'Gerar miniatura a partir deste fotograma'}
+                </button>
+                <p className="text-[11px] font-semibold leading-snug text-muted-foreground">
+                  Este Short não tem miniatura. Avance o vídeo até ao fotograma que quer usar
+                  e clique aqui.
+                </p>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setPreview(null)}

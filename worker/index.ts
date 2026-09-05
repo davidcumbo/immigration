@@ -3197,8 +3197,14 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
   const pageId = Array.isArray(rows) && rows[0] ? rows[0].business_page_id : null;
   if (!pageId) return json({ error: "Short not found." }, 404);
 
+  // The page's own team, or a moderator — matching what shorts_set_poster itself enforces.
+  // Checked BEFORE any bytes are written so an unauthorized caller can never spend R2
+  // storage, even though the RPC below would refuse to reference the object afterwards.
   const allowed = await callUserRpc("shorts_can_manage_page", { p_business_page_id: pageId }, token, env);
-  if (!allowed.ok || allowed.data !== true) return json({ error: "Forbidden." }, 403);
+  if (!allowed.ok || allowed.data !== true) {
+    const moderator = await callUserRpc("shorts_can_moderate", {}, token, env);
+    if (!moderator.ok || moderator.data !== true) return json({ error: "Forbidden." }, 403);
+  }
 
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength === 0) return json({ error: "Empty poster." }, 400);
@@ -3220,9 +3226,15 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
     httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
   });
 
-  const attached = await callUserRpc("shorts_attach_media", {
+  // `shorts_set_poster`, not `shorts_attach_media`. The latter guards on the Short's
+  // lifecycle state and refuses once it is 'published', which made a poster that failed the
+  // first time permanently unrepairable — the Short kept a blank tile forever. Posters carry
+  // no lifecycle meaning, so they now have a function that writes ONLY poster_path and
+  // thumbnail_path and works in any live state. Nothing is lost in the normal upload flow:
+  // handleShortsUploadComplete has already attached the video and set status='ready' by the
+  // time this runs.
+  const attached = await callUserRpc("shorts_set_poster", {
     p_short_id: shortId,
-    p_video_path: finalKeyFor(shortId),
     p_poster_path: key,
     p_thumbnail_path: key,
   }, token, env);

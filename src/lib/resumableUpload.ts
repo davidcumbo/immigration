@@ -133,6 +133,60 @@ export function inspectVideoFile(
 }
 
 /**
+ * Encodes a video element's CURRENT frame as an image blob.
+ *
+ * WebP first, JPEG second — and the FORMAT IS VERIFIED, not assumed. Safari does not
+ * implement `toBlob(..., 'image/webp')`: it ignores the request and silently returns a PNG.
+ * That is bad twice over. The server used to reject the unexpected format outright (which
+ * made video stories impossible to publish and left every iPhone-posted Short with no
+ * thumbnail), and a PNG of a 720px frame routinely blows past `maxBytes`, so even an
+ * accepting server would have got nothing. Asking for JPEG explicitly gets a format Safari
+ * really does encode, at a size that fits.
+ *
+ * Exported because a poster is not only captured at upload time: an already-published Short
+ * whose poster never landed is repaired by pointing this at the <video> already on screen.
+ * The media route is same-origin, so the canvas is not tainted and this works on a playing
+ * Short exactly as it does on a local file.
+ */
+export async function encodePosterFrame(
+  video: HTMLVideoElement,
+  options: { maxWidth?: number; quality?: number; maxBytes?: number } = {}
+): Promise<Blob | null> {
+  const { maxWidth = 720, quality = 0.72, maxBytes = 1024 * 1024 } = options;
+
+  const encode = (canvas: HTMLCanvasElement, type: string): Promise<Blob | null> =>
+    new Promise((resolveBlob) => {
+      try {
+        canvas.toBlob((blob) => resolveBlob(blob), type, quality);
+      } catch {
+        resolveBlob(null);
+      }
+    });
+
+  try {
+    const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round((video.videoWidth || maxWidth) * scale));
+    canvas.height = Math.max(1, Math.round((video.videoHeight || maxWidth) * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const webp = await encode(canvas, 'image/webp');
+    if (webp && webp.type === 'image/webp' && webp.size <= maxBytes) return webp;
+
+    const jpeg = await encode(canvas, 'image/jpeg');
+    if (jpeg && jpeg.size <= maxBytes) return jpeg;
+
+    // Last chance: whatever the first attempt produced, if it at least fits. A large-ish
+    // PNG poster beats no poster.
+    return webp && webp.size <= maxBytes ? webp : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Grabs a poster frame as WebP.
  *
  * Two seek attempts, not one: the first steps slightly into the clip because frame zero is
@@ -168,49 +222,7 @@ export function capturePosterFrame(
     };
     const timeout = window.setTimeout(() => done(null), 20000);
 
-    const encode = (canvas: HTMLCanvasElement, type: string): Promise<Blob | null> =>
-      new Promise((resolveBlob) => {
-        try {
-          canvas.toBlob((blob) => resolveBlob(blob), type, quality);
-        } catch {
-          resolveBlob(null);
-        }
-      });
-
-    /**
-     * Draws the current frame and encodes it. Resolves null if either step fails.
-     *
-     * WebP first, JPEG second — and the FORMAT IS VERIFIED, not assumed. Safari does not
-     * implement `toBlob(..., 'image/webp')`: it ignores the request and silently returns a
-     * PNG. That is bad twice over. The server rejected the unexpected format outright (which
-     * made video stories impossible to publish from an iPhone), and a PNG of a 720px frame
-     * routinely blows past `maxBytes`, so even an accepting server would have got nothing.
-     * Asking for JPEG explicitly gets a format Safari really does encode, at a size that
-     * fits.
-     */
-    const drawToBlob = async (): Promise<Blob | null> => {
-      try {
-        const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round((video.videoWidth || maxWidth) * scale));
-        canvas.height = Math.max(1, Math.round((video.videoHeight || maxWidth) * scale));
-        const context = canvas.getContext('2d');
-        if (!context) return null;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        const webp = await encode(canvas, 'image/webp');
-        if (webp && webp.type === 'image/webp' && webp.size <= maxBytes) return webp;
-
-        const jpeg = await encode(canvas, 'image/jpeg');
-        if (jpeg && jpeg.size <= maxBytes) return jpeg;
-
-        // Last chance: whatever the first attempt produced, if it at least fits. Better a
-        // large-ish PNG poster than no story at all.
-        return webp && webp.size <= maxBytes ? webp : null;
-      } catch {
-        return null;
-      }
-    };
+    const drawToBlob = () => encodePosterFrame(video, { maxWidth, quality, maxBytes });
 
     video.onloadedmetadata = () => {
       video.currentTime = Math.min(captureAtSeconds, Math.max(0, (video.duration || 1) / 2));
