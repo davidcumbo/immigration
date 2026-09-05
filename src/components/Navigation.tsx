@@ -809,6 +809,11 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     { icon: Home, label: t('inicio') || 'Página Inicial', path: '/', color: 'text-accent group-hover:text-foreground' },
     { icon: Users, label: t('community') || 'Comunidades', path: '/community', color: 'text-accent group-hover:text-foreground' },
     { icon: Search, label: t('popular') || 'Explorar', path: '/popular', color: 'text-accent group-hover:text-foreground' },
+    { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts', color: 'text-accent group-hover:text-foreground' },
+    { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries', color: 'text-accent group-hover:text-foreground' },
+    { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog', color: 'text-accent group-hover:text-foreground' },
+    { icon: Star, label: t('scholarships') || 'Bolsas de Estudo', path: '/statistics', color: 'text-accent group-hover:text-foreground' },
+    { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true), color: 'text-accent group-hover:text-foreground' },
   ];
 
   const utilityItems: MoreItem[] = [
@@ -984,21 +989,16 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 md: resets every grid/tile class back to the row layout. */}
             <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
-                { icon: Clapperboard, label: t('shorts') || 'Shorts', path: '/shorts' },
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
-                { icon: Globe, label: t('destinations') || 'Destinos', path: '/countries' },
-                { icon: BookOpen, label: t('blog') || 'Blog', path: '/blog' },
                 { icon: Award, label: t('services') || 'Serviços', path: '/services' },
                 { icon: Building2, label: t('accommodations') || 'Alojamentos', path: '/accommodations' },
                 { icon: GraduationCap, label: t('education') || 'Educação', path: '/education' },
-                { icon: Star, label: t('scholarships') || 'Bolsas de Estudo', path: '/statistics' },
                 { icon: Briefcase, label: t('jobs') || 'Empregos', path: '/jobs' },
                 { icon: ShoppingBag, label: t('marketCentral') || 'Mercado', path: '/market' },
                 { icon: Pin, label: t('himmihPins') || '📍 HIMMIH Pins', path: '/pins' },
-                { icon: Calendar, label: t('myReservations') || 'Minhas Reservas', onClick: () => setShowReservationsModal(true) },
                 {
                   icon: MoreHorizontal,
                   label: t('more') || 'Mais',
@@ -1317,6 +1317,38 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                     const isActive = item.path ? location.pathname === item.path : false;
                     const Icon = item.icon;
 
+                    const innerContent = (
+                      <>
+                        <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
+                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
+                          {item.label}
+                        </span>
+                      </>
+                    );
+
+                    const itemClass = cn(
+                      "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group",
+                      isActive
+                        ? "bg-accent/10 border-accent/30 text-accent"
+                        : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
+                    );
+
+                    if (item.onClick) {
+                      return (
+                        <button
+                          key={item.label}
+                          onClick={() => {
+                            item.onClick();
+                            setIsMoreOpen(false);
+                            if (onClose) onClose();
+                          }}
+                          className={cn(itemClass, "w-full text-left")}
+                        >
+                          {innerContent}
+                        </button>
+                      );
+                    }
+
                     return (
                       <Link
                         key={item.label}
@@ -1325,17 +1357,9 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                           setIsMoreOpen(false);
                           if (onClose) onClose();
                         }}
-                        className={cn(
-                          "flex flex-col items-center text-center gap-2 p-3 md:flex-row md:text-left md:gap-3 md:px-3 md:py-2.5 rounded-sm border transition-all group",
-                          isActive
-                            ? "bg-accent/10 border-accent/30 text-accent"
-                            : "bg-surface border-border/20 hover:bg-surface-2 hover:border-border"
-                        )}
+                        className={itemClass}
                       >
-                        <Icon size={22} className={cn("transition-transform group-hover:scale-105 duration-200 shrink-0 md:size-[18px]", item.color)} />
-                        <span className="text-sm font-semibold text-foreground group-hover:text-foreground truncate">
-                          {item.label}
-                        </span>
+                        {innerContent}
                       </Link>
                     );
                   })}
