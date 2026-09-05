@@ -57,9 +57,13 @@
   /* Pure black — matches the Shorts/Stories full-screen player background
      (bg-black), which the platform's dark mode should be as dark as. */
   --theme-background: #000000;
-  --theme-surface: #1A1A1B;
+  /* Cards darker than before (owner's call — every card on the platform, never
+     as dark as the pure-black background above). --theme-input drops with it,
+     from #111113, so a form field still reads as recessed *within* a card
+     instead of turning lighter than the surface around it. */
+  --theme-surface: #131315;
   --theme-surface-2: #272729;
-  --theme-input: #111113;
+  --theme-input: #0A0A0B;
   --theme-border: #34353A;
   --theme-foreground: #FFFFFF;
   --theme-muted-foreground: #9A9CA3;
