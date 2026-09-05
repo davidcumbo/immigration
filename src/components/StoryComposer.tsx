@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Camera, Loader2, Plus, X } from 'lucide-react';
+import { AlertCircle, Camera, Loader2, Plus, Type, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
@@ -13,6 +13,15 @@ import {
   publishStoryVideo,
   type UploadProgress,
 } from '../lib/storyVideoUpload';
+import {
+  DEFAULT_STORY_BACKGROUND,
+  STORY_BACKGROUNDS,
+  STORY_TEXT_MAX_LENGTH,
+  renderStoryTextToBlob,
+  storyBackgroundCss,
+  storyTextScale,
+  type StoryBackground,
+} from '../lib/storyBackgrounds';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface StoryComposerProps {
@@ -59,6 +68,11 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   const [description, setDescription] = useState('');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 'media' is the photo/video path; 'text' is a message on a coloured background. Chosen
+  // from the empty state and never switched under a selected file.
+  const [mode, setMode] = useState<'media' | 'text'>('media');
+  const [text, setText] = useState('');
+  const [background, setBackground] = useState<StoryBackground>(DEFAULT_STORY_BACKGROUND);
   const { requestCrop, cropper } = useImageCropper();
 
   /** Shows the reason in the composer AND hands it to the optional callback. */
@@ -90,6 +104,9 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     setDescription('');
     setProgress(null);
     setError(null);
+    setMode('media');
+    setText('');
+    setBackground(DEFAULT_STORY_BACKGROUND);
     idempotencyKey.current = crypto.randomUUID();
   };
 
@@ -99,7 +116,11 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   };
 
   const uploadMutation = useMutation({
-    mutationFn: async ({ file, description, isVideo }: { file: File; description: string; isVideo: boolean }) => {
+    mutationFn: async (
+      input:
+        | { kind: 'media'; file: File; description: string; isVideo: boolean }
+        | { kind: 'text'; text: string; background: StoryBackground }
+    ) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
@@ -108,6 +129,37 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       // just never appears on the map.
       const position = await captureStoryPosition();
 
+      if (input.kind === 'text') {
+        // The text story is painted into a 9:16 canvas and uploaded as an ordinary image,
+        // so `media_url` is a real picture and every thumbnail surface — the coverflow
+        // strip, the /turismo grid, the feed card, the map pin — renders it with no changes
+        // at all. The text and the preset are ALSO stored, and that is what the two full
+        // viewers draw from, so what a reader opens is crisp and selectable rather than a
+        // picture of words. Same arrangement video stories use for their poster.
+        const rendered = await renderStoryTextToBlob(input.text, input.background);
+        if (!rendered) throw new Error(t('storyTextRenderFailed'));
+
+        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
+        const { url: publicUrl } = await uploadToR2('stories', rendered, {
+          filename: `story-text.${extension}`,
+        });
+
+        const { error: insertError } = await supabase
+          .from('turismo_posts')
+          .insert({
+            user_id: user.id,
+            media_url: publicUrl,
+            description: input.text.slice(0, STORY_TEXT_MAX_LENGTH),
+            media_type: 'text',
+            background_id: input.background.id,
+            latitude: position?.latitude ?? null,
+            longitude: position?.longitude ?? null,
+          });
+        if (insertError) throw insertError;
+        return;
+      }
+
+      const { file, description, isVideo } = input;
       if (isVideo) {
         await publishStoryVideo({
           file,
@@ -226,8 +278,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
               </button>
               <h3 className="text-sm font-semibold text-foreground">{t('postOnTurismo')}</h3>
               <button
-                onClick={() => { if (file) uploadMutation.mutate({ file, description, isVideo }); }}
-                disabled={!media || busy}
+                onClick={() => {
+                  if (mode === 'text') {
+                    if (text.trim()) uploadMutation.mutate({ kind: 'text', text, background });
+                    return;
+                  }
+                  if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
+                }}
+                disabled={(mode === 'text' ? !text.trim() : !media) || busy}
                 className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
               >
                 {busy ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
@@ -312,6 +370,81 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     />
                   </div>
                 </div>
+              ) : mode === 'text' ? (
+                <div className="space-y-4">
+                  {/* The canvas the story is actually posted as. Typing happens directly on
+                      the background — the textarea is transparent and sits over it — so the
+                      composer IS the preview rather than a form beside one. */}
+                  <div
+                    className="relative w-full aspect-[3/4] overflow-hidden rounded-sm border border-border"
+                    style={{
+                      background: storyBackgroundCss(background),
+                      // The container the `cqw` below resolves against. It has to sit on the
+                      // WRAPPER: container units query an ancestor container, never the
+                      // element that declares one, so putting this on the textarea would
+                      // leave its font-size resolving against something else entirely.
+                      containerType: 'inline-size',
+                    }}
+                  >
+                    <textarea
+                      value={text}
+                      onChange={(e) => setText(e.target.value.slice(0, STORY_TEXT_MAX_LENGTH))}
+                      disabled={busy}
+                      autoFocus
+                      placeholder={t('storyTextPlaceholder')}
+                      aria-label={t('storyTextPlaceholder')}
+                      style={{
+                        color: background.foreground,
+                        // The same length-driven scale the canvas renderer uses, expressed
+                        // against the frame's width — so what is typed here is the size that
+                        // gets painted into the uploaded image.
+                        fontSize: `clamp(14px, ${(storyTextScale(text) * 100).toFixed(2)}cqw, 44px)`,
+                      }}
+                      className="absolute inset-0 h-full w-full resize-none border-0 bg-transparent px-6 py-8 text-center font-semibold leading-snug outline-none placeholder:opacity-60 disabled:opacity-70"
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute bottom-2 right-3 text-[10px] font-bold"
+                      style={{ color: background.foreground, opacity: 0.7 }}
+                    >
+                      {text.length}/{STORY_TEXT_MAX_LENGTH}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 ml-1 text-sm font-semibold text-muted-foreground">
+                      {t('storyTextBackground')}
+                    </p>
+                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+                      {STORY_BACKGROUNDS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setBackground(option)}
+                          aria-label={option.id}
+                          aria-pressed={option.id === background.id}
+                          style={{ background: storyBackgroundCss(option) }}
+                          className={
+                            'h-9 w-9 shrink-0 rounded-sm border transition-all disabled:opacity-50 '
+                            + (option.id === background.id
+                              ? 'border-accent ring-2 ring-accent ring-offset-1 ring-offset-background'
+                              : 'border-border hover:border-muted-foreground')
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => { setMode('media'); setText(''); }}
+                    className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+                  >
+                    {t('storyUsePhotoInstead')}
+                  </button>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center p-6 py-10 gap-6 text-center">
                   <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
@@ -324,16 +457,26 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                       {t('storyVideoHint')}
                     </p>
                   </div>
-                  <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
-                    <Plus size={12} />
-                    <span>{t('selectPhotoOrVideo')}</span>
-                    <input
-                      type="file"
-                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
-                      className="hidden"
-                      onChange={handleFileSelect}
-                    />
-                  </label>
+                  <div className="flex w-full max-w-sm flex-col gap-2">
+                    <label className="flex w-full items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
+                      <Plus size={12} />
+                      <span>{t('selectPhotoOrVideo')}</span>
+                      <input
+                        type="file"
+                        accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                        className="hidden"
+                        onChange={handleFileSelect}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => { setError(null); setMode('text'); }}
+                      className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface py-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-95"
+                    >
+                      <Type size={13} />
+                      <span>{t('storyWriteText')}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

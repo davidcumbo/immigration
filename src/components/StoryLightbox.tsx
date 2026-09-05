@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2,
 import { supabase } from '../lib/supabase';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
 import { StoryVideo } from './StoryVideo';
+import { StoryText } from './StoryText';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -52,6 +53,12 @@ export interface LightboxStory {
   duration_seconds?: number | null;
   width?: number | null;
   height?: number | null;
+  /**
+   * Text stories only: names a background preset. `description` carries the story itself
+   * rather than a caption, and `media_url` holds the rendered image the thumbnail surfaces
+   * use — this viewer draws the text natively instead.
+   */
+  background_id?: string | null;
 }
 
 interface StoryLightboxProps {
@@ -166,6 +173,7 @@ export function StoryLightbox({
 
   const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(stories);
   const isVideoStory = story?.media_type === 'video';
+  const isTextStory = story?.media_type === 'text';
 
   const deleteStory = async () => {
     if (!story) return;
@@ -338,7 +346,9 @@ export function StoryLightbox({
             }}
             className="overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
           >
-            {isVideoStory ? (
+            {isTextStory ? (
+              <StoryText text={story.description} backgroundId={story.background_id} />
+            ) : isVideoStory ? (
               // Only one story is on screen at a time here, so the open one is always the
               // active slide.
               <StoryVideo
@@ -432,7 +442,9 @@ export function StoryLightbox({
             )}
 
             <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
-              {story.description && (
+              {/* Not for a text story: there `description` IS the story, already filling the
+                  panel above, and repeating it as a caption would show it twice. */}
+              {story.description && !isTextStory && (
                 <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
                   {story.description}
                 </p>

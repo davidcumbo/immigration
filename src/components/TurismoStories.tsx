@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Volume2, VolumeX } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Type, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -14,6 +14,7 @@ import { filterActiveStories } from '../lib/storyExpiry';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { StoryComposer } from './StoryComposer';
 import { StoryVideo } from './StoryVideo';
+import { StoryText } from './StoryText';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
 
 interface TurismoPost {
@@ -457,6 +458,14 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   <Play size={12} className="fill-current" />
                 </span>
               )}
+              {post.media_type === 'text' && (
+                <span
+                  aria-hidden
+                  className="absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-md"
+                >
+                  <Type size={12} />
+                </span>
+              )}
 
               {currentUserId === post.user_id && (
                 <button 
@@ -524,7 +533,16 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   <div key={post.id} className="h-full w-full snap-start relative bg-background">
                     {/* Media */}
                     <div className="w-full h-full flex items-center justify-center bg-background">
-                      {post.media_type === 'video' ? (
+                      {post.media_type === 'text' ? (
+                        // Drawn natively rather than showing the uploaded image: at this
+                        // size the rendered picture would be visibly soft, and native text
+                        // stays selectable.
+                        <StoryText
+                          text={post.description}
+                          backgroundId={post.background_id}
+                          className="h-full w-full"
+                        />
+                      ) : post.media_type === 'video' ? (
                         <>
                           {/* Every slide in this list is mounted at once (it is one snap
                               scroller), so only the slide being read is allowed a live
