@@ -53,6 +53,7 @@
  */
 
 import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEXT_LIMITS } from '../src/lib/textSecurity';
+import { botDefenseResponse } from './botDefense';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage } from './cache/feed';
@@ -3393,6 +3394,13 @@ export default {
     const { pathname, origin } = url;
 
     try {
+      // --- Bot defense ----------------------------------------------------------
+      // First thing in the request lifecycle: self-declared scrapers, AI harvesters and
+      // vulnerability scanners are turned away before any parsing, auth or database work.
+      // Search engines and the Stripe webhook are exempt by construction — see botDefense.ts.
+      const botBlock = botDefenseResponse(request, pathname);
+      if (botBlock) return botBlock;
+
       // --- Shorts ---------------------------------------------------------------
       if (pathname === "/api/shorts/upload/init" && request.method === "POST") {
         return await handleShortsUploadInit(request, env);
