@@ -177,6 +177,10 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
   // below), matching how PostCard's own handleAuthorClick is wired.
   const handleAuthorClick = () => navigate(`/profile/${journey.author.id}`);
 
+  // Mobile-only height reduction below (owner's request, matching PostCard's
+  // own) — md:h-[600px] is untouched. Safe to shrink: the header/footer
+  // overlays are absolutely positioned over the media, the only flexible part
+  // of this fixed-height box, so it just shows less image, nothing clips.
   return (
     <motion.div
       layout
@@ -184,7 +188,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
       animate={{ opacity: 1, y: 0 }}
       onPointerEnter={prefetchJourney}
       onTouchStart={prefetchJourney}
-      className={cn('h-[560px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
+      className={cn('h-[480px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
         {/* Media Content — same fixed-height, overlaid-chrome treatment as

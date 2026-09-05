@@ -592,12 +592,17 @@ const PostCardImpl: React.FC<{
 
   if (isDeleted) return null;
 
+  // Mobile-only height reduction below (owner's request) — md:h-[600px] is
+  // untouched. Safe to shrink: the header/footer overlays are fixed-height,
+  // absolutely positioned over the media, which is the only flexible
+  // (`flex-1`) part of this fixed-height box, so it just shows less image,
+  // nothing clips.
   return (
     <motion.div
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn("h-[560px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
+      className={cn("h-[480px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors", className)}
     >
       <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       <AnimatePresence>
