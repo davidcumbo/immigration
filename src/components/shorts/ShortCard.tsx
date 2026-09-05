@@ -511,14 +511,6 @@ export function ShortCard({
         pauseOverride={pathDrawer || comments}
       />
 
-      {/*
-        Readability scrim behind the caption block. Flat, not a gradient: the platform's
-        design system is flat surfaces only, and a solid translucent panel gives the text
-        a guaranteed contrast ratio over ANY frame rather than a gradient's variable one.
-        Purely decorative, so it never intercepts a tap.
-      */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-black/45" />
-
       {/* Right-hand action rail */}
       <div className="absolute bottom-24 right-2.5 z-20 flex flex-col items-center gap-4 md:bottom-8">
         {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
