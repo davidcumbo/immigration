@@ -522,9 +522,10 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
         // forma, por isso é seguro deixar sempre posto.
         style={{ x: dragX, touchAction: 'pan-y' }}
         className={cn(
-          // h-12 (was h-14) at the owner's request — still comfortably clears the
-          // 42px icon buttons (22px icon + p-2.5 padding) centered inside it.
-          "h-12 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
+          // h-10 (was h-14, then h-12) at the owner's request for an even more
+          // compact bar — the icon buttons below dropped their padding to match
+          // (p-2.5 -> p-1.5, 22px icon + padding = 34px), so they still clear it.
+          "h-10 w-full max-w-sm bg-surface/95 dark:bg-surface/50 backdrop-blur-xl border rounded-sm flex items-center justify-around px-2 select-none transition-colors",
           swipeArmed ? "border-accent" : "border-border",
           isVisible ? "pointer-events-auto" : "pointer-events-none"
         )}
@@ -538,7 +539,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               <button
                 key={item.label}
                 onClick={item.onClick}
-                className="flex flex-col items-center justify-center p-2.5 rounded-sm transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
+                className="flex flex-col items-center justify-center p-1.5 rounded-sm transition-all active:scale-90 text-muted-foreground hover:bg-foreground/5"
               >
                 <item.icon size={22} />
               </button>
@@ -550,7 +551,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
               key={item.label}
               to={item.path!}
               className={cn(
-                "flex flex-col items-center justify-center transition-all p-2.5 rounded-sm active:scale-90 relative",
+                "flex flex-col items-center justify-center transition-all p-1.5 rounded-sm active:scale-90 relative",
                 isActive
                   ? "text-accent bg-accent/10"
                   : "text-muted-foreground hover:bg-foreground/5"
