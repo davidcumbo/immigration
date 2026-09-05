@@ -20,7 +20,8 @@
  * Usage:
  *   node scripts/cloudflare-bot-defense.mjs plan     # print the rules, change nothing (default)
  *   node scripts/cloudflare-bot-defense.mjs status   # read what is live now
- *   node scripts/cloudflare-bot-defense.mjs apply    # create/update the rules
+ *   node scripts/cloudflare-bot-defense.mjs apply    # create/update the WAF custom rules
+ *   node scripts/cloudflare-bot-defense.mjs apply-ratelimit  # REPLACES the single rate-limit rule
  *   node scripts/cloudflare-bot-defense.mjs remove   # roll back: delete only our rules
  *
  * Token needs, on this zone: "Zone > Firewall Services > Edit" (custom rules + rate limiting).
@@ -166,23 +167,31 @@ const RULES = [
 ];
 
 /**
- * The one rate-limiting rule the free plan allows. It is a BACKSTOP, not the primary limiter:
- * the Durable Object limiter in functions/api/[[path]].ts already caps 600/min per IP, but it
- * only runs once a request has reached Pages. This one stops the flood at the edge instead, and
- * it deliberately sits just above the DO's rate so normal traffic never meets it first.
+ * The one rate-limiting rule the free plan allows — so this rule IS the zone's rate limiting,
+ * and `apply-ratelimit` replaces whatever is there rather than adding to it.
+ *
+ * It is a BACKSTOP, not the primary limiter: the Durable Object limiter in
+ * functions/api/[[path]].ts already caps 600/min per IP, but it only runs once a request has
+ * reached Pages. This one stops a flood at the edge instead.
+ *
+ * It supersedes the earlier hand-made "API flood protection" rule, keeping its threshold
+ * (100 req / 10s per IP) and adding the two exemptions that rule was missing:
+ *   - verified crawlers, so a fast Googlebot crawl of the public SEO routes can never be
+ *     throttled into looking like an outage to the indexer;
+ *   - the Stripe webhook, which must never be blocked for any reason.
+ * Everything else under /api/, public routes included, stays covered.
  */
 const RATE_LIMIT_RULE = {
-  description: `${MARKER} Edge flood backstop on the authenticated API surface`,
+  description: `${MARKER} Edge flood backstop on /api/ (exempts verified crawlers and Stripe)`,
   action: 'block',
   expression:
     'starts_with(http.request.uri.path, "/api/") and ' +
-    'not starts_with(http.request.uri.path, "/api/public/") and ' +
     'http.request.uri.path ne "/api/credits/webhook" and ' +
     'not cf.client.bot',
   ratelimit: {
     characteristics: ['ip.src', 'cf.colo.id'],
     period: 10,
-    requests_per_period: 120,
+    requests_per_period: 100,
     mitigation_timeout: 10,
   },
 };
@@ -291,17 +300,39 @@ if (cmd === 'apply') {
   console.log(`\n✓ WAF custom rules: ${custom.rules.length} rule(s) live.`);
 
   const rl = await getPhase('http_ratelimit');
-  const rlRes = await cf(
-    rl ? 'PUT' : 'POST',
-    rl ? `/rulesets/${rl.id}` : '/rulesets',
-    rl
-      ? { rules: merge(rl, [RATE_LIMIT_RULE]) }
-      : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
-  );
-  if (rlRes.ok) console.log(`✓ Rate limiting: ${rlRes.result.rules.length} rule(s) live.`);
-  else console.log(`⚠  Rate-limiting rule not applied (${JSON.stringify(rlRes.errors)}). The WAF rules above are live regardless.`);
+  const foreignRl = (rl?.rules ?? []).filter((r) => !(r.description || '').startsWith(MARKER));
+  if (foreignRl.length) {
+    // The free plan allows exactly one rate-limiting rule, so ours cannot simply be added.
+    // Replacing another rule is destructive, so it is never done by `apply` on its own.
+    console.log('\n⚠  Rate limiting already has a rule and the plan allows only one:');
+    for (const r of foreignRl) console.log(`     - ${r.description || r.expression}`);
+    console.log('   Run `apply-ratelimit` to REPLACE it with ours (same threshold, plus the');
+    console.log('   verified-crawler and Stripe-webhook exemptions). The WAF rules above are live either way.');
+  } else {
+    const rlRes = await cf(
+      rl ? 'PUT' : 'POST',
+      rl ? `/rulesets/${rl.id}` : '/rulesets',
+      rl ? { rules: [RATE_LIMIT_RULE] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
+    );
+    if (rlRes.ok) console.log(`✓ Rate limiting: ${rlRes.result.rules.length} rule(s) live.`);
+    else console.log(`⚠  Rate-limiting rule not applied (${JSON.stringify(rlRes.errors)}). The WAF rules above are live regardless.`);
+  }
 
   console.log('\nVerify with: node scripts/cloudflare-bot-defense.mjs status');
+  process.exit(0);
+}
+
+if (cmd === 'apply-ratelimit') {
+  // Destructive by design: the single free-plan slot means ours replaces what is there.
+  const rl = await getPhase('http_ratelimit');
+  for (const r of rl?.rules ?? []) console.log(`replacing: ${r.description || r.expression}`);
+  const res = await cf(
+    rl ? 'PUT' : 'POST',
+    rl ? `/rulesets/${rl.id}` : '/rulesets',
+    rl ? { rules: [RATE_LIMIT_RULE] } : { name: 'immitrip rate limiting', kind: 'zone', phase: 'http_ratelimit', rules: [RATE_LIMIT_RULE] },
+  );
+  if (!res.ok) die('Failed to apply the rate-limiting rule.', res.errors);
+  console.log(`\n✓ Rate limiting: ${res.result.rules.length} rule live — ${RATE_LIMIT_RULE.ratelimit.requests_per_period} req/${RATE_LIMIT_RULE.ratelimit.period}s per IP.`);
   process.exit(0);
 }
 
@@ -318,5 +349,5 @@ if (cmd === 'remove') {
   process.exit(0);
 }
 
-console.error(`Unknown command "${cmd}". Use: plan | status | apply | remove`);
+console.error(`Unknown command "${cmd}". Use: plan | status | apply | apply-ratelimit | remove`);
 process.exit(1);
