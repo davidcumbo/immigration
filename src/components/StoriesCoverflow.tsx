@@ -193,7 +193,16 @@ export function StoriesCoverflow() {
               </div>
             ) : (
               <CoverflowGallery
-                className="z-[70] h-full w-full translate-y-2"
+                // z-10, not the z-[70] this used to carry. The cards are absolutely
+                // positioned and spread sideways out of their own box, so at 70 they
+                // painted over the app chrome: the fixed header (z-50), the bottom nav
+                // (z-50) and the desktop sidebar rail (md:z-30) — the owner's report.
+                // 10 keeps them above this strip's own band and blur (z-0) while
+                // staying under every piece of chrome, and under the feed's sticky mode
+                // bar (z-20). It ties with the feed column below (z-10), which comes
+                // later in the DOM and so still overlaps this strip's bottom edge —
+                // the overlap Feed.tsx's own -mt-12 is there to create.
+                className="z-10 h-full w-full translate-y-2"
                 ariaLabel={t('storiesTab')}
                 slides={slides}
                 fitHeight
