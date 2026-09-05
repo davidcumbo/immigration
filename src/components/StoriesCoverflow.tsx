@@ -129,7 +129,13 @@ export function StoriesCoverflow() {
   };
 
   return (
-    <div className="relative w-full h-[220px] sm:h-[260px]">
+    // Mobile-only reduction (owner's request), 220px -> 190px; sm:h-[260px] is
+    // untouched. The strip's own pt-1/pb-12 (52px) and the gallery's fitInset
+    // (16px) are both fixed regardless of this height, so the centre card just
+    // comes out smaller (~122px instead of 152px) — nothing else has to change,
+    // including Feed.tsx's -mt-12 overlap trick above, which depends on pb-12
+    // matching it exactly, not on the strip's overall height.
+    <div className="relative w-full h-[190px] sm:h-[260px]">
       {/* The band, painted as its own layer so it can reach further left than
           this component sits. <main> pads its content clear of the fixed left
           rail (md:pl-[296px] lg:pl-[392px], see Layout in App.tsx), which left
@@ -165,9 +171,9 @@ export function StoriesCoverflow() {
             />
             {isLoading && slides.length === 0 ? (
               <div className="w-full h-full flex items-center justify-center gap-3">
-                <Skeleton className="w-[92px] h-[128px] sm:w-[116px] sm:h-[161px] bg-white/10" />
-                <Skeleton className="w-[109px] h-[152px] sm:w-[138px] sm:h-[192px] bg-white/10" />
-                <Skeleton className="w-[92px] h-[128px] sm:w-[116px] sm:h-[161px] bg-white/10" />
+                <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
+                <Skeleton className="w-[88px] h-[122px] sm:w-[138px] sm:h-[192px] bg-white/10" />
+                <Skeleton className="w-[74px] h-[103px] sm:w-[116px] sm:h-[161px] bg-white/10" />
               </div>
             ) : slides.length === 0 ? (
               // Stories expire two days after they are posted, so an empty strip is a
