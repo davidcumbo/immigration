@@ -531,19 +531,41 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function mintPlaybackToken(shortId: string, env: Env, ttl = SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL): Promise<{ exp: number; sig: string }> {
+/**
+ * The scope-agnostic form, so a second media type does not need a second copy of the HMAC.
+ * `scope` is part of the signed string, which is what stops a token minted for one kind of
+ * media being replayed against another that happens to share an id.
+ *
+ * Story videos use this with the 'story-playback' scope (see worker/storyVideo.ts). Shorts
+ * keep the exact string they always signed — see the two wrappers below.
+ */
+export async function mintMediaToken(
+  scope: string, resourceId: string, env: Env, ttl: number
+): Promise<{ exp: number; sig: string }> {
   const exp = Math.floor(Date.now() / 1000) + ttl;
-  const sig = await hmacHex(`shorts-playback:${shortId}:${exp}`, env.SIGNING_SECRET);
+  const sig = await hmacHex(`${scope}:${resourceId}:${exp}`, env.SIGNING_SECRET);
   return { exp, sig };
+}
+
+export async function verifyMediaToken(
+  scope: string, resourceId: string, exp: string | null, sig: string | null, env: Env
+): Promise<boolean> {
+  if (!exp || !sig || !/^\d{1,12}$/.test(exp)) return false;
+  if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
+  const expected = await hmacHex(`${scope}:${resourceId}:${exp}`, env.SIGNING_SECRET);
+  return timingSafeEqual(expected, sig);
+}
+
+// `shorts-playback` is kept verbatim as the scope: changing it would invalidate every token
+// already in a viewer's hands mid-session.
+export async function mintPlaybackToken(shortId: string, env: Env, ttl = SHORTS_HARD_LIMITS.PLAYBACK_TOKEN_TTL): Promise<{ exp: number; sig: string }> {
+  return mintMediaToken('shorts-playback', shortId, env, ttl);
 }
 
 export async function verifyPlaybackToken(
   shortId: string, exp: string | null, sig: string | null, env: Env
 ): Promise<boolean> {
-  if (!exp || !sig || !/^\d{1,12}$/.test(exp)) return false;
-  if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
-  const expected = await hmacHex(`shorts-playback:${shortId}:${exp}`, env.SIGNING_SECRET);
-  return timingSafeEqual(expected, sig);
+  return verifyMediaToken('shorts-playback', shortId, exp, sig, env);
 }
 
 // --- Object key helpers ---------------------------------------------------------------

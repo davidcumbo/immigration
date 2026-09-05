@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
+import { StoryVideo } from './StoryVideo';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -34,6 +36,22 @@ export interface LightboxStory {
   views_count: number | null;
   full_name: string | null;
   avatar_url: string | null;
+  /**
+   * 'image' | 'video'. Absent on rows read from a cache written before video stories
+   * existed, which is why every check below is `=== 'video'` rather than `!== 'image'`:
+   * an unknown media type renders as the photo it has always been.
+   */
+  media_type?: string | null;
+  /**
+   * R2 object key, NOT a URL — the video is only reachable through the token-gated
+   * /story-media route. `media_url` still holds a poster image for video stories, which is
+   * what lets the strip, the feed card and the map pin render one without knowing it is a
+   * video.
+   */
+  video_path?: string | null;
+  duration_seconds?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
 
 interface StoryLightboxProps {
@@ -108,6 +126,11 @@ export function StoryLightbox({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Starts muted so autoplay is never blocked: a browser will refuse to start audio without
+  // a gesture, and a story that silently fails to play is worse than one that starts quiet.
+  // The speaker button below is the gesture.
+  const [muted, setMuted] = useState(true);
+
   const index = useMemo(
     () => stories.findIndex((s) => s.id === activeId),
     [stories, activeId]
@@ -140,6 +163,9 @@ export function StoryLightbox({
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(stories);
+  const isVideoStory = story?.media_type === 'video';
 
   const deleteStory = async () => {
     if (!story) return;
@@ -312,12 +338,26 @@ export function StoryLightbox({
             }}
             className="overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
           >
-            <img
-              src={story.media_url}
-              alt={story.description || t('storyAlt')}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-contain"
-            />
+            {isVideoStory ? (
+              // Only one story is on screen at a time here, so the open one is always the
+              // active slide.
+              <StoryVideo
+                storyId={story.id}
+                posterUrl={story.media_url}
+                token={playbackTokens[story.id]}
+                active
+                muted={muted}
+                onError={retryOnError}
+                alt={story.description || t('storyVideoAlt')}
+              />
+            ) : (
+              <img
+                src={story.media_url}
+                alt={story.description || t('storyAlt')}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-contain"
+              />
+            )}
 
             {/* From here down the panel is dressed exactly like a card in the
                 strip: the same scrim, the same accent-ringed avatar, the same
@@ -343,6 +383,16 @@ export function StoryLightbox({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {isVideoStory && (
+                  <button
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? t('unmute') : t('mute')}
+                    aria-pressed={!muted}
+                    className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                  >
+                    {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                  </button>
+                )}
                 {isOwner && (
                   <button
                     onClick={() => setShowMenu(true)}

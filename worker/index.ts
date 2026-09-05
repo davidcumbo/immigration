@@ -80,6 +80,15 @@ import {
   resolvePlaybackKey,
   verifyPlaybackToken,
 } from './shorts';
+import {
+  STORY_VIDEO_LIMITS,
+  isStoryId,
+  mintStoryPlaybackToken,
+  resolveStoryPlaybackKey,
+  storyPosterKeyFor,
+  storyVideoKeyFor,
+  verifyStoryPlaybackToken,
+} from './storyVideo';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -143,6 +152,12 @@ const POST_API_PATHS = new Set([
   "/api/shorts/upload/abort",
   "/api/shorts/poster",
   "/api/shorts/playback-token",
+  "/api/stories/upload/init",
+  "/api/stories/upload/complete",
+  "/api/stories/upload/abort",
+  "/api/stories/poster",
+  "/api/stories/publish",
+  "/api/stories/playback-token",
   "/api/social/stamp",
   "/api/social/repost",
   "/api/social/save",
@@ -212,6 +227,14 @@ const SHORTS_INIT_RATE_LIMIT_MAX = 20;   // upload sessions per user per hour
 const SHORTS_PART_RATE_LIMIT_MAX = 400;  // part uploads per user per hour
 const SHORTS_TOKEN_RATE_LIMIT_MAX = 600; // playback-token mints per user per hour
 const SHORTS_MAX_TOKEN_IDS = 30;         // ids accepted per playback-token request
+
+// Story video. Lower than the Shorts equivalents across the board: a story is one 30-second
+// clip posted from a phone, not a publishing workflow, so a person legitimately hitting
+// these numbers is not posting stories.
+const STORY_INIT_RATE_LIMIT_MAX = 10;    // upload sessions per user per hour
+const STORY_PART_RATE_LIMIT_MAX = 80;    // part uploads per user per hour
+const STORY_TOKEN_RATE_LIMIT_MAX = 300;  // playback-token mints per user per hour
+const STORY_MAX_TOKEN_IDS = 30;          // ids accepted per playback-token request
 const DEFAULT_CHAT_SYSTEM_PROMPT = `You are the AI assistant for Immigration, a social media platform dedicated to immigration. Your role is to help users with immigration-related questions, community guidance, and platform support.
 
 ## Your responsibilities:
@@ -255,9 +278,17 @@ const ALLOWED_UPLOAD_TYPES = [
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
+// `stories` is the one EPHEMERAL prefix in this bucket. Story media used to be written
+// under `publicity-screens/` alongside the permanent publicity and journey uploads, which
+// is why nothing could ever clean it up: `turismo_posts` rows are deleted 48h after they
+// expire (pg_cron `delete-expired-turism-post`), the row's media_url dies with it, and the
+// R2 object was left behind — 94 orphans / ~120 MB before this was split out. Giving story
+// media a prefix of its own is what lets an R2 lifecycle rule expire it wholesale without
+// touching anything that is supposed to live forever. See docs/story-media-lifecycle.md.
 const ALLOWED_UPLOAD_BUCKETS = new Set([
   "avatars", "publicity-screens", "journey", "chat_images", "market", "publicity",
   "accommodation-photos", "message-images", "audios", "business_profile_images",
+  "stories",
 ]);
 
 function hasPrefix(bytes: Uint8Array, prefix: number[]): boolean {
@@ -3357,6 +3388,558 @@ async function serveShortsMedia(
   return response;
 }
 
+// --- Story video ------------------------------------------------------------------------
+/**
+ * Video stories. The pipeline is the Shorts pipeline — resumable multipart into R2, then
+ * probeMp4() on the bytes that actually landed — pointed at user-owned `story_video_*`
+ * database functions instead of the page-scoped `shorts_*` ones, with a 30-second ceiling.
+ *
+ * Publishing is two steps on purpose. `complete` validates and promotes the VIDEO; the
+ * story stays in 'draft' and invisible until `publish` confirms a poster exists and hands
+ * over the caption. That ordering is what guarantees a story can never appear in the strip
+ * without something to render as its thumbnail.
+ */
+
+interface StoryUploadRow {
+  id: string;
+  story_id: string;
+  user_id: string;
+  r2_temp_key: string;
+  r2_multipart_id: string | null;
+  status: string;
+  part_size_bytes: number | null;
+  parts_total: number | null;
+  parts: Array<{ partNumber: number; etag: string }>;
+  upload_expires_at: string;
+}
+
+/** Loads an upload session the CALLER owns — RLS on turismo_story_uploads decides that. */
+async function loadStoryUploadSession(uploadId: string, token: string, env: Env): Promise<StoryUploadRow | null> {
+  if (!isStoryId(uploadId)) return null;
+  const rows = await callUserRest<StoryUploadRow[]>(
+    `turismo_story_uploads?id=eq.${encodeURIComponent(uploadId)}&select=id,story_id,user_id,r2_temp_key,r2_multipart_id,status,part_size_bytes,parts_total,parts,upload_expires_at`,
+    token,
+    env
+  );
+  return Array.isArray(rows) && rows[0] ? rows[0] : null;
+}
+
+/** Maps a story RPC failure onto a response. Same S00xx vocabulary, story wording. */
+function storyRpcError(result: { ok: boolean; status: number; data: any }): Response {
+  const code: string | undefined = result.data?.error;
+  const map: Record<string, [number, string]> = {
+    S0001: [401, "Inicia sessão para publicar um story."],
+    S0002: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+    S0006: [404, "Story não encontrado."],
+    S0007: [429, "Já tens envios em curso. Espera que terminem."],
+    S0008: [429, "Limite diário de stories em vídeo atingido."],
+    S0012: [409, "Este story não está num estado que permita esta ação."],
+    S0013: [410, "A sessão de envio expirou. Começa de novo."],
+    S0014: [400, "Parte de envio inválida."],
+    S0015: [400, "Caminho de media inválido."],
+    S0017: [400, "Pedido inválido."],
+    duration_out_of_range: [415, "O vídeo é demasiado longo. Um story pode ter até 30 segundos."],
+    dimensions_out_of_range: [415, "A resolução do vídeo excede o máximo permitido."],
+    size_out_of_range: [413, "O vídeo excede o tamanho máximo permitido (30 MB)."],
+  };
+  const hit = code && map[code];
+  if (hit) return json({ error: hit[1], code }, hit[0]);
+  console.error("Story RPC failed:", result.status, result.data);
+  return json({ error: "Não foi possível processar o pedido." }, 500);
+}
+
+async function handleStoryUploadInit(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowRateLimit(userId, "story-init", 3600, STORY_INIT_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Demasiados envios. Tenta mais tarde." }, 429, { "Retry-After": "3600" });
+  }
+
+  // A locked account may not spend R2 storage, same rule the /api/upload path applies.
+  if (await hasPendingCompliance(token, env)) {
+    return json({ error: COMPLIANCE_LOCK_MESSAGE }, 423);
+  }
+
+  let body: { size_bytes?: number; idempotency_key?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 4096);
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." },
+      error instanceof RangeError ? 413 : 400);
+  }
+
+  const size = Number(body.size_bytes);
+  if (!Number.isSafeInteger(size) || size <= 0 || size > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
+    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+  }
+  const idempotencyKey = typeof body.idempotency_key === "string"
+    ? body.idempotency_key.slice(0, 100).replace(/[^\w.:-]/g, "") : null;
+
+  // The database allocates the story row and the session, and applies the per-user quotas.
+  const begun = await callUserRpc("story_video_begin_upload", {
+    p_declared_size_bytes: size,
+    p_part_size_bytes: STORY_VIDEO_LIMITS.DEFAULT_PART_BYTES,
+    p_idempotency_key: idempotencyKey,
+  }, token, env);
+
+  if (!begun.ok || !begun.data?.success) return storyRpcError(begun);
+
+  const tempKey: string = begun.data.temp_key;
+  let multipartId: string | null = begun.data.multipart_id ?? null;
+
+  // A resumed session already owns its multipart upload; only a fresh one opens a new one,
+  // so a retry can never orphan a second one holding storage.
+  if (!multipartId) {
+    const mpu = await env.MEDIA.createMultipartUpload(tempKey, {
+      httpMetadata: { contentType: "video/mp4" },
+    });
+    multipartId = mpu.uploadId;
+    const recorded = await callUserRpc("story_video_record_upload_progress", {
+      p_upload_id: begun.data.upload_id,
+      p_multipart_id: multipartId,
+    }, token, env);
+    if (!recorded.ok) {
+      await mpu.abort().catch(() => {});
+      return json({ error: "Não foi possível iniciar o envio. Tenta novamente." }, 500);
+    }
+  }
+
+  return json({
+    upload_id: begun.data.upload_id,
+    story_id: begun.data.story_id,
+    resumed: begun.data.resumed === true,
+    part_size_bytes: begun.data.part_size_bytes,
+    parts_total: begun.data.parts_total,
+    parts: begun.data.parts ?? [],
+    expires_at: begun.data.expires_at,
+  });
+}
+
+async function handleStoryUploadPart(request: Request, env: Env, url: URL): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const uploadId = url.searchParams.get("upload_id") || "";
+  const partNumber = Number(url.searchParams.get("part"));
+  if (!isStoryId(uploadId) || !Number.isInteger(partNumber) || partNumber < 1
+      || partNumber > STORY_VIDEO_LIMITS.MAX_PARTS) {
+    return json({ error: "Parte de envio inválida." }, 400);
+  }
+  if (contentLengthExceeds(request, STORY_VIDEO_LIMITS.MAX_PART_BYTES)) {
+    return json({ error: "Parte demasiado grande." }, 413);
+  }
+  if (!(await allowRateLimit(userId, "story-part", 3600, STORY_PART_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Demasiados pedidos de envio." }, 429, { "Retry-After": "3600" });
+  }
+
+  const session = await loadStoryUploadSession(uploadId, token, env);
+  // RLS already narrowed this to sessions the caller owns, so a miss is either a bad id or
+  // somebody else's upload — both answer the same way.
+  if (!session || !session.r2_multipart_id) return json({ error: "Envio não encontrado." }, 404);
+  if (session.status !== "initialized" && session.status !== "uploading") {
+    return json({ error: "Este envio já não aceita partes." }, 409);
+  }
+  if (new Date(session.upload_expires_at).getTime() <= Date.now()) {
+    return json({ error: "A sessão de envio expirou." }, 410);
+  }
+  if (session.parts_total && partNumber > session.parts_total) {
+    return json({ error: "Parte de envio inválida." }, 400);
+  }
+
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength === 0) return json({ error: "Parte vazia." }, 400);
+  if (bytes.byteLength > STORY_VIDEO_LIMITS.MAX_PART_BYTES) {
+    return json({ error: "Parte demasiado grande." }, 413);
+  }
+
+  try {
+    const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
+    const uploaded = await mpu.uploadPart(partNumber, bytes);
+    const recorded = await callUserRpc("story_video_record_upload_progress", {
+      p_upload_id: uploadId,
+      p_part_number: partNumber,
+      p_etag: uploaded.etag,
+    }, token, env);
+    if (!recorded.ok || !recorded.data?.success) return storyRpcError(recorded);
+    return json({
+      success: true,
+      part: partNumber,
+      parts_completed: recorded.data.parts_completed,
+      parts_total: recorded.data.parts_total,
+    });
+  } catch (error) {
+    console.error("Story part upload failed:", uploadId, partNumber, error);
+    return json({ error: "Falha ao enviar esta parte do vídeo. Tenta novamente." }, 502);
+  }
+}
+
+async function handleStoryUploadComplete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { upload_id?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const uploadId = body.upload_id || "";
+  const session = await loadStoryUploadSession(uploadId, token, env);
+  if (!session || !session.r2_multipart_id) return json({ error: "Envio não encontrado." }, 404);
+
+  if (session.status === "uploaded") {
+    return json({ success: true, duplicate: true, story_id: session.story_id });
+  }
+
+  const parts = Array.isArray(session.parts) ? session.parts : [];
+  if (parts.length === 0) return json({ error: "Nenhuma parte enviada." }, 400);
+
+  let assembledSize = 0;
+  try {
+    const mpu = env.MEDIA.resumeMultipartUpload(session.r2_temp_key, session.r2_multipart_id);
+    await mpu.complete(
+      parts
+        .slice()
+        .sort((a, b) => a.partNumber - b.partNumber)
+        .map((p) => ({ partNumber: p.partNumber, etag: p.etag }))
+    );
+    const head = await env.MEDIA.head(session.r2_temp_key);
+    assembledSize = head?.size ?? 0;
+  } catch (error) {
+    console.error("Story multipart completion failed:", uploadId, error);
+    await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "assembly_failed" }, token, env);
+    return json({ error: "Não foi possível finalizar o envio do vídeo." }, 502);
+  }
+
+  if (assembledSize <= 0 || assembledSize > STORY_VIDEO_LIMITS.MAX_SOURCE_BYTES) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "size_out_of_range" }, token, env);
+    return json({ error: "O vídeo excede o tamanho máximo permitido (30 MB)." }, 413);
+  }
+
+  // ZERO TRUST, exactly as Shorts do it: the file's declared type, name and the duration the
+  // browser read off a <video> element are all ignored in favour of the real bytes.
+  const probe = await probeMp4(env, session.r2_temp_key, assembledSize);
+  if (!probe.ok) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: probe.reason }, token, env);
+    return json({ error: shortsProbeMessage(probe.reason), code: probe.reason }, 415);
+  }
+
+  // probeMp4 enforces the SHORTS ceiling (15 minutes) because that is the pipeline it was
+  // written for. A story's own limit is applied here so an over-long clip is rejected and
+  // its bytes purged immediately, rather than travelling on to the database to be refused.
+  if (probe.media.durationSeconds > STORY_VIDEO_LIMITS.MAX_DURATION_SECONDS) {
+    ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+    await callUserRpc("story_video_abort_upload", { p_upload_id: uploadId, p_reason: "duration_out_of_range" }, token, env);
+    return json({
+      error: "O vídeo é demasiado longo. Um story pode ter até 30 segundos.",
+      code: "duration_out_of_range",
+    }, 415);
+  }
+
+  const completed = await callUserRpc("story_video_complete_upload", {
+    p_upload_id: uploadId,
+    p_source_size_bytes: assembledSize,
+    p_media: {
+      duration_seconds: probe.media.durationSeconds,
+      width: probe.media.width,
+      height: probe.media.height,
+    },
+  }, token, env);
+
+  if (!completed.ok) return storyRpcError(completed);
+  if (!completed.data?.success) {
+    if (completed.data?.purge_key) {
+      ctx.waitUntil(env.MEDIA.delete(completed.data.purge_key).catch(() => {}));
+    }
+    return storyRpcError(completed);
+  }
+
+  // Promote out of quarantine into the story's own namespace. Still not visible: the row is
+  // 'draft' until /api/stories/publish.
+  const storyId: string = completed.data.story_id;
+  const finalKey = storyVideoKeyFor(storyId);
+  try {
+    const source = await env.MEDIA.get(session.r2_temp_key);
+    if (!source) throw new Error("source object vanished");
+    await env.MEDIA.put(finalKey, source.body, {
+      // NOT immutable-for-a-year like a Short: this object is removed by the `stories/`
+      // lifecycle rule within days, and a cached copy outliving it would keep serving a
+      // story that no longer exists.
+      httpMetadata: { contentType: "video/mp4", cacheControl: `public, max-age=${STORY_VIDEO_LIMITS.MEDIA_CACHE_SECONDS}` },
+    });
+  } catch (error) {
+    console.error("Story promotion failed:", storyId, error);
+    return json({ error: "Não foi possível preparar o vídeo. Tenta novamente." }, 502);
+  }
+
+  ctx.waitUntil(env.MEDIA.delete(session.r2_temp_key).catch(() => {}));
+
+  return json({
+    success: true,
+    story_id: storyId,
+    media: {
+      duration_seconds: probe.media.durationSeconds,
+      width: probe.media.width,
+      height: probe.media.height,
+    },
+  });
+}
+
+async function handleStoryUploadAbort(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { upload_id?: string };
+  try {
+    body = await readBoundedJson<typeof body>(request, 2048);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  if (!isStoryId(body.upload_id)) return json({ error: "Envio inválido." }, 400);
+
+  const aborted = await callUserRpc(
+    "story_video_abort_upload", { p_upload_id: body.upload_id, p_reason: "cancelled" }, token, env
+  );
+  if (!aborted.ok) return storyRpcError(aborted);
+
+  const key: string | undefined = aborted.data?.purge_key;
+  const multipartId: string | undefined = aborted.data?.multipart_id;
+  if (key && multipartId) {
+    ctx.waitUntil(env.MEDIA.resumeMultipartUpload(key, multipartId).abort().catch(() => {}));
+  }
+  if (key) ctx.waitUntil(env.MEDIA.delete(key).catch(() => {}));
+  return json({ success: true });
+}
+
+/**
+ * The poster frame. The client sends PIXELS captured from its own <video> element, never a
+ * URL or a path — the server picks the key, and re-checks the bytes because this object is
+ * served as an image on the public /media route.
+ */
+async function handleStoryPoster(request: Request, env: Env, url: URL): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  const storyId = url.searchParams.get("story_id") || "";
+  if (!isStoryId(storyId)) return json({ error: "Story inválido." }, 400);
+  if (contentLengthExceeds(request, STORY_VIDEO_LIMITS.MAX_POSTER_BYTES)) {
+    return json({ error: "Pré-visualização demasiado grande." }, 413);
+  }
+
+  // Ownership comes from the database, never from the request. A draft row is the only
+  // thing a poster may be attached to, which also makes this safe to retry.
+  const rows = await callUserRest<Array<{ user_id: string; media_type: string; status: string }>>(
+    `turismo_posts?id=eq.${encodeURIComponent(storyId)}&select=user_id,media_type,status`, token, env
+  );
+  const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+  if (!row) return json({ error: "Story não encontrado." }, 404);
+  if (row.user_id !== userId) return json({ error: "Forbidden." }, 403);
+  if (row.media_type !== "video") return json({ error: "Este story não é um vídeo." }, 409);
+
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength === 0) return json({ error: "Pré-visualização vazia." }, 400);
+  if (bytes.byteLength > STORY_VIDEO_LIMITS.MAX_POSTER_BYTES) {
+    return json({ error: "Pré-visualização demasiado grande." }, 413);
+  }
+  if (!isWebp(bytes)) return json({ error: "A pré-visualização tem de ser WebP." }, 415);
+
+  const key = storyPosterKeyFor(userId, storyId);
+  await env.MEDIA.put(key, bytes, {
+    httpMetadata: {
+      contentType: SHORTS_POSTER_CONTENT_TYPE,
+      cacheControl: `public, max-age=${STORY_VIDEO_LIMITS.MEDIA_CACHE_SECONDS}`,
+    },
+  });
+
+  return json({ success: true, poster_path: key });
+}
+
+/**
+ * Publishes the story: the single moment it becomes visible. Split from the poster upload
+ * so the caption travels as JSON rather than as a query string, and so this can verify the
+ * poster object actually exists before flipping the row to 'ready' — a story in the strip
+ * with nothing to draw is worse than a failed publish.
+ */
+async function handleStoryPublish(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  let body: { story_id?: string; description?: string; latitude?: number; longitude?: number };
+  try {
+    // Generous: the caption alone is allowed 2000 chars, which the database also truncates.
+    body = await readBoundedJson<typeof body>(request, 16384);
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." },
+      error instanceof RangeError ? 413 : 400);
+  }
+
+  const storyId = body.story_id || "";
+  if (!isStoryId(storyId)) return json({ error: "Story inválido." }, 400);
+
+  const posterKey = storyPosterKeyFor(userId, storyId);
+  const videoKey = storyVideoKeyFor(storyId);
+
+  // Both objects must be in place. Checked here rather than trusted, because the client
+  // could have had either request fail and still reached this one.
+  const [poster, video] = await Promise.all([
+    env.MEDIA.head(posterKey).catch(() => null),
+    env.MEDIA.head(videoKey).catch(() => null),
+  ]);
+  if (!video) return json({ error: "O vídeo ainda não está pronto." }, 409);
+  if (!poster) return json({ error: "Falta a pré-visualização do vídeo." }, 409);
+
+  const origin = new URL(request.url).origin;
+  const attached = await callUserRpc("story_video_attach_media", {
+    p_story_id: storyId,
+    p_video_path: videoKey,
+    p_poster_url: `${origin}/media/${posterKey}`,
+    p_poster_path: posterKey,
+    // 2000 to match the `left(..., 2000)` in story_video_attach_media — normalizing to a
+    // different ceiling here would just move where the truncation happens.
+    p_description: normalizeUserText(body.description, 2000),
+    p_latitude: Number.isFinite(body.latitude) ? body.latitude : null,
+    p_longitude: Number.isFinite(body.longitude) ? body.longitude : null,
+  }, token, env);
+
+  if (!attached.ok || !attached.data?.success) return storyRpcError(attached);
+  return json({ success: true, story_id: storyId });
+}
+
+/**
+ * Mints playback tokens for a batch of stories — one call per strip, not one per media
+ * request. Visibility is decided HERE, against the database through the caller's own token:
+ * an id that is expired, still a draft, or not a video simply gets no token back, which is
+ * also what makes a deleted story stop playing immediately.
+ */
+async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  if (!token) return json({ error: "Authentication required." }, 401);
+  const userId = await getUserId(token, env);
+  if (!userId) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!(await allowRateLimit(userId, "story-token", 3600, STORY_TOKEN_RATE_LIMIT_MAX, env))) {
+    return json({ error: "Demasiados pedidos." }, 429, { "Retry-After": "3600" });
+  }
+
+  let body: { story_ids?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 8192);
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const ids = Array.isArray(body.story_ids)
+    ? body.story_ids.filter(isStoryId).slice(0, STORY_MAX_TOKEN_IDS)
+    : [];
+  if (ids.length === 0) return json({ tokens: {} });
+
+  // One request for the whole batch. The `status`/`expires_at` predicates are repeated here
+  // even though RLS already applies its own, because RLS only checks expiry — it does not
+  // know about drafts.
+  const rows = await callUserRest<Array<{ id: string }>>(
+    `turismo_posts?id=in.(${ids.join(",")})&status=eq.ready&media_type=eq.video` +
+      `&expires_at=gt.${new Date().toISOString()}&select=id`,
+    token, env
+  );
+  const allowed = new Set(Array.isArray(rows) ? rows.map((r) => r.id) : []);
+
+  const tokens: Record<string, { exp: number; sig: string }> = {};
+  for (const id of ids) {
+    if (!allowed.has(id)) continue;
+    tokens[id] = await mintStoryPlaybackToken(id, env);
+  }
+  return json({ tokens, ttl: STORY_VIDEO_LIMITS.PLAYBACK_TOKEN_TTL });
+}
+
+/**
+ * Serves a story video. Mirrors serveShortsMedia — an HMAC proves the caller was handed
+ * this story by an authorized read, the edge cache is keyed on the path WITHOUT the token
+ * so one viewer's token does not fragment the cache, and ranged requests are answered from
+ * the one cached full object.
+ */
+async function serveStoryMedia(
+  request: Request, url: URL, env: Env, ctx: ExecutionContext
+): Promise<Response> {
+  const rest = url.pathname.slice("/story-media/".length);
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return new Response("Not found", { status: 404 });
+  const storyId = rest.slice(0, slash);
+  const file = rest.slice(slash + 1);
+
+  const key = resolveStoryPlaybackKey(storyId, file);
+  if (!key) return new Response("Not found", { status: 404 });
+
+  const ok = await verifyStoryPlaybackToken(
+    storyId, url.searchParams.get("exp"), url.searchParams.get("sig"), env
+  );
+  if (!ok) return new Response("Forbidden or link expired", { status: 403 });
+
+  const range = request.headers.get("Range");
+  const cache = caches.default;
+  const cacheUrl = `${url.origin}${url.pathname}`;
+  const cacheKey = new Request(cacheUrl, range ? { headers: { Range: range } } : undefined);
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  const object = range
+    ? await env.MEDIA.get(key, { range: request.headers })
+    : await env.MEDIA.get(key);
+  if (!object) return new Response("Not found", { status: 404 });
+
+  const headers = new Headers(SECURITY_HEADERS);
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", `public, max-age=${STORY_VIDEO_LIMITS.MEDIA_CACHE_SECONDS}`);
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+
+  const fullObjectCacheKey = new Request(cacheUrl);
+
+  if (object.range && "offset" in object.range) {
+    const start = object.range.offset ?? 0;
+    const length = object.range.length ?? object.size - start;
+    headers.set("Content-Range", `bytes ${start}-${start + length - 1}/${object.size}`);
+    headers.set("Content-Length", String(length));
+
+    // Warm the edge with the FULL object behind this miss, but only from the byte-0 request
+    // a player makes once when playback begins — warming on every seek would stampede R2.
+    if (start === 0) {
+      ctx.waitUntil((async () => {
+        try {
+          if (await cache.match(fullObjectCacheKey)) return;
+          const full = await env.MEDIA.get(key);
+          if (!full) return;
+          const warmHeaders = new Headers(SECURITY_HEADERS);
+          full.writeHttpMetadata(warmHeaders);
+          warmHeaders.set("etag", full.httpEtag);
+          warmHeaders.set("Accept-Ranges", "bytes");
+          warmHeaders.set("Cache-Control", `public, max-age=${STORY_VIDEO_LIMITS.MEDIA_CACHE_SECONDS}`);
+          warmHeaders.set("Cross-Origin-Resource-Policy", "cross-origin");
+          warmHeaders.set("Content-Length", String(full.size));
+          await cache.put(fullObjectCacheKey, new Response(full.body, { headers: warmHeaders }));
+        } catch {
+          // A failed warm only costs the next viewer a miss; the real response already went out.
+        }
+      })());
+    }
+
+    return new Response(object.body, { status: 206, headers });
+  }
+
+  headers.set("Content-Length", String(object.size));
+  const response = new Response(object.body, { headers });
+  ctx.waitUntil(cache.put(fullObjectCacheKey, response.clone()));
+  return response;
+}
+
 async function serveMedia(key: string, env: Env): Promise<Response> {
   // Public route must never serve private objects.
   if (!key || key.startsWith(PRIVATE_PREFIX)) return new Response("Not found", { status: 404 });
@@ -3422,6 +4005,32 @@ export default {
       }
       if (pathname.startsWith("/shorts-media/") && request.method === "GET") {
         return await serveShortsMedia(request, url, env, ctx);
+      }
+
+      // --- Story video ----------------------------------------------------------
+      if (pathname === "/api/stories/upload/init" && request.method === "POST") {
+        return await handleStoryUploadInit(request, env);
+      }
+      if (pathname === "/api/stories/upload/part" && request.method === "PUT") {
+        return await handleStoryUploadPart(request, env, url);
+      }
+      if (pathname === "/api/stories/upload/complete" && request.method === "POST") {
+        return await handleStoryUploadComplete(request, env, ctx);
+      }
+      if (pathname === "/api/stories/upload/abort" && request.method === "POST") {
+        return await handleStoryUploadAbort(request, env, ctx);
+      }
+      if (pathname === "/api/stories/poster" && request.method === "POST") {
+        return await handleStoryPoster(request, env, url);
+      }
+      if (pathname === "/api/stories/publish" && request.method === "POST") {
+        return await handleStoryPublish(request, env);
+      }
+      if (pathname === "/api/stories/playback-token" && request.method === "POST") {
+        return await handleStoryPlaybackToken(request, env);
+      }
+      if (pathname.startsWith("/story-media/") && request.method === "GET") {
+        return await serveStoryMedia(request, url, env, ctx);
       }
 
       if (pathname === "/api/generate" && request.method === "POST") {

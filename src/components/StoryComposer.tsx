@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
 import { Camera, Loader2, Plus, X } from 'lucide-react';
@@ -6,6 +6,13 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { captureStoryPosition } from '../lib/turismoStoriesClient';
+import {
+  STORY_VIDEO_FORMAT,
+  StoryUploadError,
+  isVideoFile,
+  publishStoryVideo,
+  type UploadProgress,
+} from '../lib/storyVideoUpload';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface StoryComposerProps {
@@ -22,25 +29,55 @@ interface StoryComposerProps {
 }
 
 /**
- * "Post on Turismo" — the story composer, lifted out of TurismoStories.tsx so
- * the feed can open it in place rather than sending people to /turismo to post.
+ * "Post on Turismo" — the story composer.
  *
- * Same markup, same upload path and the same row it always wrote: R2 for the
- * image, an optional one-shot position so the story can surface as a pin on the
- * HIMMIH map, then an insert into `turismo_posts`.
+ * Handles both kinds of story, and the two paths are deliberately different:
+ *
+ *   PHOTO — cropped 9:16, straight through /api/upload to R2, then one INSERT into
+ *           `turismo_posts`. Unchanged, except that it now writes to the `stories/` prefix
+ *           so the R2 lifecycle rule can expire it (see docs/story-media-lifecycle.md).
+ *   VIDEO — the Shorts pipeline: a resumable multipart upload, the Worker probing the bytes
+ *           that actually landed, then a separate publish step. Never cropped — a video is
+ *           not sent to a canvas; it is letterboxed at render time instead.
+ *
+ * A video story is still a STORY: same reactions, same views, same map pin, same 48h
+ * expiry, and no comments. The only thing the rest of the app has to know is that
+ * `media_type` is 'video'; `media_url` still holds a poster image, so every surface that
+ * just renders a thumbnail keeps working untouched.
  */
 export function StoryComposer({ open, onClose, onPosted, onError }: StoryComposerProps) {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [media, setMedia] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [isVideo, setIsVideo] = useState(false);
   const [description, setDescription] = useState('');
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
   const { requestCrop, cropper } = useImageCropper();
 
+  // One key per composed story, so a retry after a dropped connection resumes the same
+  // upload session instead of starting a second one (and a second R2 object).
+  const idempotencyKey = useRef<string>(crypto.randomUUID());
+
+  // Object URLs are used for the video preview because a 30 MB clip read through
+  // FileReader as a data: URL would be base64'd into memory for no reason.
+  const previewUrl = useRef<string | null>(null);
+  const releasePreview = () => {
+    if (previewUrl.current) {
+      URL.revokeObjectURL(previewUrl.current);
+      previewUrl.current = null;
+    }
+  };
+  useEffect(() => releasePreview, []);
+
   const reset = () => {
+    releasePreview();
     setMedia(null);
     setFile(null);
+    setIsVideo(false);
     setDescription('');
+    setProgress(null);
+    idempotencyKey.current = crypto.randomUUID();
   };
 
   const close = () => {
@@ -49,16 +86,32 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   };
 
   const uploadMutation = useMutation({
-    mutationFn: async ({ file, description }: { file: File; description: string }) => {
+    mutationFn: async ({ file, description, isVideo }: { file: File; description: string; isVideo: boolean }) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      const { url: publicUrl } = await uploadToR2('publicity-screens', file);
-
-      // Tags the story so it can surface as an avatar pin on the HIMMIH map.
-      // Resolves to null when location is refused or unavailable — the story is
-      // still published, it just never appears on the map.
+      // Tags the story so it can surface as an avatar pin on the HIMMIH map. Resolves to
+      // null when location is refused or unavailable — the story is still published, it
+      // just never appears on the map.
       const position = await captureStoryPosition();
+
+      if (isVideo) {
+        await publishStoryVideo({
+          file,
+          description,
+          latitude: position?.latitude ?? null,
+          longitude: position?.longitude ?? null,
+          idempotencyKey: idempotencyKey.current,
+          onProgress: setProgress,
+        });
+        return;
+      }
+
+      // `stories`, not `publicity-screens`: story media is the only ephemeral thing in the
+      // bucket and needs its own prefix so the R2 lifecycle rule can expire it. Writing it
+      // alongside permanent publicity/journey uploads is what left every expired story's
+      // image in R2 forever. See docs/story-media-lifecycle.md.
+      const { url: publicUrl } = await uploadToR2('stories', file);
 
       const { error: insertError } = await supabase
         .from('turismo_posts')
@@ -80,8 +133,13 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       close();
     },
     onError: (error) => {
-      console.error('Error posting tourism photo:', error);
-      onError?.(t('errorPostingTourismPhoto'));
+      console.error('Error posting tourism story:', error);
+      setProgress(null);
+      // A StoryUploadError already carries a specific, translated reason (too long, wrong
+      // format, quota) — showing the generic message instead would throw that away.
+      onError?.(
+        error instanceof StoryUploadError ? error.message : t('errorPostingTourismPhoto')
+      );
     },
   });
 
@@ -89,14 +147,39 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (!picked) return;
-    // Stories are read on a phone-shaped screen, so they are framed 9:16.
+
+    const video = isVideoFile(picked);
+    if (video) {
+      if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
+        onError?.(t('storyVideoFormatUnsupported'));
+        return;
+      }
+      if (picked.size > STORY_VIDEO_FORMAT.maxSourceBytes) {
+        onError?.(t('storyVideoTooLarge'));
+        return;
+      }
+      releasePreview();
+      previewUrl.current = URL.createObjectURL(picked);
+      setIsVideo(true);
+      setFile(picked);
+      setMedia(previewUrl.current);
+      return;
+    }
+
+    // Stories are read on a phone-shaped screen, so photos are framed 9:16. requestCrop
+    // passes non-images straight through, so a video never reaches the canvas.
     const selected = await requestCrop(picked, 'story');
     if (!selected) return;
+    releasePreview();
+    setIsVideo(false);
     setFile(selected);
     const reader = new FileReader();
     reader.onloadend = () => setMedia(reader.result as string);
     reader.readAsDataURL(selected);
   };
+
+  const busy = uploadMutation.isPending;
+  const percent = progress ? Math.round(progress.progress * 100) : 0;
 
   return (
     <>
@@ -118,38 +201,72 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
             <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
               <button
                 onClick={close}
-                className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                disabled={busy}
+                className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
               >
                 {t('cancel')}
               </button>
               <h3 className="text-sm font-semibold text-foreground">{t('postOnTurismo')}</h3>
               <button
-                onClick={() => { if (file) uploadMutation.mutate({ file, description }); }}
-                disabled={!media || uploadMutation.isPending}
+                onClick={() => { if (file) uploadMutation.mutate({ file, description, isVideo }); }}
+                disabled={!media || busy}
                 className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
               >
-                {uploadMutation.isPending ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
+                {busy ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
               </button>
             </div>
 
             <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-foreground">
               {media ? (
                 <div className="space-y-4">
-                  <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border">
-                    <img src={media} alt={t('previewAlt')} className="w-full h-full object-cover" />
-                    <button
-                      onClick={() => { setMedia(null); setFile(null); }}
-                      className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <X size={14} />
-                    </button>
+                  <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border bg-black">
+                    {isVideo ? (
+                      // `contain`, not `cover`: a story video is never cropped, so a clip
+                      // that is not 9:16 is letterboxed rather than having its subject cut.
+                      <video
+                        src={media}
+                        className="absolute inset-0 w-full h-full object-contain"
+                        controls
+                        playsInline
+                        muted
+                        preload="metadata"
+                      />
+                    ) : (
+                      <img src={media} alt={t('previewAlt')} className="w-full h-full object-cover" />
+                    )}
+                    {!busy && (
+                      <button
+                        onClick={() => { releasePreview(); setMedia(null); setFile(null); setIsVideo(false); }}
+                        className="absolute top-3 right-3 p-2 bg-surface/80 border border-border backdrop-blur-md rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </div>
+
+                  {/* Video uploads are slow enough on mobile data that a spinner alone
+                      reads as a hang. Parts land one at a time, so real progress is
+                      available and worth showing. */}
+                  {busy && isVideo && (
+                    <div className="space-y-1.5">
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-surface-2">
+                        <div
+                          className="h-full bg-accent transition-[width] duration-300"
+                          style={{ width: `${Math.max(4, percent)}%` }}
+                        />
+                      </div>
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        {progress?.phase === 'finalizing' ? t('storyVideoProcessing') : `${t('storyVideoUploading')} ${percent}%`}
+                      </p>
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <label className="text-sm font-semibold text-muted-foreground ml-1">{t('whereIsThisPlace') || 'Onde é este lugar?'}</label>
                     <textarea
                       placeholder={t('whereIsThisPlace')}
-                      className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none"
+                      disabled={busy}
+                      className="w-full bg-surface border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/50 outline-accent/50 focus:border-accent/50 focus:ring-0 transition-all font-semibold min-h-[100px] resize-none disabled:opacity-60"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                     />
@@ -163,11 +280,19 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   <div>
                     <h4 className="text-sm font-semibold text-foreground mb-2">{t('shareYourMoment')}</h4>
                     <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
+                    <p className="text-xs text-muted-foreground font-semibold opacity-70 mt-1">
+                      {t('storyVideoHint')}
+                    </p>
                   </div>
                   <label className="w-full max-w-sm flex items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
                     <Plus size={12} />
-                    <span>{t('selectPhoto')}</span>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
+                    <span>{t('selectPhotoOrVideo')}</span>
+                    <input
+                      type="file"
+                      accept={STORY_VIDEO_FORMAT.acceptAttributeWithImages}
+                      className="hidden"
+                      onChange={handleFileSelect}
+                    />
                   </label>
                 </div>
               )}

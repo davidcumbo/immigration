@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Camera, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -13,6 +13,8 @@ import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { StoryComposer } from './StoryComposer';
+import { StoryVideo } from './StoryVideo';
+import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
 
 interface TurismoPost {
   id: string;
@@ -108,6 +110,13 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   // applies no expiry predicate of its own, so filtering at read time is what
   // covers both a restored snapshot and a fresh response. See storyExpiry.ts.
   const posts = filterActiveStories(data?.pages.flat() || []);
+
+  // One batched mint for every video story currently loaded. See the hook for why an id
+  // that comes back without a token is a normal outcome rather than an error.
+  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(posts);
+  // Muted by default so autoplay is never refused; the speaker button is the gesture that
+  // lets a browser start audio.
+  const [videoMuted, setVideoMuted] = useState(true);
 
   // Intersection Observer for Infinite Scroll
   useEffect(() => {
@@ -431,13 +440,24 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               className="aspect-square w-full overflow-hidden relative group cursor-pointer bg-surface border border-border hover:border-accent/30 rounded-sm transition-all"
               onClick={() => handlePostSelect(post)}
             >
-              <img 
-                src={post.media_url} 
-                alt="" 
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
-                referrerPolicy="no-referrer" 
+              <img
+                src={post.media_url}
+                alt=""
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                referrerPolicy="no-referrer"
               />
-              
+
+              {/* A video story's media_url IS its poster, so the tile above renders it with
+                  no special case. This badge is the only thing that tells the two apart. */}
+              {post.media_type === 'video' && (
+                <span
+                  aria-hidden
+                  className="absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-md"
+                >
+                  <Play size={12} className="fill-current" />
+                </span>
+              )}
+
               {currentUserId === post.user_id && (
                 <button 
                   onClick={(e) => handleDelete(post.id, e)}
@@ -504,12 +524,41 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   <div key={post.id} className="h-full w-full snap-start relative bg-background">
                     {/* Media */}
                     <div className="w-full h-full flex items-center justify-center bg-background">
-                      <img 
-                        src={post.media_url} 
-                        alt="" 
-                        className="w-full h-full object-contain"
-                        referrerPolicy="no-referrer"
-                      />
+                      {post.media_type === 'video' ? (
+                        <>
+                          {/* Every slide in this list is mounted at once (it is one snap
+                              scroller), so only the slide being read is allowed a live
+                              <video>. The rest show their poster — a page full of decoders
+                              is what kills a mid-range Android device. */}
+                          <StoryVideo
+                            storyId={post.id}
+                            posterUrl={post.media_url}
+                            token={playbackTokens[post.id]}
+                            active={selectedPost?.id === post.id}
+                            muted={videoMuted}
+                            onError={retryOnError}
+                            alt={post.description || t('storyVideoAlt')}
+                            className="w-full h-full object-contain"
+                          />
+                          {selectedPost?.id === post.id && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setVideoMuted((m) => !m); }}
+                              aria-label={videoMuted ? t('unmute') : t('mute')}
+                              aria-pressed={!videoMuted}
+                              className="absolute top-4 left-4 z-30 w-8 h-8 flex items-center justify-center bg-black/50 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/70"
+                            >
+                              {videoMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <img
+                          src={post.media_url}
+                          alt=""
+                          className="w-full h-full object-contain"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
                     </div>
 
                     {/* Flying Hearts Container (Local to slide) */}
