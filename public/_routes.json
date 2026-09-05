@@ -1,6 +1,6 @@
 {
   "version": 1,
   "description": "Only these paths reach the Functions worker (functions/*); everything else is served as a static asset or falls through to the SPA. Without this file, Cloudflare's auto-generated routing did not include /sitemap.xml alongside the other dynamic routes.",
-  "include": ["/api/*", "/media/*", "/private/*", "/shorts-media/*", "/sitemap.xml"],
+  "include": ["/api/*", "/media/*", "/private/*", "/shorts-media/*", "/story-media/*", "/sitemap.xml"],
   "exclude": []
 }

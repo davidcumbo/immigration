@@ -21,6 +21,26 @@ if (fs.existsSync(pagesRoutesPath)) {
       failures.push(`public/_routes.json: ${route} has no Pages Function handler at ${relativeHandler}`);
     }
   }
+
+  // ...and the REVERSE, which is the direction that actually bites. A handler with no
+  // matching include is invisible: Pages never invokes it, the path falls through to the
+  // SPA fallback, and the URL answers 200 with index.html instead of the media it should
+  // serve. Nothing fails, nothing logs — the video just never plays. (Caught exactly this
+  // on /story-media/* in production, after the same class of bug had already cost Shorts.)
+  const includes = new Set(pagesRoutes.include ?? []);
+  const functionsDir = path.join(ROOT, 'functions');
+  if (fs.existsSync(functionsDir)) {
+    for (const entry of fs.readdirSync(functionsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      if (!fs.existsSync(path.join(functionsDir, entry.name, '[[path]].ts'))) continue;
+      if (!includes.has(`/${entry.name}/*`)) {
+        failures.push(
+          `functions/${entry.name}/[[path]].ts is never invoked: `
+          + `public/_routes.json is missing "/${entry.name}/*"`,
+        );
+      }
+    }
+  }
 }
 
 function walk(relativeDirectory) {
