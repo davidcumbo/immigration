@@ -156,7 +156,7 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
             ? Array.from({ length: 4 }, (_, i) => (
                 <div
                   key={`skeleton-${i}`}
-                  className="h-[218px] w-[142px] flex-shrink-0 animate-pulse rounded-sm border border-border bg-surface-2 sm:h-[236px] sm:w-[154px]"
+                  className="h-[120px] w-[78px] flex-shrink-0 animate-pulse rounded-sm border border-border bg-surface-2 sm:h-[236px] sm:w-[154px]"
                 />
               ))
             : shorts.map((short) => {
@@ -175,7 +175,9 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                       onSelect(short, tokens[short.id]);
                     }}
                     aria-label={short.page_name ?? t('viralShortsTitle')}
-                    className="group/item relative block h-[218px] w-[142px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
+                    // Mobile-only size cut (owner's request, "diminua mesmo muito"):
+                    // 142x218 -> 78x120, same aspect ratio. sm: (desktop) is untouched.
+                    className="group/item relative block h-[120px] w-[78px] flex-shrink-0 cursor-pointer snap-start overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent sm:h-[236px] sm:w-[154px]"
                   >
                     {posterUrl ? (
                       <img
@@ -194,9 +196,9 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
 
                     <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/90" />
 
-                    <div className="absolute inset-0 flex flex-col justify-between p-3.5">
+                    <div className="absolute inset-0 flex flex-col justify-between p-2 sm:p-3.5">
                       <div className="flex justify-start">
-                        <div className="h-8 w-8 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md">
+                        <div className="h-5 w-5 overflow-hidden rounded-full border-2 border-accent bg-border shadow-md sm:h-8 sm:w-8">
                           <Avatar src={short.page_logo_url} className="h-full w-full" />
                         </div>
                       </div>
@@ -204,11 +206,12 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
                       <div>
                         {/* The page's name only. A caption here would be a second block of
                             text competing with the poster it sits on. */}
-                        <p className="m-0 line-clamp-2 text-sm font-bold leading-snug text-white">
+                        <p className="m-0 line-clamp-2 text-[11px] font-bold leading-snug text-white sm:text-sm">
                           {short.page_name}
                         </p>
-                        <div className="mt-2 flex items-center gap-1.5 text-xs font-bold text-white/90">
-                          <Heart size={11} className="fill-white" />
+                        <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/90 sm:mt-2 sm:gap-1.5 sm:text-xs">
+                          <Heart size={9} className="fill-white sm:hidden" />
+                          <Heart size={11} className="hidden fill-white sm:block" />
                           {short.likes_count}
                         </div>
                       </div>
