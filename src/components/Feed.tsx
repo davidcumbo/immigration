@@ -7,6 +7,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useBooking } from '../lib/BookingContext';
+import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { PostCard, PostProps } from './PostCard';
 import { Stories } from './Stories';
 import { StoryComposer } from './StoryComposer';
@@ -160,6 +161,10 @@ export function Feed() {
   // (Navbar) on Home; they now live in the mode bar below instead, so this
   // is the one place that needs the unread badges.
   const { hasNewMessages, hasNewNotifications } = useUnreadCounts();
+  // Drives the mode bar's sticky offset below: flush with the header (top-11)
+  // while it's showing, flush with the literal screen edge (top-0) once it hides
+  // on mobile scroll-down — reclaiming its 44px instead of leaving it blank.
+  const isHeaderVisible = useHeaderScrollVisibility();
   const { t } = useLanguage();
   const loaderRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -890,13 +895,18 @@ export function Feed() {
                 radius, and the same 56px height — p-3 around a 32px control,
                 exactly like the header's 32px avatar. Home's site header is back
                 (trimmed to logo/name/search — see Navigation.tsx's `isHome`
-                branches), so this ducks under it at `top-11` like every other
-                sticky element on the platform, instead of the viewport's own
-                top-0 — search/messages/notifications/profile still live in this
-                bar rather than the header, unchanged. It sits OUTSIDE the wrapper
-                below on purpose: that wrapper is `overflow-hidden`, which would
-                kill `sticky`. Gap to the first card matches the card-to-card gap
-                (4px mobile, 10px desktop). */}
+                branches), so this ducks under it at `top-11` — except on mobile
+                once the header has hidden itself on scroll-down (the owner's
+                request: this bar should reclaim that 44px rather than leave it
+                blank, exactly like before the header existed), where it drops to
+                `top-0` instead. `isHeaderVisible` is the same
+                useHeaderScrollVisibility() the header itself reads, so the two
+                move in lockstep — `md:top-11` pins desktop regardless, since the
+                header never hides there. Search/messages/notifications/profile
+                still live in this bar rather than the header, unchanged. It sits
+                OUTSIDE the wrapper below on purpose: that wrapper is
+                `overflow-hidden`, which would kill `sticky`. Gap to the first
+                card matches the card-to-card gap (4px mobile, 10px desktop). */}
             {/* The + expands this same card in place — a "post a story" row
                 grows in above the Texto/+/Shorts row, "create a post" grows
                 in below it — rather than floating panels positioned off the
@@ -910,7 +920,11 @@ export function Feed() {
             {/* Narrower than the col-span-8 slot on desktop — a Twitter-width reading
                 column reads better than one stretched to fill a wide sidebar layout.
                 Centred with `mx-auto` within that slot. Mobile is unaffected. */}
-            <div className="sticky top-11 z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden">
+            <div className={cn(
+              "sticky z-20 mb-1 sm:mb-[10px] lg:max-w-[640px] lg:mx-auto bg-surface border border-border rounded-sm overflow-hidden transition-[top] duration-300",
+              isHeaderVisible ? "top-11" : "top-0",
+              "md:top-11"
+            )}>
               <AnimatePresence initial={false}>
                 {isCreateMenuOpen && (
                   <motion.div

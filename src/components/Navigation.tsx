@@ -10,6 +10,7 @@ import { useLanguage, Language } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { useUnreadCounts } from '../hooks/useUnreadCounts';
+import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { AnimatePresence, animate as animateValue, motion, useMotionValue } from 'motion/react';
 import { emitFooterSwipe, hasFooterSwipeHandlers } from '../lib/footerSwipe';
 import logoImg from '../assets/images/regenerated_image_1778660882384.png';
@@ -50,31 +51,12 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mobile-only hide-on-scroll-down / show-on-scroll-up, at the owner's request —
-  // same thresholds and direction logic as BottomNav's own scroll listener below
-  // (kept as a separate copy rather than a shared hook: BottomNav's version lives
-  // inside a larger effect that also drives its swipe gesture, so extracting one
-  // would mean touching the other's working, delicate gesture-handling code for no
-  // real gain). Desktop is unaffected — see the `max-md:` on the className below.
-  const [isNavVisible, setIsNavVisible] = useState(true);
-  const lastNavScrollYRef = useRef(0);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      const lastY = lastNavScrollYRef.current;
-      if (currentY < 80) {
-        setIsNavVisible(true);
-      } else if (currentY > lastY + 4) {
-        setIsNavVisible(false);
-      } else if (currentY < lastY - 4) {
-        setIsNavVisible(true);
-      }
-      lastNavScrollYRef.current = currentY;
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // Mobile-only hide-on-scroll-down / show-on-scroll-up, at the owner's request.
+  // Shared with Feed's sticky mode bar (see useHeaderScrollVisibility) so it can
+  // reclaim this header's 44px the moment the header hides — the `max-md:` on the
+  // className below is what actually scopes the hiding to mobile; desktop reads
+  // this same value too but it has no visual effect there.
+  const isNavVisible = useHeaderScrollVisibility();
 
   // Home keeps the full logo/search/icons bar on mobile. Every other route gets
   // a minimal "← Page Name" header on mobile instead — see the mobile-only block
