@@ -71,8 +71,17 @@ export function ViralShortsRow({ enabled, onSelect, className }: ViralShortsRowP
   const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
 
   useEffect(() => {
+    // `poster_path || video_path`, NOT `poster_path` alone — the same tolerant test
+    // BusinessShortsTab already uses. A Short with no poster is still perfectly playable,
+    // and gating the MINT on the thumbnail meant it never got a token at all: the tile fell
+    // back to the placeholder AND the token handed to the viewer on tap was undefined.
+    // A missing thumbnail must degrade to "no thumbnail", never to "cannot play".
+    //
+    // This is not hypothetical: every Short posted from an iPhone had a null poster_path,
+    // because Safari cannot encode WebP and the poster route used to demand it. Both halves
+    // are fixed, but the coupling was the part that turned a cosmetic gap into a dead video.
     const ids = shorts
-      .filter((short) => short.poster_path && !isPlaybackTokenUsable(tokens[short.id]))
+      .filter((short) => (short.poster_path || short.video_path) && !isPlaybackTokenUsable(tokens[short.id]))
       .map((short) => short.id);
     if (ids.length === 0) return;
     let cancelled = false;

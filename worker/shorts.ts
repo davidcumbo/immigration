@@ -571,7 +571,17 @@ export async function verifyPlaybackToken(
 // --- Object key helpers ---------------------------------------------------------------
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Deliberately strict: no slashes, no dots beyond one extension, no traversal.
-const MEDIA_FILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}\.(mp4|m3u8|ts|m4s|webp|jpg)$/i;
+const MEDIA_FILE_RE = /^[a-z0-9][a-z0-9_-]{0,63}\.(mp4|m3u8|ts|m4s|webp|jpg|png)$/i;
+
+/**
+ * The exact still-image filenames that live under a short's thumbnails prefix. An explicit
+ * allowlist rather than an extension test: this decides which of TWO namespaces a request
+ * is routed into, so it must never be loosely matched.
+ */
+const THUMBNAIL_FILES = new Set([
+  'poster.webp', 'poster.jpg', 'poster.png',
+  'thumbnail.webp', 'thumbnail.jpg', 'thumbnail.png',
+]);
 
 export function isShortId(value: string | null | undefined): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
@@ -580,10 +590,52 @@ export function isShortId(value: string | null | undefined): value is string {
 /** Maps a public playback path to an R2 key, refusing anything outside the short's own namespace. */
 export function resolvePlaybackKey(shortId: string, file: string): string | null {
   if (!isShortId(shortId) || !MEDIA_FILE_RE.test(file)) return null;
-  if (file === 'poster.webp' || file === 'thumbnail.webp') {
+  if (THUMBNAIL_FILES.has(file)) {
     return `shorts/thumbnails/${shortId}/${file}`;
   }
   return `shorts/final/${shortId}/${file}`;
+}
+
+/**
+ * What a poster's bytes actually are, or null if they are not an image we accept.
+ *
+ * WHY THIS IS NOT JUST isWebp(). Safari does not implement
+ * `canvas.toBlob(..., 'image/webp')` — it ignores the request and silently returns a PNG,
+ * with no error. Requiring WebP therefore meant NO short posted from an iPhone ever got a
+ * poster: the upload succeeded, the poster route answered 415, and `poster_path` stayed
+ * null. That is also what stranded such a short in the discovery row, which used to treat
+ * "no poster" as "not playable".
+ *
+ * The bytes are still checked rather than trusted — this object is served as an image, and
+ * a client able to store arbitrary content under an image URL is a content-sniffing problem
+ * regardless of who uploaded it. The Content-Type written to R2 comes from THIS sniff of the
+ * real bytes, never from the request header.
+ */
+export function sniffPosterContentType(bytes: Uint8Array): string | null {
+  // RIFF....WEBP
+  if (bytes.length > 12 &&
+      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    return 'image/webp';
+  }
+  // JPEG: FF D8 FF
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A — what Safari actually returns when asked for WebP.
+  if (bytes.length > 8 &&
+      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
+    return 'image/png';
+  }
+  return null;
+}
+
+/** File extension for a sniffed poster type. Must stay in step with THUMBNAIL_FILES. */
+export function posterExtensionFor(contentType: string): string {
+  if (contentType === 'image/jpeg') return 'jpg';
+  if (contentType === 'image/png') return 'png';
+  return 'webp';
 }
 
 export function tempKeyFor(businessPageId: string, uploadId: string): string {
@@ -594,8 +646,8 @@ export function finalKeyFor(shortId: string): string {
   return `shorts/final/${shortId}/video.mp4`;
 }
 
-export function posterKeyFor(shortId: string): string {
-  return `shorts/thumbnails/${shortId}/poster.webp`;
+export function posterKeyFor(shortId: string, extension = 'webp'): string {
+  return `shorts/thumbnails/${shortId}/poster.${extension}`;
 }
 
 // --- Poster validation ----------------------------------------------------------------

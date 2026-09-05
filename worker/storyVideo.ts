@@ -24,7 +24,12 @@
  */
 
 import type { Env } from './index';
-import { mintMediaToken, verifyMediaToken } from './shorts';
+import {
+  mintMediaToken,
+  posterExtensionFor,
+  sniffPosterContentType,
+  verifyMediaToken,
+} from './shorts';
 
 export const STORY_VIDEO_LIMITS = {
   /**
@@ -96,47 +101,10 @@ export function storyPosterCandidateKeys(userId: string, storyId: string): strin
   return ['webp', 'jpg', 'png'].map((ext) => storyPosterKeyFor(userId, storyId, ext));
 }
 
-/**
- * What a poster's bytes actually are, or null if they are not an image we accept.
- *
- * WHY THIS IS NOT JUST isWebp(). Safari does not implement
- * `canvas.toBlob(..., 'image/webp')` — it silently hands back a PNG instead, with no error
- * and no warning. Requiring WebP therefore made publishing a video story IMPOSSIBLE on
- * every iPhone: the video uploaded and validated fine, then the poster was rejected 415 and
- * the story could never leave 'draft'. (Shorts survive the same browser quirk only because
- * their poster is best-effort; a story's poster is its `media_url`, so it cannot be.)
- *
- * The bytes are still checked rather than trusted — this object is served as an image, and
- * a client that could store arbitrary content under an image URL is a content-sniffing
- * problem no matter who uploaded it. The Content-Type stored in R2 comes from THIS sniff,
- * never from the request header.
- */
-export function sniffPosterContentType(bytes: Uint8Array): string | null {
-  // RIFF....WEBP
-  if (bytes.length > 12 &&
-      bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-      bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
-    return 'image/webp';
-  }
-  // JPEG: FF D8 FF
-  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return 'image/jpeg';
-  }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A — what Safari actually returns when asked for WebP.
-  if (bytes.length > 8 &&
-      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
-      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
-    return 'image/png';
-  }
-  return null;
-}
-
-/** File extension for a sniffed poster type. Part of the key, so the DB check must match it. */
-export function posterExtensionFor(contentType: string): string {
-  if (contentType === 'image/jpeg') return 'jpg';
-  if (contentType === 'image/png') return 'png';
-  return 'webp';
-}
+// Poster-format handling is shared with Shorts (worker/shorts.ts owns it, alongside the
+// other media primitives this module reuses). Re-exported so callers reach it from whichever
+// module they are already working in. See its comment for the Safari/WebP reason it exists.
+export { posterExtensionFor, sniffPosterContentType };
 
 /** Maps a /story-media/ path to an R2 key, refusing anything outside the story's namespace. */
 export function resolveStoryPlaybackKey(storyId: string, file: string): string | null {

@@ -5,9 +5,11 @@ import {
   isShortId,
   isWebp,
   mintPlaybackToken,
+  posterExtensionFor,
   posterKeyFor,
   probeMp4,
   resolvePlaybackKey,
+  sniffPosterContentType,
   tempKeyFor,
   verifyPlaybackToken,
 } from './shorts';
@@ -26,6 +28,22 @@ describe('resolvePlaybackKey', () => {
 
   it('maps a poster into the thumbnails namespace', () => {
     expect(resolvePlaybackKey(SHORT_ID, 'poster.webp')).toBe(`shorts/thumbnails/${SHORT_ID}/poster.webp`);
+  });
+
+  // Safari cannot encode WebP, so a poster legitimately arrives as JPEG or PNG. Both must
+  // resolve into the SAME thumbnails namespace — routing them to shorts/final/ instead
+  // would quietly 404 every poster from an iPhone.
+  it('maps JPEG and PNG posters into the thumbnails namespace too', () => {
+    expect(resolvePlaybackKey(SHORT_ID, 'poster.jpg')).toBe(`shorts/thumbnails/${SHORT_ID}/poster.jpg`);
+    expect(resolvePlaybackKey(SHORT_ID, 'poster.png')).toBe(`shorts/thumbnails/${SHORT_ID}/poster.png`);
+    expect(resolvePlaybackKey(SHORT_ID, 'thumbnail.jpg')).toBe(`shorts/thumbnails/${SHORT_ID}/thumbnail.jpg`);
+  });
+
+  it('routes only the exact thumbnail names — a lookalike stays in the video namespace', () => {
+    // The allowlist decides which of two prefixes a request reaches, so it must not be a
+    // loose "ends in an image extension" test.
+    expect(resolvePlaybackKey(SHORT_ID, 'poster2.webp')).toBe(`shorts/final/${SHORT_ID}/poster2.webp`);
+    expect(resolvePlaybackKey(SHORT_ID, 'my-poster.png')).toBe(`shorts/final/${SHORT_ID}/my-poster.png`);
   });
 
   it('refuses path traversal in the file segment', () => {
@@ -61,6 +79,55 @@ describe('key builders', () => {
     expect(tempKeyFor(OTHER_ID, SHORT_ID)).toBe(`shorts/temp/${OTHER_ID}/${SHORT_ID}/source`);
     expect(finalKeyFor(SHORT_ID)).toBe(`shorts/final/${SHORT_ID}/video.mp4`);
     expect(posterKeyFor(SHORT_ID)).toBe(`shorts/thumbnails/${SHORT_ID}/poster.webp`);
+  });
+
+  it('builds a poster key for every format the poster route can store', () => {
+    // The round trip that matters: a key written by the poster handler must be one
+    // resolvePlaybackKey can later map back. A mismatch means an uploaded poster that can
+    // never be fetched.
+    for (const type of ['image/webp', 'image/jpeg', 'image/png']) {
+      const key = posterKeyFor(SHORT_ID, posterExtensionFor(type));
+      const file = key.slice(key.lastIndexOf('/') + 1);
+      expect(resolvePlaybackKey(SHORT_ID, file)).toBe(key);
+    }
+  });
+});
+
+// --- Poster format ------------------------------------------------------------------------
+// Regression guard: requiring WebP meant NO Short posted from an iPhone ever got a poster.
+// Safari ignores canvas.toBlob(..., 'image/webp') and returns a PNG, the route answered 415,
+// and poster_path stayed null — which then stranded the Short in the discovery row.
+describe('sniffPosterContentType', () => {
+  const webpBytes = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+    0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+  ]);
+  const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const pngBytes = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+
+  it('accepts the three formats a browser can actually produce', () => {
+    expect(sniffPosterContentType(webpBytes)).toBe('image/webp');
+    expect(sniffPosterContentType(jpegBytes)).toBe('image/jpeg');
+    expect(sniffPosterContentType(pngBytes)).toBe('image/png');
+  });
+
+  it('still rejects anything that is not one of them', () => {
+    expect(sniffPosterContentType(new Uint8Array([0x00, 0x01, 0x02, 0x03]))).toBeNull();
+    expect(sniffPosterContentType(new Uint8Array())).toBeNull();
+    // An MP4 renamed as a poster: the bytes decide, never the request's Content-Type.
+    expect(sniffPosterContentType(new Uint8Array([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    ]))).toBeNull();
+    // A RIFF container that is not WebP (e.g. a WAV) must not pass as one.
+    expect(sniffPosterContentType(new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+      0x57, 0x41, 0x56, 0x45, 0x00, 0x00, 0x00, 0x00,
+    ]))).toBeNull();
+    // HTML, the classic content-sniffing payload for an object served as an image.
+    expect(sniffPosterContentType(new TextEncoder().encode('<html><script>'))).toBeNull();
   });
 });
 

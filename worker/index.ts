@@ -70,10 +70,8 @@ import {
 } from './cache/publicSurface';
 import {
   SHORTS_HARD_LIMITS,
-  SHORTS_POSTER_CONTENT_TYPE,
   finalKeyFor,
   isShortId,
-  isWebp,
   mintPlaybackToken,
   posterKeyFor,
   probeMp4,
@@ -3207,11 +3205,19 @@ async function handleShortsPoster(request: Request, env: Env, url: URL): Promise
   if (bytes.byteLength > SHORTS_HARD_LIMITS.MAX_POSTER_BYTES) {
     return json({ error: "Poster too large." }, 413);
   }
-  if (!isWebp(bytes)) return json({ error: "Poster must be a WebP image." }, 415);
 
-  const key = posterKeyFor(shortId);
+  // WebP, JPEG or PNG — whichever the browser could actually encode. Insisting on WebP meant
+  // no Short posted from an iPhone ever got a poster (Safari ignores a WebP request from
+  // canvas.toBlob and returns PNG), which then stranded it in the discovery row. The stored
+  // Content-Type comes from this sniff of the real bytes, never from the request header.
+  const contentType = sniffPosterContentType(bytes);
+  if (!contentType) {
+    return json({ error: "Poster must be a WebP, JPEG or PNG image." }, 415);
+  }
+
+  const key = posterKeyFor(shortId, posterExtensionFor(contentType));
   await env.MEDIA.put(key, bytes, {
-    httpMetadata: { contentType: SHORTS_POSTER_CONTENT_TYPE, cacheControl: "public, max-age=31536000, immutable" },
+    httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
   });
 
   const attached = await callUserRpc("shorts_attach_media", {

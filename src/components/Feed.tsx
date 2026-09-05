@@ -717,8 +717,13 @@ export function Feed() {
   // Posters are served through the same tokenized media route as full playback — the
   // bucket is never addressable directly, not even for a grid thumbnail.
   useEffect(() => {
+    // `poster_path || video_path`, matching BusinessShortsTab and ViralShortsRow. The token
+    // minted here is also the one handed to the viewer when a tile is opened, so gating it
+    // on the thumbnail alone left a poster-less Short unplayable rather than merely
+    // unillustrated — which is exactly what happened to every Short posted from an iPhone,
+    // back when the poster route demanded a WebP that Safari cannot encode.
     const ids = shortsGridItems
-      .filter((item) => item.poster_path && !isPlaybackTokenUsable(shortsGridTokens[item.id]))
+      .filter((item) => (item.poster_path || item.video_path) && !isPlaybackTokenUsable(shortsGridTokens[item.id]))
       .map((item) => item.id);
     if (ids.length === 0) return;
     let cancelled = false;
