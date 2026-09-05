@@ -135,7 +135,7 @@ function NewsTicker({ headlines }: { headlines: string[] }) {
       <span className="flex items-center gap-1.5 font-semibold text-xs bg-accent text-accent-foreground px-2.5 py-1.5 rounded-sm flex-shrink-0">
         <Rss size={12} className="animate-pulse text-foreground" /> {t('breakingNews24h')}
       </span>
-      <span className="text-slate-300 font-semibold transition-all duration-500 animate-in fade-in slide-in-from-right-2">
+      <span className="text-foreground font-semibold transition-all duration-500 animate-in fade-in slide-in-from-right-2">
         {headline}
       </span>
     </div>
@@ -407,7 +407,7 @@ export function BlogPage() {
       }
       if (trimmed.startsWith('- ')) {
         return (
-          <ul id={`ul-${index}`} key={index} className="list-disc pl-5 space-y-1 my-3 text-slate-300">
+          <ul id={`ul-${index}`} key={index} className="list-disc pl-5 space-y-1 my-3 text-foreground">
             {trimmed.split('\n').map((li, i) => (
               <li key={i} className="text-sm md:text-base leading-relaxed">{li.replace('- ', '')}</li>
             ))}
@@ -417,14 +417,18 @@ export function BlogPage() {
       // Check for numbered lists
       if (/^\d+\.\s/.test(trimmed)) {
         return (
-          <ol id={`ol-${index}`} key={index} className="list-decimal pl-5 space-y-1.5 my-3 text-slate-300">
+          <ol id={`ol-${index}`} key={index} className="list-decimal pl-5 space-y-1.5 my-3 text-foreground">
             {trimmed.split('\n').map((li, i) => (
               <li key={i} className="text-sm md:text-base leading-relaxed">{li.replace(/^\d+\.\s/, '')}</li>
             ))}
           </ol>
         );
       }
-      return <p id={`p-${index}`} key={index} className="text-sm md:text-base text-slate-300 leading-relaxed mb-4">{trimmed}</p>;
+      // `text-foreground`, not the `text-slate-300` this used to hardcode: that is a
+      // light grey meant for dark backgrounds, so on the light theme's white page the
+      // article body came out at roughly 1.5:1 — the reading copy itself was the least
+      // legible thing on the page. Same reason the list branches above changed.
+      return <p id={`p-${index}`} key={index} className="text-sm md:text-base text-foreground leading-relaxed mb-4">{trimmed}</p>;
     });
   };
 
@@ -437,7 +441,7 @@ export function BlogPage() {
           onClick={() => setSelectedPostId(null)}
           className="flex items-center gap-3 mb-8 group"
         >
-          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-slate-400 group-hover:text-foreground">
+          <span className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm hover:bg-foreground/5 transition-colors text-muted-foreground group-hover:text-foreground">
             <ArrowLeft size={24} />
           </span>
           <span className="text-xs font-semibold text-muted-foreground group-hover:text-foreground transition-colors">{t('backToBlog')}</span>

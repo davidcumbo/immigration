@@ -232,7 +232,11 @@ export function ScholarshipsPage() {
                            <div className="w-1.5 h-6 bg-accent rounded-sm" />
                            <h3 className="text-sm font-semibold text-foreground">{t('scholarshipRequirements')}</h3>
                         </div>
-                        <div className="text-slate-300 leading-[1.8] whitespace-pre-wrap text-base font-medium opacity-90 indent-8 bg-surface-2/30 p-8 rounded-sm border border-border">
+                        {/* Same fix as BlogPage's article body: `text-slate-300` is a
+                            light grey for dark backgrounds, unreadable on the light
+                            theme's white surface. This block is long-form reading copy,
+                            so it takes the primary ink. */}
+                        <div className="text-foreground leading-[1.8] whitespace-pre-wrap text-base font-medium opacity-90 indent-8 bg-surface-2/30 p-8 rounded-sm border border-border">
                            {selectedScholarship.requirements}
                         </div>
                     </div>

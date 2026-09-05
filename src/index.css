@@ -44,14 +44,25 @@
 
 :root {
   /* Shared editorial palette. The light UI and printable-looking documents use
-     the same paper, ink and divider values, so they cannot visually drift. */
-  --paper-canvas: #EEEEEB;
+     the same paper, ink and divider values, so they cannot visually drift.
+     The canvas is pure white (owner's call — a Twitter-white light mode, not the
+     warm #EEEEEB it used to be). Changed here rather than only on
+     `--theme-background` below so the journey document's own canvas follows the
+     UI instead of drifting away from it, which is what this shared block is for.
+     Legibility only improves: white is the lightest possible ground, so every
+     foreground token gains contrast against it (see the ratios on ink and muted
+     below). */
+  --paper-canvas: #FFFFFF;
   --paper-sheet: #F5F5F2;
   --paper-soft: #E9E9E6;
   --paper-border: #D4D4D0;
   --paper-ink: #242426;
   --paper-ink-strong: #111113;
-  --paper-muted: #66666A;
+  /* Secondary text (timestamps, labels, meta). Darkened from #66666A now that the
+     canvas is pure white: that was 5.7:1, which only just cleared AA, and this is
+     the copy people actually squint at. #52525A is 7.7:1 — past AAA for body text.
+     Primary ink above needs nothing: #242426 on white is already ~15:1. */
+  --paper-muted: #52525A;
 
   color-scheme: dark;
   /* Pure black — matches the Shorts/Stories full-screen player background
