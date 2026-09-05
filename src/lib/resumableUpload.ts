@@ -168,26 +168,49 @@ export function capturePosterFrame(
     };
     const timeout = window.setTimeout(() => done(null), 20000);
 
-    /** Draws the current frame and encodes it. Resolves null if either step fails. */
-    const drawToBlob = (): Promise<Blob | null> =>
+    const encode = (canvas: HTMLCanvasElement, type: string): Promise<Blob | null> =>
       new Promise((resolveBlob) => {
         try {
-          const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round((video.videoWidth || maxWidth) * scale));
-          canvas.height = Math.max(1, Math.round((video.videoHeight || maxWidth) * scale));
-          const context = canvas.getContext('2d');
-          if (!context) return resolveBlob(null);
-          context.drawImage(video, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(
-            (blob) => resolveBlob(blob && blob.size <= maxBytes ? blob : null),
-            'image/webp',
-            quality
-          );
+          canvas.toBlob((blob) => resolveBlob(blob), type, quality);
         } catch {
           resolveBlob(null);
         }
       });
+
+    /**
+     * Draws the current frame and encodes it. Resolves null if either step fails.
+     *
+     * WebP first, JPEG second — and the FORMAT IS VERIFIED, not assumed. Safari does not
+     * implement `toBlob(..., 'image/webp')`: it ignores the request and silently returns a
+     * PNG. That is bad twice over. The server rejected the unexpected format outright (which
+     * made video stories impossible to publish from an iPhone), and a PNG of a 720px frame
+     * routinely blows past `maxBytes`, so even an accepting server would have got nothing.
+     * Asking for JPEG explicitly gets a format Safari really does encode, at a size that
+     * fits.
+     */
+    const drawToBlob = async (): Promise<Blob | null> => {
+      try {
+        const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((video.videoWidth || maxWidth) * scale));
+        canvas.height = Math.max(1, Math.round((video.videoHeight || maxWidth) * scale));
+        const context = canvas.getContext('2d');
+        if (!context) return null;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const webp = await encode(canvas, 'image/webp');
+        if (webp && webp.type === 'image/webp' && webp.size <= maxBytes) return webp;
+
+        const jpeg = await encode(canvas, 'image/jpeg');
+        if (jpeg && jpeg.size <= maxBytes) return jpeg;
+
+        // Last chance: whatever the first attempt produced, if it at least fits. Better a
+        // large-ish PNG poster than no story at all.
+        return webp && webp.size <= maxBytes ? webp : null;
+      } catch {
+        return null;
+      }
+    };
 
     video.onloadedmetadata = () => {
       video.currentTime = Math.min(captureAtSeconds, Math.max(0, (video.duration || 1) / 2));
@@ -351,18 +374,33 @@ export async function abortResumableUpload(
   }
 }
 
-/** Uploads a captured poster frame. Best-effort for Shorts; required for stories. */
+/**
+ * Uploads a captured poster frame. Best-effort for Shorts; required for stories.
+ *
+ * Returns the server's own reason on failure rather than a bare false: a story cannot be
+ * published without a poster, so "why" is the difference between an actionable message and
+ * the silent dead end this used to be.
+ */
 export async function uploadPosterFrame(
   pipeline: ResumableUploadPipeline, queryParam: string, resourceId: string, poster: Blob
-): Promise<boolean> {
+): Promise<{ ok: boolean; error?: string }> {
   try {
     const headers = await authHeader(pipeline);
     const res = await fetch(
       `${pipeline.basePath}/poster?${queryParam}=${encodeURIComponent(resourceId)}`,
-      { method: 'POST', headers: { 'Content-Type': 'image/webp', ...headers }, body: poster }
+      {
+        method: 'POST',
+        // The blob's REAL type, not a hardcoded one — capturePosterFrame falls back to JPEG
+        // where WebP is unavailable. The server sniffs the bytes regardless, so this header
+        // is honesty rather than authority.
+        headers: { 'Content-Type': poster.type || 'application/octet-stream', ...headers },
+        body: poster,
+      }
     );
-    return res.ok;
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: body.error };
   } catch {
-    return false;
+    return { ok: false };
   }
 }

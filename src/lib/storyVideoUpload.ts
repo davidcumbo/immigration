@@ -132,9 +132,13 @@ export async function publishStoryVideo(options: {
     signal,
   });
 
-  const posterOk = await uploadPosterFrame(STORY_PIPELINE, 'story_id', uploaded.resourceId, poster);
-  if (!posterOk) {
-    throw new MediaUploadError('Não foi possível enviar a pré-visualização do vídeo.');
+  const posterUpload = await uploadPosterFrame(STORY_PIPELINE, 'story_id', uploaded.resourceId, poster);
+  if (!posterUpload.ok) {
+    // The server's own reason, when it gave one. This step is where publishing actually
+    // failed in production and the generic message told nobody anything.
+    throw new MediaUploadError(
+      posterUpload.error || 'Não foi possível enviar a pré-visualização do vídeo.'
+    );
   }
 
   const { data } = await supabase.auth.getSession();

@@ -84,7 +84,10 @@ import {
   STORY_VIDEO_LIMITS,
   isStoryId,
   mintStoryPlaybackToken,
+  posterExtensionFor,
   resolveStoryPlaybackKey,
+  sniffPosterContentType,
+  storyPosterCandidateKeys,
   storyPosterKeyFor,
   storyVideoKeyFor,
   verifyStoryPlaybackToken,
@@ -3749,12 +3752,20 @@ async function handleStoryPoster(request: Request, env: Env, url: URL): Promise<
   if (bytes.byteLength > STORY_VIDEO_LIMITS.MAX_POSTER_BYTES) {
     return json({ error: "Pré-visualização demasiado grande." }, 413);
   }
-  if (!isWebp(bytes)) return json({ error: "A pré-visualização tem de ser WebP." }, 415);
 
-  const key = storyPosterKeyFor(userId, storyId);
+  // WebP, JPEG or PNG — whichever the browser could actually encode. Safari ignores a
+  // request for WebP from canvas.toBlob and returns PNG, so insisting on WebP here made
+  // video stories impossible to publish from an iPhone. The stored Content-Type comes from
+  // this sniff of the real bytes, never from the request header.
+  const contentType = sniffPosterContentType(bytes);
+  if (!contentType) {
+    return json({ error: "A pré-visualização tem de ser uma imagem WebP, JPEG ou PNG." }, 415);
+  }
+
+  const key = storyPosterKeyFor(userId, storyId, posterExtensionFor(contentType));
   await env.MEDIA.put(key, bytes, {
     httpMetadata: {
-      contentType: SHORTS_POSTER_CONTENT_TYPE,
+      contentType,
       cacheControl: `public, max-age=${STORY_VIDEO_LIMITS.MEDIA_CACHE_SECONDS}`,
     },
   });
@@ -3785,17 +3796,22 @@ async function handleStoryPublish(request: Request, env: Env): Promise<Response>
   const storyId = body.story_id || "";
   if (!isStoryId(storyId)) return json({ error: "Story inválido." }, 400);
 
-  const posterKey = storyPosterKeyFor(userId, storyId);
   const videoKey = storyVideoKeyFor(storyId);
 
   // Both objects must be in place. Checked here rather than trusted, because the client
-  // could have had either request fail and still reached this one.
-  const [poster, video] = await Promise.all([
-    env.MEDIA.head(posterKey).catch(() => null),
+  // could have had either request fail and still reached this one. The poster's extension
+  // depends on what the browser could encode (Safari cannot make WebP), so all three
+  // candidates are probed rather than assuming one.
+  const [video, ...posters] = await Promise.all([
     env.MEDIA.head(videoKey).catch(() => null),
+    ...storyPosterCandidateKeys(userId, storyId).map((key) =>
+      env.MEDIA.head(key).then((head) => (head ? key : null)).catch(() => null)
+    ),
   ]);
   if (!video) return json({ error: "O vídeo ainda não está pronto." }, 409);
-  if (!poster) return json({ error: "Falta a pré-visualização do vídeo." }, 409);
+
+  const posterKey = posters.find((key): key is string => typeof key === "string");
+  if (!posterKey) return json({ error: "Falta a pré-visualização do vídeo." }, 409);
 
   const origin = new URL(request.url).origin;
   const attached = await callUserRpc("story_video_attach_media", {

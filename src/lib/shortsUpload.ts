@@ -102,8 +102,9 @@ export async function startUpload(options: {
 }
 
 /** Uploads the poster frame. Best-effort — a failure never blocks publishing. */
-export function uploadPoster(shortId: string, poster: Blob): Promise<boolean> {
-  return uploadPosterFrame(SHORTS_PIPELINE, 'short_id', shortId, poster);
+export async function uploadPoster(shortId: string, poster: Blob): Promise<boolean> {
+  const { ok } = await uploadPosterFrame(SHORTS_PIPELINE, 'short_id', shortId, poster);
+  return ok;
 }
 
 /** Tears down a cancelled or failed session so R2 does not keep the partial object. */

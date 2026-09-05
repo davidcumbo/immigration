@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
-import { Camera, Loader2, Plus, X } from 'lucide-react';
+import { AlertCircle, Camera, Loader2, Plus, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
@@ -21,9 +21,14 @@ interface StoryComposerProps {
   /** Fires after the story is stored, before the composer closes itself. */
   onPosted?: () => void;
   /**
-   * How to report an upload failure. Defaults to nothing beyond the console —
-   * /turismo passes its own alert so its behaviour is unchanged by the move
-   * out of TurismoStories.tsx.
+   * OPTIONAL extra reporting on top of the composer's own inline message — /turismo passes
+   * its themed alert. It is not how the user finds out something went wrong: the composer
+   * always shows the reason itself.
+   *
+   * It used to be the only channel, and two of the three mount sites (Feed.tsx,
+   * StoriesCoverflow.tsx) never passed one — so a failed video upload printed to the console
+   * and showed the user nothing at all. An optional callback is the wrong place for the only
+   * copy of an error message.
    */
   onError?: (message: string) => void;
 }
@@ -53,7 +58,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   const [isVideo, setIsVideo] = useState(false);
   const [description, setDescription] = useState('');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const { requestCrop, cropper } = useImageCropper();
+
+  /** Shows the reason in the composer AND hands it to the optional callback. */
+  const reportError = (message: string) => {
+    setError(message);
+    onError?.(message);
+  };
 
   // One key per composed story, so a retry after a dropped connection resumes the same
   // upload session instead of starting a second one (and a second R2 object).
@@ -77,6 +89,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     setIsVideo(false);
     setDescription('');
     setProgress(null);
+    setError(null);
     idempotencyKey.current = crypto.randomUUID();
   };
 
@@ -132,14 +145,13 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       onPosted?.();
       close();
     },
-    onError: (error) => {
-      console.error('Error posting tourism story:', error);
+    onError: (err) => {
+      console.error('Error posting tourism story:', err);
       setProgress(null);
-      // A StoryUploadError already carries a specific, translated reason (too long, wrong
-      // format, quota) — showing the generic message instead would throw that away.
-      onError?.(
-        error instanceof StoryUploadError ? error.message : t('errorPostingTourismPhoto')
-      );
+      // A StoryUploadError already carries a specific reason straight from the server (too
+      // long, unsupported format, quota, poster refused). Replacing it with the generic
+      // message would throw away the only thing that tells the user what to do next.
+      reportError(err instanceof StoryUploadError ? err.message : t('errorPostingTourismPhoto'));
     },
   });
 
@@ -148,14 +160,20 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     e.target.value = '';
     if (!picked) return;
 
+    setError(null);
+    // A different file is a different story. Without a fresh key, picking a second video
+    // after a failed attempt would RESUME the first one's upload session and publish the
+    // wrong video.
+    idempotencyKey.current = crypto.randomUUID();
+
     const video = isVideoFile(picked);
     if (video) {
       if (!(STORY_VIDEO_FORMAT.acceptedMimeTypes as readonly string[]).includes(picked.type)) {
-        onError?.(t('storyVideoFormatUnsupported'));
+        reportError(t('storyVideoFormatUnsupported'));
         return;
       }
       if (picked.size > STORY_VIDEO_FORMAT.maxSourceBytes) {
-        onError?.(t('storyVideoTooLarge'));
+        reportError(t('storyVideoTooLarge'));
         return;
       }
       releasePreview();
@@ -217,6 +235,28 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
             </div>
 
             <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-foreground">
+              {/* The reason, in the composer itself. Shown whether or not a file is still
+                  selected, and it stays until the next attempt so it cannot be missed. */}
+              {error && (
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  className="flex items-start gap-2.5 rounded-sm border border-danger/30 bg-danger/10 p-3"
+                >
+                  <AlertCircle size={15} className="mt-0.5 shrink-0 text-danger" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold leading-snug text-foreground">{error}</p>
+                  </div>
+                  <button
+                    onClick={() => setError(null)}
+                    aria-label={t('close')}
+                    className="shrink-0 p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+
               {media ? (
                 <div className="space-y-4">
                   <div className="w-full aspect-[3/4] rounded-sm overflow-hidden relative border border-border bg-black">

@@ -3,7 +3,10 @@ import {
   STORY_VIDEO_LIMITS,
   isStoryId,
   mintStoryPlaybackToken,
+  posterExtensionFor,
   resolveStoryPlaybackKey,
+  sniffPosterContentType,
+  storyPosterCandidateKeys,
   storyPosterKeyFor,
   storyTempKeyFor,
   storyVideoKeyFor,
@@ -121,6 +124,61 @@ describe('story playback tokens', () => {
   it('does not accept a STORY token for a short with the same id', async () => {
     const storyToken = await mintStoryPlaybackToken(STORY_ID, env);
     expect(await verifyPlaybackToken(STORY_ID, String(storyToken.exp), storyToken.sig, env)).toBe(false);
+  });
+});
+
+// --- Poster format -----------------------------------------------------------------------
+// The regression this guards: requiring WebP made publishing a video story IMPOSSIBLE on
+// iPhone. Safari ignores canvas.toBlob(..., 'image/webp') and returns a PNG, the Worker
+// answered 415, and the story could never leave 'draft'. Found from production edge logs.
+describe('sniffPosterContentType', () => {
+  const webp = new Uint8Array([
+    0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+    0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+  ]);
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+  const png = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+
+  it('accepts the three formats a browser can actually produce', () => {
+    expect(sniffPosterContentType(webp)).toBe('image/webp');
+    expect(sniffPosterContentType(jpeg)).toBe('image/jpeg');
+    // The Safari case specifically.
+    expect(sniffPosterContentType(png)).toBe('image/png');
+  });
+
+  it('rejects anything that is not one of them', () => {
+    expect(sniffPosterContentType(new Uint8Array([0x00, 0x01, 0x02, 0x03]))).toBeNull();
+    expect(sniffPosterContentType(new Uint8Array())).toBeNull();
+    // An MP4 renamed to look like a poster: the bytes decide, not the request.
+    expect(sniffPosterContentType(new Uint8Array([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+    ]))).toBeNull();
+    // A RIFF container that is NOT WebP (e.g. a WAV) must not pass as one.
+    expect(sniffPosterContentType(new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00,
+      0x57, 0x41, 0x56, 0x45, 0x00, 0x00, 0x00, 0x00,
+    ]))).toBeNull();
+  });
+
+  it('maps each type onto the extension the key uses', () => {
+    expect(posterExtensionFor('image/webp')).toBe('webp');
+    expect(posterExtensionFor('image/jpeg')).toBe('jpg');
+    expect(posterExtensionFor('image/png')).toBe('png');
+  });
+});
+
+describe('storyPosterCandidateKeys', () => {
+  it('covers every extension the poster handler can write', () => {
+    const candidates = storyPosterCandidateKeys(USER_ID, STORY_ID);
+    // Publishing probes these; a format the poster route can store but publish cannot find
+    // would strand the story in 'draft' exactly the way the WebP-only rule did.
+    for (const type of ['image/webp', 'image/jpeg', 'image/png']) {
+      expect(candidates).toContain(storyPosterKeyFor(USER_ID, STORY_ID, posterExtensionFor(type)));
+    }
+    for (const key of candidates) expect(key.startsWith('stories/')).toBe(true);
   });
 });
 
