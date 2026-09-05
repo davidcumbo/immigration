@@ -396,7 +396,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           (!isAuthPage && location.pathname !== '/admin') && "md:pl-[296px] lg:pl-[392px]",
           location.pathname !== '/admin' && "pb-20 md:pb-0",
           "flex-grow relative transition-all duration-300",
-          !isChatOpenOnMobile && !hideNavbar && "pt-11",
+          !isChatOpenOnMobile && !hideNavbar && "pt-8",
           (isChatOpenOnMobile || hideNavbar) && "pt-0"
         )}>
           <div className={cn(location.pathname !== '/admin' && "max-w-screen-2xl mx-auto w-full")}>

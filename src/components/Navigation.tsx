@@ -53,7 +53,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
   // Mobile-only hide-on-scroll-down / show-on-scroll-up, at the owner's request.
   // Shared with Feed's sticky mode bar (see useHeaderScrollVisibility) so it can
-  // reclaim this header's 44px the moment the header hides — the `max-md:` on the
+  // reclaim this header's 32px the moment the header hides — the `max-md:` on the
   // className below is what actually scopes the hiding to mobile; desktop reads
   // this same value too but it has no visual effect there.
   const isNavVisible = useHeaderScrollVisibility();
@@ -145,9 +145,17 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   // `dark:border-transparent`: with the header and the page both pure black, the
   // border-border divider no longer separates two surfaces — it just reads as a
   // stray light line, so it's dropped in dark mode only (light mode keeps it).
+  // h-8 (32px, was h-11/44px) at the owner's request — sized to the logo icon
+  // (w-8 h-8, kept full-size), not the "HIMMIH" text next to it, which is
+  // actually shorter (this platform's own text-base is 20px, not Tailwind's
+  // default 24px — see index.css's utilities override). Everything else in the
+  // bar (search input, the messages/notifications icon buttons, Create Post)
+  // had its own vertical padding trimmed to fit under 32px; the mobile back
+  // button, the right-side avatar and the logged-out "Log In" pill already fit
+  // exactly.
   return (
     <nav className={cn(
-      "fixed top-0 left-0 right-0 h-11 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
+      "fixed top-0 left-0 right-0 h-8 bg-surface dark:bg-background border-b border-border dark:border-transparent z-50 flex items-center px-4 gap-4 transition-transform duration-300",
       // `max-md:` scopes the hide/show to mobile only — at `md` and up this class
       // never applies, so isNavVisible has no visual effect there and the header
       // stays put like before.
@@ -242,7 +250,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
-              className="w-full bg-input dark:bg-background border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-md py-1.5 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
+              className="w-full bg-input dark:bg-background border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-md py-1 pl-10 pr-4 text-base text-foreground placeholder:text-muted-foreground outline-none transition-all"
             />
           </div>
         </form>
@@ -266,7 +274,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               {!isHome && (
                 <Link
                   to="/profile?create=true"
-                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 hover:bg-background text-foreground border border-border rounded-full transition-all text-xs font-bold"
+                  className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-surface-2 hover:bg-background text-foreground border border-border rounded-full transition-all text-xs font-bold"
                   title={t('createPost') || 'Criar Publicação'}
                 >
                   <PlusCircle size={14} className="text-accent" />
@@ -283,7 +291,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
                 <>
                   <Link
                     to="/messages"
-                    className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
+                    className="p-1.5 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
                     title={t('messages') || 'Mensagens'}
                   >
                     <MessageSquare size={20} className={cn(hasNewMessages && "text-accent")} />
@@ -294,7 +302,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
 
                   <Link
                     to="/notifications"
-                    className="p-2 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
+                    className="p-1.5 text-foreground hover:bg-surface-2 rounded transition-all relative max-md:hidden"
                     title={t('notifications') || 'Notificações'}
                   >
                     <Bell size={20} className={cn(hasNewNotifications && "fill-foreground")} />
@@ -883,7 +891,8 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
         // (avatar 32px, and from lg up the "HIMMIH" wordmark) + its gap-4.
         "md:translate-x-0 md:left-[72px] lg:left-[136px] md:bottom-0 md:w-56 lg:w-64 md:z-30 md:bg-transparent md:border-none",
         // Home shows the trimmed header too now, so every route docks the same way.
-        "md:top-11 md:h-[calc(100vh-44px)]"
+        // 32px, matching the header's own new h-8.
+        "md:top-8 md:h-[calc(100vh-32px)]"
       )}>
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3">

@@ -1408,7 +1408,7 @@ export function ChatGroupPage() {
   );
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-44px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
+    <div className="flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
         {/* Centered Banner Wrapper */}
@@ -1724,7 +1724,7 @@ export function ChatGroupPage() {
               /* Topic Chat View */
               <div 
                 className={cn(
-                  isFullChat && "fixed inset-0 md:top-11 md:bottom-0 md:left-56 lg:left-64 md:right-0 z-[90] flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
+                  isFullChat && "fixed inset-0 md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 z-[90] flex justify-center px-0 md:px-4 bg-black/60 backdrop-blur-xs transition-all duration-300"
                 )}
                 onClick={isFullChat ? () => setIsFullChat(false) : undefined}
               >
@@ -1733,7 +1733,7 @@ export function ChatGroupPage() {
                   className={cn(
                     "bg-surface border border-border overflow-hidden flex flex-col relative transition-all duration-300 w-full",
                     isFullChat
-                      ? "max-w-5xl h-[100dvh] md:h-[calc(100vh-44px)] rounded-none md:rounded-t-xl border-b-0"
+                      ? "max-w-5xl h-[100dvh] md:h-[calc(100vh-32px)] rounded-none md:rounded-t-xl border-b-0"
                       : "rounded-xl h-[70vh]"
                   )}
                 >

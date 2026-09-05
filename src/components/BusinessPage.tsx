@@ -1822,7 +1822,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
               {/* Mobile: the cover is full-bleed. `-mx-1 -mt-4` cancel the wrapper's
                   own `px-1 pt-4` (and the 0.25rem `platform-mobile-card-gutter`
                   override, which resolves to the same 4px), so it reaches both screen
-                  edges and its top edge meets the fixed 44px navbar with no seam —
+                  edges and its top edge meets the fixed 32px navbar with no seam —
                   hence `border-b` rather than `border-y` under sm. From sm up the
                   card keeps its full border and radius.
                   `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every

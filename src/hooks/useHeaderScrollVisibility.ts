@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 /**
  * True while near the top or scrolling up; false once scrolling down past a
  * small threshold. Drives the fixed top Navbar's mobile hide-on-scroll-down (see
- * Navigation.tsx) and Feed's sticky mode bar, which reclaims the Navbar's 44px
+ * Navigation.tsx) and Feed's sticky mode bar, which reclaims the Navbar's 32px
  * once it's hidden (see Feed.tsx) — both read the same `window.scrollY`, so a
  * shared hook keeps them moving in lockstep instead of two independent copies of
  * the same threshold logic silently drifting apart if one changes without the

@@ -1011,7 +1011,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed inset-0 z-[90] md:top-11 md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-44px)] bg-background"
+              ? "fixed inset-0 z-[90] md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-32px)] bg-background"
               : "mt-10 overflow-hidden rounded-xl border border-border bg-background"
             }
           >

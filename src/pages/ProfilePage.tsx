@@ -1157,7 +1157,7 @@ export function ProfilePage() {
                 controlled index; the carousel animates the transition. */}
             {/* Mobile: full-bleed, same as the specialist page (BusinessPage.tsx).
                 `-mx-1 -mt-4` cancel the wrapper's `px-1 pt-4`, so the cover reaches
-                both screen edges and its top meets the fixed 44px navbar with no
+                both screen edges and its top meets the fixed 32px navbar with no
                 seam — hence `border-b` instead of `border-y` under sm.
                 `h-32 md:h-48` is the group banner's height (ChatGroupPage), so every
                 cover on the platform is the same size. */}
