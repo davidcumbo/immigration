@@ -42,7 +42,7 @@ export function Modal({
     // a row with its own onClick) from also triggering that row's own handler,
     // since React re-bubbles through the component tree even out of a portal.
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6"
+      className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4 lg:p-6"
       onClick={(e) => e.stopPropagation()}
     >
       <motion.div
@@ -59,21 +59,25 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`relative flex max-h-[94vh] w-full flex-col overflow-hidden border border-border bg-surface shadow-2xl sm:max-h-[90vh] ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'} rounded-t-xl sm:rounded-xl`}
+        className={`relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface sm:max-h-[calc(100dvh-2rem)] sm:border-b ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'} sm:rounded-sm`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6 sm:py-5">
-          <h3 className="m-0 truncate text-lg font-bold text-foreground">{title}</h3>
+        <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 sm:min-h-14 sm:px-5 sm:py-3">
+          <h3 className="m-0 min-w-0 truncate text-sm font-bold text-foreground sm:text-base">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-border text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
           >
-            <X size={18} />
+            <X size={17} />
           </button>
         </div>
-        <div className="custom-scrollbar grow overflow-y-auto p-5 sm:p-6">{children}</div>
-        {footer && <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-border p-5 sm:flex-row sm:justify-end sm:p-6">{footer}</div>}
+        <div className="custom-scrollbar min-h-0 grow overflow-y-auto p-3 sm:p-5 lg:p-6">{children}</div>
+        {footer && (
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:min-h-9 [&>button]:px-3 [&>button]:text-xs sm:flex-row sm:justify-end sm:p-4 sm:[&>button]:text-sm">
+            {footer}
+          </div>
+        )}
       </motion.div>
     </div>
   );

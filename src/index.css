@@ -120,6 +120,18 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-background text-foreground font-sans text-base leading-relaxed;
     font-family: "Newsreader", ui-serif, Georgia, serif;
@@ -189,6 +201,48 @@
     @apply text-base;
   }
 
+  /*
+   * Platform-wide form guardrails. Individual products keep their visual
+   * identity, while every current and future form gets the same resilient
+   * sizing behaviour on narrow viewports.
+   */
+  #root form {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  #root form :where(fieldset, input, textarea, select, button) {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  #root form :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
+    select
+  ) {
+    min-height: 2.5rem;
+    border-radius: 0.125rem;
+  }
+
+  #root form textarea {
+    border-radius: 0.125rem;
+  }
+
+  #root form :where(input, textarea, select):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  #root form :where(fieldset) {
+    padding: 0;
+    border: 0;
+  }
+
+  #root form :where(.grid, .flex) > * {
+    min-width: 0;
+  }
+
   /* Keep every text-entry surface consistent across the platform. Native
      controls with their own visual language are deliberately left untouched. */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]),
@@ -236,6 +290,51 @@
   }
   pre {
     @apply font-mono text-sm;
+  }
+}
+
+/* A modal is an exclusive interaction surface. Native :has() keeps the page
+   underneath stationary without a global observer, timers or event handlers.
+   The final selector also covers legacy form modals while they are migrated to
+   semantic dialog markup. Internal modal scrollers continue to work. */
+body:has(#root [aria-modal="true"]),
+body:has(#root [role="dialog"]),
+body:has(#root .fixed.inset-0 form) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* At phone widths, multi-column data-entry grids become one readable column.
+   This is intentionally scoped to forms: media galleries and navigation grids
+   retain their layouts. Compact inline controls can opt out with
+   `data-form-columns="keep"`. */
+@media (max-width: 479px) {
+  #root form :where(
+    [class~="grid-cols-2"],
+    [class~="grid-cols-3"],
+    [class~="grid-cols-4"]
+  ):not([data-form-columns="keep"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #root form :where([class~="gap-6"], [class~="gap-8"]) {
+    gap: 1rem !important;
+  }
+
+  #root form :where([class~="p-6"], [class~="p-8"]) {
+    padding: 0.875rem !important;
+  }
+}
+
+/* Very small phones need slightly denser controls, but never horizontal
+   clipping. Inputs remain 16px to prevent mobile Safari zooming on focus. */
+@media (max-width: 359px) {
+  #root form :where(input, textarea, select) {
+    font-size: 1rem !important;
+  }
+
+  #root form :where(button, input[type="button"], input[type="submit"], input[type="reset"]) {
+    padding-inline: 0.625rem;
   }
 }
 

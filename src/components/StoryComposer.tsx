@@ -266,6 +266,9 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('postOnTurismo')}
             className="flex max-h-[100dvh] w-full max-w-md flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface text-left sm:max-h-[calc(100dvh-2rem)] sm:rounded-sm sm:border-b"
           >
             <div className="grid min-h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:min-h-14 sm:px-4">
@@ -273,9 +276,11 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                 type="button"
                 onClick={close}
                 disabled={busy}
-                className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-sm border border-border bg-surface px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:px-3"
+                aria-label={t('cancel')}
+                className="inline-flex h-8 w-8 items-center justify-center whitespace-nowrap rounded-sm border border-border bg-surface p-0 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:w-auto sm:px-3"
               >
-                {t('cancel')}
+                <X size={16} className="sm:hidden" />
+                <span className="hidden sm:inline">{t('cancel')}</span>
               </button>
               <h3 className="min-w-0 truncate text-center text-sm font-bold text-foreground">
                 {t('postOnTurismo')}
