@@ -6,6 +6,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
+import { AccompanyButton } from '../components/AccompanyButton';
 import { useBooking } from '../lib/BookingContext';
 import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -1019,6 +1020,12 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <Link to={`/messages?type=user&id=${result.id}`} className="min-h-10 flex-1 rounded-sm border border-border bg-surface-2 px-5 py-2.5 text-center text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex-none">
                   {t('messageBtn')}
                 </Link>
+                <AccompanyButton
+                  userId={result.id}
+                  userName={result.title}
+                  surface="search"
+                  className="flex-1 sm:flex-none [&>button]:w-full"
+                />
               </div>
             </div>
           </div>

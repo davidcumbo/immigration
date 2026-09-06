@@ -674,6 +674,165 @@ insert into results select 'sessions on, 0% rollout: matches whether A is staff'
 `;
 }
 
+/**
+ * "Acompanhar" — the person-to-person accompany system. Relationship lifecycle,
+ * idempotency, the block-cascade, and the recommendation-engine read side
+ * (rec_viewer_profile.followedUsers, rec_reason's 'followed' branch, and
+ * rec_surface_people excluding an already-accompanied candidate). Self-follow and
+ * follow-under-block are RAISEing cases, tested separately below (accompanyRaiseCases),
+ * same reason selfBlockCase is separate in blocking_authorization.mjs.
+ */
+function accompanyCases(a, b) {
+  return `${preamble()}
+${actAs(a)}
+
+-- Follow, and idempotency.
+select public.follow_user('${b}'::uuid);
+insert into results select 'follow creates exactly one row',
+  case when (select count(*) from public.user_follows where follower_id='${a}' and followed_id='${b}') = 1
+       then 'PASS' else 'FAIL' end;
+select public.follow_user('${b}'::uuid);
+insert into results select 'following twice does not duplicate the row',
+  case when (select count(*) from public.user_follows where follower_id='${a}' and followed_id='${b}') = 1
+       then 'PASS' else 'FAIL' end;
+insert into results select 'rec_accompany_status reflects the relationship',
+  case when (public.rec_accompany_status('${b}')->>'following')='true' then 'PASS' else 'FAIL' end;
+insert into results select 'counters: accompanying_count incremented for the follower',
+  case when (select accompanying_count from public.profiles where id='${a}') >= 1 then 'PASS' else 'FAIL' end;
+insert into results select 'counters: companions_count incremented for the followed',
+  case when (select companions_count from public.profiles where id='${b}') >= 1 then 'PASS' else 'FAIL' end;
+insert into results select 'batch status resolves the same relationship',
+  case when (public.rec_accompany_status_batch(array['${b}']::uuid[])->'${b}'->>'following')='true'
+       then 'PASS' else 'FAIL' end;
+
+-- Read side: rec_viewer_profile / rec_reason / rec_surface_people.
+insert into results select 'rec_viewer_profile carries followedUsers',
+  case when (public.rec_viewer_profile('${a}')->'followedUsers') @> to_jsonb('${b}'::text)
+       then 'PASS' else 'FAIL' end;
+insert into results select 'rec_reason returns followed for an accompanied author',
+  case when public.rec_reason(public.rec_viewer_profile('${a}'), 'post', null, null, '${b}'::uuid, null, false, false) = 'followed'
+       then 'PASS' else 'FAIL' end;
+insert into results select 'rec_surface_people never recommends an already-accompanied profile',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.rec_surface_people(200,0)->'items') i
+     where (i->>'id')::uuid = '${b}'::uuid
+  ) then 'PASS' else 'FAIL' end;
+
+-- list_companions, from B's side, shows A.
+${actAs(b)}
+insert into results select 'list_companions shows the new companion',
+  case when exists (
+    select 1 from jsonb_array_elements(public.list_companions('${b}'::uuid,40,0)) c
+     where (c->>'id')::uuid = '${a}'::uuid
+  ) then 'PASS' else 'FAIL' end;
+
+-- Privacy: B blocks A. The block-cascade removes the follow, and A must no longer appear
+-- in B's companions list even though the underlying row is gone anyway (belt and braces —
+-- this also proves list_companions' own exclusion filter, not just the cascade).
+select public.block_user('${a}'::uuid, 'block', null);
+insert into results select 'a BLOCK removes an existing accompany edge (cascade)',
+  case when not exists (select 1 from public.user_follows where follower_id='${a}' and followed_id='${b}')
+       then 'PASS' else 'FAIL' end;
+insert into results select 'list_companions no longer shows a blocked former companion',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.list_companions('${b}'::uuid,40,0)) c
+     where (c->>'id')::uuid = '${a}'::uuid
+  ) then 'PASS' else 'FAIL' end;
+
+-- A mute must NOT touch an accompany edge, unlike a block.
+select public.unblock_user('${a}'::uuid);
+${actAs(a)}
+select public.follow_user('${b}'::uuid);
+${actAs(b)}
+select public.block_user('${a}'::uuid, 'mute', null);
+insert into results select 'a MUTE does not remove an accompany edge',
+  case when exists (select 1 from public.user_follows where follower_id='${a}' and followed_id='${b}')
+       then 'PASS' else 'FAIL' end;
+
+-- Unblock does not restore a follow the block itself removed.
+select public.unblock_user('${a}'::uuid);
+select public.block_user('${a}'::uuid, 'block', null);
+select public.unblock_user('${a}'::uuid);
+insert into results select 'unblocking does not resurrect the accompany edge the block removed',
+  case when not exists (select 1 from public.user_follows where follower_id='${a}' and followed_id='${b}')
+       then 'PASS' else 'FAIL' end;
+
+-- Unfollow, and its own idempotency.
+${actAs(a)}
+select public.follow_user('${b}'::uuid);
+select public.unfollow_user('${b}'::uuid);
+insert into results select 'unfollow removes the row',
+  case when not exists (select 1 from public.user_follows where follower_id='${a}' and followed_id='${b}')
+       then 'PASS' else 'FAIL' end;
+select public.unfollow_user('${b}'::uuid);
+insert into results select 'unfollowing twice stays clean (idempotent)',
+  case when not exists (select 1 from public.user_follows where follower_id='${a}' and followed_id='${b}')
+       then 'PASS' else 'FAIL' end;
+
+-- Event vocabulary: 'unfollow' is accepted by rec_record_events and reaches the log.
+select public.rec_record_events(jsonb_build_array(jsonb_build_object('type','unfollow','kind','profile','id','${b}')), 'test');
+insert into results select 'rec_record_events accepts the new unfollow event type',
+  case when exists (
+    select 1 from public.path_signal_events
+     where user_id='${a}' and event_type='unfollow' and entity_id='${b}'::uuid
+  ) then 'PASS' else 'FAIL' end;
+
+-- Grants: writes are RPC-only.
+insert into results select 'grants: no direct INSERT/UPDATE/DELETE on user_follows for authenticated',
+  case when (select count(*) from information_schema.role_table_grants
+              where table_schema='public' and table_name='user_follows'
+                and grantee='authenticated' and privilege_type in ('INSERT','UPDATE','DELETE')) = 0
+       then 'PASS' else 'FAIL' end;
+insert into results select 'grants: anon cannot touch user_follows at all',
+  case when (select count(*) from information_schema.role_table_grants
+              where table_schema='public' and table_name='user_follows' and grantee='anon') = 0
+       then 'PASS' else 'FAIL' end;
+insert into results select 'grants: the trigger-only counter function is not directly callable',
+  case when (select count(*) from information_schema.role_routine_grants
+              where routine_schema='public' and routine_name='sync_user_follows_count'
+                and grantee in ('anon','authenticated')) = 0
+       then 'PASS' else 'FAIL' end;
+`;
+}
+
+/** Self-follow and follow-under-block both RAISE, which aborts a batch — tested standalone. */
+async function accompanyRaiseCases(a, b) {
+  const out = [];
+
+  const selfFollow = await query(
+    `begin;\n${actAs(a)}\nselect public.follow_user('${a}'::uuid);\nrollback;`
+  );
+  out.push({
+    check_name: 'self-accompany is refused',
+    outcome: !selfFollow.ok && /Invalid target/.test(selfFollow.text) ? 'PASS' : 'FAIL',
+  });
+
+  const blockedFollow = await query(`
+begin;
+${actAs(a)}
+select public.block_user('${b}'::uuid, 'block', null);
+select public.follow_user('${b}'::uuid);
+rollback;`);
+  out.push({
+    check_name: 'a blocked account cannot be accompanied (either direction of the block)',
+    outcome: !blockedFollow.ok && /Invalid target/.test(blockedFollow.text) ? 'PASS' : 'FAIL',
+  });
+
+  const blockedFollowReverse = await query(`
+begin;
+${actAs(a)}
+select public.block_user('${b}'::uuid, 'block', null);
+${actAs(b)}
+select public.follow_user('${a}'::uuid);
+rollback;`);
+  out.push({
+    check_name: 'the blocked party also cannot accompany the blocker',
+    outcome: !blockedFollowReverse.ok && /Invalid target/.test(blockedFollowReverse.text) ? 'PASS' : 'FAIL',
+  });
+
+  return out;
+}
+
 const actors = await discoverActors();
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
@@ -682,6 +841,7 @@ const groups = [
   ['RESILIENCE', resilienceCases(actors.user_a)],
   ['INTEGRATION', integrationCases(actors.user_a)],
   ['PHASE3', phase3Cases(actors.user_a, actors.user_b)],
+  ['ACCOMPANY', accompanyCases(actors.user_a, actors.user_b)],
 ];
 
 let failures = 0;
@@ -750,6 +910,13 @@ for (const row of await feedReauthorizationCases(actors.user_a)) {
   // in the pool has a non-null author distinct from the actor) — not a failure of the
   // mechanism, which is exactly why metricsAccessCases already uses this same distinction.
   if (row.outcome === 'FAIL' || row.outcome === 'ERROR') failures += 1;
+  console.log(`  ${row.outcome}  ${row.check_name}`);
+}
+
+console.log('\nACCOMPANY (raising cases)');
+for (const row of await accompanyRaiseCases(actors.user_a, actors.user_b)) {
+  total += 1;
+  if (row.outcome !== 'PASS') failures += 1;
   console.log(`  ${row.outcome}  ${row.check_name}`);
 }
 

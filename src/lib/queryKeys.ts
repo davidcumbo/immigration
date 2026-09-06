@@ -93,6 +93,7 @@ export const QUERY_ROOTS = Object.freeze([
   'catalog',
   'paths',
   'recommendations',
+  'accompany',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -341,6 +342,29 @@ export const queryKeys = {
       [...viewerScoped(['recommendations', 'surface', surface], viewerId), limit] as const,
   },
 
+  /**
+   * "Acompanhar" — person-to-person accompany relationships. EVERY entry is viewer-scoped,
+   * including the companions/accompanying LISTS for a profile: list_companions/
+   * list_accompanying filter out accounts the CALLING viewer has blocked or been blocked
+   * by, so two viewers looking at the same profile can legitimately get different lists —
+   * caching one viewer's filtered list under a viewer-independent key would risk serving a
+   * blocked account to the viewer who blocked them, exactly what §31 forbids.
+   */
+  accompany: {
+    all: ['accompany'] as const,
+    status: (viewerId: ViewerId, userId: string) =>
+      viewerScoped(['accompany', 'status', userId], viewerId),
+    statusBatch: (viewerId: ViewerId, userIds: string[]) =>
+      [...viewerScoped(['accompany', 'status-batch'], viewerId), [...userIds].sort().join(',')] as const,
+    companions: (viewerId: ViewerId, profileId: string) =>
+      viewerScoped(['accompany', 'companions', profileId], viewerId),
+    accompanying: (viewerId: ViewerId, profileId: string) =>
+      viewerScoped(['accompany', 'accompanying', profileId], viewerId),
+    /** companions_count/accompanying_count — the same number for every viewer, so this one
+     *  entry is deliberately NOT viewer-scoped, unlike everything else in this root. */
+    counts: (profileId: string) => ['accompany', 'counts', profileId] as const,
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -374,4 +398,7 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   // localStorage, where it would outlive the session and survive an account switch if the
   // purge ever failed to run.
   'recommendations',
+  // Relationship status and viewer-filtered companion lists — see the accompany key
+  // factory's own comment for why even the "public" lists are viewer-scoped.
+  'accompany',
 ] as const);

@@ -53,8 +53,10 @@ export type RecEventType =
   // Generic entity lifecycle, usable from any surface.
   | 'entity_impression' | 'entity_open' | 'entity_dwell' | 'entity_save' | 'entity_share'
   | 'entity_hide' | 'entity_report'
-  // People.
-  | 'profile_open' | 'follow' | 'suggestion_dismiss'
+  // People. 'unfollow' is the accompany system's relationship-removal signal — a mild
+  // negative (recommendation_settings.event_weights, -3.0), deliberately weaker than and
+  // distinct from 'not_interested'/'entity_hide' (see the accompany-system migration).
+  | 'profile_open' | 'follow' | 'unfollow' | 'suggestion_dismiss'
   // Communities.
   | 'community_join' | 'community_leave' | 'community_participate'
   // Specialist / service conversion funnel.
@@ -118,6 +120,8 @@ export type RecReasonCode =
   | 'social'
   | 'followed'
   | 'shared_community'
+  /** "Companheiros em comum" — people the viewer accompanies who also accompany this one. */
+  | 'mutual_companions'
   | 'country_and_topic'
   | 'country'
   | 'topic'

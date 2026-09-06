@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2 } from 'lucide-react';
+import { AlertCircle, Bell, CalendarCheck, CheckCircle, ChevronRight, Clock, FileText, Trash2, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -162,7 +162,7 @@ export function NotificationsPage() {
 
 function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
   const type = typeof notification.type === 'string' ? notification.type : '';
-  const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : Bell;
+  const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
   const createdAt = new Date(notification.created_at);
   const hasValidDate = !Number.isNaN(createdAt.getTime());
   const time = hasValidDate

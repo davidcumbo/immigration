@@ -5962,12 +5962,14 @@ export type Database = {
       }
       profiles: {
         Row: {
+          accompanying_count: number
           appointed_at: string | null
           appointed_by: string | null
           avatar_url: string | null
           bio: string | null
           birth_date: string | null
           community_visas: number
+          companions_count: number
           continent: string | null
           country: string | null
           created_at: string | null
@@ -5996,12 +5998,14 @@ export type Database = {
           username: string | null
         }
         Insert: {
+          accompanying_count?: number
           appointed_at?: string | null
           appointed_by?: string | null
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
           community_visas?: number
+          companions_count?: number
           continent?: string | null
           country?: string | null
           created_at?: string | null
@@ -6030,12 +6034,14 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          accompanying_count?: number
           appointed_at?: string | null
           appointed_by?: string | null
           avatar_url?: string | null
           bio?: string | null
           birth_date?: string | null
           community_visas?: number
+          companions_count?: number
           continent?: string | null
           country?: string | null
           created_at?: string | null
@@ -8387,6 +8393,53 @@ export type Database = {
           },
         ]
       }
+      user_follows: {
+        Row: {
+          created_at: string
+          followed_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          followed_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          followed_id?: string
+          follower_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_follows_followed_id_fkey"
+            columns: ["followed_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_follows_followed_id_fkey"
+            columns: ["followed_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_intent_scores: {
         Row: {
           confidence: string
@@ -9942,6 +9995,7 @@ export type Database = {
         }
         Returns: Json
       }
+      follow_user: { Args: { p_user_id: string }; Returns: Json }
       fulfill_gps_demand: {
         Args: { p_accuracy?: number; p_latitude: number; p_longitude: number }
         Returns: Json
@@ -10057,6 +10111,14 @@ export type Database = {
       is_active_worker: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_platform_leader: { Args: never; Returns: boolean }
+      list_accompanying: {
+        Args: { p_limit?: number; p_offset?: number; p_user_id: string }
+        Returns: Json
+      }
+      list_companions: {
+        Args: { p_limit?: number; p_offset?: number; p_user_id: string }
+        Returns: Json
+      }
       mark_event_no_shows: { Args: never; Returns: undefined }
       mark_no_show: { Args: { p_registration_id: string }; Returns: Json }
       moderate_accommodation: {
@@ -10081,6 +10143,10 @@ export type Database = {
       }
       my_blocked_users: { Args: never; Returns: Json }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
+      notify_new_follow: {
+        Args: { p_follower_id: string; p_target_id: string }
+        Returns: undefined
+      }
       paths_admin_classify_pending_shorts: {
         Args: { p_limit?: number }
         Returns: Json
@@ -10202,6 +10268,11 @@ export type Database = {
       queue_event_rejection_notification: {
         Args: { p_registration_id: string }
         Returns: undefined
+      }
+      rec_accompany_status: { Args: { p_user_id: string }; Returns: Json }
+      rec_accompany_status_batch: {
+        Args: { p_user_ids: string[] }
+        Returns: Json
       }
       rec_admin_metrics: {
         Args: { p_days?: number; p_variant?: string }
@@ -10928,6 +10999,7 @@ export type Database = {
       }
       support_contact_id: { Args: never; Returns: string }
       unblock_user: { Args: { p_user_id: string }; Returns: Json }
+      unfollow_user: { Args: { p_user_id: string }; Returns: Json }
       update_coordinator_city: {
         Args: { p_new_city: string; p_user_id: string }
         Returns: Json

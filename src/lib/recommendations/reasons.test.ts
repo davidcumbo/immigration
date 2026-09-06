@@ -20,6 +20,7 @@ const dictionary: Record<string, string> = {
   recReasonSocial: 'Porque interage com pessoas semelhantes',
   recReasonFollowed: 'Porque segue esta página',
   recReasonSharedCommunity: 'Porque participa em comunidades semelhantes',
+  recReasonMutualCompanions: 'Porque tem companheiros em comum',
   recReasonCountryAndTopic: 'Pelos seus interesses e destino',
   recReasonCountry: 'Pelo seu país de interesse',
   recReasonTopic: 'Pelos seus interesses',
@@ -68,7 +69,7 @@ describe('badge visibility', () => {
 
   it('shows the badge for every explanatory reason', () => {
     for (const reason of [
-      'social', 'followed', 'shared_community',
+      'social', 'followed', 'shared_community', 'mutual_companions',
       'country_and_topic', 'country', 'topic', 'discovery', 'popular',
     ] as RecReasonCode[]) {
       expect(hasVisibleReason(reason)).toBe(true);
@@ -78,7 +79,7 @@ describe('badge visibility', () => {
 
 describe('the closed vocabulary', () => {
   it('exposes every key so the locale test can assert all four languages have them', () => {
-    expect(RECOMMENDATION_REASON_KEYS.length).toBe(10);
+    expect(RECOMMENDATION_REASON_KEYS.length).toBe(11);
     for (const key of RECOMMENDATION_REASON_KEYS) {
       expect(key.startsWith('recReason')).toBe(true);
     }
@@ -86,7 +87,7 @@ describe('the closed vocabulary', () => {
 
   it('never produces text containing a score or an identifier', () => {
     for (const reason of [
-      'social', 'followed', 'shared_community',
+      'social', 'followed', 'shared_community', 'mutual_companions',
       'country_and_topic', 'country', 'topic', 'discovery', 'popular',
     ] as RecReasonCode[]) {
       const text = recommendationReasonText(reason, t);

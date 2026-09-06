@@ -20,6 +20,7 @@ const REASON_KEYS: Record<RecReasonCode, string> = {
   social: 'recReasonSocial',
   followed: 'recReasonFollowed',
   shared_community: 'recReasonSharedCommunity',
+  mutual_companions: 'recReasonMutualCompanions',
   country_and_topic: 'recReasonCountryAndTopic',
   country: 'recReasonCountry',
   topic: 'recReasonTopic',

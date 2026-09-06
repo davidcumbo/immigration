@@ -1,0 +1,135 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Loader2, UserCheck, UserPlus } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useAuth } from '../lib/AuthContext';
+import { useLanguage } from '../lib/LanguageContext';
+import { useToast } from '../lib/ToastContext';
+import { cn } from '../lib/utils';
+import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
+
+/**
+ * Acompanhar / Acompanhando — the person-to-person accompany button.
+ *
+ * Not accompanying: a single-tap "Acompanhar" pill, matching FollowBusinessButton's visual
+ * weight. Already accompanying: "Acompanhando ▾" opens a small inline menu with one action,
+ * "Deixar de acompanhar" — a lighter-weight affordance than UserActionMenu's bottom sheet on
+ * purpose, since unaccompanying is a reversible, low-consequence action, unlike block/mute.
+ *
+ * All state comes from useAccompanyRelationship, which is also what SearchPage's profile
+ * result view and the Companheiros/Acompanhando list rows use — one hook, one optimistic
+ * update path, no card re-implementing its own follow state.
+ */
+export function AccompanyButton({
+  userId,
+  userName,
+  className,
+  surface,
+  size = 'default',
+}: {
+  userId: string;
+  userName?: string | null;
+  className?: string;
+  /** Where this button rendered, for the recommendation-conversion event. */
+  surface?: string;
+  size?: 'default' | 'sm';
+}) {
+  const { session } = useAuth();
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const rel = useAccompanyRelationship(userId, surface);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuOpen]);
+
+  if (!session?.user?.id || !userId || userId === session.user.id) return null;
+
+  const name = (userName || '').trim();
+  const accompanyLabel = (t('accompany') || 'Acompanhar') + (name ? ` ${name}` : '');
+  const stopLabel = (t('stopAccompanying') || 'Deixar de acompanhar') + (name ? ` ${name}` : '');
+
+  const handlePrimary = async () => {
+    if (rel.busy) return;
+    if (rel.isAccompanying) {
+      setMenuOpen((open) => !open);
+      return;
+    }
+    try {
+      await rel.accompany();
+    } catch {
+      addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error');
+    }
+  };
+
+  const handleStopAccompanying = async () => {
+    setMenuOpen(false);
+    try {
+      await rel.unaccompany();
+    } catch {
+      addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error');
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={cn('relative inline-block', className)}>
+      <button
+        type="button"
+        onClick={handlePrimary}
+        disabled={rel.busy}
+        aria-haspopup={rel.isAccompanying ? 'menu' : undefined}
+        aria-expanded={rel.isAccompanying ? menuOpen : undefined}
+        aria-label={rel.isAccompanying ? stopLabel : accompanyLabel}
+        className={cn(
+          'inline-flex items-center justify-center gap-1.5 rounded-sm border font-black tracking-[0.04em] transition-all active:scale-95 disabled:opacity-60',
+          size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
+          rel.isAccompanying
+            ? 'border-border bg-surface-2 text-foreground hover:bg-border'
+            : 'border-accent bg-accent text-accent-foreground hover:opacity-90'
+        )}
+      >
+        {rel.busy ? (
+          <Loader2 size={size === 'sm' ? 12 : 14} className="shrink-0 animate-spin" />
+        ) : rel.isAccompanying ? (
+          <UserCheck size={size === 'sm' ? 12 : 14} className="shrink-0" />
+        ) : (
+          <UserPlus size={size === 'sm' ? 12 : 14} className="shrink-0" />
+        )}
+        <span>{rel.isAccompanying ? t('accompanying') || 'Acompanhando' : t('accompany') || 'Acompanhar'}</span>
+        {rel.isAccompanying && <ChevronDown size={12} className="shrink-0" />}
+      </button>
+
+      <AnimatePresence>
+        {menuOpen && rel.isAccompanying && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.12 }}
+            role="menu"
+            className="absolute right-0 top-full z-20 mt-1 min-w-[190px] rounded-sm border border-border bg-surface p-1 shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleStopAccompanying}
+              className="w-full rounded-sm px-3 py-2 text-left text-xs font-semibold text-foreground transition-colors hover:bg-surface-2"
+            >
+              {t('stopAccompanying') || 'Deixar de acompanhar'}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default AccompanyButton;

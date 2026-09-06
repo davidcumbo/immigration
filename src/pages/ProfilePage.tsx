@@ -18,8 +18,11 @@ import { CreatePostModal } from '../components/CreatePostModal';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
+import { AccompanyButton } from '../components/AccompanyButton';
+import { CompanionsListSheet } from '../components/CompanionsListSheet';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 import { useAuth } from '../lib/AuthContext';
+import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 import { fetchProfileView } from '../lib/profileViewClient';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { useRouteUiState } from '../hooks/useRouteUiState';
@@ -52,6 +55,7 @@ export function ProfilePage() {
   const [copied, setCopied] = useState(false);
   const [showProfileShare, setShowProfileShare] = useState(false);
   const [showUserActions, setShowUserActions] = useState(false);
+  const [companionsSheet, setCompanionsSheet] = useState<'companions' | 'accompanying' | null>(null);
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
 
@@ -128,6 +132,8 @@ export function ProfilePage() {
         ? authenticatedProfile
         : undefined,
   });
+
+  const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
 
   const { data: communityStats } = useQuery({
     queryKey: queryKeys.profiles.communityStats(effectiveId || ''),
@@ -1308,8 +1314,30 @@ export function ProfilePage() {
                   <p className="mt-0.5 text-sm font-medium text-muted-foreground">{profile.profession}</p>
                 ) : null}
 
+                {/* Companheiros / Acompanhando — a plain text row, not another grid-cols-3
+                    metric card, so it does not disturb the existing Posts/Jornadas/Reposts
+                    layout above. Shown on every profile, including the viewer's own. */}
+                <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => setCompanionsSheet('companions')}
+                    className="transition-colors hover:text-foreground"
+                  >
+                    <strong className="text-foreground">{accompanyRel.companionCount ?? 0}</strong>{' '}
+                    {t('companions') || 'Companheiros'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCompanionsSheet('accompanying')}
+                    className="transition-colors hover:text-foreground"
+                  >
+                    <strong className="text-foreground">{accompanyRel.accompanyingCount ?? 0}</strong>{' '}
+                    {t('accompanying') || 'Acompanhando'}
+                  </button>
+                </div>
+
                 {profile.bio && (
-                  <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
+                  <p className="mt-1.5 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
                     {profile.bio}
                   </p>
                 )}
@@ -1349,6 +1377,7 @@ export function ProfilePage() {
                     >
                       {t('message') || 'Mensagem'}
                     </button>
+                    <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" />
                   </>
                 )}
                 <button
@@ -1869,6 +1898,14 @@ export function ProfilePage() {
           userName={profile.full_name || 'Utilizador'}
           open={showUserActions}
           onClose={() => setShowUserActions(false)}
+        />
+      )}
+      {profile && (
+        <CompanionsListSheet
+          userId={profile.id}
+          kind={companionsSheet ?? 'companions'}
+          open={companionsSheet !== null}
+          onClose={() => setCompanionsSheet(null)}
         />
       )}
     </motion.div>

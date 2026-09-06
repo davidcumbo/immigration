@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
+import { recordRecEvent } from '../lib/recommendations/signals';
 
 /**
  * Follow / unfollow a business page, with the live follower count beside it.
@@ -74,6 +75,14 @@ export function FollowBusinessButton({
       // The Worker tolerates the desired state already holding (an existing row, or
       // nothing to delete) as success, so a retried request converges safely.
       await socialApi.follow(businessId, next);
+      // Cross-surface learning (accompany system §17): a specialist follow/unfollow is
+      // strong topic/country/industry evidence, fed through the same generic ingestion
+      // path every other behavioural event uses — no bespoke scoring code needed here,
+      // rec_record_events already knows how to credit affinity from a 'specialist' kind.
+      recordRecEvent(
+        { type: next ? 'follow' : 'unfollow', kind: 'specialist', id: businessId },
+        'business_page'
+      );
     } catch (err) {
       setFollowing(!next);
       setCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
