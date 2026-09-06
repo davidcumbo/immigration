@@ -12,6 +12,8 @@ import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { formatRelativeTime } from '../lib/utils';
 import { Avatar } from './Avatar';
+import { UserActionMenu } from './UserActionMenu';
+import { recordRecEvent } from '../lib/recommendations/signals';
 
 interface StoryViewer {
   viewer_id: string;
@@ -106,9 +108,18 @@ function usePanelBox() {
  * where a measured layout animation has a rotated, perspective-projected
  * ancestor to reason about and does not reliably land where it should.
  *
- * /turismo keeps its own vertical, TikTok-style viewer; this one is the
- * in-place, one-story-at-a-time reading of the same `turismo_posts` data, and
- * calls the same view/reaction RPCs.
+ * Paging is the SAME vertical scroll-snap list /turismo's own viewer uses — every
+ * story is mounted at once inside one `overflow-y-scroll snap-y snap-mandatory`
+ * container, and scroll position is the single source of truth for which one is
+ * "active" (an `onScroll` handler reports it upward via `onActiveIdChange`, and a
+ * ref-as-effect callback corrects the scroll position back to `activeId` whenever
+ * they drift apart — e.g. right after opening, or after an arrow/keyboard turn).
+ * This used to be its own drag-threshold/wheel-lock scheme, which is what let a
+ * paused video's tap-to-play control swallow the swipe meant to turn the page —
+ * real scrolling has no threshold to fight. What stays genuinely different from
+ * /turismo is the presentation around that list: growing out of the tapped
+ * thumbnail instead of always filling the screen, and its own richer per-story
+ * chrome (mute, report/delete menu, the owner's viewer list).
  */
 export function StoryLightbox({
   stories,
@@ -132,6 +143,12 @@ export function StoryLightbox({
   const [showMenu, setShowMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // The whole story (not just an id) so the menu targets whichever SLIDE's button was
+  // actually clicked. Several slides are mounted at once in the scroll-snap list, so
+  // capturing the per-slide `s` here — rather than reading the single, currently-"active"
+  // `story` derived from activeId at render time — is what keeps a tap on an off-screen
+  // neighbour's button from opening the menu against the wrong person.
+  const [userActionsTarget, setUserActionsTarget] = useState<LightboxStory | null>(null);
 
   // Sound on. Muting existed only to get past autoplay policy; now that a story video never
   // starts on its own, the tap that starts it IS the gesture browsers require, so there is
@@ -194,13 +211,26 @@ export function StoryLightbox({
     }
   };
 
+  const scrollElRef = useRef<HTMLDivElement | null>(null);
+
+  /**
+   * Turns the page by scrolling the container — arrows and the keyboard both go through
+   * this rather than jumping straight to a different activeId, so a click settles exactly
+   * like a real swipe would.
+   *
+   * No wraparound: a scroll-snap list has a natural start and end, exactly like /turismo's
+   * own viewer, so "next" past the last story does nothing rather than jumping back to the
+   * first.
+   */
   const go = useCallback(
     (dir: number) => {
-      if (stories.length < 2 || index < 0) return;
-      const next = (((index + dir) % stories.length) + stories.length) % stories.length;
-      onActiveIdChange(stories[next].id);
+      const el = scrollElRef.current;
+      if (!el || stories.length < 2 || index < 0) return;
+      const next = index + dir;
+      if (next < 0 || next >= stories.length) return;
+      el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
     },
-    [index, stories, onActiveIdChange]
+    [index, stories.length]
   );
 
   // Deliberately does NOT toggle `no-nav` — same as StoryComposer, which this
@@ -214,8 +244,8 @@ export function StoryLightbox({
     if (!story) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight') go(1);
-      else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -237,16 +267,6 @@ export function StoryLightbox({
     }, (error) => console.error('increment_turismo_views failed', error));
   }, [story?.id]);
 
-  // Swipe (touch/mouse drag) and scroll (wheel) both advance the same way the
-  // coverflow strip itself does — horizontal drag left/right, or a vertical
-  // wheel tick, since that's the far more common desktop input and "scroll to
-  // advance" is the literal ask. One step per gesture: a swipe fires on
-  // release past the distance threshold, and a wheel tick locks out further
-  // ticks for a short cooldown so one continuous trackpad scroll doesn't fire
-  // through several stories at once.
-  const dragStart = useRef<{ x: number; y: number } | null>(null);
-  const wheelLocked = useRef(false);
-
   // A swipe up on the viewers chip opens the full list, same gesture as
   // dismissing pulls a sheet down elsewhere in the app. A plain tap still
   // works too (onClick fires normally when the pointer barely moves).
@@ -262,40 +282,55 @@ export function StoryLightbox({
     if (start !== null && start - e.clientY > 20) setViewersOpen(true);
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    dragStart.current = { x: e.clientX, y: e.clientY };
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const start = dragStart.current;
-    dragStart.current = null;
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-  };
-
-  const onWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    if (wheelLocked.current) return;
-    const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-    if (Math.abs(delta) < 24) return;
-    wheelLocked.current = true;
-    go(delta > 0 ? 1 : -1);
-    window.setTimeout(() => { wheelLocked.current = false; }, 420);
-  };
-
-  const react = async () => {
-    if (!story) return;
+  /**
+   * Reacting is per-SLIDE now (`target`), not the single `story` this closed over before
+   * scrolling replaced drag-based paging — several slides are mounted at once, so each
+   * one's own button has to name which story it belongs to.
+   */
+  const react = async (target: LightboxStory) => {
     if (!user) { addToast(t('needLoginToReact'), 'info'); return; }
-    if (reacted[story.id]) return;
-    setReacted((r) => ({ ...r, [story.id]: true }));
-    setBumps((b) => ({ ...b, [story.id]: (b[story.id] ?? 0) + 1 }));
-    const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: story.id });
+    if (reacted[target.id]) return;
+    setReacted((r) => ({ ...r, [target.id]: true }));
+    setBumps((b) => ({ ...b, [target.id]: (b[target.id] ?? 0) + 1 }));
+    const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: target.id });
     if (error) {
-      setReacted((r) => ({ ...r, [story.id]: false }));
-      setBumps((b) => ({ ...b, [story.id]: Math.max(0, (b[story.id] ?? 1) - 1) }));
+      setReacted((r) => ({ ...r, [target.id]: false }));
+      setBumps((b) => ({ ...b, [target.id]: Math.max(0, (b[target.id] ?? 1) - 1) }));
+    } else {
+      // A reaction is a real, deliberate act — no recommendation signal was ever emitted
+      // for it before this. The weight lives server-side (recommendation_settings.
+      // event_weights.story_reaction); this call only reports that it happened.
+      recordRecEvent({ type: 'story_reaction', kind: 'story', id: target.id }, 'stories');
     }
   };
+
+  /**
+   * Dwell -> completion vs. quick-skip, per story shown.
+   *
+   * Photo/text stories have no timer to watch end, so "completed" here means "stayed on
+   * it long enough to have actually looked" rather than "a progress bar filled up" — the
+   * same 2-second-class threshold this codebase already uses for a glance-length surface
+   * (see QUICK_ABANDON_SECONDS in the generic signals module, tuned for longer content;
+   * stories are read in a couple of seconds, so the bar here is lower on purpose).
+   *
+   * One pair of events per story shown (open, then complete-or-skip on the way out) —
+   * never a stream while it's on screen, so scrolling through ten stories in this session
+   * writes ten small batches, not a running tally of intermediate states.
+   */
+  const QUICK_SKIP_MS = 1500;
+  useEffect(() => {
+    if (!story) return;
+    const id = story.id;
+    const openedAt = Date.now();
+    recordRecEvent({ type: 'story_open', kind: 'story', id }, 'stories');
+    return () => {
+      const dwellMs = Date.now() - openedAt;
+      recordRecEvent(
+        { type: dwellMs < QUICK_SKIP_MS ? 'story_skip' : 'story_complete', kind: 'story', id },
+        'stories'
+      );
+    };
+  }, [story?.id]);
 
   // The transform that lays the panel exactly over the thumbnail. Scaling about
   // the centre means only the two centres have to be matched up.
@@ -349,97 +384,203 @@ export function StoryLightbox({
             exit={from}
             transition={MOVE}
             onClick={(e) => e.stopPropagation()}
-            onPointerDown={stories.length > 1 ? onPointerDown : undefined}
-            onPointerUp={stories.length > 1 ? onPointerUp : undefined}
-            onPointerCancel={() => { dragStart.current = null; }}
-            onWheel={stories.length > 1 ? onWheel : undefined}
             style={{
               position: 'fixed',
               left: panel.left,
               top: panel.top,
               width: panel.width,
               height: panel.height,
-              touchAction: 'pan-y',
             }}
-            className="overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
+            className="relative overflow-hidden rounded-sm bg-white/10 backdrop-blur-2xl backdrop-saturate-150"
           >
-            {isTextStory ? (
-              <StoryText text={story.description} backgroundId={story.background_id} />
-            ) : isVideoStory ? (
-              // Only one story is on screen at a time here, so the open one is always the
-              // active slide.
-              <StoryVideo
-                storyId={story.id}
-                posterUrl={story.media_url}
-                token={playbackTokens[story.id]}
-                active
-                muted={muted}
-                onError={retryOnError}
-                alt={story.description || t('storyVideoAlt')}
-                playLabel={t('playStoryVideo')}
-              />
-            ) : (
-              <img
-                src={story.media_url}
-                alt={story.description || t('storyAlt')}
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-contain"
-              />
-            )}
+            {/* The paging surface: every story mounted at once inside one vertical
+                scroll-snap list, exactly the mechanism /turismo's own viewer uses — the
+                browser does the actual scrolling/momentum/snapping, and onScroll below
+                only reports which slide it settled on. This replaced a drag-threshold +
+                wheel-lock scheme of its own, which is what let a paused video's
+                tap-to-play control (StoryVideo) swallow the swipe meant to turn the page:
+                with real scrolling there is no threshold to fight, a swipe just scrolls.
+                Only the slide matching `activeId` gets a live <video> (see StoryVideo's
+                own `active` prop) — a page full of decoders is what kills a mid-range
+                Android device. */}
+            <div
+              ref={(el) => {
+                scrollElRef.current = el;
+                // Keeps the scroll position in sync with `activeId` whenever they drift
+                // apart without it — right after opening, or after an arrow/keyboard
+                // page-turn — the same ref-as-effect correction /turismo's own viewer
+                // uses. The >10px slack is slack for sub-pixel scroll positions, not a
+                // deliberate gesture threshold.
+                if (el && index >= 0) {
+                  const target = index * el.clientHeight;
+                  if (Math.abs(el.scrollTop - target) > 10) el.scrollTop = target;
+                }
+              }}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                const i = Math.round(el.scrollTop / el.clientHeight);
+                const next = stories[i];
+                if (next && next.id !== activeId) onActiveIdChange(next.id);
+              }}
+              className="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
+            >
+              {stories.map((s) => {
+                const slideIsVideo = s.media_type === 'video';
+                const slideIsText = s.media_type === 'text';
+                const slideIsOwner = !!user && user.id === s.user_id;
+                const slideIsActive = s.id === activeId;
+                return (
+                  <div key={s.id} className="relative h-full w-full snap-start">
+                    {slideIsText ? (
+                      <StoryText text={s.description} backgroundId={s.background_id} />
+                    ) : slideIsVideo ? (
+                      <StoryVideo
+                        storyId={s.id}
+                        posterUrl={s.media_url}
+                        token={playbackTokens[s.id]}
+                        active={slideIsActive}
+                        muted={muted}
+                        onError={retryOnError}
+                        alt={s.description || t('storyVideoAlt')}
+                        playLabel={t('playStoryVideo')}
+                      />
+                    ) : (
+                      <img
+                        src={s.media_url}
+                        alt={s.description || t('storyAlt')}
+                        referrerPolicy="no-referrer"
+                        className="absolute inset-0 w-full h-full object-contain"
+                      />
+                    )}
 
-            {/* From here down the panel is dressed exactly like a card in the
-                strip: the same scrim, the same accent-ringed avatar, the same
-                black/40 chips, the caption in the same white type. No frame
-                around the panel and no surfaces of its own — everything simply
-                sits on the photo, so growing one into the other is continuous. */}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80 pointer-events-none" />
+                    {/* From here down each slide is dressed exactly like a card in the
+                        strip: the same scrim, the same accent-ringed avatar, the same
+                        black/40 chips, the caption in the same white type. No frame
+                        around the panel and no surfaces of its own — everything simply
+                        sits on the photo, so growing one into the other is continuous. */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-black/80 pointer-events-none" />
 
-            <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Avatar
-                  src={story.avatar_url}
-                  className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
-                />
-                <div className="min-w-0 flex items-baseline gap-1.5">
-                  <span className="text-sm font-bold text-white truncate">
-                    {story.full_name || t('anonymous')}
-                  </span>
-                  <span className="text-xs font-semibold text-white/60 shrink-0">
-                    {formatRelativeTime(story.created_at, language)}
-                  </span>
-                </div>
-              </div>
+                    <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Avatar
+                          src={s.avatar_url}
+                          className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
+                        />
+                        <div className="min-w-0 flex items-baseline gap-1.5">
+                          <span className="text-sm font-bold text-white truncate">
+                            {s.full_name || t('anonymous')}
+                          </span>
+                          <span className="text-xs font-semibold text-white/60 shrink-0">
+                            {formatRelativeTime(s.created_at, language)}
+                          </span>
+                        </div>
+                      </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {isVideoStory && (
-                  <button
-                    onClick={() => setMuted((m) => !m)}
-                    aria-label={muted ? t('unmute') : t('mute')}
-                    aria-pressed={!muted}
-                    className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
-                  >
-                    {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                  </button>
-                )}
-                {isOwner && (
-                  <button
-                    onClick={() => setShowMenu(true)}
-                    aria-label={t('more')}
-                    className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
-                  >
-                    <MoreHorizontal size={14} />
-                  </button>
-                )}
-                <button
-                  onClick={onClose}
-                  aria-label={t('close')}
-                  className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
-                >
-                  <X size={14} />
-                </button>
-              </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {slideIsVideo && slideIsActive && (
+                          <button
+                            onClick={() => setMuted((m) => !m)}
+                            aria-label={muted ? t('unmute') : t('mute')}
+                            aria-pressed={!muted}
+                            className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                          >
+                            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                          </button>
+                        )}
+                        {slideIsOwner ? (
+                          <button
+                            onClick={() => setShowMenu(true)}
+                            aria-label={t('more')}
+                            className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                          >
+                            <MoreHorizontal size={14} />
+                          </button>
+                        ) : (
+                          user && (
+                            <button
+                              onClick={() => setUserActionsTarget(s)}
+                              aria-label={t('more')}
+                              className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                            >
+                              <MoreHorizontal size={14} />
+                            </button>
+                          )
+                        )}
+                        <button
+                          onClick={onClose}
+                          aria-label={t('close')}
+                          className="w-7 h-7 flex items-center justify-center bg-black/40 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/60"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
+                      {/* Not for a text story: there `description` IS the story, already filling the
+                          panel above, and repeating it as a caption would show it twice. */}
+                      {s.description && !slideIsText && (
+                        <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
+                          {s.description}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => react(s)}
+                          aria-pressed={!!reacted[s.id]}
+                          className={
+                            'flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs font-bold transition-all active:scale-95 ' +
+                            (reacted[s.id]
+                              ? 'bg-accent text-accent-foreground'
+                              : 'bg-black/40 backdrop-blur-md text-white hover:bg-black/60')
+                          }
+                        >
+                          <Heart size={10} className={reacted[s.id] ? 'fill-current' : 'fill-white'} />
+                          {(s.reactions_count ?? 0) + (bumps[s.id] ?? 0)}
+                        </button>
+                        {slideIsOwner ? (
+                          // Always visible, no tap needed — a swipe up (or a plain
+                          // tap) on the chip itself opens the full list.
+                          <button
+                            onClick={() => setViewersOpen(true)}
+                            onPointerDown={onViewersPointerDown}
+                            onPointerUp={onViewersPointerUp}
+                            onPointerCancel={() => { viewersDragStart.current = null; }}
+                            className="flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white transition-colors hover:bg-black/60"
+                          >
+                            {slideIsActive && viewers && viewers.length > 0 ? (
+                              <span className="flex -space-x-1.5">
+                                {viewers.slice(0, 3).map((v) => (
+                                  <Avatar
+                                    key={v.viewer_id}
+                                    src={v.avatar_url}
+                                    className="w-4 h-4 rounded-full border border-black overflow-hidden"
+                                  />
+                                ))}
+                              </span>
+                            ) : (
+                              <Eye size={10} />
+                            )}
+                            {s.views_count ?? 0}
+                          </button>
+                        ) : (
+                          <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white">
+                            <Eye size={10} />
+                            {s.views_count ?? 0}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
+            {/* Arrows are siblings of the scroll list, not inside it: a navigation control
+                has to stay in the same spot regardless of scroll position, the same reason
+                /turismo keeps its own close button outside its per-story map. Clicking one
+                scrolls the container (see `go`) rather than jumping straight to a
+                different activeId, so a click settles exactly like a real swipe would. */}
             {stories.length > 1 && (
               <>
                 <button
@@ -458,62 +599,6 @@ export function StoryLightbox({
                 </button>
               </>
             )}
-
-            <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
-              {/* Not for a text story: there `description` IS the story, already filling the
-                  panel above, and repeating it as a caption would show it twice. */}
-              {story.description && !isTextStory && (
-                <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
-                  {story.description}
-                </p>
-              )}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={react}
-                  aria-pressed={!!reacted[story.id]}
-                  className={
-                    'flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs font-bold transition-all active:scale-95 ' +
-                    (reacted[story.id]
-                      ? 'bg-accent text-accent-foreground'
-                      : 'bg-black/40 backdrop-blur-md text-white hover:bg-black/60')
-                  }
-                >
-                  <Heart size={10} className={reacted[story.id] ? 'fill-current' : 'fill-white'} />
-                  {(story.reactions_count ?? 0) + (bumps[story.id] ?? 0)}
-                </button>
-                {isOwner ? (
-                  // Always visible, no tap needed — a swipe up (or a plain
-                  // tap) on the chip itself opens the full list.
-                  <button
-                    onClick={() => setViewersOpen(true)}
-                    onPointerDown={onViewersPointerDown}
-                    onPointerUp={onViewersPointerUp}
-                    onPointerCancel={() => { viewersDragStart.current = null; }}
-                    className="flex items-center gap-1.5 pl-1 pr-2 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white transition-colors hover:bg-black/60"
-                  >
-                    {viewers && viewers.length > 0 ? (
-                      <span className="flex -space-x-1.5">
-                        {viewers.slice(0, 3).map((v) => (
-                          <Avatar
-                            key={v.viewer_id}
-                            src={v.avatar_url}
-                            className="w-4 h-4 rounded-full border border-black overflow-hidden"
-                          />
-                        ))}
-                      </span>
-                    ) : (
-                      <Eye size={10} />
-                    )}
-                    {story.views_count ?? 0}
-                  </button>
-                ) : (
-                  <span className="flex items-center gap-1 px-1.5 py-0.5 bg-black/40 backdrop-blur-md rounded-sm text-xs font-bold text-white">
-                    <Eye size={10} />
-                    {story.views_count ?? 0}
-                  </span>
-                )}
-              </div>
-            </div>
 
           {/* Owner-only: who viewed this story. Slides up over the photo
               itself (not a separate centred dialog) since the chip that
@@ -705,5 +790,25 @@ export function StoryLightbox({
   );
 
   if (typeof document === 'undefined') return null;
-  return createPortal(body, document.body);
+  return (
+    <>
+      {createPortal(body, document.body)}
+      {userActionsTarget && (
+        <UserActionMenu
+          userId={userActionsTarget.user_id}
+          userName={userActionsTarget.full_name || t('anonymous')}
+          open={!!userActionsTarget}
+          onClose={() => setUserActionsTarget(null)}
+          onRelationshipChange={(kind) => {
+            // A mute/block from inside the viewer should behave exactly like the
+            // existing "not interested"-style dismissals elsewhere: leave silently
+            // rather than lingering on a person the viewer just acted on. Only when the
+            // muted/blocked slide is the one actually being read, though — acting on a
+            // neighbour further down the list should not also close the reader.
+            if (kind !== 'none' && userActionsTarget?.id === story?.id) onClose();
+          }}
+        />
+      )}
+    </>
+  );
 }
