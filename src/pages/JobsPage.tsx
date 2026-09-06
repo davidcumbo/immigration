@@ -273,7 +273,7 @@ export function JobsPage() {
           right={
             <button
               onClick={() => session ? setShowPostModal(true) : navigate('/auth')}
-              className="px-8 py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+              className="px-8 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
               <PlusCircle size={18} />
               {t('postJob')}

@@ -395,7 +395,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                     key={service.id} 
                     className={cn(
                       "bg-surface border-2 rounded-lg overflow-hidden transition-all relative",
-                      selectedServiceId === service.id ? "ring-2 ring-milk border-milk scale-[1.01]" : "border-border hover:border-accent/40"
+                      selectedServiceId === service.id ? "ring-2 ring-accent border-accent scale-[1.01]" : "border-border hover:border-accent/40"
                     )}
                     style={selectedServiceId === service.id ? { borderColor: '#d1d5db' } : {}}
                   >

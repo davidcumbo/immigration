@@ -89,7 +89,7 @@ function HelpTooltip({ content }: { content: string }) {
                     e.stopPropagation();
                     setShow(false);
                   }}
-                  className="mt-8 w-full py-4 bg-milk text-slate-900 font-semibold text-sm rounded-sm hover:opacity-90 transition-all"
+                  className="mt-8 w-full py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all"
                 >
                   {t('done')}
                 </button>
@@ -866,7 +866,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
                             input.value = '';
                           }
                         }}
-                        className="bg-milk text-slate-900 px-8 rounded-sm font-semibold active:scale-95 transition-all text-sm"
+                        className="bg-accent text-accent-foreground px-8 rounded-sm font-semibold active:scale-95 transition-all text-sm"
                      >
                       <Plus size={20} />
                      </button>
@@ -939,7 +939,7 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
           <button 
             onClick={() => onSave(data)}
             disabled={isSaving}
-            className="flex-[2] py-5 bg-milk text-slate-900 text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95"
+            className="flex-[2] py-5 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95"
           >
             {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
             {t('publishServiceMenu')}
