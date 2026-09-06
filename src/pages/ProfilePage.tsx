@@ -1413,16 +1413,19 @@ export function ProfilePage() {
                 )}
               </div>
 
-              {/* Compact membership badge, kept secondary to the profile identity.
-                  Always the inverse of the current theme (bg-foreground/text-background)
-                  rather than a fixed light/dark pair, so it reads as a light card in dark
-                  mode and a dark card in light mode with no per-theme override needed. */}
+              {/* Membership badge, kept secondary to the profile identity. Full width to
+                  match the tabs nav directly below (same content column, no side padding
+                  of its own) and flush against its top border — no gap between the two, so
+                  they read as one attached piece. Always the inverse of the current theme
+                  (bg-foreground/text-background) rather than a fixed light/dark pair, so it
+                  reads as a light bar in dark mode and a dark bar in light mode with no
+                  per-theme override needed. */}
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
                 <button
                   type="button"
                   onClick={() => isOwnProfile && navigate('/profile/community')}
                   disabled={!isOwnProfile}
-                  className="mt-3 inline-flex items-center rounded-sm bg-foreground px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-background transition-opacity enabled:hover:opacity-85"
+                  className="mt-4 flex w-full items-center justify-center rounded-t-sm bg-foreground px-3 py-2 text-[11px] font-black uppercase tracking-wide text-background transition-opacity enabled:hover:opacity-85"
                 >
                   {t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
                 </button>
@@ -1430,7 +1433,15 @@ export function ProfilePage() {
 
               {/* Navigation Tabs — icon-only on mobile (not enough width for six
                   full labels side by side), icon+label from sm: up. */}
-              <nav aria-label={t('profileNavigation') || 'Conteúdo do perfil'} className="mt-5 border-t border-border">
+              <nav
+                aria-label={t('profileNavigation') || 'Conteúdo do perfil'}
+                className={cn(
+                  "border-t border-border",
+                  ((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0)
+                    ? "mt-0"
+                    : "mt-5"
+                )}
+              >
                 <div className="flex items-center overflow-x-auto scrollbar-hide">
                   {[
                     { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
