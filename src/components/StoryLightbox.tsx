@@ -133,10 +133,10 @@ export function StoryLightbox({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // Starts muted so autoplay is never blocked: a browser will refuse to start audio without
-  // a gesture, and a story that silently fails to play is worse than one that starts quiet.
-  // The speaker button below is the gesture.
-  const [muted, setMuted] = useState(true);
+  // Sound on. Muting existed only to get past autoplay policy; now that a story video never
+  // starts on its own, the tap that starts it IS the gesture browsers require, so there is
+  // nothing left to work around. The speaker button below still turns it off.
+  const [muted, setMuted] = useState(false);
 
   const index = useMemo(
     () => stories.findIndex((s) => s.id === activeId),
@@ -359,6 +359,7 @@ export function StoryLightbox({
                 muted={muted}
                 onError={retryOnError}
                 alt={story.description || t('storyVideoAlt')}
+                playLabel={t('playStoryVideo')}
               />
             ) : (
               <img

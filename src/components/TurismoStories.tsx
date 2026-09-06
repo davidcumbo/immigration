@@ -115,9 +115,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   // One batched mint for every video story currently loaded. See the hook for why an id
   // that comes back without a token is a normal outcome rather than an error.
   const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(posts);
-  // Muted by default so autoplay is never refused; the speaker button is the gesture that
-  // lets a browser start audio.
-  const [videoMuted, setVideoMuted] = useState(true);
+  // Sound on. Muting was only ever a workaround for autoplay policy; story videos no longer
+  // start on their own, so the tap that starts one is the gesture a browser wants. The
+  // speaker button still turns it off.
+  const [videoMuted, setVideoMuted] = useState(false);
 
   // Intersection Observer for Infinite Scroll
   useEffect(() => {
@@ -556,6 +557,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                             muted={videoMuted}
                             onError={retryOnError}
                             alt={post.description || t('storyVideoAlt')}
+                            playLabel={t('playStoryVideo')}
                             className="w-full h-full object-contain"
                           />
                           {selectedPost?.id === post.id && (

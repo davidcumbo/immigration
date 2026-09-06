@@ -1445,6 +1445,7 @@ const es: Record<string, string> = {
   "storyVideoTooLarge": "El vídeo supera el tamaño máximo permitido (30 MB).",
   "storyVideoUnavailable": "Este vídeo no está disponible.",
   "storyVideoAlt": "Vídeo de la historia",
+  "playStoryVideo": "Reproducir vídeo",
   "storyWriteText": "Escribir un texto",
   "storyTextPlaceholder": "Escribe algo…",
   "storyTextBackground": "Fondo",
