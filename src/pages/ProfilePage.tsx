@@ -1267,19 +1267,44 @@ export function ProfilePage() {
                   )}
                 </div>
 
-                <div className="grid min-w-0 flex-1 grid-cols-3 pb-2 text-center sm:pb-6">
-                  <button type="button" onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab('journey')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{filteredJourneys.length}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('journey') || 'Jornadas'}</span>
-                  </button>
-                  <button type="button" onClick={() => setActiveTab('reposts')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{userReposts?.length || 0}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('reposts') || 'Reposts'}</span>
-                  </button>
+                <div className="min-w-0 flex-1 pb-2 sm:pb-6">
+                  <div className="grid grid-cols-3 text-center">
+                    <button type="button" onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
+                    </button>
+                    <button type="button" onClick={() => setActiveTab('journey')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{filteredJourneys.length}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('journey') || 'Jornadas'}</span>
+                    </button>
+                    <button type="button" onClick={() => setActiveTab('reposts')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{userReposts?.length || 0}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('reposts') || 'Reposts'}</span>
+                    </button>
+                  </div>
+
+                  {/* Companheiros / Acompanhando — right under the Posts/Jornadas/Reposts
+                      row so the two read as one stats block, not two separate ones. Kept as
+                      small as reasonably legible on mobile per the owner's request; sm:text-xs
+                      restores the normal size from tablet up. */}
+                  <div className="-mt-1 flex items-center justify-center gap-3 text-center text-[10px] font-semibold leading-tight text-muted-foreground sm:text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setCompanionsSheet('companions')}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      <strong className="text-foreground">{accompanyRel.companionCount ?? 0}</strong>{' '}
+                      {t('companions') || 'Companheiros'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCompanionsSheet('accompanying')}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      <strong className="text-foreground">{accompanyRel.accompanyingCount ?? 0}</strong>{' '}
+                      {t('accompanying') || 'Acompanhando'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1314,30 +1339,8 @@ export function ProfilePage() {
                   <p className="mt-0.5 text-sm font-medium text-muted-foreground">{profile.profession}</p>
                 ) : null}
 
-                {/* Companheiros / Acompanhando — a plain text row, not another grid-cols-3
-                    metric card, so it does not disturb the existing Posts/Jornadas/Reposts
-                    layout above. Shown on every profile, including the viewer's own. */}
-                <div className="mt-1.5 flex items-center gap-3 text-xs font-semibold text-muted-foreground">
-                  <button
-                    type="button"
-                    onClick={() => setCompanionsSheet('companions')}
-                    className="transition-colors hover:text-foreground"
-                  >
-                    <strong className="text-foreground">{accompanyRel.companionCount ?? 0}</strong>{' '}
-                    {t('companions') || 'Companheiros'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCompanionsSheet('accompanying')}
-                    className="transition-colors hover:text-foreground"
-                  >
-                    <strong className="text-foreground">{accompanyRel.accompanyingCount ?? 0}</strong>{' '}
-                    {t('accompanying') || 'Acompanhando'}
-                  </button>
-                </div>
-
                 {profile.bio && (
-                  <p className="mt-1.5 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
+                  <p className="mt-0 max-w-2xl whitespace-pre-line text-sm font-normal leading-5 text-foreground">
                     {profile.bio}
                   </p>
                 )}
@@ -1368,12 +1371,16 @@ export function ProfilePage() {
                 ) : (
                   <>
                     {/* Desktop keeps its "Mensagem" button in the sidebar About
-                        card, exactly as the specialist page does — so this one
-                        only exists below lg. */}
+                        card, exactly as the specialist page does. True mobile
+                        already has a Send icon for this in the page header
+                        (Navigation.tsx, otherProfileId branch) — duplicating it
+                        here too would be two message entry points on the same
+                        screen, so this one is reserved for the md-lg gap where
+                        the header icon is hidden and this is the only one left. */}
                     <button
                       type="button"
                       onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                      className="min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none lg:hidden"
+                      className="hidden min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none md:flex lg:hidden"
                     >
                       {t('message') || 'Mensagem'}
                     </button>
