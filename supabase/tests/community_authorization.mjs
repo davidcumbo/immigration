@@ -115,7 +115,24 @@ async function discoverActors() {
         where e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.country_leader}')
           and ep.status <> 'cancelou'
           and (select pr.platform_role from public.profiles pr where pr.id = ep.user_id) = 'user'
-        limit 1) as in_scope_member;`);
+          -- platform_role and user_roles are TWO different admin sources on this database,
+          -- and community_set_member_status checks the second one. Filtering only on the
+          -- first picked the platform admin as an "ordinary member", so the two suspension
+          -- cases below asserted that a country leader may discipline an admin — the exact
+          -- opposite of the rule the function enforces. They failed with 42501 for months
+          -- and were read as drift rather than as the test being wrong.
+          and not exists (select 1 from public.user_roles ur
+                           where ur.user_id = ep.user_id and ur.role = 'admin')
+        limit 1) as in_scope_member,
+      -- An admin who is genuinely in scope, so the immunity rule gets a positive test
+      -- instead of only being an accident of who the fixture picked.
+      (select ep.user_id from public.event_participants ep
+        join public.events e on e.id = ep.event_id
+        where e.country_id = (select p.leadership_country_id from public.profiles p where p.id = '${a.country_leader}')
+          and ep.status <> 'cancelou'
+          and exists (select 1 from public.user_roles ur
+                       where ur.user_id = ep.user_id and ur.role = 'admin')
+        limit 1) as in_scope_admin;`);
   if (!ctx.ok) throw new Error(ctx.text);
   return { ...a, ...JSON.parse(ctx.text)[0] };
 }
@@ -306,6 +323,13 @@ if (A.in_scope_member) {
     'ok', r => r[0].s === 'active' && r[0].b === false);
   T('DENY suspending a member of another country', A.country_leader,
     `select public.community_set_member_status('${A.in_scope_member}'::uuid, 'suspended', 'x', '${OTHER}'::uuid);`,
+    'error');
+}
+// The rule the two cases above accidentally inverted, now asserted deliberately:
+// local community discipline does not reach platform administrators.
+if (A.in_scope_admin) {
+  T('DENY a country leader suspending a platform admin', A.country_leader,
+    `select public.community_set_member_status('${A.in_scope_admin}'::uuid, 'suspended', 'x', '${OWN}'::uuid);`,
     'error');
 }
 T('DENY suspending someone outside the caller scope entirely', A.country_leader,
