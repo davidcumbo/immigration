@@ -297,9 +297,14 @@
    underneath stationary without a global observer, timers or event handlers.
    The final selector also covers legacy form modals while they are migrated to
    semantic dialog markup. Internal modal scrollers continue to work. */
-body:has(#root [aria-modal="true"]),
-body:has(#root [role="dialog"]),
-body:has(#root .fixed.inset-0 form) {
+html:has([aria-modal="true"]),
+body:has([aria-modal="true"]),
+html:has([role="dialog"]),
+body:has([role="dialog"]),
+html:has([class~="fixed"][class~="inset-0"][class*="z-"]),
+body:has([class~="fixed"][class~="inset-0"][class*="z-"]),
+html:has(.fixed.inset-0 form),
+body:has(.fixed.inset-0 form) {
   overflow: hidden;
   overscroll-behavior: none;
 }

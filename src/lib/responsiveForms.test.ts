@@ -24,9 +24,20 @@ describe('platform responsive form contract', () => {
   });
 
   it('locks the page underneath semantic and legacy form modals', () => {
-    expect(css).toContain('body:has(#root [aria-modal="true"])');
-    expect(css).toContain('body:has(#root .fixed.inset-0 form)');
+    expect(css).toContain('html:has([aria-modal="true"])');
+    expect(css).toContain('body:has([aria-modal="true"])');
+    expect(css).toContain('html:has([class~="fixed"][class~="inset-0"][class*="z-"])');
+    expect(css).toContain('body:has(.fixed.inset-0 form)');
     expect(css).toContain('overscroll-behavior: none');
+  });
+
+  it('marks every full-screen Story viewer as an isolated modal surface', () => {
+    for (const file of ['StoryLightbox.tsx', 'Stories.tsx', 'TurismoStories.tsx']) {
+      const source = readFileSync(resolve(process.cwd(), `src/components/${file}`), 'utf8');
+      expect(source).toContain('aria-modal="true"');
+      expect(source).toContain('event.stopPropagation()');
+      expect(source).toContain('overscroll-none');
+    }
   });
 
   it('unifies field height, corners and keyboard focus', () => {

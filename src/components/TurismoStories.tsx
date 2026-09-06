@@ -499,7 +499,12 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-0 md:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('stories') || 'Stories'}
+            onClick={(event) => event.stopPropagation()}
+            onWheel={(event) => event.stopPropagation()}
+            className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black/90 p-0 backdrop-blur-sm md:p-4"
           >
             <div className="relative w-full max-w-md h-full md:max-h-[90vh] overflow-hidden bg-background md:rounded-sm border border-border">
               {/* Vertical Scroll Container */}

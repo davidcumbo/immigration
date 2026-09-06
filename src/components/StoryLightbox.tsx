@@ -321,7 +321,15 @@ export function StoryLightbox({
   const body = (
     <AnimatePresence>
       {story && (
-        <div key="story-lightbox" className="fixed inset-0 z-[100]">
+        <div
+          key="story-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('story') || 'Story'}
+          onClick={(event) => event.stopPropagation()}
+          onWheel={(event) => event.stopPropagation()}
+          className="fixed inset-0 z-[100] overscroll-none"
+        >
           {/* The backdrop is a sibling of the panel, not its parent. As a parent
               its exit fade multiplied into the panel underneath, so the shrink
               was running invisibly behind an already-transparent layer and the
