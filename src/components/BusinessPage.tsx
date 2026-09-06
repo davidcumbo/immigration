@@ -1867,21 +1867,22 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     )}
                   </div>
 
-                  <div className="grid min-w-0 flex-1 grid-cols-4 pb-2 text-center sm:pb-6">
-                    <button onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                  <div className="grid min-w-0 flex-1 grid-cols-4 gap-x-1 pb-2 text-center sm:gap-x-2 sm:pb-6">
+                    <button onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
                       <span className="block text-base font-bold text-foreground">{posts.length}</span>
-                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
-                    </button>                    <div className="px-1 py-2">
-                      <span className="block text-base font-bold text-foreground">{followerCount ?? '—'}</span>
-                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('followers')}</span>
-                    </div>
-                    <button onClick={() => setActiveTab('services')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                      <span className="block text-base font-bold text-foreground">{profile.services?.length || 0}</span>
-                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('services')}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
                     </button>
-                    <button onClick={() => setActiveTab('reviews')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                    <div className="min-w-0 px-1 py-2">
+                      <span className="block text-base font-bold text-foreground">{followerCount ?? '—'}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('followers')}</span>
+                    </div>
+                    <button onClick={() => setActiveTab('services')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                      <span className="block text-base font-bold text-foreground">{profile.services?.length || 0}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('services')}</span>
+                    </button>
+                    <button onClick={() => setActiveTab('reviews')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
                       <span className="block text-base font-bold text-foreground">{averageRating}</span>
-                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('reviewsLabel')}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('reviewsLabel')}</span>
                     </button>
                   </div>
                 </div>
@@ -1909,17 +1910,27 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {!isOwner ? (
                     <>
+                      {/* Icon-only on mobile — "just the symbol", per the owner — since a
+                          full-width label plus Acompanhar plus (formerly) the message
+                          button left no room to breathe on a small phone. Text returns
+                          from sm up, where there is space for it. */}
                       <button
                         onClick={() => handleBookClick()}
-                        className="min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
+                        aria-label={t('bookNow')}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-accent px-3 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:min-w-[132px] sm:flex-none sm:px-4"
                       >
-                        {t('bookNow')}
+                        <Calendar size={16} className="shrink-0 sm:hidden" />
+                        <span className="hidden sm:inline">{t('bookNow')}</span>
                       </button>
                       <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} className="min-w-0 flex-1 sm:flex-none" />
+                      {/* True mobile already has a Send icon for this in the page header
+                          (Navigation.tsx, viewedSpecialistId branch) — this stays only for
+                          the md-lg gap where that header icon is hidden, same fix as
+                          ProfilePage's own Mensagem button. */}
                       <button
                         onClick={() => setShowContactModal(true)}
                         aria-label={t('message')}
-                        className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border lg:hidden"
+                        className="hidden h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border md:flex lg:hidden"
                       >
                         <MessageSquare size={17} />
                       </button>
