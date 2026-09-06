@@ -1029,10 +1029,21 @@ export function AdminPage() {
     [worker]
   );
 
+  // Which tab the 28 state variables below currently hold data for. The
+  // snapshot written to the cache is a union of every tab's data, so writing it
+  // under the wrong tab's key is not harmless: switching to a tab for the first
+  // time used to write the PREVIOUS tab's data under the new tab's key (the
+  // write effect runs in the same commit as the effect that starts the fetch,
+  // one beat before `loading` flips), and that snapshot is persisted. A later
+  // visit then found a warm entry, restored another tab's data and skipped the
+  // fetch entirely — the section opening on stale content with no spinner.
+  const loadedTabRef = React.useRef<string | null>(null);
+
   useEffect(() => {
     if (access === 'admin' || access === 'worker') {
       const warm = queryClient.getQueryData<any>(adminPageKey);
       if (warm) {
+        loadedTabRef.current = activeTab;
         setContinents(warm.continents || []);
         setCountries(warm.countries || []);
         setGroups(warm.groups || []);
@@ -1069,6 +1080,11 @@ export function AdminPage() {
 
   useEffect(() => {
     if (loading || (access !== 'admin' && access !== 'worker')) return;
+    // Only snapshot state that actually belongs to the tab this key names —
+    // see loadedTabRef above. A fetch still in flight (or one that resolved
+    // after the user moved on) leaves this mismatched, and the write is skipped
+    // until its own results land.
+    if (loadedTabRef.current !== activeTab) return;
     queryClient.setQueryData(adminPageKey, {
       continents, countries, groups, publicities, adPlans, approvalPendingCounts,
       users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
@@ -1078,7 +1094,7 @@ export function AdminPage() {
       blogPosts, badReviewPages,
     });
   }, [
-    loading, access, adminPageKey, queryClient, continents, countries, groups,
+    loading, access, activeTab, adminPageKey, queryClient, continents, countries, groups,
     publicities, adPlans, approvalPendingCounts, users, businesses, oldUsers,
     oldBusinesses, activationRequests, chatUsers, coverAds, scholarships,
     reports, aiInstructions, instructionUsage, analyticsData, creditWallets,
@@ -1465,6 +1481,10 @@ export function AdminPage() {
     } catch (err) {
       console.error('Error fetching data:', err);
     } finally {
+      // `activeTab` here is the tab this call was started for, which is what
+      // the state now holds — deliberately not the tab the user may have moved
+      // to in the meantime, so a late response cannot be snapshotted under it.
+      loadedTabRef.current = activeTab;
       setLoading(false);
     }
   };
