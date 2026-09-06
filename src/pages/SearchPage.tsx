@@ -10,6 +10,8 @@ import { useBooking } from '../lib/BookingContext';
 import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
+import type { RecEntityKind } from '../lib/recommendations/types';
 
 interface SearchResult {
   id: string;
@@ -63,6 +65,35 @@ export function SearchPage() {
     }
   }, [initialQuery]);
 
+  /**
+   * Reports which result the searcher actually chose.
+   *
+   * This is the pair that makes a search useful to the recommender: the query says what
+   * they asked for, the click says which of the ten answers was right. A `country` result
+   * is reported as a country view rather than an entity open — there is no country entity
+   * in the content graph, but the country itself is exactly the signal worth keeping.
+   */
+  const trackResultOpen = (result: SearchResult) => {
+    const kindByType: Partial<Record<SearchResult['type'], RecEntityKind>> = {
+      post: 'post',
+      community: 'community',
+      profile: 'profile',
+      business: 'specialist',
+      service: 'service',
+      accommodation: 'accommodation',
+      job: 'job',
+      event: 'event',
+    };
+    if (result.type === 'country') {
+      recordRecEvent({ type: 'country_view', countryId: result.id }, 'search');
+      return;
+    }
+    const kind = kindByType[result.type];
+    // 'scholarship' has no content-graph kind yet, so it is deliberately not reported
+    // rather than being forced into a category that would mean something else.
+    if (kind) recordRecEvent({ type: 'entity_open', kind, id: result.id }, 'search');
+  };
+
   const handleSearch = async (searchQuery: string) => {
     if (!searchQuery.trim()) return;
     
@@ -82,6 +113,12 @@ export function SearchPage() {
 
     setLoading(true);
     setSearchParams({ q: searchQuery });
+
+    // Search is the strongest short-term intent signal this platform has: it is the one
+    // moment someone states, in their own words, what they are trying to do. Only the
+    // topics and country the server can DERIVE from the text are stored — the raw query
+    // string is never persisted.
+    recordSearch(searchQuery, 'search');
 
     // Expand query for multilingual support
     const expandQuery = (q: string) => {
@@ -570,7 +607,10 @@ export function SearchPage() {
                 {result.type === 'profile' ? (
                   <button
                     type="button"
-                    onClick={() => setSelectedResult(result)}
+                    onClick={() => {
+                      trackResultOpen(result);
+                      setSelectedResult(result);
+                    }}
                     className="group flex w-full items-center gap-4 rounded-sm border border-border bg-surface px-4 py-4 text-left transition-colors hover:border-muted-foreground sm:px-5"
                   >
                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2 sm:h-16 sm:w-16">
@@ -593,6 +633,7 @@ export function SearchPage() {
                 ) : (
                 <div
                   onClick={() => {
+                    trackResultOpen(result);
                     if (result.type === 'post') {
                       navigate(result.link);
                     } else {

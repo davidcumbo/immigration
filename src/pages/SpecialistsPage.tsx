@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search, Filter, MapPin, Star, CheckCircle2, Check, ArrowRight, Loader2, User, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
@@ -11,7 +11,10 @@ import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { queryKeys } from '../lib/queryKeys';
-import { publicContentQueryOptions } from '../lib/queryOptions';
+import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
+import { useAuth } from '../lib/AuthContext';
+import { fetchRecommendedOrder } from '../lib/recommendations/client';
+import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
 
 interface Specialist {
   id: string;
@@ -28,6 +31,7 @@ interface Specialist {
 
 export function SpecialistsPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const { openBooking } = useBooking();
   const { data: specialists = [], isLoading: loading } = useQuery({
     ...publicContentQueryOptions(),
@@ -74,6 +78,42 @@ export function SpecialistsPage() {
     return matchSearch && matchCategory && matchLocation;
   });
 
+  /**
+   * Personalized ORDERING, layered on top of the shared catalogue query above.
+   *
+   * Two separate queries on purpose. `queryKeys.catalog.specialists()` is shared, cached
+   * and persisted — it is the same answer for everyone, and it must stay that way. A
+   * ranking is the opposite: it is a statement about this viewer, so it lives under a
+   * viewer-scoped, never-persisted key and is merged at render (§31).
+   *
+   * The failure mode is designed to be invisible: an empty order (engine off, viewer
+   * opted out, request failed) leaves the list in exactly the order it already had.
+   */
+  const { data: recommendedOrder = [] } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.surface(user?.id, 'specialists', 50),
+    queryFn: () => fetchRecommendedOrder('specialists', 50),
+    enabled: Boolean(user?.id),
+  });
+
+  const orderedSpecialists = useMemo(() => {
+    if (recommendedOrder.length === 0) return filteredSpecialists;
+    const rank = new Map(recommendedOrder.map((id, index) => [id, index]));
+    // Anything the ranker did not return keeps its existing relative position behind the
+    // ranked items, rather than being dropped. A recommender that silently removes rows
+    // from a directory is a bug, not a feature.
+    return [...filteredSpecialists].sort(
+      (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+    );
+  }, [filteredSpecialists, recommendedOrder]);
+
+  // Impressions drive fatigue control (§23): without them the same specialists keep
+  // resurfacing for someone who has scrolled past them repeatedly. Deduped per session
+  // inside the emitter, so re-renders cost nothing.
+  React.useEffect(() => {
+    recordImpressions('specialist', orderedSpecialists.slice(0, 20).map(s => s.id), 'specialists');
+  }, [orderedSpecialists]);
+
   const categories = Array.from(new Set(specialists.flatMap(s => s.categories)));
   const locations = Array.from(new Set(specialists.map(s => s.location)));
 
@@ -119,7 +159,7 @@ export function SpecialistsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredSpecialists.length === 0 ? (
+            {orderedSpecialists.length === 0 ? (
               <div className="col-span-full py-32 text-center flex flex-col items-center justify-center bg-surface rounded-sm border border-dashed border-border">
                 <div className="w-24 h-24 rounded-sm bg-surface-2 border border-border flex items-center justify-center text-muted-foreground mb-8 opacity-40">
                   <User size={64} />
@@ -128,7 +168,7 @@ export function SpecialistsPage() {
                 <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
               </div>
             ) : (
-              filteredSpecialists.map((specialist, index) => (
+              orderedSpecialists.map((specialist, index) => (
                 <SpecialistCard key={specialist.id} specialist={specialist} index={index} />
               ))
             )}
@@ -212,12 +252,26 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
         {/* Actions buttons */}
         <div className="mt-3 grid shrink-0 grid-cols-1 gap-2 border-t border-border pt-3">
           <button
-            onClick={() => openBooking(specialist.id)}
+            onClick={() => {
+              // Starting a booking is the strongest positive signal any surface here can
+              // produce — it is someone spending money on the recommendation being right.
+              recordRecEvent(
+                { type: 'booking_start', kind: 'specialist', id: specialist.id },
+                'specialists'
+              );
+              openBooking(specialist.id);
+            }}
             className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
           >
             {t('bookConsultation')}
           </button>
           <Link
+            onClick={() =>
+              recordRecEvent(
+                { type: 'specialist_view', kind: 'specialist', id: specialist.id },
+                'specialists'
+              )
+            }
             to={`/specialists/${specialist.id}?tab=menu`}
             className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-surface border-border hover:bg-surface-2 text-foreground"
           >

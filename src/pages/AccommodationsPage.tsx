@@ -11,6 +11,7 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -64,6 +65,8 @@ export function AccommodationsPage() {
   const [selectedAccommodation, setSelectedAccommodation] = useState<Accommodation | null>(null);
   const [session, setSession] = useState<any>(null);
   const [savedAccIds, setSavedAccIds] = useState<Set<string>>(new Set());
+
+  useEntityView('accommodation', selectedAccommodation?.id, 'accommodation');
   const { t } = useLanguage();
   const { addToast } = useToast();
 

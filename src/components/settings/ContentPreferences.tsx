@@ -1,0 +1,267 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Sparkles, Activity, Loader2, Globe2, Target as TargetIcon } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { useToast } from '../../lib/ToastContext';
+import { cn } from '../../lib/utils';
+import {
+  fetchRecPreferences,
+  fetchRecProfile,
+  saveRecPreferences,
+} from '../../lib/recommendations/client';
+import {
+  DEFAULT_REC_PREFERENCES,
+  type RecIntentType,
+  type RecPreferences,
+  type RecProfile,
+} from '../../lib/recommendations/types';
+
+/**
+ * Settings > Preferences > Content preferences (§26).
+ *
+ * Two switches and a read-back of what the engine believes.
+ *
+ * The read-back is the part that matters and the part most systems skip: a personalization
+ * control the user cannot verify is not really a control. Showing the inferred topics and
+ * countries back to them — as plain labels, never scores — is what makes "use my activity"
+ * a decision rather than a leap of faith, and it is also the honest answer to "why am I
+ * seeing this" at the account level rather than per item.
+ *
+ * Turning activity learning OFF erases the behavioural profile server-side. That is
+ * deliberate and is what the switch says: keeping old inferences while refusing new ones
+ * would be a lie of omission.
+ */
+
+/** Objectives, in the same closed vocabulary the database enforces. */
+const GOAL_OPTIONS: RecIntentType[] = [
+  'move_to_country',
+  'work_in_country',
+  'study_in_country',
+  'find_accommodation',
+  'understand_visa',
+  'prepare_documents',
+  'settle_in_country',
+  'start_business',
+];
+
+/** Matches the toggle used by the relationship-mode switch directly above this panel. */
+function Toggle({
+  checked,
+  disabled,
+  onToggle,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onToggle}
+      disabled={disabled}
+      className={cn(
+        'w-12 h-6 rounded-full relative shrink-0 transition-colors disabled:opacity-50',
+        checked ? 'bg-accent' : 'bg-border'
+      )}
+    >
+      <span
+        className={cn(
+          'absolute top-1 w-4 h-4 bg-white rounded-full transition-all',
+          checked ? 'left-7' : 'left-1'
+        )}
+      />
+    </button>
+  );
+}
+
+export function ContentPreferences() {
+  const { t } = useLanguage();
+  const { addToast } = useToast();
+  const [prefs, setPrefs] = useState<RecPreferences>(DEFAULT_REC_PREFERENCES);
+  const [profile, setProfile] = useState<RecProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [loadedPrefs, loadedProfile] = await Promise.all([
+        fetchRecPreferences(),
+        fetchRecProfile(),
+      ]);
+      if (cancelled) return;
+      setPrefs(loadedPrefs);
+      setProfile(loadedProfile);
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /**
+   * Optimistic, with a rollback.
+   *
+   * A switch that visibly lags behind the tap reads as broken, but a switch that stays
+   * flipped after a failed save is worse — the user believes a choice was recorded that
+   * was not. So: flip immediately, revert on error, and say so.
+   */
+  const patch = async (change: Partial<RecPreferences>) => {
+    const previous = prefs;
+    setPrefs({ ...prefs, ...change });
+    setSaving(true);
+    try {
+      const saved = await saveRecPreferences(change);
+      setPrefs(saved);
+      // Disabling activity learning wipes the profile server-side; reflect that at once
+      // rather than leaving stale inferences on screen.
+      if (change.useActivity === false) setProfile(null);
+      else setProfile(await fetchRecProfile());
+      addToast(t('recSaved') || 'Saved', 'success');
+    } catch {
+      setPrefs(previous);
+      addToast(t('recSaveFailed') || 'Could not save', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleGoal = (goal: RecIntentType) => {
+    const next = prefs.goals.includes(goal)
+      ? prefs.goals.filter((g) => g !== goal)
+      : [...prefs.goals, goal].slice(0, 10);
+    void patch({ goals: next });
+  };
+
+  const inferredTopics = useMemo(() => profile?.topics?.slice(0, 8) ?? [], [profile]);
+  const inferredCountries = useMemo(() => profile?.countries?.slice(0, 5) ?? [], [profile]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+        <Loader2 size={16} className="animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="pt-8 border-t border-border">
+      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+        <Sparkles size={18} className="text-muted-foreground" />
+        {t('recSectionTitle')}
+      </h4>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">{t('recPersonalizedLabel')}</p>
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+              {t('recPersonalizedDesc')}
+            </p>
+          </div>
+          <Toggle
+            checked={prefs.personalizedRecommendations}
+            disabled={saving}
+            label={t('recPersonalizedLabel')}
+            onToggle={() =>
+              void patch({ personalizedRecommendations: !prefs.personalizedRecommendations })
+            }
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 p-4 bg-surface-2 rounded-md border border-border">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground flex items-center gap-2">
+              <Activity size={14} className="text-muted-foreground shrink-0" />
+              {t('recUseActivityLabel')}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+              {t('recUseActivityDesc')}
+            </p>
+          </div>
+          <Toggle
+            checked={prefs.useActivity}
+            disabled={saving}
+            label={t('recUseActivityLabel')}
+            onToggle={() => void patch({ useActivity: !prefs.useActivity })}
+          />
+        </div>
+
+        {/* Explicit objectives. These work even with activity learning off, which is what
+            keeps personalization useful for someone who has opted out of tracking. */}
+        <div className="p-4 bg-surface-2 rounded-md border border-border">
+          <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
+            <TargetIcon size={14} className="text-muted-foreground shrink-0" />
+            {t('recGoalsLabel')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {GOAL_OPTIONS.map((goal) => {
+              const active = prefs.goals.includes(goal);
+              return (
+                <button
+                  key={goal}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => toggleGoal(goal)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-sm text-xs font-semibold border transition-colors disabled:opacity-50',
+                    active
+                      ? 'bg-accent border-transparent text-black font-bold'
+                      : 'bg-surface border-border text-foreground hover:border-muted-foreground'
+                  )}
+                >
+                  {t(goal) || goal.replace(/_/g, ' ')}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* What the engine currently believes. Labels only — no scores, no counts, and
+            nothing about how any of it was inferred. */}
+        {(inferredTopics.length > 0 || inferredCountries.length > 0) && (
+          <div className="p-4 bg-surface-2 rounded-md border border-border">
+            <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
+              <Globe2 size={14} className="text-muted-foreground shrink-0" />
+              {t('recWhyThis')}
+            </p>
+            {inferredCountries.length > 0 && (
+              <div className="mb-3">
+                <p className="text-xs text-muted-foreground mb-2">{t('recDestinationsLabel')}</p>
+                <div className="flex flex-wrap gap-2">
+                  {inferredCountries.map((country) => (
+                    <span
+                      key={country.id}
+                      className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-surface border border-border text-foreground"
+                    >
+                      {country.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {inferredTopics.length > 0 && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-2">{t('recTopicsLabel')}</p>
+                <div className="flex flex-wrap gap-2">
+                  {inferredTopics.map((topic) => (
+                    <span
+                      key={topic}
+                      className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-surface border border-border text-muted-foreground"
+                    >
+                      {t(topic) || topic.replace(/_/g, ' ')}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

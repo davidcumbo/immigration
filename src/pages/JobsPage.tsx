@@ -25,6 +25,7 @@ interface Job {
 
 import { Avatar } from '../components/Avatar';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEntityView } from '../lib/recommendations/useEntityView';
 import { JobCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
@@ -52,6 +53,12 @@ export function JobsPage() {
   const [isPosting, setIsPosting] = useState(false);
   const [session, setSession] = useState<any>(null);
   const [savedJobIds, setSavedJobIds] = useState<Set<string>>(new Set());
+
+  // Cross-surface learning: opening a job is one of the strongest statements of
+  // intent on this platform, and until now nothing recorded it. The signal reaches
+  // the shared interest profile, so reading Portuguese job posts also improves the
+  // feed, the specialists rail and the communities rail.
+  useEntityView('job', selectedJob?.id, 'jobs');
 
   useEffect(() => {
     if (jobId && jobs.length > 0) {

@@ -5074,17 +5074,21 @@ export type Database = {
       }
       path_content_tags: {
         Row: {
+          author_id: string | null
+          business_id: string | null
           city: string | null
           classified_at: string
           classifier_version: number
           country_id: string | null
+          entity_created_at: string | null
           immigration_stage: string | null
           industry: string | null
           intent_types: string[]
+          kind: string
           language: string | null
           match_strength: number
           origin_country_id: string | null
-          post_id: string
+          target_id: string
           topics: string[]
           youtube_author: string | null
           youtube_fetch_attempts: number
@@ -5092,17 +5096,21 @@ export type Database = {
           youtube_title: string | null
         }
         Insert: {
+          author_id?: string | null
+          business_id?: string | null
           city?: string | null
           classified_at?: string
           classifier_version?: number
           country_id?: string | null
+          entity_created_at?: string | null
           immigration_stage?: string | null
           industry?: string | null
           intent_types?: string[]
+          kind?: string
           language?: string | null
           match_strength?: number
           origin_country_id?: string | null
-          post_id: string
+          target_id: string
           topics?: string[]
           youtube_author?: string | null
           youtube_fetch_attempts?: number
@@ -5110,17 +5118,21 @@ export type Database = {
           youtube_title?: string | null
         }
         Update: {
+          author_id?: string | null
+          business_id?: string | null
           city?: string | null
           classified_at?: string
           classifier_version?: number
           country_id?: string | null
+          entity_created_at?: string | null
           immigration_stage?: string | null
           industry?: string | null
           intent_types?: string[]
+          kind?: string
           language?: string | null
           match_strength?: number
           origin_country_id?: string | null
-          post_id?: string
+          target_id?: string
           topics?: string[]
           youtube_author?: string | null
           youtube_fetch_attempts?: number
@@ -5140,13 +5152,6 @@ export type Database = {
             columns: ["origin_country_id"]
             isOneToOne: false
             referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "path_content_tags_post_id_fkey"
-            columns: ["post_id"]
-            isOneToOne: true
-            referencedRelation: "posts"
             referencedColumns: ["id"]
           },
         ]
@@ -5208,6 +5213,8 @@ export type Database = {
         Row: {
           country_id: string | null
           created_at: string
+          entity_id: string | null
+          entity_kind: string | null
           event_type: string
           id: number
           intent_type: string | null
@@ -5215,12 +5222,15 @@ export type Database = {
           percent_watched: number | null
           post_id: string | null
           surface: string | null
+          topic: string | null
           user_id: string
           watch_seconds: number | null
         }
         Insert: {
           country_id?: string | null
           created_at?: string
+          entity_id?: string | null
+          entity_kind?: string | null
           event_type: string
           id?: never
           intent_type?: string | null
@@ -5228,12 +5238,15 @@ export type Database = {
           percent_watched?: number | null
           post_id?: string | null
           surface?: string | null
+          topic?: string | null
           user_id: string
           watch_seconds?: number | null
         }
         Update: {
           country_id?: string | null
           created_at?: string
+          entity_id?: string | null
+          entity_kind?: string | null
           event_type?: string
           id?: never
           intent_type?: string | null
@@ -5241,6 +5254,7 @@ export type Database = {
           percent_watched?: number | null
           post_id?: string | null
           surface?: string | null
+          topic?: string | null
           user_id?: string
           watch_seconds?: number | null
         }
@@ -6114,6 +6128,135 @@ export type Database = {
           user_name?: string | null
         }
         Relationships: []
+      }
+      recommendation_exposures: {
+        Row: {
+          engagements: number
+          entity_id: string
+          entity_kind: string
+          first_seen_at: string
+          impressions: number
+          last_seen_at: string
+          user_id: string
+        }
+        Insert: {
+          engagements?: number
+          entity_id: string
+          entity_kind: string
+          first_seen_at?: string
+          impressions?: number
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          engagements?: number
+          entity_id?: string
+          entity_kind?: string
+          first_seen_at?: string
+          impressions?: number
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_exposures_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recommendation_exposures_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recommendation_rate_limits: {
+        Row: {
+          action: string
+          actor_id: string
+          hits: number
+          window_start: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          hits?: number
+          window_start: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          hits?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      recommendation_settings: {
+        Row: {
+          event_weights: Json
+          id: boolean
+          learning_enabled: boolean
+          limits: Json
+          mix: Json
+          profile_interest_map: Json
+          recommendations_enabled: boolean
+          rollout_percent: number
+          staff_always_enabled: boolean
+          surfaces: Json
+          updated_at: string
+          updated_by: string | null
+          weights: Json
+        }
+        Insert: {
+          event_weights?: Json
+          id?: boolean
+          learning_enabled?: boolean
+          limits?: Json
+          mix?: Json
+          profile_interest_map?: Json
+          recommendations_enabled?: boolean
+          rollout_percent?: number
+          staff_always_enabled?: boolean
+          surfaces?: Json
+          updated_at?: string
+          updated_by?: string | null
+          weights?: Json
+        }
+        Update: {
+          event_weights?: Json
+          id?: boolean
+          learning_enabled?: boolean
+          limits?: Json
+          mix?: Json
+          profile_interest_map?: Json
+          recommendations_enabled?: boolean
+          rollout_percent?: number
+          staff_always_enabled?: boolean
+          surfaces?: Json
+          updated_at?: string
+          updated_by?: string | null
+          weights?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recommendation_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reports: {
         Row: {
@@ -7817,43 +7960,70 @@ export type Database = {
       }
       turismo_posts: {
         Row: {
+          background_id: string | null
           created_at: string | null
           description: string | null
+          duration_seconds: number | null
           expires_at: string | null
           geom: unknown
+          height: number | null
           id: string
           latitude: number | null
           longitude: number | null
+          media_type: string
           media_url: string
+          poster_path: string | null
           reactions_count: number | null
+          source_size_bytes: number | null
+          status: string
           user_id: string
+          video_path: string | null
           views_count: number | null
+          width: number | null
         }
         Insert: {
+          background_id?: string | null
           created_at?: string | null
           description?: string | null
+          duration_seconds?: number | null
           expires_at?: string | null
           geom?: unknown
+          height?: number | null
           id?: string
           latitude?: number | null
           longitude?: number | null
+          media_type?: string
           media_url: string
+          poster_path?: string | null
           reactions_count?: number | null
+          source_size_bytes?: number | null
+          status?: string
           user_id: string
+          video_path?: string | null
           views_count?: number | null
+          width?: number | null
         }
         Update: {
+          background_id?: string | null
           created_at?: string | null
           description?: string | null
+          duration_seconds?: number | null
           expires_at?: string | null
           geom?: unknown
+          height?: number | null
           id?: string
           latitude?: number | null
           longitude?: number | null
+          media_type?: string
           media_url?: string
+          poster_path?: string | null
           reactions_count?: number | null
+          source_size_bytes?: number | null
+          status?: string
           user_id?: string
+          video_path?: string | null
           views_count?: number | null
+          width?: number | null
         }
         Relationships: [
           {
@@ -7867,6 +8037,205 @@ export type Database = {
             foreignKeyName: "turismo_posts_user_id_profiles_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      turismo_story_uploads: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          declared_size_bytes: number | null
+          failure_reason: string | null
+          id: string
+          idempotency_key: string | null
+          part_size_bytes: number | null
+          parts: Json
+          parts_completed: number
+          parts_total: number | null
+          r2_multipart_id: string | null
+          r2_temp_key: string
+          source_size_bytes: number | null
+          status: string
+          story_id: string
+          updated_at: string
+          upload_expires_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          declared_size_bytes?: number | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key?: string | null
+          part_size_bytes?: number | null
+          parts?: Json
+          parts_completed?: number
+          parts_total?: number | null
+          r2_multipart_id?: string | null
+          r2_temp_key: string
+          source_size_bytes?: number | null
+          status?: string
+          story_id: string
+          updated_at?: string
+          upload_expires_at: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          declared_size_bytes?: number | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key?: string | null
+          part_size_bytes?: number | null
+          parts?: Json
+          parts_completed?: number
+          parts_total?: number | null
+          r2_multipart_id?: string | null
+          r2_temp_key?: string
+          source_size_bytes?: number | null
+          status?: string
+          story_id?: string
+          updated_at?: string
+          upload_expires_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turismo_story_uploads_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_story_uploads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "turismo_story_uploads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_affinity_scores: {
+        Row: {
+          decayed_at: string
+          dimension: string
+          entity_count: number
+          first_signal_at: string
+          last_signal_at: string
+          long_score: number
+          negative_count: number
+          short_score: number
+          signal_count: number
+          updated_at: string
+          user_id: string
+          value: string
+        }
+        Insert: {
+          decayed_at?: string
+          dimension: string
+          entity_count?: number
+          first_signal_at?: string
+          last_signal_at?: string
+          long_score?: number
+          negative_count?: number
+          short_score?: number
+          signal_count?: number
+          updated_at?: string
+          user_id: string
+          value: string
+        }
+        Update: {
+          decayed_at?: string
+          dimension?: string
+          entity_count?: number
+          first_signal_at?: string
+          last_signal_at?: string
+          long_score?: number
+          negative_count?: number
+          short_score?: number
+          signal_count?: number
+          updated_at?: string
+          user_id?: string
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_affinity_scores_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_affinity_scores_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_content_preferences: {
+        Row: {
+          destination_cities: string[]
+          destination_country_ids: string[]
+          goals: string[]
+          languages: string[]
+          onboarded_at: string | null
+          personalized_recommendations: boolean
+          topics: string[]
+          updated_at: string
+          use_activity: boolean
+          user_id: string
+        }
+        Insert: {
+          destination_cities?: string[]
+          destination_country_ids?: string[]
+          goals?: string[]
+          languages?: string[]
+          onboarded_at?: string | null
+          personalized_recommendations?: boolean
+          topics?: string[]
+          updated_at?: string
+          use_activity?: boolean
+          user_id: string
+        }
+        Update: {
+          destination_cities?: string[]
+          destination_country_ids?: string[]
+          goals?: string[]
+          languages?: string[]
+          onboarded_at?: string | null
+          personalized_recommendations?: boolean
+          topics?: string[]
+          updated_at?: string
+          use_activity?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_content_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_content_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
             referencedRelation: "profiles_private"
             referencedColumns: ["id"]
           },
@@ -7989,6 +8358,51 @@ export type Database = {
           },
           {
             foreignKeyName: "user_locations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_negative_feedback: {
+        Row: {
+          created_at: string
+          entity_kind: string | null
+          expires_at: string | null
+          key: string
+          reason: string | null
+          scope: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          entity_kind?: string | null
+          expires_at?: string | null
+          key: string
+          reason?: string | null
+          scope: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_kind?: string | null
+          expires_at?: string | null
+          key?: string
+          reason?: string | null
+          scope?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_negative_feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_negative_feedback_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles_private"
@@ -9456,15 +9870,22 @@ export type Database = {
         Args: { p_cursor?: string; p_limit?: number }
         Returns: {
           avatar_url: string
+          background_id: string
           created_at: string
           description: string
+          duration_seconds: number
           expires_at: string
           full_name: string
+          height: number
           id: string
+          media_type: string
           media_url: string
+          poster_path: string
           reactions_count: number
           user_id: string
+          video_path: string
           views_count: number
+          width: number
         }[]
       }
       get_turismo_post_viewers: {
@@ -9509,6 +9930,10 @@ export type Database = {
         Returns: Json
       }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
+      paths_admin_classify_pending_shorts: {
+        Args: { p_limit?: number }
+        Returns: Json
+      }
       paths_admin_content_coverage: { Args: never; Returns: Json }
       paths_admin_distance_to_high: { Args: never; Returns: Json }
       paths_admin_funnel: { Args: { p_days?: number }; Returns: Json }
@@ -9531,7 +9956,15 @@ export type Database = {
         Args: { p_force?: boolean; p_post_id: string }
         Returns: undefined
       }
+      paths_classify_short: {
+        Args: { p_force?: boolean; p_short_id: string }
+        Returns: undefined
+      }
       paths_contextual_for_post: { Args: { p_post_id: string }; Returns: Json }
+      paths_contextual_for_short: {
+        Args: { p_short_id: string }
+        Returns: Json
+      }
       paths_detail: {
         Args: { p_per_stage?: number; p_slug: string }
         Returns: Json
@@ -9619,6 +10052,181 @@ export type Database = {
         Args: { p_registration_id: string }
         Returns: undefined
       }
+      rec_admin_reclassify: {
+        Args: { p_kind: string; p_limit?: number }
+        Returns: number
+      }
+      rec_blocked: {
+        Args: {
+          p_author: string
+          p_country: string
+          p_entity_id: string
+          p_profile: Json
+          p_topics: string[]
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      rec_classify_entity: {
+        Args: { p_force?: boolean; p_id: string; p_kind: string }
+        Returns: undefined
+      }
+      rec_classify_pending: {
+        Args: { p_kind: string; p_limit?: number }
+        Returns: number
+      }
+      rec_credit_affinity: {
+        Args: {
+          p_dimension: string
+          p_gain: number
+          p_new_entity: boolean
+          p_user_id: string
+          p_value: string
+        }
+        Returns: undefined
+      }
+      rec_credit_intent: {
+        Args: {
+          p_country: string
+          p_gain: number
+          p_intents: string[]
+          p_new_entity: boolean
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      rec_decay_affinity: { Args: { p_user_id: string }; Returns: undefined }
+      rec_dim_match: {
+        Args: { p_dimension: string; p_profile: Json; p_value: string }
+        Returns: number
+      }
+      rec_effective_preferences: {
+        Args: { p_user_id: string }
+        Returns: {
+          destination_cities: string[]
+          destination_country_ids: string[]
+          goals: string[]
+          languages: string[]
+          onboarded_at: string | null
+          personalized_recommendations: boolean
+          topics: string[]
+          updated_at: string
+          use_activity: boolean
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_content_preferences"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      rec_feed_posts: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_freshness: {
+        Args: { p_at: string; p_half_life_hours: number }
+        Returns: number
+      }
+      rec_get_config: { Args: never; Returns: Json }
+      rec_is_enabled_for: { Args: { p_user_id: string }; Returns: boolean }
+      rec_is_fatigued: {
+        Args: {
+          p_cooldown_hours: number
+          p_entity_id: string
+          p_kind: string
+          p_max_impressions: number
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      rec_is_suppressed: {
+        Args: { p_key: string; p_scope: string; p_user_id: string }
+        Returns: boolean
+      }
+      rec_match_keywords: { Args: { p_text: string }; Returns: Json }
+      rec_my_preferences: { Args: never; Returns: Json }
+      rec_my_profile: { Args: never; Returns: Json }
+      rec_not_interested: {
+        Args: {
+          p_entity_kind?: string
+          p_key: string
+          p_reason?: string
+          p_scope: string
+        }
+        Returns: Json
+      }
+      rec_prune_retention: { Args: { p_limit?: number }; Returns: number }
+      rec_rate_limit: {
+        Args: { p_action: string; p_max: number; p_window_seconds: number }
+        Returns: boolean
+      }
+      rec_reason: {
+        Args: {
+          p_author: string
+          p_business: string
+          p_country: string
+          p_is_exploration: boolean
+          p_is_social: boolean
+          p_kind: string
+          p_profile: Json
+          p_topics: string[]
+        }
+        Returns: string
+      }
+      rec_recommend: {
+        Args: { p_limit?: number; p_offset?: number; p_surface: string }
+        Returns: Json
+      }
+      rec_record_events: {
+        Args: { p_events: Json; p_surface?: string }
+        Returns: Json
+      }
+      rec_resolve_country: { Args: { p_name: string }; Returns: string }
+      rec_set_preferences: { Args: { p_patch: Json }; Returns: Json }
+      rec_surface_accommodation: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_blog: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_communities: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_events: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_jobs: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_people: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_services: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_specialists: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_stories: { Args: { p_limit?: number }; Returns: Json }
+      rec_topic_match: {
+        Args: { p_profile: Json; p_topics: string[] }
+        Returns: number
+      }
+      rec_undo_not_interested: {
+        Args: { p_key: string; p_scope: string }
+        Returns: Json
+      }
+      rec_viewer_profile: { Args: { p_user_id: string }; Returns: Json }
       redeem_mfa_reset: { Args: { p_token: string }; Returns: Json }
       refund_ai_credits: {
         Args: { p_reason?: string; p_transaction_id: string }
@@ -10039,6 +10647,14 @@ export type Database = {
         Args: { p_short_id: string; p_value?: boolean }
         Returns: Json
       }
+      shorts_set_poster: {
+        Args: {
+          p_poster_path: string
+          p_short_id: string
+          p_thumbnail_path?: string
+        }
+        Returns: Json
+      }
       shorts_viral_feed: {
         Args: { p_exclude?: string[]; p_limit?: number }
         Returns: {
@@ -10076,6 +10692,47 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      story_video_abort_upload: {
+        Args: { p_reason?: string; p_upload_id: string }
+        Returns: Json
+      }
+      story_video_attach_media: {
+        Args: {
+          p_description?: string
+          p_latitude?: number
+          p_longitude?: number
+          p_poster_path: string
+          p_poster_url: string
+          p_story_id: string
+          p_video_path: string
+        }
+        Returns: Json
+      }
+      story_video_begin_upload: {
+        Args: {
+          p_declared_size_bytes: number
+          p_idempotency_key?: string
+          p_part_size_bytes: number
+        }
+        Returns: Json
+      }
+      story_video_complete_upload: {
+        Args: {
+          p_media: Json
+          p_source_size_bytes: number
+          p_upload_id: string
+        }
+        Returns: Json
+      }
+      story_video_record_upload_progress: {
+        Args: {
+          p_etag?: string
+          p_multipart_id?: string
+          p_part_number?: number
+          p_upload_id: string
+        }
+        Returns: Json
+      }
       support_contact_id: { Args: never; Returns: string }
       update_coordinator_city: {
         Args: { p_new_city: string; p_user_id: string }

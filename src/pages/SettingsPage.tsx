@@ -42,6 +42,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
+import { ContentPreferences } from '../components/settings/ContentPreferences';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
@@ -884,6 +885,8 @@ export function SettingsPage() {
                         </button>
                       </div>
                     </div>
+
+                    <ContentPreferences />
 
                     <div className="pt-8 border-t border-border">
                       <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">

@@ -29,6 +29,8 @@ import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
+import { fetchRecommendedOrder } from '../lib/recommendations/client';
+import { recordImpressions } from '../lib/recommendations/signals';
 import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
 import { formatDistanceToNow } from 'date-fns';
@@ -635,6 +637,80 @@ export function Feed() {
     [feedItems, interactionState]
   );
 
+  /**
+   * Personalized post ORDERING, applied at render (§11).
+   *
+   * Three deliberate constraints shaped this, and they are worth stating because the
+   * obvious implementation violates all of them:
+   *
+   *   1. It does NOT go in the feed queryFn. That result is persisted to localStorage
+   *      under a key with no viewer in it. A ranking is a statement about one person, so
+   *      writing it there would put an interest profile on disk — the exact class of
+   *      problem the isStamped/isSaved placeholders above were introduced to fix.
+   *   2. It does NOT change pagination. Posts are reordered WITHIN what is already
+   *      loaded; page boundaries, cursors and getNextPageParam are untouched. Reordering
+   *      across pages is how a feed starts serving duplicates.
+   *   3. It only moves posts. Turismo, journeys, event and ad items keep their positions
+   *      exactly, so the interleaving the feed was designed around still holds.
+   *
+   * An empty order — engine off, viewer opted out, request failed — leaves the feed in
+   * precisely the order it already had. That is the fallback, and it is the same code
+   * path as success.
+   */
+  const { data: recommendedPostOrder = [] } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.surface(session?.user?.id, 'home_feed', 100),
+    queryFn: () => fetchRecommendedOrder('home_feed', 100),
+    enabled: !isAnonymous && Boolean(session?.user?.id),
+  });
+
+  const personalizedFeedItems = useMemo(() => {
+    if (recommendedPostOrder.length === 0) return feedItemsWithInteractions;
+    const rank = new Map(recommendedPostOrder.map((id, index) => [id, index]));
+
+    // Collect the post slots and the posts occupying them, reorder the posts by rank,
+    // then put them back into the SAME slots. Non-post items never move.
+    const postSlots: number[] = [];
+    const posts: any[] = [];
+    feedItemsWithInteractions.forEach((item: any, index: number) => {
+      if (item?.type === 'post') {
+        postSlots.push(index);
+        posts.push(item);
+      }
+    });
+    if (posts.length < 2) return feedItemsWithInteractions;
+
+    const ordered = [...posts].sort(
+      (a, b) =>
+        (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+    );
+    // Nothing changed: return the original array so referential equality holds and
+    // PostCard's memoization keeps working.
+    if (ordered.every((item, i) => item === posts[i])) return feedItemsWithInteractions;
+
+    const next = [...feedItemsWithInteractions];
+    postSlots.forEach((slot, i) => {
+      next[slot] = ordered[i];
+    });
+    return next;
+  }, [feedItemsWithInteractions, recommendedPostOrder]);
+
+  // Impressions feed fatigue control (§23) — without them the ranker cannot tell the
+  // difference between "not shown yet" and "shown four times and ignored". Capped at the
+  // first 20 so a long scroll session does not report the entire loaded history at once;
+  // the emitter dedupes per session on top of that.
+  useEffect(() => {
+    if (isAnonymous) return;
+    recordImpressions(
+      'post',
+      personalizedFeedItems
+        .filter((item: any) => item?.type === 'post')
+        .slice(0, 20)
+        .map((item: any) => item.id as string),
+      'home_feed'
+    );
+  }, [personalizedFeedItems, isAnonymous]);
+
   // Sponsored cards, edge-cached via /api/public/ads (see feedAds.ts) rather than a direct
   // Supabase read — this is the one ad surface that must return byte-identical bytes to
   // every visitor, which is what makes it safe to sit in Cloudflare's shared edge cache in
@@ -662,7 +738,7 @@ export function Feed() {
   // page and place an ad far too often.
   const visibleItems = useMemo(() => {
     const withInserts: any[] = [];
-    feedItemsWithInteractions.forEach((item, index) => {
+    personalizedFeedItems.forEach((item: any, index: number) => {
       withInserts.push(item);
       const realCount = index + 1;
       if (realCount === viralShortsSlotRef.current) {
@@ -673,11 +749,11 @@ export function Feed() {
     });
     // A feed shorter than the drawn slot would drop the strip entirely — append it rather
     // than lose it, so a thin feed still shows one.
-    if (feedItemsWithInteractions.length > 0 && feedItemsWithInteractions.length < viralShortsSlotRef.current) {
+    if (personalizedFeedItems.length > 0 && personalizedFeedItems.length < viralShortsSlotRef.current) {
       withInserts.push({ id: 'viral-shorts-row', type: 'viral_shorts' });
     }
     return withInserts;
-  }, [feedItemsWithInteractions, feedAds]);
+  }, [personalizedFeedItems, feedAds]);
 
   // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
   // Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the

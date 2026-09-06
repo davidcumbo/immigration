@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, AlertCircle, Calendar, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2 } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, AlertCircle, Calendar, Clock, MoreHorizontal, Edit3, Trash2, Play, Repeat2, EyeOff, UserMinus } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, getYouTubeId, extractYouTubeUrl, formatRelativeTime } from '../lib/utils';
 import { REPORT_REASONS } from '../lib/reportReasons';
+import { markNotInterested } from '../lib/recommendations/client';
 import { supabase } from '../lib/supabase';
 import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
@@ -98,6 +99,7 @@ const PostCardImpl: React.FC<{
   const [showAuthorMenu, setShowAuthorMenu] = useState(false);
   const [showEditPost, setShowEditPost] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDismissing, setIsDismissing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
   const [isStamped, setIsStamped] = useState(post.isStamped || false);
@@ -430,6 +432,42 @@ const PostCardImpl: React.FC<{
     setCustomReportReason('');
     setShowReportConfirm(true);
   };
+
+  /**
+   * Negative feedback (§28).
+   *
+   * Both variants confirm with a toast rather than removing the card mid-scroll: yanking
+   * an item out from under someone's thumb is disorienting, and the point of the action is
+   * the FUTURE ranking, not this render. The suppression applies from the next request.
+   */
+  const applyNegativeFeedback = async (
+    scope: 'entity' | 'author',
+    key: string,
+    reason: 'not_relevant' | 'less_from_creator'
+  ) => {
+    setShowAuthorMenu(false);
+    if (!session) {
+      navigate('/auth');
+      return;
+    }
+    setIsDismissing(true);
+    try {
+      await markNotInterested(scope, key, scope === 'entity' ? 'post' : undefined, reason);
+      addToast(t('recHidden') || 'Não voltaremos a mostrar isto', 'success');
+    } catch {
+      // A failed dismissal is not worth an error dialog over a working feed, but it must
+      // not silently claim success either.
+      addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error');
+    } finally {
+      setIsDismissing(false);
+    }
+  };
+
+  const handleNotInterested = () =>
+    void applyNegativeFeedback('entity', post.id, 'not_relevant');
+
+  const handleLessFromCreator = () =>
+    void applyNegativeFeedback('author', post.author.id, 'less_from_creator');
 
   const canSubmitReport = reportReason && (reportReason !== 'other' || customReportReason.trim().length > 0);
 
@@ -1130,17 +1168,56 @@ const PostCardImpl: React.FC<{
                       </button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={handleReportPost}
-                      disabled={isReporting}
-                      className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
-                        <AlertCircle size={17} />
-                      </span>
-                      <span className="text-sm font-bold text-foreground">{t('report')}</span>
-                    </button>
+                    <>
+                      {/*
+                        "Not interested" (§28). Two scopes, because they mean different
+                        things: hiding this post is permanent and affects nothing else,
+                        while "less from this author" expires — a recommender that
+                        permanently amputates a creator off one bad afternoon is worse
+                        than one that occasionally repeats itself.
+
+                        Deliberately separate from Report directly below it. A report is a
+                        SAFETY signal, not a statement that the topic is boring, and the
+                        engine scores it as exactly zero interest evidence.
+                      */}
+                      <button
+                        type="button"
+                        onClick={handleNotInterested}
+                        disabled={isDismissing}
+                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                          <EyeOff size={17} />
+                        </span>
+                        <span className="text-sm font-bold text-foreground">
+                          {t('recNotInterested') || 'Não tenho interesse'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLessFromCreator}
+                        disabled={isDismissing}
+                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                          <UserMinus size={17} />
+                        </span>
+                        <span className="text-sm font-bold text-foreground">
+                          {t('recLessFromCreator') || 'Ver menos deste autor'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleReportPost}
+                        disabled={isReporting}
+                        className="flex w-full items-center gap-3 rounded-sm px-3 py-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-muted-foreground">
+                          <AlertCircle size={17} />
+                        </span>
+                        <span className="text-sm font-bold text-foreground">{t('report')}</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </motion.div>

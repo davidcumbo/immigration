@@ -1,6 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AnimatePresence, motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicBlogPost } from '../lib/publicSeoDetail';
@@ -164,6 +165,11 @@ export function BlogPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [savedPosts, setSavedPosts] = useState<string[]>([]);
+
+  // Informational content is where a lot of real intent shows up — someone reading
+  // three residence-permit guides is telling the platform something the feed never
+  // will. Reported as a view of the article, not of the whole page.
+  useEntityView('blog', selectedPostId, 'blog');
   const [copySuccess, setCopySuccess] = useState<boolean>(false);
 
   // News Centre: create/edit modal state. Only rendered/reachable for admins, national

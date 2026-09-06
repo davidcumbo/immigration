@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useEntityView } from '../lib/recommendations/useEntityView';
 import { Calendar, MapPin, Users, Clock, ArrowLeft, CheckCircle2, Settings, Loader2, User as UserIcon, Download, FileDown, Coins } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicEvent } from '../lib/publicSeoDetail';
@@ -43,6 +44,8 @@ export function EventDetailPage() {
 
   const [event, setEvent] = useState<any>(() => readCachedEventDetail(id));
   const [registration, setRegistration] = useState<any>(null);
+
+  useEntityView('event', id, 'event_detail');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isLoading, setIsLoading] = useState(() => !readCachedEventDetail(id));
   const [isRegistrationLoading, setIsRegistrationLoading] = useState(() => Boolean(profile?.id));

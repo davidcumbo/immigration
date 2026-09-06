@@ -172,18 +172,57 @@ export async function setPathState(pathId: string, status: PathStatus): Promise<
 }
 
 /**
- * Sends a batch of behavioural signals.
+ * Routes Paths signals through the unified ingestion RPC.
+ *
+ * `rec_record_events` is a strict superset of `paths_record_signals`: it accepts every
+ * Paths event type, writes the same path_signal_events rows (path_id included, so the
+ * Paths admin funnel is unaffected), and credits the same user_intent_scores using the
+ * same paths_settings weights. What it adds is the cross-surface interest profile — which
+ * is the entire reason to route through it. Watching a video about working in Germany
+ * should improve the German specialists, communities and jobs a person is shown, and
+ * before this it could not, because the video signal never left the Paths tables.
+ *
+ * The two RPCs must never both receive the same event, or it would be scored twice. This
+ * is the only call site, so switching it switches everything.
+ *
+ * `paths_record_signals` stays deployed and unchanged as the rollback target: flipping
+ * PATHS_SIGNALS_VIA_REC_ENGINE back to false restores the previous behaviour exactly, with
+ * no migration and no redeploy of the database.
  *
  * Fire-and-forget by design — losing telemetry must never interrupt someone watching a
  * video. Prefer `recordPathSignal` from ./signals, which batches for you; this is the raw
  * transport underneath it.
  */
+export const PATHS_SIGNALS_VIA_REC_ENGINE = true;
+
 export async function sendPathSignals(
   events: PathSignal[],
   surface?: PathSurface
 ): Promise<void> {
   if (!events.length) return;
   try {
+    if (PATHS_SIGNALS_VIA_REC_ENGINE) {
+      // Translate to the unified payload. A Paths signal names a post via `postId`; the
+      // unified vocabulary names any entity via `kind` + `id`, and `watchSeconds` is the
+      // video-specific spelling of `dwellSeconds`.
+      const translated = events.map((event) => ({
+        type: event.type,
+        ...(event.postId ? { kind: 'post' as const, id: event.postId } : {}),
+        ...(event.pathId ? { pathId: event.pathId } : {}),
+        ...(event.countryId ? { countryId: event.countryId } : {}),
+        ...(event.intentType ? { intentType: event.intentType } : {}),
+        ...(event.watchSeconds != null ? { dwellSeconds: event.watchSeconds } : {}),
+        ...(event.percentWatched != null ? { percentWatched: event.percentWatched } : {}),
+        ...(event.surface ? { surface: event.surface } : {}),
+      }));
+      const { error } = await supabase.rpc('rec_record_events', {
+        p_events: translated as unknown as Json,
+        p_surface: surface ?? undefined,
+      });
+      if (error) quiet('signals', error);
+      return;
+    }
+
     const { error } = await supabase.rpc('paths_record_signals', {
       // The RPC takes jsonb; the generated Json type carries an index signature our
       // interface deliberately does not, so this crosses that boundary explicitly.

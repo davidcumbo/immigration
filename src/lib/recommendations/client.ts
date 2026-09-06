@@ -1,0 +1,199 @@
+/**
+ * Unified recommendation engine — Supabase RPC wrappers.
+ *
+ * CONTRACT: every read here is OPTIONAL enrichment of a page that must work without it.
+ * So nothing in this module throws for a missing, disabled or failed recommendation — it
+ * returns the empty-but-valid shape and lets the caller render its ordinary experience.
+ * The same discipline src/lib/paths/pathsClient.ts already follows, for the same reason:
+ * a ranking failure must never be visible as a broken page (§38).
+ *
+ * The exceptions are the two deliberate user ACTIONS — saving preferences and dismissing
+ * something — which do surface failures, because silently discarding a choice someone
+ * made is worse than showing them an error.
+ */
+
+import { supabase } from '../supabase';
+import {
+  DEFAULT_REC_CONFIG,
+  DEFAULT_REC_PREFERENCES,
+  type RecConfig,
+  type RecEvent,
+  type RecFeedbackReason,
+  type RecFeedbackScope,
+  type RecItem,
+  type RecPreferences,
+  type RecProfile,
+  type RecResult,
+  type RecSurface,
+} from './types';
+
+/** Logs only in development. A recommendation failing must be invisible in production. */
+function quiet(context: string, error: unknown): void {
+  if (import.meta.env.DEV) console.warn(`[rec] ${context}`, error);
+}
+
+function emptyResult(surface: RecSurface): RecResult {
+  return { surface, personalized: false, items: [] };
+}
+
+function isRecItem(value: unknown): value is RecItem {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as RecItem).id === 'string' &&
+    typeof (value as RecItem).reason === 'string'
+  );
+}
+
+/**
+ * Ranked candidates for one surface.
+ *
+ * `personalized: false` in the response is a normal answer, not a failure — it means the
+ * viewer opted out, the surface is switched off, or the profile is too thin to rank with.
+ * The items are still real and still safe to render.
+ */
+export async function fetchRecommendations(
+  surface: RecSurface,
+  limit = 12,
+  offset = 0
+): Promise<RecResult> {
+  try {
+    const { data, error } = await supabase.rpc('rec_recommend', {
+      p_surface: surface,
+      p_limit: limit,
+      p_offset: offset,
+    });
+    if (error || !data) return emptyResult(surface);
+    const payload = data as unknown as Partial<RecResult>;
+    const items = Array.isArray(payload.items) ? payload.items.filter(isRecItem) : [];
+    return {
+      surface,
+      personalized: payload.personalized === true,
+      items,
+    };
+  } catch (error) {
+    quiet(`recommend:${surface}`, error);
+    return emptyResult(surface);
+  }
+}
+
+/**
+ * Ranked ids only, in order.
+ *
+ * The common integration: a page that already fetches its own rows uses this to reorder
+ * them, rather than accepting a second differently-shaped payload and rebuilding its cards
+ * (§31). Returns an empty array on any failure, which callers read as "keep my own order".
+ */
+export async function fetchRecommendedOrder(
+  surface: RecSurface,
+  limit = 50
+): Promise<string[]> {
+  const result = await fetchRecommendations(surface, limit, 0);
+  return result.items.map((item) => item.id);
+}
+
+/** Per-viewer flags. Falls back to everything-off, which is a safe, working state. */
+export async function fetchRecConfig(): Promise<RecConfig> {
+  try {
+    const { data, error } = await supabase.rpc('rec_get_config');
+    if (error || !data) return DEFAULT_REC_CONFIG;
+    return { ...DEFAULT_REC_CONFIG, ...(data as unknown as RecConfig) };
+  } catch (error) {
+    quiet('config', error);
+    return DEFAULT_REC_CONFIG;
+  }
+}
+
+/** What the engine thinks the viewer is interested in. Labels only. */
+export async function fetchRecProfile(): Promise<RecProfile | null> {
+  try {
+    const { data, error } = await supabase.rpc('rec_my_profile');
+    if (error || !data) return null;
+    return data as unknown as RecProfile;
+  } catch (error) {
+    quiet('profile', error);
+    return null;
+  }
+}
+
+export async function fetchRecPreferences(): Promise<RecPreferences> {
+  try {
+    const { data, error } = await supabase.rpc('rec_my_preferences');
+    if (error || !data) return DEFAULT_REC_PREFERENCES;
+    return { ...DEFAULT_REC_PREFERENCES, ...(data as unknown as RecPreferences) };
+  } catch (error) {
+    quiet('preferences', error);
+    return DEFAULT_REC_PREFERENCES;
+  }
+}
+
+/**
+ * Saves a partial preference change.
+ *
+ * Deliberately throws on failure: this is a choice the person made, and pretending it
+ * saved would be worse than an error. Partial by design — the settings UI can flip one
+ * switch without sending, and therefore without being able to clobber, everything else.
+ */
+export async function saveRecPreferences(
+  patch: Partial<RecPreferences>
+): Promise<RecPreferences> {
+  const { data, error } = await supabase.rpc('rec_set_preferences', {
+    p_patch: patch as never,
+  });
+  if (error) throw error;
+  return { ...DEFAULT_REC_PREFERENCES, ...(data as unknown as RecPreferences) };
+}
+
+/**
+ * "Not interested."
+ *
+ * Scope decides how far it travels: 'entity' hides one item permanently, the broader
+ * scopes expire. A reason is optional and must never be required of the user (§28).
+ */
+export async function markNotInterested(
+  scope: RecFeedbackScope,
+  key: string,
+  entityKind?: string,
+  reason?: RecFeedbackReason
+): Promise<void> {
+  const { error } = await supabase.rpc('rec_not_interested', {
+    p_scope: scope,
+    p_key: key,
+    p_entity_kind: entityKind ?? null,
+    p_reason: reason ?? null,
+  });
+  if (error) throw error;
+}
+
+/** Undo, so a dismissal is never a one-way door. */
+export async function undoNotInterested(
+  scope: RecFeedbackScope,
+  key: string
+): Promise<void> {
+  const { error } = await supabase.rpc('rec_undo_not_interested', {
+    p_scope: scope,
+    p_key: key,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Raw batched event write.
+ *
+ * Prefer `recordRecEvent` from ./signals, which buffers for you. This is the transport it
+ * calls, exported separately so the batching layer can be unit-tested without a network.
+ */
+export async function sendRecEvents(
+  events: RecEvent[],
+  surface?: string
+): Promise<void> {
+  if (events.length === 0) return;
+  try {
+    await supabase.rpc('rec_record_events', {
+      p_events: events as never,
+      p_surface: surface ?? null,
+    });
+  } catch (error) {
+    quiet('events', error);
+  }
+}

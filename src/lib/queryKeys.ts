@@ -92,6 +92,7 @@ export const QUERY_ROOTS = Object.freeze([
   'admin',
   'catalog',
   'paths',
+  'recommendations',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -320,6 +321,26 @@ export const queryKeys = {
       [...viewerScoped(['paths', 'admin-overview'], viewerId), days] as const,
   },
 
+  /**
+   * Unified recommendation engine.
+   *
+   * EVERY key here is viewer-scoped, without exception. A recommendation response is a
+   * statement about one person's inferred interests, so two accounts on a shared device
+   * must never be able to occupy the same cache entry — and the 'recommendations' root is
+   * on PRIVATE_QUERY_ROOTS below, so none of it is ever written to the persisted cache.
+   */
+  recommendations: {
+    all: ['recommendations'] as const,
+    config: (viewerId: ViewerId) => viewerScoped(['recommendations', 'config'], viewerId),
+    profile: (viewerId: ViewerId) => viewerScoped(['recommendations', 'profile'], viewerId),
+    preferences: (viewerId: ViewerId) =>
+      viewerScoped(['recommendations', 'preferences'], viewerId),
+    /** One surface's ranked candidates. `limit` is in the key: a 5-item rail and a
+     *  50-item page are different answers, not the same one truncated. */
+    surface: (viewerId: ViewerId, surface: string, limit: number) =>
+      [...viewerScoped(['recommendations', 'surface', surface], viewerId), limit] as const,
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -348,4 +369,9 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   // Inferred intent is behavioural data about one person. It stays in memory for the
   // session and is never written to the persisted cache.
   'paths',
+  // Same reasoning, one layer up: a recommendation response encodes what the engine
+  // believes about this viewer. Persisting it would write an interest profile to
+  // localStorage, where it would outlive the session and survive an account switch if the
+  // purge ever failed to run.
+  'recommendations',
 ] as const);
