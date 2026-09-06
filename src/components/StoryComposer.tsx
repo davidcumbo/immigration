@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { AlertCircle, Camera, Loader2, Plus, Type, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
-import { useImageCropper } from './useImageCropper';
 import { captureStoryPosition } from '../lib/turismoStoriesClient';
 import {
   STORY_VIDEO_FORMAT,
@@ -73,7 +72,6 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   const [mode, setMode] = useState<'media' | 'text'>('media');
   const [text, setText] = useState('');
   const [background, setBackground] = useState<StoryBackground>(DEFAULT_STORY_BACKGROUND);
-  const { requestCrop, cropper } = useImageCropper();
 
   /** Shows the reason in the composer AND hands it to the optional callback. */
   const reportError = (message: string) => {
@@ -236,16 +234,15 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       return;
     }
 
-    // Stories are read on a phone-shaped screen, so photos are framed 9:16. requestCrop
-    // passes non-images straight through, so a video never reaches the canvas.
-    const selected = await requestCrop(picked, 'story');
-    if (!selected) return;
+    // The photo is posted as-is — no crop step. The preview below is `object-cover` in a
+    // 9:16 frame, so a photo of any shape still reads as a normal story on screen; this
+    // just stopped forcing the user through a crop dialog to get there.
     releasePreview();
     setIsVideo(false);
-    setFile(selected);
+    setFile(picked);
     const reader = new FileReader();
     reader.onloadend = () => setMedia(reader.result as string);
-    reader.readAsDataURL(selected);
+    reader.readAsDataURL(picked);
   };
 
   const busy = uploadMutation.isPending;
@@ -494,7 +491,6 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
         </motion.div>
       )}
       </AnimatePresence>
-      {cropper}
     </>
   );
 }
