@@ -259,25 +259,29 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="bg-surface border border-border w-full max-w-md rounded-sm overflow-hidden flex flex-col text-left"
+            className="flex max-h-[100dvh] w-full max-w-md flex-col overflow-hidden rounded-t-sm border border-b-0 border-border bg-surface text-left sm:max-h-[calc(100dvh-2rem)] sm:rounded-sm sm:border-b"
           >
-            <div className="p-5 border-b border-border flex items-center justify-between bg-surface shrink-0">
+            <div className="grid min-h-12 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-surface px-3 py-2 sm:min-h-14 sm:px-4">
               <button
+                type="button"
                 onClick={close}
                 disabled={busy}
-                className="px-3.5 py-2 bg-surface border border-border hover:bg-surface-2 rounded-sm text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+                className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-sm border border-border bg-surface px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:px-3"
               >
                 {t('cancel')}
               </button>
-              <h3 className="text-sm font-semibold text-foreground">{t('postOnTurismo')}</h3>
+              <h3 className="min-w-0 truncate text-center text-sm font-bold text-foreground">
+                {t('postOnTurismo')}
+              </h3>
               <button
+                type="button"
                 onClick={() => {
                   if (mode === 'text') {
                     if (text.trim()) uploadMutation.mutate({ kind: 'text', text, background });
@@ -286,13 +290,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
                 }}
                 disabled={(mode === 'text' ? !text.trim() : !media) || busy}
-                className="px-3.5 py-2 bg-accent border border-accent/20 rounded-sm text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-30 transition-all flex items-center gap-1.5"
+                className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-accent/20 bg-accent px-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
               >
-                {busy ? <Loader2 size={11} className="animate-spin text-foreground" /> : t('postNow')}
+                {busy && <Loader2 size={12} className="animate-spin" />}
+                <span>{t('postNow')}</span>
               </button>
             </div>
 
-            <div className="p-6 space-y-6 overflow-y-auto max-h-[75vh] custom-scrollbar bg-background text-foreground">
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-foreground sm:p-5">
               {/* The reason, in the composer itself. Shown whether or not a file is still
                   selected, and it stays until the next attempt so it cannot be missed. */}
               {error && (
@@ -446,20 +451,20 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center p-6 py-10 gap-6 text-center">
-                  <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                    <Camera size={24} />
+                <div className="flex min-h-[min(24rem,calc(100dvh-5rem))] flex-col items-center justify-center gap-4 px-2 py-5 text-center sm:min-h-0 sm:gap-5 sm:px-4 sm:py-8">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent sm:h-14 sm:w-14">
+                    <Camera size={22} />
                   </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground mb-2">{t('shareYourMoment')}</h4>
-                    <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('photoVisible48h')}</p>
-                    <p className="text-xs text-muted-foreground font-semibold opacity-70 mt-1">
+                  <div className="max-w-xs">
+                    <h4 className="mb-1 text-sm font-bold text-foreground">{t('shareYourMoment')}</h4>
+                    <p className="text-xs font-medium leading-relaxed text-muted-foreground">{t('photoVisible48h')}</p>
+                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-muted-foreground/80">
                       {t('storyVideoHint')}
                     </p>
                   </div>
-                  <div className="flex w-full max-w-sm flex-col gap-2">
-                    <label className="flex w-full items-center justify-center gap-2 py-4 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:opacity-90 transition-all cursor-pointer text-sm font-semibold active:scale-95">
-                      <Plus size={12} />
+                  <div className="flex w-full max-w-xs flex-col gap-2">
+                    <label className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-accent/20 bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
+                      <Plus size={13} />
                       <span>{t('selectPhotoOrVideo')}</span>
                       <input
                         type="file"
@@ -471,7 +476,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     <button
                       type="button"
                       onClick={() => { setError(null); setMode('text'); }}
-                      className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface py-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-95"
+                      className="flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
                     >
                       <Type size={13} />
                       <span>{t('storyWriteText')}</span>
