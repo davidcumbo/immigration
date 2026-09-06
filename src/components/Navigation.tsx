@@ -915,6 +915,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
             <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
+                { icon: Youtube, label: t('videos') || 'Vídeos', path: '/videos' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
