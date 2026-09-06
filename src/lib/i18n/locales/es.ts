@@ -2765,6 +2765,7 @@ const es: Record<string, string> = {
   "lastCity": "Última Ciudad",
   "lastParticipation": "Última Participación",
   "inPersonCommunity": "Comunidad Presencial",
+  "inPersonCommunityMember": "Miembro de la Comunidad Presencial",
   "upcomingEvents": "Próximos Eventos",
   "completedEvents": "Eventos Concluidos",
   "myCreatedEvents": "Mis Eventos Creados",

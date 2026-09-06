@@ -1413,27 +1413,18 @@ export function ProfilePage() {
                 )}
               </div>
 
-              {/* Compact community summary, kept secondary to the profile identity.
-                  Bleeds to the section edges so its rules line up with the tabs. */}
+              {/* Compact membership badge, kept secondary to the profile identity.
+                  Always the inverse of the current theme (bg-foreground/text-background)
+                  rather than a fixed light/dark pair, so it reads as a light card in dark
+                  mode and a dark card in light mode with no per-theme override needed. */}
               {((profile.community_visas || 0) > 0 || (communityStats?.eventsAttended || 0) > 0) && (
                 <button
                   type="button"
                   onClick={() => isOwnProfile && navigate('/profile/community')}
                   disabled={!isOwnProfile}
-                  className="-mx-4 mt-4 grid w-[calc(100%+2rem)] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 border-y border-border bg-transparent px-4 py-3 text-left transition-colors enabled:hover:bg-surface sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6"
+                  className="mt-3 inline-flex items-center rounded-sm bg-foreground px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-background transition-opacity enabled:hover:opacity-85"
                 >
-                  <span className="min-w-0">
-                    <strong className="block truncate text-xs font-bold text-foreground">{t('inPersonCommunity')}</strong>
-                    <span className="mt-0.5 block truncate text-[10px] font-semibold text-muted-foreground">{t('communityPresenceSummary')}</span>
-                  </span>
-                  <span className="text-center">
-                    <strong className="block text-sm font-black text-foreground">{profile.community_visas || 0}</strong>
-                    <span className="block text-[10px] font-semibold text-muted-foreground">{t('communityVisas')}</span>
-                  </span>
-                  <span className="text-center">
-                    <strong className="block text-sm font-black text-foreground">{communityStats?.eventsAttended || 0}</strong>
-                    <span className="block text-[10px] font-semibold text-muted-foreground">{t('eventsAttended')}</span>
-                  </span>
+                  {t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
                 </button>
               )}
 
