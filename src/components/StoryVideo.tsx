@@ -74,10 +74,7 @@ export function StoryVideo({
   // A new story in the same element must not inherit the previous one's playing state.
   useEffect(() => setPaused(true), [storyId, src]);
 
-  const toggle = useCallback((event: React.MouseEvent | React.PointerEvent) => {
-    // Both viewers turn pages on swipe/tap over the media; a play control that let the
-    // gesture through would advance the story instead of starting it.
-    event.stopPropagation();
+  const toggle = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
@@ -87,6 +84,42 @@ export function StoryVideo({
       setPaused(true);
     }
   }, []);
+
+  /**
+   * Tap-versus-swipe, because the play control must not eat the page turn.
+   *
+   * The first version of this stopped pointer propagation so a tap could not advance the
+   * story. That also swallowed SWIPES: with the video paused, the control covered the whole
+   * frame, so dragging across it never reached the viewer's own handlers and the story would
+   * not turn until you had started the video. Blocking the gesture was the wrong tool.
+   *
+   * Nothing is stopped now. The pointer events reach the viewer exactly as they do over a
+   * photo, and playback is triggered only when the gesture was actually a TAP — a click that
+   * followed a drag is ignored here and left to the viewer, which turns the page on it.
+   * A keyboard activation records no pointer at all and counts as a tap.
+   */
+  const gesture = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
+
+  const onPointerDown = useCallback((event: React.PointerEvent) => {
+    gesture.current = { x: event.clientX, y: event.clientY, dragged: false };
+  }, []);
+
+  const onPointerMove = useCallback((event: React.PointerEvent) => {
+    const start = gesture.current;
+    if (!start) return;
+    // Well below the viewers' own 50px page-turn threshold: this only has to be big enough
+    // to tell a deliberate drag from the wobble in a real finger tap.
+    if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) {
+      start.dragged = true;
+    }
+  }, []);
+
+  const activate = useCallback(() => {
+    const dragged = gesture.current?.dragged ?? false;
+    gesture.current = null;
+    if (dragged) return;
+    toggle();
+  }, [toggle]);
 
   // No token yet (still minting), or refused (expired/deleted/draft) — show the poster.
   // Deliberately not an error state: the poster is a real frame of the story, so this
@@ -114,25 +147,33 @@ export function StoryVideo({
         preload="metadata"
         onPlay={() => setPaused(false)}
         onPause={() => setPaused(true)}
-        onClick={toggle}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onClick={activate}
         onError={() => onError(storyId)}
         aria-label={alt}
         className={className}
       />
 
       {paused && (
-        <button
-          type="button"
-          onClick={toggle}
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-          aria-label={playLabel}
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/20 transition-colors hover:bg-black/30"
-        >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md">
+        <>
+          {/* Dimming only. `pointer-events-none` is what keeps a swipe that starts anywhere
+              on the frame reaching the viewer's page-turn handlers. */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 z-10 bg-black/20" />
+
+          {/* Sized to the control, NOT the frame. A full-bleed button is what made the story
+              feel stuck: it covered every pixel a swipe could start on. */}
+          <button
+            type="button"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onClick={activate}
+            aria-label={playLabel}
+            className="absolute left-1/2 top-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/70"
+          >
             <Play size={26} className="ml-0.5 fill-current" />
-          </span>
-        </button>
+          </button>
+        </>
       )}
     </>
   );
