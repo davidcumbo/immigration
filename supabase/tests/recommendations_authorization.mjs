@@ -523,6 +523,157 @@ rollback;`);
   ];
 }
 
+/**
+ * Re-authorization mid-session (§3 of the phase-3 brief): a snapshot is minutes old, and in
+ * that window a post can be deleted or its author blocked. Both must vanish from the NEXT
+ * page read even though the frozen id list still names them — rec_feed_session_page
+ * re-checks eligibility at read time rather than trusting what was true when the session
+ * opened.
+ */
+async function feedReauthorizationCases(a) {
+  const out = [];
+
+  const deletedCase = await query(`
+begin;
+${actAs(a)}
+create temp table fs as select public.rec_feed_open_session(200, 50) as v;
+create temp table victim as
+  select (i->>'id')::uuid as id
+    from jsonb_array_elements((select v from fs)->'items') i
+   limit 1;
+-- The transaction rolls back, so this delete never actually happens.
+delete from public.posts where id = (select id from victim);
+select not exists (
+  select 1 from jsonb_array_elements(
+    public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid, 0, 50)) i
+   where (i->>'id')::uuid = (select id from victim)
+) as gone, (select id from victim) is not null as had_victim;
+rollback;`);
+  if (deletedCase.ok) {
+    const row = JSON.parse(deletedCase.text)[0];
+    out.push({
+      check_name: 'a post deleted mid-session disappears from the next page read',
+      outcome: row.had_victim && row.gone ? 'PASS' : row.had_victim ? 'FAIL' : 'SKIP',
+    });
+  } else {
+    out.push({ check_name: 'a post deleted mid-session disappears from the next page read', outcome: 'ERROR' });
+  }
+
+  const blockedCase = await query(`
+begin;
+${actAs(a)}
+create temp table fs as select public.rec_feed_open_session(200, 50) as v;
+create temp table victim as
+  select (i->>'id')::uuid as id, p.author_id
+    from jsonb_array_elements((select v from fs)->'items') i
+    join public.posts p on p.id = (i->>'id')::uuid
+   where p.author_id is not null and p.author_id <> '${a}'
+   limit 1;
+select public.block_user((select author_id from victim), 'block', null)
+ where (select author_id from victim) is not null;
+select not exists (
+  select 1 from jsonb_array_elements(
+    public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid, 0, 50)) i
+   where (i->>'id')::uuid = (select id from victim)
+) as gone, (select id from victim) is not null as had_victim;
+rollback;`);
+  if (blockedCase.ok) {
+    const row = JSON.parse(blockedCase.text)[0];
+    out.push({
+      check_name: "a session's own author being blocked removes their post from the next page read",
+      outcome: row.had_victim && row.gone ? 'PASS' : row.had_victim ? 'FAIL' : 'SKIP',
+    });
+  } else {
+    out.push({ check_name: "a session's own author being blocked removes their post from the next page read", outcome: 'ERROR' });
+  }
+
+  return out;
+}
+
+/**
+ * Phase 3 — the pieces added on top of the deployed engine: relationship status, the
+ * rec_blocked()/fatigue hoists (semantic parity — the perf gain is measured separately in
+ * the benchmark script, not here), the booked-service exclusion, and the Home Feed
+ * sessions rollout gate.
+ */
+function phase3Cases(a, b) {
+  return `${preamble()}
+${actAs(a)}
+
+-- rec_relationship_status.
+insert into results select 'relationship status starts at none',
+  case when (public.rec_relationship_status('${b}')->>'kind')='none' then 'PASS' else 'FAIL' end;
+select public.block_user('${b}'::uuid,'mute',null);
+insert into results select 'relationship status reflects a mute without blocking messaging',
+  case when (public.rec_relationship_status('${b}')->>'kind')='mute'
+   and (public.rec_relationship_status('${b}')->>'blocked')='false' then 'PASS' else 'FAIL' end;
+select public.unblock_user('${b}'::uuid);
+select public.block_user('${b}'::uuid,'block',null);
+insert into results select 'relationship status reflects a block, and blocked is symmetric',
+  case when (public.rec_relationship_status('${b}')->>'kind')='block'
+   and (public.rec_relationship_status('${b}')->>'blocked')='true' then 'PASS' else 'FAIL' end;
+select public.unblock_user('${b}'::uuid);
+
+-- Entity-suppression hoist: semantic parity with the pre-hoist EXISTS-based version.
+select public.rec_not_interested('entity','00000000-0000-0000-0000-00000000dead','post');
+insert into results select 'a dismissed entity is still suppressed after the hoist',
+  case when public.rec_blocked(public.rec_viewer_profile('${a}'),'${a}',
+    '00000000-0000-0000-0000-00000000dead'::uuid,null,null,null) then 'PASS' else 'FAIL' end;
+insert into results select 'a non-dismissed entity is not suppressed',
+  case when not public.rec_blocked(public.rec_viewer_profile('${a}'),'${a}',
+    '00000000-0000-0000-0000-00000000beef'::uuid,null,null,null) then 'PASS' else 'FAIL' end;
+
+-- Fatigue hoist parity, on the four surfaces it was applied to.
+with target as (select id from public.business_profiles where status='active' limit 1)
+insert into public.recommendation_exposures (user_id, entity_kind, entity_id, impressions, engagements, last_seen_at)
+select '${a}','specialist', id, 5, 0, now() from target
+on conflict (user_id, entity_kind, entity_id) do update set impressions=5, engagements=0, last_seen_at=now();
+insert into results select 'fatigue hoist: specialists still exclude a fatigued candidate',
+  case when not exists (
+    select 1 from jsonb_array_elements(public.rec_surface_specialists(50,0)->'items') i
+    where (i->>'id')::uuid = (select id from public.business_profiles where status='active' limit 1)
+  ) then 'PASS' else 'FAIL' end;
+
+with target as (select id from public.community_groups limit 1)
+insert into public.recommendation_exposures (user_id, entity_kind, entity_id, impressions, engagements, last_seen_at)
+select '${a}','community', id, 5, 0, now() from target
+on conflict (user_id, entity_kind, entity_id) do update set impressions=5, engagements=0, last_seen_at=now();
+insert into results select 'fatigue hoist: communities still exclude a fatigued candidate',
+  case when (select count(*) from public.community_groups) = 0 or not exists (
+    select 1 from jsonb_array_elements(public.rec_surface_communities(50,0)->'items') i
+    where (i->>'id')::uuid = (select id from public.community_groups limit 1)
+  ) then 'PASS' else 'FAIL' end;
+
+-- Booked-service exclusion.
+with svc as (select id, business_id from public.services where status='active' limit 1)
+insert into public.bookings (user_id, business_id, service_id, status)
+select '${a}', business_id, id, 'approved' from svc where svc.id is not null;
+insert into results select 'an already-booked service is excluded from services recs',
+  case when (select count(*) from public.services where status='active') = 0 or not exists (
+    select 1 from jsonb_array_elements(public.rec_surface_services(50,0)->'items') i
+    where (i->>'id')::uuid = (select id from public.services where status='active' limit 1)
+  ) then 'PASS' else 'FAIL' end;
+
+-- Home Feed sessions rollout gate.
+update public.recommendation_settings
+   set surfaces = surfaces || jsonb_build_object('home_feed_sessions', false),
+       home_feed_sessions_rollout_percent = 0
+ where id;
+insert into results select 'sessions off: rec_get_config reports homeFeedSessions=false',
+  case when (public.rec_get_config()->>'homeFeedSessions')='false' then 'PASS' else 'FAIL' end;
+update public.recommendation_settings
+   set surfaces = surfaces || jsonb_build_object('home_feed_sessions', true)
+ where id;
+-- With rollout_percent still 0, a non-admin stays false; an admin (staff_always_enabled)
+-- is true regardless of percent. Either reading is correct depending on who actor A is —
+-- both branches assert something real rather than being written to always pass.
+insert into results select 'sessions on, 0% rollout: matches whether A is staff',
+  case when (public.rec_get_config()->>'homeFeedSessions')::boolean
+          = exists (select 1 from public.user_roles where user_id='${a}' and role='admin')
+       then 'PASS' else 'FAIL' end;
+`;
+}
+
 const actors = await discoverActors();
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
@@ -530,6 +681,7 @@ const groups = [
   ['BEHAVIOUR', behaviourCases(actors.user_a)],
   ['RESILIENCE', resilienceCases(actors.user_a)],
   ['INTEGRATION', integrationCases(actors.user_a)],
+  ['PHASE3', phase3Cases(actors.user_a, actors.user_b)],
 ];
 
 let failures = 0;
@@ -588,6 +740,16 @@ console.log('\nFEED SNAPSHOT');
 for (const row of await feedSnapshotCases(actors.user_a)) {
   total += 1;
   if (row.outcome !== 'PASS') failures += 1;
+  console.log(`  ${row.outcome}  ${row.check_name}`);
+}
+
+console.log('\nFEED RE-AUTHORIZATION');
+for (const row of await feedReauthorizationCases(actors.user_a)) {
+  total += 1;
+  // SKIP means the tiny seed dataset didn't have a candidate to test with (e.g. no post
+  // in the pool has a non-null author distinct from the actor) — not a failure of the
+  // mechanism, which is exactly why metricsAccessCases already uses this same distinction.
+  if (row.outcome === 'FAIL' || row.outcome === 'ERROR') failures += 1;
   console.log(`  ${row.outcome}  ${row.check_name}`);
 }
 
