@@ -1907,19 +1907,20 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-2.5">
                   {!isOwner ? (
                     <>
-                      {/* Icon-only on mobile — "just the symbol", per the owner — since a
-                          full-width label plus Acompanhar plus (formerly) the message
-                          button left no room to breathe on a small phone. Text returns
-                          from sm up, where there is space for it. */}
+                      {/* Icon-only on mobile — "just the symbol", the same fixed h-9 w-10
+                          shape as the Share/Message icon buttons rather than a flex-1 pill,
+                          so it takes no more room than any other icon button and never
+                          crowds Acompanhar/Share off the row. Text + normal pill shape
+                          return from sm up. */}
                       <button
                         onClick={() => handleBookClick()}
                         aria-label={t('bookNow')}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-accent px-3 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:min-w-[132px] sm:flex-none sm:px-4"
+                        className="flex h-9 w-10 shrink-0 items-center justify-center rounded-sm bg-accent text-black transition-colors hover:bg-accent-hover sm:h-auto sm:w-auto sm:min-w-[132px] sm:flex-none sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs sm:font-black"
                       >
-                        <Calendar size={16} className="shrink-0 sm:hidden" />
+                        <Calendar size={17} className="shrink-0 sm:hidden" />
                         <span className="hidden sm:inline">{t('bookNow')}</span>
                       </button>
                       <FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} className="min-w-0 flex-1 sm:flex-none" />
