@@ -60,11 +60,15 @@ describe('Feed content is fetched from the cached Worker route, with a direct-re
     const block = FEED_SOURCE.slice(queryFnStart, queryFnEnd);
 
     // Only assigns from the cached response inside `if (response.ok)`; a non-ok or thrown
-    // fetch leaves postsData === null, and the `if (postsData === null)` branch below runs
-    // the original 4-query path unconditionally.
+    // fetch leaves turismoData === null, and the `if (turismoData === null)` branch below
+    // runs the original 4-query path. Keyed on turismoData rather than postsData since the
+    // Home Feed sessions integration (phase 3): postsData can already be filled by a ranked
+    // session fetch while turismo/journeys/events still need their ordinary fetch, and this
+    // block is the only place that gets them — so it must not be skipped just because posts
+    // happen to be present already.
     expect(block).toMatch(/if \(response\.ok\) \{/);
     expect(block).toMatch(/} catch \{/);
-    expect(block).toMatch(/if \(postsData === null\) \{/);
+    expect(block).toMatch(/if \(turismoData === null\) \{/);
   });
 
   it('still runs the original posts/turismo/journeys/events Supabase queries as the fallback path', () => {
@@ -72,5 +76,58 @@ describe('Feed content is fetched from the cached Worker route, with a direct-re
     expect(FEED_SOURCE).toContain("supabase.rpc('get_paginated_turismo_posts'");
     expect(FEED_SOURCE).toMatch(/from\(['"]turismo_journeys['"]\)/);
     expect(FEED_SOURCE).toMatch(/from\(['"]events['"]\)/);
+  });
+});
+
+/**
+ * Home Feed sessions (phase 3): rec_feed_open_session/rec_feed_session_page page a FROZEN
+ * ranked ordering instead of re-ranking every request. Asserted against source for the same
+ * reason as the rest of this file — the property that matters is that failure anywhere in
+ * this path degrades to the feed exactly as it worked before this integration existed,
+ * never to a blank page.
+ */
+describe('Home Feed sessions degrade to the existing feed on any failure', () => {
+  it('is gated on a per-viewer resolved flag, never a client-side rollout computation', () => {
+    expect(FEED_SOURCE).toContain('homeFeedSessionsEnabled');
+    expect(FEED_SOURCE).toContain("recConfig?.homeFeedSessions === true");
+    // No local rollout-bucket hashing — the client trusts the server's resolved boolean,
+    // the same Postgres-side hash function every other rollout gate in this system uses.
+    expect(FEED_SOURCE).not.toContain('hashtextextended');
+  });
+
+  it('a session id lives in a ref, never in component state or the persisted pageParam', () => {
+    expect(FEED_SOURCE).toMatch(/const feedSessionRef = useRef<\{ id: string \} \| null>\(null\)/);
+    // FeedPageParam's shape (page/turismoCursor) is untouched — no sessionId field grafted
+    // onto it, which is what would force a FEED_QUERY_KEY version bump.
+    expect(FEED_SOURCE).not.toMatch(/feedSessionId/);
+  });
+
+  it('page 0 opens a session but never blocks on it — a null sessionId falls through', () => {
+    const idx = FEED_SOURCE.indexOf('if (homeFeedSessionsEnabled && !isAnonymous) {');
+    expect(idx).toBeGreaterThan(-1);
+    const block = FEED_SOURCE.slice(idx, idx + 2200);
+    expect(block).toContain('openFeedSession(200, PAGE_SIZE_POSTS)');
+    expect(block).toMatch(/if \(opened\.sessionId\)/);
+    expect(block).toContain('feedSessionRef.current = null;');
+  });
+
+  it('a page beyond 0 with no open session ref falls through to the ordinary fetch, not an error', () => {
+    const idx = FEED_SOURCE.indexOf("} else if (feedSessionRef.current) {");
+    expect(idx).toBeGreaterThan(-1);
+    expect(FEED_SOURCE).toContain('no open session ref for a page>0 request');
+  });
+
+  it('session-derived posts are never overwritten by the worker-cache or direct-fetch paths', () => {
+    expect(FEED_SOURCE).toMatch(/if \(!postsFromSession\) postsData = cached\.posts;/);
+    expect(FEED_SOURCE).toMatch(/postsFromSession \? Promise\.resolve\(\{ data: null, error: null \}\) : postsQuery/);
+    expect(FEED_SOURCE).toMatch(/if \(!postsFromSession\) \{\s*const \{ data: postsD, error: postsError \}/);
+  });
+
+  it('the phase-1 in-page reordering is skipped once sessions are active, so it cannot ' +
+    're-rank a frozen order against a separately-fetched, unfrozen ranking', () => {
+    const idx = FEED_SOURCE.indexOf('const { data: recommendedPostOrder');
+    expect(idx).toBeGreaterThan(-1);
+    const block = FEED_SOURCE.slice(idx, idx + 900);
+    expect(block).toMatch(/enabled:.*&&\s*!homeFeedSessionsEnabled/);
   });
 });

@@ -29,7 +29,7 @@ import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
-import { fetchRecommendedOrder } from '../lib/recommendations/client';
+import { fetchFeedSessionPage, fetchRecConfig, fetchRecommendedOrder, openFeedSession } from '../lib/recommendations/client';
 import { recordImpressions } from '../lib/recommendations/signals';
 import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
@@ -177,6 +177,17 @@ export function Feed() {
   // more — see AuthContext's sessionLoading). Logs nothing sensitive, no-ops in production.
   const mountedAtRef = useRef(performance.now());
   const loggedFirstFeedDataRef = useRef(false);
+  /**
+   * The open Home Feed session, if this viewer is in the rollout. A ref, not query state:
+   * it must reset on an actual remount/reload (matching "a refresh should establish a new
+   * session") and must NOT be part of the persisted TanStack Query cache — a sessionId
+   * surviving in localStorage across a 2-hour TTL would just mean paging against an
+   * expired session, which rec_feed_session_page already answers safely with an empty
+   * page, but there is no reason to court that when a ref sidesteps it for free. It also
+   * must not be re-derived every render, so a plain useState with its own re-render would
+   * be the wrong tool even before the persistence question.
+   */
+  const feedSessionRef = useRef<{ id: string } | null>(null);
 
   // Text is the feed's main mode: videos are kept out of it entirely and only
   // shown when the reader switches to the video tab.
@@ -214,6 +225,22 @@ export function Feed() {
   // effect and query below is gated on `session` for that reason; below the hooks, an
   // anonymous render returns a static landing view instead of the feed, firing zero queries.
   const isAnonymous = !session;
+
+  /**
+   * Per-viewer resolved config — currently read for exactly one field,
+   * `homeFeedSessions`, which decides whether this mount pages posts through a frozen
+   * backend session (rec_feed_open_session/rec_feed_session_page) or keeps the phase-1
+   * in-page reordering. Staged rollout: recommendation_settings.surfaces.
+   * home_feed_sessions (master switch) + home_feed_sessions_rollout_percent (Stage B/C
+   * percentage), resolved server-side — the client never computes its own bucket.
+   */
+  const { data: recConfig } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.config(session?.user?.id),
+    queryFn: fetchRecConfig,
+    enabled: !isAnonymous,
+  });
+  const homeFeedSessionsEnabled = recConfig?.homeFeedSessions === true;
 
   /**
    * The Home sidebar payload.
@@ -320,6 +347,71 @@ export function Feed() {
       let journeysData: any[] | null = null;
       let eventsData: any[] | null = null;
 
+      // Backend-ranked session for posts (§3 of the phase-3 brief). Gated by
+      // homeFeedSessionsEnabled, which is already resolved per-viewer server-side — this
+      // block does no rollout math of its own.
+      //
+      // Only POSTS come from here. Turismo/journeys/events keep using the worker-cache or
+      // direct-fetch paths below exactly as before; this is deliberately a narrow change to
+      // one source among four, not a feed rewrite.
+      let postsFromSession = false;
+      const postsProjection = `
+            id, title, content, image_url, youtube_url, created_at, author_id, business_id,
+            text_align, vertical_align, likes_count, comments_count, reposts_count,
+            author:profiles(name:full_name, avatar:avatar_url, role),
+            business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
+            ${POST_SLIDES_SELECT}
+          `;
+      // Full rows come back from `.in(...)` in an arbitrary order — the session's whole
+      // point is the ORDER, so every fetch here re-sorts by the id list the ranker returned.
+      const fetchPostsInOrder = async (ids: string[]): Promise<any[] | null> => {
+        if (ids.length === 0) return [];
+        const { data, error } = await supabase.from('posts').select(postsProjection).in('id', ids);
+        if (error || !data) return null;
+        const byId = new Map(data.map((row: any) => [row.id, row]));
+        return ids.map((id) => byId.get(id)).filter(Boolean);
+      };
+
+      if (homeFeedSessionsEnabled && !isAnonymous) {
+        if (page === 0) {
+          // A fresh session every time page 0 is (re)requested — an explicit reload, or
+          // React Query's own refetchOnMount, both legitimately want a session that
+          // reflects whatever changed since the last one. Cheap: the surface it ranks
+          // (rec_feed_posts) is the same bounded query the in-page reordering already
+          // called every render before this.
+          const opened = await openFeedSession(200, PAGE_SIZE_POSTS);
+          if (opened.sessionId) {
+            feedSessionRef.current = { id: opened.sessionId };
+            const rows = await fetchPostsInOrder(opened.ids);
+            if (rows) {
+              postsData = rows;
+              postsFromSession = true;
+            }
+          } else {
+            feedSessionRef.current = null;
+          }
+        } else if (feedSessionRef.current) {
+          const ids = await fetchFeedSessionPage(
+            feedSessionRef.current.id, page * PAGE_SIZE_POSTS, PAGE_SIZE_POSTS
+          );
+          // An empty page here is genuinely ambiguous — legitimate end of feed, or a
+          // session that expired/was never opened in this browser tab (a persisted cache
+          // can resume straight into a later page without page 0 ever running in this
+          // mount). Either way the SAFE reading is "not from a session": falling through
+          // to the ordinary offset-paginated fetch below for just this one page costs at
+          // worst a briefly out-of-order page, never a blank feed.
+          if (ids.length > 0) {
+            const rows = await fetchPostsInOrder(ids);
+            if (rows) {
+              postsData = rows;
+              postsFromSession = true;
+            }
+          }
+        }
+        // else: homeFeedSessionsEnabled but no open session ref for a page>0 request in
+        // THIS mount — falls through below, same as a disabled rollout would.
+      }
+
       if (WORKER_READ_ROUTES_ENABLED && session?.access_token) {
         try {
           const params = new URLSearchParams({ page: String(page) });
@@ -329,7 +421,10 @@ export function Feed() {
           });
           if (response.ok) {
             const cached = await response.json();
-            postsData = cached.posts;
+            // Session-derived posts already carry the ranked order; the worker cache's
+            // posts are plain chronological and must not overwrite them. Turismo/
+            // journeys/events are unaffected by session mode either way.
+            if (!postsFromSession) postsData = cached.posts;
             turismoData = cached.turismo;
             journeysData = cached.journeys;
             eventsData = cached.events;
@@ -339,7 +434,10 @@ export function Feed() {
         }
       }
 
-      if (postsData === null) {
+      // Keyed on turismoData rather than postsData: session mode can leave postsData
+      // already filled while turismo/journeys/events still need their normal fetch, and
+      // this block is the only place that gets them.
+      if (turismoData === null) {
         // The 4 sources below are independent of each other, so they run as one
         // Promise.all round trip instead of 4 sequential awaits (previously the
         // total latency was the SUM of all 4; now it's the slowest one).
@@ -371,7 +469,9 @@ export function Feed() {
           .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
 
         const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
-          postsQuery,
+          // Already have session-ranked posts for this page: skip the redundant
+          // chronological fetch entirely rather than running it and discarding the result.
+          postsFromSession ? Promise.resolve({ data: null, error: null }) : postsQuery,
           // Real cursor now (was a no-op `p_cursor: pageParam === 0 ? null : null`
           // that made every page after the first refetch the same 10 rows).
           // turismoCursor is carried in pageParam itself (see getNextPageParam
@@ -404,9 +504,11 @@ export function Feed() {
             .range(page * 5, (page + 1) * 5 - 1),
         ]);
 
-        const { data: postsD, error: postsError } = postsRes;
-        if (postsError) throw postsError;
-        postsData = postsD;
+        if (!postsFromSession) {
+          const { data: postsD, error: postsError } = postsRes;
+          if (postsError) throw postsError;
+          postsData = postsD;
+        }
         turismoData = turismoRes.data;
         journeysData = journeysRes.data;
         eventsData = eventsRes.data;
@@ -661,7 +763,12 @@ export function Feed() {
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.surface(session?.user?.id, 'home_feed', 100),
     queryFn: () => fetchRecommendedOrder('home_feed', 100),
-    enabled: !isAnonymous && Boolean(session?.user?.id),
+    // Skipped once Home Feed sessions are active: posts already arrive from the queryFn
+    // pre-ordered by the frozen session, and re-ranking them here against a SEPARATE,
+    // unfrozen rec_feed_posts call is exactly the page-to-page instability sessions exist
+    // to prevent — two different requests to the same ranker can disagree with each other
+    // even a few seconds apart as behaviour keeps accumulating.
+    enabled: !isAnonymous && Boolean(session?.user?.id) && !homeFeedSessionsEnabled,
   });
 
   const personalizedFeedItems = useMemo(() => {

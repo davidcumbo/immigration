@@ -6286,6 +6286,7 @@ export type Database = {
         Row: {
           event_weights: Json
           experiments: Json
+          home_feed_sessions_rollout_percent: number
           id: boolean
           learning_enabled: boolean
           limits: Json
@@ -6302,6 +6303,7 @@ export type Database = {
         Insert: {
           event_weights?: Json
           experiments?: Json
+          home_feed_sessions_rollout_percent?: number
           id?: boolean
           learning_enabled?: boolean
           limits?: Json
@@ -6318,6 +6320,7 @@ export type Database = {
         Update: {
           event_weights?: Json
           experiments?: Json
+          home_feed_sessions_rollout_percent?: number
           id?: boolean
           learning_enabled?: boolean
           limits?: Json
@@ -10309,6 +10312,10 @@ export type Database = {
         Returns: number
       }
       rec_get_config: { Args: never; Returns: Json }
+      rec_home_feed_sessions_enabled_for: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       rec_is_enabled_for: { Args: { p_user_id: string }; Returns: boolean }
       rec_is_fatigued: {
         Args: {
@@ -10336,6 +10343,7 @@ export type Database = {
         }
         Returns: Json
       }
+      rec_peer_user_ids: { Args: { p_user_id: string }; Returns: string[] }
       rec_prune_retention: { Args: { p_limit?: number }; Returns: number }
       rec_rate_limit: {
         Args: { p_action: string; p_max: number; p_window_seconds: number }
@@ -10362,6 +10370,7 @@ export type Database = {
         Args: { p_events: Json; p_surface?: string }
         Returns: Json
       }
+      rec_relationship_status: { Args: { p_user_id: string }; Returns: Json }
       rec_resolve_country: { Args: { p_name: string }; Returns: string }
       rec_rollup_metrics: { Args: { p_limit?: number }; Returns: number }
       rec_set_preferences: { Args: { p_patch: Json }; Returns: Json }

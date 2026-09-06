@@ -197,3 +197,70 @@ export async function sendRecEvents(
     quiet('events', error);
   }
 }
+
+/**
+ * Home Feed sessions — a frozen, ranked ordering the client pages through instead of
+ * re-ranking on every request. See rec_feed_open_session/rec_feed_session_page and
+ * docs/recommendation-engine.md for why: ranking across OFFSET pages is unsafe (a score
+ * that moves between page 1 and page 2 gets a row served twice or skipped), so the server
+ * ranks once, freezes the id order, and every page is a read against that frozen list,
+ * re-authorized at read time.
+ *
+ * Both functions return `null`/`[]` on ANY failure rather than throwing — this is
+ * optional-enrichment infrastructure behind a rollout flag, and the caller's fallback is
+ * always "use the feed exactly as it worked before this file existed".
+ */
+export interface FeedSessionResult {
+  sessionId: string | null;
+  personalized: boolean;
+  /** Ordered post ids for the first page — callers still fetch full rows themselves. */
+  ids: string[];
+}
+
+export async function openFeedSession(
+  pool = 200,
+  limit = 20
+): Promise<FeedSessionResult> {
+  const empty: FeedSessionResult = { sessionId: null, personalized: false, ids: [] };
+  try {
+    const { data, error } = await supabase.rpc('rec_feed_open_session', {
+      p_pool: pool,
+      p_limit: limit,
+    });
+    if (error || !data) return empty;
+    const payload = data as unknown as {
+      sessionId?: string | null;
+      personalized?: boolean;
+      items?: { id: string }[];
+    };
+    if (!payload.sessionId) return empty;
+    return {
+      sessionId: payload.sessionId,
+      personalized: payload.personalized === true,
+      ids: Array.isArray(payload.items) ? payload.items.map((i) => i.id).filter(Boolean) : [],
+    };
+  } catch (error) {
+    quiet('feed-session-open', error);
+    return empty;
+  }
+}
+
+export async function fetchFeedSessionPage(
+  sessionId: string,
+  offset: number,
+  limit: number
+): Promise<string[]> {
+  try {
+    const { data, error } = await supabase.rpc('rec_feed_session_page', {
+      p_session: sessionId,
+      p_offset: offset,
+      p_limit: limit,
+    });
+    if (error || !data) return [];
+    const items = data as unknown as { id: string }[];
+    return Array.isArray(items) ? items.map((i) => i.id).filter(Boolean) : [];
+  } catch (error) {
+    quiet('feed-session-page', error);
+    return [];
+  }
+}

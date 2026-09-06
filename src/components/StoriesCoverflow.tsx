@@ -15,7 +15,6 @@ import { StoryComposer } from './StoryComposer';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations } from '../lib/recommendations/client';
-import { recordRecEvent } from '../lib/recommendations/signals';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -167,10 +166,10 @@ export function StoriesCoverflow() {
   // never moves on screen, so the captured origin stays correct and closing
   // always shrinks back onto the photo that was being read.
   const showStory = (id: string) => {
-    // Opening a story is the surface's primary positive signal, and it is what lets
-    // rec_surface_stories learn which accounts this viewer actually cares about rather
-    // than only which ones they follow.
-    recordRecEvent({ type: 'story_open', kind: 'story', id }, 'stories');
+    // story_open is emitted by StoryLightbox itself now, on every story it shows —
+    // both this initial tap AND subsequent in-viewer navigation (go()/swipe/wheel), which
+    // this function never sees. One place emitting it covers both paths; emitting it here
+    // too would double-count the very first story of each viewing session.
     setOpenId(id);
     const i = slides.findIndex((slide) => slide.id === id);
     if (i >= 0) setActiveIndex(i);

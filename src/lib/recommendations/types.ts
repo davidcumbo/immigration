@@ -153,6 +153,13 @@ export interface RecConfig {
   personalizationAllowed: boolean;
   surfaces: Record<string, boolean>;
   onboarded: boolean;
+  /**
+   * Resolved per-viewer: whether the Home Feed should page through a backend session
+   * (rec_feed_open_session/rec_feed_session_page) instead of the in-page reordering. Off
+   * for everyone by default; staged in via recommendation_settings.surfaces.
+   * home_feed_sessions + home_feed_sessions_rollout_percent, never chosen by the client.
+   */
+  homeFeedSessions: boolean;
 }
 
 export interface RecPreferences {
@@ -198,6 +205,7 @@ export const DEFAULT_REC_CONFIG: RecConfig = {
   personalizationAllowed: false,
   surfaces: {},
   onboarded: false,
+  homeFeedSessions: false,
 };
 
 export const DEFAULT_REC_PREFERENCES: RecPreferences = {

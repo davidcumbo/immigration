@@ -17,6 +17,7 @@ import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
+import { UserActionMenu } from '../components/UserActionMenu';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 import { useAuth } from '../lib/AuthContext';
 import { fetchProfileView } from '../lib/profileViewClient';
@@ -50,6 +51,7 @@ export function ProfilePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
   const [showProfileShare, setShowProfileShare] = useState(false);
+  const [showUserActions, setShowUserActions] = useState(false);
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('GEMINI_API_KEY') || '');
   const [showCreatePost, setShowCreatePost] = useState(false);
 
@@ -1366,6 +1368,16 @@ export function ProfilePage() {
                     )}
                   </AnimatePresence>
                 </button>
+                {!isOwnProfile && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUserActions(true)}
+                    aria-label={t('userOptions') || 'Opções'}
+                    className="flex h-9 w-10 items-center justify-center rounded-sm border border-border bg-surface-2 text-foreground transition-colors hover:bg-border"
+                  >
+                    <MoreHorizontal size={17} />
+                  </button>
+                )}
               </div>
 
               {/* Compact community summary, kept secondary to the profile identity.
@@ -1850,6 +1862,14 @@ export function ProfilePage() {
             </div>
           </motion.div>
         </div>
+      )}
+      {!isOwnProfile && profile && (
+        <UserActionMenu
+          userId={profile.id}
+          userName={profile.full_name || 'Utilizador'}
+          open={showUserActions}
+          onClose={() => setShowUserActions(false)}
+        />
       )}
     </motion.div>
   );

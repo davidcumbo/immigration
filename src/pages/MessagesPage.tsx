@@ -11,6 +11,8 @@ import {
   Search,
   ArrowLeft,
   MoreVertical,
+  MoreHorizontal,
+  Ban,
   Trash2,
   Bookmark,
   Zap,
@@ -40,8 +42,10 @@ import {
   type OutgoingMessageIntent,
 } from '../lib/messagePayload';
 import { useReconnectEffect } from '../lib/networkStatus';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { UserActionMenu } from '../components/UserActionMenu';
 import { getRouteUiState, setRouteUiState } from '../lib/routeState';
 import {
   MESSAGE_PAGE_SIZE,
@@ -320,6 +324,26 @@ export function MessagesPage() {
   }, [newMessage, selectedConv?.id, user]);
   const [savedMessageIds, setSavedMessageIds] = useState<Set<string>>(new Set());
   const [showServices, setShowServices] = useState(false);
+  const [showUserActions, setShowUserActions] = useState(false);
+
+  /**
+   * Whether messaging is disabled with the open conversation's partner — checked whenever
+   * a 'user' conversation is opened, and refreshed after the action menu changes anything.
+   * Symmetric by design (see users_are_blocked): this is true whether the viewer blocked
+   * them or they blocked the viewer, since either one disables the thread the same way.
+   */
+  const { data: messagingBlocked } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [...queryKeys.recommendations.all, 'relationship', selectedConv?.id ?? 'none'] as const,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('rec_relationship_status', {
+        p_user_id: selectedConv!.id,
+      });
+      if (error || !data) return false;
+      return Boolean((data as unknown as { blocked?: boolean }).blocked);
+    },
+    enabled: selectedConv?.type === 'user',
+  });
   const [bookings, setBookings] = useState<any[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
 
@@ -1335,7 +1359,16 @@ export function MessagesPage() {
                       )}
                     </button>
                   )}
-                  <button 
+                  {selectedConv.type === 'user' && (
+                    <button
+                      onClick={() => setShowUserActions(true)}
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+                      title={t('userOptions') || 'Opções'}
+                    >
+                      <MoreHorizontal size={17} />
+                    </button>
+                  )}
+                  <button
                     onClick={() => deleteConversation(selectedConv.id)}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
                     title={t('delete')}
@@ -1558,6 +1591,18 @@ export function MessagesPage() {
 
               {/* Input Area */}
               <footer className="shrink-0 border-t border-border bg-background px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+                {selectedConv.type === 'user' && messagingBlocked ? (
+                  // A block disables the thread SILENTLY for the other party (they see
+                  // their own composer as normal — the block contract never notifies
+                  // them). This banner only ever renders for the side that can see it:
+                  // either the viewer blocked this person, or was blocked by them, and
+                  // either way the viewer is allowed to know composing is unavailable.
+                  <div className="flex items-center justify-center gap-2 rounded-[24px] bg-surface-2 px-4 py-3.5 text-xs font-semibold text-muted-foreground ring-1 ring-border">
+                    <Ban size={14} className="shrink-0" />
+                    {t('recMessagingBlocked') || 'Não é possível enviar mensagens nesta conversa.'}
+                  </div>
+                ) : (
+                <>
                 <AnimatePresence>
                   {replyingTo && (
                     <motion.div 
@@ -1612,6 +1657,8 @@ export function MessagesPage() {
                     <Send size={16} className="sm:ml-2" />
                   </button>
                 </div>
+                </>
+                )}
               </footer>
             </motion.div>
           ) : (
@@ -1636,6 +1683,14 @@ export function MessagesPage() {
       />
       <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
       {cropper}
+      {selectedConv?.type === 'user' && (
+        <UserActionMenu
+          userId={selectedConv.id}
+          userName={selectedConv.name}
+          open={showUserActions}
+          onClose={() => setShowUserActions(false)}
+        />
+      )}
     </div>
   );
 }
