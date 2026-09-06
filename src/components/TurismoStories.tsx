@@ -204,6 +204,10 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
       if (viewsCount === null) return;
       patchTurismoPost(postId, (post) => ({ ...post, views_count: viewsCount }));
     },
+    // Never surfaced to the reader — a view counter must not interrupt anyone — but never
+    // discarded either. Without this the RPC's 400 (see 20260906090000) left no trace at all
+    // on this path, which is half of why story views were broken for so long unnoticed.
+    onError: (error) => console.error('increment_turismo_views failed', error),
   });
 
   const deleteMutation = useMutation({

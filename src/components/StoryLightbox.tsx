@@ -221,11 +221,20 @@ export function StoryLightbox({
     return () => window.removeEventListener('keydown', onKey);
   }, [story, go, onClose]);
 
-  // One view per story per opening. Failures are silent: a view counter is not
-  // worth interrupting someone's reading over.
+  // One view per story per opening. Still non-blocking — a view counter is not worth
+  // interrupting someone's reading over — but no longer SILENT.
+  //
+  // This used to be `.then(undefined, () => {})`, which discarded the error object entirely.
+  // That is how the counter managed to fail 100% of the time, for the entire life of the
+  // feature, without anyone noticing: the RPC raised on every call from a non-author (an
+  // ambiguous `post_id` in its ON CONFLICT clause — fixed in 20260906090000), PostgREST
+  // returned 400, and this threw it away. A write that is allowed to fail quietly still has
+  // to say so somewhere.
   useEffect(() => {
     if (!story) return;
-    supabase.rpc('increment_turismo_views', { post_id: story.id }).then(undefined, () => {});
+    supabase.rpc('increment_turismo_views', { post_id: story.id }).then(({ error }) => {
+      if (error) console.error('increment_turismo_views failed', error);
+    }, (error) => console.error('increment_turismo_views failed', error));
   }, [story?.id]);
 
   // Swipe (touch/mouse drag) and scroll (wheel) both advance the same way the
