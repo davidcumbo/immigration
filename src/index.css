@@ -79,8 +79,14 @@
   --theme-foreground: #FFFFFF;
   --theme-muted-foreground: #9A9CA3;
 
-  --theme-accent: #1d9bf0;
-  --theme-accent-hover: #1a8cd8;
+  /* Brand accent, changed from blue to a theme-inverted black/white (owner's call) —
+     the same look already established for the profile "Comunidade Presencial" badge
+     (bg-foreground/text-background), now the platform's actual accent token so every
+     button using bg-accent/text-accent-foreground picks it up automatically instead of
+     needing a per-button override. Dark mode: white on black. Danger/destructive
+     buttons are unaffected — they use their own red classes, not this token. */
+  --theme-accent: #FFFFFF;
+  --theme-accent-hover: #E5E5E5;
   --theme-accent-foreground: #000000;
 
   --theme-success: #1d9bf0;
@@ -100,9 +106,12 @@
   --theme-foreground: var(--paper-ink);
   --theme-muted-foreground: var(--paper-muted);
 
-  --theme-accent: #1d9bf0;
-  --theme-accent-hover: #1a8cd8;
-  --theme-accent-foreground: #000000;
+  /* "Ultra preto" per the owner — pure black, deliberately darker than --paper-ink
+     (#242426, the regular light-mode text colour), so the accent reads as its own
+     strongest-possible statement rather than just matching body text. */
+  --theme-accent: #000000;
+  --theme-accent-hover: #1A1A1A;
+  --theme-accent-foreground: #FFFFFF;
 
   --theme-success: #1d9bf0;
   --theme-danger: #818384;
