@@ -5224,6 +5224,7 @@ export type Database = {
           surface: string | null
           topic: string | null
           user_id: string
+          variant: string | null
           watch_seconds: number | null
         }
         Insert: {
@@ -5240,6 +5241,7 @@ export type Database = {
           surface?: string | null
           topic?: string | null
           user_id: string
+          variant?: string | null
           watch_seconds?: number | null
         }
         Update: {
@@ -5256,6 +5258,7 @@ export type Database = {
           surface?: string | null
           topic?: string | null
           user_id?: string
+          variant?: string | null
           watch_seconds?: number | null
         }
         Relationships: [
@@ -6129,6 +6132,33 @@ export type Database = {
         }
         Relationships: []
       }
+      recommendation_daily_metrics: {
+        Row: {
+          day: string
+          event_type: string
+          events: number
+          surface: string
+          users: number
+          variant: string
+        }
+        Insert: {
+          day: string
+          event_type: string
+          events?: number
+          surface: string
+          users?: number
+          variant?: string
+        }
+        Update: {
+          day?: string
+          event_type?: string
+          events?: number
+          surface?: string
+          users?: number
+          variant?: string
+        }
+        Relationships: []
+      }
       recommendation_exposures: {
         Row: {
           engagements: number
@@ -6174,6 +6204,63 @@ export type Database = {
           },
         ]
       }
+      recommendation_feed_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          post_ids: string[]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          post_ids: string[]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          post_ids?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_feed_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recommendation_feed_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recommendation_metrics_state: {
+        Row: {
+          id: boolean
+          last_event_id: number
+          rolled_up_at: string
+        }
+        Insert: {
+          id?: boolean
+          last_event_id?: number
+          rolled_up_at?: string
+        }
+        Update: {
+          id?: boolean
+          last_event_id?: number
+          rolled_up_at?: string
+        }
+        Relationships: []
+      }
       recommendation_rate_limits: {
         Row: {
           action: string
@@ -6198,6 +6285,7 @@ export type Database = {
       recommendation_settings: {
         Row: {
           event_weights: Json
+          experiments: Json
           id: boolean
           learning_enabled: boolean
           limits: Json
@@ -6213,6 +6301,7 @@ export type Database = {
         }
         Insert: {
           event_weights?: Json
+          experiments?: Json
           id?: boolean
           learning_enabled?: boolean
           limits?: Json
@@ -6228,6 +6317,7 @@ export type Database = {
         }
         Update: {
           event_weights?: Json
+          experiments?: Json
           id?: boolean
           learning_enabled?: boolean
           limits?: Json
@@ -8187,6 +8277,59 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+          kind: string
+          reason: string | null
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+          kind?: string
+          reason?: string | null
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+          kind?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_content_preferences: {
         Row: {
           destination_cities: string[]
@@ -9080,6 +9223,10 @@ export type Database = {
         Args: { p_country_id: string; p_user_id: string }
         Returns: Json
       }
+      block_user: {
+        Args: { p_kind?: string; p_reason?: string; p_user_id: string }
+        Returns: Json
+      }
       cancel_my_registration: {
         Args: { p_registration_id: string }
         Returns: Json
@@ -9929,6 +10076,7 @@ export type Database = {
         Args: { p_note?: string; p_service_id: string; p_status: string }
         Returns: Json
       }
+      my_blocked_users: { Args: never; Returns: Json }
       my_event_qr: { Args: { p_event_id: string }; Returns: Json }
       paths_admin_classify_pending_shorts: {
         Args: { p_limit?: number }
@@ -10052,6 +10200,10 @@ export type Database = {
         Args: { p_registration_id: string }
         Returns: undefined
       }
+      rec_admin_metrics: {
+        Args: { p_days?: number; p_variant?: string }
+        Returns: Json
+      }
       rec_admin_reclassify: {
         Args: { p_kind: string; p_limit?: number }
         Returns: number
@@ -10066,6 +10218,20 @@ export type Database = {
           p_user_id: string
         }
         Returns: boolean
+      }
+      rec_bridge_short_engagement: {
+        Args: {
+          p_completions: number
+          p_follows: number
+          p_negatives: number
+          p_percent_gain: number
+          p_profile_visits: number
+          p_replays: number
+          p_shares: number
+          p_short_id: string
+          p_user_id: string
+        }
+        Returns: undefined
       }
       rec_classify_entity: {
         Args: { p_force?: boolean; p_id: string; p_kind: string }
@@ -10121,8 +10287,21 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      rec_excluded_user_ids: { Args: { p_user_id: string }; Returns: string[] }
+      rec_experiment_variant: {
+        Args: { p_experiment?: string; p_user_id: string }
+        Returns: string
+      }
+      rec_feed_open_session: {
+        Args: { p_limit?: number; p_pool?: number }
+        Returns: Json
+      }
       rec_feed_posts: {
         Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_feed_session_page: {
+        Args: { p_limit?: number; p_offset?: number; p_session: string }
         Returns: Json
       }
       rec_freshness: {
@@ -10184,6 +10363,7 @@ export type Database = {
         Returns: Json
       }
       rec_resolve_country: { Args: { p_name: string }; Returns: string }
+      rec_rollup_metrics: { Args: { p_limit?: number }; Returns: number }
       rec_set_preferences: { Args: { p_patch: Json }; Returns: Json }
       rec_surface_accommodation: {
         Args: { p_limit?: number; p_offset?: number }
@@ -10292,6 +10472,10 @@ export type Database = {
       save_post_slides: {
         Args: { p_post_id: string; p_slides: Json }
         Returns: number
+      }
+      search_profiles: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: Json
       }
       shorts_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
@@ -10734,9 +10918,14 @@ export type Database = {
         Returns: Json
       }
       support_contact_id: { Args: never; Returns: string }
+      unblock_user: { Args: { p_user_id: string }; Returns: Json }
       update_coordinator_city: {
         Args: { p_new_city: string; p_user_id: string }
         Returns: Json
+      }
+      users_are_blocked: {
+        Args: { p_a: string; p_b: string }
+        Returns: boolean
       }
       worker_create: {
         Args: { p_permissions?: Json; p_user_id: string }

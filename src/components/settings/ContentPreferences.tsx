@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Activity, Loader2, Globe2, Target as TargetIcon } from 'lucide-react';
+import { Sparkles, Activity, Loader2, Globe2, ShieldOff, Target as TargetIcon } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
+import { Avatar } from '../Avatar';
+import { fetchBlockedUsers, unblockUser, type BlockedUser } from '../../lib/recommendations/blocking';
 import {
   fetchRecPreferences,
   fetchRecProfile,
@@ -83,19 +85,25 @@ export function ContentPreferences() {
   const { addToast } = useToast();
   const [prefs, setPrefs] = useState<RecPreferences>(DEFAULT_REC_PREFERENCES);
   const [profile, setProfile] = useState<RecProfile | null>(null);
+  const [blocked, setBlocked] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [loadedPrefs, loadedProfile] = await Promise.all([
+      const [loadedPrefs, loadedProfile, loadedBlocks] = await Promise.all([
         fetchRecPreferences(),
         fetchRecProfile(),
+        // A blocked list that cannot be reviewed is a trap: people block in a moment of
+        // friction and need a way back. Failing to load it must not take the rest of the
+        // panel down with it.
+        fetchBlockedUsers().catch(() => [] as BlockedUser[]),
       ]);
       if (cancelled) return;
       setPrefs(loadedPrefs);
       setProfile(loadedProfile);
+      setBlocked(loadedBlocks);
       setLoading(false);
     })();
     return () => {
@@ -139,6 +147,20 @@ export function ContentPreferences() {
 
   const inferredTopics = useMemo(() => profile?.topics?.slice(0, 8) ?? [], [profile]);
   const inferredCountries = useMemo(() => profile?.countries?.slice(0, 5) ?? [], [profile]);
+
+  const undoBlock = async (userId: string) => {
+    const previous = blocked;
+    // Optimistic, with the same rollback discipline as the switches above: a list that
+    // silently keeps someone after an apparent unblock is worse than an error.
+    setBlocked(blocked.filter((b) => b.id !== userId));
+    try {
+      await unblockUser(userId);
+      addToast(t('recSaved') || 'Saved', 'success');
+    } catch {
+      setBlocked(previous);
+      addToast(t('recSaveFailed') || 'Could not save', 'error');
+    }
+  };
 
   if (loading) {
     return (
@@ -259,6 +281,47 @@ export function ContentPreferences() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Blocked and muted accounts. Shown only when there are any — an empty list is
+            not information, and a permanently visible "Blocked accounts (0)" invites
+            people to go looking for the feature rather than to use the app. */}
+        {blocked.length > 0 && (
+          <div className="p-4 bg-surface-2 rounded-md border border-border">
+            <p className="text-sm font-medium text-foreground flex items-center gap-2 mb-3">
+              <ShieldOff size={14} className="text-muted-foreground shrink-0" />
+              {t('recBlockedLabel')}
+            </p>
+            <div className="space-y-2">
+              {blocked.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface px-3 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2">
+                      <Avatar src={entry.avatarUrl ?? ''} className="h-full w-full object-cover" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {entry.fullName || t('user')}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {entry.kind === 'mute' ? t('recMuted') : t('recBlocked')}
+                      </span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void undoBlock(entry.id)}
+                    className="shrink-0 rounded-sm border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-border"
+                  >
+                    {t('recUnblock')}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

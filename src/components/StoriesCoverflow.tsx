@@ -12,6 +12,10 @@ import { Skeleton } from './ui/Skeleton';
 import { CoverflowGallery, type CoverflowSlide } from './ui/CoverflowGallery';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { StoryComposer } from './StoryComposer';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchRecommendations } from '../lib/recommendations/client';
+import { recordRecEvent } from '../lib/recommendations/signals';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -84,7 +88,47 @@ export function StoriesCoverflow() {
   // persistence allowlist AND the RPC behind it has no expiry predicate of its
   // own (see storyExpiry.ts), so both a restored snapshot and a fresh response
   // can contain stories that are past `expires_at`.
-  const activeStories = useMemo(() => filterActiveStories(stories), [stories]);
+  const expiredFiltered = useMemo(() => filterActiveStories(stories), [stories]);
+
+  /**
+   * Personalized Story ORDERING, and the block filter.
+   *
+   * Two queries on purpose, exactly as the specialists rail does it: the strip's own query
+   * above is shared, cached and persisted to localStorage, so a per-viewer ranking must
+   * not go in it. This one is viewer-scoped and never persisted.
+   *
+   * rec_surface_stories weights social proximity far above topic relevance (w_social 6.0
+   * vs w_interest 1.5) so people the viewer actually knows are not displaced by
+   * well-matched strangers, and it excludes blocked and muted accounts server-side.
+   *
+   * An empty result — engine off, viewer opted out, request failed — leaves the strip in
+   * its existing newest-first order, which is what it has always shown.
+   */
+  const { data: storyRanking } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.surface(session?.user?.id, 'stories', STRIP_LIMIT),
+    queryFn: () => fetchRecommendations('stories', STRIP_LIMIT),
+    enabled: Boolean(session?.user?.id),
+  });
+
+  const activeStories = useMemo(() => {
+    const items = storyRanking?.items ?? [];
+    if (items.length === 0) return expiredFiltered;
+
+    // Anything the ranker excluded is REMOVED, not just demoted. On this surface the
+    // exclusions are blocks and mutes, and a blocked account's story must not appear at
+    // the end of the strip — it must not appear.
+    const rank = new Map(items.map((item, index) => [item.id, index]));
+    const eligible = expiredFiltered.filter((story) => rank.has(story.id));
+    // If the ranker returned nothing recognisable (a shape change, a stale snapshot),
+    // fall back rather than emptying the strip.
+    if (eligible.length === 0) return expiredFiltered;
+
+    return [...eligible].sort(
+      (a, b) =>
+        (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+    );
+  }, [expiredFiltered, storyRanking]);
 
   const slides: CoverflowSlide[] = useMemo(
     () =>
@@ -123,6 +167,10 @@ export function StoriesCoverflow() {
   // never moves on screen, so the captured origin stays correct and closing
   // always shrinks back onto the photo that was being read.
   const showStory = (id: string) => {
+    // Opening a story is the surface's primary positive signal, and it is what lets
+    // rec_surface_stories learn which accounts this viewer actually cares about rather
+    // than only which ones they follow.
+    recordRecEvent({ type: 'story_open', kind: 'story', id }, 'stories');
     setOpenId(id);
     const i = slides.findIndex((slide) => slide.id === id);
     if (i >= 0) setActiveIndex(i);

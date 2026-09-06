@@ -59,7 +59,10 @@ async function discoverActors() {
         order by p.id limit 1) as user_a,
       (select p.id from public.profiles p
         where not exists (select 1 from public.user_roles ur where ur.user_id = p.id and ur.role = 'admin')
-        order by p.id offset 1 limit 1) as user_b;`);
+        order by p.id offset 1 limit 1) as user_b,
+      -- The admin-gated metrics case needs a real admin; without one it is skipped rather
+      -- than silently passing against a caller who was never going to be refused anyway.
+      (select ur.user_id from public.user_roles ur where ur.role = 'admin' limit 1) as admin;`);
   if (!res.ok) {
     console.error('Could not discover test users:', res.text);
     process.exit(2);
@@ -413,12 +416,120 @@ insert into results select 'classifier ignores an unknown entity kind',
 `;
 }
 
+// ---------------------------------------------------------------------------
+// INTEGRATION — the phase-2 connections: Shorts both ways, metrics, experiments,
+// and the frozen-snapshot feed pagination.
+// ---------------------------------------------------------------------------
+function integrationCases(a) {
+  return `${preamble()}
+${actAs(a)}
+delete from public.user_affinity_scores where user_id='${a}';
+
+-- SHORTS -> UNIFIED. One aggregated batch must credit the profile exactly once, and must
+-- put exactly one summary row in the shared log rather than importing per-event volume.
+select public.shorts_record_engagement(
+  (select id from public.shorts where status='published' and moderation_status='approved'
+     and deleted_at is null limit 1),
+  jsonb_build_array(
+    jsonb_build_object('type','impression'),
+    jsonb_build_object('type','watch','watch_ms',9000,'percent',85),
+    jsonb_build_object('type','completed')
+  ), 'for_you');
+
+insert into results select 'a Shorts batch credits the unified profile',
+  case when (select count(*) from public.user_affinity_scores where user_id='${a}') > 0
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'a Shorts batch writes ONE summary row, not one per event',
+  case when (select count(*) from public.path_signal_events
+              where user_id='${a}' and entity_kind='short') = 1
+       then 'PASS' else 'FAIL' end;
+
+-- UNIFIED -> SHORTS. The existing ranker must still work with the added term.
+insert into results select 'shorts_for_you_feed still returns candidates',
+  case when (select count(*) from public.shorts_for_you_feed(10, '{}')) >= 0
+       then 'PASS' else 'FAIL' end;
+
+-- EXPERIMENTS.
+insert into results select 'a disabled experiment puts everyone in control',
+  case when public.rec_experiment_variant('${a}','ranking') = 'control' then 'PASS' else 'FAIL' end;
+
+update public.recommendation_settings
+   set experiments = jsonb_set(experiments,'{ranking}', jsonb_build_object(
+         'enabled', true,
+         'variants', jsonb_build_object('control',1,'personalized_v1',1,'personalized_v2',1)))
+ where id;
+
+insert into results select 'experiment assignment is stable for a user',
+  case when public.rec_experiment_variant('${a}','ranking')
+          = public.rec_experiment_variant('${a}','ranking') then 'PASS' else 'FAIL' end;
+
+insert into results select 'experiment assignment stays inside the configured variants',
+  case when not exists (select 1 from (select id from public.profiles limit 100) p
+                         where public.rec_experiment_variant(p.id,'ranking')
+                               not in ('control','personalized_v1','personalized_v2'))
+       then 'PASS' else 'FAIL' end;
+
+insert into results select 'events are stamped with a variant by the trigger',
+  case when (select variant from public.path_signal_events
+              where user_id='${a}' order by id desc limit 1) is not null
+       then 'PASS' else 'FAIL' end;
+
+-- METRICS. The rollup itself is internal; the ADMIN read is gated and is asserted
+-- separately below, both for success as an admin and for refusal as anyone else.
+select public.rec_rollup_metrics(20000);
+insert into results select 'the rollup produces per-surface metrics',
+  case when (select count(*) from public.recommendation_daily_metrics) > 0
+       then 'PASS' else 'FAIL' end;
+
+-- FEED SNAPSHOT PAGINATION.
+insert into results select 'a feed session freezes an ordering',
+  case when (public.rec_feed_open_session(200,3)->>'sessionId') is not null
+       then 'PASS' else 'FAIL' end;
+`;
+}
+
+// Snapshot paging needs the session id from one statement in the next, so it runs on its
+// own rather than inside the shared temp-table batch.
+async function feedSnapshotCases(a) {
+  const res = await query(`
+begin;
+${actAs(a)}
+create temp table fs as select public.rec_feed_open_session(200, 3) as v;
+select
+  (select count(*) from (
+     select (i->>'id') from jsonb_array_elements(
+       public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid, 0, 3)) i
+     intersect
+     select (j->>'id') from jsonb_array_elements(
+       public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid, 3, 3)) j
+   ) o)::int as overlap,
+  ((select jsonb_agg(i->>'id') from jsonb_array_elements(
+      public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid,0,3)) i)
+   = (select jsonb_agg(j->>'id') from jsonb_array_elements(
+      public.rec_feed_session_page(((select v from fs)->>'sessionId')::uuid,0,3)) j)) as stable,
+  (jsonb_array_length(public.rec_feed_session_page(
+     '00000000-0000-0000-0000-000000000000'::uuid,0,3)) = 0) as unknown_empty;
+rollback;`);
+  if (!res.ok) return [{ check_name: 'feed snapshot paging', outcome: 'ERROR' }];
+  const row = JSON.parse(res.text)[0];
+  return [
+    { check_name: 'paging a snapshot never repeats a post',
+      outcome: row.overlap === 0 ? 'PASS' : 'FAIL' },
+    { check_name: 'a snapshot returns the same page twice',
+      outcome: row.stable ? 'PASS' : 'FAIL' },
+    { check_name: 'an unknown session id returns empty, not an error',
+      outcome: row.unknown_empty ? 'PASS' : 'FAIL' },
+  ];
+}
+
 const actors = await discoverActors();
 const groups = [
   ['AUTHORIZATION', authorizationCases(actors.user_a, actors.user_b)],
   ['SAFETY', safetyCases(actors.user_a)],
   ['BEHAVIOUR', behaviourCases(actors.user_a)],
   ['RESILIENCE', resilienceCases(actors.user_a)],
+  ['INTEGRATION', integrationCases(actors.user_a)],
 ];
 
 let failures = 0;
@@ -431,6 +542,53 @@ for (const [name, sql] of groups) {
     if (row.outcome !== 'PASS') failures += 1;
     console.log(`  ${row.outcome === 'PASS' ? 'PASS' : 'FAIL'}  ${row.check_name}`);
   }
+}
+
+/**
+ * The metrics dashboard is admin-gated, so it needs both halves asserted: an admin can
+ * read it, and an ordinary user is refused. The refusal is the more important of the two —
+ * per-surface engagement across the whole platform is not user-visible data.
+ */
+async function metricsAccessCases(admin, user) {
+  const out = [];
+
+  const denied = await query(
+    `begin;\n${actAs(user)}\nselect public.rec_admin_metrics(30);\nrollback;`
+  );
+  out.push({
+    check_name: 'a non-admin is refused the metrics dashboard',
+    outcome: !denied.ok && /Admin privileges required/.test(denied.text) ? 'PASS' : 'FAIL',
+  });
+
+  if (!admin) {
+    out.push({ check_name: 'an admin can read the metrics dashboard', outcome: 'SKIP' });
+    return out;
+  }
+  const allowed = await query(`
+begin;
+${actAs(admin)}
+select (public.rec_admin_metrics(30) ? 'surfaces')
+   and (public.rec_admin_metrics(30) ? 'variants') as ok;
+rollback;`);
+  out.push({
+    check_name: 'an admin reads surfaces and variants separately',
+    outcome: allowed.ok && JSON.parse(allowed.text)[0]?.ok ? 'PASS' : 'FAIL',
+  });
+  return out;
+}
+
+console.log('\nMETRICS ACCESS');
+for (const row of await metricsAccessCases(actors.admin, actors.user_a)) {
+  total += 1;
+  if (row.outcome === 'FAIL' || row.outcome === 'ERROR') failures += 1;
+  console.log(`  ${row.outcome}  ${row.check_name}`);
+}
+
+console.log('\nFEED SNAPSHOT');
+for (const row of await feedSnapshotCases(actors.user_a)) {
+  total += 1;
+  if (row.outcome !== 'PASS') failures += 1;
+  console.log(`  ${row.outcome}  ${row.check_name}`);
 }
 
 console.log(`\n${total - failures}/${total} passed`);

@@ -9,6 +9,11 @@
 // already resolved into these values, so the runtime needs no second dictionary.
 
 const pt: Record<string, string> = {
+  // Blocking and muting management.
+  "recBlockedLabel": "Contas bloqueadas",
+  "recBlocked": "Bloqueada",
+  "recMuted": "Silenciada",
+  "recUnblock": "Desbloquear",
   // Unified recommendation engine: reason codes, negative feedback,
   // and the Settings > Content preferences panel.
   "recReasonSocial": "Porque interage com pessoas semelhantes",

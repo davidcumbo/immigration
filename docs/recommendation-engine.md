@@ -197,3 +197,134 @@ Deliberately deferred, with the architecture left ready for them:
 - **A blocking system.** The platform has none — no `user_blocks` table exists. People
   recommendations therefore cannot honour blocks, only dismissals. This is a platform gap,
   not an engine gap, and should be closed before people discovery is promoted heavily.
+
+---
+
+# Phase 2 — blocking, integration and measurement
+
+## Blocking and muting
+
+`user_blocks (blocker_id, blocked_id, kind, reason, created_at)`, `kind ∈ {block, mute}`.
+
+| | block | mute |
+|---|---|---|
+| Direction | **symmetric** | one-way |
+| Discovery | neither is recommended to the other, on any surface | the muter stops seeing the muted |
+| Messaging | refused both ways, in the `direct_messages` INSERT policy | unaffected |
+| Visible to the other party | no — RLS is blocker-only | no |
+
+**The stated product rule.** A block removes **discovery and interaction**, not the
+historical record. If A blocks B, a post B wrote in a community A is in does not vanish and
+B's name still renders on it.
+
+That is a deliberate decision, not an omission. Enforcing full erasure would mean making
+`profiles` rows unreadable to the blocker — and `profiles` is read by the feed, comments,
+messages, event attendance and admin. A profile row disappearing mid-join renders a post
+with *no author*, not *no post*: the blast radius is the whole app and the failure is
+silent corruption of unrelated screens. Discovery and interaction are where a block
+actually protects someone, and those are enforced completely.
+
+**Surfaces protected.** All ten recommendation surfaces, people search, and direct
+messaging. This came almost free: every surface already routed its eligibility decision
+through `rec_blocked()`, so teaching that one helper about blocks covered all of them.
+Blocking is evaluated **first** and is never weighted — there is no score high enough to
+surface a blocked person.
+
+**Performance.** `rec_excluded_user_ids()` resolves the viewer's whole exclusion set once
+per request into a `uuid[]` carried on the profile, so the per-row check reads memory
+instead of joining `user_blocks`. Measured at **1.56 ms** per request.
+
+**Not covered:** raw profile-page access (see above), and there is no *initiate a block*
+button wired into a screen yet — the RPC, enforcement and tests exist, and Settings can
+review and undo blocks, but no current screen offers the action.
+
+## Shorts integration
+
+`shorts_for_you_feed` was **not** replaced. Two connections were added.
+
+**Outbound** — `rec_bridge_short_engagement()` is called **once per
+`shorts_record_engagement` batch**, never per event and never per playback second. It
+credits only the deltas that function has already computed (`d_completions`, `d_shares`,
+…), which are first-time-only guarded, plus the *increase* in `max_percent` — so repeated
+batches for the same Short cannot double-count. Signals consumed: watch percentage,
+completion, replay, share, follow, profile visit, not-interested. It writes **one** summary
+row to the shared log rather than importing Shorts' per-event volume.
+
+**Inbound** — `shorts_for_you_feed` gained one additive term reading the unified profile
+(`w_unified_topic` 0.30, `w_unified_country` 0.20) plus block exclusion in its `eligible`
+CTE. Existing terms are untouched. Both knobs are config; setting them to 0 disables the
+inbound path.
+
+## Stories
+
+Ranking was already `rec_surface_stories` (social affinity weighted 6.0 vs interest 1.5, an
+8-hour freshness half-life, the viewer's own story pinned first). Phase 2 wired the client
+onto it: `StoriesCoverflow` fetches the ranking under a viewer-scoped, never-persisted key
+and reorders at render, leaving its shared cached strip query untouched. Items the ranker
+excludes are **removed**, not demoted — on this surface exclusions are blocks and mutes.
+`story_open` is now emitted.
+
+Eligibility: expiry (`expires_at > now()`, `status = 'ready'`), blocks, mutes, and scoped
+negative feedback. `turismo_posts` has no audience column — visibility is simply
+"not expired" — so there is no restricted audience to leak.
+
+## Feed
+
+**Prepared, not live.** `rec_feed_open_session()` ranks a bounded pool once, freezes the
+ordering into a short-lived session row, and `rec_feed_session_page()` pages the snapshot,
+re-authorizing every id at read time. That makes cross-page ranking exact by construction
+rather than by hoping scores hold still.
+
+The client still runs the phase-1 in-page reordering. The switch is
+`recommendation_settings.surfaces.home_feed_sessions`, currently **false**.
+
+**What remains** to make it live: point `Feed.tsx`'s `useInfiniteQuery` at the session
+cursor `{sessionId, offset}` instead of `{page, turismoCursor}`, decide how the three
+non-post sources (turismo, journeys, events) interleave with a snapshot that only orders
+posts, and bump `FEED_QUERY_KEY` because the page-param shape changes — an unbumped key
+with a changed pageParam shape is precisely the bug that once blanked the feed for every
+returning visitor.
+
+## Experiments and metrics
+
+`rec_experiment_variant(user, experiment)` assigns from
+`recommendation_settings.experiments` by stable hash of *(user, experiment)* — hashing the
+pair rather than the user alone so cohorts are not correlated across tests. The client can
+neither choose nor read its variant. Ships with everyone on `control`.
+
+A `BEFORE INSERT` trigger stamps the variant on every event, so all three writers
+(`rec_record_events`, the Shorts bridge, the retained `paths_record_signals`) are covered —
+a variant stamped by only some would bias every comparison.
+
+`recommendation_daily_metrics (day, surface, variant, event_type, events, users)` is
+advanced by `rec_rollup_metrics()` on a watermark over the event id, so a pass never
+rescans or double-counts. It runs **before** pruning, so retention can never discard events
+the metrics never saw. `rec_admin_metrics(days, variant)` reports impressions, opens,
+positive, negative, safety and conversions per surface — with negative feedback reported
+**alongside** engagement, never netted into it, because a variant that raises both opens
+and hides is not neutral.
+
+Caveat, stated in the payload: distinct-user counts are an upper bound within a day, since
+exact distinct counts cannot be summed across rollup batches without keeping the id set.
+
+## Measured latency
+
+`EXPLAIN ANALYZE`, median of 3, production instance:
+
+| RPC | ms |
+|---|---|
+| `rec_excluded_user_ids` | 1.56 |
+| `rec_viewer_profile` | 13.9 |
+| `rec_surface_stories(40)` | 22.9 |
+| `rec_feed_posts(20)` | 23.2 |
+| `rec_surface_specialists(12)` | 23.4 |
+| `rec_surface_people(12)` | 26.1 |
+| `rec_feed_open_session(200)` | 28.6 |
+| `shorts_for_you_feed(10)` | 28.9 |
+| `rec_surface_communities(12)` | 43.5 |
+
+Communities is the slowest. Its breakdown, measured rather than assumed: profile 13.5 ms
+(once), `rec_blocked` 22.6 ms across 300 candidates, fatigue 7.1 ms, candidate generation
+4.8 ms, peer set 2.2 ms. The dominant per-row cost is `rec_blocked`'s `EXISTS` against
+`user_negative_feedback` — hoisting entity-scoped suppressions into an array the way blocks
+already are is the obvious next optimization, and is not yet done.

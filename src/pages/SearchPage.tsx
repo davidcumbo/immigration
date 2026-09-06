@@ -11,6 +11,7 @@ import { SearchResultSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
+import { searchProfiles } from '../lib/recommendations/blocking';
 import type { RecEntityKind } from '../lib/recommendations/types';
 
 interface SearchResult {
@@ -296,10 +297,13 @@ export function SearchPage() {
         buildFilter(supabase.from('posts').select('*'), ['content']).limit(15),
         // Search Communities
         buildFilter(supabase.from('community_groups').select('*'), ['name', 'description']).limit(15),
-        // Search Profiles
-        // Named columns on purpose: profiles is column-restricted, and people search
-        // has no business returning email or any other private field.
-        buildFilter(supabase.from('profiles').select('id, full_name, avatar_url, bio, current_city, country'), ['full_name']).limit(15),
+        // Search Profiles — routed through search_profiles() rather than querying the
+        // table. profiles' SELECT policy is USING(true), which is right for rendering a
+        // post's author and wrong for discovery: a direct query here would happily return
+        // someone the viewer has blocked. The RPC applies blocking, banning and
+        // deactivation in the database, so the filtering cannot be skipped by a client.
+        // It returns the same named columns this query did — no email, no private field.
+        searchProfiles(searchQuery, 15).then((data) => ({ data, error: null })),
         // Search Businesses
         buildFilter(supabase.from('business_profiles').select('*'), ['business_name', 'category', 'bio', 'public_id']).limit(15),
         // Search Services
