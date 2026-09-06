@@ -947,7 +947,7 @@ export function TurismoJourneyList({
                 aria-label={t('createExperienceBtn')}
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-accent bg-accent px-2.5 text-xs font-bold text-black transition-colors hover:bg-accent-hover active:scale-[0.98] sm:h-9 sm:px-3"
               >
-                <Plus size={14} strokeWidth={2.5} />
+                <Plus className="sm:hidden" size={14} strokeWidth={2.5} />
                 <span className="hidden min-[360px]:inline">{t('createExperienceBtn')}</span>
               </button>
             )}
