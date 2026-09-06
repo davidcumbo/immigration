@@ -288,15 +288,15 @@ begin
     insert into public.posts(author_id, content, title, youtube_url, status)
     values ('${a}', 'test', v_labels[i], 'https://youtu.be/t'||i, 'approved')
     returning id into v_id;
-    insert into public.path_content_tags(post_id, topics, intent_types, country_id, match_strength, classifier_version)
-    values (v_id, array[v_topics[i]], array['work_in_country'], v_pt, 5, 1);
+    insert into public.path_content_tags(kind, target_id, topics, intent_types, country_id, match_strength, classifier_version)
+    values ('post', v_id, array[v_topics[i]], array['work_in_country'], v_pt, 5, 1);
     insert into tv values (v_id, v_labels[i]);
   end loop;
   insert into public.posts(author_id, content, title, youtube_url, status)
   values ('${a}', 'test', 'jobs-es', 'https://youtu.be/te1', 'approved')
   returning id into v_id;
-  insert into public.path_content_tags(post_id, topics, intent_types, country_id, match_strength, classifier_version)
-  values (v_id, array['jobs'], array['work_in_country'], v_es, 5, 1);
+  insert into public.path_content_tags(kind, target_id, topics, intent_types, country_id, match_strength, classifier_version)
+  values ('post', v_id, array['jobs'], array['work_in_country'], v_es, 5, 1);
   insert into tv values (v_id, 'jobs-es');
 end $$;
 
@@ -405,11 +405,11 @@ begin
   insert into temp_classified
   select v_id, ${title},
          (select name from public.countries c
-           join public.path_content_tags t on t.country_id = c.id where t.post_id = v_id),
+           join public.path_content_tags t on t.country_id = c.id where t.kind = 'post' and t.target_id = v_id),
          (select name from public.countries c
-           join public.path_content_tags t on t.origin_country_id = c.id where t.post_id = v_id),
-         (select topics from public.path_content_tags where post_id = v_id),
-         (select intent_types from public.path_content_tags where post_id = v_id);
+           join public.path_content_tags t on t.origin_country_id = c.id where t.kind = 'post' and t.target_id = v_id),
+         (select topics from public.path_content_tags where kind = 'post' and target_id = v_id),
+         (select intent_types from public.path_content_tags where kind = 'post' and target_id = v_id);
 end $$;`;
 
   return `${preamble()}
@@ -468,7 +468,7 @@ insert into results select 'unrelated content yields no intent',
 -- bump does not turn this into a false failure.
 insert into results select 'classification is not repeated without force',
   case when (select count(*) from public.path_content_tags t
-              join temp_classified c on c.id = t.post_id
+              join temp_classified c on c.id = t.target_id
              where t.classifier_version
                    = (select max(classifier_version) from public.path_content_tags)) = 5
        then 'PASS' else 'FAIL' end;`;
@@ -641,7 +641,7 @@ limit 1;
 update public.path_content_tags
    set youtube_title = null, youtube_author = null,
        youtube_fetched_at = null, youtube_fetch_attempts = 0
- where post_id = (select id from enr);
+ where kind = 'post' and target_id = (select id from enr);
 
 ${actAs(admin)}
 
@@ -658,7 +658,7 @@ select public.paths_admin_store_enrichment(jsonb_build_array(jsonb_build_object(
   'title', 'Como emigrar para Portugal e arranjar emprego', 'author', 'Canal Teste')));
 
 insert into results select 'enrichment: title lands in the sidecar',
-  case when (select youtube_title from public.path_content_tags where post_id=(select id from enr))
+  case when (select youtube_title from public.path_content_tags where kind = 'post' and target_id = (select id from enr))
             = 'Como emigrar para Portugal e arranjar emprego'
        then 'PASS' else 'FAIL' end;
 
@@ -672,9 +672,9 @@ insert into results select 'enrichment: never writes into posts.title',
 -- The fetched title must actually reach the classifier, otherwise the whole exercise is
 -- pointless: a video that classified to nothing should now carry destination + intent.
 insert into results select 'enrichment: fetched title feeds the classifier',
-  case when (select country_id from public.path_content_tags where post_id=(select id from enr))
+  case when (select country_id from public.path_content_tags where kind = 'post' and target_id = (select id from enr))
             = (select id from public.countries where name='Portugal')
-        and (select intent_types from public.path_content_tags where post_id=(select id from enr))
+        and (select intent_types from public.path_content_tags where kind = 'post' and target_id = (select id from enr))
             @> array['work_in_country']
        then 'PASS' else 'FAIL' end;
 
@@ -692,7 +692,7 @@ declare v_id uuid := (select id from enr);
 begin
   update public.path_content_tags
      set youtube_fetched_at = null, youtube_title = null, youtube_fetch_attempts = 0
-   where post_id = v_id;
+   where kind = 'post' and target_id = v_id;
   for i in 1..3 loop
     perform public.paths_admin_store_enrichment(
       jsonb_build_array(jsonb_build_object('postId', v_id, 'ok', false)));
@@ -700,7 +700,7 @@ begin
 end $$;
 
 insert into results select 'enrichment: three failures retire the video',
-  case when (select youtube_fetch_attempts from public.path_content_tags where post_id=(select id from enr)) >= 3
+  case when (select youtube_fetch_attempts from public.path_content_tags where kind = 'post' and target_id = (select id from enr)) >= 3
         and not exists (
           select 1 from jsonb_array_elements(public.paths_admin_pending_enrichment(50)) e
            where (e->>'post_id')::uuid = (select id from enr))
@@ -715,7 +715,7 @@ select public.paths_admin_store_enrichment(jsonb_build_array(
   '"a string"'::jsonb
 ));
 insert into results select 'enrichment: over-long title is truncated',
-  case when length((select youtube_title from public.path_content_tags where post_id=(select id from enr))) <= 300
+  case when length((select youtube_title from public.path_content_tags where kind = 'post' and target_id = (select id from enr))) <= 300
        then 'PASS' else 'FAIL' end;
 
 do $$
