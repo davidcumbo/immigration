@@ -78,6 +78,7 @@ const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ de
 const MyGroups = lazy(() => import('./pages/MyGroups'));
 const BlogPage = lazy(routeImporters['/blog']);
 const ShortsPage = lazy(routeImporters['/shorts']);
+const VideosPage = lazy(() => import('./pages/VideosPage').then(m => ({ default: m.VideosPage })));
 const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
@@ -599,6 +600,7 @@ function AppContent() {
                   is gated server-side by business-page ownership, not by this route. */}
               <Route path="/shorts" element={<ShortsPage />} />
               <Route path="/shorts/:id" element={<ShortsPage />} />
+              <Route path="/videos" element={<VideosPage />} />
               {/* The detail page a sponsored card over a Short opens. Not on the public
                   allowlist: ad copy is inventory sold to reach members, not an SEO surface. */}
               <Route path="/publicidade/:id" element={<AdDetailPage />} />

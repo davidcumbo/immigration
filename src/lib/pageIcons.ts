@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Users, Bell, Calendar, Globe, Star, Briefcase, BookOpen, Plane, MapPinned,
-  GraduationCap, Zap, Heart, ShoppingBag, Home, User,
+  GraduationCap, Zap, Heart, ShoppingBag, Home, User, Youtube,
 } from 'lucide-react';
 
 // Route path → icon component, mirroring the accent topic icon each page's own
@@ -12,6 +12,7 @@ import {
 export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
   ['/profile/community', Users],
   ['/profile', User],
+  ['/videos', Youtube],
   ['/pins', MapPinned],
   ['/credits', Zap],
   ['/specialist-settings', Briefcase],

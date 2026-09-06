@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Camera, Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard, Youtube } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -492,7 +492,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
-    { icon: Camera, label: t('himmihPins') || 'HIMMIH Pins', path: '/pins/camera' },
+    { icon: Youtube, label: t('videos') || 'Vídeos', path: '/videos' },
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];

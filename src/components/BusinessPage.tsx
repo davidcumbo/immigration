@@ -1870,7 +1870,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <div className="grid min-w-0 flex-1 grid-cols-4 pb-2 text-center sm:pb-6">
                     <button onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
                       <span className="block text-base font-bold text-foreground">{posts.length}</span>
-                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('posts')}</span>
+                      <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
                     </button>                    <div className="px-1 py-2">
                       <span className="block text-base font-bold text-foreground">{followerCount ?? '—'}</span>
                       <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('followers')}</span>

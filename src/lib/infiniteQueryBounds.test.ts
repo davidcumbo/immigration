@@ -39,6 +39,7 @@ const SITES: InfiniteQuerySite[] = [
   { file: 'src/components/Feed.tsx', queryKeyContains: 'queryKey: FEED_QUERY_KEY,', maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
   { file: 'src/components/Feed.tsx', queryKeyContains: "'shorts-grid'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.shorts' },
   { file: 'src/components/TurismoStories.tsx', queryKeyContains: "'turismo-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.stories' },
+  { file: 'src/pages/VideosPage.tsx', queryKeyContains: "'youtube-video-posts'", maxPagesExpression: 'INFINITE_QUERY_MAX_PAGES.feed' },
 ];
 
 /** Extracts the `useInfiniteQuery({ ... })` call block containing `marker`. */

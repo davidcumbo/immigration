@@ -1262,7 +1262,7 @@ export function ProfilePage() {
                 <div className="grid min-w-0 flex-1 grid-cols-3 pb-2 text-center sm:pb-6">
                   <button type="button" onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
                     <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('posts') || 'Publicações'}</span>
+                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
                   </button>
                   <button type="button" onClick={() => setActiveTab('journey')} className="px-1 py-2 transition-opacity hover:opacity-75">
                     <span className="block text-base font-bold text-foreground">{filteredJourneys.length}</span>
