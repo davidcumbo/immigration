@@ -2,9 +2,8 @@ import React from 'react';
 import { useLanguage } from '../lib/LanguageContext';
 import { TurismoStories } from '../components/TurismoStories';
 import { TurismoJourneyList } from '../components/TurismoJourneyList';
-import { MapPin, Globe, Camera, ArrowLeft, Plus } from 'lucide-react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { Globe, Plus } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { TurismoJourney } from '../types/turismo';
 import { PageHeader } from '../components/ui/PageHeader';
 
@@ -34,25 +33,26 @@ export function TurismoPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-32">
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+    <div className="min-h-screen bg-background pb-24 sm:pb-28">
+      <div className="relative z-10 mx-auto max-w-7xl px-3 sm:px-5 lg:px-8">
         <PageHeader
           backTo={hasActiveJourney ? undefined : '/'}
           onBack={() => {
             setActiveJourney(null);
             setHasActiveJourney(false);
           }}
-          icon={<Globe className="text-accent shrink-0" size={28} />}
+          icon={<Globe className="shrink-0 text-accent" size={24} />}
           title={t('turismo')}
           subtitle={t('tourismExperiencesTitle')}
           right={(
-            <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end">
             {/* Top level tabs */}
             {!hasActiveJourney && (
-              <div className="flex gap-1.5 bg-surface p-1.5 border border-border rounded-sm shrink-0 w-full md:w-[320px]">
+              <div className="inline-flex h-9 w-auto min-w-[196px] shrink-0 gap-1 rounded-lg border border-border bg-surface p-1 sm:min-w-[224px]">
                 <button
+                  type="button"
                   onClick={() => setActiveTab('journeys')}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
+                  className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
                     activeTab === 'journeys'
                       ? 'bg-accent text-black font-bold'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
@@ -61,8 +61,9 @@ export function TurismoPage() {
                   {t('journeysTab')}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveTab('stories')}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-sm transition-all flex items-center justify-center gap-1 ${
+                  className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
                     activeTab === 'stories'
                       ? 'bg-accent text-black font-bold'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
@@ -76,12 +77,13 @@ export function TurismoPage() {
             {/* Posting button for stories */}
             {activeTab === 'stories' && (
               <button 
+                type="button"
                 onClick={async () => {
                   setIsPosting(true);
                 }}
-                className="px-5 py-3 bg-accent text-black font-bold text-sm rounded-sm hover:bg-accent-hover transition-all flex items-center gap-2"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover sm:text-sm"
               >
-                <Plus size={18} /> {t('newPostBtn')}
+                <Plus size={15} strokeWidth={2.5} /> {t('newPostBtn')}
               </button>
             )}
             </div>
@@ -89,8 +91,8 @@ export function TurismoPage() {
         />
       </div>
 
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 md:px-8">
-        <div className="pt-6 pb-12">
+      <div className="mx-auto max-w-7xl px-3 sm:px-5 lg:px-8">
+        <div className="pb-10 pt-3 sm:pt-5">
           {activeTab === 'stories' ? (
             <TurismoStories 
               isPostingExternal={isPosting} 

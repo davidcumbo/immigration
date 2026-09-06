@@ -932,21 +932,23 @@ export function TurismoJourneyList({
 
       {/* 3. MAIN GRID VIEW (LIST OF ALL JOURNEYS) */}
       {!isEditing && !activeJourney && (
-        <div className="space-y-6">
-          <div className="flex justify-between items-center pb-4 border-b border-surface text-left">
-            <div>
-              <p className="text-xs text-muted-foreground font-semibold">
+        <div className="space-y-4 sm:space-y-5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 text-left sm:px-4">
+            <div className="min-w-0">
+              <p className="line-clamp-2 text-xs font-medium leading-5 text-muted-foreground sm:line-clamp-1">
                 {t('discoverShareAchievements')}
               </p>
             </div>
             
             {currentUserId && (
               <button
+                type="button"
                 onClick={handleCreateNew}
-                className="flex items-center gap-1.5 rounded-sm border border-accent bg-accent px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-accent-hover active:scale-95"
+                aria-label={t('createExperienceBtn')}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-accent bg-accent px-2.5 text-xs font-bold text-black transition-colors hover:bg-accent-hover active:scale-[0.98] sm:h-9 sm:px-3"
               >
-                <Plus size={12} />
-                <span>{t('createExperienceBtn')}</span>
+                <Plus size={14} strokeWidth={2.5} />
+                <span className="hidden min-[360px]:inline">{t('createExperienceBtn')}</span>
               </button>
             )}
           </div>
@@ -959,7 +961,7 @@ export function TurismoJourneyList({
               </p>
             </div>
           ) : journeys.length === 0 ? (
-            <div className="text-center py-32 border border-dashed border-surface rounded-sm max-w-md mx-auto">
+            <div className="mx-auto max-w-md rounded-lg border border-dashed border-border px-4 py-16 text-center sm:py-20">
               <div className="w-14 h-14 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
                 <Compass size={24} />
               </div>
@@ -971,15 +973,16 @@ export function TurismoJourneyList({
               </p>
               {currentUserId && (
                 <button
+                  type="button"
                   onClick={handleCreateNew}
-                    className="mt-4 rounded-sm bg-accent px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                    className="mt-4 h-9 rounded-md bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover sm:text-sm"
                 >
                   {t('startInteractiveJourney')}
                 </button>
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1 text-left">
+            <div className="grid grid-cols-1 gap-3 text-left min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {journeys.map((journey) => {
                 const isDraft = journey.status === 'draft';
                 return (
@@ -988,28 +991,28 @@ export function TurismoJourneyList({
                     onClick={() => handleOpenJourney(journey)}
                     onPointerEnter={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
                     onTouchStart={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
-                    className="group bg-background border border-surface hover:border-accent/40 rounded-sm overflow-hidden transition-all cursor-pointer flex flex-col h-[340px]"
+                    className="group flex min-h-0 cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors hover:border-accent/50"
                   >
                     {/* Journey Image Thumbnail */}
                     {journey.media_url ? (
-                      <div className="w-full h-40 relative bg-zinc-950">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-black sm:aspect-[16/11]">
                         <img
                           src={journey.media_url}
                           alt={journey.title}
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           referrerPolicy="no-referrer"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-60" />
+                        <div className="absolute inset-x-0 bottom-0 h-12 bg-black/20" />
                         
                         {/* Draft Badge */}
                         {isDraft && (
-                          <span className="absolute left-3 top-3 rounded-sm border border-border bg-black/70 px-2 py-0.5 text-xs font-bold text-white">
+                          <span className="absolute left-2 top-2 rounded-md border border-border bg-black/80 px-2 py-0.5 text-[11px] font-bold text-white">
                             {t('draft')}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <div className="w-full h-40 bg-zinc-900 border-b border-surface flex flex-col items-center justify-center gap-1.5 text-muted-foreground">
+                      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1.5 border-b border-border bg-surface-2 text-muted-foreground sm:aspect-[16/11]">
                         <Compass size={24} className="text-zinc-700" />
                         <span className="text-xs font-semibold">
                           {t('noMainPhoto')}
@@ -1018,62 +1021,65 @@ export function TurismoJourneyList({
                     )}
 
                     {/* Journey Details */}
-                    <div className="p-4 flex flex-col justify-between flex-1">
+                    <div className="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
                       <div className="space-y-1.5 text-left">
                         {/* Author info */}
-                        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-1">
-                          <Avatar src={journey.user_avatar} className="w-3.5 h-3.5 rounded-full" />
-                          <span className="truncate max-w-[120px]">{journey.user_name || t('userSingular')}</span>
+                        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                          <Avatar src={journey.user_avatar} className="h-4 w-4 rounded-full" />
+                          <span className="max-w-[150px] truncate">{journey.user_name || t('userSingular')}</span>
                         </div>
 
-                        <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-accent">
+                        <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-accent sm:text-[15px]">
                           {journey.title}
                         </h3>
                         
                         {journey.objective && (
-                          <p className="line-clamp-2 text-xs font-semibold leading-relaxed text-muted-foreground">
+                          <p className="line-clamp-2 text-xs font-medium leading-5 text-muted-foreground">
                             {journey.objective}
                           </p>
                         )}
                       </div>
 
                       {/* Footer Actions */}
-                      <div className="flex items-center justify-between pt-3 border-t border-surface mt-3 shrink-0">
-                        <span className="text-xs font-semibold text-accent flex items-center gap-1 group-hover:underline">
+                      <div className="mt-3 flex shrink-0 items-center justify-between border-t border-border pt-2.5">
+                        <span className="flex items-center gap-1 text-xs font-semibold text-accent group-hover:underline">
                           <span>{t('viewWeb')}</span>
                           <span>➔</span>
                         </span>
 
                         {/* Actions group */}
-                        <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                           <button
+                            type="button"
                             onClick={() => {
                               setShareJourney(journey);
                               setShareJourneySteps([]);
                               setShowJourneyShare(true);
                             }}
-                            className="p-1 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm transition-colors"
+                            className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground"
                             title={t('shareBtn')}
                           >
-                            <Share2 size={11} className="text-accent" />
+                            <Share2 size={13} className="text-accent" />
                           </button>
 
                           {/* Owner buttons */}
                           {currentUserId === journey.user_id && (
                             <>
                               <button
+                                type="button"
                                 onClick={() => handleEditJourney(journey)}
-                                className="p-1 bg-surface border border-surface-2 text-zinc-400 hover:text-foreground rounded-sm transition-colors"
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground"
                                 title={t('editBtn')}
                               >
-                                <Edit3 size={11} />
+                                <Edit3 size={13} />
                               </button>
                               <button
+                                type="button"
                                 onClick={(e) => handleDeleteJourney(journey.id, e)}
-                                className="p-1 bg-accent/15 border border-accent/20 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-colors"
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent transition-colors hover:bg-accent hover:text-black"
                                 title={t('deleteTitle')}
                               >
-                                <Trash2 size={11} />
+                                <Trash2 size={13} />
                               </button>
                             </>
                           )}
