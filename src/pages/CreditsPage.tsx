@@ -124,7 +124,13 @@ export function CreditsPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const queryClient = useQueryClient();
-  const dashboardKey = queryKeys.credits.dashboard(session?.user.id);
+  // Memoised: the key is a dependency of `loadAll` below, which the mount
+  // effect depends on. A fresh array per render would re-create `loadAll` per
+  // render and re-run that effect on every render (a fetch per render).
+  const dashboardKey = useMemo(
+    () => queryKeys.credits.dashboard(session?.user.id),
+    [session?.user.id],
+  );
   const cached = queryClient.getQueryData<any>(dashboardKey);
 
   const [wallet, setWallet] = useState<CreditWallet | null>(() => cached?.wallet || null);

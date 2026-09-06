@@ -113,7 +113,13 @@ export function RelationshipsPage() {
   const [filterGender, setFilterGender] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const queryClient = useQueryClient();
-  const relationshipsKey = queryKeys.admin.relationships(user?.id, language);
+  // Memoised: the key is a dependency of `loadDatingData` below, which the
+  // mount effect depends on. A fresh array per render would re-create that
+  // callback per render and re-run the effect on every render.
+  const relationshipsKey = React.useMemo(
+    () => queryKeys.admin.relationships(user?.id, language),
+    [user?.id, language],
+  );
   const cachedRelationships = queryClient.getQueryData<any>(relationshipsKey);
 
   // Real people who opted into discovery (dating_profiles.participating), and the

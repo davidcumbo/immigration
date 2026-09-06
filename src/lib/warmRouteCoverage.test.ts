@@ -46,6 +46,25 @@ describe('route-wide warm return coverage', () => {
     expect(source).toContain('queryClient.setQueryData(queryKeys.messages.conversations(userId), convs)');
   });
 
+  // A warm-snapshot key is an array literal rebuilt on every call, so any page
+  // that feeds one into a hook dependency list has to memoise it. Unmemoised,
+  // its identity changed on every render, every effect and callback depending
+  // on it re-ran on every render, and the page settled into a permanent
+  // re-render loop — the admin panel juddered and its charts, restarted each
+  // frame, never finished drawing.
+  const keysUsedAsHookDeps: [string, string][] = [
+    ['../pages/AdminPage.tsx', 'adminPageKey'],
+    ['../pages/CreditsPage.tsx', 'dashboardKey'],
+    ['../pages/EmployeeDashboardPage.tsx', 'dashboardKey'],
+    ['../pages/RelationshipsPage.tsx', 'relationshipsKey'],
+  ];
+
+  it.each(keysUsedAsHookDeps)('%s memoises %s before using it as a hook dependency', (path, name) => {
+    expect(read(path)).toMatch(
+      new RegExp(`const ${name} = (?:React\\.)?useMemo\\(\\s*\\(\\) => queryKeys\\.`),
+    );
+  });
+
   it('private warm snapshots remain viewer scoped', () => {
     expect(queryKeys.credits.dashboard('user-a')).not.toEqual(queryKeys.credits.dashboard('user-b'));
     expect(queryKeys.admin.page('user-a', 'geral')).not.toEqual(queryKeys.admin.page('user-b', 'geral'));

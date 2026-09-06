@@ -346,7 +346,16 @@ export function AdminPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'publicity_cover_chat' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths';
-  const adminPageKey = queryKeys.admin.page(session?.user.id, activeTab);
+  // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
+  // call, and this key is a dependency of both the warm-restore effect and the
+  // snapshot-write effect below. Unmemoised, its identity changed on every
+  // render, so those two effects fired on every render and traded snapshots
+  // back and forth — a permanent re-render loop that starved the main thread
+  // (blank charts, stat cards frozen mid fade-in, the whole panel juddering).
+  const adminPageKey = useMemo(
+    () => queryKeys.admin.page(session?.user.id, activeTab),
+    [session?.user.id, activeTab],
+  );
   const cachedAdminPage = queryClient.getQueryData<any>(adminPageKey);
   const setActiveTab = (tab: string) => {
     setSearchParams({ tab });

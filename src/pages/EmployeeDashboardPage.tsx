@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -35,7 +35,13 @@ export function EmployeeDashboardPage() {
   const { addToast } = useToast();
   const { profile } = useAuth();
   const queryClient = useQueryClient();
-  const dashboardKey = queryKeys.admin.employeeDashboard(profile?.id);
+  // Memoised: the key is a dependency of `load` below, which the mount effect
+  // depends on. A fresh array per render would re-create `load` per render and
+  // re-run that effect on every render (a fetch per render).
+  const dashboardKey = useMemo(
+    () => queryKeys.admin.employeeDashboard(profile?.id),
+    [profile?.id],
+  );
   const cached = queryClient.getQueryData<any>(dashboardKey);
 
   const [access, setAccess] = useState(() => cached?.access || false);
