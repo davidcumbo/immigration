@@ -2142,6 +2142,8 @@ const en: Record<string, string> = {
   "storyReplyPlaceholder": "Reply to",
   "storyReplySent": "Reply sent!",
   "needLoginToMessage": "Log in to send messages.",
+  "storyReplySentLabel": "You replied to the story",
+  "storyReplyReceivedLabel": "Replied to your story",
   "adPreviewAlt": "Ad preview",
   "editArticle": "Edit Article",
   "deleteArticle": "Delete Article",

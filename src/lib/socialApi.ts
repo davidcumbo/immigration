@@ -116,6 +116,9 @@ export interface MessageSendIntent {
   replyToId?: string;
   businessId?: string;
   accommodationId?: string;
+  /** Story this message replies to, and a snapshot of its media_url — see worker/index.ts handleMessageCreate. */
+  storyId?: string;
+  storyPreviewUrl?: string;
 }
 
 /**

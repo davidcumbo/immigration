@@ -1168,13 +1168,16 @@ interface MessageTableConfig {
   supportsReply: boolean;
   supportsBusiness: boolean;
   supportsAccommodation: boolean;
+  supportsStoryReply: boolean;
   gateCompliance?: boolean;
 }
 
 const MESSAGE_TABLES: Record<"direct" | "admin", MessageTableConfig> = {
-  direct: { table: "direct_messages", textField: "content", supportsImage: false, supportsReply: false, supportsBusiness: true, supportsAccommodation: true, gateCompliance: true },
-  admin: { table: "admin_user_messages", textField: "message", supportsImage: true, supportsReply: true, supportsBusiness: false, supportsAccommodation: false },
+  direct: { table: "direct_messages", textField: "content", supportsImage: false, supportsReply: false, supportsBusiness: true, supportsAccommodation: true, supportsStoryReply: true, gateCompliance: true },
+  admin: { table: "admin_user_messages", textField: "message", supportsImage: true, supportsReply: true, supportsBusiness: false, supportsAccommodation: false, supportsStoryReply: false },
 };
+
+const STORY_PREVIEW_URL_MAX_LENGTH = 2048;
 
 async function handleMessageCreate(request: Request, env: Env, kind: "direct" | "admin"): Promise<Response> {
   const token = getBearerToken(request);
@@ -1198,6 +1201,11 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   const replyToId = cfg.supportsReply && typeof body.replyToId === "string" ? body.replyToId : undefined;
   const businessId = cfg.supportsBusiness && typeof body.businessId === "string" ? body.businessId : undefined;
   const accommodationId = cfg.supportsAccommodation && typeof body.accommodationId === "string" ? body.accommodationId : undefined;
+  const storyId = cfg.supportsStoryReply && typeof body.storyId === "string" ? body.storyId : undefined;
+  // A denormalized copy of the story's media_url, not a live join — see the migration
+  // that added this column. Display-only, so it gets the same light validation as
+  // imageUrl above (length cap), not a check that it resolves to a real story.
+  const storyPreviewUrl = cfg.supportsStoryReply && typeof body.storyPreviewUrl === "string" ? body.storyPreviewUrl : undefined;
 
   if (typeof receiverId !== "string" || !UUID_RE.test(receiverId)) {
     return json({ error: "Invalid receiverId.", code: "INVALID_INPUT" }, 400);
@@ -1217,6 +1225,12 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   }
   if (accommodationId !== undefined && !UUID_RE.test(accommodationId)) {
     return json({ error: "Invalid accommodationId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (storyId !== undefined && !UUID_RE.test(storyId)) {
+    return json({ error: "Invalid storyId.", code: "INVALID_INPUT" }, 400);
+  }
+  if (storyPreviewUrl !== undefined && storyPreviewUrl.length > STORY_PREVIEW_URL_MAX_LENGTH) {
+    return json({ error: "Invalid storyPreviewUrl.", code: "INVALID_INPUT" }, 400);
   }
   const messageId = typeof body.id === "string" && UUID_RE.test(body.id) ? body.id : crypto.randomUUID();
 
@@ -1243,6 +1257,8 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
   if (replyToId !== undefined) payload.reply_to_id = replyToId;
   if (businessId !== undefined) payload.business_id = businessId;
   if (accommodationId !== undefined) payload.accommodation_id = accommodationId;
+  if (storyId !== undefined) payload.story_id = storyId;
+  if (storyPreviewUrl !== undefined) payload.story_preview_url = storyPreviewUrl;
 
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${cfg.table}`, {
     method: "POST",
@@ -1263,6 +1279,14 @@ async function handleMessageCreate(request: Request, env: Env, kind: "direct" | 
       return json({ success: true, id: messageId });
     }
     if (errBody?.code === "23503") {
+      // story_id's FK can legitimately go stale — the reply's own story can expire and be
+      // hard-deleted by delete_expired_turism_post() in the moments between opening the
+      // reply box and hitting send. Distinguish it from a bad receiverId so the toast
+      // does not blame the wrong thing.
+      const detail = typeof (errBody as { details?: unknown }).details === "string" ? (errBody as { details: string }).details : "";
+      if (detail.includes("story_id")) {
+        return json({ error: "That story is no longer available.", code: "INVALID_INPUT" }, 400);
+      }
       return json({ error: "That recipient does not exist.", code: "INVALID_INPUT" }, 400);
     }
     console.error(`${cfg.table} insert failed:`, r.status, errBody);

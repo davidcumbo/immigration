@@ -364,7 +364,13 @@ export function StoryLightbox({
     if (!text || sendingReply) return;
     setSendingReply(true);
     try {
-      await messageApi.sendDirect({ id: crypto.randomUUID(), receiverId: target.user_id, text });
+      await messageApi.sendDirect({
+        id: crypto.randomUUID(),
+        receiverId: target.user_id,
+        text,
+        storyId: target.id,
+        storyPreviewUrl: target.media_url || undefined,
+      });
       setReplyText('');
       addToast(t('storyReplySent'), 'success');
     } catch (err) {

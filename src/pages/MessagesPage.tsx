@@ -67,7 +67,7 @@ import {
  * the column. Keep these in sync with the UI, not with the table.
  */
 const ADMIN_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, message, image_url, reply_to_id, is_read, created_at';
-const DIRECT_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, content, business_id, accommodation_id, is_read, created_at';
+const DIRECT_MESSAGE_COLUMNS = 'id, sender_id, receiver_id, content, business_id, accommodation_id, story_id, story_preview_url, is_read, created_at';
 
 interface Conversation {
   id: string;
@@ -1460,6 +1460,21 @@ export function MessagesPage() {
                                         Respondeu a: "{messages.find(m => m.id === msg.reply_to_id)?.message?.slice(0, 45) || 'Mensagem apagada'}..."
                                      </div>
                                    </div>
+                                )}
+                                {/* Instagram-style story reply: a small thumbnail snapshot of the story's
+                                    own photo (see story_preview_url on the migration), not a live join —
+                                    it keeps rendering after the story itself expires and is hard-deleted. */}
+                                {msg.story_preview_url && (
+                                  <div className={cn("mb-1 flex items-center gap-2 px-2", isMe ? "flex-row-reverse" : "flex-row")}>
+                                    <img
+                                      src={msg.story_preview_url}
+                                      alt=""
+                                      className="h-14 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border"
+                                    />
+                                    <span className="text-[11px] font-semibold text-muted-foreground">
+                                      {isMe ? t('storyReplySentLabel') : t('storyReplyReceivedLabel')}
+                                    </span>
+                                  </div>
                                 )}
                                 <div className={cn(
                                   "relative cursor-pointer text-sm leading-5",
