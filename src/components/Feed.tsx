@@ -15,6 +15,7 @@ import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
+import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
@@ -1312,6 +1313,16 @@ export function Feed() {
                   // stale cached item render as the wrong card entirely — an unknown
                   // shape must render nothing, never fall through to another card.
                   if (item.type === 'post') {
+                    // A poll post gets its own compact, EventFeedCard-style preview in
+                    // the feed — question + vote count, click-through to the permalink
+                    // — rather than the full interactive voting UI PostCard renders
+                    // inline for every other post type. Voting, results and comments
+                    // all live on /post/:id, where PostCard renders the full poll.
+                    if (item.poll) {
+                      return (
+                        <PollFeedCard key={item.id} post={item} session={session} className="mb-0" />
+                      );
+                    }
                     return (
                       <PostCard key={item.id} post={item} session={session} className="mb-0" priority={index === 0} />
                     );

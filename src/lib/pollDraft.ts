@@ -120,6 +120,33 @@ export interface Poll {
 }
 
 /**
+ * Whole-number percentages that always sum to exactly 100 (when there is at least
+ * one vote) — the largest-remainder method. Rounding each option's share
+ * independently (`Math.round`) is what let three options tied at 1 vote each
+ * render as 33/33/33, summing to 99 instead of 100: every fractional remainder
+ * gets silently dropped. This instead floors every share, then hands the leftover
+ * points (100 minus the sum of the floors — always a small integer, one per
+ * option that lost the most to flooring) to the options with the largest
+ * remainders, so the values shown always add up to the total they describe.
+ */
+function allocatePercentages(counts: number[]): number[] {
+  const total = counts.reduce((sum, c) => sum + c, 0);
+  if (total === 0) return counts.map(() => 0);
+
+  const shares = counts.map((c) => (c / total) * 100);
+  const floors = shares.map((s) => Math.floor(s));
+  const remainders = shares.map((s, i) => ({ index: i, remainder: s - floors[i] }));
+  let leftover = 100 - floors.reduce((sum, f) => sum + f, 0);
+
+  remainders.sort((a, b) => b.remainder - a.remainder);
+  const result = [...floors];
+  for (let i = 0; i < remainders.length && leftover > 0; i++, leftover--) {
+    result[remainders[i].index] += 1;
+  }
+  return result;
+}
+
+/**
  * Row (however it was embedded) -> view model, deriving `closed` and per-option
  * `percentage` at read time — same "derive, don't store" spirit as resolvePostSlides.
  *
@@ -135,6 +162,7 @@ export function mapPollRow(row: PollRow | PollRow[] | null | undefined): Poll | 
   if (!single) return null;
   const options = [...(single.options || [])].sort((a, b) => a.position - b.position);
   const totalVotes = options.reduce((sum, o) => sum + o.votes_count, 0);
+  const percentages = allocatePercentages(options.map((o) => o.votes_count));
   return {
     id: single.id,
     question: single.question,
@@ -143,12 +171,12 @@ export function mapPollRow(row: PollRow | PollRow[] | null | undefined): Poll | 
     creatorId: single.creator_id,
     closed: new Date(single.expires_at).getTime() < Date.now(),
     totalVotes,
-    options: options.map((o) => ({
+    options: options.map((o, i) => ({
       id: o.id,
       position: o.position,
       label: o.label,
       votesCount: o.votes_count,
-      percentage: totalVotes === 0 ? 0 : Math.round((o.votes_count / totalVotes) * 1000) / 10,
+      percentage: percentages[i],
     })),
   };
 }
