@@ -100,7 +100,7 @@ export function EmigrationProcessPage() {
                   {/* Step Marker */}
                   <div className={cn(
                     "w-16 h-16 rounded-full flex items-center justify-center shrink-0 z-10 border",
-                    status === 'completed' ? "bg-accent text-accent-foreground border-accent" :
+                    status === 'completed' ? "bg-cta text-cta-foreground border-cta" :
                     status === 'current' ? "bg-accent/10 text-accent border-accent/20" : "bg-surface-2 text-muted-foreground border-border"
                   )}>
                     <Icon size={28} />

@@ -48,7 +48,7 @@ export function ProfileSkeleton() {
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-4 w-96" />
         <div className="flex gap-3">
-          <button type="button" disabled className="min-h-10 rounded-sm bg-accent px-5 font-bold text-black disabled:opacity-60">Seguir</button>
+          <button type="button" disabled className="min-h-10 rounded-sm bg-cta px-5 font-bold text-cta-foreground disabled:opacity-60">Seguir</button>
           <button type="button" disabled className="min-h-10 rounded-sm border border-border bg-surface px-5 font-bold text-foreground disabled:opacity-60">Mensagem</button>
         </div>
       </div>

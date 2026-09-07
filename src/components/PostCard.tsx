@@ -748,7 +748,7 @@ const PostCardImpl: React.FC<{
                 <button
                   onClick={confirmReportPost}
                   disabled={isReporting || !canSubmitReport}
-                  className="flex-1 py-3 bg-accent text-accent-foreground font-bold text-sm rounded-sm border border-accent hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 py-3 bg-cta text-cta-foreground font-bold text-sm rounded-sm border border-cta hover:bg-cta-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isReporting ? <Loader2 size={16} className="animate-spin" /> : t('report') || 'Denunciar'}
                 </button>
@@ -893,7 +893,7 @@ const PostCardImpl: React.FC<{
                    e.stopPropagation();
                    handleAction(() => openBooking(post.author.id!));
                  }}
-                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+                 className="px-2.5 md:px-4 py-1.5 md:py-1 bg-cta text-cta-foreground font-bold rounded-full text-sm hover:bg-cta-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
               >
                 <Calendar size={14} className="shrink-0 text-accent-foreground" />
                 <span className="hidden md:inline">{t('bookNow')}</span>

@@ -355,7 +355,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                           className={cn(
                             "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
                             selectedGroupIds.includes(group.id)
-                              ? "bg-accent text-black border-accent"
+                              ? "bg-cta text-cta-foreground border-cta"
                               : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
                           )}
                         >
@@ -418,7 +418,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 {/* Editing is image/slide-post only (see the video branch of
                     handleCreatePost), so switching to Video mid-edit isn't offered. */}
                 {editingPostId ? (
-                  <div className="px-3 py-1.5 rounded-sm bg-accent text-black flex items-center gap-2 text-sm font-bold">
+                  <div className="px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-2 text-sm font-bold">
                     <ImageIcon size={16} />
                     {t('photo')}
                   </div>
@@ -428,7 +428,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       onClick={() => setPostType('image')}
                       className={cn(
                         "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                        postType === 'image' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
+                        postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <ImageIcon size={16} />
@@ -438,7 +438,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       onClick={() => setPostType('video')}
                       className={cn(
                         "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                        postType === 'video' ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
+                        postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <Video size={16} />
@@ -476,7 +476,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 <button
                   onClick={handleCreatePost}
                   disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newPostVideoUrl.trim())}
-                  className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-black border border-accent font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                  className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
                   {createPostMutation.isPending
                     ? t('posting')

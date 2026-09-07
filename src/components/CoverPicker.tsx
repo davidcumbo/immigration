@@ -58,7 +58,7 @@ export const CoverPicker: React.FC<CoverPickerProps> = ({ open, value, onSelect,
                     className={cn(
                       "px-3 py-1.5 rounded-sm border text-xs font-semibold whitespace-nowrap transition-all shrink-0",
                       category === c.id
-                        ? "bg-accent text-accent-foreground border-accent"
+                        ? "bg-cta text-cta-foreground border-cta"
                         : "bg-surface-2 text-muted-foreground border-border hover:text-foreground hover:border-accent/30"
                     )}
                   >

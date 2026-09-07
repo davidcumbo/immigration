@@ -1334,7 +1334,7 @@ export function MessagesPage() {
                   {selectedConv.type === 'admin' && paymentAssistanceActive && (
                     <button
                       onClick={() => setShowPaymentModal(true)}
-                      className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-black text-black transition-opacity hover:opacity-90"
+                      className="flex h-9 items-center gap-1.5 rounded-full bg-cta px-3 text-xs font-black text-cta-foreground transition-opacity hover:opacity-90"
                     >
                       <Landmark size={15} />
                       <span className="hidden sm:inline">{t('finPay') || 'Pagar'}</span>
@@ -1353,7 +1353,7 @@ export function MessagesPage() {
                     >
                       <Calendar size={15} />
                       {bookings.length > 0 && !showServices && (
-                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-accent text-[9px] font-black text-black">
+                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-accent text-[9px] font-black text-accent-foreground">
                           {bookings.length}
                         </span>
                       )}
@@ -1465,7 +1465,7 @@ export function MessagesPage() {
                                   "relative cursor-pointer text-sm leading-5",
                                   hasText ? "px-3.5 py-2.5" : "p-0",
                                   isMe
-                                    ? "rounded-[18px] rounded-br-md bg-accent font-medium text-black"
+                                    ? "rounded-[18px] rounded-br-md bg-cta font-medium text-cta-foreground"
                                     : "rounded-[18px] rounded-bl-md bg-surface-2 font-medium text-foreground",
                                   msg.pending && "opacity-70",
                                   msg.failed && "ring-1 ring-red-500/60"
@@ -1651,7 +1651,7 @@ export function MessagesPage() {
                   <button 
                     onClick={() => handleSendMessage()} 
                     disabled={(!newMessage.trim() && !uploadingImage) || loadingMessages} 
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-black transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-5"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cta text-cta-foreground transition-all hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-5"
                   >
                     <span className="hidden text-xs font-black sm:inline">{t('send')}</span>
                     <Send size={16} className="sm:ml-2" />

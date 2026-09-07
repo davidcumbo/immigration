@@ -228,7 +228,7 @@ export function formatMoney(amount: number, currency: string, locale?: string): 
 }
 
 export const primaryButtonClass =
-  'flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent ' +
+  'flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta ' +
   'font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40';
 
 export const secondaryButtonClass =

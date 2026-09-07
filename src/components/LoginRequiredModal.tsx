@@ -53,7 +53,7 @@ export const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ isOpen, 
                 onClose();
                 navigate('/auth');
               }}
-              className="w-full py-4 bg-accent text-accent-foreground font-bold rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 group"
+              className="w-full py-4 bg-cta text-cta-foreground font-bold rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-2 group"
             >
               {t('goToLogin')}
               <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />

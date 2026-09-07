@@ -212,7 +212,7 @@ export default function MyGroups() {
             {!searchQuery && (
               <Link 
                 to="/community" 
-                className="mt-6 inline-block px-8 py-3 bg-accent text-accent-foreground rounded-sm text-sm font-semibold hover:bg-accent-hover transition-colors"
+                className="mt-6 inline-block px-8 py-3 bg-cta text-cta-foreground rounded-sm text-sm font-semibold hover:bg-cta-hover transition-colors"
               >
                 {t('exploreCommunities')}
               </Link>
@@ -268,7 +268,7 @@ export default function MyGroups() {
                         className={cn(
                           "p-2.5 rounded-sm border transition-all z-20 shrink-0",
                           isPinned 
-                            ? "bg-accent text-accent-foreground border-accent hover:opacity-90" 
+                            ? "bg-cta text-cta-foreground border-cta hover:opacity-90" 
                             : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
                         )}
                       >

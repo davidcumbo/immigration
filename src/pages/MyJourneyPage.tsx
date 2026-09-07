@@ -2949,7 +2949,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
         <PageHeader
           backTo="/"
           icon={
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-black">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
               <Compass size={16} />
             </div>
           }
@@ -3009,7 +3009,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               </div>
               <button
                 onClick={handlePrimaryJourneyAction}
-                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-accent px-4 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] sm:self-auto"
+                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-cta px-4 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] sm:self-auto"
               >
                 Continuar <ArrowRight size={14} />
               </button>
@@ -3060,7 +3060,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <section className="rounded-xl border border-border bg-surface p-5 sm:p-7">
                   <div className="mx-auto max-w-4xl">
                     <div className="flex items-start gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-black">1</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-accent-foreground">1</span>
                       <div>
                         <h2 className="text-base font-bold text-foreground">Começa pela tua situação atual</h2>
                         <p className="mt-1 text-sm leading-6 text-muted-foreground">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
@@ -3069,7 +3069,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     <button
                       onClick={() => handleUpdateProfile({ planning_stage: 'exploring' })}
-                      className="group flex items-start gap-3 rounded-xl bg-accent p-5 text-left text-black transition-colors hover:bg-[#1a8cd8]"
+                      className="group flex items-start gap-3 rounded-xl bg-cta p-5 text-left text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
                     >
                       <Compass size={18} className="mt-0.5 shrink-0" />
                       <span><strong className="block text-sm font-black">Ainda não tenho uma ideia</strong><span className="mt-1 block text-xs font-semibold leading-5">Converso com o Panfilo.ai para descobrir destinos, opções legais e criar o plano do zero.</span></span>
@@ -3097,7 +3097,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={handleStartDiscoveryChat}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       <MessageSquare size={14} /> {t('startConversation')}
                     </button>
@@ -3124,7 +3124,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                   <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
                     <button
                       onClick={() => setIsDiscoveryChatOpen(true)}
-                      className="flex items-center justify-center gap-2 px-8 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="flex items-center justify-center gap-2 px-8 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       <MessageSquare size={14} /> {t('continueConversation')}
                     </button>
@@ -3286,7 +3286,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                             ? handleSubmitDiscoveryField(activeField, 'true')
                                             : setFieldGatesPassed(prev => ({ ...prev, [activeField]: true }))
                                         )}
-                                        className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                                        className="flex-1 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                                       >
                                         {t('yes')}
                                       </button>
@@ -3341,7 +3341,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                       <button
                                         onClick={() => handleSubmitDiscoveryField(activeField)}
                                         disabled={!draft}
-                                        className="px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35 shrink-0"
+                                        className="px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35 shrink-0"
                                       >
                                         OK
                                       </button>
@@ -3378,7 +3378,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                               className={cn(
                                                 "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
                                                 draft === 'true'
-                                                  ? "bg-accent text-accent-foreground border-accent"
+                                                  ? "bg-cta text-cta-foreground border-cta"
                                                   : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
                                               )}
                                             >
@@ -3389,7 +3389,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                               className={cn(
                                                 "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
                                                 draft === 'false'
-                                                  ? "bg-accent text-accent-foreground border-accent"
+                                                  ? "bg-cta text-cta-foreground border-cta"
                                                   : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
                                               )}
                                             >
@@ -3430,7 +3430,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                                   <button
                                     onClick={() => handleSubmitDiscoveryFields(activeFields)}
                                     disabled={!anyFilled}
-                                    className="w-full px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35"
+                                    className="w-full px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-35"
                                   >
                                     OK
                                   </button>
@@ -3443,7 +3443,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                               <div className="mt-3 pt-3 border-t border-border/60 flex gap-2">
                                 <button
                                   onClick={() => handleAnswerYesNoCheck('yes')}
-                                  className="flex-1 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                                  className="flex-1 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                                 >
                                   {t('yes')}
                                 </button>
@@ -3481,7 +3481,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           <span className="font-semibold">{t('discoveryReplyFailed')}</span>
                           <button
                             onClick={handleRetryDiscoveryReply}
-                            className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
+                            className="flex shrink-0 items-center gap-1.5 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
                           >
                             <RotateCcw size={11} /> {t('retry')}
                           </button>
@@ -3522,7 +3522,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       onClick={() => handleSendDiscoveryMessage()}
                       disabled={isDiscoverySending || !discoveryInput.trim()}
                       title={t('send')}
-                      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
+                      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
                     >
                       <Send size={14} />
                     </button>
@@ -3660,7 +3660,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <button
                       onClick={handleResetJourney}
                       disabled={isResetting}
-                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                      className="flex items-center justify-center gap-2 px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
                     >
                       {isResetting ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
                       {t('confirmRestart')}
@@ -4054,7 +4054,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'history' && (
                       <div className="space-y-3">
                         <div className="mb-4 flex gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-black">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
                             <Sparkles size={14} />
                           </div>
                           <div>
@@ -4096,7 +4096,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {wizardStep < PROFILE_WIZARD_STEPS.length - 1 ? (
                       <button
                         onClick={() => setWizardStep((s) => Math.min(PROFILE_WIZARD_STEPS.length - 1, s + 1))}
-                        className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                        className="flex items-center justify-center px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                       >
                         {t('next')}
                       </button>
@@ -4104,7 +4104,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <button
                         onClick={handleFinishProfileAndAnalyze}
                         disabled={isAnalyzingSituation}
-                        className="flex items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-wait disabled:opacity-50"
+                        className="flex items-center justify-center gap-2 rounded-lg bg-cta px-5 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-wait disabled:opacity-50"
                       >
                         {isAnalyzingSituation ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                         {isAnalyzingSituation ? t('analyzingSituation') : 'Guardar e analisar a minha situação'}
@@ -4237,7 +4237,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           index > 0 && "sm:border-l sm:border-border",
                           index > 1 && "border-t border-border sm:border-t-0"
                         )}>
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-black text-black">{step.number}</span>
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[10px] font-black text-accent-foreground">{step.number}</span>
                           <p className="truncate text-[11px] font-bold text-foreground">{step.title}</p>
                         </div>
                       ))}
@@ -4280,7 +4280,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     {(!profile?.destination_country || !profile?.visa_type) ? (
                       <button
                         onClick={handleOpenProfileWizard}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cta px-3 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
                       >
                         <User size={14} /> Completar perfil primeiro
                       </button>
@@ -4288,7 +4288,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       <button
                         onClick={() => void handleAutoListDocuments()}
                         disabled={isAutoListing}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cta px-3 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
                       >
                         {isAutoListing ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
                         {documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}
@@ -4394,7 +4394,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                     <button 
                       onClick={handleGenerateDocument}
                       disabled={isGenerating || !genDocName}
-                      className="px-10 py-3 bg-accent text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 transform active:scale-95"
+                      className="px-10 py-3 bg-cta text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-35 flex items-center gap-3 transform active:scale-95"
                     >
                       {isGenerating ? (
                         <>
@@ -4428,7 +4428,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                           </button>
                           <button 
                             onClick={handleDownloadPDF}
-                            className="p-3 bg-accent hover:opacity-85 rounded-sm transition-all text-accent-foreground border border-accent/20"
+                            className="p-3 bg-cta hover:opacity-85 rounded-sm transition-all text-cta-foreground border border-accent/20"
                             title={t('downloadPdf')}
                           >
                             <Download size={14} />
@@ -4483,7 +4483,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 1 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -4727,7 +4727,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                         className={cn(
                           "w-full max-w-xs py-3.5 rounded-sm font-semibold text-xs transition-all border border-transparent",
                           docMetrics.l1.length > 0 && docMetrics.l1PendingApproval.length === 0
-                            ? "bg-accent border-accent/20 text-accent-foreground hover:opacity-95"
+                            ? "bg-cta border-accent/20 text-cta-foreground hover:opacity-95"
                             : "bg-background text-muted-foreground cursor-not-allowed border-border"
                         )}
                       >
@@ -4771,7 +4771,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       )}
                       <button 
                         onClick={() => setIsAddingDocument({ level: 2 })}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
+                        className="flex items-center gap-2 px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold hover:opacity-95 transition-all rounded-sm"
                       >
                         <Plus size={12} /> {t('addDocument')}
                       </button>
@@ -5080,7 +5080,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
               <div className="p-4 border-t border-border bg-surface flex justify-end">
                 <button 
                   onClick={() => setActiveGuide(null)} 
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
+                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
                 >
                   {t('understood') || 'Entendido'}
                 </button>
@@ -5165,7 +5165,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
+                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>
@@ -5307,7 +5307,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 </button>
                 <button 
                   onClick={handleDownloadPDF}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all"
+                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all"
                 >
                   {t('downloadAsPdf')}
                 </button>
@@ -5395,7 +5395,7 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
+                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm disabled:opacity-35"
                 >
                   {t('addNow') || 'Adicionar Agora'}
                 </button>

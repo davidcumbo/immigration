@@ -367,7 +367,7 @@ export function ImageCropperModal({
               </button>
               <button
                 onClick={handleConfirmCrop}
-                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all"
+                className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm flex items-center gap-1.5 hover:opacity-95 transition-all"
               >
                 <Check size={12} />
                 <span>{t('cropAndApply')}</span>

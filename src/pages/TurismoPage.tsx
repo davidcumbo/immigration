@@ -54,7 +54,7 @@ export function TurismoPage() {
                   onClick={() => setActiveTab('journeys')}
                   className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
                     activeTab === 'journeys'
-                      ? 'bg-accent text-black font-bold'
+                      ? 'bg-cta text-cta-foreground font-bold'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
                   }`}
                 >
@@ -65,7 +65,7 @@ export function TurismoPage() {
                   onClick={() => setActiveTab('stories')}
                   className={`flex-1 rounded-md px-3 text-xs font-semibold transition-colors sm:text-sm ${
                     activeTab === 'stories'
-                      ? 'bg-accent text-black font-bold'
+                      ? 'bg-cta text-cta-foreground font-bold'
                       : 'text-muted-foreground hover:text-foreground bg-transparent'
                   }`}
                 >
@@ -81,7 +81,7 @@ export function TurismoPage() {
                 onClick={async () => {
                   setIsPosting(true);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-accent bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover sm:text-sm"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cta bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover sm:text-sm"
               >
                 <Plus size={15} strokeWidth={2.5} /> {t('newPostBtn')}
               </button>

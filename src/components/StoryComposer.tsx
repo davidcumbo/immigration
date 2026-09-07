@@ -292,7 +292,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                   if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
                 }}
                 disabled={(mode === 'text' ? !text.trim() : !media) || busy}
-                className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-accent/20 bg-accent px-2.5 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
+                className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-accent/20 bg-cta px-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
               >
                 {busy && <Loader2 size={12} className="animate-spin" />}
                 <span>{t('postNow')}</span>
@@ -465,7 +465,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     </p>
                   </div>
                   <div className="flex w-full max-w-xs flex-col gap-2">
-                    <label className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-accent/20 bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
+                    <label className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-accent/20 bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] active:scale-[0.99]">
                       <Plus size={13} />
                       <span>{t('selectPhotoOrVideo')}</span>
                       <input

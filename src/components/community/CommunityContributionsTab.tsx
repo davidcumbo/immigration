@@ -25,7 +25,7 @@ import {
 const PAGE_SIZE = 25;
 const compactPrimaryActionClass =
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-accent ' +
-  'bg-accent px-3 py-2 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover ' +
+  'bg-cta px-3 py-2 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover ' +
   'disabled:pointer-events-none disabled:opacity-40';
 const compactSecondaryActionClass =
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-border ' +

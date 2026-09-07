@@ -300,7 +300,7 @@ function CreateScholarshipModal({ isOpen, onClose, onCreated }: { isOpen: boolea
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
           >
             {loading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
             {t('postScholarshipBtn')}
@@ -1803,7 +1803,7 @@ export function AdminPage() {
                 className={cn(
                   "w-full flex items-center gap-3 px-4 py-3 border rounded-sm transition-all text-left group text-xs font-semibold",
                   isActive
-                    ? "bg-accent border-accent text-accent-foreground"
+                    ? "bg-cta border-cta text-cta-foreground"
                     : "bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
                 )}
               >
@@ -2623,7 +2623,7 @@ export function AdminPage() {
                         <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
                           <div className={cn(
                             "max-w-[80%] p-4 rounded-sm space-y-2 group relative",
-                            isMe ? "bg-accent text-accent-foreground rounded-tr-none px-5" : "bg-surface border border-border rounded-tl-none px-5"
+                            isMe ? "bg-cta text-cta-foreground rounded-tr-none px-5" : "bg-surface border border-border rounded-tl-none px-5"
                           )}>
                             <p className={cn(
                               "text-xs font-semibold",
@@ -2712,7 +2712,7 @@ export function AdminPage() {
                       <button 
                         onClick={() => sendMessage(selectedUser.id)} 
                         disabled={actionLoading || (!adminMessage.trim() && !uploadingImage)} 
-                        className="p-4 bg-accent hover:opacity-95 text-accent-foreground rounded-sm transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
+                        className="p-4 bg-cta hover:opacity-95 text-cta-foreground rounded-sm transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
                       >
                         {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Send size={20} />}
                       </button>
@@ -2760,7 +2760,7 @@ export function AdminPage() {
                   </div>
                   <button 
                     onClick={() => setShowCreatePublicityModal(true)}
-                    className="px-6 py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
+                    className="px-6 py-3 bg-cta text-cta-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
                   >
                     <Plus size={16} /> {t('createNewAd')}
                   </button>
@@ -2799,7 +2799,7 @@ export function AdminPage() {
                               <button
                                 onClick={() => handleReviewAd(ad.id, true)}
                                 disabled={actionLoading}
-                                className="px-4 py-2 rounded-sm border border-accent bg-accent text-xs font-semibold text-accent-foreground hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
+                                className="px-4 py-2 rounded-sm border border-cta bg-cta text-xs font-semibold text-cta-foreground hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
                               >
                                 {t('approveAd')}
                               </button>
@@ -2851,7 +2851,7 @@ export function AdminPage() {
                     />
                     <button
                       onClick={handleCreateAdPlan}
-                      className="px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                      className="px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                     >
                       {t('newAdPlan')}
                     </button>
@@ -2970,7 +2970,7 @@ export function AdminPage() {
                   </div>
                   <button 
                     onClick={() => setShowCreateScholarshipModal(true)}
-                    className="px-6 py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
+                    className="px-6 py-3 bg-cta text-cta-foreground font-semibold rounded-sm text-xs hover:opacity-95 transition-all flex items-center gap-2 active:scale-95"
                   >
                     <Plus size={16} /> {t('postScholarship')}
                   </button>
@@ -3056,7 +3056,7 @@ export function AdminPage() {
                       });
                       setShowCreateBlogModal(true);
                     }}
-                    className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
+                    className="px-6 py-3 bg-cta hover:opacity-95 text-cta-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
                   >
                     <Plus size={16} /> {t('newArticle')}
                   </button>
@@ -3332,7 +3332,7 @@ export function AdminPage() {
                           </button>
                           <button
                             type="submit"
-                            className="flex items-center justify-center px-6 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+                            className="flex items-center justify-center px-6 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
                           >
                             {t('saveArticle')}
                           </button>
@@ -3361,7 +3361,7 @@ export function AdminPage() {
                     setAiInstructionForm({ title: '', category: 'general', content: '', is_active: true, metadata: {} });
                     setShowInstructionModal(true);
                   }}
-                  className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold text-xs rounded-sm flex items-center gap-2 transition-all active:scale-95"
+                  className="px-6 py-3 bg-cta hover:opacity-95 text-cta-foreground font-semibold text-xs rounded-sm flex items-center gap-2 transition-all active:scale-95"
                 >
                   <Plus size={16} /> {t('addInstructionMemory')}
                 </button>
@@ -3599,7 +3599,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-4 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95 text-xs"
+                          className="w-full py-4 bg-cta hover:opacity-95 text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" /> : <Zap size={16} />}
                           {selectedInstruction ? t('syncUpdate') : t('deployToBrain')}
@@ -3790,7 +3790,7 @@ export function AdminPage() {
                       setPlanForm(emptyPlanForm);
                       setShowPlanModal(true);
                     }}
-                    className="px-4 py-2 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
+                    className="px-4 py-2 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
                   >
                     <Plus size={14} /> {t('aiNewPlan')}
                   </button>
@@ -3938,7 +3938,7 @@ export function AdminPage() {
                                   setActivateCycles(String(req.cycles));
                                   setActivateNote('');
                                 }}
-                                className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
+                                className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
                               >
                                 {t('aiActivate')}
                               </button>
@@ -4060,7 +4060,7 @@ export function AdminPage() {
                       setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
                       setShowPackageModal(true);
                     }}
-                    className="px-4 py-2 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
+                    className="px-4 py-2 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center gap-2 shrink-0"
                   >
                     <Plus size={14} /> {t('adminNewPackage')}
                   </button>
@@ -4189,7 +4189,7 @@ export function AdminPage() {
                                   setFulfillingRequest(req);
                                   setFulfillNote('');
                                 }}
-                                className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
+                                className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all"
                               >
                                 {t('aiFulfill')}
                               </button>
@@ -4330,7 +4330,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                          className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Sparkles size={16} />}
                           {t('adminAdjustCredits')}
@@ -4436,7 +4436,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                          className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
                           {t('create')}
@@ -4479,7 +4479,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                          className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                           {t('aiFulfill')}
@@ -4702,7 +4702,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                          className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <Plus size={16} />}
                           {editingPlan ? t('save') : t('create')}
@@ -4755,7 +4755,7 @@ export function AdminPage() {
                         <button
                           type="submit"
                           disabled={actionLoading}
-                          className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+                          className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
                         >
                           {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                           {t('aiActivate')}
@@ -5104,7 +5104,7 @@ export function AdminPage() {
                 </div>
                 <div className="flex gap-4 pt-4">
                   <button onClick={() => setShowDeactivateModal(false)} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">{t('cancel')}</button>
-                  <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-accent hover:bg-red-700 text-accent-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95">
+                  <button onClick={confirmDeactivation} disabled={actionLoading} className="flex-1 py-4 bg-cta hover:bg-red-700 text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95">
                     {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <XCircle size={18} />} {t('deactivate')}
                   </button>
                 </div>

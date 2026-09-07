@@ -174,7 +174,7 @@ export function EmployeeDashboardPage() {
                 <LogOut size={16} /> {t('finCloseShift') || 'Fechar Turno'}
               </button>
             ) : (
-              <button onClick={handleOpen} disabled={busy} className="px-5 py-3 bg-accent text-accent-foreground border border-accent rounded-sm text-sm font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
+              <button onClick={handleOpen} disabled={busy} className="px-5 py-3 bg-cta text-cta-foreground border border-cta rounded-sm text-sm font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
                 {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />} {t('finOpenShift') || 'Abrir Turno'}
               </button>
             )}
@@ -263,7 +263,7 @@ export function EmployeeDashboardPage() {
               <button
                 onClick={handleClose}
                 disabled={closeConfirmText !== 'Close' || busy}
-                className="w-full py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm text-sm font-semibold hover:opacity-90 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm text-sm font-semibold hover:opacity-90 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
               >
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                 {t('finCloseShift') || 'Fechar Turno'}

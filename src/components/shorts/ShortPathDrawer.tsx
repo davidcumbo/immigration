@@ -251,7 +251,7 @@ export function ShortPathDrawer({
               onClick={() =>
                 recordPathSignal({ type: 'path_contextual_open', pathId: activePath.id }, 'shorts')
               }
-              className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+              className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
             >
               {t('pathsExplorePath') || 'Explorar'}
             </Link>

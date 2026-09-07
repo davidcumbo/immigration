@@ -418,7 +418,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       const element = document.getElementById('wizard-section');
                       element?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="px-8 py-4 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all transform active:scale-95 inline-flex items-center gap-3 intense-glow"
+                    className="px-8 py-4 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all transform active:scale-95 inline-flex items-center gap-3 intense-glow"
                   >
                     <Sparkles size={14} /> {t('startGuidedAiPrep')}
                   </button>
@@ -567,7 +567,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                         <div className="flex items-center gap-3">
                           <div className={cn(
                             "w-4 h-4 rounded-sm flex items-center justify-center transition-all border shrink-0",
-                            checklist[item.key] ? "bg-accent border-accent text-accent-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
+                            checklist[item.key] ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
                           )}>
                             <Check size={10} />
                           </div>
@@ -715,7 +715,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                       <button 
                                         onClick={handleResetPhoto}
-                                        className="p-3 bg-accent border border-accent/20 text-accent-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center"
+                                        className="p-3 bg-cta border border-accent/20 text-cta-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center"
                                         title={t('removePhoto')}
                                       >
                                         <Trash2 size={14} />
@@ -956,7 +956,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                   addToast(t('toastPreApplicationSaved'), 'success');
                                   setWizardStep(1);
                                 }}
-                                className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
+                                className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
                               >
                                 {t('finishAndSaveStrategy')}
                               </button>
@@ -978,7 +978,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       <button
                         onClick={handleWizardNext}
                         disabled={wizardStep === 5}
-                        className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
+                        className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
                       >
                         {t('advance')} <ArrowRight size={11} />
                       </button>
@@ -1078,7 +1078,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                 </p>
                 <button
                   onClick={() => addToast('Simulador CRS em desenvolvimento!', 'info')}
-                  className="px-6 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all"
+                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all"
                 >
                   {t('simulateFutureScore')}
                 </button>

@@ -531,7 +531,7 @@ export function BlogPage() {
           <Link 
             id="link-blog-cta-specialists"
             to="/specialists"
-            className="px-5 py-2.5 bg-accent text-accent-foreground rounded-sm text-xs font-semibold hover:brightness-110 active:scale-95 transition-all text-center whitespace-nowrap"
+            className="px-5 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold hover:brightness-110 active:scale-95 transition-all text-center whitespace-nowrap"
           >
             {t('talkToSpecialists')}
           </Link>
@@ -727,7 +727,7 @@ export function BlogPage() {
               <button
                 id="btn-create-news"
                 onClick={openCreateNewsModal}
-                className="px-6 py-3 bg-accent hover:opacity-95 text-accent-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
+                className="px-6 py-3 bg-cta hover:opacity-95 text-cta-foreground font-semibold rounded-sm text-xs transition-all flex items-center gap-2 active:scale-95 whitespace-nowrap"
               >
                 <Plus size={16} /> {t('createNews')}
               </button>
@@ -1015,7 +1015,7 @@ export function BlogPage() {
                   <button
                     type="submit"
                     disabled={savingNews}
-                    className="px-5 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
+                    className="px-5 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 shadow-sm hover:opacity-90 disabled:opacity-50 flex items-center gap-2"
                   >
                     {savingNews && <Loader2 size={14} className="animate-spin" />}
                     {t('publish')}

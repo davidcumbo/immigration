@@ -299,7 +299,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
             <button
               onClick={submit}
               disabled={submitting}
-              className="flex-1 py-3 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
+              className="flex-1 py-3 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
             >
               {submitting ? <Loader2 className="animate-spin" size={14} /> : <CheckCircle2 size={14} />}
               {t('sendPhoto')}
@@ -308,7 +308,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
         ) : error ? (
           <button
             onClick={startCamera}
-            className="flex-1 py-3 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2"
+            className="flex-1 py-3 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2"
           >
             <RefreshCw size={14} /> {t('tryAgain')}
           </button>
@@ -316,7 +316,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
           <button
             onClick={capture}
             disabled={starting}
-            className="flex-1 py-3 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
+            className="flex-1 py-3 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Camera size={14} /> {t('takePhoto')}
           </button>
@@ -379,7 +379,7 @@ function GpsDemand({ onDone }: { onDone: () => void }) {
       <button
         onClick={share}
         disabled={busy}
-        className="w-full py-3 bg-accent text-accent-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
+        className="w-full py-3 bg-cta text-cta-foreground text-xs font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-60"
       >
         {busy ? <Loader2 className="animate-spin" size={14} /> : <MapPin size={14} />}
         {error ? t('tryAgain') : t('shareLocation')}

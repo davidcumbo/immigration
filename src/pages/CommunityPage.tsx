@@ -82,7 +82,7 @@ export function CommunityPage() {
         title={t('exploreCommunities')}
         subtitle={t('connectPeopleDesc')}
         right={isAdmin && (
-          <button className="px-8 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
+          <button className="px-8 py-4 bg-cta text-cta-foreground border border-cta font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3">
             <PlusCircle size={18} /> {t('createNewGroup')}
           </button>
         )}
@@ -206,7 +206,7 @@ export function CommunityPage() {
                             </div>
                             <button
                               onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: subGroupLabel } })}
-                              className="w-full py-2.5 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
+                              className="w-full py-2.5 bg-cta text-cta-foreground border border-cta font-semibold rounded-sm text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all active:scale-95"
                             >
                               <UserPlus size={16} /> {t('enterGroup')}
                             </button>

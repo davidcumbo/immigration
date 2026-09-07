@@ -465,7 +465,7 @@ export function CreditsPage() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => navigate('/messages?type=admin')}
-                  className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                  className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
                 >
                   <MessageSquare size={13} />
                   {t('aiGoToChat')}
@@ -546,7 +546,7 @@ export function CreditsPage() {
                     <button
                       onClick={() => handleSubscribe(plan)}
                       disabled={isFree || isCurrent || subscribingId !== null}
-                      className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                      className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
                     >
                       {subscribingId === plan.id ? (
                         <Loader2 className="animate-spin" size={14} />
@@ -588,7 +588,7 @@ export function CreditsPage() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => navigate('/messages?type=admin')}
-                  className="px-3 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
+                  className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
                 >
                   <MessageSquare size={13} />
                   {t('aiGoToChat')}
@@ -645,7 +645,7 @@ export function CreditsPage() {
                   <button
                     onClick={() => handleRequestPurchase(pkg)}
                     disabled={requestingPackageId !== null}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-accent bg-accent px-2 py-2 text-xs font-black text-accent-foreground transition-all hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-cta bg-cta px-2 py-2 text-xs font-black text-cta-foreground transition-all hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50"
                   >
                     {requestingPackageId === pkg.id ? (
                       <Loader2 className="animate-spin" size={13} />

@@ -531,7 +531,7 @@ export function StoryLightbox({
                           className={
                             'flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-xs font-bold transition-all active:scale-95 ' +
                             (reacted[s.id]
-                              ? 'bg-accent text-accent-foreground'
+                              ? 'bg-cta text-cta-foreground'
                               : 'bg-black/40 backdrop-blur-md text-white hover:bg-black/60')
                           }
                         >

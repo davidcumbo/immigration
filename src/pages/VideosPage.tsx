@@ -134,7 +134,7 @@ export function VideosPage() {
               type="button"
               onClick={() => videosQuery.fetchNextPage()}
               disabled={videosQuery.isFetchingNextPage}
-              className="min-w-40 rounded-sm bg-accent px-5 py-2.5 text-sm font-black text-black transition-colors hover:bg-accent-hover disabled:opacity-60"
+              className="min-w-40 rounded-sm bg-cta px-5 py-2.5 text-sm font-black text-cta-foreground transition-colors hover:bg-cta-hover disabled:opacity-60"
             >
               {videosQuery.isFetchingNextPage ? <Loader2 className="mx-auto animate-spin" size={18} /> : (t('loadMoreVideos') || 'Carregar mais')}
             </button>

@@ -91,13 +91,13 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
           <div className="flex gap-3">
             <button 
               onClick={handleAddIncome}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
+              className="flex items-center gap-2 px-5 py-2.5 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
             >
               <Plus size={12} /> {t('addIncome')}
             </button>
             <button 
               onClick={handleAddExpense}
-              className="flex items-center gap-2 px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
+              className="flex items-center gap-2 px-5 py-2.5 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all transform active:scale-95"
             >
               <Plus size={12} /> {t('addExpense')}
             </button>

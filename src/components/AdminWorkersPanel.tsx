@@ -225,7 +225,7 @@ const WorkerDetail: React.FC<{ worker: WorkerRosterRow; onBack: () => void; onUp
         <button
           onClick={savePermissions}
           disabled={saving}
-          className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-2"
+          className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-2"
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
           {t('savePermissions') || 'Guardar permissões'}

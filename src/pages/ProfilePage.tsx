@@ -1261,7 +1261,7 @@ export function ProfilePage() {
                     <Avatar src={profile.avatar_url} className="h-full w-full object-cover" />
                   </div>
                   {profile.role === 'admin' && (
-                    <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-black">
+                    <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-accent-foreground">
                       <Check size={14} strokeWidth={3} />
                     </span>
                   )}

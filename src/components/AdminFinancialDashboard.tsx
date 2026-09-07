@@ -110,7 +110,7 @@ const SecurityCodeGate: React.FC<{
           />
           <button
             onClick={saveCode} disabled={savingCode || newCode.trim().length < 8}
-            className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {savingCode ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
             {t('adminSaveCode') || 'Guardar código'}
@@ -130,7 +130,7 @@ const SecurityCodeGate: React.FC<{
         />
         <button
           onClick={handleConfirm} disabled={busy || !code}
-          className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap"
+          className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap"
         >
           {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
           {confirmLabel}
@@ -366,7 +366,7 @@ const OverviewSection: React.FC = () => {
         {([['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [RangeKey, string][]).map(([key, label]) => (
           <button key={key} onClick={() => setRange(key)} className={cn(
             "px-3 py-1.5 rounded-sm text-xs font-semibold transition-all",
-            range === key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+            range === key ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
           )}>{label}</button>
         ))}
       </div>
@@ -694,7 +694,7 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                   <button onClick={() => reject(claim)} disabled={busyId === claim.id} className="px-3 py-1.5 bg-surface-2 border border-border text-muted-foreground rounded-sm text-xs font-semibold hover:text-red-400 hover:border-red-400/30 transition-all disabled:opacity-50">
                     {t('finReject') || 'Rejeitar'}
                   </button>
-                  <button onClick={() => verify(claim)} disabled={busyId === claim.id} className="px-3 py-1.5 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-1.5">
+                  <button onClick={() => verify(claim)} disabled={busyId === claim.id} className="px-3 py-1.5 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-1.5">
                     {busyId === claim.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
                     {t('finVerify') || 'Verificar'}
                   </button>
@@ -770,7 +770,7 @@ const BanksSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     <div className="space-y-6">
       <div className="flex justify-end">
         {canManage && (
-          <button onClick={() => startEdit(null)} className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-2">
+          <button onClick={() => startEdit(null)} className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-2">
             <Plus size={14} /> {t('finAddBank') || 'Adicionar conta bancária'}
           </button>
         )}
@@ -947,7 +947,7 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
             <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
             {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
           </select>
-          <button onClick={assign} disabled={assigning || !assignId} className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 whitespace-nowrap">
+          <button onClick={assign} disabled={assigning || !assignId} className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 whitespace-nowrap">
             {assigning ? <Loader2 size={14} className="animate-spin" /> : (t('finAssign') || 'Atribuir')}
           </button>
         </div>

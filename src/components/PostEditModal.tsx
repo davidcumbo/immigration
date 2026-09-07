@@ -178,7 +178,7 @@ export function PostEditModal({ post, session, onClose }: PostEditModalProps) {
               type="button"
               onClick={handleSave}
               disabled={saving || !canSave}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-accent px-5 text-sm font-bold text-black transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-cta px-5 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               {saving ? t('posting') : t('saveChanges')}

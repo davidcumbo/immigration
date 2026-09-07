@@ -274,7 +274,7 @@ export function PathsAdminPanel() {
             className={cn(
               'px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors',
               range === r.value
-                ? 'bg-accent text-accent-foreground border-accent'
+                ? 'bg-cta text-cta-foreground border-cta'
                 : 'bg-surface text-muted-foreground border-border hover:text-foreground'
             )}
           >
@@ -517,7 +517,7 @@ export function PathsAdminPanel() {
               type="button"
               onClick={runEnrichment}
               disabled={enriching || !c || c.totals.awaiting_enrichment === 0}
-              className="shrink-0 flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40 disabled:active:scale-100"
+              className="shrink-0 flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40 disabled:active:scale-100"
             >
               {enriching && <Loader2 size={14} className="animate-spin" />}
               {t('pathsEnrichRun') || 'Buscar títulos'}

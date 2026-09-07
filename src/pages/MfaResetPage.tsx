@@ -55,7 +55,7 @@ export function MfaResetPage() {
             <button
               type="button"
               onClick={() => navigate('/auth')}
-              className="w-full flex items-center justify-center gap-2 mt-6 px-4 py-3 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90"
+              className="w-full flex items-center justify-center gap-2 mt-6 px-4 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90"
             >
               <LogIn size={16} />
               {t('mfaResetGoToLogin')}
@@ -77,7 +77,7 @@ export function MfaResetPage() {
             <button
               type="button"
               onClick={() => navigate('/auth')}
-              className="w-full flex items-center justify-center gap-2 mt-6 px-4 py-3 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90"
+              className="w-full flex items-center justify-center gap-2 mt-6 px-4 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90"
             >
               <LogIn size={16} />
               {t('mfaResetGoToLogin')}

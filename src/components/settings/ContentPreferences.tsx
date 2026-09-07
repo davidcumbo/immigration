@@ -232,7 +232,7 @@ export function ContentPreferences() {
                   className={cn(
                     'px-3 py-1.5 rounded-sm text-xs font-semibold border transition-colors disabled:opacity-50',
                     active
-                      ? 'bg-accent border-transparent text-black font-bold'
+                      ? 'bg-cta border-transparent text-cta-foreground font-bold'
                       : 'bg-surface border-border text-foreground hover:border-muted-foreground'
                   )}
                 >

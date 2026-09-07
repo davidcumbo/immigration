@@ -349,7 +349,7 @@ export function PinCameraView() {
                 {session.error && session.error !== 'orientation_permission_denied' && (
                   <p className="text-xs font-bold text-white/40 mb-6 break-words">{session.error}</p>
                 )}
-                <button onClick={handleOpenCamera} className="w-full py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm">
+                <button onClick={handleOpenCamera} className="w-full py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm">
                   {t('tryAgain')}
                 </button>
               </>
@@ -365,7 +365,7 @@ export function PinCameraView() {
                 </div>
                 <h2 className="text-base font-semibold mb-2">{t('pinsOpenCamera')}</h2>
                 <p className="text-sm font-semibold text-white/60 mb-6 leading-relaxed">{t('pinsCameraPermissionsNote')}</p>
-                <button onClick={handleOpenCamera} className="w-full py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm flex items-center justify-center gap-2">
+                <button onClick={handleOpenCamera} className="w-full py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm flex items-center justify-center gap-2">
                   <Camera size={14} /> {t('pinsOpenCamera')}
                 </button>
               </>

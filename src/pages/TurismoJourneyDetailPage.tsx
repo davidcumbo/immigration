@@ -162,7 +162,7 @@ export function TurismoJourneyDetailPage() {
           <button
             type="button"
             onClick={() => refetch()}
-            className="mt-5 inline-flex h-9 items-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+            className="mt-5 inline-flex h-9 items-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
           >
             <RefreshCw size={15} /> {t('tryAgain')}
           </button>
@@ -279,7 +279,7 @@ export function TurismoJourneyDetailPage() {
                 <button
                   type="button"
                   onClick={() => setShowShare(true)}
-                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                 >
                   <Share2 size={16} /> {t('shareJourney')}
                 </button>

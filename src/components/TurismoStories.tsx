@@ -779,8 +779,8 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                   }}
                   className={cn(
                     "flex-1 px-4 py-3 rounded-sm text-sm font-semibold transition-all border",
-                    customAlert.type === 'error' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" :
-                    customAlert.type === 'confirm' ? "bg-accent border-red-600/20 text-accent-foreground hover:bg-red-700" : "bg-accent border-accent/20 text-accent-foreground hover:opacity-90"
+                    customAlert.type === 'error' ? "bg-cta border-red-600/20 text-cta-foreground hover:bg-red-700" :
+                    customAlert.type === 'confirm' ? "bg-cta border-red-600/20 text-cta-foreground hover:bg-red-700" : "bg-cta border-accent/20 text-cta-foreground hover:opacity-90"
                   )}
                 >
                   {customAlert.type === 'confirm' ? t('delete') : t('understood')}

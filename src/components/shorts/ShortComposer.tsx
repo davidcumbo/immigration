@@ -164,7 +164,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
           <button
             type="button"
             onClick={onClose}
-            className="mt-6 w-full rounded-sm border border-accent bg-accent px-4 py-3 text-xs font-semibold text-accent-foreground transition-all active:scale-95 hover:opacity-90"
+            className="mt-6 w-full rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90"
           >
             {t('close')}
           </button>
@@ -348,7 +348,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
               type="button"
               onClick={handlePublish}
               disabled={!pageId}
-              className="flex w-full items-center justify-center gap-2 rounded-sm border border-accent bg-accent px-4 py-3 text-xs font-semibold text-accent-foreground transition-all active:scale-95 hover:opacity-90 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90 disabled:opacity-60"
             >
               Publicar
             </button>
@@ -369,7 +369,7 @@ export function ShortComposer({ config, onClose, onPublished }: ShortComposerPro
             <button
               type="button"
               onClick={onClose}
-              className="flex w-full items-center justify-center gap-2 rounded-sm border border-accent bg-accent px-4 py-3 text-xs font-semibold text-accent-foreground transition-all active:scale-95 hover:opacity-90"
+              className="flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all active:scale-95 hover:opacity-90"
             >
               Concluído
             </button>

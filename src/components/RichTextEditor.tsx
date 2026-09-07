@@ -82,7 +82,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const toolButtonClass = (active = false) => cn(
     'w-8 h-8 flex items-center justify-center shrink-0 rounded-sm border transition-colors',
     active
-      ? 'bg-accent border-accent text-black'
+      ? 'bg-cta border-cta text-cta-foreground'
       : 'bg-surface border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-border',
   );
 
@@ -272,7 +272,7 @@ export function RichTextEditor({
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-accent text-black p-1.5 rounded-sm hover:bg-[#1a8cd8] transition-colors"
+          className="bg-cta text-cta-foreground p-1.5 rounded-sm hover:bg-[#1a8cd8] transition-colors"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />

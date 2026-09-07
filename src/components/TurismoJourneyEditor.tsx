@@ -352,7 +352,7 @@ export function TurismoJourneyEditor({
           <button
             onClick={handleSubmitJourney}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-accent border border-accent/20 text-accent-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5"
+            className="px-5 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm text-sm font-semibold hover:opacity-90 transition-all active:scale-95 disabled:opacity-30 flex items-center gap-1.5"
           >
             {isSaving ? (
               <Loader2 size={12} className="animate-spin text-foreground" />
@@ -429,7 +429,7 @@ export function TurismoJourneyEditor({
                     <img src={mediaUrl} alt={t('mainAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setMediaUrl('')}
-                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-accent rounded-sm text-accent-foreground transition-colors"
+                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-cta rounded-sm text-cta-foreground transition-colors"
                     >
                       <X size={12} />
                     </button>
@@ -479,7 +479,7 @@ export function TurismoJourneyEditor({
                     onClick={() => setStatus('published')}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-sm transition-all border ${
                       status === 'published'
-                        ? 'bg-accent border-accent/20 text-accent-foreground'
+                        ? 'bg-cta border-accent/20 text-cta-foreground'
                         : 'bg-transparent border-surface-2 text-muted-foreground'
                     }`}
                   >
@@ -728,7 +728,7 @@ export function TurismoJourneyEditor({
                                 <button
                                   type="button"
                                   onClick={() => handleAddSubStepInline(step.id)}
-                                  className="px-3.5 py-1 bg-accent hover:opacity-90 text-accent-foreground font-semibold text-[8.5px] rounded-sm transition-all"
+                                  className="px-3.5 py-1 bg-cta hover:opacity-90 text-cta-foreground font-semibold text-[8.5px] rounded-sm transition-all"
                                 >
                                   {t('saveSubStep')}
                                 </button>
@@ -889,7 +889,7 @@ export function TurismoJourneyEditor({
                       type="button"
                       onClick={() => setImageTab('upload')}
                       className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
-                        imageTab === 'upload' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
+                        imageTab === 'upload' ? 'bg-cta text-cta-foreground' : 'text-muted-foreground'
                       }`}
                     >
                       {t('uploadTab')}
@@ -898,7 +898,7 @@ export function TurismoJourneyEditor({
                       type="button"
                       onClick={() => setImageTab('gallery')}
                       className={`px-2 py-1 text-xs font-semibold rounded-sm transition-all ${
-                        imageTab === 'gallery' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
+                        imageTab === 'gallery' ? 'bg-cta text-cta-foreground' : 'text-muted-foreground'
                       }`}
                     >
                       {t('galleryTab')}
@@ -912,7 +912,7 @@ export function TurismoJourneyEditor({
                     <img src={stepMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setStepMedia('')}
-                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-accent rounded-sm text-accent-foreground transition-colors"
+                      className="absolute top-2 right-2 p-1.5 bg-black/80 hover:bg-cta rounded-sm text-cta-foreground transition-colors"
                     >
                       <X size={11} />
                     </button>
@@ -1035,7 +1035,7 @@ export function TurismoJourneyEditor({
               <button
                 type="button"
                 onClick={handleSaveStepModal}
-                className="px-4 py-2 bg-accent border border-accent/20 text-accent-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-colors"
+                className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-colors"
               >
                 {t('saveStep')}
               </button>

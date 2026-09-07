@@ -335,7 +335,7 @@ export function EventManagePage() {
                 type="button"
                 onClick={handleSaveEvent}
                 disabled={isSaving}
-                className="flex h-10 flex-[2] items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-accent-foreground transition-colors disabled:opacity-40"
+                className="flex h-10 flex-[2] items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors disabled:opacity-40"
               >
                 {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 {t('saveChanges')}
@@ -353,7 +353,7 @@ export function EventManagePage() {
           </div>
           <button
             onClick={() => setShowScanner(true)}
-            className="flex h-9 items-center justify-center gap-2 rounded-sm bg-accent px-4 text-xs font-bold text-black transition-colors hover:bg-[#1a8cd8]"
+            className="flex h-9 items-center justify-center gap-2 rounded-sm bg-cta px-4 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
           >
             <ScanLine size={16} /> {t('scanQrCode')}
           </button>

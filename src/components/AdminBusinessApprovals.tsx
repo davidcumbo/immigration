@@ -129,7 +129,7 @@ export const AdminBusinessApprovals: React.FC<AdminBusinessApprovalsProps> = ({ 
               onClick={() => setFilter(f)}
               className={cn(
                 "px-3 py-1.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap",
-                filter === f ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                filter === f ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
               {f === 'pending' && (t('filterPending') || 'Pendentes')}
@@ -236,7 +236,7 @@ export const AdminBusinessApprovals: React.FC<AdminBusinessApprovalsProps> = ({ 
                   <button
                     onClick={() => moderate(business, 'active')}
                     disabled={isBusy || business.status === 'active'}
-                    className="flex-1 px-4 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="flex-1 px-4 py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                     {t('adminApprove') || 'Aprovar'}

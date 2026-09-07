@@ -80,7 +80,7 @@ export function CommunityGroupsPage() {
           title={t('communityGroups')}
           subtitle={t('connectWithEmigrants')}
           right={isAdmin ? (
-            <button className="px-5 py-3 bg-accent hover:bg-accent-hover text-black font-bold text-sm rounded-sm transition-all active:scale-95 border border-accent">
+            <button className="px-5 py-3 bg-cta hover:bg-cta-hover text-cta-foreground font-bold text-sm rounded-sm transition-all active:scale-95 border border-cta">
               {t('createNewGroup')}
             </button>
           ) : undefined}

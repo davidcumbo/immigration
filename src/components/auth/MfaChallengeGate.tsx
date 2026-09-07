@@ -165,7 +165,7 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
               type="button"
               onClick={submit}
               disabled={busy || code.length < 6 || !challengeId}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
               {t('mfaVerify') || 'Verificar'}

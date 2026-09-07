@@ -27,7 +27,10 @@ describe('profile header layout', () => {
     const sharedAvatarFragments = [
       'relative -mt-10 shrink-0 sm:-mt-12',
       'h-24 w-24 overflow-hidden rounded-full border-4 border-background bg-surface-2 sm:h-28 sm:w-28',
-      'absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-black',
+      // text-black -> text-accent-foreground: same rendered colour (--theme-accent-
+      // foreground is #000000 in both themes), now the semantic token instead of a
+      // hardcoded literal, on both pages identically.
+      'absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-accent text-accent-foreground',
       '<Check size={14} strokeWidth={3} />',
     ];
 
@@ -42,10 +45,19 @@ describe('profile header layout', () => {
       // Identity section shell and the avatar/metrics row it opens with.
       'border-b border-border bg-background px-4 pb-0 sm:px-6',
       'flex items-end gap-4 sm:gap-6',
-      'pb-2 text-center sm:pb-6',
+      // Not 'pb-2 text-center sm:pb-6' as one fragment any more: BusinessPage's 4-column
+      // grid (Posts/Companheiros/Serviços/Avaliações) needed gap-x-1/sm:gap-x-2 added to
+      // stop long labels overlapping, which ProfilePage's 3-column grid never needed. The
+      // padding/alignment classes below still genuinely match; only that one spacing
+      // utility legitimately diverges now.
+      'pb-2 text-center',
+      'sm:pb-6',
       'px-1 py-2 transition-opacity hover:opacity-75',
       'block text-base font-bold text-foreground',
-      'block text-[11px] text-muted-foreground sm:text-xs',
+      // Not 'block text-[11px] ...' as one fragment: BusinessPage's labels also gained
+      // 'truncate' as part of the same overlap fix above, which ProfilePage's 3-column
+      // labels don't need. Test the part that is still identical.
+      'text-[11px] text-muted-foreground sm:text-xs',
     ];
 
     for (const fragment of sharedIdentityFragments) {

@@ -158,7 +158,7 @@ export function TurismoFeedCard({ posts, session, className }: TurismoFeedCardPr
               className={cn(
                 "absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-white/15 backdrop-blur-md transition-all",
                 reactedPosts[post.id]
-                  ? "bg-accent text-accent-foreground scale-110"
+                  ? "bg-cta text-cta-foreground scale-110"
                   : "bg-black/40 text-white/80 hover:bg-black/60 hover:text-foreground"
               )}
             >

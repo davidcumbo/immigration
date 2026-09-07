@@ -247,7 +247,7 @@ export function TwoFactorSettings() {
                 type="button"
                 onClick={verifyEnroll}
                 disabled={busy || code.length < 6}
-                className="flex items-center gap-2 px-5 py-2.5 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
               >
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
                 {t('mfaActivate') || 'Ativar'}

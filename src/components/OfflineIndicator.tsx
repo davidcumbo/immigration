@@ -24,7 +24,7 @@ export function OfflineIndicator() {
       aria-live="polite"
       className={cn(
         'fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 px-4 py-2 text-center text-xs font-bold tracking-wide text-white',
-        isOffline ? 'bg-[#272729]' : 'bg-accent text-accent-foreground'
+        isOffline ? 'bg-[#272729]' : 'bg-cta text-cta-foreground'
       )}
     >
       {isOffline ? (

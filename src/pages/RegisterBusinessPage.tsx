@@ -259,7 +259,7 @@ export function RegisterBusinessPage() {
                     disabled={!complete}
                     aria-current={active ? 'step' : undefined}
                     className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold transition-all ${
-                      complete ? 'cursor-pointer border-accent bg-accent text-black' : active ? 'border-accent bg-[#1a1a1b] text-white' : 'border-border bg-[#1a1a1b] text-muted-foreground'
+                      complete ? 'cursor-pointer border-cta bg-cta text-cta-foreground' : active ? 'border-cta bg-[#1a1a1b] text-white' : 'border-border bg-[#1a1a1b] text-muted-foreground'
                     }`}
                   >
                     {complete ? <CheckCircle2 size={16} /> : item.number}
@@ -396,7 +396,7 @@ export function RegisterBusinessPage() {
                   <button 
                     onClick={nextStep}
                     disabled={!formData.business_name || formData.categories.length === 0 || !formData.bio}
-                    className="w-full py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                    className="w-full py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -491,7 +491,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={!formData.continent_id || !formData.country_id}
-                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                      className="flex-[2] py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -566,7 +566,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={nextStep}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                      className="flex-[2] py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -692,7 +692,7 @@ export function RegisterBusinessPage() {
                     <button 
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                      className="flex-[2] py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                     >
                       {loading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
                       {t('completeRegistration')}

@@ -194,7 +194,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                 onClick={handleConfirm}
                 disabled={!canConfirm || submitting}
                 className={cn(
-                  "flex-1 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95",
+                  "flex-1 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95",
                   (!canConfirm || submitting) && "opacity-50"
                 )}
               >

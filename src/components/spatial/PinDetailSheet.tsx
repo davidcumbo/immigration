@@ -145,7 +145,7 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
               <button onClick={() => setShowReport(false)} disabled={busy} className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm border border-border disabled:opacity-50">
                 {t('cancel')}
               </button>
-              <button onClick={submitReport} disabled={busy || !canSubmitReport} className="flex-1 py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm border border-accent disabled:opacity-50 flex items-center justify-center gap-2">
+              <button onClick={submitReport} disabled={busy || !canSubmitReport} className="flex-1 py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm border border-cta disabled:opacity-50 flex items-center justify-center gap-2">
                 {busy ? <Loader2 size={16} className="animate-spin" /> : t('report')}
               </button>
             </div>
@@ -268,7 +268,7 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
                 <button onClick={() => setEditing(false)} disabled={busy} className="flex-1 py-3 bg-surface-2 border border-border text-xs font-semibold text-foreground rounded-sm disabled:opacity-50">
                   {t('cancel')}
                 </button>
-                <button onClick={saveEdit} disabled={busy || !title.trim()} className="flex-1 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2">
+                <button onClick={saveEdit} disabled={busy || !title.trim()} className="flex-1 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2">
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('save')}
                 </button>
               </div>

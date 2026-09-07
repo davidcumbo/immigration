@@ -261,7 +261,7 @@ function SpecialistCard({ specialist, index }: { specialist: Specialist, index: 
               );
               openBooking(specialist.id);
             }}
-            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
+            className="w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border bg-cta hover:bg-cta-hover text-cta-foreground border-transparent active:scale-95"
           >
             {t('bookConsultation')}
           </button>

@@ -32,7 +32,7 @@ export function UpdateAvailableBanner() {
       <button
         type="button"
         onClick={applyUpdate}
-        className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-accent-foreground transition-opacity hover:opacity-90"
+        className="flex items-center gap-1.5 rounded-full bg-cta px-3 py-1 text-cta-foreground transition-opacity hover:opacity-90"
       >
         <RefreshCw size={12} className="shrink-0" />
         {t('updateNow') || 'Atualizar'}

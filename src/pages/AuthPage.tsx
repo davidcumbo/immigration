@@ -277,7 +277,7 @@ export function AuthPage() {
                     setIsForgotPassword(false);
                     setIsLogin(true);
                   }}
-                  className="w-full py-3.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent-hover transition-colors text-xs"
+                  className="w-full py-3.5 bg-cta text-cta-foreground font-semibold rounded-sm hover:bg-cta-hover transition-colors text-xs"
                 >
                   {t('backToLogin')}
                 </button>
@@ -299,7 +299,7 @@ export function AuthPage() {
                     setSignUpSuccess(false);
                     setIsLogin(true);
                   }}
-                  className="w-full py-3.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent-hover transition-colors text-xs"
+                  className="w-full py-3.5 bg-cta text-cta-foreground font-semibold rounded-sm hover:bg-cta-hover transition-colors text-xs"
                 >
                   {t('backToLogin')}
                 </button>
@@ -523,7 +523,7 @@ export function AuthPage() {
                     <button
                       type="submit"
                       disabled={loading || (!!import.meta.env.VITE_TURNSTILE_SITE_KEY && !captchaToken)}
-                      className="w-full py-3.5 px-2 bg-accent hover:bg-accent-hover text-accent-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs active:scale-[0.98]"
+                      className="w-full py-3.5 px-2 bg-cta hover:bg-cta-hover text-cta-foreground font-semibold rounded-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-xs active:scale-[0.98]"
                     >
                       {loading ? (
                         <Loader2 className="w-5 h-5 animate-spin text-black" />

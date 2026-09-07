@@ -262,7 +262,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
               "shrink-0 px-4 py-2 rounded-sm border font-semibold text-xs transition-all active:scale-95",
               moderationEnabled
                 ? "bg-surface-2 text-foreground border-border hover:bg-border"
-                : "bg-accent text-accent-foreground border-accent hover:opacity-90"
+                : "bg-cta text-cta-foreground border-cta hover:opacity-90"
             )}
           >
             {moderationEnabled
@@ -291,7 +291,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                   <button
                     onClick={saveCode}
                     disabled={savingToggle || newCode.trim().length < 8}
-                    className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {savingToggle ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
                     {t('adminSaveCode') || 'Guardar código'}
@@ -315,7 +315,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                   <button
                     onClick={() => saveToggle(!moderationEnabled)}
                     disabled={savingToggle || !code}
-                    className="px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {savingToggle ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
                     {t('confirm') || 'Confirmar'}
@@ -377,7 +377,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                 onClick={() => setFilter(f)}
                 className={cn(
                   "px-3 py-1.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap",
-                  filter === f ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                  filter === f ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {f === 'pending' && (t('filterPending') || 'Pendentes')}
@@ -494,7 +494,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                     <button
                       onClick={() => moderate(post, 'approved')}
                       disabled={isBusy || post.status === 'approved'}
-                      className="flex-1 px-4 py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="flex-1 px-4 py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
                     >
                       {isBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                       {t('adminApprove') || 'Aprovar'}

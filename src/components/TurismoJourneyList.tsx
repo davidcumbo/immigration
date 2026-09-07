@@ -602,7 +602,7 @@ export function TurismoJourneyList({
                   </button>
                   <button
                     onClick={() => setActiveTab('list')}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-accent px-2.5 py-1 text-xs font-bold text-black transition-colors hover:bg-accent-hover"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-cta px-2.5 py-1 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     <span>☰</span> {t('listTab')}
                   </button>
@@ -945,7 +945,7 @@ export function TurismoJourneyList({
                 type="button"
                 onClick={handleCreateNew}
                 aria-label={t('createExperienceBtn')}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-accent bg-accent px-2.5 text-xs font-bold text-black transition-colors hover:bg-accent-hover active:scale-[0.98] sm:h-9 sm:px-3"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-cta bg-cta px-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover active:scale-[0.98] sm:h-9 sm:px-3"
               >
                 <span className="hidden min-[360px]:inline">{t('createExperienceBtn')}</span>
               </button>
@@ -974,7 +974,7 @@ export function TurismoJourneyList({
                 <button
                   type="button"
                   onClick={handleCreateNew}
-                    className="mt-4 h-9 rounded-md bg-accent px-3 text-xs font-bold text-black transition-colors hover:bg-accent-hover sm:text-sm"
+                    className="mt-4 h-9 rounded-md bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover sm:text-sm"
                 >
                   {t('startInteractiveJourney')}
                 </button>
@@ -1075,7 +1075,7 @@ export function TurismoJourneyList({
                               <button
                                 type="button"
                                 onClick={(e) => handleDeleteJourney(journey.id, e)}
-                                className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent transition-colors hover:bg-accent hover:text-black"
+                                className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/30 bg-accent/10 text-accent transition-colors hover:bg-cta hover:text-cta-foreground"
                                 title={t('deleteTitle')}
                               >
                                 <Trash2 size={13} />

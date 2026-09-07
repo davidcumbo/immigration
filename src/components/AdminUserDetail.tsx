@@ -80,7 +80,7 @@ const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConf
           <button
             onClick={handleConfirm}
             disabled={saving || !word}
-            className="flex-1 py-3 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+            className="flex-1 py-3 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <UserCog size={14} />}
             {t('confirm') || 'Confirmar'}

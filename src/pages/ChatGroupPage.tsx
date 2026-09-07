@@ -1453,7 +1453,7 @@ export function ChatGroupPage() {
                             href={safeExternalHref(ads[currentAdIndex].link_url)}
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className="bg-accent text-accent-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-accent-hover transition-all border border-accent"
+                            className="bg-cta text-cta-foreground px-3 py-1 md:px-6 md:py-2 rounded-lg font-bold text-xs md:text-sm hover:bg-cta-hover transition-all border border-cta"
                           >
                             {t('visitSite')}
                           </a>
@@ -1489,7 +1489,7 @@ export function ChatGroupPage() {
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
               <div
-                className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-black text-3xl font-bold overflow-hidden bg-accent shrink-0"
+                className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
                 style={{ backgroundColor: groupColor || '#1d9bf0' }}
               >
                 {(() => {
@@ -2109,7 +2109,7 @@ export function ChatGroupPage() {
                                 msg.mediaUrl && msg.type !== 'audio'
                                   ? "bg-transparent p-0"
                                   : msg.isMe
-                                    ? "rounded-[18px] rounded-br-md bg-accent px-3.5 py-2 text-accent-foreground font-bold"
+                                    ? "rounded-[18px] rounded-br-md bg-cta px-3.5 py-2 text-cta-foreground font-bold"
                                     : "rounded-[18px] rounded-bl-md border border-border bg-surface-2 px-3.5 py-2 text-foreground"
                               )}
                             >
@@ -2152,7 +2152,7 @@ export function ChatGroupPage() {
                                     <p className={cn(
                                       "w-fit max-w-full rounded-[18px] px-3.5 py-2",
                                       msg.isMe
-                                        ? "ml-auto rounded-br-md bg-accent text-accent-foreground font-bold"
+                                        ? "ml-auto rounded-br-md bg-cta text-cta-foreground font-bold"
                                         : "rounded-bl-md border border-border bg-surface-2 text-foreground"
                                     )}>{msg.text}</p>
                                   )}
@@ -2359,7 +2359,7 @@ export function ChatGroupPage() {
                       />
                       <button 
                         onClick={() => setSelectedImage(null)}
-                        className="absolute -top-1.5 -right-1.5 bg-accent text-accent-foreground rounded-full p-0.5 hover:bg-accent-hover transition-colors"
+                        className="absolute -top-1.5 -right-1.5 bg-cta text-cta-foreground rounded-full p-0.5 hover:bg-cta-hover transition-colors"
                       >
                         <X size={12} />
                       </button>
@@ -2384,7 +2384,7 @@ export function ChatGroupPage() {
                       <button
                         onClick={handleSendAudio}
                         disabled={isUploading}
-                        className="p-2.5 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-bold rounded-full transition-all active:scale-90 flex items-center justify-center shrink-0"
+                        className="p-2.5 bg-cta hover:bg-cta-hover disabled:opacity-50 text-cta-foreground font-bold rounded-full transition-all active:scale-90 flex items-center justify-center shrink-0"
                         title={t('sendAudio')}
                       >
                         {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
@@ -2479,7 +2479,7 @@ export function ChatGroupPage() {
 
                       <button 
                         onClick={() => setIsAnonymous(!isAnonymous)}
-                        className={cn("p-1.5 rounded-full transition-all", isAnonymous ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-foreground/10")}
+                        className={cn("p-1.5 rounded-full transition-all", isAnonymous ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:bg-foreground/10")}
                         title={t('commentAnonymously')}
                       >
                         <Ghost size={18} />
@@ -2497,7 +2497,7 @@ export function ChatGroupPage() {
                       <button 
                         onClick={handleSendMessage}
                         disabled={!inputText.trim() && !selectedImage}
-                        className="p-1.5 bg-accent hover:bg-accent-hover disabled:opacity-50 disabled:bg-surface-2 text-accent-foreground rounded-full transition-all active:scale-90"
+                        className="p-1.5 bg-cta hover:bg-cta-hover disabled:opacity-50 disabled:bg-surface-2 text-cta-foreground rounded-full transition-all active:scale-90"
                         title={t('sendMessageTitle')}
                       >
                         {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
@@ -2907,7 +2907,7 @@ export function ChatGroupPage() {
               <div className="pt-4 border-t border-border mt-6 flex justify-end">
                 <button 
                   onClick={() => setShowRulesModal(false)}
-                  className="px-6 py-2.5 bg-accent hover:bg-accent-hover text-accent-foreground font-bold text-xs rounded-xl transition-all active:scale-95"
+                  className="px-6 py-2.5 bg-cta hover:bg-cta-hover text-cta-foreground font-bold text-xs rounded-xl transition-all active:scale-95"
                 >
                   {t('understood')}
                 </button>
@@ -3009,7 +3009,7 @@ export function ChatGroupPage() {
                   type="button"
                   disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteConfirmInput.trim().toLowerCase()) || isDeletingChat}
                   onClick={handleDeleteChat}
-                  className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-accent-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
+                  className="px-5 py-2.5 rounded-xl bg-cta hover:bg-cta-hover disabled:opacity-40 disabled:cursor-not-allowed text-cta-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
                 >
                   {isDeletingChat ? (
                     <>
@@ -3099,7 +3099,7 @@ export function ChatGroupPage() {
                   type="button"
                   disabled={!['eliminate', 'eliminar', 'supprimer', 'delete'].includes(deleteTopicConfirmInput.trim().toLowerCase()) || isDeletingTopic}
                   onClick={handleConfirmDeleteTopic}
-                  className="px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed text-accent-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
+                  className="px-5 py-2.5 rounded-xl bg-cta hover:bg-cta-hover disabled:opacity-40 disabled:cursor-not-allowed text-cta-foreground text-xs font-bold flex items-center gap-2 transition-all active:scale-95"
                 >
                   {isDeletingTopic ? (
                     <>

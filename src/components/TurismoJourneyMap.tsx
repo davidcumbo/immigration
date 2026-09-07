@@ -656,7 +656,7 @@ export function TurismoJourneyMap({
               onClick={() => setActiveTab('map')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'map'
-                  ? 'bg-accent text-black font-bold'
+                  ? 'bg-cta text-cta-foreground font-bold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -666,7 +666,7 @@ export function TurismoJourneyMap({
               onClick={() => setActiveTab('list')}
               className={`px-2.5 py-1 text-xs font-semibold rounded-sm transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'list'
-                  ? 'bg-accent text-black font-bold'
+                  ? 'bg-cta text-cta-foreground font-bold'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -1139,7 +1139,7 @@ export function TurismoJourneyMap({
                       className={`flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm border py-2 text-center font-bold transition-colors duration-300 ${
                         isJourneyStarted 
                           ? 'border-border bg-surface text-foreground hover:border-accent/40 hover:bg-surface-2'
-                          : 'border-accent bg-accent text-black hover:bg-accent-hover'
+                          : 'border-cta bg-cta text-cta-foreground hover:bg-cta-hover'
                       }`}
                       style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}
                     >
@@ -1335,7 +1335,7 @@ export function TurismoJourneyMap({
                     >
                       {/* Floating Premium Sub-Step Number Badge */}
                       <div 
-                        className="absolute z-20 flex items-center justify-center rounded-sm border border-accent/80 bg-background font-bold text-foreground transition-colors group-hover:bg-accent group-hover:text-black"
+                        className="absolute z-20 flex items-center justify-center rounded-sm border border-accent/80 bg-background font-bold text-foreground transition-colors group-hover:bg-accent group-hover:text-accent-foreground"
                         style={{
                           top: -Math.round(11 * timelineScale),
                           left: -Math.round(11 * timelineScale),
@@ -1503,7 +1503,7 @@ export function TurismoJourneyMap({
                       setIsJourneyStarted(true);
                       setShowDescriptionModal(false);
                     }}
-                    className="flex items-center gap-1.5 rounded-sm border border-transparent bg-accent px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover active:scale-95"
+                    className="flex items-center gap-1.5 rounded-sm border border-transparent bg-cta px-4 py-2 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover active:scale-95"
                   >
                     <span>{t('startJourneyBtn')}</span>
                     <span>▶</span>
@@ -1607,7 +1607,7 @@ export function TurismoJourneyMap({
                           setShowSubStepPrompt(false);
                           setSelectedStep(null);
                         }}
-                        className="flex-1 cursor-pointer rounded-sm bg-accent py-3 text-center text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                        className="flex-1 cursor-pointer rounded-sm bg-cta py-3 text-center text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                       >
                         {t('viewSubSteps')}
                       </button>
@@ -1787,7 +1787,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(initializedSteps[stepIndex + 1]);
                                 }
                               }}
-                              className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-accent px-5 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                              className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-cta px-5 py-2 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                             >
                               <span>{t('advanceToStep')} {stepIndex + 2}</span>
                               <ChevronRight size={12} />
@@ -1801,7 +1801,7 @@ export function TurismoJourneyMap({
                                   setSelectedStep(null);
                                 }
                               }}
-                              className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-accent px-5 py-2 text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                              className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-cta px-5 py-2 text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                             >
                               <span>{t('finish')}</span>
                               <Check size={12} />
@@ -2003,7 +2003,7 @@ export function TurismoJourneyMap({
                         }
                       }
                     }}
-                    className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm bg-accent py-2 text-center text-sm font-bold text-black transition-colors hover:bg-accent-hover"
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-sm bg-cta py-2 text-center text-sm font-bold text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     <span>
                       {selectedSubStepDetail.currentSubIdx === selectedSubStepDetail.subStepsList.length - 1 

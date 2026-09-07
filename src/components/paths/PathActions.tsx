@@ -45,7 +45,7 @@ export function PathActions({ pathId, type, context, heading }: PathActionsProps
                 'path_view'
               );
             }}
-            className="flex items-center justify-center gap-2 px-4 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
+            className="flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90"
           >
             <span aria-hidden="true">{action.icon}</span>
             <span className="truncate">{t(action.labelKey) || action.key}</span>

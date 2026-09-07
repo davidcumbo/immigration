@@ -469,7 +469,7 @@ export function Dashboard() {
               </button>
               <button 
                 onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-                className="px-8 py-4 bg-accent text-accent-foreground hover:opacity-90 rounded-sm font-semibold text-sm transition-all active:scale-95"
+                className="px-8 py-4 bg-cta text-cta-foreground hover:opacity-90 rounded-sm font-semibold text-sm transition-all active:scale-95"
               >
                 {t('viewPublicPage')}
               </button>
@@ -606,7 +606,7 @@ export function Dashboard() {
                                 </button>
                                 <button 
                                   onClick={() => updateBookingStatus(booking.id, 'approved')}
-                                  className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
+                                  className="bg-cta text-cta-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
                                 >
                                   <Check size={14} /> {t('approve')}
                                 </button>
@@ -696,7 +696,7 @@ export function Dashboard() {
                       </div>
                       <button 
                         onClick={() => setShowCreateService(true)}
-                        className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
+                        className="px-6 py-4 bg-cta text-cta-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                       >
                         <Plus size={16} /> {t('createService')}
                       </button>
@@ -755,7 +755,7 @@ export function Dashboard() {
                       </p>
                       <button 
                         onClick={() => setShowMenuEditor(true)}
-                        className="w-full md:w-fit px-12 py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                        className="w-full md:w-fit px-12 py-4.5 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
                       >
                         <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                       </button>
@@ -853,7 +853,7 @@ export function Dashboard() {
               <h3 className="text-sm font-semibold text-foreground">{t('businessPages')}</h3>
               <button 
                 onClick={() => navigate('/specialist-settings')}
-                className="p-2.5 bg-accent hover:opacity-90 border border-accent/20 text-accent-foreground rounded-sm transition-all active:scale-90"
+                className="p-2.5 bg-cta hover:opacity-90 border border-accent/20 text-cta-foreground rounded-sm transition-all active:scale-90"
               >
                 <Plus size={16} />
               </button>
@@ -884,7 +884,7 @@ export function Dashboard() {
               <p className="text-sm text-muted-foreground leading-relaxed mb-6 font-semibold opacity-85">{t('uploadDocsDesc')}</p>
               <button 
                 onClick={() => addToast(t('toastErrVerificationUnavailable'), 'info')}
-                className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95"
+                className="w-full py-4 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95"
               >
                 {t('uploadDocs')}
               </button>
@@ -1074,7 +1074,7 @@ export function Dashboard() {
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting}
-                  className="flex-[2] py-4 bg-accent text-accent-foreground border border-accent/20 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
+                  className="flex-[2] py-4 bg-cta text-cta-foreground border border-accent/20 font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin text-accent-foreground" /> : <PlusCircle size={18} className="text-accent-foreground" />}
                   {t('createService')}

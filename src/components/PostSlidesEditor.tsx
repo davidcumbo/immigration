@@ -188,7 +188,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             className={cn(
               "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm text-sm font-semibold transition-all border text-left",
               activeKey === COVER_KEY
-                ? "bg-accent border-accent text-black font-bold"
+                ? "bg-cta border-cta text-cta-foreground font-bold"
                 : "bg-surface border-border text-muted-foreground hover:bg-border"
             )}
           >
@@ -216,7 +216,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 className={cn(
                   "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm border transition-all",
                   isActive
-                    ? "bg-accent border-accent text-black"
+                    ? "bg-cta border-cta text-cta-foreground"
                     : "bg-surface border-border hover:bg-border",
                   dragOverIndex === index && "border-accent"
                 )}
@@ -376,7 +376,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   aria-label={t(`textAlign_${value}`) || value}
                   className={cn(
                     "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.textAlign === value ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
+                    activeSlide.textAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Icon size={14} />
@@ -397,7 +397,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                   aria-label={t(`verticalAlign_${value}`) || value}
                   className={cn(
                     "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.verticalAlign === value ? "bg-accent text-black" : "text-muted-foreground hover:text-foreground"
+                    activeSlide.verticalAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <Icon size={14} />

@@ -169,7 +169,7 @@ export function AdDetailPage() {
                       // `noopener`/`noreferrer` because the destination is third-party ad
                       // copy, and `nofollow` so a paid placement never passes rank on.
                       rel="noopener noreferrer nofollow"
-                      className="mt-6 flex w-full items-center justify-center gap-2 rounded-sm border border-accent bg-accent px-4 py-3 text-xs font-semibold text-accent-foreground transition-all hover:opacity-90 active:scale-95"
+                      className="mt-6 flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95"
                     >
                       {ad.cta_label?.trim() || t('visitAdvertiser')}
                       <ExternalLink size={14} />

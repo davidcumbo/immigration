@@ -148,7 +148,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
                   <p className="text-sm text-muted-foreground">{t('noLeaderAssigned')}</p>
                   <button
                     onClick={() => setAssignModal('appoint-leader')}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-accent text-accent-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
                   >
                     <UserPlus size={14} /> {t('appointLeader')}
                   </button>
@@ -166,7 +166,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
               </div>
               <button
                 onClick={() => setAssignModal('add-coordinator')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-accent text-accent-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
+                className="flex items-center gap-2 px-4 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
               >
                 <UserPlus size={14} /> {t('addCoordinator')}
               </button>
@@ -273,7 +273,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
                 <button
                   onClick={handleSaveCity}
                   disabled={!editCity.trim() || actionLoading}
-                  className="flex-1 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
+                  className="flex-1 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-3 active:scale-95 disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <Check size={18} />} {t('saveCoordinatorCity')}
                 </button>

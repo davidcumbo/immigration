@@ -209,7 +209,7 @@ export function CreateEventPage() {
                   type="button"
                   onClick={() => step > s.id && setStep(s.id)}
                   className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm border-2 transition-all duration-500 ${
-                    step > s.id ? 'bg-accent border-accent text-accent-foreground cursor-pointer'
+                    step > s.id ? 'bg-cta border-cta text-cta-foreground cursor-pointer'
                       : step === s.id ? 'bg-black border-accent text-white' : 'bg-black border-border text-muted-foreground'
                   }`}
                 >
@@ -258,7 +258,7 @@ export function CreateEventPage() {
                   <button
                     onClick={nextStep}
                     disabled={!formData.title || !formData.category}
-                    className="w-full min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                    className="w-full min-h-10 px-4 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                   >
                     {t('next')} <ArrowRight size={16} />
                   </button>
@@ -378,7 +378,7 @@ export function CreateEventPage() {
                     <button
                       onClick={nextStep}
                       disabled={!formData.country_id || !formData.city}
-                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -432,7 +432,7 @@ export function CreateEventPage() {
                     <button
                       onClick={nextStep}
                       disabled={!formData.event_date || !formData.start_time || !timezone}
-                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {t('next')} <ArrowRight size={16} />
                     </button>
@@ -552,7 +552,7 @@ export function CreateEventPage() {
                     <button
                       onClick={handleSubmit}
                       disabled={loading}
-                      className="flex-[2] min-h-10 px-4 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
+                      className="flex-[2] min-h-10 px-4 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm flex items-center justify-center gap-2 disabled:opacity-40 transition-all"
                     >
                       {loading ? t('saving') : t('createEvent')}
                     </button>

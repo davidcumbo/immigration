@@ -910,7 +910,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
               whileTap={{ scale: 0.99 }}
               onClick={prepareInterview}
               disabled={isPreparingInterview}
-              className="relative px-12 py-4 bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden border border-accent/20 intense-glow"
+              className="relative px-12 py-4 bg-cta text-cta-foreground text-sm font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden border border-accent/20 intense-glow"
             >
               <span className="relative z-10 flex items-center justify-center gap-4">
                 {isPreparingInterview ? (
@@ -984,7 +984,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                       clearStarredMessages();
                       addToast(t('toastSimulationRestartedLong'), 'info');
                     }}
-                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-accent-foreground hover:bg-accent rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
+                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-cta-foreground hover:bg-cta rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
                     title={t('restartSimulation')}
                   >
                     <RotateCcw size={14} />
@@ -1151,7 +1151,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                             onClick={() => { handleModeChange('interview'); setShowConversationSettings(false); }}
                             className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                               chatMode === 'interview'
-                                ? 'bg-accent text-accent-foreground'
+                                ? 'bg-cta text-cta-foreground'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
@@ -1162,7 +1162,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                             onClick={() => { handleModeChange('doubts'); setShowConversationSettings(false); }}
                             className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
                               chatMode === 'doubts'
-                                ? 'bg-accent text-accent-foreground'
+                                ? 'bg-cta text-cta-foreground'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
@@ -1182,7 +1182,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                               chatMode !== 'interview'
                                 ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                                 : chatRole === 'emigration_agent'
-                                  ? 'bg-accent text-accent-foreground'
+                                  ? 'bg-cta text-cta-foreground'
                                   : 'text-muted-foreground hover:text-foreground'
                             }`}
                             title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
@@ -1197,7 +1197,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                               chatMode !== 'interview'
                                 ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                                 : chatRole === 'embassy_agent'
-                                  ? 'bg-accent text-accent-foreground'
+                                  ? 'bg-cta text-cta-foreground'
                                   : 'text-muted-foreground hover:text-foreground'
                             }`}
                             title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
@@ -1212,7 +1212,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                               chatMode !== 'interview'
                                 ? 'opacity-30 cursor-not-allowed text-muted-foreground'
                                 : chatRole === 'asylum_agent'
-                                  ? 'bg-accent text-accent-foreground'
+                                  ? 'bg-cta text-cta-foreground'
                                   : 'text-muted-foreground hover:text-foreground'
                             }`}
                             title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Oficial de Elegibilidade de Asilo"}
@@ -1390,7 +1390,7 @@ O candidato acabou de apresentar fisicamente o documento em anexo: "${doc.title}
                 onClick={handleSendMessage}
                 disabled={isSendingMessage || !inputMessage.trim()}
                 title={t('send')}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Send size={14} />
               </button>

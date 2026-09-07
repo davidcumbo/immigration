@@ -286,7 +286,7 @@ export function ShortsAdminPanel() {
               className={cn(
                 'rounded-sm border px-3 py-2 text-xs font-semibold transition-colors',
                 moderationStatus === filter.value
-                  ? 'border-accent bg-accent text-accent-foreground'
+                  ? 'border-cta bg-cta text-cta-foreground'
                   : 'border-border bg-surface text-muted-foreground hover:text-foreground'
               )}
             >
@@ -383,7 +383,7 @@ export function ShortsAdminPanel() {
                         type="button"
                         disabled={busyId === row.id}
                         onClick={() => void act(row, 'approve')}
-                        className="flex items-center gap-1 rounded-sm border border-accent bg-accent px-2.5 py-2 text-xs font-semibold text-accent-foreground transition-all active:scale-95 disabled:opacity-60"
+                        className="flex items-center gap-1 rounded-sm border border-cta bg-cta px-2.5 py-2 text-xs font-semibold text-cta-foreground transition-all active:scale-95 disabled:opacity-60"
                       >
                         {busyId === row.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                         Aprovar
@@ -475,7 +475,7 @@ export function ShortsAdminPanel() {
                   type="button"
                   disabled={generatingPoster}
                   onClick={generatePoster}
-                  className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {generatingPoster ? <Loader2 size={13} className="animate-spin" /> : null}
                   {generatingPoster ? 'A gerar miniatura…' : 'Gerar miniatura a partir deste fotograma'}
@@ -526,7 +526,7 @@ export function ShortsAdminPanel() {
                 type="button"
                 disabled={!rejectReason.trim()}
                 onClick={() => void act(rejectFor, 'reject', rejectReason.trim())}
-                className="flex-1 rounded-sm border border-accent bg-accent px-4 py-3 text-xs font-semibold text-accent-foreground disabled:opacity-60"
+                className="flex-1 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground disabled:opacity-60"
               >
                 Recusar
               </button>

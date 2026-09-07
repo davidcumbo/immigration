@@ -397,7 +397,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                   {isAdmin && isFullPage && (
                     <button
                       onClick={(e) => handleDelete(item.id, e)}
-                      className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      className="absolute top-2 right-2 p-1.5 bg-cta text-cta-foreground rounded-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -518,7 +518,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                                 href={safeExternalHref(item.link)}
                                 target="_blank" 
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:opacity-90 transition-all p-4 rounded-sm"
+                                className="flex items-center justify-center gap-2 text-xs font-semibold text-cta-foreground bg-cta hover:opacity-90 transition-all p-4 rounded-sm"
                               >
                                 {t('seeMore')}
                               </a>
@@ -719,7 +719,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 <button
                   onClick={handlePost}
                   disabled={!newPublicityMedia || isUploading}
-                  className="flex items-center justify-center gap-2 px-6 py-2 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center gap-2 px-6 py-2 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isUploading ? (
                     <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />

@@ -164,7 +164,7 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
             <button
               onClick={handleSubmit}
               disabled={!canSubmit}
-              className="flex-1 py-3 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {submitting ? <Loader2 className="animate-spin" size={14} /> : <PlusCircle size={14} />}
               {t('pinsPublish')}

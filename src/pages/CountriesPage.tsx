@@ -292,7 +292,7 @@ export function CountriesPage() {
               className={cn(
                 "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
                 sortByPopularity
-                 ? "bg-accent border-accent text-accent-foreground"
+                 ? "bg-cta border-cta text-cta-foreground"
                  : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
               )}
             >

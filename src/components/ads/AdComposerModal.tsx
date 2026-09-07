@@ -236,7 +236,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                     onClick={() => setPlacement(option)}
                     className={cn(
                       "py-2 text-xs font-semibold rounded-sm transition-all",
-                      placement === option ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                      placement === option ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {option === 'cover' ? t('profileCover') : option === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
@@ -253,7 +253,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                     onClick={() => setType(option)}
                     className={cn(
                       "py-2 text-xs font-semibold rounded-sm transition-all",
-                      type === option ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                      type === option ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {option === 'image' ? 'Imagem' : 'Escrita'}
@@ -348,7 +348,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                           onClick={() => setDisplaySeconds(seconds)}
                           className={cn(
                             "py-2.5 rounded-sm border font-semibold text-xs transition-all",
-                            displaySeconds === seconds ? "bg-accent text-accent-foreground border-accent" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
+                            displaySeconds === seconds ? "bg-cta text-cta-foreground border-cta" : "bg-surface text-muted-foreground border-border hover:border-accent/30"
                           )}
                         >
                           {seconds}s
@@ -442,7 +442,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
                     onClick={() => setDurationDays(days)}
                     className={cn(
                       "py-4 rounded-sm border font-semibold text-sm transition-all",
-                      durationDays === days ? "bg-accent text-accent-foreground border-accent" : "bg-surface-2 text-muted-foreground border-border hover:border-accent/30"
+                      durationDays === days ? "bg-cta text-cta-foreground border-cta" : "bg-surface-2 text-muted-foreground border-border hover:border-accent/30"
                     )}
                   >
                     {days} {t('daysLabel')}
@@ -463,7 +463,7 @@ export function AdComposerModal({ mode, businessPageId, onClose, onCreated }: Ad
           <button
             onClick={submit}
             disabled={busy || (isBusiness && !selectedPlan)}
-            className="flex items-center justify-center px-8 py-2.5 bg-accent text-accent-foreground border border-accent font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+            className="flex items-center justify-center px-8 py-2.5 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
           >
             {isBusiness ? t('submitForApproval') : t('publishAd')}
           </button>

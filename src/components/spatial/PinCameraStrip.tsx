@@ -304,7 +304,7 @@ export function PinCameraStrip() {
           ) : (
             <button
               onClick={() => session.start()}
-              className="flex items-center gap-2.5 px-7 py-4 bg-accent text-accent-foreground border border-accent font-semibold text-sm rounded-sm active:scale-95 transition-transform"
+              className="flex items-center gap-2.5 px-7 py-4 bg-cta text-cta-foreground border border-cta font-semibold text-sm rounded-sm active:scale-95 transition-transform"
             >
               <Camera size={18} /> {t('pinsOpenCamera')}
             </button>

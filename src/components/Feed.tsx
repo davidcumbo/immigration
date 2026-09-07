@@ -998,7 +998,7 @@ export function Feed() {
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             to="/auth"
-            className="w-full sm:w-auto px-8 py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-opacity"
+            className="w-full sm:w-auto px-8 py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-opacity"
           >
             {t('createAccount') || 'Criar conta gratuita'}
           </Link>
@@ -1217,7 +1217,7 @@ export function Feed() {
                       className={cn(
                         "flex-1 h-full flex items-center justify-center gap-2 rounded-sm border text-xs font-semibold transition-all active:scale-95",
                         feedMode === mode
-                          ? "bg-accent text-accent-foreground border-accent"
+                          ? "bg-cta text-cta-foreground border-cta"
                           : "bg-surface-2 text-muted-foreground border-border hover:text-foreground"
                       )}
                     >

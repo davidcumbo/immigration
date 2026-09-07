@@ -65,7 +65,7 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
               <div className="flex items-center gap-4">
                 <div className={cn(
                   "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  task.is_completed ? "bg-accent border-accent text-accent-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
+                  task.is_completed ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
                 )}>
                   <Check size={12} className={task.is_completed ? "opacity-100" : "opacity-0"} />
                 </div>

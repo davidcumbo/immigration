@@ -393,7 +393,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
                 <button
                   onClick={() => handleSubmit(comment.id, replyText)}
                   disabled={!replyText.trim()}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-accent bg-accent text-black transition-all hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-cta bg-cta text-cta-foreground transition-all hover:bg-cta-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send size={14} />
                 </button>
@@ -527,7 +527,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({ postId, session,
             <button
               onClick={() => handleSubmit(null, newComment)}
               disabled={!newComment.trim()}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-accent bg-accent text-black transition-all hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-cta bg-cta text-cta-foreground transition-all hover:bg-cta-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={18} />
             </button>

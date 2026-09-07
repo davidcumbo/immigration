@@ -563,7 +563,7 @@ export function SearchPage() {
                 className={cn(
                   "px-5 py-2.5 rounded-sm text-xs font-bold whitespace-nowrap transition-all border",
                   activeCategory === cat.id 
-                    ? "bg-accent border-accent text-accent-foreground" 
+                    ? "bg-cta border-cta text-cta-foreground" 
                     : "bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95"
                 )}
               >
@@ -723,7 +723,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 <div className="flex items-center gap-2 mr-2">
                   <button 
                     onClick={() => openBooking(result.data?.business_id, result.id)}
-                    className="px-2.5 md:px-4 py-2 bg-accent text-accent-foreground border border-accent rounded-lg text-sm font-bold hover:bg-accent-hover transition-colors flex items-center justify-center gap-2"
+                    className="px-2.5 md:px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-lg text-sm font-bold hover:bg-cta-hover transition-colors flex items-center justify-center gap-2"
                   >
                     <Calendar size={14} className="shrink-0" />
                     <span className="hidden md:inline">{t('bookNow')}</span>
@@ -815,7 +815,7 @@ function FullResultView({ result }: { result: SearchResult }) {
             <div className="flex gap-4">
               <Link
                 to={result.link}
-                className="flex-1 bg-accent text-accent-foreground font-bold py-4 rounded-xl hover:bg-accent-hover transition-colors flex items-center justify-center gap-2"
+                className="flex-1 bg-cta text-cta-foreground font-bold py-4 rounded-xl hover:bg-cta-hover transition-colors flex items-center justify-center gap-2"
               >
                 {t('apply') || 'Candidatar-se'}
                 <ArrowRight size={20} />
@@ -885,7 +885,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 </div>
                 <Link 
                   to={result.link}
-                  className="px-6 py-3 bg-accent text-accent-foreground font-bold rounded-xl hover:bg-accent-hover transition-colors text-xs"
+                  className="px-6 py-3 bg-cta text-cta-foreground font-bold rounded-xl hover:bg-cta-hover transition-colors text-xs"
                 >
                   {t('viewDetails')}
                 </Link>
@@ -943,7 +943,7 @@ function FullResultView({ result }: { result: SearchResult }) {
               </div>
               <Link 
                 to={result.link}
-                className="w-full py-4 bg-accent text-accent-foreground font-bold rounded-xl hover:bg-accent-hover transition-colors flex items-center justify-center gap-2"
+                className="w-full py-4 bg-cta text-cta-foreground font-bold rounded-xl hover:bg-cta-hover transition-colors flex items-center justify-center gap-2"
               >
                 {t('applyNowBtn')} <ArrowRight size={20} />
               </Link>
@@ -983,7 +983,7 @@ function FullResultView({ result }: { result: SearchResult }) {
               </div>
               <Link 
                 to={result.link}
-                className="px-8 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent-hover transition-colors text-sm"
+                className="px-8 py-3 bg-cta text-cta-foreground font-bold rounded-full hover:bg-cta-hover transition-colors text-sm"
               >
                 {t('joinCommunityPt')}
               </Link>
@@ -1014,7 +1014,7 @@ function FullResultView({ result }: { result: SearchResult }) {
                 </p>
               )}
               <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <Link to={result.link} className="min-h-10 flex-1 rounded-sm bg-accent px-5 py-2.5 text-center text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none">
+                <Link to={result.link} className="min-h-10 flex-1 rounded-sm bg-cta px-5 py-2.5 text-center text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none">
                   {t('viewProfile')}
                 </Link>
                 <Link to={`/messages?type=user&id=${result.id}`} className="min-h-10 flex-1 rounded-sm border border-border bg-surface-2 px-5 py-2.5 text-center text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex-none">
@@ -1091,7 +1091,7 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="flex gap-4">
             <Link
               to={`${result.link}?tab=menu`}
-              className="px-8 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent-hover transition-colors text-sm flex items-center gap-2"
+              className="px-8 py-3 bg-cta text-cta-foreground font-bold rounded-full hover:bg-cta-hover transition-colors text-sm flex items-center gap-2"
             >
               <Zap size={18} /> {t('viewServiceMenu')}
             </Link>
@@ -1130,7 +1130,7 @@ function FullResultView({ result }: { result: SearchResult }) {
           <div className="flex gap-4">
             <Link
               to={result.link}
-              className="px-8 py-3 bg-accent text-accent-foreground font-bold rounded-full hover:bg-accent-hover transition-colors text-sm"
+              className="px-8 py-3 bg-cta text-cta-foreground font-bold rounded-full hover:bg-cta-hover transition-colors text-sm"
             >
               {t('viewFullPage')}
             </Link>

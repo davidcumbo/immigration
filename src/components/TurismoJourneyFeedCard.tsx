@@ -243,7 +243,7 @@ export function TurismoJourneyFeedCard({ journey, session, className }: TurismoJ
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
-                className="px-2.5 md:px-4 py-1.5 md:py-1 bg-accent text-accent-foreground font-bold rounded-full text-sm hover:bg-accent-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+                className="px-2.5 md:px-4 py-1.5 md:py-1 bg-cta text-cta-foreground font-bold rounded-full text-sm hover:bg-cta-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
               >
                 {t('interact')}
                 <ArrowRight size={14} className="shrink-0" />

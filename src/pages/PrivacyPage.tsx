@@ -216,7 +216,7 @@ export function PrivacyPage() {
                   onClick={() => setActiveSection(sec.id)}
                   className={`block px-3 py-2 rounded-sm text-sm font-semibold transition-all line-clamp-1 border ${
                     activeSection === sec.id 
-                      ? 'bg-accent border-accent text-accent-foreground' 
+                      ? 'bg-cta border-cta text-cta-foreground' 
                       : 'bg-surface border-border text-muted-foreground hover:text-foreground hover:bg-surface-2'
                   }`}
                 >

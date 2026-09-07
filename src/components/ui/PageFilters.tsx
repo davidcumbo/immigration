@@ -261,7 +261,7 @@ export const filterInputClassName = cn(
 export const filterToggleClassName = (active: boolean) => cn(
   'flex h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold transition-colors',
   active
-    ? 'border-accent bg-accent text-black font-bold'
+    ? 'border-cta bg-cta text-cta-foreground font-bold'
     : 'border-border bg-background text-muted-foreground hover:border-muted-foreground hover:text-foreground',
 );
 
@@ -273,7 +273,7 @@ export function SearchButton({ className, children, ...props }: SearchButtonProp
       type="button"
       {...props}
       className={cn(
-        'h-11 shrink-0 rounded-lg border border-accent bg-accent px-5 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
+        'h-11 shrink-0 rounded-lg border border-cta bg-cta px-5 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >

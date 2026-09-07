@@ -405,7 +405,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                         <div className="flex items-center gap-3">
                           <h3 className="text-2xl font-semibold text-foreground tracking-tighter leading-none">{translateValue(service.name) || t('customService')}</h3>
                           {selectedServiceId === service.id && (
-                            <span className="bg-accent text-black text-xs font-bold px-2 py-0.5 rounded flex items-center gap-1">
+                            <span className="bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded flex items-center gap-1">
                               <Check size={10} /> {t('selected')}
                             </span>
                           )}

@@ -157,7 +157,7 @@ export const PaymentModal: React.FC<{ open: boolean; onClose: () => void }> = ({
                               <button
                                 onClick={submitClaim}
                                 disabled={submitting || claimForm?.bankId !== bank.id}
-                                className="w-full py-2.5 bg-accent text-accent-foreground border border-accent rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                                className="w-full py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                               >
                                 {submitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                                 {t('finReportPayment') || 'Reportar pagamento efetuado'}

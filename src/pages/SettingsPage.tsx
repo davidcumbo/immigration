@@ -433,7 +433,7 @@ export function SettingsPage() {
                     className={cn(
                       "w-full flex items-center gap-3 px-4 py-3.5 rounded-md text-sm font-medium transition-all",
                       activeSection === item.id
-                        ? "bg-accent text-accent-foreground"
+                        ? "bg-cta text-cta-foreground"
                         : "text-muted-foreground hover:bg-surface hover:text-foreground"
                     )}
                   >
@@ -705,7 +705,7 @@ export function SettingsPage() {
                         type="button"
                         onClick={handleSaveProfile}
                         disabled={saving}
-                        className="flex items-center gap-2 px-6 py-3 bg-accent text-accent-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
+                        className="flex items-center gap-2 px-6 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
                       >
                         {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                         {t('saveChanges')}

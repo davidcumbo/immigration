@@ -432,7 +432,7 @@ export function EventDetailPage() {
                   <button
                     onClick={handleParticipate}
                     disabled={isSubmitting || isFull}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isSubmitting && <Loader2 size={16} className="animate-spin" />}
                     {isFull ? t('eventFull')
@@ -515,7 +515,7 @@ export function EventDetailPage() {
                   <button
                     onClick={handleParticipate}
                     disabled={isSubmitting}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
                   >
                     {isSubmitting && <Loader2 size={16} className="animate-spin" />}
                     {t('participate')}

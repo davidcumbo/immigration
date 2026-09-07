@@ -132,7 +132,7 @@ export function CompleteProfilePage({ userId, onComplete }: { userId: string; on
           <button
             type="submit"
             disabled={saving || !continent || !country}
-            className="w-full py-3.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:bg-accent-hover transition-colors text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3.5 bg-cta text-cta-foreground font-semibold rounded-sm hover:bg-cta-hover transition-colors text-xs flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {saving ? <Loader2 className="animate-spin" size={16} /> : <MapPin size={16} />}
             {t('completeProfileCta')}

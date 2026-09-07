@@ -341,7 +341,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                 {booking.status === 'approved' && (
                   <Link 
                     to={`/messages?type=user&id=${booking.business?.owner_id}`}
-                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
+                    className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-cta hover:opacity-95 text-cta-foreground rounded-sm text-sm font-semibold transition-all"
                   >
                     <MessageCircle size={12} />
                     {t('messageBusiness')}
@@ -364,7 +364,7 @@ function BookingCard({ booking, index, activeTab, onUpdateStatus, onCancel, t }:
                   <>
                     <button 
                       onClick={() => onUpdateStatus(booking.id, 'approved')}
-                      className="flex-1 md:flex-none px-5 py-3 bg-accent border border-accent/20 text-accent-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
+                      className="flex-1 md:flex-none px-5 py-3 bg-cta border border-accent/20 text-cta-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-all"
                     >
                       {t('approve')}
                     </button>
@@ -470,7 +470,7 @@ function EventReservationCard({ registration, index, t }: any) {
 
         <Link
           to={`/eventos/${registration.event_id}`}
-          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-accent hover:opacity-95 text-accent-foreground rounded-sm text-sm font-semibold transition-all"
+          className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-3 bg-cta hover:opacity-95 text-cta-foreground rounded-sm text-sm font-semibold transition-all"
         >
           <ExternalLink size={12} />
           {t('viewEventReservation')}

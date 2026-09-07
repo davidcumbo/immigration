@@ -597,7 +597,7 @@ export function RelationshipsPage() {
                           {isMatched ? (
                             <Link
                               to={`/messages?type=user&id=${cand.id}`}
-                              className="w-full py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
+                              className="w-full py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
                             >
                               <MessageCircle size={12} />
                               {language === 'pt' ? 'Conversar' : 'Chat'}
@@ -610,7 +610,7 @@ export function RelationshipsPage() {
                                 "w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border",
                                 hasLiked
                                   ? "bg-surface-2 text-muted-foreground cursor-not-allowed border-transparent"
-                                  : "bg-accent hover:bg-accent-hover text-accent-foreground border-transparent active:scale-95"
+                                  : "bg-cta hover:bg-cta-hover text-cta-foreground border-transparent active:scale-95"
                               )}
                             >
                               <Heart size={12} className={cn(hasLiked ? "" : "fill-white animate-pulse")} />
@@ -698,7 +698,7 @@ export function RelationshipsPage() {
                     <div className="flex gap-2 pt-2 border-t border-border">
                       <Link
                         to={`/messages?type=user&id=${cand.id}`}
-                        className="flex-1 py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                        className="flex-1 py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
                       >
                         <MessageCircle size={12} />
                         {language === 'pt' ? 'Conversar' : 'Chat'}
@@ -801,7 +801,7 @@ export function RelationshipsPage() {
                   </p>
                   <Link
                     to="/auth"
-                    className="inline-flex px-4 py-2 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-xs font-semibold transition-colors"
+                    className="inline-flex px-4 py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-xs font-semibold transition-colors"
                   >
                     {language === 'pt' ? 'Entrar' : 'Sign In'}
                   </Link>
@@ -951,7 +951,7 @@ export function RelationshipsPage() {
                     <button
                       type="button"
                       onClick={handleAddInterest}
-                      className="px-4 py-1.5 bg-accent hover:bg-accent-hover text-accent-foreground rounded-sm text-sm font-semibold transition-colors flex items-center gap-1"
+                      className="px-4 py-1.5 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-sm font-semibold transition-colors flex items-center gap-1"
                     >
                       <Plus size={12} />
                       {language === 'pt' ? 'Adicionar' : 'Add'}

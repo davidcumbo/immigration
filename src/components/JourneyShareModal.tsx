@@ -602,7 +602,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   onClick={() => setActiveRatio(ratio)}
                   className={`py-2 text-xs font-semibold rounded-md border text-center transition-all cursor-pointer ${
                     activeRatio === ratio
-                      ? 'bg-accent border-red-600 text-accent-foreground'
+                      ? 'bg-cta border-red-600 text-cta-foreground'
                       : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-foreground hover:border-zinc-700'
                   }`}
                 >
@@ -621,7 +621,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <button
               onClick={handleDownloadCard}
               disabled={isGenerating}
-              className="w-full py-2.5 bg-accent hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-accent-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 bg-cta hover:bg-danger disabled:bg-zinc-800 disabled:text-zinc-500 text-cta-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
             >
               {isGenerating ? (
                 <>
