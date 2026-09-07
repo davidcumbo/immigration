@@ -2144,6 +2144,7 @@ const pt: Record<string, string> = {
   "needLoginToMessage": "Inicie sessão para enviar mensagens.",
   "storyReplySentLabel": "Você respondeu ao story",
   "storyReplyReceivedLabel": "Respondeu ao seu story",
+  "storyNoLongerAvailable": "Esse story já não está disponível.",
   "adPreviewAlt": "Pré-visualização do anúncio",
   "editArticle": "Editar Artigo",
   "deleteArticle": "Excluir Artigo",

@@ -10233,6 +10233,10 @@ export type Database = {
           views_count: number
         }[]
       }
+      get_turismo_post_by_id: {
+        Args: { p_post_id: string }
+        Returns: Database["public"]["Functions"]["get_paginated_turismo_posts"]["Returns"]
+      }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
         Returns: {

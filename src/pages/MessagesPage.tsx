@@ -46,6 +46,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { UserActionMenu } from '../components/UserActionMenu';
+import { StoryLightbox, type LightboxStory } from '../components/StoryLightbox';
 import { getRouteUiState, setRouteUiState } from '../lib/routeState';
 import {
   MESSAGE_PAGE_SIZE,
@@ -250,6 +251,21 @@ export function MessagesPage() {
     return typeof cached === 'string' ? cached : '';
   });
   const [activeMessageActionsId, setActiveMessageActionsId] = useState<string | null>(null);
+  // The single story a reply thumbnail was tapped for — StoryLightbox takes a `stories`
+  // array for its own scroll-snap paging, but reopening from a chat message never has a
+  // feed page around it, only this one row, so it always gets an array of exactly one.
+  const [viewingStory, setViewingStory] = useState<LightboxStory | null>(null);
+
+  const openStoryReply = async (storyId: string) => {
+    const { data, error } = await supabase
+      .rpc('get_turismo_post_by_id', { p_post_id: storyId })
+      .maybeSingle();
+    if (error || !data) {
+      addToast(t('storyNoLongerAvailable'), 'info');
+      return;
+    }
+    setViewingStory(data as LightboxStory);
+  };
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>(() => initialThread?.messages || []);
   const [newMessage, setNewMessage] = useState(() => {
@@ -1465,16 +1481,28 @@ export function MessagesPage() {
                                     own photo (see story_preview_url on the migration), not a live join —
                                     it keeps rendering after the story itself expires and is hard-deleted. */}
                                 {msg.story_preview_url && (
-                                  <div className={cn("mb-1 flex items-center gap-2 px-2", isMe ? "flex-row-reverse" : "flex-row")}>
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      if (msg.story_id) openStoryReply(msg.story_id);
+                                    }}
+                                    disabled={!msg.story_id}
+                                    className={cn(
+                                      "mb-1 flex items-center gap-2 px-2",
+                                      isMe ? "flex-row-reverse" : "flex-row",
+                                      msg.story_id && "cursor-pointer"
+                                    )}
+                                  >
                                     <img
                                       src={msg.story_preview_url}
                                       alt=""
-                                      className="h-14 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border"
+                                      className="h-14 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border transition-opacity hover:opacity-90"
                                     />
                                     <span className="text-[11px] font-semibold text-muted-foreground">
                                       {isMe ? t('storyReplySentLabel') : t('storyReplyReceivedLabel')}
                                     </span>
-                                  </div>
+                                  </button>
                                 )}
                                 <div className={cn(
                                   "relative cursor-pointer text-sm leading-5",
@@ -1706,6 +1734,12 @@ export function MessagesPage() {
           onClose={() => setShowUserActions(false)}
         />
       )}
+      <StoryLightbox
+        stories={viewingStory ? [viewingStory] : []}
+        activeId={viewingStory?.id ?? null}
+        onActiveIdChange={() => {}}
+        onClose={() => setViewingStory(null)}
+      />
     </div>
   );
 }
