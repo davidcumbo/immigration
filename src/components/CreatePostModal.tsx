@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Send, Image as ImageIcon, X, Video, Search } from 'lucide-react';
+import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -7,6 +7,8 @@ import { Avatar } from './Avatar';
 import { RichTextEditor, RichTextToolbar } from './RichTextEditor';
 import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, slidesToDrafts, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { PollComposer } from './PollComposer';
+import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams, mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { CoverPicker } from './CoverPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { cn, extractYouTubeUrl } from '../lib/utils';
@@ -42,7 +44,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   const [newPostVerticalAlign, setNewPostVerticalAlign] = useState<VerticalAlign>(DEFAULT_VERTICAL_ALIGN);
   const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [newPostVideoUrl, setNewPostVideoUrl] = useState('');
-  const [postType, setPostType] = useState<'image' | 'video'>('image');
+  const [postType, setPostType] = useState<'image' | 'video' | 'poll'>('image');
+  const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
   const [newPostSlides, setNewPostSlides] = useState<SlideDraft[]>([]);
   const [activeSlideKey, setActiveSlideKey] = useState<string>(COVER_KEY);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -94,7 +97,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     (async () => {
       const { data, error } = await supabase
         .from('posts')
-        .select(`id, title, content, image_url, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}`)
+        .select(`id, title, content, image_url, youtube_url, author_id, text_align, vertical_align, ${POST_SLIDES_SELECT}, ${POLL_SELECT}`)
         .eq('id', editPostId)
         .maybeSingle();
 
@@ -114,6 +117,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       // Video posts are create/delete only — no edit path (see handleCreatePost).
       if (data.youtube_url) {
         addToast(t('videoPostsNotEditable') || 'Publicações de vídeo não podem ser editadas.', 'error');
+        onClose();
+        return;
+      }
+      // Polls are create/delete only too — same rule, own poll table. mapPollRow
+      // normalizes the embed regardless of whether PostgREST returned it as a
+      // bare object or a one-element array (see its own comment for why).
+      if (mapPollRow((data as any).poll)) {
+        addToast(t('pollPostsNotEditable') || 'Sondagens não podem ser editadas.', 'error');
         onClose();
         return;
       }
@@ -146,6 +157,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     setNewPostSlides([]);
     setActiveSlideKey(COVER_KEY);
     setPostType('image');
+    setPollDraft(createEmptyPollDraft());
     setEditingPostId(null);
     onClose();
   };
@@ -215,6 +227,46 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     },
   });
 
+  // Kept separate from createPostMutation, mirroring how the video path is its
+  // own inline block below rather than folded into it: a poll post has no
+  // cover/slides at all, just an optional caption plus the poll itself.
+  const createPollPostMutation = useMutation({
+    mutationFn: async () => {
+      if (!sessionUser) return;
+      const { data: postData, error: postError } = await supabase
+        .from('posts')
+        .insert({
+          author_id: sessionUser.id,
+          business_id: businessProfile?.id || null,
+          content: newPostContent.trim() || null,
+        })
+        .select('id')
+        .single();
+      if (postError) throw postError;
+
+      const { error: pollError } = await supabase.rpc('create_poll', {
+        p_post_id: postData.id,
+        // Genuinely null at the DB level (create_poll requires exactly one of
+        // p_post_id/p_story_id) — the generated RPC type just doesn't know that.
+        p_story_id: null as unknown as string,
+        ...toCreatePollParams(pollDraft),
+      });
+      if (pollError) throw pollError;
+    },
+    onSuccess: () => {
+      addToast(t('postSentForApproval') || 'Pedido enviado para aprovação da equipa.', 'success');
+      resetComposer();
+      queryClient.invalidateQueries({ queryKey: ['feed'] });
+      if (sessionUser) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.profiles.posts(sessionUser.id) });
+      }
+    },
+    onError: (err) => {
+      console.error('Error creating poll post:', err);
+      addToast(t('errorPosting'), 'error');
+    },
+  });
+
   const hasSlideContent = newPostSlides.length > 0 && toSlidePayload(newPostSlides).length > 0;
 
   const handleCreatePost = async () => {
@@ -222,6 +274,15 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     // A deck with slides is publishable even if the cover description is empty.
     if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
     if (postType === 'video' && !newPostVideoUrl.trim()) return;
+    if (postType === 'poll' && !isPollDraftValid(pollDraft)) {
+      addToast(t('pollInvalid') || 'Corrija a sondagem antes de publicar.', 'error');
+      return;
+    }
+
+    if (postType === 'poll') {
+      createPollPostMutation.mutate();
+      return;
+    }
 
     if (postType === 'video') {
       // Video posts are create/delete only — no edit path (see the composer's
@@ -317,7 +378,15 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 />
               )}
 
-              {postType === 'video' ? (
+              {postType === 'poll' ? (
+                /* A poll has no cover/slides — its own standalone sub-form,
+                   deliberately not folded into PostSlidesEditor (see PollComposer). */
+                <PollComposer
+                  draft={pollDraft}
+                  onDraftChange={setPollDraft}
+                  disabled={createPollPostMutation.isPending}
+                />
+              ) : postType === 'video' ? (
                 <div className="space-y-4">
                   <div className="bg-surface-2 rounded-sm border border-border p-4">
                     <div className="flex items-center justify-between mb-4">
@@ -444,10 +513,24 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       <Video size={16} />
                       {t('video')}
                     </button>
+                    <button
+                      onClick={() => setPostType('poll')}
+                      className={cn(
+                        "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                        postType === 'poll' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <BarChart3 size={16} />
+                      {t('poll') || 'Sondagem'}
+                    </button>
                   </div>
                 )}
 
-                {postType === 'image' ? (
+                {postType === 'poll' ? (
+                  <span className="text-xs font-bold text-muted-foreground">
+                    {t('pollNoCoverHint') || 'A sondagem não tem imagem — só pergunta e opções.'}
+                  </span>
+                ) : postType === 'image' ? (
                   /* The cover is the only place an image is allowed, so the
                      upload control is hidden while a slide is selected. */
                   activeSlideKey === COVER_KEY ? (
@@ -475,10 +558,16 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
 
                 <button
                   onClick={handleCreatePost}
-                  disabled={createPostMutation.isPending || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newPostVideoUrl.trim())}
+                  disabled={
+                    createPostMutation.isPending ||
+                    createPollPostMutation.isPending ||
+                    (postType === 'image' && !newPostContent.trim() && !hasSlideContent) ||
+                    (postType === 'video' && !newPostVideoUrl.trim()) ||
+                    (postType === 'poll' && !isPollDraftValid(pollDraft))
+                  }
                   className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
-                  {createPostMutation.isPending
+                  {createPostMutation.isPending || createPollPostMutation.isPending
                     ? t('posting')
                     : (editingPostId ? (t('saveChanges') || 'Guardar Alterações') : t('postNow'))}
                   <Send size={16} />

@@ -24,6 +24,14 @@ import { PostSlide, TextAlign, VerticalAlign, resolvePostSlides, getSlidePositio
 import { PostCoverView } from './PostCoverView';
 import { TiledCoverImage } from './TiledCoverImage';
 import { isPickedCover } from '../lib/postCovers';
+import { PollCard } from './PollCard';
+import type { Poll } from '../lib/pollDraft';
+import { useMyPollVote, useVotePoll } from '../lib/pollMutations';
+
+// PollResultsModal is sizeable and opened by very few of the posts on screen
+// (only poll posts, and only their creator ever taps into it) — same lazy
+// pattern as PostEditModal below.
+const PollResultsModal = React.lazy(() => import('./PollResultsModal').then(m => ({ default: m.PollResultsModal })));
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -51,6 +59,9 @@ export interface PostProps {
   /** Carousel slides. Absent on posts written before slides existed — one is
    *  derived from `content` at render time so nothing is lost. */
   slides?: PostSlide[];
+  /** Poll attached to this post, if any — mutually exclusive with slides/video.
+   *  Already mapped to the view model (mapPollRow) by whichever query fetched it. */
+  poll?: Poll | null;
   /** Moderation state. Only the author and admins ever receive a non-approved post. */
   status?: 'pending' | 'approved' | 'rejected';
   /** Admin's message attached to the moderation decision. */
@@ -129,6 +140,13 @@ const PostCardImpl: React.FC<{
   // Cover + slides. Video posts resolve to zero slides, so the player is untouched.
   const slides = React.useMemo(() => resolvePostSlides(post), [post.id, post.slides, post.content, post.youtube_url]);
   const hasSlides = !embedUrl && slides.length > 0;
+
+  // Poll, if any — mutually exclusive with slides/video (see the render dispatch below).
+  const poll = post.poll ?? null;
+  const { data: myPollOptionIds } = useMyPollVote(poll?.id, session?.user?.id);
+  const votePoll = useVotePoll();
+  const [showPollResults, setShowPollResults] = useState(false);
+  const isPollCreator = !!poll && !!session && poll.creatorId === session.user.id;
   // Panel 0 is the cover, panels 1..N are the slides.
   const [slideIndex, setSlideIndex] = useState(() => getSlidePosition(post.id));
   const slideCount = slides.length + 1;
@@ -932,6 +950,15 @@ const PostCardImpl: React.FC<{
               </div>
             </div>
           </div>
+        ) : poll ? (
+          <PollCard
+            poll={poll}
+            myOptionIds={myPollOptionIds || []}
+            isCreator={isPollCreator}
+            voting={votePoll.isPending}
+            onVote={(optionIds) => votePoll.mutate({ pollId: poll.id, postId: post.id, optionIds })}
+            onOpenResults={() => setShowPollResults(true)}
+          />
         ) : hasSlides ? (
           /* Cover first, then the slides — swipe horizontally without leaving the feed.
              Vertical scrolling still moves the feed; only the horizontal gesture
@@ -1235,6 +1262,22 @@ const PostCardImpl: React.FC<{
                 post={post}
                 session={session}
                 onClose={() => setShowEditPost(false)}
+              />
+            </React.Suspense>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+
+      {createPortal(
+        <AnimatePresence>
+          {showPollResults && poll && (
+            <React.Suspense fallback={null}>
+              <PollResultsModal
+                pollId={poll.id}
+                viewerId={session?.user?.id}
+                onClose={() => setShowPollResults(false)}
+                onDeleted={() => onDeleted?.(post.id)}
               />
             </React.Suspense>
           )}

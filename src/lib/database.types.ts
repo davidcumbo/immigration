@@ -5749,6 +5749,156 @@ export type Database = {
         }
         Relationships: []
       }
+      poll_options: {
+        Row: {
+          id: string
+          label: string
+          poll_id: string
+          position: number
+          votes_count: number
+        }
+        Insert: {
+          id?: string
+          label: string
+          poll_id: string
+          position: number
+          votes_count?: number
+        }
+        Update: {
+          id?: string
+          label?: string
+          poll_id?: string
+          position?: number
+          votes_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "poll_options_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      poll_votes: {
+        Row: {
+          created_at: string
+          id: string
+          option_id: string
+          poll_id: string
+          voter_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          option_id: string
+          poll_id: string
+          voter_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          option_id?: string
+          poll_id?: string
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "poll_votes_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "poll_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "poll_votes_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "poll_votes_voter_id_fkey"
+            columns: ["voter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "poll_votes_voter_id_fkey"
+            columns: ["voter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      polls: {
+        Row: {
+          allow_multiple: boolean
+          created_at: string
+          creator_id: string
+          delete_at: string
+          expires_at: string
+          id: string
+          post_id: string | null
+          question: string
+          story_id: string | null
+        }
+        Insert: {
+          allow_multiple?: boolean
+          created_at?: string
+          creator_id: string
+          delete_at: string
+          expires_at: string
+          id?: string
+          post_id?: string | null
+          question: string
+          story_id?: string | null
+        }
+        Update: {
+          allow_multiple?: boolean
+          created_at?: string
+          creator_id?: string
+          delete_at?: string
+          expires_at?: string
+          id?: string
+          post_id?: string | null
+          question?: string
+          story_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "polls_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "polls_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "polls_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "polls_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_community_groups: {
         Row: {
           created_at: string | null
@@ -9292,6 +9442,7 @@ export type Database = {
         Returns: Json
       }
       claim_free_coins: { Args: never; Returns: Json }
+      cleanup_expired_polls: { Args: never; Returns: undefined }
       community_assign_role: {
         Args: {
           p_city?: string
@@ -9739,10 +9890,22 @@ export type Database = {
         Args: { p_package_id: string; p_stripe_session_id: string }
         Returns: Json
       }
+      create_poll: {
+        Args: {
+          p_allow_multiple: boolean
+          p_expires_at: string
+          p_options: string[]
+          p_post_id: string
+          p_question: string
+          p_story_id: string
+        }
+        Returns: string
+      }
       current_user_id: { Args: never; Returns: string }
       deduct_ai_credits: { Args: { p_feature: string }; Returns: Json }
       delete_expired_topics: { Args: never; Returns: undefined }
       delete_expired_turism_post: { Args: never; Returns: number }
+      delete_poll: { Args: { p_poll_id: string }; Returns: Json }
       dispatch_notification_email: {
         Args: { p_notification_id: string }
         Returns: undefined
@@ -10092,6 +10255,7 @@ export type Database = {
           width: number
         }[]
       }
+      get_poll_results: { Args: { p_poll_id: string }; Returns: Json }
       get_turismo_post_viewers: {
         Args: { p_post_id: string }
         Returns: {
@@ -11007,6 +11171,10 @@ export type Database = {
       users_are_blocked: {
         Args: { p_a: string; p_b: string }
         Returns: boolean
+      }
+      vote_poll: {
+        Args: { p_option_ids: string[]; p_poll_id: string }
+        Returns: Json
       }
       worker_create: {
         Args: { p_permissions?: Json; p_user_id: string }

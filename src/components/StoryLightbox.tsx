@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
+import { StoryPoll } from './StoryPoll';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -15,6 +16,11 @@ import { formatRelativeTime } from '../lib/utils';
 import { Avatar } from './Avatar';
 import { UserActionMenu } from './UserActionMenu';
 import { recordRecEvent } from '../lib/recommendations/signals';
+
+// Opened by very few stories on screen (only poll stories, and only their
+// creator ever taps into it) — same lazy pattern PostCard uses for its own
+// heavier, rarely-opened modals.
+const PollResultsModal = React.lazy(() => import('./PollResultsModal').then(m => ({ default: m.PollResultsModal })));
 
 interface StoryViewer {
   viewer_id: string;
@@ -198,6 +204,28 @@ export function StoryLightbox({
   const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(stories);
   const isVideoStory = story?.media_type === 'video';
   const isTextStory = story?.media_type === 'text';
+
+  // Resolves story_id -> poll_id for whichever poll stories are currently loaded, once
+  // per page of stories rather than per slide. Deliberately NOT embedded into
+  // get_paginated_turismo_posts's cached output: vote counts are highly mutable and that
+  // RPC sits behind the Worker cache, so StoryPoll fetches the live poll itself instead —
+  // this query only needs the id mapping.
+  const pollStoryIds = useMemo(
+    () => stories.filter((s) => s.media_type === 'poll').map((s) => s.id),
+    [stories],
+  );
+  const { data: pollIdByStoryId } = useQuery({
+    queryKey: ['story-poll-ids', pollStoryIds.slice().sort().join(',')],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('polls').select('id, story_id').in('story_id', pollStoryIds);
+      if (error) throw error;
+      return new Map((data || []).map((row: any) => [row.story_id as string, row.id as string]));
+    },
+    enabled: pollStoryIds.length > 0,
+    staleTime: 1000 * 60,
+  });
+
+  const [pollResultsFor, setPollResultsFor] = useState<string | null>(null);
 
   const deleteStory = async () => {
     if (!story) return;
@@ -434,12 +462,22 @@ export function StoryLightbox({
               {stories.map((s) => {
                 const slideIsVideo = s.media_type === 'video';
                 const slideIsText = s.media_type === 'text';
+                const slideIsPoll = s.media_type === 'poll';
+                const slidePollId = slideIsPoll ? pollIdByStoryId?.get(s.id) : undefined;
                 const slideIsOwner = !!user && user.id === s.user_id;
                 const slideIsActive = s.id === activeId;
                 return (
                   <div key={s.id} className="relative h-full w-full snap-start">
                     {slideIsText ? (
                       <StoryText text={s.description} backgroundId={s.background_id} />
+                    ) : slideIsPoll && slidePollId ? (
+                      <StoryPoll
+                        pollId={slidePollId}
+                        active={slideIsActive}
+                        isOwner={slideIsOwner}
+                        viewerId={user?.id}
+                        onOpenResults={() => setPollResultsFor(slidePollId)}
+                      />
                     ) : slideIsVideo ? (
                       <StoryVideo
                         storyId={s.id}
@@ -527,9 +565,10 @@ export function StoryLightbox({
                     </div>
 
                     <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
-                      {/* Not for a text story: there `description` IS the story, already filling the
-                          panel above, and repeating it as a caption would show it twice. */}
-                      {s.description && !slideIsText && (
+                      {/* Not for a text or poll story: there `description`/the question IS the
+                          story, already filling the panel above, and repeating it as a caption
+                          would show it twice. */}
+                      {s.description && !slideIsText && !slideIsPoll && (
                         <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
                           {s.description}
                         </p>
@@ -794,6 +833,19 @@ export function StoryLightbox({
               </div>
             )}
           </AnimatePresence>
+
+          {/* Creator-only poll management — same component the feed's PollCard opens,
+              same fixed-overlay pattern confirmDelete above uses. */}
+          {pollResultsFor && (
+            <React.Suspense fallback={null}>
+              <PollResultsModal
+                pollId={pollResultsFor}
+                viewerId={user?.id}
+                onClose={() => setPollResultsFor(null)}
+                onDeleted={() => setPollResultsFor(null)}
+              />
+            </React.Suspense>
+          )}
         </div>
       )}
     </AnimatePresence>

@@ -18,6 +18,7 @@ import { EventFeedCard } from './EventFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import {
   FEED_QUERY_KEY,
   FEED_FRESHNESS,
@@ -360,7 +361,7 @@ export function Feed() {
             text_align, vertical_align, likes_count, comments_count, reposts_count,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-            ${POST_SLIDES_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
           `;
       // Full rows come back from `.in(...)` in an arbitrary order — the session's whole
       // point is the ORDER, so every fetch here re-sorts by the id list the ranker returned.
@@ -462,7 +463,7 @@ export function Feed() {
             text_align, vertical_align, likes_count, comments_count, reposts_count,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
-            ${POST_SLIDES_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
           `)
           .is('youtube_url', null)
           .order('created_at', { ascending: false })
@@ -556,6 +557,7 @@ export function Feed() {
           text_align: post.text_align,
           vertical_align: post.vertical_align,
           slides: mapSlideRows(post.slides),
+          poll: mapPollRow(post.poll),
           likes: post.likes_count || 0,
           comments: post.comments_count || 0,
           reposts: post.reposts_count || 0,

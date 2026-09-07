@@ -12,6 +12,7 @@ import {
   Video,
   AlertCircle,
   KeyRound,
+  BarChart3,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -20,6 +21,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { Skeleton } from './ui/Skeleton';
 import { POST_SLIDES_SELECT, mapSlideRows } from '../lib/postSlides';
+import { POLL_SELECT } from '../lib/pollDraft';
 
 type QueueFilter = 'pending' | 'approved' | 'rejected';
 
@@ -37,6 +39,7 @@ interface QueuePost {
   author?: { full_name: string | null; email: string | null } | null;
   business?: { id: string; business_name: string | null; logo_url: string | null } | null;
   slides?: { id: string }[] | null;
+  poll?: { id: string; question: string; options: { id: string; label: string }[] } | null;
 }
 
 /**
@@ -93,7 +96,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
             moderation_note, author_id, business_id,
             author:profiles_private!posts_author_id_fkey(full_name, email),
             business:business_profiles(id, business_name, logo_url),
-            ${POST_SLIDES_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
           `)
           .eq('status', filter)
           .order('created_at', { ascending: filter === 'pending' })
@@ -101,7 +104,14 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
         supabase.from('posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       ]);
       if (error) throw error;
-      setPosts((data || []) as unknown as QueuePost[]);
+      // The `poll:polls(...)` embed's cardinality isn't reliably inferred as
+      // to-one (see pollDraft.ts's mapPollRow comment) — normalize here so the
+      // rest of this component can treat `poll` as a single object or null.
+      const normalized = (data || []).map((post: any) => ({
+        ...post,
+        poll: Array.isArray(post.poll) ? (post.poll[0] ?? null) : (post.poll ?? null),
+      }));
+      setPosts(normalized as unknown as QueuePost[]);
       setPendingCount(count || 0);
     } catch (err) {
       console.error('Error loading moderation queue:', err);
@@ -446,6 +456,21 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
                   )}
                   {excerpt(post) && (
                     <p className="text-sm font-medium text-muted-foreground leading-relaxed mb-3">{excerpt(post)}</p>
+                  )}
+                  {post.poll && (
+                    <div className="mb-3 px-3 py-2.5 bg-surface-2 border border-border rounded-sm">
+                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground mb-1.5">
+                        <BarChart3 size={13} className="shrink-0 text-accent" />
+                        {post.poll.question}
+                      </p>
+                      <ul className="space-y-0.5">
+                        {post.poll.options.map((option) => (
+                          <li key={option.id} className="text-xs font-semibold text-muted-foreground pl-[19px]">
+                            &bull; {option.label}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
 
                   <div className="flex flex-wrap items-center gap-2 mb-4">

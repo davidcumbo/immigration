@@ -94,6 +94,7 @@ export const QUERY_ROOTS = Object.freeze([
   'paths',
   'recommendations',
   'accompany',
+  'polls',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -365,6 +366,21 @@ export const queryKeys = {
     counts: (profileId: string) => ['accompany', 'counts', profileId] as const,
   },
 
+  /**
+   * Polls ("Sondagem"). Both entries are inherently per-viewer: `myVote` is which
+   * option(s) THIS viewer chose (never shared across accounts on a shared device,
+   * same reasoning as `accompany`'s "public" lists), and `results` is the
+   * creator/admin-only voter breakdown from `get_poll_results` — a non-creator
+   * gets a 42501 error, so caching it under a viewer-independent key would either
+   * leak the creator's view to someone else or cache one account's error for
+   * another. Root is on PRIVATE_QUERY_ROOTS below, never persisted.
+   */
+  polls: {
+    all: ['polls'] as const,
+    myVote: (viewerId: ViewerId, pollId: string) => viewerScoped(['polls', 'my-vote', pollId], viewerId),
+    results: (viewerId: ViewerId, pollId: string) => viewerScoped(['polls', 'results', pollId], viewerId),
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -401,4 +417,7 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   // Relationship status and viewer-filtered companion lists — see the accompany key
   // factory's own comment for why even the "public" lists are viewer-scoped.
   'accompany',
+  // A viewer's own poll vote and the creator-only results breakdown — see the
+  // polls key factory's own comment.
+  'polls',
 ] as const);

@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { CreatePostModal } from '../components/CreatePostModal';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
@@ -398,7 +399,7 @@ export function ProfilePage() {
             stamps:stamps(author_id),
             comments:comments(id),
             reposts:reposts(author_id),
-            ${POST_SLIDES_SELECT}
+            ${POST_SLIDES_SELECT}, ${POLL_SELECT}
           `)
           .eq('author_id', effectiveId)
           .is('business_id', null)
@@ -431,6 +432,7 @@ export function ProfilePage() {
           image: post.image_url,
           youtube_url: post.youtube_url,
           slides: mapSlideRows(post.slides),
+          poll: mapPollRow(post.poll),
           // RLS only returns a non-approved post to its own author (or an admin),
           // so surfacing the state here is safe and tells them where it stands.
           status: post.status,
@@ -472,7 +474,7 @@ export function ProfilePage() {
               stamps:stamps(author_id),
               comments:comments(id),
               reposts:reposts(author_id),
-              ${POST_SLIDES_SELECT}
+              ${POST_SLIDES_SELECT}, ${POLL_SELECT}
             )
           `)
           .eq('author_id', effectiveId)
@@ -510,6 +512,7 @@ export function ProfilePage() {
             image: post.image_url,
             youtube_url: post.youtube_url,
             slides: mapSlideRows(post.slides),
+            poll: mapPollRow(post.poll),
             status: post.status,
             moderation_note: post.moderation_note,
             likes: post.stamps?.length || 0,

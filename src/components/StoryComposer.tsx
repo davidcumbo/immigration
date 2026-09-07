@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertCircle, Camera, Loader2, Plus, Type, X } from 'lucide-react';
+import { AlertCircle, BarChart3, Camera, Loader2, Plus, Type, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { captureStoryPosition } from '../lib/turismoStoriesClient';
@@ -21,6 +21,8 @@ import {
   storyTextScale,
   type StoryBackground,
 } from '../lib/storyBackgrounds';
+import { PollComposer } from './PollComposer';
+import { PollDraft, createEmptyPollDraft, isPollDraftValid, toCreatePollParams } from '../lib/pollDraft';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface StoryComposerProps {
@@ -67,11 +69,13 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
   const [description, setDescription] = useState('');
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 'media' is the photo/video path; 'text' is a message on a coloured background. Chosen
-  // from the empty state and never switched under a selected file.
-  const [mode, setMode] = useState<'media' | 'text'>('media');
+  // 'media' is the photo/video path; 'text' is a message on a coloured background; 'poll'
+  // is a question with options. Chosen from the empty state and never switched under a
+  // selected file.
+  const [mode, setMode] = useState<'media' | 'text' | 'poll'>('media');
   const [text, setText] = useState('');
   const [background, setBackground] = useState<StoryBackground>(DEFAULT_STORY_BACKGROUND);
+  const [pollDraft, setPollDraft] = useState<PollDraft>(createEmptyPollDraft());
 
   /** Shows the reason in the composer AND hands it to the optional callback. */
   const reportError = (message: string) => {
@@ -105,6 +109,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
     setMode('media');
     setText('');
     setBackground(DEFAULT_STORY_BACKGROUND);
+    setPollDraft(createEmptyPollDraft());
     idempotencyKey.current = crypto.randomUUID();
   };
 
@@ -118,6 +123,7 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       input:
         | { kind: 'media'; file: File; description: string; isVideo: boolean }
         | { kind: 'text'; text: string; background: StoryBackground }
+        | { kind: 'poll'; draft: PollDraft }
     ) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
@@ -126,6 +132,45 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
       // null when location is refused or unavailable — the story is still published, it
       // just never appears on the map.
       const position = await captureStoryPosition();
+
+      if (input.kind === 'poll') {
+        // Reuses the exact text-story trick: the question is rendered into the same 9:16
+        // canvas every thumbnail surface already knows how to display as a plain <img> —
+        // no new rendering code needed. The live, interactive voting UI only exists in the
+        // full-screen story viewer (StoryPoll), fetched separately from `polls`; this
+        // stored image is just a static preview.
+        const rendered = await renderStoryTextToBlob(`\u{1F4CA} ${input.draft.question}`, DEFAULT_STORY_BACKGROUND);
+        if (!rendered) throw new Error(t('storyTextRenderFailed'));
+
+        const extension = rendered.type === 'image/webp' ? 'webp' : 'jpg';
+        const { url: publicUrl } = await uploadToR2('stories', rendered, {
+          filename: `story-poll.${extension}`,
+        });
+
+        const { data: storyRow, error: insertError } = await supabase
+          .from('turismo_posts')
+          .insert({
+            user_id: user.id,
+            media_url: publicUrl,
+            media_type: 'poll',
+            description: input.draft.question.slice(0, STORY_TEXT_MAX_LENGTH),
+            latitude: position?.latitude ?? null,
+            longitude: position?.longitude ?? null,
+          })
+          .select('id')
+          .single();
+        if (insertError) throw insertError;
+
+        const { error: pollError } = await supabase.rpc('create_poll', {
+          // Genuinely null at the DB level (create_poll requires exactly one of
+          // p_post_id/p_story_id) — the generated RPC type just doesn't know that.
+          p_post_id: null as unknown as string,
+          p_story_id: storyRow.id,
+          ...toCreatePollParams(input.draft),
+        });
+        if (pollError) throw pollError;
+        return;
+      }
 
       if (input.kind === 'text') {
         // The text story is painted into a 9:16 canvas and uploaded as an ordinary image,
@@ -285,13 +330,17 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
               <button
                 type="button"
                 onClick={() => {
+                  if (mode === 'poll') {
+                    if (isPollDraftValid(pollDraft)) uploadMutation.mutate({ kind: 'poll', draft: pollDraft });
+                    return;
+                  }
                   if (mode === 'text') {
                     if (text.trim()) uploadMutation.mutate({ kind: 'text', text, background });
                     return;
                   }
                   if (file) uploadMutation.mutate({ kind: 'media', file, description, isVideo });
                 }}
-                disabled={(mode === 'text' ? !text.trim() : !media) || busy}
+                disabled={(mode === 'poll' ? !isPollDraftValid(pollDraft) : mode === 'text' ? !text.trim() : !media) || busy}
                 className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-accent/20 bg-cta px-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-30 sm:px-3"
               >
                 {busy && <Loader2 size={12} className="animate-spin" />}
@@ -452,6 +501,18 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     {t('storyUsePhotoInstead')}
                   </button>
                 </div>
+              ) : mode === 'poll' ? (
+                <div className="space-y-4">
+                  <PollComposer draft={pollDraft} onDraftChange={setPollDraft} disabled={busy} />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => { setMode('media'); setPollDraft(createEmptyPollDraft()); }}
+                    className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+                  >
+                    {t('storyUsePhotoInstead')}
+                  </button>
+                </div>
               ) : (
                 <div className="flex min-h-[min(24rem,calc(100dvh-5rem))] flex-col items-center justify-center gap-4 px-2 py-5 text-center sm:min-h-0 sm:gap-5 sm:px-4 sm:py-8">
                   <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent sm:h-14 sm:w-14">
@@ -482,6 +543,14 @@ export function StoryComposer({ open, onClose, onPosted, onError }: StoryCompose
                     >
                       <Type size={13} />
                       <span>{t('storyWriteText')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setError(null); setMode('poll'); }}
+                      className="flex h-10 w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-surface-2 active:scale-[0.99]"
+                    >
+                      <BarChart3 size={13} />
+                      <span>{t('storyCreatePoll') || 'Criar sondagem'}</span>
                     </button>
                   </div>
                 </div>

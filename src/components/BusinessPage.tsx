@@ -22,6 +22,7 @@ import { PostSlidesEditor, COVER_KEY } from './PostSlidesEditor';
 import { CoverPicker } from './CoverPicker';
 import { PostCoverEditor } from './PostCoverEditor';
 import { SlideDraft, TextAlign, VerticalAlign, DEFAULT_TEXT_ALIGN, DEFAULT_VERTICAL_ALIGN, toSlidePayload, mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import type { Editor } from '@tiptap/react';
 import { useQuery } from '@tanstack/react-query';
 import { InteractiveMenu, InteractiveMenuData } from './InteractiveMenu';
@@ -796,6 +797,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     image: post.image_url,
     youtube_url: post.youtube_url,
     slides: mapSlideRows(post.slides),
+    poll: mapPollRow(post.poll),
     status: post.status,
     moderation_note: post.moderation_note,
     likes: post.likes_count || 0,
@@ -852,7 +854,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       setLoadingPosts(true);
       const { data, error } = await supabase
         .from('posts')
-        .select(`*, ${POST_SLIDES_SELECT}`)
+        .select(`*, ${POST_SLIDES_SELECT}, ${POLL_SELECT}`)
         .eq('business_id', profile.id)
         .order('created_at', { ascending: false });
       

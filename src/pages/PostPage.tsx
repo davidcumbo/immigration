@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
+import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostSkeleton } from '../components/ui/Skeleton';
@@ -32,7 +33,7 @@ export function PostPage() {
           stamps:stamps(author_id),
           comments:comments(id),
           reposts:reposts(author_id),
-          ${POST_SLIDES_SELECT}
+          ${POST_SLIDES_SELECT}, ${POLL_SELECT}
         `)
         .eq('id', id)
         .single();
@@ -63,6 +64,7 @@ export function PostPage() {
           // PostCard opens on the slide this reader last saw in the feed —
           // the position is remembered per post for the life of the tab.
           slides: mapSlideRows(data.slides),
+          poll: mapPollRow(data.poll),
           likes: data.stamps?.length || 0,
           comments: data.comments?.length || 0,
           reposts: data.reposts?.length || 0,
