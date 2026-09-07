@@ -207,7 +207,7 @@ function MemberDetailModal({
   const { t } = useLanguage();
   const { addToast } = useToast();
   const roleLabels = useRoleLabels();
-  const { data, isLoading } = useCommunityMemberDetail(userId, scope.countryId, scope.city);
+  const { data, isLoading, error } = useCommunityMemberDetail(userId, scope.countryId, scope.city);
   const setStatus = useSetMemberStatus();
   const [reason, setReason] = useState('');
 
@@ -239,7 +239,9 @@ function MemberDetailModal({
       onClose={onClose}
       wide
     >
-      {isLoading || !data ? (
+      {error ? (
+        <EmptyState message={t('cmForbidden')} />
+      ) : isLoading || !data ? (
         <div className="space-y-3">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-64" />
