@@ -273,7 +273,7 @@ export function JobsPage() {
           right={
             <button
               onClick={() => session ? setShowPostModal(true) : navigate('/auth')}
-              className="px-8 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+              className="px-8 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
               <PlusCircle size={18} />
               {t('postJob')}
@@ -410,7 +410,7 @@ export function JobsPage() {
                   </div>
 
                   <div className="flex gap-3 mb-10">
-                    <button className="bg-accent hover:opacity-90 text-accent-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group active:scale-95 border border-accent/20">
+                    <button className="bg-cta hover:opacity-90 text-cta-foreground font-semibold text-xs px-10 py-4 rounded-sm transition-all flex items-center justify-center gap-2 group active:scale-95 border border-accent/20">
                       {t('applyNow') || 'CANDIDATAR AGORA'}
                       <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform" />
                     </button>

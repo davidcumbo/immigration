@@ -93,7 +93,7 @@ export function AccompanyButton({
           size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
           rel.isAccompanying
             ? 'border-border bg-surface-2 text-foreground hover:bg-border'
-            : 'border-accent bg-accent text-accent-foreground hover:opacity-90'
+            : 'border-cta bg-cta text-cta-foreground hover:opacity-90'
         )}
       >
         {rel.busy ? (

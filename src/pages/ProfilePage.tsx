@@ -756,7 +756,7 @@ export function ProfilePage() {
       <div className="pt-4 border-t border-border space-y-2">
         <button
           onClick={() => navigate('/dashboard')}
-          className="w-full py-3 bg-accent text-accent-foreground text-sm font-bold rounded-sm hover:bg-accent-hover transition-colors"
+          className="w-full py-3 bg-cta text-cta-foreground text-sm font-bold rounded-sm hover:bg-cta-hover transition-colors"
         >
            {t('specialistDashboard')}
         </button>
@@ -1356,7 +1356,7 @@ export function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => setShowCreatePost(true)}
-                      className="min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
+                      className="min-w-[132px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
                     >
                       {t('createPost') || 'Nova publicação'}
                     </button>
@@ -1377,7 +1377,7 @@ export function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                      className="hidden min-w-[132px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none md:flex lg:hidden"
+                      className="hidden min-w-[132px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none md:flex lg:hidden"
                     >
                       {t('message') || 'Mensagem'}
                     </button>
@@ -1557,7 +1557,7 @@ export function ProfilePage() {
                         </p>
 
                         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <button type="button" onClick={() => navigate('/my-journey')} className="w-full rounded-sm border border-accent bg-accent px-4 py-2.5 text-xs font-black text-black transition-colors hover:bg-accent-hover">
+                          <button type="button" onClick={() => navigate('/my-journey')} className="w-full rounded-sm border border-cta bg-cta px-4 py-2.5 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover">
                             {t('manageJourney')}
                           </button>
                           <button type="button" onClick={() => navigate('/process')} className="w-full rounded-sm border border-border bg-background px-4 py-2.5 text-xs font-bold text-foreground transition-colors hover:bg-surface-2">
@@ -1744,7 +1744,7 @@ export function ProfilePage() {
                   <button
                     type="button"
                     onClick={() => navigate(`/messages?type=user&id=${profile.id}`)}
-                    className="shrink-0 rounded-sm border border-accent bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                    className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     {t('message') || 'Mensagem'}
                   </button>
@@ -1840,7 +1840,7 @@ export function ProfilePage() {
                     <Link
                       to={details.destination}
                       onClick={() => setSelectedSavedItem(null)}
-                      className="rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                      className="rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                     >
                       {t('showOriginal')}
                     </Link>
@@ -1883,7 +1883,7 @@ export function ProfilePage() {
                   setShowRejectedModal(false);
                   navigate('/messages');
                 }}
-                className="w-full py-3 bg-accent text-accent-foreground font-bold text-sm rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 active:scale-95"
+                className="w-full py-3 bg-cta text-cta-foreground font-bold text-sm rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 active:scale-95"
               >
                 <MessageSquare size={16} />
                 {t('contactSupport')}

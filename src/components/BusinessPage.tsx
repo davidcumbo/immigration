@@ -1574,7 +1574,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-accent text-accent-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
+                              className="bg-cta text-cta-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
@@ -1655,7 +1655,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </div>
                   <button 
                     onClick={() => setShowCreateService(true)}
-                    className="px-6 py-4 bg-accent text-accent-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
+                    className="px-6 py-4 bg-cta text-cta-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
                   >
                     <Plus size={16} /> {t('createServiceBtn')}
                   </button>
@@ -1707,7 +1707,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </p>
                   <button 
                     onClick={() => setShowMenuEditor(true)}
-                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="w-full py-4.5 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
                   >
                     <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
                   </button>
@@ -1741,7 +1741,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </p>
                   <button
                     onClick={() => setShowAdComposer(true)}
-                    className="w-full py-4.5 bg-accent text-accent-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="w-full py-4.5 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
                   >
                     <Megaphone size={14} /> {t('sponsorMyPage')}
                   </button>
@@ -1918,7 +1918,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                       <button
                         onClick={() => handleBookClick()}
                         aria-label={t('bookNow')}
-                        className="flex h-9 w-10 shrink-0 items-center justify-center rounded-sm bg-accent text-black transition-colors hover:bg-accent-hover sm:h-auto sm:w-auto sm:min-w-[132px] sm:flex-none sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs sm:font-black"
+                        className="flex h-9 w-10 shrink-0 items-center justify-center rounded-sm bg-cta text-cta-foreground transition-colors hover:bg-cta-hover sm:h-auto sm:w-auto sm:min-w-[132px] sm:flex-none sm:gap-1.5 sm:px-4 sm:py-2 sm:text-xs sm:font-black"
                       >
                         <Calendar size={17} className="shrink-0 sm:hidden" />
                         <span className="hidden sm:inline">{t('bookNow')}</span>
@@ -1940,7 +1940,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <>
                       <button
                         onClick={() => setShowProfessionalPanel(true)}
-                        className="min-w-[150px] flex-1 rounded-sm bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover sm:flex-none"
+                        className="min-w-[150px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
                       >
                         {t('professionalPanelLower')}
                       </button>
@@ -2095,7 +2095,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     ) : (
                       <button 
                         onClick={() => handleBookClick(service.id)}
-                        className="w-full py-3 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 text-sm tracking-[0.2em] active:scale-95 border border-accent"
+                        className="w-full py-3 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 text-sm tracking-[0.2em] active:scale-95 border border-cta"
                       >
                         <Calendar size={14} className="shrink-0" />
                         <span className="hidden md:inline">{t('bookNow')}</span>
@@ -2142,7 +2142,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </button>
                   <button 
                     onClick={() => setShowContactModal(true)}
-                    className="px-6 py-2 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
+                    className="px-6 py-2 bg-cta text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-all text-sm"
                   >
                     {t('contact')}
                   </button>
@@ -2185,7 +2185,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                             </button>
                             <button 
                               onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-accent text-black px-4 py-2 rounded-sm text-sm font-bold hover:bg-accent-hover transition-all flex items-center gap-1.5 active:scale-95 border border-accent"
+                              className="bg-cta text-cta-foreground px-4 py-2 rounded-sm text-sm font-bold hover:bg-cta-hover transition-all flex items-center gap-1.5 active:scale-95 border border-cta"
                             >
                               <Check size={14} /> {t('approve')}
                             </button>
@@ -2307,7 +2307,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   {!isOwner && (
                     <button 
                       onClick={() => setShowReviewModal(true)}
-                      className="px-8 py-3 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center gap-2 active:scale-95 text-sm"
+                      className="px-8 py-3 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center gap-2 active:scale-95 text-sm"
                     >
                       <Star size={18} /> {t('evaluate')}
                     </button>
@@ -2354,7 +2354,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button
                   type="button"
                   onClick={() => setShowContactModal(true)}
-                  className="shrink-0 rounded-sm border border-accent bg-accent px-4 py-2 text-xs font-black text-black transition-colors hover:bg-accent-hover"
+                  className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                 >
                   {t('message') || 'Mensagem'}
                 </button>
@@ -2404,7 +2404,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     "w-full py-4 font-semibold rounded-sm transition-all flex items-center justify-center gap-2 text-sm active:scale-95 border",
                     isDeactivated 
                       ? "bg-surface-2 text-muted-foreground border-border cursor-not-allowed" 
-                      : "bg-accent text-accent-foreground border-accent hover:opacity-90"
+                      : "bg-cta text-cta-foreground border-cta hover:opacity-90"
                   )}
                 >
                   <LayoutDashboard size={14} /> Painel profissional
@@ -2729,7 +2729,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={handleCreateService}
                   disabled={isSubmitting || !newService.name || !newService.price}
-                  className="px-8 py-2.5 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
+                  className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
                 >
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                   {t('create')}
@@ -2823,7 +2823,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               className={cn(
                                 "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
                                 selectedGroupIds.includes(group.id)
-                                  ? "bg-accent text-accent-foreground border-accent"
+                                  ? "bg-cta text-cta-foreground border-cta"
                                   : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
                               )}
                             >
@@ -2887,7 +2887,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         onClick={() => setPostType('image')}
                         className={cn(
                           "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                          postType === 'image' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                          postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         <ImageIcon size={16} />
@@ -2897,7 +2897,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         onClick={() => setPostType('video')}
                         className={cn(
                           "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
-                          postType === 'video' ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"
+                          postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                         )}
                       >
                         <Video size={16} />
@@ -2934,7 +2934,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     <button
                       onClick={handleCreatePost}
                       disabled={isSubmitting || (postType === 'image' && !newPostContent.trim() && !hasSlideContent) || (postType === 'video' && !newVideoUrl.trim())}
-                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-accent text-accent-foreground border border-accent font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
+                      className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 text-sm"
                     >
                       {isSubmitting ? t('posting') : t('publishPost')}
                       <Send size={16} />
@@ -3017,7 +3017,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <button 
                     onClick={handleSendMessage}
                     disabled={sendingMessage || !contactMessage.trim()}
-                    className="px-8 py-2.5 bg-accent text-black font-bold rounded-sm text-sm hover:bg-accent-hover transition-colors flex items-center gap-2 disabled:opacity-50"
+                    className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm text-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
                     {sendingMessage ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                     {t('send')}
@@ -3094,7 +3094,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   <button 
                     onClick={handleSubmitReview}
                     disabled={submittingReview || !newReview.comment.trim()}
-                    className="px-8 py-2.5 bg-accent text-black font-bold rounded-sm text-sm hover:bg-accent-hover transition-colors flex items-center gap-2 disabled:opacity-50"
+                    className="px-8 py-2.5 bg-cta text-cta-foreground font-bold rounded-sm text-sm hover:bg-cta-hover transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
                     {submittingReview ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                     {t('submit')}
@@ -3244,7 +3244,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </button>
                   <button 
                     onClick={() => setShowEditConfirmation(true)}
-                    className="px-8 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-colors"
+                    className="px-8 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-colors"
                   >
                     {t('save')}
                   </button>
@@ -3272,7 +3272,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                 <button 
                   onClick={handleSaveProfile}
                   disabled={isSaving}
-                  className="w-full py-4 bg-accent text-black font-bold rounded-sm hover:bg-accent-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm"
+                  className="w-full py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-sm"
                 >
                   {isSaving ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle size={20} />}
                   {t('iAgreeUpdate')}
@@ -3444,7 +3444,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                     setShowRejectedModal(false);
                     navigate('/messages');
                   }}
-                  className="w-full py-3 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:bg-accent transition-all flex items-center justify-center gap-2 active:scale-95"
+                  className="w-full py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:bg-cta transition-all flex items-center justify-center gap-2 active:scale-95"
                 >
                   <MessageSquare size={16} />
                   {t('contactSupport')}

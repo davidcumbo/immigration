@@ -84,7 +84,7 @@ export function EventsPage() {
         right={canCreate && (
           <button
             onClick={() => navigate('/eventos/criar')}
-            className="px-8 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+            className="px-8 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
           >
             <PlusCircle size={18} /> {t('createEvent')}
           </button>
@@ -167,7 +167,7 @@ export function EventsPage() {
                     <span className="flex items-center gap-1.5"><Users size={13} className="text-accent" /> {event.participant_count}{event.max_participants ? `/${event.max_participants}` : ''}</span>
                   </div>
                 </div>
-                <button className="w-full py-3 bg-accent text-accent-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95">
+                <button className="w-full py-3 bg-cta text-cta-foreground font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95">
                   {t('participate')}
                 </button>
               </div>

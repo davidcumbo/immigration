@@ -176,7 +176,7 @@ export function ScholarshipsPage() {
                          href={safeExternalHref(scholarship.link)}
                          target="_blank"
                          rel="noopener noreferrer"
-                         className="flex items-center gap-2 text-xs font-semibold text-accent-foreground bg-accent hover:opacity-90 px-4 py-2 rounded-sm transition-all active:scale-95"
+                         className="flex items-center gap-2 text-xs font-semibold text-cta-foreground bg-cta hover:opacity-90 px-4 py-2 rounded-sm transition-all active:scale-95"
                        >
                          {t('applyNow')} <ExternalLink size={14} />
                        </a>
@@ -252,7 +252,7 @@ export function ScholarshipsPage() {
                         href={safeExternalHref(selectedScholarship.link)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-[2] bg-accent hover:opacity-90 text-accent-foreground font-semibold text-sm py-6 rounded-sm transition-all flex items-center justify-center gap-3 active:scale-95"
+                        className="flex-[2] bg-cta hover:opacity-90 text-cta-foreground font-semibold text-sm py-6 rounded-sm transition-all flex items-center justify-center gap-3 active:scale-95"
                       >
                         {t('applyOnOfficialSite') || 'CANDIDATAR NO SITE OFICIAL'}
                         <ExternalLink size={20} />

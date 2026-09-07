@@ -330,7 +330,7 @@ export const BookingModal: React.FC = () => {
               <button 
                 onClick={handleConfirmBooking}
                 disabled={isSubmitting || !selectedService || !bookingMonth || !bookingDay || !bookingTime}
-                className="px-8 py-2.5 bg-accent text-accent-foreground font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
+                className="px-8 py-2.5 bg-cta text-cta-foreground font-semibold rounded-sm hover:opacity-90 transition-colors flex items-center gap-2 disabled:opacity-50 text-sm"
               >
                 {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
                 {t('confirmBooking')}

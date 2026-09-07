@@ -242,7 +242,7 @@ export function AccommodationsPage() {
           right={session && (
             <button
               onClick={() => setShowCreateModal(true)}
-              className="px-8 py-4 bg-accent text-accent-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
+              className="px-8 py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all flex items-center gap-3"
             >
               <Plus size={18} />
               {t('postRoom')}
@@ -318,7 +318,7 @@ export function AccommodationsPage() {
                       className={cn(
                         "p-2.5 backdrop-blur-md rounded-sm transition-all active:scale-90 border",
                         savedAccIds.has(acc.id) 
-                          ? "bg-accent border-accent text-accent-foreground" 
+                          ? "bg-cta border-cta text-cta-foreground" 
                           : "bg-black/40 border-border text-white hover:bg-black/60"
                       )}
                     >
@@ -622,7 +622,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
                     <button 
                       type="submit"
                       disabled={sending || !message.trim()}
-                      className="absolute bottom-4 right-4 p-2.5 bg-accent text-accent-foreground rounded-sm hover:opacity-90 disabled:opacity-50 transition-all font-semibold text-sm"
+                      className="absolute bottom-4 right-4 p-2.5 bg-cta text-cta-foreground rounded-sm hover:opacity-90 disabled:opacity-50 transition-all font-semibold text-sm"
                     >
                       {sending ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
                     </button>
@@ -638,7 +638,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
               ) : (
                 <button 
                   onClick={() => setShowChat(true)}
-                  className="w-full py-3 bg-accent hover:opacity-90 text-accent-foreground rounded-sm font-semibold text-sm transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-cta hover:opacity-90 text-cta-foreground rounded-sm font-semibold text-sm transition-all flex items-center justify-center gap-2"
                 >
                   <MessageSquare size={18} />
                   {t('contactOwner')}
@@ -1000,7 +1000,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   <button 
                     type="button"
                     onClick={() => removeFile(index)}
-                    className="absolute top-2 right-2 p-1.5 bg-accent text-accent-foreground rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-2 right-2 p-1.5 bg-cta text-cta-foreground rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
                   >
                     <Trash2 size={12} />
                   </button>

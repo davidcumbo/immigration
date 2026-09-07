@@ -145,7 +145,7 @@ export function ServicesPage() {
                    <div className="lg:w-1/4 flex flex-col gap-4 justify-center">
                       <button 
                         onClick={() => openBooking(service.business_id, service.id)}
-                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-accent text-accent-foreground rounded-sm transition-all hover:opacity-90 active:scale-95 text-sm font-semibold tracking-[0.2em]"
+                        className="group flex items-center justify-center gap-3 px-4 py-4 md:px-8 md:py-5 bg-cta text-cta-foreground rounded-sm transition-all hover:opacity-90 active:scale-95 text-sm font-semibold tracking-[0.2em]"
                       >
                          <Calendar size={18} className="shrink-0" />
                          <span className="hidden md:inline">{t('bookNow') || 'RESERVAR'}</span>

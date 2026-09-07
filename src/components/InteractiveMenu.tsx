@@ -778,7 +778,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                   {customPackage.size > 0 && (
                     <button 
                       onClick={() => packagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="w-full md:w-auto px-8 py-4 bg-accent text-black font-bold text-xs rounded-lg hover:bg-accent-hover transition-all flex items-center justify-center gap-3"
+                      className="w-full md:w-auto px-8 py-4 bg-cta text-cta-foreground font-bold text-xs rounded-lg hover:bg-cta-hover transition-all flex items-center justify-center gap-3"
                     >
                       {t('chooseFinalPackage')}
                       <ChevronDown size={18} />
@@ -792,7 +792,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
                 <button 
                   onClick={handleFinalRequest}
                   disabled={isSubmitting}
-                  className="flex-1 py-4 bg-accent text-black font-bold text-sm rounded-lg hover:bg-accent-hover transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="flex-1 py-4 bg-cta text-cta-foreground font-bold text-sm rounded-lg hover:bg-cta-hover transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
