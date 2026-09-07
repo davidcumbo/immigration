@@ -29,6 +29,7 @@ export function CommunityTeamTab({ context, scope }: CommunityTabProps) {
   const [confirmRevoke, setConfirmRevoke] = useState<CommunityTeamRow | null>(null);
 
   const roleLabels = useMemo(() => ({
+    global_admin: t('cmRoleGlobalAdmin'),
     country_leader: t('cmRoleCountryLeader'),
     city_leader: t('cmRoleCityLeader'),
     organizer: t('cmRoleOrganizer'),

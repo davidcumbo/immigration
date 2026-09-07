@@ -124,11 +124,13 @@ export function CommunityMembersTab({ context, scope }: CommunityTabProps) {
                 </>
               }
             >
-              {rows.map((row) => (
+              {rows.map((row) => {
+                const canOpen = context.role === 'global_admin' || row.community_role !== 'global_admin';
+                return (
                 <tr
                   key={row.user_id}
-                  onClick={() => setOpenMember(row.user_id)}
-                  className="hover:bg-foreground/[0.02] transition-colors cursor-pointer"
+                  onClick={canOpen ? () => setOpenMember(row.user_id) : undefined}
+                  className={canOpen ? 'hover:bg-foreground/[0.02] transition-colors cursor-pointer' : ''}
                 >
                   <td className="px-6 py-4 text-sm font-semibold text-foreground">{displayName(row)}</td>
                   <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">{row.city || '—'}</td>
@@ -144,16 +146,20 @@ export function CommunityMembersTab({ context, scope }: CommunityTabProps) {
                     </Badge>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </ResponsiveTable>
 
             <MobileList>
-              {rows.map((row) => (
+              {rows.map((row) => {
+                const canOpen = context.role === 'global_admin' || row.community_role !== 'global_admin';
+                return (
                 <button
                   key={row.user_id}
                   type="button"
-                  onClick={() => setOpenMember(row.user_id)}
-                  className="w-full text-left p-4 flex items-start justify-between gap-3 active:bg-foreground/[0.03] transition-colors"
+                  disabled={!canOpen}
+                  onClick={canOpen ? () => setOpenMember(row.user_id) : undefined}
+                  className="w-full text-left p-4 flex items-start justify-between gap-3 active:bg-foreground/[0.03] transition-colors disabled:active:bg-transparent"
                 >
                   <div className="min-w-0 space-y-1.5">
                     <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
@@ -168,7 +174,8 @@ export function CommunityMembersTab({ context, scope }: CommunityTabProps) {
                     </div>
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </MobileList>
 
             <Pagination
