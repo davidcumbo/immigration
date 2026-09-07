@@ -69,14 +69,16 @@ begin
   )
   select * from team_rows
    order by
-     case role
+     -- team_rows.role, not bare `role` — the function's own `role` OUT
+     -- parameter (from `returns table`) otherwise shadows the CTE column.
+     case team_rows.role
        when 'global_admin' then 1
        when 'country_leader' then 2
        when 'city_leader' then 3
        when 'organizer' then 4
        else 5
      end,
-     assigned_at desc nulls last;
+     team_rows.assigned_at desc nulls last;
 end;
 $$;
 
