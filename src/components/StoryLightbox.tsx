@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { messageApi, describeSocialError } from '../lib/socialApi';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
@@ -152,6 +153,11 @@ export function StoryLightbox({
   const [reacted, setReacted] = useState<Record<string, boolean>>({});
   const [bumps, setBumps] = useState<Record<string, number>>({});
 
+  // Single draft, not per-slide: only the active slide ever renders the input
+  // (see the `slideIsActive` gate below), so there is never more than one to type into.
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+
   const [viewersOpen, setViewersOpen] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -182,6 +188,8 @@ export function StoryLightbox({
     setViewersOpen(false);
     setShowMenu(false);
     setConfirmDelete(false);
+    setReplyText('');
+    setSendingReply(false);
   }, [story?.id]);
 
   // Loaded as soon as the owner opens their own story, not on demand — the
@@ -278,6 +286,11 @@ export function StoryLightbox({
   useEffect(() => {
     if (!story) return;
     const onKey = (e: KeyboardEvent) => {
+      // The reply box is a real text input now: without this guard, moving the
+      // cursor with the arrow keys turns the page underneath whatever is being typed,
+      // and Escape closes the whole viewer instead of just losing focus.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
@@ -336,6 +349,29 @@ export function StoryLightbox({
       // for it before this. The weight lives server-side (recommendation_settings.
       // event_weights.story_reaction); this call only reports that it happened.
       recordRecEvent({ type: 'story_reaction', kind: 'story', id: target.id }, 'stories');
+    }
+  };
+
+  /**
+   * Instagram-style story reply: the typed text is sent as an ordinary direct
+   * message to the story's owner, through the same rate-limited Worker route
+   * MessagesPage itself uses — not a distinct "story reply" concept in the schema,
+   * just another way to start/continue that DM.
+   */
+  const sendReply = async (target: LightboxStory) => {
+    if (!user) { addToast(t('needLoginToMessage'), 'info'); return; }
+    const text = replyText.trim();
+    if (!text || sendingReply) return;
+    setSendingReply(true);
+    try {
+      await messageApi.sendDirect({ id: crypto.randomUUID(), receiverId: target.user_id, text });
+      setReplyText('');
+      addToast(t('storyReplySent'), 'success');
+    } catch (err) {
+      console.error('Error sending story reply:', err);
+      addToast(describeSocialError(err, t('toastMessageSendFailed'), t('accountLockedApi')), 'error');
+    } finally {
+      setSendingReply(false);
     }
   };
 
@@ -619,6 +655,35 @@ export function StoryLightbox({
                           </span>
                         )}
                       </div>
+
+                      {/* Own row, below reactions/views — the composer sits closest to the
+                          keyboard, same as Instagram's story reply bar. Only the active,
+                          non-owner slide renders it, same restriction the mute button above
+                          uses: several slides are mounted at once, so without this every one
+                          of them would carry its own input sharing the same `replyText`. */}
+                      {!slideIsOwner && slideIsActive && (
+                        <form
+                          onSubmit={(e) => { e.preventDefault(); sendReply(s); }}
+                          className="flex items-center gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder={`${t('storyReplyPlaceholder')} ${s.full_name || t('anonymous')}...`}
+                            disabled={sendingReply}
+                            className="flex-1 min-w-0 bg-black/40 backdrop-blur-md text-white placeholder:text-white/70 text-sm font-semibold rounded-full px-4 py-2 border border-white/10 focus:outline-none focus:border-white/40 disabled:opacity-60"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!replyText.trim() || sendingReply}
+                            aria-label={t('sendMessage')}
+                            className="w-9 h-9 flex items-center justify-center bg-cta text-cta-foreground rounded-full transition-all disabled:opacity-40 shrink-0"
+                          >
+                            {sendingReply ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+                          </button>
+                        </form>
+                      )}
                     </div>
                   </div>
                 );
