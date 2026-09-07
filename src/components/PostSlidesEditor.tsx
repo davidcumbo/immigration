@@ -263,10 +263,14 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             onClick={addSlide}
             disabled={atLimit}
             title={t('newSlide') || 'Novo Slide'}
-            className="shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm text-sm font-semibold border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all disabled:opacity-40 disabled:hover:border-border"
+            className="shrink-0 md:w-full min-h-[40px] flex items-center justify-center md:justify-start gap-2 w-9 md:w-auto px-0 md:px-2 rounded-sm text-sm font-semibold border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all disabled:opacity-40 disabled:hover:border-border"
           >
             <Plus size={14} className="shrink-0" />
-            <span className="whitespace-nowrap">{t('newSlide') || 'Novo Slide'}</span>
+            {/* Icon-only on the horizontal mobile strip (a fixed square, same
+                width as every other rail chip) — the label only has room once
+                the rail becomes the md+ vertical sidebar, where it fills the
+                full width anyway. */}
+            <span className="hidden md:inline whitespace-nowrap">{t('newSlide') || 'Novo Slide'}</span>
           </button>
         </div>
 
@@ -356,59 +360,63 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             </div>
           </div>
 
-          {/* Alignment — horizontal text-align and where the block sits in the
-              slide (top/center/bottom). New slides always start centered. */}
-          <div className="flex items-center gap-3 mt-3 flex-wrap p-2.5 bg-surface-2 border border-border rounded-md">
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground mr-auto sm:mr-1">
-              {t('editorAlignment')}
-            </span>
-            <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
-              {([
-                ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
-                ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
-                ['right', AlignRight] as [TextAlign, typeof AlignRight],
-              ]).map(([value, Icon]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => updateSlide(activeSlide.key, { textAlign: value })}
-                  title={t(`textAlign_${value}`) || value}
-                  aria-label={t(`textAlign_${value}`) || value}
-                  className={cn(
-                    "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.textAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Icon size={14} />
-                </button>
-              ))}
+          {/* One compact toolbar instead of two stacked boxes: alignment on top,
+              colour beneath, sharing a single border/background so the panel
+              reads as one control strip, not a pile of separate cards. */}
+          <div className="mt-3 p-2.5 bg-surface-2 border border-border rounded-md space-y-2">
+            {/* Alignment — horizontal text-align and where the block sits in the
+                slide (top/center/bottom). New slides always start centered. */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
+                {t('editorAlignment')}
+              </span>
+              <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
+                {([
+                  ['left', AlignLeft] as [TextAlign, typeof AlignLeft],
+                  ['center', AlignCenter] as [TextAlign, typeof AlignCenter],
+                  ['right', AlignRight] as [TextAlign, typeof AlignRight],
+                ]).map(([value, Icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => updateSlide(activeSlide.key, { textAlign: value })}
+                    title={t(`textAlign_${value}`) || value}
+                    aria-label={t(`textAlign_${value}`) || value}
+                    className={cn(
+                      "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
+                      activeSlide.textAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon size={14} />
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
+                {([
+                  ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
+                  ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
+                  ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
+                ]).map(([value, Icon]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => updateSlide(activeSlide.key, { verticalAlign: value })}
+                    title={t(`verticalAlign_${value}`) || value}
+                    aria-label={t(`verticalAlign_${value}`) || value}
+                    className={cn(
+                      "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
+                      activeSlide.verticalAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon size={14} />
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center gap-1 p-0.5 bg-surface border border-border rounded-sm">
-              {([
-                ['top', AlignVerticalJustifyStart] as [VerticalAlign, typeof AlignVerticalJustifyStart],
-                ['center', AlignVerticalJustifyCenter] as [VerticalAlign, typeof AlignVerticalJustifyCenter],
-                ['bottom', AlignVerticalJustifyEnd] as [VerticalAlign, typeof AlignVerticalJustifyEnd],
-              ]).map(([value, Icon]) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => updateSlide(activeSlide.key, { verticalAlign: value })}
-                  title={t(`verticalAlign_${value}`) || value}
-                  aria-label={t(`verticalAlign_${value}`) || value}
-                  className={cn(
-                    "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
-                    activeSlide.verticalAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Icon size={14} />
-                </button>
-              ))}
-            </div>
-          </div>
 
-          {/* Colour picker — the text colour follows automatically. Swatches scroll
-              horizontally on a phone rather than wrapping into a tall block. */}
-          <div className="flex items-center gap-2 mt-3 p-2.5 bg-surface-2 border border-border rounded-md">
+            {/* Colour picker — the text colour follows automatically. Swatches scroll
+                horizontally on a phone rather than wrapping into a tall block. */}
+            <div className="flex items-center gap-2 pt-2 border-t border-border">
             <Palette size={14} className="text-muted-foreground shrink-0" />
             <span className="hidden lg:block text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground shrink-0">
               {t('editorColors')}
@@ -461,6 +469,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             >
               {grade}
             </span>
+            </div>
           </div>
 
           {(garish || tooLong) && (

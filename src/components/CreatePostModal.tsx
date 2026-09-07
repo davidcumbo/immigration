@@ -367,15 +367,27 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
         <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-5">
             <div className="min-w-0 space-y-4">
               {/* Photo posts get their title on the cover itself (see
-                  PostCoverEditor); only video posts still need a plain field. */}
+                  PostCoverEditor); only video posts still need plain fields —
+                  both the title and the link live here, in the content area,
+                  not in the sticky bottom bar (which stays a fixed-shape
+                  type-switcher + Post button, never a contextual input). */}
               {postType === 'video' && (
-                <input
-                  type="text"
-                  placeholder={t('postTitlePlaceholder')}
-                  className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
-                  value={newPostTitle}
-                  onChange={(e) => setNewPostTitle(e.target.value)}
-                />
+                <div className="space-y-3">
+                  <input
+                    type="text"
+                    placeholder={t('postTitlePlaceholder')}
+                    className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
+                    value={newPostTitle}
+                    onChange={(e) => setNewPostTitle(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    placeholder={t('youtubeLinkPlaceholder')}
+                    value={newPostVideoUrl}
+                    onChange={(e) => setNewPostVideoUrl(e.target.value)}
+                    className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
+                  />
+                </div>
               )}
 
               {postType === 'poll' ? (
@@ -480,80 +492,57 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 </PostSlidesEditor>
               )}
 
-              {/* Sticky document status bar, mirroring a desktop editor: the
-                  content type, contextual media action and primary save live
-                  in one predictable place on desktop and mobile. */}
-              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-3 border-t border-border bg-surface/95 backdrop-blur-md flex flex-wrap items-center gap-3">
+              {/* Sticky status bar — a fixed shape, always one row, on any screen:
+                  the content-type switcher on the left, Post on the right. Every
+                  contextual control (cover picker, video link, poll hint) moved
+                  into its own tab's content above, where PostCoverEditor's own
+                  "Escolher capa" button already lived — this bar no longer
+                  duplicates it. Labels drop to icon-only below sm so three tabs
+                  plus the Post button never wrap, down to the narrowest phone. */}
+              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-3 sm:px-5 py-2.5 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
                 {/* Editing is image/slide-post only (see the video branch of
                     handleCreatePost), so switching to Video mid-edit isn't offered. */}
                 {editingPostId ? (
-                  <div className="px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-2 text-sm font-bold">
+                  <div className="px-2.5 sm:px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-1.5 sm:gap-2 text-sm font-bold shrink-0">
                     <ImageIcon size={16} />
-                    {t('photo')}
+                    <span className="hidden sm:inline">{t('photo')}</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm">
+                  <div className="flex items-center gap-0.5 sm:gap-1 p-0.5 bg-surface-2 border border-border rounded-sm shrink-0">
                     <button
                       onClick={() => setPostType('image')}
+                      title={t('photo')}
                       className={cn(
-                        "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <ImageIcon size={16} />
-                      {t('photo')}
+                      <span className="hidden sm:inline">{t('photo')}</span>
                     </button>
                     <button
                       onClick={() => setPostType('video')}
+                      title={t('video')}
                       className={cn(
-                        "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <Video size={16} />
-                      {t('video')}
+                      <span className="hidden sm:inline">{t('video')}</span>
                     </button>
                     <button
                       onClick={() => setPostType('poll')}
+                      title={t('poll') || 'Sondagem'}
                       className={cn(
-                        "px-3 py-1.5 rounded-sm flex items-center gap-2 text-sm font-semibold transition-all",
+                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'poll' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <BarChart3 size={16} />
-                      {t('poll') || 'Sondagem'}
+                      <span className="hidden sm:inline">{t('poll') || 'Sondagem'}</span>
                     </button>
                   </div>
-                )}
-
-                {postType === 'poll' ? (
-                  <span className="text-xs font-bold text-muted-foreground">
-                    {t('pollNoCoverHint') || 'A sondagem não tem imagem — só pergunta e opções.'}
-                  </span>
-                ) : postType === 'image' ? (
-                  /* The cover is the only place an image is allowed, so the
-                     upload control is hidden while a slide is selected. */
-                  activeSlideKey === COVER_KEY ? (
-                    <button
-                      onClick={() => setShowCoverPicker(true)}
-                      className="flex items-center gap-2 px-3 py-2 bg-surface-2 hover:bg-border rounded-sm cursor-pointer text-foreground font-semibold text-sm transition-colors border border-border"
-                    >
-                      <ImageIcon size={16} className="text-accent" />
-                      {t('chooseCover')}
-                    </button>
-                  ) : (
-                    <span className="text-xs font-bold text-muted-foreground">
-                      {t('slidesNoImagesHint') || 'Imagens só na capa.'}
-                    </span>
-                  )
-                ) : (
-                  <input
-                    type="text"
-                    placeholder={t('youtubeLinkPlaceholder')}
-                    value={newPostVideoUrl}
-                    onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                    className="w-full sm:flex-1 sm:w-auto min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all"
-                  />
                 )}
 
                 <button
@@ -565,7 +554,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     (postType === 'video' && !newPostVideoUrl.trim()) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
-                  className="w-full sm:w-auto sm:ml-auto px-6 py-2.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                  className="shrink-0 px-4 sm:px-6 py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
                   {createPostMutation.isPending || createPollPostMutation.isPending
                     ? t('posting')
