@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Eye, Heart, Loader2, MoreHorizontal, Trash2, Volume2, VolumeX, X } from 'lucide-react';
@@ -132,7 +133,13 @@ export function StoryLightbox({
   const { user } = useAuth();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const panel = usePanelBox();
+
+  const goToProfile = (userId: string) => {
+    onClose();
+    navigate(`/profile/${userId}`);
+  };
 
   // Counted locally so a reaction and a view register immediately; the strip's
   // own poll brings the authoritative numbers back within the minute.
@@ -462,18 +469,21 @@ export function StoryLightbox({
 
                     <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Avatar
-                          src={s.avatar_url}
-                          className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
-                        />
-                        <div className="min-w-0 flex items-baseline gap-1.5">
-                          <span className="text-sm font-bold text-white truncate">
+                        <button
+                          onClick={() => goToProfile(s.user_id)}
+                          className="flex items-center gap-2 min-w-0"
+                        >
+                          <Avatar
+                            src={s.avatar_url}
+                            className="w-7 h-7 rounded-full border-2 border-accent overflow-hidden shrink-0"
+                          />
+                          <span className="text-sm font-bold text-white truncate hover:underline">
                             {s.full_name || t('anonymous')}
                           </span>
-                          <span className="text-xs font-semibold text-white/60 shrink-0">
-                            {formatRelativeTime(s.created_at, language)}
-                          </span>
-                        </div>
+                        </button>
+                        <span className="text-xs font-semibold text-white/60 shrink-0">
+                          {formatRelativeTime(s.created_at, language)}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
