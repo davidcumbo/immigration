@@ -3491,7 +3491,10 @@ const en: Record<string, string> = {
   "storyCreatePoll": "Create a poll",
   "unknownUser": "User",
   "errorGeneric": "An error occurred. Please try again.",
-  "deletePollNow": "Delete poll"
+  "deletePollNow": "Delete poll",
+  "pollFeedBadge": "Poll — tap to vote!",
+  "pollSingleChoiceHint": "Single choice",
+  "pollVotesLabel": "Votes"
 };
 
 export default en;

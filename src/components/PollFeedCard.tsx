@@ -18,10 +18,10 @@ interface PollFeedCardProps {
  * A poll post's feed-list appearance — a compact preview, same register as
  * EventFeedCard, not the full-height photo/slide/video media card PostCard
  * renders for every other post type. Voting, results, and comments all live
- * on the permalink (PostCard already renders the full interactive poll there
- * — see PostPage.tsx) — this card's only job is to summarize and link there,
- * the same division EventFeedCard already draws between its feed preview and
- * /eventos/:id.
+ * on the permalink (PostPage.tsx renders PollDetailView, styled like
+ * EventDetailPage, for any post with a poll) — this card's only job is to
+ * summarize and link there, the same division EventFeedCard already draws
+ * between its feed preview and /eventos/:id.
  */
 export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
   const navigate = useNavigate();
@@ -63,8 +63,13 @@ export function PollFeedCard({ post, session, className }: PollFeedCardProps) {
           <span className="text-xs text-muted-foreground shrink-0">{formatRelativeTime(post.timestamp, language)}</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <BarChart3 size={14} className="text-accent shrink-0" />
+        <div>
+          <div className="flex items-center gap-1.5 mb-1">
+            <BarChart3 size={13} className="text-accent shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wide text-accent">
+              {t('pollFeedBadge') || 'Sondagem — clica e vota!'}
+            </span>
+          </div>
           <h3 className="text-sm font-semibold text-foreground line-clamp-2">{poll.question}</h3>
         </div>
 

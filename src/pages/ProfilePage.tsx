@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Edit3, Grid, MessageSquare, Share2, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -976,7 +976,7 @@ export function ProfilePage() {
     <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
       {posts.map((post: any) => {
         const coverImage = post.image || post.cover_image || '';
-        const plainText = String(post.title || post.content || 'Publicação')
+        const plainText = String(post.poll?.question || post.title || post.content || 'Publicação')
           .replace(/<[^>]*>/g, ' ')
           .replace(/\s+/g, ' ')
           .trim();
@@ -998,9 +998,9 @@ export function ProfilePage() {
               </div>
             )}
 
-            {(post.youtube_url || (post.slides?.length || 0) > 1) && (
+            {(post.youtube_url || post.poll || (post.slides?.length || 0) > 1) && (
               <span className="absolute right-2 top-2 rounded-sm bg-black/70 p-1.5 text-white">
-                {post.youtube_url ? <Video size={14} /> : <Grid size={14} />}
+                {post.youtube_url ? <Video size={14} /> : post.poll ? <BarChart3 size={14} /> : <Grid size={14} />}
               </span>
             )}
 

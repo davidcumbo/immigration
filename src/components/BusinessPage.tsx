@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone } from 'lucide-react';
+import { MapPin, Briefcase, Star, CheckCircle2, MessageSquare, Calendar, MoreHorizontal, Grid, FileText, StarHalf, X, Clock, DollarSign, Check, PlusCircle, Send, Image as ImageIcon, Loader2, User, Trash2, Shield, Mail, Phone, Bookmark, Share2, Bell, CheckCircle, AlertCircle, AlertTriangle, Edit3, Globe, Zap, Package, Copy, Video, Search, LayoutDashboard, Settings as LucideSettings, Plus, Clapperboard, Megaphone, BarChart3 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, getYouTubeEmbedUrl, extractYouTubeUrl } from '../lib/utils';
@@ -2032,8 +2032,11 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                         {posts.map((post) => (
                           <button
                             key={post.id}
-                            onClick={() => setSelectedProfilePost(post)}
-                            aria-label={post.title || t('viewPost') || 'Ver publicação'}
+                            // A poll has no interactive-voting rendering inside the
+                            // PostCard-based modal below (see PollDetailView) — go
+                            // straight to its permalink instead of opening it there.
+                            onClick={() => (post.poll ? navigate(`/post/${post.id}`) : setSelectedProfilePost(post))}
+                            aria-label={post.poll?.question || post.title || t('viewPost') || 'Ver publicação'}
                             className="group relative aspect-square overflow-hidden bg-surface-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                           >
                             {post.image_url ? (
@@ -2046,8 +2049,8 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                               />
                             ) : (
                               <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface px-3 text-center">
-                                {post.youtube_url ? <Video size={24} className="text-accent" /> : <FileText size={24} className="text-muted-foreground" />}
-                                <span className="line-clamp-3 text-xs font-semibold text-foreground">{post.title || sanitizeHtml(post.content || '').replace(/<[^>]*>/g, '')}</span>
+                                {post.youtube_url ? <Video size={24} className="text-accent" /> : post.poll ? <BarChart3 size={24} className="text-accent" /> : <FileText size={24} className="text-muted-foreground" />}
+                                <span className="line-clamp-3 text-xs font-semibold text-foreground">{post.poll?.question || post.title || sanitizeHtml(post.content || '').replace(/<[^>]*>/g, '')}</span>
                               </div>
                             )}
                             {post.youtube_url && (

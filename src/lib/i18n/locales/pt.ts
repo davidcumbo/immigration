@@ -3491,7 +3491,10 @@ const pt: Record<string, string> = {
   "storyCreatePoll": "Criar sondagem",
   "unknownUser": "Utilizador",
   "errorGeneric": "Ocorreu um erro. Tente novamente.",
-  "deletePollNow": "Eliminar sondagem"
+  "deletePollNow": "Eliminar sondagem",
+  "pollFeedBadge": "Sondagem — clica e vota!",
+  "pollSingleChoiceHint": "Escolha única",
+  "pollVotesLabel": "Votos"
 };
 
 export default pt;

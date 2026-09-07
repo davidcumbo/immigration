@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
+import { PollDetailView } from '../components/PollDetailView';
 import { mapSlideRows, POST_SLIDES_SELECT } from '../lib/postSlides';
 import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { Loader2, ArrowLeft } from 'lucide-react';
@@ -105,6 +106,13 @@ export function PostPage() {
     );
   }
 
+  // A poll's permalink is styled like an event's own detail page — question,
+  // voting UI and a stats/actions sidebar — rather than PostCard's photo/
+  // slide/video media card, which a poll was never designed to sit inside.
+  if (post.poll) {
+    return <PollDetailView post={post} session={session} />;
+  }
+
   return (
     <div className="min-h-screen bg-background pt-20 pb-20">
       <div className="max-w-2xl mx-auto px-4">
@@ -117,7 +125,7 @@ export function PostPage() {
           </span>
           <span className="font-semibold text-sm text-muted-foreground group-hover:text-foreground transition-colors">{t('backToFeed') || 'Voltar ao Feed'}</span>
         </button>
-        
+
         <PostCard post={post} session={session} />
 
         {/*

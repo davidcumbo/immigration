@@ -3491,7 +3491,10 @@ const es: Record<string, string> = {
   "storyCreatePoll": "Crear encuesta",
   "unknownUser": "Usuario",
   "errorGeneric": "Ocurrió un error. Inténtalo de nuevo.",
-  "deletePollNow": "Eliminar encuesta"
+  "deletePollNow": "Eliminar encuesta",
+  "pollFeedBadge": "Encuesta — ¡haz clic y vota!",
+  "pollSingleChoiceHint": "Una sola opción",
+  "pollVotesLabel": "Votos"
 };
 
 export default es;
