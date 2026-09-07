@@ -2773,6 +2773,7 @@ const pt: Record<string, string> = {
   "organizer": "Organizador",
   "eventNotFound": "Evento não encontrado",
   "eventFull": "Este evento está lotado",
+  "eventEnded": "Este evento já terminou",
   "alreadyRegistered": "Já está inscrito neste evento",
   "unlimited": "Ilimitado",
   "participantsList": "Lista de Participantes",

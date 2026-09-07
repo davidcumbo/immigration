@@ -268,6 +268,8 @@ export function EventDetailPage() {
   const maxParticipants = Number(event.max_participants) || 0;
   const hasCapacityLimit = maxParticipants > 0;
   const isFull = hasCapacityLimit && participantCount >= maxParticipants;
+  const eventEnd = event.event_date ? new Date(`${event.event_date}T${event.end_time || event.start_time || '23:59:59'}`) : null;
+  const isPastEvent = !!eventEnd && !Number.isNaN(eventEnd.getTime()) && eventEnd < new Date();
   const capacityPercentage = hasCapacityLimit
     ? Math.min(100, Math.round((participantCount / maxParticipants) * 100))
     : 0;
@@ -386,7 +388,13 @@ export function EventDetailPage() {
                 </div>
               ) : (
                 <>
-              {!registration && (
+              {!registration && isPastEvent && (
+                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                  <p className="text-sm font-semibold text-muted-foreground">{t('eventEnded')}</p>
+                </div>
+              )}
+
+              {!registration && !isPastEvent && (
                 <div className="space-y-3">
                   {event?.contributions_enabled && (
                     <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
@@ -499,14 +507,20 @@ export function EventDetailPage() {
               )}
 
               {registration?.status === 'cancelou' && (
-                <button
-                  onClick={handleParticipate}
-                  disabled={isSubmitting}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
-                >
-                  {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-                  {t('participate')}
-                </button>
+                isPastEvent ? (
+                  <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                    <p className="text-sm font-semibold text-muted-foreground">{t('eventEnded')}</p>
+                  </div>
+                ) : (
+                  <button
+                    onClick={handleParticipate}
+                    disabled={isSubmitting}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-accent px-4 text-sm font-bold text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
+                  >
+                    {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+                    {t('participate')}
+                  </button>
+                )
               )}
                 </>
               )}
