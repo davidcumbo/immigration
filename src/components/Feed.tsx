@@ -359,6 +359,7 @@ export function Feed() {
       const postsProjection = `
             id, title, content, image_url, youtube_url, created_at, author_id, business_id,
             text_align, vertical_align, likes_count, comments_count, reposts_count,
+            status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
             ${POST_SLIDES_SELECT}, ${POLL_SELECT}
@@ -461,6 +462,7 @@ export function Feed() {
           .select(`
             id, title, content, image_url, youtube_url, created_at, author_id, business_id,
             text_align, vertical_align, likes_count, comments_count, reposts_count,
+            status, moderation_note,
             author:profiles(name:full_name, avatar:avatar_url, role),
             business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
             ${POST_SLIDES_SELECT}, ${POLL_SELECT}
@@ -558,6 +560,13 @@ export function Feed() {
           vertical_align: post.vertical_align,
           slides: mapSlideRows(post.slides),
           poll: mapPollRow(post.poll),
+          // RLS only ever hands a non-approved post back to its own author (or an
+          // admin/worker with permission) — surfacing the state here is what lets
+          // PostCard's "aguarda aprovação, visível só para si" banner actually fire.
+          // Previously never selected, so every pending post rendered identically
+          // to an approved one for whoever could see it at all.
+          status: post.status,
+          moderation_note: post.moderation_note,
           likes: post.likes_count || 0,
           comments: post.comments_count || 0,
           reposts: post.reposts_count || 0,
