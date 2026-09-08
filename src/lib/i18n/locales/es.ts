@@ -3495,7 +3495,8 @@ const es: Record<string, string> = {
   "deletePollNow": "Eliminar encuesta",
   "pollFeedBadge": "Encuesta — ¡haz clic y vota!",
   "pollSingleChoiceHint": "Una sola opción",
-  "pollVotesLabel": "Votos"
+  "pollVotesLabel": "Votos",
+  "postTitleRequired": "Escribe un título para la publicación."
 };
 
 export default es;

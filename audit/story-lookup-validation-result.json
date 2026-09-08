@@ -1,0 +1,9 @@
+{
+  "status": 201,
+  "result": [
+    {
+      "rows_for_missing_story": 0
+    }
+  ],
+  "transaction": "rollback"
+}

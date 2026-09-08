@@ -153,12 +153,10 @@ async function callUserRpc(fn: string, args: Record<string, unknown>, token: str
 // Mirrors the Worker's compliance lock so local dev behaves like production
 // (see supabase/migrations/20260726000002_forced_compliance.sql).
 async function hasPendingCompliance(token: string): Promise<boolean> {
-  try {
-    const { ok, data } = await callUserRpc("has_pending_compliance", {}, token);
-    return ok && data === true;
-  } catch {
-    return false;
-  }
+  // An unavailable or malformed authorization result must never unlock an account.
+  const { ok, data } = await callUserRpc("has_pending_compliance", {}, token);
+  if (!ok || typeof data !== "boolean") throw new Error("Compliance verification unavailable.");
+  return data;
 }
 
 const COMPLIANCE_LOCK_MESSAGE =
@@ -348,7 +346,7 @@ async function startServer() {
             ...(typeof config?.topP === "number" && Number.isFinite(config.topP)
               ? { topP: Math.min(1, Math.max(0, config.topP)) } : {}),
             ...(typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)
-              ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : {}),
+              ? { maxOutputTokens: Math.min(MAX_GEMINI_TOKENS, Math.max(1, Math.trunc(config.maxOutputTokens))) } : { maxOutputTokens: MAX_GEMINI_TOKENS }),
             ...(config?.responseMimeType === "application/json" || config?.responseMimeType === "text/plain"
               ? { responseMimeType: config.responseMimeType } : {}),
             ...(sanitizeAiSystemInstruction(config?.systemInstruction)

@@ -114,6 +114,7 @@ describe('GET /api/business/suggestions — authorization and input', () => {
     stubUpstream();
     const response = await get(BUSINESS_ID, ENV, authed());
     expect(response.headers.get('Cache-Control')).toContain('private');
+    expect(response.headers.get('Vary')).toBe('Authorization');
   });
 });
 

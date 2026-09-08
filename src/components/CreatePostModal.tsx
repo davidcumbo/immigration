@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3 } from 'lucide-react';
+import { Check, Send, Image as ImageIcon, X, Video, Search, BarChart3, ChevronDown } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Session } from '@supabase/supabase-js';
 import type { Editor } from '@tiptap/react';
@@ -52,6 +52,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
+  // Collapsed by default — picking a group is optional and the list can run
+  // long, so it stays out of the way until the author opens it.
+  const [showGroupsPanel, setShowGroupsPanel] = useState(false);
 
   // Switching tabs unmounts whichever RichTextEditor was active, but the Tiptap
   // instance it handed up via onEditorReady stays in this state until something
@@ -167,6 +170,9 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     setActiveSlideKey(COVER_KEY);
     setPostType('image');
     setPollDraft(createEmptyPollDraft());
+    setSelectedGroupIds([]);
+    setGroupSearchQuery('');
+    setShowGroupsPanel(false);
     setEditingPostId(null);
     onClose();
   };
@@ -282,7 +288,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
     if (!sessionUser) return;
     // A deck with slides is publishable even if the cover description is empty.
     if (postType === 'image' && !newPostContent.trim() && !hasSlideContent) return;
-    if (postType === 'video' && !newPostVideoUrl.trim()) return;
+    if (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) return;
     if (postType === 'poll' && !isPollDraftValid(pollDraft)) {
       addToast(t('pollInvalid') || 'Corrija a sondagem antes de publicar.', 'error');
       return;
@@ -295,7 +301,14 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
 
     if (postType === 'video') {
       // Video posts are create/delete only — no edit path (see the composer's
-      // toggle above, which is hidden while editingPostId is set).
+      // toggle above, which is hidden while editingPostId is set). Title is
+      // required here — unlike a photo/slide post, a video post has no cover
+      // text to fall back on, so an untitled one would show up in the feed
+      // with nothing to read.
+      if (!newPostTitle.trim()) {
+        addToast(t('postTitleRequired') || 'Escreva um título para a publicação.', 'error');
+        return;
+      }
       if (!newPostVideoUrl.trim()) {
         addToast(t('enterVideoUrl'), 'error');
         return;
@@ -379,23 +392,38 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                   PostCoverEditor); only video posts still need plain fields —
                   both the title and the link live here, in the content area,
                   not in the sticky bottom bar (which stays a fixed-shape
-                  type-switcher + Post button, never a contextual input). */}
+                  type-switcher + Post button, never a contextual input).
+                  Title is required for a video post — there's no cover text to
+                  fall back on the way a photo/slide post has, so an untitled
+                  video post would show up in the feed with nothing to read. */}
               {postType === 'video' && (
                 <div className="space-y-3">
-                  <input
-                    type="text"
-                    placeholder={t('postTitlePlaceholder')}
-                    className="w-full bg-transparent border-b border-border focus:border-accent focus:ring-0 text-lg font-bold py-2 outline-none text-foreground placeholder:text-muted-foreground/50"
-                    value={newPostTitle}
-                    onChange={(e) => setNewPostTitle(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    placeholder={t('youtubeLinkPlaceholder')}
-                    value={newPostVideoUrl}
-                    onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                    className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
-                  />
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+                      {t('postTitlePlaceholder')}
+                      <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={t('postTitlePlaceholder')}
+                      className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-base font-bold text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                      value={newPostTitle}
+                      onChange={(e) => setNewPostTitle(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-muted-foreground">
+                      {t('youtubeLinkPlaceholder')}
+                      <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={t('youtubeLinkPlaceholder')}
+                      value={newPostVideoUrl}
+                      onChange={(e) => setNewPostVideoUrl(e.target.value)}
+                      className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -409,58 +437,83 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                 />
               ) : postType === 'video' ? (
                 <div className="space-y-4">
-                  <div className="bg-surface-2 rounded-sm border border-border p-4">
-                    <div className="flex items-center justify-between mb-4">
-                      <p className="text-sm font-semibold text-muted-foreground">{t('selectGroups')}</p>
-                      <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border">
-                        <Search size={14} className="text-muted-foreground" />
-                        <input
-                          type="text"
-                          placeholder={t('filterGroupsPlaceholder')}
-                          value={groupSearchQuery}
-                          onChange={(e) => setGroupSearchQuery(e.target.value)}
-                          className="bg-transparent border-none text-sm text-foreground focus:outline-none w-24 md:w-56"
-                        />
-                      </div>
-                    </div>
+                  {/* Collapsed by default — this list can run to dozens of groups,
+                      and picking one is optional, so it stays out of the way
+                      until the author actually wants it instead of always
+                      claiming a few hundred pixels of the composer. */}
+                  <div className="bg-surface-2 rounded-sm border border-border overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowGroupsPanel((open) => !open)}
+                      aria-expanded={showGroupsPanel}
+                      className="w-full flex items-center justify-between gap-3 p-4 text-left"
+                    >
+                      <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
+                        {t('selectGroups')}
+                        {selectedGroupIds.length > 0 && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent text-xs font-bold">
+                            {selectedGroupIds.length}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={cn("shrink-0 text-muted-foreground transition-transform", showGroupsPanel && "rotate-180")}
+                      />
+                    </button>
 
-                    <div className="flex flex-wrap gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
-                      {allCommunityGroups
-                        .filter(group => {
-                          const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
-                          if (searchTerms.length === 0) return true;
-                          const groupName = group.name.toLowerCase();
-                          return searchTerms.every(term => groupName.includes(term));
-                        })
-                        .map(group => (
-                        <button
-                          key={group.id}
-                          onClick={() => {
-                            if (selectedGroupIds.includes(group.id)) {
-                              setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
-                            } else {
-                              setSelectedGroupIds(prev => [...prev, group.id]);
-                            }
-                          }}
-                          className={cn(
-                            "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
-                            selectedGroupIds.includes(group.id)
-                              ? "bg-cta text-cta-foreground border-cta"
-                              : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
+                    {showGroupsPanel && (
+                      <div className="px-4 pb-4">
+                        <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border mb-4">
+                          <Search size={14} className="text-muted-foreground shrink-0" />
+                          <input
+                            type="text"
+                            placeholder={t('filterGroupsPlaceholder')}
+                            value={groupSearchQuery}
+                            onChange={(e) => setGroupSearchQuery(e.target.value)}
+                            className="w-full bg-transparent border-none text-sm text-foreground focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
+                          {allCommunityGroups
+                            .filter(group => {
+                              const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
+                              if (searchTerms.length === 0) return true;
+                              const groupName = group.name.toLowerCase();
+                              return searchTerms.every(term => groupName.includes(term));
+                            })
+                            .map(group => (
+                            <button
+                              key={group.id}
+                              onClick={() => {
+                                if (selectedGroupIds.includes(group.id)) {
+                                  setSelectedGroupIds(prev => prev.filter(id => id !== group.id));
+                                } else {
+                                  setSelectedGroupIds(prev => [...prev, group.id]);
+                                }
+                              }}
+                              className={cn(
+                                "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
+                                selectedGroupIds.includes(group.id)
+                                  ? "bg-cta text-cta-foreground border-cta"
+                                  : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
+                              )}
+                            >
+                              {selectedGroupIds.includes(group.id) && <Check size={12} />}
+                              {group.name}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
+                          <span>Selecionados: {selectedGroupIds.length}</span>
+                          {selectedGroupIds.length > 0 && (
+                            <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
                           )}
-                        >
-                          {selectedGroupIds.includes(group.id) && <Check size={12} />}
-                          {group.name}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
-                      <span>Selecionados: {selectedGroupIds.length}</span>
-                      {selectedGroupIds.length > 0 && (
-                        <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
-                      )}
-                    </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="bg-surface-2 rounded-sm border border-border p-4">
@@ -560,7 +613,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     createPostMutation.isPending ||
                     createPollPostMutation.isPending ||
                     (postType === 'image' && !newPostContent.trim() && !hasSlideContent) ||
-                    (postType === 'video' && !newPostVideoUrl.trim()) ||
+                    (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
                   className="shrink-0 px-4 sm:px-6 py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"

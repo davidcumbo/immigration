@@ -3495,7 +3495,8 @@ const fr: Record<string, string> = {
   "deletePollNow": "Supprimer le sondage",
   "pollFeedBadge": "Sondage — cliquez et votez !",
   "pollSingleChoiceHint": "Choix unique",
-  "pollVotesLabel": "Votes"
+  "pollVotesLabel": "Votes",
+  "postTitleRequired": "Écrivez un titre pour la publication."
 };
 
 export default fr;

@@ -219,3 +219,70 @@ describe('genuine tokens still get a real Auth check, then are briefly cached', 
     expect(calls.jwks).toBeLessThanOrEqual(1);
   });
 });
+
+
+describe('JWT audit regressions', () => {
+  it.each([false, true])('shares an in-flight JWKS load before rejecting concurrent forged tokens (refresh=%s)', async (refresh) => {
+    const calls = stubFetch();
+    if (refresh) expect((await callWithToken(await makeToken())).status).not.toBe(401);
+    const forged = await makeToken({}, { tamper: true });
+    const initialAuthCalls = calls.user;
+    const initialJwksCalls = calls.jwks;
+    const originalFetch = globalThis.fetch;
+    let releaseJwks!: () => void;
+    let markJwksStarted!: () => void;
+    const jwksPaused = new Promise<void>((resolve) => { releaseJwks = resolve; });
+    const jwksStarted = new Promise<void>((resolve) => { markJwksStarted = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/.well-known/jwks.json')) {
+        markJwksStarted();
+        await jwksPaused;
+      }
+      return originalFetch(input, init);
+    }));
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + (refresh ? 600001 : 0));
+    try {
+      const first = callWithToken(forged);
+      await jwksStarted;
+      const second = callWithToken(forged);
+      // Let the concurrent request progress while the upstream key response is still paused.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const authCallsDuringLoad = calls.user;
+      releaseJwks();
+      const responses = await Promise.all([first, second]);
+      expect(authCallsDuringLoad).toBe(initialAuthCalls);
+      expect(responses.map((response) => response.status)).toEqual([401, 401]);
+      expect(calls.user).toBe(initialAuthCalls);
+      expect(calls.jwks).toBe(initialJwksCalls + 1);
+    } finally {
+      releaseJwks();
+      clock.mockRestore();
+    }
+  });
+
+  it.each([undefined, null, '9999999999'])('rejects invalid expiry %s before network access', async (exp) => {
+    const calls = stubFetch();
+    expect((await callWithToken(await makeToken({ exp }))).status).toBe(401);
+    expect(calls.jwks).toBe(0);
+    expect(calls.user).toBe(0);
+  });
+  it('rejects a JSON null header without throwing a server error', async () => {
+    const calls = stubFetch();
+    expect((await callWithToken('bnVsbA.e30.AA')).status).toBe(401);
+    expect(calls.jwks).toBe(0);
+  });
+  it('refreshes known keys after ten minutes and rejects a removed key', async () => {
+    const token = await makeToken();
+    const calls = stubFetch();
+    expect((await callWithToken(token)).status).not.toBe(401);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 600001);
+    try {
+      KID = 'replacement-key';
+      expect((await callWithToken(token)).status).toBe(401);
+      expect(calls.jwks).toBe(2);
+      expect(calls.user).toBe(1);
+    } finally { clock.mockRestore(); }
+  });
+});

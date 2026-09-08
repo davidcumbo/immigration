@@ -116,6 +116,7 @@ describe('GET /api/feed/page — authorization', () => {
     stubUpstream();
     const response = await get(NO_CACHE_ENV, authed());
     expect(response.headers.get('Cache-Control')).toContain('private');
+    expect(response.headers.get('Vary')).toBe('Authorization');
   });
 });
 

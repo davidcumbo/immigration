@@ -273,16 +273,24 @@ describe('buildRestBody', () => {
       responseMimeType: 'application/json',
       systemInstruction: 'be nice',
     });
-    expect(body.generationConfig).toEqual({ temperature: 0.7, responseMimeType: 'application/json' });
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 8192, temperature: 0.7, responseMimeType: 'application/json' });
     expect(body.systemInstruction).toEqual({ parts: [{ text: 'be nice' }] });
     expect(body.contents[0].parts[0].text).toBe('hi');
   });
 
-  it('omits generationConfig when no config is given', () => {
-    const body = buildRestBody('hi', undefined);
-    expect(body.generationConfig).toBeUndefined();
-    expect(body.systemInstruction).toBeUndefined();
-  });
+  it.each([undefined, null, {}, { maxOutputTokens: '65536' }, { maxOutputTokens: Infinity }])(
+    'enforces the output ceiling when client configuration has no valid token limit: %j', (config) => {
+      const body = buildRestBody('hi', config);
+      expect(body.generationConfig).toEqual({ maxOutputTokens: 8192 });
+      expect(body.systemInstruction).toBeUndefined();
+    },
+  );
+
+  it.each([[65536, 8192], [1024, 1024], [0, 1], [-10, 1], [10.9, 10]])(
+    'clamps requested output tokens %s to %s', (requested, expected) => {
+      expect(buildRestBody('hi', { maxOutputTokens: requested }).generationConfig.maxOutputTokens).toBe(expected);
+    },
+  );
 });
 
 describe('extFromName', () => {

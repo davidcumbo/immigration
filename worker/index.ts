@@ -453,11 +453,14 @@ function getBearerToken(request: Request): string | null {
 //     <ref>.supabase.co issuer while the app now calls the himmih.supabase.co vanity host. The
 //     signature already proves the issuer, so asserting the string would only break on rename.
 const JWKS_MIN_REFETCH_MS = 60_000;      // floor between JWKS fetches, so an unknown kid cannot be used to hammer the JWKS endpoint
+const JWKS_MAX_AGE_MS = 10 * 60_000;
 const AUTH_CACHE_TTL_MS = 60_000;        // revocation/ban is detected within this window
 const AUTH_CACHE_MAX_ENTRIES = 500;      // bounded: a flood of distinct valid tokens must not grow memory without limit
 
 let jwksKeys: Map<string, CryptoKey> | null = null;
 let jwksFetchedAt = 0;
+let jwksLoadedAt = 0;
+let jwksLoadInFlight: Promise<Map<string, CryptoKey> | null> | null = null;
 const authCache = new Map<string, { userId: string | null; expiresAt: number }>();
 
 function base64UrlToBytes(value: string): Uint8Array {
@@ -470,10 +473,23 @@ function base64UrlToBytes(value: string): Uint8Array {
 
 /** Fetches and imports the project's ES256 public keys. Returns null if they cannot be loaded. */
 async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey> | null> {
+  // Concurrent requests must await the same key load instead of falling back to Auth
+  // while the refetch floor is active and local signature verification is unavailable.
+  if (jwksLoadInFlight) return jwksLoadInFlight;
   const now = Date.now();
+  if (jwksKeys && now - jwksLoadedAt >= JWKS_MAX_AGE_MS) jwksKeys = null;
   if (!force && jwksKeys) return jwksKeys;
   if (now - jwksFetchedAt < JWKS_MIN_REFETCH_MS) return jwksKeys;
   jwksFetchedAt = now;
+  jwksLoadInFlight = fetchJwks(env);
+  try {
+    return await jwksLoadInFlight;
+  } finally {
+    jwksLoadInFlight = null;
+  }
+}
+
+async function fetchJwks(env: Env): Promise<Map<string, CryptoKey> | null> {
   try {
     const response = await fetch(`${env.SUPABASE_URL}/auth/v1/.well-known/jwks.json`, {
       headers: { apikey: env.SUPABASE_ANON_KEY },
@@ -493,7 +509,8 @@ async function loadJwks(env: Env, force = false): Promise<Map<string, CryptoKey>
         // A single unusable key must not discard the rest of the set.
       }
     }
-    if (imported.size > 0) jwksKeys = imported;
+    jwksKeys = imported;
+    jwksLoadedAt = Date.now();
     return jwksKeys;
   } catch {
     return jwksKeys;  // keep whatever we already had; the caller falls back to the remote check
@@ -522,6 +539,12 @@ async function verifyAccessTokenLocally(
     return { state: "invalid" };
   }
 
+  if (!header || typeof header !== "object" || Array.isArray(header)
+    || !payload || typeof payload !== "object" || Array.isArray(payload)) return { state: "invalid" };
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= nowSeconds) return { state: "invalid" };
+  if (payload.nbf !== undefined && (typeof payload.nbf !== "number" || !Number.isFinite(payload.nbf) || payload.nbf > nowSeconds)) return { state: "invalid" };
+
   // Pinned algorithm — never taken from the token to select a verifier.
   if (header.alg !== "ES256" || typeof header.kid !== "string") return { state: "invalid" };
 
@@ -549,9 +572,6 @@ async function verifyAccessTokenLocally(
   }
   if (!signatureOk) return { state: "invalid" };
 
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  if (typeof payload.exp === "number" && payload.exp <= nowSeconds) return { state: "invalid" };
-  if (typeof payload.nbf === "number" && payload.nbf > nowSeconds) return { state: "invalid" };
   if (typeof payload.sub !== "string" || payload.sub.length === 0) return { state: "invalid" };
 
   return { state: "valid", sub: payload.sub };
@@ -717,8 +737,8 @@ function contentLengthExceeds(request: Request, limit: number): boolean {
   return !Number.isSafeInteger(length) || length < 0 || length > limit;
 }
 
-/** Reads JSON with an enforced byte ceiling, including chunked requests. */
-async function readBoundedJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
+/** Enforces the actual byte ceiling even without a trustworthy Content-Length. */
+export async function readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array> {
   if (contentLengthExceeds(request, maxBytes)) throw new RangeError("Request body too large.");
   if (!request.body) throw new SyntaxError("Missing request body.");
   const reader = request.body.getReader();
@@ -741,7 +761,12 @@ async function readBoundedJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): 
   const body = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
-  return JSON.parse(new TextDecoder().decode(body)) as T;
+  return body;
+}
+
+/** Reads JSON with an enforced byte ceiling, including chunked requests. */
+async function readBoundedJson<T>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
+  return JSON.parse(new TextDecoder().decode(await readBoundedBody(request, maxBytes))) as T;
 }
 
 async function allowRateLimit(
@@ -1498,15 +1523,13 @@ async function callUserRpc(
 
 // --- Forced compliance lock (see supabase/migrations/20260726000002_forced_compliance.sql) ---
 // RESTRICTIVE RLS already blocks a locked user's database writes, but these API routes spend
-// real money (AI inference) or R2 storage, so they get the same veto server-side. Fails CLOSED
-// only for an explicit `true`: a Supabase outage must not lock every user out of the AI.
-async function hasPendingCompliance(token: string, env: Env): Promise<boolean> {
-  try {
-    const { ok, data } = await callUserRpc("has_pending_compliance", {}, token, env);
-    return ok && data === true;
-  } catch {
-    return false;
-  }
+// real money (AI inference) or R2 storage, so they get the same veto server-side. Only an
+// explicit `false` permits the operation; unavailable or malformed decisions fail closed.
+export async function hasPendingCompliance(token: string, env: Env): Promise<boolean> {
+  // An unavailable or malformed authorization result must never unlock an account.
+  const { ok, data } = await callUserRpc("has_pending_compliance", {}, token, env);
+  if (!ok || typeof data !== "boolean") throw new Error("Compliance verification unavailable.");
+  return data;
 }
 
 const COMPLIANCE_LOCK_MESSAGE =
@@ -1967,7 +1990,7 @@ export function normalizeContents(contents: any): any[] {
 }
 export function buildRestBody(contents: any, config: any): any {
   const body: any = { contents: normalizeContents(contents) };
-  const gc: any = {};
+  const gc: any = { maxOutputTokens: MAX_GEMINI_TOKENS };
   if (typeof config?.temperature === "number" && Number.isFinite(config.temperature)) gc.temperature = Math.min(2, Math.max(0, config.temperature));
   if (typeof config?.topP === "number" && Number.isFinite(config.topP)) gc.topP = Math.min(1, Math.max(0, config.topP));
   if (typeof config?.maxOutputTokens === "number" && Number.isFinite(config.maxOutputTokens)) {
@@ -2199,7 +2222,15 @@ async function handleUpload(request: Request, env: Env, origin: string): Promise
   if (contentLengthExceeds(request, MAX_UPLOAD_BYTES + 1024 * 1024)) {
     return json({ error: "Upload too large." }, 413);
   }
-  const form = await request.formData();
+  let form: FormData;
+  try {
+    const body = await readBoundedBody(request, MAX_UPLOAD_BYTES + 1024 * 1024);
+    form = await new Response(body, {
+      headers: { "Content-Type": request.headers.get("Content-Type") || "" },
+    }).formData();
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Upload too large." : "Invalid upload body." }, error instanceof RangeError ? 413 : 400);
+  }
   const file = form.get("file");
   const bucket = String(form.get("bucket") || "");
   const isPrivate = String(form.get("visibility") || "public") === "private";
@@ -2295,7 +2326,7 @@ async function handleReferenceGeo(request: Request, env: Env): Promise<Response>
   const geo = await loadReferenceGeo(env, token);
   // A private cache directive, not a public one: the response is only served to an
   // authenticated caller, so a shared proxy must never keep a copy of it.
-  return json(geo, 200, { "Cache-Control": "private, max-age=300" });
+  return json(geo, 200, { "Cache-Control": "private, max-age=300", "Vary": "Authorization" });
 }
 
 /**
@@ -2312,7 +2343,7 @@ async function handleHomeSidebar(request: Request, env: Env): Promise<Response> 
   const sidebar = await loadHomeSidebar(env, token);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(sidebar, 200, { "Cache-Control": "private, max-age=60" });
+  return json(sidebar, 200, { "Cache-Control": "private, max-age=60", "Vary": "Authorization" });
 }
 
 const FEED_MAX_PAGE = 500; // generous ceiling against a malformed/abusive page param, not a real limit
@@ -2335,7 +2366,7 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const payload = await loadFeedPage(env, token, page, turismoCursor);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(payload, 200, { "Cache-Control": "private, max-age=30" });
+  return json(payload, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
 }
 
 /**
@@ -2354,7 +2385,7 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   const payload = await loadProfileView(env, token, profileId);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(payload, 200, { "Cache-Control": "private, max-age=60" });
+  return json(payload, 200, { "Cache-Control": "private, max-age=60", "Vary": "Authorization" });
 }
 
 /**
@@ -2373,7 +2404,7 @@ async function handleBusinessSuggestions(request: Request, url: URL, env: Env): 
   const payload = await loadBusinessSuggestions(env, token, businessId);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(payload, 200, { "Cache-Control": "private, max-age=120" });
+  return json(payload, 200, { "Cache-Control": "private, max-age=120", "Vary": "Authorization" });
 }
 
 // --- Paths: YouTube metadata enrichment ----------------------------------------------------
@@ -4025,7 +4056,7 @@ async function servePrivate(key: string, url: URL, env: Env): Promise<Response> 
   const headers = new Headers(SECURITY_HEADERS);
   obj.writeHttpMetadata(headers);
   headers.set("etag", obj.httpEtag);
-  headers.set("Cache-Control", "private, max-age=3600");
+  headers.set("Cache-Control", "private, no-store");
   return new Response(obj.body, { headers });
 }
 

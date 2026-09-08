@@ -120,6 +120,7 @@ describe('GET /api/profile/view — authorization and input', () => {
     stubUpstream();
     const response = await get(PROFILE_ID, NO_CACHE_ENV, authed());
     expect(response.headers.get('Cache-Control')).toContain('private');
+    expect(response.headers.get('Vary')).toBe('Authorization');
   });
 });
 

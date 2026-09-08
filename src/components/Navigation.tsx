@@ -301,7 +301,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           ) : (
             <Link
               to="/auth"
-              className={cn("px-6 py-1.5 bg-accent text-black rounded-full hover:bg-accent-hover transition-colors text-sm font-black", !isHome && "max-md:hidden")}
+              className={cn("px-6 py-1.5 bg-cta text-cta-foreground rounded-full hover:bg-cta-hover transition-colors text-sm font-black", !isHome && "max-md:hidden")}
             >
               {t('logIn') || 'Log In'}
             </Link>
@@ -915,6 +915,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
             <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
+                { icon: Youtube, label: t('videos') || 'Vídeos', path: '/videos' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
@@ -1106,7 +1107,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
               {session && (
                 <button
                   onClick={() => { signOut(); closeAll(); }}
-                  className="w-full flex items-center justify-center gap-2.5 p-3 rounded-sm bg-accent text-accent-foreground text-sm font-semibold hover:opacity-95 transition-all"
+                  className="w-full flex items-center justify-center gap-2.5 p-3 rounded-sm bg-cta text-cta-foreground text-sm font-semibold hover:opacity-95 transition-all"
                 >
                   <LogOut size={15} className="shrink-0" />
                   <span>{t('logOut') || 'Sair'}</span>
@@ -1436,7 +1437,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                         setIsMoreOpen(false);
                         if (onClose) onClose();
                       }}
-                      className="flex items-center gap-2.5 p-3 rounded-sm bg-accent hover:opacity-95 text-accent-foreground text-sm font-semibold transition-all text-left group"
+                      className="flex items-center gap-2.5 p-3 rounded-sm bg-cta hover:opacity-95 text-cta-foreground text-sm font-semibold transition-all text-left group"
                     >
                       <LogOut size={15} className="text-black group-hover:translate-x-0.5 transition-transform shrink-0" />
                       <span>{t('logOut') || 'Sair'}</span>
@@ -1560,7 +1561,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
                 <button 
                   onClick={handleSendSupport}
                   disabled={sendingSupport || !supportMessage || !supportEmail || !supportFullName}
-                  className="w-full py-4 bg-accent text-accent-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 mt-6"
+                  className="w-full py-4 bg-cta text-cta-foreground border border-accent/20 rounded-sm text-sm font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-95 mt-6"
                 >
                   {sendingSupport ? <Loader2 className="w-4 h-4 animate-spin text-foreground" /> : <Send size={12} />}
                   {t('sendSupport')}
