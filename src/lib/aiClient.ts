@@ -214,6 +214,21 @@ async function throwChatError(response: Response): Promise<never> {
 
 // Streaming multi-turn chat. Calls onToken as each chunk of text streams in
 // from the model, and resolves with the full assembled response text.
+// No byte for this long (initial response included) means the connection has stalled —
+// a slow-but-alive stream keeps producing SSE chunks well within this window even on the
+// slowest real responses observed (~30s total, split across many small chunks). Without
+// this, a stalled fetch/reader hangs forever: aiRequestCoordinator only releases its lock
+// when this promise settles, so one stuck connection would freeze the entire chat until
+// the page is reloaded.
+let streamIdleTimeoutMs = 20_000;
+// Test-only escape hatch: lets tests use a short real timeout instead of fighting
+// fake-timer/native-fetch interaction, which is unreliable for this kind of stream test.
+// A direct `export let` can't be reassigned from an importing module under ESM live-binding
+// rules, hence the setter.
+export function __setStreamIdleTimeoutMsForTests(ms: number): void {
+  streamIdleTimeoutMs = ms;
+}
+
 export async function streamChat(
   messages: ChatMessage[],
   onToken: (token: string) => void,
@@ -224,70 +239,100 @@ export async function streamChat(
     throw new Error('A conversa nao contem uma mensagem valida.');
   }
 
-  const headers = await chatAuthHeaders();
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers,
-    signal: options.signal,
-    body: JSON.stringify({
-      messages: preparedMessages,
-      system: typeof options.system === 'string'
-        ? options.system.slice(0, AI_CHAT_POLICY.maxSystemCharacters)
-        : undefined,
-      stream: true,
-      temperature: options.temperature,
-      max_tokens: Math.max(
-        1,
-        Math.min(
-          options.maxTokens ?? AI_CHAT_POLICY.maxOutputTokens,
-          AI_CHAT_POLICY.maxOutputTokens,
-        ),
-      ),
-      reasoning_effort: options.reasoningEffort,
-      // The model has no built-in notion of "today" — the server appends this
-      // to the system prompt so relative dates (today, in 3 weeks, a deadline)
-      // resolve against the user's own clock instead of training-data guesses.
-      clientDateTime: new Date().toISOString(),
-      clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    }),
-  });
-
-  if (!response.ok || !response.body) await throwChatError(response);
-
-  if (options.onUsage) {
-    const usage = decodeUsageHeader(response);
-    if (usage) options.onUsage(usage);
+  // Owns the actual fetch/reader lifecycle. Chained to the caller's signal (explicit
+  // cancellation still works) and re-armed on every byte received, so only a genuine
+  // stall — not a merely slow response — trips it. `stalledByUs` distinguishes our own
+  // timeout abort from the caller's own cancellation: both surface as an AbortError from
+  // fetch/reader, but callers (see MyJourneyPage) treat a caller-initiated AbortError as
+  // silent cancellation — a real stall must not be swallowed the same way.
+  const controller = new AbortController();
+  let stalledByUs = false;
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const armIdleTimer = () => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { stalledByUs = true; controller.abort(); }, streamIdleTimeoutMs);
+  };
+  armIdleTimer();
 
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let full = '';
-  let buffer = '';
+  try {
+    const headers = await chatAuthHeaders();
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        messages: preparedMessages,
+        system: typeof options.system === 'string'
+          ? options.system.slice(0, AI_CHAT_POLICY.maxSystemCharacters)
+          : undefined,
+        stream: true,
+        temperature: options.temperature,
+        max_tokens: Math.max(
+          1,
+          Math.min(
+            options.maxTokens ?? AI_CHAT_POLICY.maxOutputTokens,
+            AI_CHAT_POLICY.maxOutputTokens,
+          ),
+        ),
+        reasoning_effort: options.reasoningEffort,
+        // The model has no built-in notion of "today" — the server appends this
+        // to the system prompt so relative dates (today, in 3 weeks, a deadline)
+        // resolve against the user's own clock instead of training-data guesses.
+        clientDateTime: new Date().toISOString(),
+        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
+    });
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
+    if (!response.ok || !response.body) await throwChatError(response);
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line.startsWith('data:')) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === '[DONE]') continue;
-      try {
-        const parsed = JSON.parse(payload);
-        const token = parsed.choices?.[0]?.delta?.content ?? '';
-        if (token) {
-          full += token;
-          onToken(token);
+    if (options.onUsage) {
+      const usage = decodeUsageHeader(response);
+      if (usage) options.onUsage(usage);
+    }
+
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let full = '';
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      armIdleTimer();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(payload);
+          const token = parsed.choices?.[0]?.delta?.content ?? '';
+          if (token) {
+            full += token;
+            onToken(token);
+          }
+        } catch {
+          // Ignore partial/malformed SSE chunks — they complete on the next read.
         }
-      } catch {
-        // Ignore partial/malformed SSE chunks — they complete on the next read.
       }
     }
-  }
 
-  return full;
+    return full;
+  } catch (error) {
+    // A stall we triggered must surface as a real, retryable failure — not be treated
+    // like the caller's own intentional cancellation (which callers key off err.name ===
+    // 'AbortError' to mean "ignore this, nothing went wrong").
+    if (stalledByUs) throw new Error('O assistente demorou demasiado tempo a responder.');
+    throw error;
+  } finally {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+  }
 }
