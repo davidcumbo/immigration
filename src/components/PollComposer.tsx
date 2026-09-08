@@ -117,17 +117,24 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
 
       <div>
         <p className="text-sm font-semibold text-muted-foreground mb-2">{t('pollExpiresOnLabel') || 'A sondagem encerra em'}</p>
-        <input
-          type="datetime-local"
-          value={draft.expiresAt || ''}
-          min={toDatetimeLocalMin()}
-          onChange={(e) => onDraftChange({ ...draft, expiresAt: e.target.value || null })}
-          disabled={disabled}
-          className={cn(
-            'w-full bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground',
-            'outline-none focus:border-accent transition-all disabled:opacity-50'
-          )}
-        />
+        {/* Same row shape as an option (input + shrink-0 w-8 slot), so the field
+            itself renders at exactly the same width as "Opção 1"/"Opção 2"
+            above it instead of stretching the extra width their remove button
+            takes up. The slot here is just spacing — no button, one field. */}
+        <div className="flex items-center gap-2">
+          <input
+            type="datetime-local"
+            value={draft.expiresAt || ''}
+            min={toDatetimeLocalMin()}
+            onChange={(e) => onDraftChange({ ...draft, expiresAt: e.target.value || null })}
+            disabled={disabled}
+            className={cn(
+              'flex-1 min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground',
+              'outline-none focus:border-accent transition-all disabled:opacity-50'
+            )}
+          />
+          <div className="w-8 shrink-0" aria-hidden="true" />
+        </div>
         {deleteAt && (
           <p className="mt-2 text-xs text-muted-foreground">
             {(t('pollDeletedOn') || 'Será eliminada automaticamente em {date}.').replace(
