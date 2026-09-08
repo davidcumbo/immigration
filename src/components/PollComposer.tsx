@@ -49,9 +49,9 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
   };
 
   return (
-    <div className="bg-surface-2 rounded-sm border border-border p-4 space-y-4">
+    <div className="bg-surface-2 rounded-sm border border-border p-2.5 sm:p-4 space-y-3 sm:space-y-4">
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between mb-1.5 sm:mb-2">
           <p className="text-sm font-semibold text-muted-foreground">{t('pollQuestionLabel') || 'Pergunta'}</p>
           <span className="text-xs text-muted-foreground/70">{draft.question.length}/{POLL_QUESTION_MAX_LENGTH}</span>
         </div>
@@ -61,13 +61,13 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
           placeholder={t('pollQuestionPlaceholder') || 'Faça uma pergunta…'}
           disabled={disabled}
           rows={2}
-          className="w-full bg-surface border border-border rounded-sm px-4 py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all resize-none disabled:opacity-50"
+          className="w-full bg-surface border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all resize-none disabled:opacity-50"
         />
       </div>
 
       <div>
-        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('pollOptionsLabel') || 'Opções'}</p>
-        <div className="space-y-2">
+        <p className="text-sm font-semibold text-muted-foreground mb-1.5 sm:mb-2">{t('pollOptionsLabel') || 'Opções'}</p>
+        <div className="space-y-1.5 sm:space-y-2">
           {draft.options.map((option, index) => (
             <div key={index} className="flex items-center gap-2">
               <input
@@ -76,14 +76,14 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
                 onChange={(e) => updateOption(index, e.target.value.slice(0, POLL_OPTION_MAX_LENGTH))}
                 placeholder={`${t('pollOptionPlaceholder') || 'Opção'} ${index + 1}`}
                 disabled={disabled}
-                className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground focus:border-accent outline-none transition-all disabled:opacity-50"
+                className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2 text-sm text-foreground focus:border-accent outline-none transition-all disabled:opacity-50"
               />
               <button
                 type="button"
                 onClick={() => removeOption(index)}
                 disabled={disabled || draft.options.length <= MIN_POLL_OPTIONS}
                 aria-label={t('pollRemoveOption') || 'Remover opção'}
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-sm border border-border text-muted-foreground hover:text-foreground hover:bg-surface disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 flex items-center justify-center rounded-sm border border-border text-muted-foreground hover:text-foreground hover:bg-surface disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
               >
                 <X size={14} />
               </button>
@@ -94,7 +94,7 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
           type="button"
           onClick={addOption}
           disabled={disabled || draft.options.length >= MAX_POLL_OPTIONS}
-          className="mt-2 flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-accent hover:text-foreground disabled:opacity-40 transition-colors"
+          className="mt-1.5 sm:mt-2 flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 text-sm font-semibold text-accent hover:text-foreground disabled:opacity-40 transition-colors"
         >
           <Plus size={14} />
           {t('pollAddOption') || 'Adicionar opção'}
@@ -116,11 +116,11 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
       </label>
 
       <div>
-        <p className="text-sm font-semibold text-muted-foreground mb-2">{t('pollExpiresOnLabel') || 'A sondagem encerra em'}</p>
-        {/* Same row shape as an option (input + shrink-0 w-8 slot), so the field
-            itself renders at exactly the same width as "Opção 1"/"Opção 2"
-            above it instead of stretching the extra width their remove button
-            takes up. The slot here is just spacing — no button, one field. */}
+        <p className="text-sm font-semibold text-muted-foreground mb-1.5 sm:mb-2">{t('pollExpiresOnLabel') || 'A sondagem encerra em'}</p>
+        {/* Same row shape as an option (input + shrink-0 slot the same width as
+            its remove button), so the field itself renders at exactly the same
+            width as "Opção 1"/"Opção 2" above it instead of stretching past
+            them. The slot here is just spacing — no button, one field. */}
         <div className="flex items-center gap-2">
           <input
             type="datetime-local"
@@ -129,14 +129,14 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
             onChange={(e) => onDraftChange({ ...draft, expiresAt: e.target.value || null })}
             disabled={disabled}
             className={cn(
-              'flex-1 min-w-0 bg-surface border border-border rounded-sm px-4 py-2 text-sm text-foreground',
+              'flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2 text-sm text-foreground',
               'outline-none focus:border-accent transition-all disabled:opacity-50'
             )}
           />
-          <div className="w-8 shrink-0" aria-hidden="true" />
+          <div className="w-7 sm:w-8 shrink-0" aria-hidden="true" />
         </div>
         {deleteAt && (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-1.5 sm:mt-2 text-xs text-muted-foreground">
             {(t('pollDeletedOn') || 'Será eliminada automaticamente em {date}.').replace(
               '{date}',
               deleteAt.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })

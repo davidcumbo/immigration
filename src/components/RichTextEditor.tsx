@@ -101,7 +101,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   };
 
   const toolButtonClass = (active = false) => cn(
-    'w-8 h-8 flex items-center justify-center shrink-0 rounded-sm border transition-colors',
+    'w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center shrink-0 rounded-sm border transition-colors',
     active
       ? 'bg-cta border-cta text-cta-foreground'
       : 'bg-surface border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-border',
@@ -110,7 +110,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const groupLabelClass = 'hidden sm:block px-1 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
 
   return (
-    <div className="relative flex flex-nowrap items-end gap-1.5 p-2 bg-surface-2 border border-border rounded-md overflow-x-auto scrollbar-hide">
+    <div className="relative flex flex-nowrap items-end gap-1 sm:gap-1.5 p-1.5 sm:p-2 bg-surface-2 border border-border rounded-md overflow-x-auto scrollbar-hide">
       <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorHistory')}</span>
         <div className="flex items-center gap-0.5">

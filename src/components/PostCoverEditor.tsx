@@ -90,7 +90,7 @@ export const PostCoverEditor: React.FC<{
   }
 
   const alignBtnClass = (active: boolean) => cn(
-    "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
+    "w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-sm transition-colors",
     active ? "bg-white/90 text-black" : "text-white/80 hover:text-white"
   );
 

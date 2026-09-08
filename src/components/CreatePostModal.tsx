@@ -360,10 +360,10 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
       >
         {/* Word-style composer header: identity and document state stay
             separate from the ribbon, so every tool remains easy to scan. */}
-        <div className="shrink-0 px-4 sm:px-5 pt-4 pb-3 border-b border-border bg-surface">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
+        <div className="shrink-0 px-3 sm:px-5 pt-3 sm:pt-4 pb-2 sm:pb-3 border-b border-border bg-surface">
+          <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-border bg-surface-2 shrink-0">
                 <Avatar src={avatarUrl} className="w-full h-full" />
               </div>
               <div className="min-w-0">
@@ -378,7 +378,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
             <button
               onClick={resetComposer}
               aria-label={t('close') || 'Fechar'}
-              className="w-9 h-9 shrink-0 flex items-center justify-center border border-transparent hover:border-border hover:bg-surface-2 rounded-sm transition-colors"
+              className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center border border-transparent hover:border-border hover:bg-surface-2 rounded-sm transition-colors"
             >
               <X size={20} className="text-muted-foreground" />
             </button>
@@ -386,8 +386,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
           <RichTextToolbar editor={editor} />
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-4 sm:p-5">
-            <div className="min-w-0 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide p-3 sm:p-5">
+            <div className="min-w-0 space-y-3 sm:space-y-4">
               {/* Photo posts get their title on the cover itself (see
                   PostCoverEditor); only video posts still need plain fields —
                   both the title and the link live here, in the content area,
@@ -406,7 +406,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     <input
                       type="text"
                       placeholder={t('postTitlePlaceholder')}
-                      className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-base font-bold text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
+                      className="w-full bg-surface-2 border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2.5 text-sm sm:text-base font-bold text-foreground focus:border-accent outline-none transition-all placeholder:font-normal placeholder:text-muted-foreground/50"
                       value={newPostTitle}
                       onChange={(e) => setNewPostTitle(e.target.value)}
                     />
@@ -421,7 +421,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       placeholder={t('youtubeLinkPlaceholder')}
                       value={newPostVideoUrl}
                       onChange={(e) => setNewPostVideoUrl(e.target.value)}
-                      className="w-full bg-surface-2 border border-border rounded-sm px-4 py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
+                      className="w-full bg-surface-2 border border-border rounded-sm px-3 sm:px-4 py-1.5 sm:py-2.5 text-sm text-foreground focus:border-accent outline-none transition-all"
                     />
                   </div>
                 </div>
@@ -446,7 +446,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       type="button"
                       onClick={() => setShowGroupsPanel((open) => !open)}
                       aria-expanded={showGroupsPanel}
-                      className="w-full flex items-center justify-between gap-3 p-4 text-left"
+                      className="w-full flex items-center justify-between gap-3 p-2.5 sm:p-4 text-left"
                     >
                       <span className="flex items-center gap-2 min-w-0 text-sm font-semibold text-muted-foreground">
                         {t('selectGroups')}
@@ -463,8 +463,8 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     </button>
 
                     {showGroupsPanel && (
-                      <div className="px-4 pb-4">
-                        <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border mb-4">
+                      <div className="px-2.5 sm:px-4 pb-2.5 sm:pb-4">
+                        <div className="flex items-center gap-2 bg-surface rounded-sm px-3 py-1 border border-border mb-3 sm:mb-4">
                           <Search size={14} className="text-muted-foreground shrink-0" />
                           <input
                             type="text"
@@ -475,7 +475,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                           />
                         </div>
 
-                        <div className="flex flex-wrap gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
+                        <div className="flex flex-wrap gap-1.5 sm:gap-2 max-h-[160px] overflow-y-auto p-1 scrollbar-hide">
                           {allCommunityGroups
                             .filter(group => {
                               const searchTerms = groupSearchQuery.toLowerCase().split(' ').filter(term => term.trim() !== '');
@@ -494,7 +494,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                                 }
                               }}
                               className={cn(
-                                "px-3 py-1.5 rounded-sm text-sm font-bold transition-all border flex items-center gap-2",
+                                "px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm text-xs sm:text-sm font-bold transition-all border flex items-center gap-1.5 sm:gap-2",
                                 selectedGroupIds.includes(group.id)
                                   ? "bg-cta text-cta-foreground border-cta"
                                   : "bg-surface text-muted-foreground border-border hover:bg-surface-2"
@@ -506,7 +506,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                           ))}
                         </div>
 
-                        <div className="mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-2 rounded-sm">
+                        <div className="mt-3 sm:mt-4 flex items-center justify-between text-xs font-bold text-muted-foreground bg-surface p-1.5 sm:p-2 rounded-sm">
                           <span>Selecionados: {selectedGroupIds.length}</span>
                           {selectedGroupIds.length > 0 && (
                             <button onClick={() => setSelectedGroupIds([])} className="hover:text-foreground transition-colors cursor-pointer">{t('clearBtn')}</button>
@@ -516,7 +516,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     )}
                   </div>
 
-                  <div className="bg-surface-2 rounded-sm border border-border p-4">
+                  <div className="bg-surface-2 rounded-sm border border-border p-2.5 sm:p-4">
                     <p className="text-sm font-semibold text-muted-foreground mb-2">{t('descriptionOptional')}</p>
                     <RichTextEditor
                       content={newPostContent}
@@ -561,11 +561,11 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                   "Escolher capa" button already lived — this bar no longer
                   duplicates it. Labels drop to icon-only below sm so three tabs
                   plus the Post button never wrap, down to the narrowest phone. */}
-              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-3 sm:px-5 py-2.5 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
+              <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-5 px-3 sm:px-5 py-2 sm:py-3 border-t border-border bg-surface/95 backdrop-blur-md flex items-center justify-between gap-2">
                 {/* Editing is image/slide-post only (see the video branch of
                     handleCreatePost), so switching to Video mid-edit isn't offered. */}
                 {editingPostId ? (
-                  <div className="px-2.5 sm:px-3 py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-1.5 sm:gap-2 text-sm font-bold shrink-0">
+                  <div className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm bg-accent text-accent-foreground flex items-center gap-1.5 sm:gap-2 text-sm font-bold shrink-0">
                     <ImageIcon size={16} />
                     <span className="hidden sm:inline">{t('photo')}</span>
                   </div>
@@ -575,7 +575,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       onClick={() => setPostType('image')}
                       title={t('photo')}
                       className={cn(
-                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
+                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'image' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -586,7 +586,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       onClick={() => setPostType('video')}
                       title={t('video')}
                       className={cn(
-                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
+                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'video' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -597,7 +597,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                       onClick={() => setPostType('poll')}
                       title={t('poll') || 'Sondagem'}
                       className={cn(
-                        "px-2.5 sm:px-3 py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
+                        "px-2 sm:px-3 py-1 sm:py-1.5 rounded-sm flex items-center gap-1.5 sm:gap-2 text-sm font-semibold transition-all",
                         postType === 'poll' ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -616,7 +616,7 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
                     (postType === 'video' && (!newPostTitle.trim() || !newPostVideoUrl.trim())) ||
                     (postType === 'poll' && !isPollDraftValid(pollDraft))
                   }
-                  className="shrink-0 px-4 sm:px-6 py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
+                  className="shrink-0 px-4 sm:px-6 py-1.5 sm:py-2 bg-cta text-cta-foreground border border-cta font-bold rounded-sm hover:bg-[#1a8cd8] transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm"
                 >
                   {createPostMutation.isPending || createPollPostMutation.isPending
                     ? t('posting')

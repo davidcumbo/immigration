@@ -186,7 +186,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             type="button"
             onClick={() => onActiveKeyChange(COVER_KEY)}
             className={cn(
-              "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm text-sm font-semibold transition-all border text-left",
+              "shrink-0 md:w-full min-h-[32px] sm:min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm text-sm font-semibold transition-all border text-left",
               activeKey === COVER_KEY
                 ? "bg-cta border-cta text-cta-foreground font-bold"
                 : "bg-surface border-border text-muted-foreground hover:bg-border"
@@ -214,7 +214,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 }}
                 onDragEnd={() => { dragIndex.current = null; setDragOverIndex(null); }}
                 className={cn(
-                  "shrink-0 md:w-full min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm border transition-all",
+                  "shrink-0 md:w-full min-h-[32px] sm:min-h-[40px] flex items-center gap-2 px-3 md:px-2 rounded-sm border transition-all",
                   isActive
                     ? "bg-cta border-cta text-cta-foreground"
                     : "bg-surface border-border hover:bg-border",
@@ -263,7 +263,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
             onClick={addSlide}
             disabled={atLimit}
             title={t('newSlide') || 'Novo Slide'}
-            className="shrink-0 md:w-full min-h-[40px] flex items-center justify-center md:justify-start gap-2 w-9 md:w-auto px-0 md:px-2 rounded-sm text-sm font-semibold border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all disabled:opacity-40 disabled:hover:border-border"
+            className="shrink-0 md:w-full min-h-[32px] sm:min-h-[40px] flex items-center justify-center md:justify-start gap-2 w-8 sm:w-9 md:w-auto px-0 md:px-2 rounded-sm text-sm font-semibold border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-accent/40 transition-all disabled:opacity-40 disabled:hover:border-border"
           >
             <Plus size={14} className="shrink-0" />
             {/* Icon-only on the horizontal mobile strip (a fixed square, same
@@ -291,7 +291,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                 disabled={disabled}
                 title={label}
                 aria-label={label}
-                className="w-9 h-9 flex items-center justify-center rounded-sm border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-border transition-colors disabled:opacity-40"
+                className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-sm border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-border transition-colors disabled:opacity-40"
               >
                 <Icon size={14} />
               </button>
@@ -301,7 +301,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
               onClick={() => removeSlide(activeIndex)}
               title={t('delete') || 'Excluir'}
               aria-label={t('delete') || 'Excluir'}
-              className="w-9 h-9 ml-auto flex items-center justify-center rounded-sm border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-border transition-colors"
+              className="w-8 h-8 sm:w-9 sm:h-9 ml-auto flex items-center justify-center rounded-sm border border-border bg-surface text-muted-foreground hover:text-foreground hover:bg-border transition-colors"
             >
               <Trash2 size={14} />
             </button>
@@ -326,7 +326,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
               min-height + flex matches PostSlideView so verticalAlign has real
               room to show top/center/bottom, not just a no-op on a shrink-wrapped box. */}
           <div
-            className="rounded-sm border border-border overflow-hidden flex flex-col h-[360px] px-5 md:px-6 py-5 md:py-6"
+            className="rounded-sm border border-border overflow-hidden flex flex-col h-[300px] sm:h-[360px] px-4 sm:px-5 md:px-6 py-4 sm:py-5 md:py-6"
             style={{ backgroundColor: palette.background }}
           >
             <div className={cn("flex-1 min-h-0 flex flex-col", verticalAlignClass(activeSlide.verticalAlign), textAlignClass(activeSlide.textAlign))}>
@@ -383,7 +383,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     title={t(`textAlign_${value}`) || value}
                     aria-label={t(`textAlign_${value}`) || value}
                     className={cn(
-                      "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
+                      "w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-sm transition-colors",
                       activeSlide.textAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -404,7 +404,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     title={t(`verticalAlign_${value}`) || value}
                     aria-label={t(`verticalAlign_${value}`) || value}
                     className={cn(
-                      "w-7 h-7 flex items-center justify-center rounded-sm transition-colors",
+                      "w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-sm transition-colors",
                       activeSlide.verticalAlign === value ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -433,7 +433,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
                     title={t(theme.key) || theme.label}
                     aria-label={t(theme.key) || theme.label}
                     className={cn(
-                      "w-7 h-7 rounded-sm border transition-all flex items-center justify-center shrink-0",
+                      "w-6 h-6 sm:w-7 sm:h-7 rounded-sm border transition-all flex items-center justify-center shrink-0",
                       selected ? "border-accent ring-1 ring-accent" : "border-border hover:scale-105"
                     )}
                     style={{ backgroundColor: theme.hex }}
@@ -445,7 +445,7 @@ export const PostSlidesEditor: React.FC<PostSlidesEditorProps> = ({
 
               <label
                 title={t('customColor') || 'Personalizada'}
-                className="w-7 h-7 rounded-sm border border-dashed border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden"
+                className="w-6 h-6 sm:w-7 sm:h-7 rounded-sm border border-dashed border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-all cursor-pointer shrink-0 relative overflow-hidden"
               >
                 <Plus size={12} />
                 <input
