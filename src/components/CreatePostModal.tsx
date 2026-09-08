@@ -53,6 +53,15 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId }: Cre
   const [allCommunityGroups, setAllCommunityGroups] = useState<any[]>([]);
   const [groupSearchQuery, setGroupSearchQuery] = useState('');
 
+  // Switching tabs unmounts whichever RichTextEditor was active, but the Tiptap
+  // instance it handed up via onEditorReady stays in this state until something
+  // overwrites it — the poll tab never calls onEditorReady at all, so without
+  // this the header toolbar (bold/italic/table/...) kept showing on the Poll
+  // tab, still wired to a now-destroyed editor from whichever tab came before it.
+  useEffect(() => {
+    setEditor(null);
+  }, [postType]);
+
   // A video post can be tagged with the poster's own specialist page, same as
   // the original ProfilePage composer — resolved here instead of taken as a
   // prop so the modal stays self-contained for any caller.
