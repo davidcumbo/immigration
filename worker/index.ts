@@ -2178,6 +2178,8 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
         502
       );
     }
+    // Sanitized: which stage answered and the routing tier, never prompt/response content.
+    console.log("chat_upstream_served", { stage: finalStage, tier });
 
     // Once the stream has started successfully, it's billable — a mid-stream cutoff after this
     // point is a known, accepted v1 simplification (see the migration/plan notes) rather than a
