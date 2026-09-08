@@ -24,10 +24,10 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  // `worker` and `functions` run on the Cloudflare runtime, not in the browser —
-  // they're typed against @cloudflare/workers-types, not this config's DOM lib.
-  // `src/sw.ts` runs in a ServiceWorkerGlobalScope, which is mutually exclusive
-  // with the DOM lib above (both declare an incompatible `self`) — see
-  // src/sw.tsconfig.json, checked separately, same pattern as worker/tsconfig.json.
-  "exclude": ["dist", "worker", "scripts", "functions", "worker_full.ts", "src/sw.ts"]
+  // `worker`, `worker-chatbot`, `worker-social` and `functions` run on the Cloudflare
+  // runtime, not in the browser — they're typed against @cloudflare/workers-types, not
+  // this config's DOM lib. `src/sw.ts` runs in a ServiceWorkerGlobalScope, which is
+  // mutually exclusive with the DOM lib above (both declare an incompatible `self`) —
+  // see src/sw.tsconfig.json, checked separately, same pattern as worker/tsconfig.json.
+  "exclude": ["dist", "worker", "worker-chatbot", "worker-social", "scripts", "functions", "worker_full.ts", "src/sw.ts"]
 }

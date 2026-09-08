@@ -116,6 +116,36 @@ export interface Env {
   UPSTASH_REDIS_REST_TOKEN?: string;
   /** Kill switch: set to the string "false" to bypass Redis without a code deploy. */
   REDIS_CACHE_ENABLED?: string;
+  // Producer binding only — this Worker never consumes it. The immigration-chatbot Worker
+  // (deployed separately, source under worker-chatbot/) is the sole consumer and persists
+  // the job to Supabase. Optional: local `wrangler dev` has no queue backend by default.
+  CHATBOT_HISTORICO?: Queue<ChatHistoryJobV1>;
+  // Producer binding only — this Worker never consumes it. The immigration-social Worker
+  // (deployed separately, source under worker-social/) is the sole consumer.
+  MODERACAO?: Queue<ModerationJobV1>;
+}
+
+export type ModerationContentType = "comment" | "journey_comment";
+
+// Versioned so the consumer can reject a shape it doesn't recognize instead of guessing.
+export interface ModerationJobV1 {
+  version: 1;
+  eventId: string;
+  targetId: string;
+  userId: string;
+  contentType: ModerationContentType;
+  content: string;
+  createdAt: string;
+}
+
+// Versioned so the consumer can reject a shape it doesn't recognize instead of guessing.
+export interface ChatHistoryJobV1 {
+  version: 1;
+  eventId: string;
+  userId: string;
+  question: string;
+  answer: string;
+  createdAt: string;
 }
 
 const RATE_LIMIT_MAX = 15; // AI requests per user per minute (Gemini endpoint: vision + heavy generations)
@@ -1003,9 +1033,37 @@ async function allowCommentCreate(userId: string, env: Env): Promise<{ allowed: 
 
 interface CommentCreateConfig {
   table: string;
+  contentType: ModerationContentType;
   gateCompliance?: boolean;
   /** Validates the body and returns the DB column+value to set, or null if invalid. */
   resolveTarget: (body: Record<string, unknown>) => { column: string; value: string } | null;
+}
+
+// Fire-and-forget by design: called from ctx.waitUntil after the primary write already
+// succeeded. A missing binding (e.g. local `wrangler dev`) or a transient Queues error must
+// not throw — moderation is a secondary safety net, not part of the comment-creation contract.
+// COMMENT_MAX_LENGTH already bounds `content`, so no separate truncation is needed here.
+export async function enqueueModeration(
+  env: Env,
+  userId: string,
+  contentType: ModerationContentType,
+  targetId: string,
+  content: string
+): Promise<void> {
+  if (!env.MODERACAO || !content.trim()) return;
+  try {
+    await env.MODERACAO.send({
+      version: 1,
+      eventId: crypto.randomUUID(),
+      targetId,
+      userId,
+      contentType,
+      content,
+      createdAt: new Date().toISOString(),
+    });
+  } catch {
+    console.error("moderation_enqueue_failed");
+  }
 }
 
 function resolvePostOrShortTarget(body: Record<string, unknown>): { column: string; value: string } | null {
@@ -1022,7 +1080,7 @@ function resolveJourneyTarget(body: Record<string, unknown>): { column: string; 
   return typeof journeyId === "string" && UUID_RE.test(journeyId) ? { column: "journey_id", value: journeyId } : null;
 }
 
-async function handleCommentCreate(request: Request, env: Env, cfg: CommentCreateConfig): Promise<Response> {
+async function handleCommentCreate(request: Request, env: Env, ctx: ExecutionContext, cfg: CommentCreateConfig): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session.", code: "UNAUTHORIZED" }, 401);
@@ -1096,13 +1154,17 @@ async function handleCommentCreate(request: Request, env: Env, cfg: CommentCreat
 
   const rows = (await r.json().catch(() => [])) as Array<{ id: string; created_at: string }>;
   const row = rows[0];
-  return json({ success: true, id: row?.id ?? commentId, created_at: row?.created_at ?? new Date().toISOString() });
+  const finalId = row?.id ?? commentId;
+  // Enqueue only after the write is confirmed durable, and never let a moderation-queue
+  // hiccup affect the response the commenter sees.
+  ctx.waitUntil(enqueueModeration(env, userId, cfg.contentType, finalId, trimmed));
+  return json({ success: true, id: finalId, created_at: row?.created_at ?? new Date().toISOString() });
 }
 
-const handleComment = (request: Request, env: Env) =>
-  handleCommentCreate(request, env, { table: "comments", gateCompliance: true, resolveTarget: resolvePostOrShortTarget });
-const handleJourneyComment = (request: Request, env: Env) =>
-  handleCommentCreate(request, env, { table: "turismo_journey_comments", resolveTarget: resolveJourneyTarget });
+const handleComment = (request: Request, env: Env, ctx: ExecutionContext) =>
+  handleCommentCreate(request, env, ctx, { table: "comments", contentType: "comment", gateCompliance: true, resolveTarget: resolvePostOrShortTarget });
+const handleJourneyComment = (request: Request, env: Env, ctx: ExecutionContext) =>
+  handleCommentCreate(request, env, ctx, { table: "turismo_journey_comments", contentType: "journey_comment", resolveTarget: resolveJourneyTarget });
 
 /**
  * Deletes a comment the caller owns. No rate limit: deleting your own content is
@@ -1834,7 +1896,69 @@ async function chatSessionAffinity(userId: string, env: Env): Promise<string> {
   return `himmih-${pseudonym.slice(0, 32)}`;
 }
 
-async function handleChat(request: Request, env: Env): Promise<Response> {
+// Chat history capture is a best-effort side channel: it must never affect what the user
+// receives. Bounded independently of CHAT_MAX_CHARS so a future change to the request-side
+// limit can't silently change how much of the answer gets persisted.
+const MAX_HISTORY_CAPTURE_CHARS = 4000;
+
+// Consumes a tee'd branch of the OpenAI-compatible chat-completions SSE stream and returns
+// the concatenated assistant text. A network chunk boundary can land mid-line, so partial
+// lines are buffered across reads rather than assumed to be complete `data:` events.
+export async function captureAssistantText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const payload = trimmed.slice(5).trim();
+        if (payload === "[DONE]" || text.length >= MAX_HISTORY_CAPTURE_CHARS) continue;
+        try {
+          const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content;
+          if (typeof delta === "string") text += delta;
+        } catch {
+          // Malformed/partial SSE event — skip it, never abort the capture over one bad chunk.
+        }
+      }
+    }
+  } catch {
+    // A read error on this tee'd branch must never surface anywhere user-facing — the
+    // client's own branch already delivered (or failed to deliver) independently.
+  } finally {
+    try { reader.releaseLock(); } catch { /* already released */ }
+  }
+  return text.length > MAX_HISTORY_CAPTURE_CHARS ? text.slice(0, MAX_HISTORY_CAPTURE_CHARS) : text;
+}
+
+// Fire-and-forget by design: called from ctx.waitUntil after the response has already been
+// sent. A missing binding (e.g. local `wrangler dev`) or a transient Queues error must not
+// throw — history is a nice-to-have, not part of the chat contract.
+export async function publishChatHistory(env: Env, userId: string, question: string, answer: string): Promise<void> {
+  if (!env.CHATBOT_HISTORICO || !answer.trim()) return;
+  try {
+    await env.CHATBOT_HISTORICO.send({
+      version: 1,
+      eventId: crypto.randomUUID(),
+      userId,
+      question,
+      answer,
+      createdAt: new Date().toISOString(),
+    });
+  } catch {
+    // Sanitized, payload-free: never log the question/answer content.
+    console.error("chat_history_enqueue_failed");
+  }
+}
+
+async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const token = getBearerToken(request);
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
@@ -1964,7 +2088,22 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     // guarantee we can keep for a piped SSE response. The usage snapshot rides along as a header
     // (never inside the SSE body, so the OpenAI-compatible stream shape stays untouched) — the
     // client reads it to update the session/week/credit banner without a second round trip.
-    return new Response(upstream.body, {
+    //
+    // History capture taps a tee'd branch of the same bytes already flowing to the client —
+    // it never waits for or blocks the response. The last user turn is the already-bounded
+    // (CHAT_MAX_CHARS) question from `messages`, not the dateContext-appended copy.
+    let responseBody = upstream.body;
+    if (responseBody && env.CHATBOT_HISTORICO) {
+      const [clientBody, captureBody] = responseBody.tee();
+      responseBody = clientBody;
+      const lastUserTurn = messages[messages.length - 1];
+      const question = lastUserTurn?.role === "user" ? lastUserTurn.content : "";
+      ctx.waitUntil(
+        captureAssistantText(captureBody).then((answer) => publishChatHistory(env, userId, question, answer))
+      );
+    }
+
+    return new Response(responseBody, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
@@ -4126,7 +4265,7 @@ export default {
         return await handleGenerate(request, env);
       }
       if (pathname === "/api/chat" && request.method === "POST") {
-        return await handleChat(request, env);
+        return await handleChat(request, env, ctx);
       }
       if (pathname === "/api/credits/checkout" && request.method === "POST") {
         return await handleCreditsCheckout(request, env, origin);
@@ -4168,10 +4307,10 @@ export default {
         return await handleSocialJourneyCommentLike(request, env);
       }
       if (pathname === "/api/social/comment" && request.method === "POST") {
-        return await handleComment(request, env);
+        return await handleComment(request, env, ctx);
       }
       if (pathname === "/api/social/journey-comment" && request.method === "POST") {
-        return await handleJourneyComment(request, env);
+        return await handleJourneyComment(request, env, ctx);
       }
       if (pathname === "/api/social/comment-delete" && request.method === "POST") {
         return await handleCommentDeleteRoute(request, env);

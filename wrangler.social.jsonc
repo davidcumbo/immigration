@@ -1,0 +1,38 @@
+{
+  // immigration-social: Cloudflare Queues consumer Worker for notificacoes, moderacao,
+  // emails, posts, shorts and story. Created directly in the Cloudflare dashboard on
+  // 2026-08-28 with no source control until this file. Deploy:
+  // wrangler deploy --config wrangler.social.jsonc
+  //
+  // Consumer batch/retry settings below are reproduced from the Cloudflare dashboard as
+  // reported by the account owner — this MCP toolset has no queue-configuration read API,
+  // so these values are NOT independently re-verified against the live config. Confirm in
+  // the dashboard (Workers & Pages > immigration-social > Settings) before relying on them.
+  "name": "immigration-social",
+  "main": "worker-social/index.ts",
+  "compatibility_date": "2026-08-31",
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "workers_dev": false,
+
+  "ai": { "binding": "AI" },
+
+  "secrets": {
+    "required": ["SUPABASE_SERVICE_ROLE_KEY"]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://himmih.supabase.co"
+  },
+
+  // max_batch_timeout is in seconds (wrangler's schema), matching the dashboard's
+  // "Max Wait" in ms for each queue.
+  "queues": {
+    "consumers": [
+      { "queue": "notificacoes", "max_batch_size": 10, "max_retries": 3, "max_batch_timeout": 5 },
+      { "queue": "moderacao", "max_batch_size": 5, "max_retries": 3, "max_batch_timeout": 5 },
+      { "queue": "emails", "max_batch_size": 50, "max_retries": 5, "max_batch_timeout": 10 },
+      { "queue": "posts", "max_batch_size": 10, "max_retries": 3, "max_batch_timeout": 5 },
+      { "queue": "shorts", "max_batch_size": 3, "max_retries": 3, "max_batch_timeout": 5 },
+      { "queue": "story", "max_batch_size": 5, "max_retries": 3, "max_batch_timeout": 5 }
+    ]
+  }
+}

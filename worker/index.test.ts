@@ -8,6 +8,9 @@ import {
   verifySignature,
   sanitizeChatMessages,
   shouldFallbackChatStatus,
+  captureAssistantText,
+  publishChatHistory,
+  enqueueModeration,
   RateLimiter,
 } from './index';
 
@@ -361,6 +364,115 @@ describe('sanitizeChatMessages (GLM-4.7-Flash chat input validation)', () => {
   });
 });
 
+/** Builds a ReadableStream that emits each string chunk on its own tick. */
+function sseStream(chunks: string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let i = 0;
+  return new ReadableStream({
+    pull(controller) {
+      if (i >= chunks.length) return controller.close();
+      controller.enqueue(encoder.encode(chunks[i++]));
+    },
+  });
+}
+
+describe('captureAssistantText (chat-history SSE capture)', () => {
+  it('concatenates delta content across multiple complete events', async () => {
+    const stream = sseStream([
+      'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":" world"}}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    await expect(captureAssistantText(stream)).resolves.toBe('Hello world');
+  });
+
+  it('reassembles a data: line split across two chunks', async () => {
+    const stream = sseStream([
+      'data: {"choices":[{"delta":{"content":"Hel',
+      'lo"}}]}\n\n',
+    ]);
+    await expect(captureAssistantText(stream)).resolves.toBe('Hello');
+  });
+
+  it('ignores a malformed event instead of throwing or dropping later ones', async () => {
+    const stream = sseStream([
+      'data: not-json\n\n',
+      'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n',
+    ]);
+    await expect(captureAssistantText(stream)).resolves.toBe('ok');
+  });
+
+  it('truncates at MAX_HISTORY_CAPTURE_CHARS instead of growing unbounded', async () => {
+    const big = 'a'.repeat(5000);
+    const stream = sseStream([`data: {"choices":[{"delta":{"content":"${big}"}}]}\n\n`]);
+    const result = await captureAssistantText(stream);
+    expect(result.length).toBe(4000);
+  });
+});
+
+describe('publishChatHistory (chatbot-historico producer)', () => {
+  it('sends a versioned, bounded job when the queue binding exists', async () => {
+    const send = vi.fn(async () => {});
+    await publishChatHistory({ CHATBOT_HISTORICO: { send } } as any, 'user-1', 'question?', 'answer.');
+    expect(send).toHaveBeenCalledTimes(1);
+    const job = send.mock.calls[0][0];
+    expect(job).toMatchObject({ version: 1, userId: 'user-1', question: 'question?', answer: 'answer.' });
+    expect(typeof job.eventId).toBe('string');
+    expect(job.eventId.length).toBeGreaterThan(0);
+  });
+
+  it('does nothing when the binding is absent (e.g. local dev)', async () => {
+    await expect(publishChatHistory({} as any, 'user-1', 'q', 'a')).resolves.toBeUndefined();
+  });
+
+  it('does not throw when the queue send fails', async () => {
+    const send = vi.fn(async () => { throw new Error('queue unavailable'); });
+    await expect(
+      publishChatHistory({ CHATBOT_HISTORICO: { send } } as any, 'user-1', 'q', 'a')
+    ).resolves.toBeUndefined();
+  });
+
+  it('skips empty answers without calling send', async () => {
+    const send = vi.fn(async () => {});
+    await publishChatHistory({ CHATBOT_HISTORICO: { send } } as any, 'user-1', 'q', '   ');
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('enqueueModeration (moderacao producer)', () => {
+  it('sends a versioned job with the target/content-type when the queue binding exists', async () => {
+    const send = vi.fn(async () => {});
+    await enqueueModeration({ MODERACAO: { send } } as any, 'user-1', 'comment', 'comment-id-1', 'texto do comentário');
+    expect(send).toHaveBeenCalledTimes(1);
+    const job = send.mock.calls[0][0];
+    expect(job).toMatchObject({
+      version: 1,
+      userId: 'user-1',
+      contentType: 'comment',
+      targetId: 'comment-id-1',
+      content: 'texto do comentário',
+    });
+    expect(typeof job.eventId).toBe('string');
+  });
+
+  it('does nothing when the binding is absent', async () => {
+    await expect(enqueueModeration({} as any, 'user-1', 'comment', 'id', 'text')).resolves.toBeUndefined();
+  });
+
+  it('does not throw when the queue send fails', async () => {
+    const send = vi.fn(async () => { throw new Error('queue unavailable'); });
+    await expect(
+      enqueueModeration({ MODERACAO: { send } } as any, 'user-1', 'journey_comment', 'id', 'text')
+    ).resolves.toBeUndefined();
+  });
+
+  it('skips blank content without calling send', async () => {
+    const send = vi.fn(async () => {});
+    await enqueueModeration({ MODERACAO: { send } } as any, 'user-1', 'comment', 'id', '   ');
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe('streaming chat failover, privacy, and plan limits', () => {
   const chatEnv = {
     SIGNING_SECRET: 'chat-signing-secret',
@@ -464,6 +576,49 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     }
     expect(aiHeaders[0].get('authorization')).toBe('Bearer workers-ai-token');
     expect(aiHeaders[1].get('authorization')).toBeNull();
+  });
+
+  it('streams the answer to the client and separately enqueues one history job, without a second AI call', async () => {
+    let aiCallCount = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+      }
+      if (url.includes('/compat/chat/completions')) {
+        aiCallCount += 1;
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Ola mundo"}}]}\n\ndata: [DONE]\n\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const send = vi.fn(async () => {});
+    const waits: Promise<unknown>[] = [];
+    const response = await worker.fetch(
+      chatRequest(),
+      { ...chatEnv, CHATBOT_HISTORICO: { send } },
+      { waitUntil: (p: Promise<unknown>) => { waits.push(p); } } as any,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Ola mundo');
+    expect(aiCallCount).toBe(1);
+
+    // The background capture only resolves after waitUntil's promise settles.
+    await Promise.all(waits);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({
+      version: 1,
+      userId: 'user-1',
+      question: 'Pergunta privada sobre imigração',
+      answer: 'Ola mundo',
+    });
   });
 
   it('refunds once when both providers fail and never logs provider bodies', async () => {
@@ -1014,12 +1169,54 @@ describe('Comment writes (production hardening)', () => {
     expect(payload).toEqual({ id: COMMENT_ID, post_id: POST_ID, author_id: 'user-1', parent_id: null, content: 'Olá!' });
   });
 
+  it('enqueues a moderation job for the newly created comment, after the write succeeds', async () => {
+    stubCommentFetch({ userId: 'user-1', insertRows: [{ id: COMMENT_ID, created_at: '2026-01-01T00:00:00Z' }] });
+    const send = vi.fn(async () => {});
+    const waits: Promise<unknown>[] = [];
+    const response = await worker.fetch(
+      new Request('https://example.test/api/social/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ postId: POST_ID, id: COMMENT_ID, content: 'Olá!' }),
+      }),
+      { ...commentEnv, MODERACAO: { send } },
+      { waitUntil: (p: Promise<unknown>) => { waits.push(p); } } as any,
+    );
+    expect(response.status).toBe(200);
+    await Promise.all(waits);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({
+      version: 1,
+      userId: 'user-1',
+      contentType: 'comment',
+      targetId: COMMENT_ID,
+      content: 'Olá!',
+    });
+  });
+
   it('tolerates a 23505 on a retried client id as idempotent success', async () => {
     stubCommentFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23505' } });
     const response = await post('/api/social/comment', { postId: POST_ID, id: COMMENT_ID, content: 'retry' });
     const body = await response.json() as { success: boolean; id: string };
     expect(response.status).toBe(200);
     expect(body).toEqual(expect.objectContaining({ success: true, id: COMMENT_ID }));
+  });
+
+  it('does not enqueue moderation again on a 23505 retry of an already-moderated comment', async () => {
+    stubCommentFetch({ userId: 'user-1', insertStatus: 409, insertErrorBody: { code: '23505' } });
+    const send = vi.fn(async () => {});
+    const waits: Promise<unknown>[] = [];
+    await worker.fetch(
+      new Request('https://example.test/api/social/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TEST_JWT}` },
+        body: JSON.stringify({ postId: POST_ID, id: COMMENT_ID, content: 'retry' }),
+      }),
+      { ...commentEnv, MODERACAO: { send } },
+      { waitUntil: (p: Promise<unknown>) => { waits.push(p); } } as any,
+    );
+    await Promise.all(waits);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('rate-limits comment creation with 429 and RATE_LIMITED, without writing', async () => {

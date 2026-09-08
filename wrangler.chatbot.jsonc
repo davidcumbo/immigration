@@ -1,0 +1,41 @@
+{
+  // immigration-chatbot: Cloudflare Queues consumer Worker for the chatbot-ia,
+  // chatbot-historico and chatbot-traducao queues. Created directly in the Cloudflare
+  // dashboard on 2026-08-28 with no source control until this file — see worker-chatbot/
+  // README note in index.ts for why. Deploy: wrangler deploy --config wrangler.chatbot.jsonc
+  //
+  // Consumer batch/retry settings below are reproduced from the Cloudflare dashboard as
+  // reported by the account owner — this MCP toolset has no queue-configuration read API,
+  // so these values are NOT independently re-verified against the live config. Confirm in
+  // the dashboard (Workers & Pages > immigration-chatbot > Settings) before relying on them.
+  "name": "immigration-chatbot",
+  "main": "worker-chatbot/index.ts",
+  "compatibility_date": "2026-08-31",
+  "account_id": "17c5b1e08e1e88ce1d6490ab28ddc4a3",
+  "workers_dev": false,
+
+  "ai": { "binding": "AI" },
+
+  "secrets": {
+    "required": ["SUPABASE_SERVICE_ROLE_KEY"]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://himmih.supabase.co"
+  },
+
+  "queues": {
+    // max_batch_timeout is in seconds (wrangler's schema), matching the dashboard's
+    // "Max Wait: 5000ms" for all three queues.
+    "consumers": [
+      { "queue": "chatbot-ia", "max_batch_size": 1, "max_retries": 3, "max_batch_timeout": 5 },
+      { "queue": "chatbot-historico", "max_batch_size": 20, "max_retries": 5, "max_batch_timeout": 5 },
+      { "queue": "chatbot-traducao", "max_batch_size": 10, "max_retries": 3, "max_batch_timeout": 5 }
+    ],
+    // Producer bindings for the internal chatbot-traducao -> chatbot-ia -> chatbot-historico
+    // chain (see index.ts). Neither queue currently has any producer outside this Worker.
+    "producers": [
+      { "queue": "chatbot-ia", "binding": "CHATBOT_IA" },
+      { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" }
+    ]
+  }
+}

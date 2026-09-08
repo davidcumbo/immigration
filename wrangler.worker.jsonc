@@ -61,6 +61,19 @@
     { "tag": "v1-rate-limiter", "new_sqlite_classes": ["RateLimiter"] }
   ],
 
+  // Producer only — this Worker never consumes either queue. Both queues and their
+  // consumers already exist and were created 2026-08-28: chatbot-historico is consumed by
+  // immigration-chatbot (source in worker-chatbot/), moderacao by immigration-social
+  // (source in worker-social/). handleChat publishes to the former after a chat response
+  // streams; handleCommentCreate publishes to the latter after a comment/journey-comment
+  // insert succeeds.
+  "queues": {
+    "producers": [
+      { "queue": "chatbot-historico", "binding": "CHATBOT_HISTORICO" },
+      { "queue": "moderacao", "binding": "MODERACAO" }
+    ]
+  },
+
   // Non-secret vars. Secrets (GEMINI_API_KEY, SUPABASE_ANON_KEY, CLOUDFLARE_API_TOKEN) go via
   // `wrangler secret put`. AI_GATEWAY_ID is optional: create an AI Gateway in the Cloudflare
   // dashboard (AI > AI Gateway) to get caching/rate-limiting/spend-limit controls for the

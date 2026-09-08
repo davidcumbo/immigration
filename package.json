@@ -18,6 +18,8 @@
     "build:web": "npm run security:check && vite build && npm run build:sw",
     "cf:dev": "wrangler dev --config wrangler.worker.jsonc",
     "cf:deploy": "npm run security:check && vite build && npm run build:sw && wrangler deploy --config wrangler.worker.jsonc",
+    "cf:deploy:chatbot": "wrangler deploy --config wrangler.chatbot.jsonc",
+    "cf:deploy:social": "wrangler deploy --config wrangler.social.jsonc",
     "pages:deploy": "npm run security:check && vite build && npm run build:sw && wrangler pages deploy",
     "pages:dev": "wrangler pages dev",
     "test:authz": "node supabase/tests/community_authorization.mjs",

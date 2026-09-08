@@ -1117,51 +1117,69 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
     if (!catalog) void loadPlatformCatalog();
     const fastSystemPrompt = discoveryFastSystemPrompt(catalog, conversation);
 
+    // GLM-4.7-Flash (forced to reasoning_effort "low" server-side) can occasionally spend
+    // its whole token budget on hidden reasoning and complete the stream with zero visible
+    // content — confirmed live in production (see the moderacao classifier, which hit the
+    // identical failure mode). It's not a network error: the request succeeds, it's just
+    // empty. Nothing is persisted before this point, so a silent same-conversation retry is
+    // safe. Genuine errors (auth, rate limit, abort, network) still propagate immediately —
+    // only "completed with nothing to show" retries automatically.
+    const MAX_EMPTY_STREAM_ATTEMPTS = 3;
+
     const request = startAiRequest<ChatMessage[]>(discoveryRequestKey, async (signal) => {
-      let assistantContent = '';
-      let started = false;
-      const assistantMessageId = crypto.randomUUID();
-      let renderFrame: number | null = null;
+      for (let attempt = 1; ; attempt++) {
+        let assistantContent = '';
+        let started = false;
+        const assistantMessageId = crypto.randomUUID();
+        let renderFrame: number | null = null;
 
-      const paintAssistantMessage = () => {
-        renderFrame = null;
-        const assistantMessage: ChatMessage = {
-          id: assistantMessageId,
-          role: 'assistant',
-          content: assistantContent,
+        const paintAssistantMessage = () => {
+          renderFrame = null;
+          const assistantMessage: ChatMessage = {
+            id: assistantMessageId,
+            role: 'assistant',
+            content: assistantContent,
+          };
+          setDiscoveryMessages((previous) => {
+            const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
+            if (existingIndex === -1) return [...conversation, assistantMessage];
+            const copy = [...previous];
+            copy[existingIndex] = assistantMessage;
+            return copy;
+          });
         };
-        setDiscoveryMessages((previous) => {
-          const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
-          if (existingIndex === -1) return [...conversation, assistantMessage];
-          const copy = [...previous];
-          copy[existingIndex] = assistantMessage;
-          return copy;
-        });
-      };
 
-      try {
-        await streamChat(
-          conversation,
-          (token) => {
-            assistantContent += token;
-            if (!started) {
-              started = true;
-              setDiscoveryAwaitingFirstToken(false);
-              paintAssistantMessage();
-            } else if (renderFrame === null) {
-              renderFrame = window.requestAnimationFrame(paintAssistantMessage);
-            }
-          },
-          {
-            signal,
-            system: fastSystemPrompt,
-            maxTokens: 1536,
-            reasoningEffort: 'low',
-            onUsage: setDiscoveryAiUsage,
-          },
-        );
+        try {
+          await streamChat(
+            conversation,
+            (token) => {
+              assistantContent += token;
+              if (!started) {
+                started = true;
+                setDiscoveryAwaitingFirstToken(false);
+                paintAssistantMessage();
+              } else if (renderFrame === null) {
+                renderFrame = window.requestAnimationFrame(paintAssistantMessage);
+              }
+            },
+            {
+              signal,
+              system: fastSystemPrompt,
+              maxTokens: 1536,
+              reasoningEffort: 'low',
+              onUsage: setDiscoveryAiUsage,
+            },
+          );
 
-        if (!started) throw new Error('Sem resposta valida do assistente.');
+          if (!started) {
+            if (attempt < MAX_EMPTY_STREAM_ATTEMPTS) continue;
+            throw new Error('Sem resposta valida do assistente.');
+          }
+        } catch (error) {
+          if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+          await beforeAssistantPersistence;
+          throw error;
+        }
         if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
         paintAssistantMessage();
 
@@ -1212,10 +1230,6 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
           ...conversation,
           { id: assistantMessageId, role: 'assistant' as const, content: assistantContent },
         ];
-      } catch (error) {
-        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-        await beforeAssistantPersistence;
-        throw error;
       }
     });
 
