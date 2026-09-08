@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../lib/LanguageContext';
 
 interface RichTextEditorProps {
@@ -49,6 +50,14 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const [tableCols, setTableCols] = useState(2);
   const [, refreshToolbar] = useState(0);
   const tableMenuRef = useRef<HTMLDivElement>(null);
+  const tablePopoverRef = useRef<HTMLDivElement>(null);
+  // The toolbar itself now scrolls horizontally (see its own container below),
+  // which forces the browser to also clip vertical overflow — an ancestor can't
+  // have one axis "visible" and the other "auto" per the CSS overflow spec. A
+  // plain `absolute` popover would get clipped to the toolbar's own short height,
+  // so this is portaled to <body> and positioned from the trigger's own
+  // measured position instead.
+  const [tablePopoverPos, setTablePopoverPos] = useState<{ top: number; left: number } | null>(null);
 
   // Tiptap keeps the same Editor instance while the selection changes. Listen to
   // its transactions so pressed/disabled states behave like a desktop ribbon.
@@ -66,10 +75,22 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   useEffect(() => {
     if (!showTableConfig) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!tableMenuRef.current?.contains(event.target as Node)) setShowTableConfig(false);
+      const target = event.target as Node;
+      if (!tableMenuRef.current?.contains(target) && !tablePopoverRef.current?.contains(target)) {
+        setShowTableConfig(false);
+      }
     };
+    // Closes rather than tracking the trigger's position on scroll — the
+    // toolbar row itself scrolls horizontally, so keeping the popover glued to
+    // a button that just moved under the user's finger would be worse than
+    // just dismissing it, same as most anchored menus do.
+    const closeOnScroll = () => setShowTableConfig(false);
     document.addEventListener('pointerdown', closeOnOutsideClick);
-    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+    window.addEventListener('scroll', closeOnScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      window.removeEventListener('scroll', closeOnScroll, true);
+    };
   }, [showTableConfig]);
 
   if (!editor) return null;
@@ -89,8 +110,8 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
   const groupLabelClass = 'hidden sm:block px-1 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
 
   return (
-    <div className="relative flex flex-wrap items-end gap-1.5 p-2 bg-surface-2 border border-border rounded-md">
-      <div className="space-y-1">
+    <div className="relative flex flex-nowrap items-end gap-1.5 p-2 bg-surface-2 border border-border rounded-md overflow-x-auto scrollbar-hide">
+      <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorHistory')}</span>
         <div className="flex items-center gap-0.5">
           <button type="button" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().chain().focus().undo().run()} className={cn(toolButtonClass(), 'disabled:opacity-35 disabled:pointer-events-none')} title={t('undo')} aria-label={t('undo')}>
@@ -102,9 +123,9 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </div>
       </div>
 
-      <div className="h-8 w-px bg-border" />
+      <div className="h-8 w-px bg-border shrink-0" />
 
-      <div className="space-y-1">
+      <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorText')}</span>
         <div className="flex items-center gap-0.5">
           <button type="button" aria-pressed={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} className={toolButtonClass(editor.isActive('bold'))} title={t('bold')}>
@@ -122,9 +143,9 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </div>
       </div>
 
-      <div className="h-8 w-px bg-border" />
+      <div className="h-8 w-px bg-border shrink-0" />
 
-      <div className="space-y-1">
+      <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorParagraph')}</span>
         <div className="flex items-center gap-0.5">
           <button type="button" aria-pressed={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} className={toolButtonClass(editor.isActive('bulletList'))} title={t('bulletList')}>
@@ -136,16 +157,35 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
         </div>
       </div>
 
-      <div className="h-8 w-px bg-border" />
+      <div className="h-8 w-px bg-border shrink-0" />
 
-      <div ref={tableMenuRef} className="relative space-y-1">
+      <div ref={tableMenuRef} className="relative shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('editorInsert')}</span>
-        <button type="button" aria-expanded={showTableConfig} onClick={() => setShowTableConfig((open) => !open)} className={toolButtonClass(showTableConfig)} title={t('insertTable')}>
+        <button
+          type="button"
+          aria-expanded={showTableConfig}
+          onClick={() => {
+            setShowTableConfig((open) => {
+              const next = !open;
+              if (next) {
+                const rect = tableMenuRef.current?.getBoundingClientRect();
+                if (rect) setTablePopoverPos({ top: rect.bottom + 8, left: rect.left });
+              }
+              return next;
+            });
+          }}
+          className={toolButtonClass(showTableConfig)}
+          title={t('insertTable')}
+        >
           <TableIcon size={16} />
         </button>
 
-        {showTableConfig && (
-          <div className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 p-3 bg-surface border border-border rounded-md z-[120] w-56 shadow-xl shadow-black/30">
+        {showTableConfig && tablePopoverPos && createPortal(
+          <div
+            ref={tablePopoverRef}
+            style={{ top: tablePopoverPos.top, left: Math.min(tablePopoverPos.left, window.innerWidth - 224 - 8) }}
+            className="fixed p-3 bg-surface border border-border rounded-md z-[120] w-56 shadow-xl shadow-black/30"
+          >
             <div className="flex items-center justify-between gap-3 mb-3">
               <p className="text-xs font-bold text-foreground">{t('insertTable')}</p>
               <span className="text-xs font-bold tabular-nums text-accent">{tableRows} × {tableCols}</span>
@@ -172,13 +212,14 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
               })}
             </div>
             <p className="mt-2 text-[10px] text-muted-foreground">{t('tableSize')}</p>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
 
-      <div className="h-8 w-px bg-border" />
+      <div className="h-8 w-px bg-border shrink-0" />
 
-      <div className="space-y-1">
+      <div className="shrink-0 space-y-1">
         <span className={groupLabelClass}>{t('clearFormatting')}</span>
         <button type="button" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()} className={toolButtonClass()} title={t('clearFormatting')}>
           <X size={16} />
