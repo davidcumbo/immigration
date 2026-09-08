@@ -11,6 +11,7 @@ import {
   captureAssistantText,
   publishChatHistory,
   enqueueModeration,
+  classifyChatTier,
   RateLimiter,
 } from './index';
 
@@ -473,6 +474,32 @@ describe('enqueueModeration (moderacao producer)', () => {
   });
 });
 
+describe('classifyChatTier (fast vs reasoning model routing)', () => {
+  it('routes a short, simple turn to the fast tier', () => {
+    expect(classifyChatTier([{ role: 'user', content: 'Angola' }])).toBe('fast');
+    expect(classifyChatTier([{ role: 'user', content: 'Estudo' }])).toBe('fast');
+  });
+
+  it('routes a long turn to the reasoning tier', () => {
+    const long = 'Preciso de perceber todo o processo de emigração para o Canadá com a minha família.';
+    expect(classifyChatTier([{ role: 'user', content: long }])).toBe('reasoning');
+  });
+
+  it('routes a comparison/explanation request to the reasoning tier regardless of length', () => {
+    expect(classifyChatTier([{ role: 'user', content: 'compara os vistos' }])).toBe('reasoning');
+    expect(classifyChatTier([{ role: 'user', content: 'porque preciso disso?' }])).toBe('reasoning');
+  });
+
+  it('routes multi-question turns to the reasoning tier', () => {
+    expect(classifyChatTier([{ role: 'user', content: 'e depois? e o resto?' }])).toBe('reasoning');
+  });
+
+  it('defaults to reasoning when there is no trailing user turn', () => {
+    expect(classifyChatTier([])).toBe('reasoning');
+    expect(classifyChatTier([{ role: 'assistant', content: 'oi' }])).toBe('reasoning');
+  });
+});
+
 describe('streaming chat failover, privacy, and plan limits', () => {
   const chatEnv = {
     SIGNING_SECRET: 'chat-signing-secret',
@@ -493,7 +520,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         Authorization: `Bearer ${TEST_JWT}`,
       },
       body: JSON.stringify({
-        messages: [{ role: 'user', content: 'Pergunta privada sobre imigração' }],
+        messages: [{ role: 'user', content: 'Pergunta privada sobre imigração, vistos e documentação necessária' }],
         max_tokens: 9999,
         reasoning_effort: 'high',
         ...extra,
@@ -578,6 +605,102 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(aiHeaders[1].get('authorization')).toBeNull();
   });
 
+  it('routes a short, simple message to the fast (llama) tier instead of GLM', async () => {
+    const aiBodies: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+      }
+      if (url.includes('/compat/chat/completions')) {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        aiBodies.push(body);
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Ola"}}]}\n\ndata: [DONE]\n\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const response = await worker.fetch(
+      chatRequest({ messages: [{ role: 'user', content: 'Angola' }] }),
+      chatEnv,
+      { waitUntil: vi.fn() } as any,
+    );
+
+    expect(response.status).toBe(200);
+    expect(aiBodies).toHaveLength(1);
+    expect(aiBodies[0].model).toBe('workers-ai/@cf/meta/llama-3.2-3b-instruct');
+    expect(aiBodies[0].reasoning_effort).toBeUndefined();
+  });
+
+  it('falls all the way through to ChatGPT when GLM and Gemini both fail, and skips it when unconfigured', async () => {
+    const modelsCalled: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+      }
+      if (url.includes('/compat/chat/completions')) {
+        modelsCalled.push(JSON.parse(String(init?.body ?? '{}')).model);
+        return new Response('unavailable', { status: 503 });
+      }
+      if (url.includes('/openai/chat/completions')) {
+        modelsCalled.push(JSON.parse(String(init?.body ?? '{}')).model);
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Resposta do ChatGPT"}}]}\n\ndata: [DONE]\n\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const response = await worker.fetch(
+      chatRequest(),
+      { ...chatEnv, OPENAI_API_KEY: 'sk-test' },
+      { waitUntil: vi.fn() } as any,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Resposta do ChatGPT');
+    expect(modelsCalled).toEqual([
+      'workers-ai/@cf/zai-org/glm-4.7-flash',
+      'google-ai-studio/gemini-2.5-flash',
+      'gpt-4.1-mini',
+    ]);
+  });
+
+  it('skips the ChatGPT stage entirely when OPENAI_API_KEY is not configured', async () => {
+    let openAiCalled = false;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+      }
+      if (url.includes('/compat/chat/completions')) return new Response('unavailable', { status: 503 });
+      if (url.includes('/openai/')) { openAiCalled = true; return new Response('should not be called', { status: 500 }); }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const response = await worker.fetch(chatRequest(), chatEnv, { waitUntil: vi.fn() } as any);
+
+    expect(response.status).toBe(502);
+    expect(openAiCalled).toBe(false);
+  });
+
   it('streams the answer to the client and separately enqueues one history job, without a second AI call', async () => {
     let aiCallCount = 0;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -616,7 +739,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(send.mock.calls[0][0]).toMatchObject({
       version: 1,
       userId: 'user-1',
-      question: 'Pergunta privada sobre imigração',
+      question: 'Pergunta privada sobre imigração, vistos e documentação necessária',
       answer: 'Ola mundo',
     });
   });

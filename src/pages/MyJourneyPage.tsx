@@ -1011,22 +1011,36 @@ LEMBRETE FINAL DE IDIOMA (a regra mais importante de todas — não a ignores): 
     const understandingConfirmed = initialCheckIndex >= 0 && conversation
       .slice(initialCheckIndex + 1)
       .some(message => message.role === 'user' && DISCOVERY_YES_ANSWERS.has(message.content.trim().toLowerCase()));
-    const assistantTurnCount = conversation.filter(message => message.role === 'assistant').length;
+    // The assistant-turn count used to be sent explicitly, but the model already receives
+    // the full conversation as `messages` in the same request and can count its own prior
+    // turns from that — resending the number added tokens without adding information.
     const currentProfileSnapshot = Object.fromEntries(
       DISCOVERY_UPDATABLE_FIELDS
         .map(field => [field, (profile as any)?.[field]])
         .filter(([, value]) => value !== undefined && value !== null && value !== '')
     );
+    // Feedback text (analysis/corrections) is only useful while a document still needs
+    // work — once it's completed, Panfilo only needs to know it exists (so it never
+    // re-requests something already satisfied), not what the feedback used to say.
     const currentDocumentsSnapshot = documents.map(document => ({
       title: document.title,
       level: document.level,
       status: document.status,
       uploaded: !!document.image_url,
       completed: document.is_completed,
-      analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
-      corrections: document.ai_suggestions?.slice(0, 3),
+      ...(document.is_completed ? {} : {
+        analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
+        corrections: document.ai_suggestions?.slice(0, 3),
+      }),
     }));
-    const compactCatalog = catalog ? {
+    // The internal catalog (groups/specialists/scholarships/jobs) is only relevant once
+    // Panfilo actually has enough to recommend from — destination and purpose known, past
+    // the initial understanding check. Earlier turns (nationality, motivation) never
+    // reference it, so there's no reason to spend tokens sending it every message.
+    const catalogRelevant = understandingConfirmed
+      && !!(profile as any)?.destination_country
+      && !!(profile as any)?.purpose;
+    const compactCatalog = catalogRelevant && catalog ? {
       groups: catalog.groups.slice(0, 8).map(item => ({ id: item.id, name: item.name, category: item.category })),
       specialists: catalog.specialists.slice(0, 6).map(item => ({ id: item.id, name: item.name, categories: item.categories })),
       scholarships: catalog.scholarships.slice(0, 4),
@@ -1065,12 +1079,11 @@ LINKS HIMMIH
 Grupo: [Nome](/chat-group/ID). Especialista: [Nome](/specialists/ID). Emprego: [Título](/jobs/ID).
 Secções: [Especialistas](/specialists), [Comunidade](/community-groups), [Empregos](/jobs), [Educação](/education), [Alojamento](/accommodations), [Reservas](/reservations), [Destinos](/countries).
 
-ESTADO ATUAL (usa como contexto, não o repitas mecanicamente)
+ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
 Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
-Respostas do assistente até agora: ${assistantTurnCount}.
 Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
-Documentos existentes: ${JSON.stringify(currentDocumentsSnapshot)}.
-Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'a carregar; usa apenas links gerais e não inventes itens'}.
+Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.
+Catálogo interno disponível: ${compactCatalog ? JSON.stringify(compactCatalog) : 'ainda não é necessário nesta fase; usa apenas links gerais e não inventes itens'}.
 Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
   };
 

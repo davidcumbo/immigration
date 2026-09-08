@@ -106,6 +106,9 @@ export interface Env {
   CF_AI_GATEWAY_TOKEN?: string;
   // AI credits system — see the header comment above for the scoping rule on the service key.
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  // Third-tier chat fallback (GLM/Llama -> Gemini -> ChatGPT). Optional: the chain simply
+  // skips this stage when unset, exactly like GEMINI_API_KEY/AI_GATEWAY_ID being optional.
+  OPENAI_API_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   // Upstash Redis (cache only — never authoritative). Both are Cloudflare Worker Secrets and
@@ -154,8 +157,10 @@ const CHAT_MAX_MESSAGES = 12; // recent turns are enough for continuity and mate
 const CHAT_MAX_CHARS = 2400; // per-message character cap (defense against abuse/cost)
 const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newest-first
 const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
-const GLM_MODEL = "@cf/zai-org/glm-4.7-flash";
-const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash";
+const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // reasoning tier
+const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no hidden reasoning tokens
+const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash"; // 2nd-tier fallback
+const CHATGPT_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
 const MAX_JSON_BYTES = 512 * 1024;
 const MAX_CHAT_TOKENS = 1536;
 const MAX_GEMINI_TOKENS = 8192;
@@ -1734,6 +1739,10 @@ interface ChatCallOptions {
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high";
   sessionAffinity?: string;
+  /** Overrides FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS — later fallback hops use a shorter
+   *  budget so a chain of providers can't compound into a worse worst-case latency
+   *  than a single attempt would have been. */
+  timeoutMs?: number;
 }
 
 /**
@@ -1741,9 +1750,13 @@ interface ChatCallOptions {
  * begins the timer is cleared, so a valid long answer is never cut off by a fixed
  * wall-clock timeout. Only one upstream chunk is buffered.
  */
-async function fetchStreamingWithFirstByteTimeout(url: string, init: RequestInit): Promise<Response> {
+async function fetchStreamingWithFirstByteTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS
+): Promise<Response> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const upstream = await fetch(url, { ...init, signal: controller.signal });
     if (!upstream.ok) return upstream;
@@ -1830,9 +1843,18 @@ async function callWorkersAIModel(
           }
         : { max_tokens: maxTokens }),
     }),
-  });
+  }, opts.timeoutMs);
 }
 
+// Fast tier for short, simple turns — no hidden reasoning tokens, so latency maps
+// directly to visible output length instead of an invisible "thinking" phase.
+const callWorkersAIFast = (
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  opts: ChatCallOptions = {}
+) => callWorkersAIModel(LLAMA_FAST_MODEL, conversation, env, opts);
+
+// Reasoning tier — the platform default for anything past a short factual turn.
 const callWorkersAI = (
   conversation: Array<{ role: string; content: string }>,
   env: Env,
@@ -1867,8 +1889,90 @@ const callWorkersAIFallback = (
       max_tokens: opts.maxTokens ?? MAX_CHAT_TOKENS,
       temperature: opts.temperature ?? 0.7,
     }),
-  });
+  }, opts.timeoutMs);
 };
+
+// Third-tier fallback — OpenAI via the same AI Gateway used for Gemini, using the
+// gateway's key-passthrough mode (the OpenAI key travels as this request's own
+// Authorization header; the gateway forwards it, it is never stored as a managed
+// Provider Key). Inert until OPENAI_API_KEY is configured — see chatAttempts().
+const callOpenAIFallback = (
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  opts: ChatCallOptions = {}
+) => {
+  if (!env.OPENAI_API_KEY || !env.AI_GATEWAY_ID || !env.CF_AI_GATEWAY_TOKEN) {
+    throw new Error("CHATGPT_FALLBACK_NOT_CONFIGURED");
+  }
+  const url = `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/openai/chat/completions`;
+  return fetchStreamingWithFirstByteTimeout(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+      "cf-aig-collect-log-payload": "false",
+      "cf-aig-skip-cache": "true",
+      ...(opts.sessionAffinity ? { "x-session-affinity": opts.sessionAffinity.slice(0, 128) } : {}),
+    },
+    body: JSON.stringify({
+      model: CHATGPT_FALLBACK_MODEL,
+      messages: conversation,
+      stream: true,
+      max_tokens: opts.maxTokens ?? MAX_CHAT_TOKENS,
+      temperature: opts.temperature ?? 0.7,
+    }),
+  }, opts.timeoutMs);
+};
+
+// A zero-latency heuristic — not a model call — so classification never costs more
+// time than the routing decision saves. Short, single-idea turns (typical of
+// Panfilo's field-collection questions: "Angola", "Estudo", "luanda") go to the fast
+// tier; anything longer or asking for comparison/explanation gets the reasoning tier.
+export function classifyChatTier(messages: ChatTurn[]): "fast" | "reasoning" {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== "user") return "reasoning";
+  const text = last.content.trim();
+  if (text.length > 60) return "reasoning";
+  if ((text.match(/\?/g) || []).length > 1) return "reasoning";
+  if (/\b(compara|explica|explique|diferença|porque|por que|como funciona|vantagens|desvantagens|melhor opção)\b/i.test(text)) {
+    return "reasoning";
+  }
+  return "fast";
+}
+
+// Declarative attempt chain: each stage is tried in order, skipped if its provider
+// isn't configured, and the next stage only runs if the previous one genuinely failed
+// (network error, or a status shouldFallbackChatStatus considers transient). Centralizing
+// this means adding/removing/reordering a provider is a one-line change, not a copy-pasted
+// try/catch block.
+interface ChatAttempt {
+  stage: string;
+  configured: boolean;
+  call: () => Promise<Response>;
+}
+
+async function runChatAttempts(attempts: ChatAttempt[]): Promise<{ upstream: Response | null; stage: string }> {
+  let lastStage = "none";
+  for (const attempt of attempts) {
+    if (!attempt.configured) continue;
+    lastStage = attempt.stage;
+    let upstream: Response;
+    try {
+      upstream = await attempt.call();
+    } catch {
+      console.warn("chat_upstream_retry", { stage: attempt.stage, reason: "first_byte_or_network" });
+      continue;
+    }
+    if (!upstream.ok && shouldFallbackChatStatus(upstream.status)) {
+      console.warn("chat_upstream_retry", { stage: attempt.stage, status: upstream.status });
+      await discardUpstream(upstream);
+      continue;
+    }
+    return { upstream, stage: attempt.stage };
+  }
+  return { upstream: null, stage: lastStage };
+}
 
 export function shouldFallbackChatStatus(status: number): boolean {
   return status === 408 || status === 425 || status === 429 || status >= 500;
@@ -2030,47 +2134,39 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
   // The server owns the speed/cost policy. A modified client cannot opt into a slower,
   // more expensive reasoning tier for the casual streaming chat route.
   const reasoningEffort = "low" as const;
+  // Tier selection happens on the original messages (pre-dateContext), not `conversation` —
+  // the appended date/timezone suffix is routing noise, not a signal about complexity.
+  const tier = classifyChatTier(messages);
 
   try {
-    const callOptions: ChatCallOptions = {
-      temperature,
-      maxTokens,
-      reasoningEffort,
-      // Never forward the Supabase user id. A stable HMAC keeps gateway affinity
-      // useful without creating a cross-system personal identifier.
-      sessionAffinity: await chatSessionAffinity(userId, env),
+    const sessionAffinity = await chatSessionAffinity(userId, env);
+    const primaryOptions: ChatCallOptions = {
+      temperature, maxTokens, reasoningEffort, sessionAffinity,
+      timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
     };
+    // Later hops use a shorter first-byte budget so a full 3-provider chain can't
+    // compound into a worse worst case than the old 2-stage chain's ~24s.
+    const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000 };
 
-    let upstream: Response | null = null;
-    let retryWithFallback = false;
-    let finalStage: "primary" | "fallback" = "primary";
-
-    try {
-      upstream = await callWorkersAI(conversation, env, callOptions);
-    } catch {
-      console.warn("chat_upstream_retry", { stage: "primary", reason: "first_byte_or_network" });
-      retryWithFallback = true;
-    }
-
-    if (upstream && !upstream.ok && shouldFallbackChatStatus(upstream.status)) {
-      console.warn("chat_upstream_retry", { stage: "primary", status: upstream.status });
-      await discardUpstream(upstream);
-      upstream = null;
-      retryWithFallback = true;
-    }
-
-    if (retryWithFallback) {
-      finalStage = "fallback";
-      try {
-        upstream = await callWorkersAIFallback(conversation, env, callOptions);
-      } catch {
-        console.error("chat_upstream_unavailable", {
-          stage: "fallback",
-          reason: "first_byte_or_network",
-        });
-        upstream = null;
-      }
-    }
+    const { upstream, stage: finalStage } = await runChatAttempts([
+      {
+        stage: tier === "fast" ? "primary:fast" : "primary:reasoning",
+        configured: true,
+        call: () => tier === "fast"
+          ? callWorkersAIFast(conversation, env, primaryOptions)
+          : callWorkersAI(conversation, env, primaryOptions),
+      },
+      {
+        stage: "fallback:gemini",
+        configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+        call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
+      },
+      {
+        stage: "fallback:chatgpt",
+        configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+        call: () => callOpenAIFallback(conversation, env, fallbackOptions),
+      },
+    ]);
 
     if (!upstream || !upstream.ok) {
       const status = upstream?.status ?? 0;
