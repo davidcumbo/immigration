@@ -29,6 +29,7 @@
   // Worker unroutable removes it as a direct attack surface — the API is only
   // reachable via the Pages project.
   "workers_dev": false,
+  "preview_urls": false,
 
   // Static SPA build output (Vite -> dist). SPA fallback for client-side routing.
   "assets": {
