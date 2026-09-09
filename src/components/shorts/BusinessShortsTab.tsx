@@ -200,22 +200,24 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   }
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-6">
+    <div className="flex w-full flex-col gap-0">
       {canPublishHere && (
-        <button
-          type="button"
-          onClick={() => setComposing(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface py-3 text-sm font-semibold text-foreground transition-all active:scale-[0.99] hover:bg-surface-2"
-        >
-          <PlusCircle size={16} className="text-accent" />
-          Criar Short
-        </button>
+        <div className="border-b border-border px-3 py-3 sm:px-0">
+          <button
+            type="button"
+            onClick={() => setComposing(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-surface-2"
+          >
+            <PlusCircle size={16} className="text-accent" />
+            Criar Short
+          </button>
+        </div>
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
           {[0, 1, 2].map((index) => (
-            <Skeleton key={index} className="aspect-[9/16] w-full" />
+            <Skeleton key={index} className="aspect-square w-full" />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -231,19 +233,19 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
           {items.map((item) => {
             const posterUrl = shortMediaUrl(item.id, item.poster_path, tokens[item.id]);
             const isLive = item.status === 'published';
             return (
-              <div key={item.id} className="group relative overflow-hidden rounded-sm border border-border bg-black">
+              <div key={item.id} className="group relative aspect-square overflow-hidden bg-surface-2">
                 {/* Only a live Short is a link: a draft or a rejected one has nowhere
                     public to go, and offering the link would 404 for its own author. */}
                 {isLive ? (
                   <button
                     type="button"
                     onClick={() => setSelectedShortId(item.id)}
-                    className="block aspect-[9/16] w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                    className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                     aria-label={`Abrir Short${item.caption ? `: ${item.caption}` : ''}`}
                   >
                     {posterUrl ? (
@@ -255,7 +257,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                     )}
                   </button>
                 ) : (
-                  <div className="aspect-[9/16] w-full">
+                  <div className="h-full w-full">
                     {posterUrl ? (
                       <img src={posterUrl} alt="" aria-hidden="true" className="h-full w-full object-cover opacity-60" />
                     ) : (
@@ -306,7 +308,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                 )}
 
                 {item.moderation_reason && (
-                  <p className="bg-surface px-2 py-1 text-[10px] font-bold text-muted-foreground">
+                  <p className="absolute inset-x-0 bottom-6 line-clamp-2 bg-black/70 px-2 py-1 text-[10px] font-bold text-white/85">
                     {item.moderation_reason}
                   </p>
                 )}

@@ -2069,7 +2069,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   </div>
                 )}
             {activeTab === 'shorts' && (
-              <div className="mx-auto flex w-full max-w-2xl justify-center">
+              <div className="flex w-full justify-center">
                 <BusinessShortsTab businessPageId={profile.id} isOwner={isOwner} />
               </div>
             )}
