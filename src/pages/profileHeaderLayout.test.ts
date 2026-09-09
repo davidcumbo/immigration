@@ -23,6 +23,19 @@ describe('profile header layout', () => {
     expect(title).toBeGreaterThan(name);
   });
 
+  it('uses relationship metrics instead of journey and repost counts in the profile header', () => {
+    const metricsStart = identity.indexOf('grid min-w-0 flex-1 grid-cols-3');
+    const metricsEnd = identity.indexOf('<div className="pt-3">', metricsStart);
+    const metrics = identity.slice(metricsStart, metricsEnd);
+
+    expect(metrics).toContain("setCompanionsSheet('accompanying')");
+    expect(metrics).toContain('accompanyRel.accompanyingCount');
+    expect(metrics).toContain("setCompanionsSheet('companions')");
+    expect(metrics).toContain('accompanyRel.companionCount');
+    expect(metrics).not.toContain("setActiveTab('journey')");
+    expect(metrics).not.toContain("setActiveTab('reposts')");
+  });
+
   it('uses the same avatar sizing, overlap and verification badge as the business page', () => {
     const sharedAvatarFragments = [
       'relative -mt-10 shrink-0 sm:-mt-12',

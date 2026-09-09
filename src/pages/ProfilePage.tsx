@@ -1270,42 +1270,20 @@ export function ProfilePage() {
                   )}
                 </div>
 
-                <div className="grid min-w-0 flex-1 grid-cols-3 pb-2 text-center sm:pb-6">
-                  <button type="button" onClick={() => setActiveTab('posts')} className="px-1 py-2 transition-opacity hover:opacity-75">
+                <div className="grid min-w-0 flex-1 grid-cols-3 gap-x-1 pb-2 text-center sm:gap-x-2 sm:pb-6">
+                  <button type="button" onClick={() => setActiveTab('posts')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
                     <span className="block text-base font-bold text-foreground">{userPosts?.length || 0}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('profilePostsMetric') || 'Posts'}</span>
                   </button>
-                  <button type="button" onClick={() => setActiveTab('journey')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{filteredJourneys.length}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('journey') || 'Jornadas'}</span>
+                  <button type="button" onClick={() => setCompanionsSheet('accompanying')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                    <span className="block text-base font-bold text-foreground">{accompanyRel.accompanyingCount ?? 0}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('accompanying') || 'Acompanhando'}</span>
                   </button>
-                  <button type="button" onClick={() => setActiveTab('reposts')} className="px-1 py-2 transition-opacity hover:opacity-75">
-                    <span className="block text-base font-bold text-foreground">{userReposts?.length || 0}</span>
-                    <span className="block text-[11px] text-muted-foreground sm:text-xs">{t('reposts') || 'Reposts'}</span>
+                  <button type="button" onClick={() => setCompanionsSheet('companions')} className="min-w-0 px-1 py-2 transition-opacity hover:opacity-75">
+                    <span className="block text-base font-bold text-foreground">{accompanyRel.companionCount ?? 0}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground sm:text-xs">{t('companions') || 'Companheiros'}</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Companheiros / Acompanhando — its own row directly under Posts/Jornadas/
-                  Reposts (sibling, not nested inside the avatar-aligned flex row above, so
-                  the avatar's own alignment/size is untouched). As small as legible. */}
-              <div className="-mt-1 flex items-center gap-2.5 text-[9px] font-semibold leading-none text-muted-foreground">
-                <button
-                  type="button"
-                  onClick={() => setCompanionsSheet('companions')}
-                  className="transition-colors hover:text-foreground"
-                >
-                  <strong className="text-foreground">{accompanyRel.companionCount ?? 0}</strong>{' '}
-                  {t('companions') || 'Companheiros'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCompanionsSheet('accompanying')}
-                  className="transition-colors hover:text-foreground"
-                >
-                  <strong className="text-foreground">{accompanyRel.accompanyingCount ?? 0}</strong>{' '}
-                  {t('accompanying') || 'Acompanhando'}
-                </button>
               </div>
 
               <div className="pt-3">
