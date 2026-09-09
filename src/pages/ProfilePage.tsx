@@ -1548,13 +1548,9 @@ export function ProfilePage() {
                   <div className="space-y-6">
                     {isOwnProfile && (
                       <div className="rounded-sm border border-border bg-surface p-5 sm:p-6">
-                        <p className="m-0 text-[10px] font-bold uppercase tracking-[0.16em] text-accent">
+                        <h3 className="m-0 text-base font-bold text-foreground">
                           {t('journeyWithPanfilo')}
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                          <h3 className="m-0 text-base font-bold text-foreground">{t('myJourney')}</h3>
-                          <span className="text-xs font-semibold text-muted-foreground">{t('roadmapRelocation')}</span>
-                        </div>
+                        </h3>
                         <p className="m-0 mt-2 max-w-2xl text-xs font-medium leading-relaxed text-muted-foreground sm:text-sm">
                           {t('journeyPanfiloDescription')}
                         </p>

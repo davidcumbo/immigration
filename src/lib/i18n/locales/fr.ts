@@ -736,7 +736,7 @@ const fr: Record<string, string> = {
   "lightMode": "Clair",
   "editSpecialistDesc": "Modifiez les informations de votre page spécialiste.",
   "specialistChangesNotice": "Les modifications seront visibles sur votre page spécialiste publique.",
-  "journeyWithPanfilo": "Accompagnement complet avec Panfilo.ai",
+  "journeyWithPanfilo": "Organisation de mon processus de voyage",
   "journeyPanfiloDescription": "Préparez tout votre projet de voyage avec Panfilo.ai, entraînée pour vous guider à chaque étape, y compris l’analyse et la validation des documents officiels.",
   "myJourney": "Mon parcours",
   "myPurpose": "Mon but",
