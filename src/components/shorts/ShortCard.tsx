@@ -70,14 +70,14 @@ function RailButton({
   count?: number;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1">
+    <div className="flex flex-col items-center gap-0.5">
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          'flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white transition-all active:scale-90 hover:bg-black/60',
+          'flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white transition-all active:scale-90 hover:bg-black/35',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
           active && 'text-accent'
         )}
@@ -85,7 +85,7 @@ function RailButton({
         {children}
       </button>
       {typeof count === 'number' && (
-        <span className="text-xs font-bold text-white/90 drop-shadow">{formatShortCount(count)}</span>
+        <span className="text-[11px] font-black text-white/90 drop-shadow">{formatShortCount(count)}</span>
       )}
     </div>
   );
@@ -512,7 +512,7 @@ export function ShortCard({
       />
 
       {/* Right-hand action rail */}
-      <div className="absolute bottom-24 right-2.5 z-20 flex flex-col items-center gap-4 md:bottom-8">
+      <div className="absolute bottom-24 right-2 z-20 flex flex-col items-center gap-3 md:bottom-8">
         {/* Sound toggle. Sits right above "Gostar", and only for the active card — muting
             an inactive neighbour's silent, non-playing video would toggle a state nobody
             can hear anything from. */}
@@ -522,7 +522,7 @@ export function ShortCard({
             active={!muted}
             onClick={onToggleMuted}
           >
-            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            {muted ? <VolumeX size={18} strokeWidth={2.8} /> : <Volume2 size={18} strokeWidth={2.8} />}
           </RailButton>
         )}
 
@@ -533,12 +533,12 @@ export function ShortCard({
           count={short.likes_count}
         >
           {busy === 'like'
-            ? <Loader2 size={20} className="animate-spin" />
-            : <Heart size={20} className={cn(short.viewer_liked && 'fill-accent text-accent')} />}
+            ? <Loader2 size={18} strokeWidth={2.8} className="animate-spin" />
+            : <Heart size={18} strokeWidth={2.8} className={cn(short.viewer_liked && 'fill-accent text-accent')} />}
         </RailButton>
 
         <RailButton label="Comentários" onClick={() => setComments(true)} count={short.comments_count}>
-          <MessageCircle size={20} />
+          <MessageCircle size={18} strokeWidth={2.8} />
         </RailButton>
 
         <RailButton
@@ -548,12 +548,12 @@ export function ShortCard({
           count={short.saves_count}
         >
           {busy === 'save'
-            ? <Loader2 size={20} className="animate-spin" />
-            : <Bookmark size={20} className={cn(short.viewer_saved && 'fill-accent text-accent')} />}
+            ? <Loader2 size={18} strokeWidth={2.8} className="animate-spin" />
+            : <Bookmark size={18} strokeWidth={2.8} className={cn(short.viewer_saved && 'fill-accent text-accent')} />}
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
-          <Send size={20} />
+          <Send size={18} strokeWidth={2.8} />
         </RailButton>
 
         {/* Path button — the button-based entry point for people who don't swipe
@@ -566,12 +566,12 @@ export function ShortCard({
             active={pathDrawer}
             onClick={openPath}
           >
-            <Compass size={20} />
+            <Compass size={18} strokeWidth={2.8} />
           </RailButton>
         )}
 
         <RailButton label="Mais opções" onClick={() => setMenu(true)}>
-          <MoreVertical size={20} />
+          <MoreVertical size={18} strokeWidth={2.8} />
         </RailButton>
       </div>
 
@@ -606,11 +606,11 @@ export function ShortCard({
               type="button"
               onClick={onFollow}
               disabled={busy === 'follow'}
-              className="flex items-center gap-1 rounded-sm border border-white/40 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="flex h-7 items-center gap-1 rounded-md bg-black/35 px-2 text-[11px] font-bold text-white transition-colors hover:bg-black/55 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               {busy === 'follow'
-                ? <Loader2 size={12} className="animate-spin" />
-                : <UserPlus size={12} />}
+                ? <Loader2 size={12} strokeWidth={2.8} className="animate-spin" />
+                : <UserPlus size={12} strokeWidth={2.8} />}
               {t('follow')}
             </button>
           )}

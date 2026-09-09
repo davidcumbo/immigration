@@ -107,7 +107,7 @@ export function ShortsPage() {
               }}
               aria-pressed={tab === value}
               className={cn(
-                'rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
+                'rounded-full px-3 py-1 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70',
                 tab === value ? 'bg-white/90 text-black' : 'text-white/80 hover:text-white'
               )}
             >
@@ -121,10 +121,10 @@ export function ShortsPage() {
         <button
           type="button"
           onClick={() => setComposing(true)}
-          className="absolute left-3 top-3 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          className="absolute left-3 top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-transparent text-white transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           aria-label="Publicar um Short"
         >
-          <Plus size={20} />
+          <Plus size={17} strokeWidth={2.8} />
         </button>
       )}
 
