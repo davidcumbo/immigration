@@ -1567,13 +1567,10 @@ export function ProfilePage() {
                     )}
                     {/* Journeys List */}
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between border-b border-border pb-3">
-                        <h3 className="text-sm font-bold text-foreground">
+                      <div className="flex items-center justify-center border-b border-border pb-3">
+                        <h3 className="w-full text-center text-sm font-bold text-foreground">
                           {isOwnProfile ? 'As Minhas Jornadas Interativas' : 'Jornadas Interativas / Experiências'}
                         </h3>
-                        <span className="text-sm text-muted-foreground font-bold">
-                          {filteredJourneys.length} {filteredJourneys.length === 1 ? 'Jornada' : 'Jornadas'}
-                        </span>
                       </div>
 
                       {loadingJourneys ? (
