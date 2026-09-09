@@ -477,7 +477,7 @@ export function ShortCard({
   }, [short.id, surface]);
 
   const caption = short.caption ?? '';
-  const isLongCaption = caption.length > 120;
+  const isLongCaption = caption.length > 90;
 
   return (
     <section
@@ -576,17 +576,17 @@ export function ShortCard({
       </div>
 
       {/* Creator identity + caption */}
-      <div className="absolute inset-x-0 bottom-0 z-10 p-4 pb-14 pr-20 md:pb-8">
+      <div className="absolute inset-x-0 bottom-0 z-10 p-3 pb-3 pr-14">
         {/* Sponsored card, directly above the creator row. Times itself against the active
             card and never pauses the video; it holds its slot even while hidden, so this
             block's contents never shift under the viewer. */}
         {ad && <ShortAdOverlay ad={ad} isActive={isActive} />}
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             to={`/specialists/${short.business_page_id}`}
             onClick={onVisitPage}
-            className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded-sm"
+            className="flex items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             <Avatar
               src={short.page_logo_url}
@@ -624,18 +624,18 @@ export function ShortCard({
         </div>
 
         {caption && (
-          <p className="mt-2 max-w-xl whitespace-pre-wrap text-sm font-medium leading-relaxed text-white/95 drop-shadow">
+          <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-medium leading-5 text-white/95 drop-shadow">
             {/*
               Rendered as TEXT, never as HTML. The platform's global text trigger already
               strips control characters at write time; this is the second half of that
               guarantee — there is no HTML sink anywhere in the Shorts UI.
             */}
-            {expanded || !isLongCaption ? caption : `${caption.slice(0, 120)}…`}
+            {expanded || !isLongCaption ? caption : `${caption.slice(0, 90).trimEnd()}...`}
             {isLongCaption && (
               <button
                 type="button"
                 onClick={() => setExpanded((value) => !value)}
-                className="ml-1.5 text-xs font-bold text-white/70 underline"
+                className="ml-1 text-xs font-black text-white/80 underline underline-offset-2"
               >
                 {expanded ? 'menos' : 'mais'}
               </button>
