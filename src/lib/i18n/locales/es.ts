@@ -2780,6 +2780,7 @@ const es: Record<string, string> = {
   "eventNotFound": "Evento no encontrado",
   "eventFull": "Este evento está lleno",
   "eventEnded": "Este evento ya ha terminado",
+  "eventEndedNoEdit": "Este evento ha terminado y ya no se puede editar",
   "alreadyRegistered": "Ya estás inscrito",
   "unlimited": "Ilimitado",
   "participantsList": "Lista de Participantes",

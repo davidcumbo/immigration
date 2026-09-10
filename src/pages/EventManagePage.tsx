@@ -41,6 +41,10 @@ export function EventManagePage() {
   // Editing is deliberately limited to what an organizer can change without
   // moving the event out of the scope it belongs to: country is fixed, and a
   // DB trigger (20260822130000) refuses it even if this form were bypassed.
+  // The same trigger closes the event to editing entirely once it has ended
+  // (20260910230000) — mostly to stop a finished event being rescheduled
+  // forward, which strands the no-show verdicts mark_event_no_shows() has
+  // already written against the old date.
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -65,6 +69,14 @@ export function EventManagePage() {
         && profile?.leadership_country_id === event.country_id
         && cityKey(profile?.leadership_city) === cityKey(event.city))
   ));
+  // UX gate only — the trigger refuses the UPDATE regardless. Admins keep the
+  // form because the trigger exempts them, which is the only way back from an
+  // event created with a mistyped year.
+  const eventEnd = event?.event_date
+    ? new Date(`${event.event_date}T${event.end_time || event.start_time || '23:59:59'}`)
+    : null;
+  const hasEnded = !!eventEnd && !Number.isNaN(eventEnd.getTime()) && eventEnd < new Date();
+  const isEditLocked = hasEnded && profile?.role !== 'admin';
   const contributionsQuery = useCommunityContributions({
     countryId: event?.country_id ?? null,
     eventId: id ?? null,
@@ -259,7 +271,9 @@ export function EventManagePage() {
             <Pencil size={16} className="text-accent" />
             <h2 className="text-sm font-bold text-foreground">{t('editEvent')}</h2>
           </div>
-          {!isEditing && (
+          {isEditLocked ? (
+            <span className="text-xs font-semibold text-muted-foreground">{t('eventEndedNoEdit')}</span>
+          ) : !isEditing && (
             <button
               type="button"
               onClick={startEditing}
@@ -270,7 +284,7 @@ export function EventManagePage() {
           )}
         </div>
 
-        {isEditing && (
+        {isEditing && !isEditLocked && (
           <div className="space-y-4 p-4">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('title')} *</label>
