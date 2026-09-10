@@ -267,23 +267,9 @@ export function EventDetailPage() {
   const participantCount = Number(event.participant_count) || 0;
   const maxParticipants = Number(event.max_participants) || 0;
   const hasCapacityLimit = maxParticipants > 0;
+  const isFull = hasCapacityLimit && participantCount >= maxParticipants;
   const eventEnd = event.event_date ? new Date(`${event.event_date}T${event.end_time || event.start_time || '23:59:59'}`) : null;
   const isPastEvent = !!eventEnd && !Number.isNaN(eventEnd.getTime()) && eventEnd < new Date();
-  // A no-show is a verdict about a date that is allowed to move.
-  // mark_event_no_shows() stamps 'nao_compareceu' the morning after an event
-  // ends, so an organizer who reschedules to a later month leaves that stamp
-  // behind on an occurrence that no longer exists — nobody failed to show up
-  // at the new date. While the end is back in the future the row is stale:
-  // treat it as no registration and offer the place back. register_for_event()
-  // permits exactly this overwrite (20260910220000), and participant_count
-  // does not move because a no-show never released its seat.
-  const isStaleNoShow = registration?.status === 'nao_compareceu' && !isPastEvent;
-  const canRegister = !registration || isStaleNoShow;
-  // A stale no-show is still counted in participant_count, so a full event is
-  // not full *for them* — they are re-taking the seat they never gave back.
-  // The server applies the same exemption, so this only keeps the button
-  // honest rather than deciding anything.
-  const isFull = hasCapacityLimit && participantCount >= maxParticipants && !isStaleNoShow;
   const capacityPercentage = hasCapacityLimit
     ? Math.min(100, Math.round((participantCount / maxParticipants) * 100))
     : 0;
@@ -408,7 +394,7 @@ export function EventDetailPage() {
                 </div>
               )}
 
-              {canRegister && !isPastEvent && (
+              {!registration && !isPastEvent && (
                 <div className="space-y-3">
                   {event?.contributions_enabled && (
                     <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
@@ -517,15 +503,6 @@ export function EventDetailPage() {
               {registration?.status === 'presente' && (
                 <div className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-surface p-4 text-sm font-bold text-accent">
                   <CheckCircle2 size={18} /> {t('statusPresente')}
-                </div>
-              )}
-
-              {/* Only once the event really is over. A no-show on an event that
-                  has been pushed forward is handled by canRegister above, which
-                  offers the participate flow again instead of this verdict. */}
-              {registration?.status === 'nao_compareceu' && isPastEvent && (
-                <div className="rounded-sm border border-border bg-surface p-4 text-center">
-                  <p className="text-sm font-semibold text-muted-foreground">{t('statusNaoCompareceu')}</p>
                 </div>
               )}
 
