@@ -17,7 +17,13 @@
  */
 
 const NAMESPACE = 'himmi';
-const NAMESPACE_VERSION = 'v1';
+// v1 -> v2 (2026-09-10): platform-wide cache flush requested by the owner. This
+// is rule 1 above being used for exactly what it is for — every previously
+// written key is orphaned the moment this deploys, on both the KV tier and the
+// Redis fallback, with no flush command and no coordination between the two.
+// The orphans cost nothing: they are unreachable immediately and expire on the
+// TTLs they were written with.
+const NAMESPACE_VERSION = 'v2';
 
 function key(...parts: string[]): string {
   return [NAMESPACE, NAMESPACE_VERSION, ...parts].join(':');

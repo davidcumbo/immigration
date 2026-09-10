@@ -27,7 +27,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
 
 import worker from './index';
 import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
-import { cacheKeys } from './cache/keys';
+import { CACHE_NAMESPACE_PREFIX, cacheKeys } from './cache/keys';
 
 const USER_ID = 'a2f6b4d0-1111-4a11-9999-abcdefabcdef';
 // Shaped like a real access token (3 dot-separated base64url parts, ES256 header) so
@@ -230,7 +230,7 @@ describe('GET /api/home/sidebar — Redis behaviour', () => {
 
     const written = redis.set.mock.calls.map((call) => call[0]);
     expect(written).toContain(cacheKeys.homeSidebar());
-    expect(cacheKeys.homeSidebar()).toBe('himmi:v1:home:sidebar');
+    expect(cacheKeys.homeSidebar()).toBe(`${CACHE_NAMESPACE_PREFIX}home:sidebar`);
     expect(cacheKeys.homeSidebar()).not.toContain(USER_ID);
   });
 

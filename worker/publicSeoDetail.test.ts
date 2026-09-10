@@ -19,7 +19,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
 
 import worker from './index';
 import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
-import { cacheKeys } from './cache/keys';
+import { CACHE_NAMESPACE_PREFIX, cacheKeys } from './cache/keys';
 import { TTL } from './cache/ttl';
 
 const NO_CACHE_ENV: any = {
@@ -235,9 +235,9 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
 
-    expect(cacheKeys.publicSeoDetail('job', '22222222-2222-4222-8222-222222222222')).toBe('himmi:v1:public:job:22222222-2222-4222-8222-222222222222');
+    expect(cacheKeys.publicSeoDetail('job', '22222222-2222-4222-8222-222222222222')).toBe(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
     const written = redis.set.mock.calls.map((call) => call[0]);
-    expect(written).toContain('himmi:v1:public:job:22222222-2222-4222-8222-222222222222');
+    expect(written).toContain(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
   });
 
   it('falls back to Postgres when Redis is down', async () => {

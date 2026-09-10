@@ -98,13 +98,18 @@ export interface CacheVersions {
  * precache list, etc.), which is a deliberate, manual, rare bump.
  */
 export const CACHE_VERSIONS: CacheVersions = {
-  shell: 'v1',
+  // v1 -> v2 (2026-09-10): platform-wide cache flush requested by the owner.
+  // Nothing is wrong with the precached shell — this is a deliberate discard, so
+  // every device refetches the offline fallback and app shell rather than
+  // serving whatever it happened to install.
+  shell: 'v2',
   // v1 -> v2: a v1 store can contain SPA-fallback HTML written under a .js/.css
   // URL (see isSpaFallbackForAsset), which is exactly the "old store is no
   // longer safe to keep" case this field exists for. Bumping it makes every
   // poisoned entry unreachable in one step instead of hoping each bad key is
   // individually re-fetched.
-  runtime: 'v2',
+  // v2 -> v3: the same platform-wide flush as `shell` above.
+  runtime: 'v3',
 };
 
 export function shellCacheName(versions: CacheVersions = CACHE_VERSIONS): string {

@@ -25,7 +25,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
 import worker from './index';
 import { onRequest as sitemapOnRequest } from '../functions/sitemap.xml';
 import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
-import { cacheKeys } from './cache/keys';
+import { CACHE_NAMESPACE_PREFIX, cacheKeys } from './cache/keys';
 
 const GEO = {
   continents: [
@@ -176,7 +176,7 @@ describe('public geography — Redis behaviour', () => {
     const written = redis.set.mock.calls.map((call) => call[0]);
     expect(written).toContain(cacheKeys.publicReferenceGeo());
     expect(written).not.toContain(cacheKeys.referenceGeo());
-    expect(cacheKeys.publicReferenceGeo()).toBe('himmi:v1:public:reference:geo');
+    expect(cacheKeys.publicReferenceGeo()).toBe(`${CACHE_NAMESPACE_PREFIX}public:reference:geo`);
   });
 
   it('falls back to Postgres when Redis is down', async () => {

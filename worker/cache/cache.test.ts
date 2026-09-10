@@ -338,7 +338,12 @@ describe('cache can be disabled without breaking the platform', () => {
 describe('key policy', () => {
   it('namespaces and versions every key', () => {
     expect(cacheKeys.referenceGeo().startsWith(CACHE_NAMESPACE_PREFIX)).toBe(true);
-    expect(cacheKeys.referenceGeo()).toBe('himmi:v1:reference:geo');
+    // Built from the exported prefix rather than pinned to a literal version.
+    // Bumping NAMESPACE_VERSION is the documented way to orphan every key at
+    // once (keys.ts, rule 1), so hardcoding the current number turns a supported
+    // operation into a test failure. Everything after the prefix is still
+    // asserted exactly — that part is the contract this test exists for.
+    expect(cacheKeys.referenceGeo()).toBe(`${CACHE_NAMESPACE_PREFIX}reference:geo`);
   });
 
   it('builds keys that carry no credential or personal data', () => {
