@@ -752,7 +752,8 @@ export function fetchAudit(input: {
 // ---------------------------------------------------------------------------
 
 export const HELP_CATEGORIES = [
-  'medical', 'housing', 'education', 'legal', 'funeral', 'emergency', 'business_recovery', 'other',
+  'medical', 'housing', 'education', 'legal', 'funeral', 'emergency', 'business_recovery',
+  'travel', 'documentation', 'immigration_process', 'other',
 ] as const;
 export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 
@@ -760,6 +761,59 @@ export const HELP_STATUSES = [
   'draft', 'pending_review', 'active', 'rejected', 'suspended', 'goal_reached', 'closed', 'cancelled',
 ] as const;
 export type HelpStatus = (typeof HELP_STATUSES)[number];
+
+export interface MyCommunityCountry {
+  id: string;
+  name: string;
+}
+
+/**
+ * Countries the caller actually belongs to in person — the same footprint
+ * shown as "Your in-person communities" on /profile/community (event
+ * registrations, any status). A Help Request can only be raised for one of
+ * these: the picker is never a free "any country in the world" list, so a
+ * member cannot claim community membership somewhere they have no presence.
+ *
+ * Falls back to the country on the member's own profile (resolved to a real
+ * countries.id by name) only when they have no event participation yet, so a
+ * brand-new member is not locked out entirely; returns [] if neither exists.
+ */
+export async function fetchMyCommunityCountries(): Promise<MyCommunityCountry[]> {
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth.user?.id;
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('event_participants')
+    .select('event:events(country_id, countries(id, name))')
+    .eq('user_id', userId);
+  if (error) throw new CommunityError(error.message, (error as { code?: string }).code);
+
+  const byId = new Map<string, string>();
+  for (const row of (data ?? []) as unknown as { event: { country_id: string | null; countries: { id: string; name: string } | null } | null }[]) {
+    const country = row.event?.countries;
+    if (country?.id) byId.set(country.id, country.name);
+  }
+  if (byId.size > 0) {
+    return Array.from(byId, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('country')
+    .eq('id', userId)
+    .maybeSingle();
+  const profileCountry = (profile as { country: string | null } | null)?.country;
+  if (!profileCountry) return [];
+
+  const { data: match } = await supabase
+    .from('countries')
+    .select('id, name')
+    .ilike('name', profileCountry)
+    .limit(1)
+    .maybeSingle();
+  return match ? [match as MyCommunityCountry] : [];
+}
 
 export interface HelpChapterRow {
   id: string;
@@ -816,6 +870,8 @@ export interface HelpDraftInput {
   localChapterId?: string | null;
   title: string;
   category: HelpCategory;
+  /** Required when category === 'other'; ignored (and never stored) otherwise. */
+  categoryOther?: string | null;
   description: string;
   objective: string;
   currency: string;
@@ -842,6 +898,7 @@ export function createHelpDraft(input: HelpDraftInput) {
     p_objective: input.objective,
     p_currency: input.currency,
     p_target_amount: input.targetAmount,
+    p_category_other: input.category === 'other' ? (input.categoryOther ?? null) : null,
   });
 }
 
@@ -856,6 +913,7 @@ export function updateHelpDraft(requestId: string, input: HelpDraftInput) {
     p_objective: input.objective,
     p_currency: input.currency,
     p_target_amount: input.targetAmount,
+    p_category_other: input.category === 'other' ? (input.categoryOther ?? null) : null,
   });
 }
 
@@ -942,6 +1000,7 @@ export interface HelpPublicListRow {
   id: string;
   title: string;
   category: HelpCategory;
+  category_other: string | null;
   description: string;
   currency: string;
   target_amount: number;
@@ -984,6 +1043,7 @@ export interface HelpDetail {
   id: string;
   title: string;
   category: HelpCategory;
+  category_other: string | null;
   description: string;
   objective: string;
   currency: string;
@@ -1071,6 +1131,7 @@ export interface HelpMyRequestRow {
   id: string;
   title: string;
   category: HelpCategory;
+  category_other: string | null;
   status: HelpStatus;
   currency: string;
   target_amount: number;

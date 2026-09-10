@@ -327,7 +327,7 @@ T('I: a stored XSS payload survives as inert text, never executed at the DB laye
    begin
      ${claimsSql(A.member)}
      select public.community_help_create_draft(
-       '${A.leader_country}'::uuid, null, 'XSS <script>alert(1)</script>', 'other',
+       '${A.leader_country}'::uuid, null, 'XSS <script>alert(1)</script>', 'medical',
        '<img src=x onerror=alert(1)>javascript:alert(1)', 'obj', 'EUR', 100
      ) into v_res;
      select description into v_desc from public.community_help_requests where id = (v_res->>'id')::uuid;
@@ -393,6 +393,29 @@ T('leader_note never leaks through the public list RPC',
      from public.community_help_public_list('${A.leader_country}'::uuid) l
     where l.id = (select val::uuid from t_state where key='req');`,
   (r) => r[0].leaks === false);
+
+T("category='other' requires category_other; a non-'other' category ignores it",
+  `create temp table if not exists t_state (key text primary key, val text);
+   do $$
+   declare v_blocked boolean := false; v_res jsonb; v_stored text;
+   begin
+     ${claimsSql(A.member)}
+     begin
+       perform public.community_help_create_draft(
+         '${A.leader_country}'::uuid, null, 'no category text', 'other',
+         'desc', 'obj', 'EUR', 100, null);
+     exception when others then v_blocked := true;
+     end;
+     select public.community_help_create_draft(
+       '${A.leader_country}'::uuid, null, 'with category text', 'other',
+       'desc', 'obj', 'EUR', 100, 'Custom emigration situation'
+     ) into v_res;
+     select category_other into v_stored from public.community_help_requests where id = (v_res->>'id')::uuid;
+     insert into t_state values ('r', jsonb_build_object('blocked', v_blocked, 'stored', v_stored)::text)
+       on conflict (key) do update set val = excluded.val;
+   end $$;
+   select val::jsonb as r from t_state where key='r';`,
+  (r) => r[0].r.blocked === true && r[0].r.stored === 'Custom emigration situation');
 
 if (HAVE_CITY_LEADER) {
   T('F: a city leader from a different city cannot approve this request',

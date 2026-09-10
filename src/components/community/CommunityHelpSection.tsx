@@ -108,6 +108,9 @@ function HelpCard({ row, onContribute }: { row: HelpPublicListRow; onContribute:
 
       <div>
         <h3 className="text-sm font-semibold leading-snug text-foreground">{row.title}</h3>
+        <span className="mt-1 inline-block text-[11px] font-bold uppercase tracking-wide text-accent">
+          {row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`)}
+        </span>
         <p className="mt-1 line-clamp-3 text-xs font-semibold text-muted-foreground">{row.description}</p>
       </div>
 

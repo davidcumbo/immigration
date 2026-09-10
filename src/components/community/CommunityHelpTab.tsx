@@ -37,6 +37,10 @@ const STATUS_TONE: Record<HelpStatus, 'neutral' | 'accent' | 'danger' | 'muted'>
   cancelled: 'muted',
 };
 
+function categoryLabel(t: (key: string) => string, row: { category: string; category_other: string | null }): string {
+  return row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`);
+}
+
 function StatusBadge({ status }: { status: HelpStatus }) {
   const { t } = useLanguage();
   const labels: Record<HelpStatus, string> = {
@@ -227,6 +231,9 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                     </td>
                     <td className="px-6 py-4 text-sm font-semibold text-muted-foreground max-w-xs truncate">
                       {row.title}
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-accent">
+                        {categoryLabel(t, row)}
+                      </span>
                       <span className="block text-xs font-bold text-muted-foreground/70">
                         {formatDateTime(row.submitted_at, language)}
                       </span>
@@ -266,6 +273,7 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                       <p className="text-sm font-semibold text-foreground truncate">{row.title}</p>
                       <StatusBadge status={row.status} />
                     </div>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-accent">{categoryLabel(t, row)}</p>
                     <p className="text-xs font-bold text-muted-foreground">
                       {displayName({ full_name: row.requester_name, username: row.requester_username })} · {row.city || row.country_name}
                     </p>

@@ -2,18 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { CommunityModal } from './CommunityModal';
-import { fetchAllCountries, type GeoRow } from '../../lib/referenceGeo';
 import { getCurrencies, type Currency } from '../../lib/financeClient';
 import { useHelpChapters, useCreateHelpDraft, useUpdateHelpDraft, useSubmitHelpRequest } from '../../hooks/queries/useCommunityManagement';
 import {
-  calculateHelpSplit, HELP_CATEGORIES,
-  type HelpCategory, type HelpDraftInput, type HelpDraftResult, type HelpSplit,
+  calculateHelpSplit, fetchMyCommunityCountries, HELP_CATEGORIES,
+  type HelpCategory, type HelpDraftInput, type HelpDraftResult, type HelpSplit, type MyCommunityCountry,
 } from '../../lib/communityClient';
 import { errorMessage, fieldClass, formatMoney, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 5000;
 const OBJECTIVE_MAX = 2000;
+const CATEGORY_OTHER_MAX = 100;
 
 export interface HelpDraftExisting {
   id: string;
@@ -21,6 +21,7 @@ export interface HelpDraftExisting {
   localChapterId: string | null;
   title: string;
   category: HelpCategory;
+  categoryOther: string | null;
   description: string;
   objective: string;
   currency: string;
@@ -45,12 +46,14 @@ export function CommunityHelpCreateModal({
 }) {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
-  const [countries, setCountries] = useState<GeoRow[]>([]);
+  const [countries, setCountries] = useState<MyCommunityCountry[]>([]);
+  const [countriesLoaded, setCountriesLoaded] = useState(false);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [countryId, setCountryId] = useState(existing?.countryId ?? '');
   const [chapterId, setChapterId] = useState(existing?.localChapterId ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
   const [category, setCategory] = useState<HelpCategory>(existing?.category ?? 'medical');
+  const [categoryOther, setCategoryOther] = useState(existing?.categoryOther ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
   const [objective, setObjective] = useState(existing?.objective ?? '');
   const [currency, setCurrency] = useState(existing?.currency ?? '');
@@ -66,8 +69,15 @@ export function CommunityHelpCreateModal({
   const submitRequest = useSubmitHelpRequest();
 
   useEffect(() => {
-    fetchAllCountries().then(setCountries);
+    fetchMyCommunityCountries().then((rows) => {
+      setCountries(rows);
+      setCountriesLoaded(true);
+      // A member with exactly one in-person community never has to pick it —
+      // one less step, and there is nothing else it could meaningfully be.
+      if (!existing && rows.length === 1) setCountryId(rows[0].id);
+    });
     getCurrencies().then((rows) => setCurrencies(rows.filter((c) => c.is_active)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -84,13 +94,14 @@ export function CommunityHelpCreateModal({
   const chapters = chaptersQuery.data ?? [];
   const parsedTarget = parseFloat(targetAmount);
   const canSave = !!countryId && !!title.trim() && !!description.trim() && !!objective.trim()
-    && !!currency && parsedTarget > 0;
+    && !!currency && parsedTarget > 0 && (category !== 'other' || !!categoryOther.trim());
 
   const buildInput = (): HelpDraftInput => ({
     countryId,
     localChapterId: chapterId || null,
     title: title.trim(),
     category,
+    categoryOther: category === 'other' ? categoryOther.trim() : null,
     description: description.trim(),
     objective: objective.trim(),
     currency,
@@ -136,12 +147,25 @@ export function CommunityHelpCreateModal({
 
   const busy = createDraft.isPending || updateDraft.isPending || submitRequest.isPending || submitting;
 
+  if (countriesLoaded && countries.length === 0 && !existing) {
+    return (
+      <CommunityModal title={t('cmHelpCreateTitle')} onClose={onClose}>
+        <p className="text-sm font-semibold text-muted-foreground">{t('cmHelpNoInPersonCommunity')}</p>
+        <div className="flex justify-end pt-4">
+          <button type="button" onClick={onClose} className={secondaryButtonClass}>{t('close')}</button>
+        </div>
+      </CommunityModal>
+    );
+  }
+
   return (
     <CommunityModal title={t('cmHelpCreateTitle')} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-xs font-bold text-muted-foreground">{t('cmHelpCreateIntro')}</p>
 
         <Field label={t('country')}>
+          {/* Only the member's own in-person communities — never a free
+              "any country" list, and never freely typed. */}
           <select
             value={countryId}
             onChange={(e) => { setCountryId(e.target.value); setChapterId(''); }}
@@ -175,6 +199,17 @@ export function CommunityHelpCreateModal({
             {HELP_CATEGORIES.map((c) => <option key={c} value={c}>{t(`cmHelpCategory_${c}`)}</option>)}
           </select>
         </Field>
+
+        {category === 'other' && (
+          <Field label={t('cmHelpFieldCategoryOther')}>
+            <input
+              value={categoryOther}
+              onChange={(e) => setCategoryOther(e.target.value.slice(0, CATEGORY_OTHER_MAX))}
+              maxLength={CATEGORY_OTHER_MAX}
+              className={fieldClass}
+            />
+          </Field>
+        )}
 
         <Field label={t('cmHelpFieldDescription')}>
           <textarea

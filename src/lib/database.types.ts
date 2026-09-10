@@ -2200,6 +2200,7 @@ export type Database = {
       community_help_requests: {
         Row: {
           category: string
+          category_other: string | null
           closed_at: string | null
           community_id: string
           created_at: string
@@ -2222,6 +2223,7 @@ export type Database = {
         }
         Insert: {
           category: string
+          category_other?: string | null
           closed_at?: string | null
           community_id: string
           created_at?: string
@@ -2244,6 +2246,7 @@ export type Database = {
         }
         Update: {
           category?: string
+          category_other?: string | null
           closed_at?: string | null
           community_id?: string
           created_at?: string
@@ -10129,6 +10132,7 @@ export type Database = {
       community_help_create_draft: {
         Args: {
           p_category: string
+          p_category_other?: string
           p_country_id: string
           p_currency: string
           p_description: string
@@ -10150,6 +10154,7 @@ export type Database = {
         }
         Returns: {
           category: string
+          category_other: string
           city: string
           confirmed_gross: number
           contributor_count: number
@@ -10182,6 +10187,7 @@ export type Database = {
         Args: never
         Returns: {
           category: string
+          category_other: string
           city: string
           confirmed_gross: number
           contributor_count: number
@@ -10253,6 +10259,7 @@ export type Database = {
         }
         Returns: {
           category: string
+          category_other: string
           city: string
           confirmed_gross: number
           contributor_count: number
@@ -10295,6 +10302,7 @@ export type Database = {
       community_help_update_draft: {
         Args: {
           p_category: string
+          p_category_other?: string
           p_country_id: string
           p_currency: string
           p_description: string

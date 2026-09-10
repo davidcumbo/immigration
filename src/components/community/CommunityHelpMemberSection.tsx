@@ -93,6 +93,9 @@ export function CommunityHelpMemberSection() {
                   <p className="truncate text-sm font-bold text-foreground">{row.title}</p>
                   <Badge tone={STATUS_TONE[row.status]}>{statusLabel(row.status)}</Badge>
                 </div>
+                <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-accent">
+                  {row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`)}
+                </p>
                 <p className="mt-1 text-xs font-semibold text-muted-foreground">
                   {row.city || row.country_name} · {formatMoney(row.confirmed_gross, row.currency, language)} / {formatMoney(row.target_amount, row.currency, language)} ({row.progress_pct}%)
                 </p>
