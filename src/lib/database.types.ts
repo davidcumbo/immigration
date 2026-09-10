@@ -10938,6 +10938,7 @@ export type Database = {
         }[]
       }
       get_poll_results: { Args: { p_poll_id: string }; Returns: Json }
+      get_profile_by_id: { Args: { p_user_id: string }; Returns: Json }
       get_turismo_post_by_id: {
         Args: { p_post_id: string }
         Returns: {

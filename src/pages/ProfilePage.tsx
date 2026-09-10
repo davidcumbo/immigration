@@ -113,6 +113,17 @@ export function ProfilePage() {
         // the same PostgREST rows, just fetched through the Worker's cache instead.
         if (cached) return cached.profile as any;
       }
+      if (!isOwnProfile) {
+        // Routed through an RPC rather than a direct `profiles` select: a block in either
+        // direction must hide the other person's profile page (see
+        // 20260910240000_block_hides_profile_page.sql), and profiles' own SELECT policy is
+        // USING(true) — correct for rendering authorship elsewhere, wrong for "open this
+        // person's profile". The RPC returns null for a block, same as a deleted profile,
+        // and the existing `!profile` branch below already renders that.
+        const { data, error } = await supabase.rpc('get_profile_by_id', { p_user_id: effectiveId });
+        if (error) throw error;
+        return data;
+      }
       const { data, error } = await supabase
         .from('profiles')
         // Named columns, not `*`: profiles is column-restricted, and a public

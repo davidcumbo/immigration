@@ -2638,6 +2638,31 @@ async function handleProfileView(request: Request, url: URL, env: Env): Promise<
   const profileId = url.searchParams.get("id");
   if (!profileId) return json({ error: "Missing id." }, 400);
 
+  // A block hides the profile in EITHER direction, checked uncached on every request,
+  // BEFORE the shared cache below. loadProfileView()'s payload is cached under a key keyed
+  // only by profileId — that projection is identical for every non-blocked viewer, which is
+  // exactly what makes it safe to share — so a viewer-specific decision like this one must
+  // never be folded into it. It has to gate access to the cache instead of living inside it,
+  // or a viewer with no block would warm the cache and a blocked viewer would then read it
+  // straight through.
+  if (userId !== profileId) {
+    // Best-effort: a transient failure here must not 500 the whole profile view, so it
+    // fails open into the normal (unblocked) path rather than taking the page down.
+    const blockCheck = await callUserRpc(
+      "users_are_blocked",
+      { p_a: userId, p_b: profileId },
+      token,
+      env,
+    ).catch(() => ({ ok: false, status: 0, data: null }));
+    if (blockCheck.ok && blockCheck.data === true) {
+      return json(
+        { profile: null, posts: [], reposts: [], journeys: [], businessProfile: null },
+        200,
+        { "Cache-Control": "private, max-age=60", "Vary": "Authorization" },
+      );
+    }
+  }
+
   const payload = await loadProfileView(env, token, profileId);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
