@@ -14,6 +14,7 @@ const pt: Record<string, string> = {
   "recBlocked": "Bloqueada",
   "recMuted": "Silenciada",
   "recUnblock": "Desbloquear",
+  "recBlockedEmpty": "Ainda não bloqueou nem silenciou ninguém.",
   // Unified recommendation engine: reason codes, negative feedback,
   // and the Settings > Content preferences panel.
   "recReasonSocial": "Porque interage com pessoas semelhantes",

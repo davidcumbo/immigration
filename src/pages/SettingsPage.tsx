@@ -23,7 +23,8 @@ import {
   Sun,
   Moon,
   Briefcase,
-  Heart
+  Heart,
+  ShieldOff
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Avatar } from '../components/Avatar';
@@ -42,6 +43,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
+import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
@@ -759,6 +761,16 @@ export function SettingsPage() {
                         {t('mfaSectionTitle') || 'Autenticação de dois fatores'}
                       </h4>
                       <TwoFactorSettings />
+                    </div>
+
+                    {/* Blocked/muted profiles — moved here from Settings > Preferences: this
+                        is a privacy and safety control, not a content-personalization one. */}
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground mb-4 flex items-center gap-2">
+                        <ShieldOff size={16} className="text-muted-foreground" />
+                        {t('recBlockedLabel')}
+                      </h4>
+                      <BlockedAccounts />
                     </div>
 
                     <div className="pt-8 border-t border-border">

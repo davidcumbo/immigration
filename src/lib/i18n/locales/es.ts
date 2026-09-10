@@ -14,6 +14,7 @@ const es: Record<string, string> = {
   "recBlocked": "Bloqueada",
   "recMuted": "Silenciada",
   "recUnblock": "Desbloquear",
+  "recBlockedEmpty": "Aún no ha bloqueado ni silenciado a nadie.",
   // Unified recommendation engine: reason codes, negative feedback,
   // and the Settings > Content preferences panel.
   "recReasonSocial": "Porque interactúa con personas similares",
