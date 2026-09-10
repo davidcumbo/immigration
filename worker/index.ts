@@ -1925,11 +1925,28 @@ const callOpenAIFallback = (
   }, opts.timeoutMs);
 };
 
-// A zero-latency heuristic — not a model call — so classification never costs more
-// time than the routing decision saves. Short, single-idea turns (typical of
-// Panfilo's field-collection questions: "Angola", "Estudo", "luanda") go to the fast
-// tier; anything longer or asking for comparison/explanation gets the reasoning tier.
-export function classifyChatTier(messages: ChatTurn[]): "fast" | "reasoning" {
+// Panfilo's discovery-chat system prompt (see discoveryFastSystemPrompt in
+// MyJourneyPage.tsx) is the only caller that ever emits [FIELD_REQUEST]/[DOCUMENT_REQUEST]/
+// [FINAL_PLAN] markers, and it needs the model to reproduce that exact JSON syntax
+// reliably — a structured-output task the fast tier is measurably worse at (confirmed live:
+// it silently skipped the marker on short replies during rollout testing). Almost every
+// substantive Panfilo turn is a candidate to emit one of these markers, and those turns are
+// overwhelmingly short user answers ("Angola", "Sim", "Estudo") that the length heuristic
+// below would otherwise send to the fast tier — exactly where reliability matters most. Only
+// the opening exchange (before "Verificação inicial concluída: sim" appears in ESTADO
+// ATUAL) is truly marker-free: that phase is a fixed Sim/Não button flow with no JSON output
+// at all, so it's the one part of Panfilo safe to fast-track.
+function isMarkerReliabilitySensitive(system: string): boolean {
+  return system.includes("[FIELD_REQUEST]") && system.includes("Verificação inicial concluída: sim");
+}
+
+// A zero-latency heuristic — not a model call — so classification never costs more time
+// than the routing decision saves. isMarkerReliabilitySensitive covers virtually all of
+// Panfilo (everything past its opening exchange); the length/keyword checks below mainly
+// end up governing the general site-wide chatbot, which never emits structured markers and
+// benefits fully from the fast tier on short, simple turns.
+export function classifyChatTier(messages: ChatTurn[], system?: string): "fast" | "reasoning" {
+  if (system && isMarkerReliabilitySensitive(system)) return "reasoning";
   const last = messages[messages.length - 1];
   if (!last || last.role !== "user") return "reasoning";
   const text = last.content.trim();
@@ -2136,7 +2153,9 @@ async function handleChat(request: Request, env: Env, ctx: ExecutionContext): Pr
   const reasoningEffort = "low" as const;
   // Tier selection happens on the original messages (pre-dateContext), not `conversation` —
   // the appended date/timezone suffix is routing noise, not a signal about complexity.
-  const tier = classifyChatTier(messages);
+  // baseSystem (not the dated/assembled conversation) is what carries Panfilo's own
+  // ESTADO ATUAL markers that isMarkerReliabilitySensitive looks for.
+  const tier = classifyChatTier(messages, baseSystem);
 
   try {
     const sessionAffinity = await chatSessionAffinity(userId, env);

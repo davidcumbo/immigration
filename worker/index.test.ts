@@ -498,6 +498,22 @@ describe('classifyChatTier (fast vs reasoning model routing)', () => {
     expect(classifyChatTier([])).toBe('reasoning');
     expect(classifyChatTier([{ role: 'assistant', content: 'oi' }])).toBe('reasoning');
   });
+
+  const panfiloSystemBefore = 'Só podes criar um input usando [FIELD_REQUEST]{"field":"nome"}[/FIELD_REQUEST].\nVerificação inicial concluída: não.';
+  const panfiloSystemAfter = 'Só podes criar um input usando [FIELD_REQUEST]{"field":"nome"}[/FIELD_REQUEST].\nVerificação inicial concluída: sim.';
+
+  it('still uses the fast tier for short Panfilo turns before the initial understanding check passes', () => {
+    expect(classifyChatTier([{ role: 'user', content: 'Sim' }], panfiloSystemBefore)).toBe('fast');
+  });
+
+  it('forces the reasoning tier for a short Panfilo turn once the understanding check has passed, even though length alone would route it fast', () => {
+    expect(classifyChatTier([{ role: 'user', content: 'Angola' }], panfiloSystemAfter)).toBe('reasoning');
+  });
+
+  it('does not force reasoning for a system prompt without the FIELD_REQUEST marker (the general site-wide chatbot)', () => {
+    const genericSystem = 'És um assistente da HIMMIH.\nVerificação inicial concluída: sim.';
+    expect(classifyChatTier([{ role: 'user', content: 'Angola' }], genericSystem)).toBe('fast');
+  });
 });
 
 describe('streaming chat failover, privacy, and plan limits', () => {
