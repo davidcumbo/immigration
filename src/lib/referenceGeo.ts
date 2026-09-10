@@ -104,3 +104,9 @@ export async function fetchCountriesByContinent(continentId: string): Promise<Ge
   const wanted = String(continentId);
   return countries.filter((country) => String(country.continent_id ?? '') === wanted);
 }
+
+/** All countries, unfiltered — for pickers that are not continent-scoped
+ *  (e.g. the Community Help creation form's country selector). */
+export async function fetchAllCountries(): Promise<GeoRow[]> {
+  return (await loadGeo()).countries;
+}

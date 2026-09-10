@@ -4,6 +4,7 @@ import {
   CalendarDays,
   FileText,
   HandCoins,
+  HandHeart,
   LayoutDashboard,
   MapPin,
   MessageSquare,
@@ -25,6 +26,7 @@ import { CommunityTeamTab } from './CommunityTeamTab';
 import { CommunityCitiesTab } from './CommunityCitiesTab';
 import { CommunityEventsTab } from './CommunityEventsTab';
 import { CommunityContributionsTab } from './CommunityContributionsTab';
+import { CommunityHelpTab } from './CommunityHelpTab';
 import { CommunityCommunicationsTab } from './CommunityCommunicationsTab';
 import { CommunityIncidentsTab } from './CommunityIncidentsTab';
 import { CommunityReportsTab } from './CommunityReportsTab';
@@ -158,6 +160,7 @@ export function CommunityManagementPanel({
     cities: t('cmTabCities'),
     events: t('cmTabEvents'),
     contributions: t('cmTabContributions'),
+    help: t('cmTabHelp'),
     communications: t('cmTabCommunications'),
     incidents: t('cmTabIncidents'),
     reports: t('cmTabReports'),
@@ -171,6 +174,7 @@ export function CommunityManagementPanel({
     cities: MapPin,
     events: CalendarDays,
     contributions: HandCoins,
+    help: HandHeart,
     communications: MessageSquare,
     incidents: ShieldAlert,
     reports: FileText,
@@ -278,6 +282,7 @@ export function CommunityManagementPanel({
       {activeTab === 'cities' && <CommunityCitiesTab {...tabProps} />}
       {activeTab === 'events' && <CommunityEventsTab {...tabProps} />}
       {activeTab === 'contributions' && <CommunityContributionsTab {...tabProps} />}
+      {activeTab === 'help' && <CommunityHelpTab {...tabProps} />}
       {activeTab === 'communications' && <CommunityCommunicationsTab {...tabProps} />}
       {activeTab === 'incidents' && <CommunityIncidentsTab {...tabProps} />}
       {activeTab === 'reports' && <CommunityReportsTab {...tabProps} />}

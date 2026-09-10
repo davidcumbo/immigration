@@ -1626,6 +1626,48 @@ export type Database = {
           },
         ]
       }
+      chat_history: {
+        Row: {
+          answer: string
+          created_at: string
+          event_id: string
+          id: string
+          question: string
+          user_id: string
+        }
+        Insert: {
+          answer: string
+          created_at?: string
+          event_id: string
+          id?: string
+          question: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          question?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comment_likes: {
         Row: {
           author_id: string
@@ -1734,6 +1776,38 @@ export type Database = {
             columns: ["short_id"]
             isOneToOne: false
             referencedRelation: "shorts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      communities: {
+        Row: {
+          country_id: string
+          created_at: string
+          id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          country_id: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          country_id?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "communities_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: true
+            referencedRelation: "countries"
             referencedColumns: ["id"]
           },
         ]
@@ -1866,18 +1940,27 @@ export type Database = {
       community_contributions: {
         Row: {
           amount: number
+          beneficiary_amount: number | null
           city: string | null
           city_key: string | null
-          confirmed_at: string
+          confirmed_at: string | null
           confirmed_by: string | null
           country_id: string
           created_at: string
           currency: string
           declared_at: string | null
-          event_id: string
+          event_id: string | null
+          help_request_id: string | null
           id: string
+          idempotency_key: string | null
           note: string | null
+          platform_amount: number | null
+          platform_fee_bps: number | null
           registration_id: string | null
+          rejected_at: string | null
+          rejected_by: string | null
+          rejection_reason: string | null
+          source_type: string | null
           status: string
           user_id: string
           void_reason: string | null
@@ -1886,18 +1969,27 @@ export type Database = {
         }
         Insert: {
           amount: number
+          beneficiary_amount?: number | null
           city?: string | null
           city_key?: string | null
-          confirmed_at?: string
+          confirmed_at?: string | null
           confirmed_by?: string | null
           country_id: string
           created_at?: string
           currency: string
           declared_at?: string | null
-          event_id: string
+          event_id?: string | null
+          help_request_id?: string | null
           id?: string
+          idempotency_key?: string | null
           note?: string | null
+          platform_amount?: number | null
+          platform_fee_bps?: number | null
           registration_id?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          source_type?: string | null
           status?: string
           user_id: string
           void_reason?: string | null
@@ -1906,18 +1998,27 @@ export type Database = {
         }
         Update: {
           amount?: number
+          beneficiary_amount?: number | null
           city?: string | null
           city_key?: string | null
-          confirmed_at?: string
+          confirmed_at?: string | null
           confirmed_by?: string | null
           country_id?: string
           created_at?: string
           currency?: string
           declared_at?: string | null
-          event_id?: string
+          event_id?: string | null
+          help_request_id?: string | null
           id?: string
+          idempotency_key?: string | null
           note?: string | null
+          platform_amount?: number | null
+          platform_fee_bps?: number | null
           registration_id?: string | null
+          rejected_at?: string | null
+          rejected_by?: string | null
+          rejection_reason?: string | null
+          source_type?: string | null
           status?: string
           user_id?: string
           void_reason?: string | null
@@ -1954,10 +2055,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "community_contributions_help_request_id_fkey"
+            columns: ["help_request_id"]
+            isOneToOne: false
+            referencedRelation: "community_help_requests"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "community_contributions_registration_id_fkey"
             columns: ["registration_id"]
             isOneToOne: false
             referencedRelation: "event_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_rejected_by_fkey"
+            columns: ["rejected_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_contributions_rejected_by_fkey"
+            columns: ["rejected_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
             referencedColumns: ["id"]
           },
           {
@@ -1995,6 +2117,7 @@ export type Database = {
           banner_url: string | null
           category: string | null
           color: string | null
+          community_id: string | null
           country_code: string | null
           created_at: string | null
           created_by: string | null
@@ -2009,6 +2132,7 @@ export type Database = {
           banner_url?: string | null
           category?: string | null
           color?: string | null
+          community_id?: string | null
           country_code?: string | null
           created_at?: string | null
           created_by?: string | null
@@ -2023,6 +2147,7 @@ export type Database = {
           banner_url?: string | null
           category?: string | null
           color?: string | null
+          community_id?: string | null
           country_code?: string | null
           created_at?: string | null
           created_by?: string | null
@@ -2033,7 +2158,211 @@ export type Database = {
           members_count?: number | null
           name?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "community_groups_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_help_currency_limits: {
+        Row: {
+          currency: string
+          max_target_amount: number
+          min_target_amount: number
+          updated_at: string
+        }
+        Insert: {
+          currency: string
+          max_target_amount: number
+          min_target_amount: number
+          updated_at?: string
+        }
+        Update: {
+          currency?: string
+          max_target_amount?: number
+          min_target_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_help_currency_limits_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: true
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      community_help_requests: {
+        Row: {
+          category: string
+          closed_at: string | null
+          community_id: string
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          leader_note: string | null
+          local_chapter_id: string | null
+          objective: string
+          rejection_reason: string | null
+          requester_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string | null
+          suspension_reason: string | null
+          target_amount: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          closed_at?: string | null
+          community_id: string
+          created_at?: string
+          currency: string
+          description: string
+          id?: string
+          leader_note?: string | null
+          local_chapter_id?: string | null
+          objective: string
+          rejection_reason?: string | null
+          requester_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          suspension_reason?: string | null
+          target_amount: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          closed_at?: string | null
+          community_id?: string
+          created_at?: string
+          currency?: string
+          description?: string
+          id?: string
+          leader_note?: string | null
+          local_chapter_id?: string | null
+          objective?: string
+          rejection_reason?: string | null
+          requester_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          suspension_reason?: string | null
+          target_amount?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_help_requests_chapter_fk"
+            columns: ["local_chapter_id", "community_id"]
+            isOneToOne: false
+            referencedRelation: "community_local_chapters"
+            referencedColumns: ["id", "community_id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "financial_currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "community_help_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_help_settings: {
+        Row: {
+          creation_cooldown_hours: number
+          default_max_target: number
+          default_min_target: number
+          id: number
+          max_active_requests_per_member: number
+          platform_fee_bps: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          creation_cooldown_hours?: number
+          default_max_target?: number
+          default_min_target?: number
+          id?: number
+          max_active_requests_per_member?: number
+          platform_fee_bps?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          creation_cooldown_hours?: number
+          default_max_target?: number
+          default_min_target?: number
+          id?: number
+          max_active_requests_per_member?: number
+          platform_fee_bps?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_help_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       community_incident_updates: {
         Row: {
@@ -2189,6 +2518,44 @@ export type Database = {
             columns: ["subject_user_id"]
             isOneToOne: false
             referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_local_chapters: {
+        Row: {
+          city: string
+          city_key: string | null
+          community_id: string
+          created_at: string
+          id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          city: string
+          city_key?: string | null
+          community_id: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          city?: string
+          city_key?: string | null
+          community_id?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "community_local_chapters_community_id_fkey"
+            columns: ["community_id"]
+            isOneToOne: false
+            referencedRelation: "communities"
             referencedColumns: ["id"]
           },
         ]
@@ -2757,6 +3124,8 @@ export type Database = {
           is_read: boolean | null
           receiver_id: string
           sender_id: string
+          story_id: string | null
+          story_preview_url: string | null
         }
         Insert: {
           accommodation_id?: string | null
@@ -2767,6 +3136,8 @@ export type Database = {
           is_read?: boolean | null
           receiver_id: string
           sender_id: string
+          story_id?: string | null
+          story_preview_url?: string | null
         }
         Update: {
           accommodation_id?: string | null
@@ -2777,6 +3148,8 @@ export type Database = {
           is_read?: boolean | null
           receiver_id?: string
           sender_id?: string
+          story_id?: string | null
+          story_preview_url?: string | null
         }
         Relationships: [
           {
@@ -2805,6 +3178,13 @@ export type Database = {
             columns: ["sender_id"]
             isOneToOne: false
             referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_messages_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "turismo_posts"
             referencedColumns: ["id"]
           },
         ]
@@ -5006,6 +5386,57 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      moderation_log: {
+        Row: {
+          categories: string[]
+          content_type: string
+          created_at: string
+          event_id: string
+          id: string
+          model: string | null
+          target_id: string
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          categories?: string[]
+          content_type: string
+          created_at?: string
+          event_id: string
+          id?: string
+          model?: string | null
+          target_id: string
+          user_id: string
+          verdict: string
+        }
+        Update: {
+          categories?: string[]
+          content_type?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          model?: string | null
+          target_id?: string
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moderation_log_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moderation_log_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
@@ -9503,6 +9934,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      community_chapter_for_city: {
+        Args: { p_city: string; p_community_id: string }
+        Returns: string
+      }
       community_cities: {
         Args: { p_country_id: string }
         Returns: {
@@ -9647,6 +10082,237 @@ export type Database = {
           title: string
           total_count: number
         }[]
+      }
+      community_help_admin_set_currency_limit: {
+        Args: {
+          p_currency: string
+          p_max_target_amount: number
+          p_min_target_amount: number
+        }
+        Returns: Json
+      }
+      community_help_admin_update_settings: {
+        Args: {
+          p_creation_cooldown_hours: number
+          p_default_max_target: number
+          p_default_min_target: number
+          p_max_active_requests_per_member: number
+          p_platform_fee_bps: number
+        }
+        Returns: Json
+      }
+      community_help_calculate_split: {
+        Args: { p_fee_bps?: number; p_gross_amount: number }
+        Returns: {
+          beneficiary_amount: number
+          platform_amount: number
+          platform_fee_bps: number
+        }[]
+      }
+      community_help_cancel: {
+        Args: { p_reason?: string; p_request_id: string }
+        Returns: Json
+      }
+      community_help_close: { Args: { p_request_id: string }; Returns: Json }
+      community_help_confirm_contribution: {
+        Args: { p_contribution_id: string; p_note?: string }
+        Returns: Json
+      }
+      community_help_contribute: {
+        Args: {
+          p_amount: number
+          p_idempotency_key: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      community_help_create_draft: {
+        Args: {
+          p_category: string
+          p_country_id: string
+          p_currency: string
+          p_description: string
+          p_local_chapter_id: string
+          p_objective: string
+          p_target_amount: number
+          p_title: string
+        }
+        Returns: Json
+      }
+      community_help_detail: { Args: { p_request_id: string }; Returns: Json }
+      community_help_leader_queue: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_limit?: number
+          p_offset?: number
+          p_status?: string
+        }
+        Returns: {
+          category: string
+          city: string
+          confirmed_gross: number
+          contributor_count: number
+          country_name: string
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          leader_note: string
+          objective: string
+          progress_pct: number
+          rejection_reason: string
+          requester_avatar_url: string
+          requester_id: string
+          requester_name: string
+          requester_trust_count: number
+          requester_username: string
+          reviewed_at: string
+          reviewed_by_name: string
+          status: string
+          submitted_at: string
+          suspension_reason: string
+          target_amount: number
+          title: string
+          total_count: number
+        }[]
+      }
+      community_help_my_participation: { Args: never; Returns: Json }
+      community_help_my_requests: {
+        Args: never
+        Returns: {
+          category: string
+          city: string
+          confirmed_gross: number
+          contributor_count: number
+          country_name: string
+          created_at: string
+          currency: string
+          id: string
+          progress_pct: number
+          rejection_reason: string
+          reviewed_at: string
+          status: string
+          submitted_at: string
+          suspension_reason: string
+          target_amount: number
+          title: string
+        }[]
+      }
+      community_help_notify_leaders: {
+        Args: {
+          p_city: string
+          p_content: string
+          p_country_id: string
+          p_dedupe_prefix: string
+          p_link: string
+          p_title: string
+          p_type: string
+        }
+        Returns: undefined
+      }
+      community_help_notify_user: {
+        Args: {
+          p_content: string
+          p_dedupe_key: string
+          p_link: string
+          p_title: string
+          p_type: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      community_help_pending_contributions: {
+        Args: {
+          p_city?: string
+          p_country_id?: string
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          amount: number
+          avatar_url: string
+          contribution_id: string
+          currency: string
+          declared_at: string
+          full_name: string
+          help_request_id: string
+          help_request_title: string
+          total_count: number
+          user_id: string
+          username: string
+        }[]
+      }
+      community_help_public_list: {
+        Args: {
+          p_category?: string
+          p_country_id?: string
+          p_limit?: number
+          p_local_chapter_id?: string
+          p_offset?: number
+        }
+        Returns: {
+          category: string
+          city: string
+          confirmed_gross: number
+          contributor_count: number
+          country_name: string
+          created_at: string
+          currency: string
+          description: string
+          id: string
+          progress_pct: number
+          requester_avatar_url: string
+          requester_id: string
+          requester_name: string
+          requester_trust_count: number
+          requester_username: string
+          reviewed_at: string
+          status: string
+          target_amount: number
+          title: string
+          total_count: number
+        }[]
+      }
+      community_help_reject_contribution: {
+        Args: { p_contribution_id: string; p_reason: string }
+        Returns: Json
+      }
+      community_help_restore: { Args: { p_request_id: string }; Returns: Json }
+      community_help_review: {
+        Args: { p_decision: string; p_note?: string; p_request_id: string }
+        Returns: Json
+      }
+      community_help_submit: { Args: { p_request_id: string }; Returns: Json }
+      community_help_suspend: {
+        Args: { p_reason: string; p_request_id: string }
+        Returns: Json
+      }
+      community_help_sync_content_tag: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      community_help_update_draft: {
+        Args: {
+          p_category: string
+          p_country_id: string
+          p_currency: string
+          p_description: string
+          p_local_chapter_id: string
+          p_objective: string
+          p_request_id: string
+          p_target_amount: number
+          p_title: string
+        }
+        Returns: Json
+      }
+      community_help_validate_target: {
+        Args: { p_currency: string; p_target_amount: number }
+        Returns: undefined
+      }
+      community_id_for_country: {
+        Args: { p_country_id: string }
+        Returns: string
       }
       community_incidents_list: {
         Args: {
@@ -9820,6 +10486,14 @@ export type Database = {
       }
       community_scope_city_key: { Args: never; Returns: string }
       community_scope_country: { Args: never; Returns: string }
+      community_scope_of: {
+        Args: { p_chapter_id: string; p_community_id: string }
+        Returns: {
+          city: string
+          city_key: string
+          country_id: string
+        }[]
+      }
       community_send_communication: {
         Args: {
           p_body: string
@@ -10233,10 +10907,6 @@ export type Database = {
           views_count: number
         }[]
       }
-      get_turismo_post_by_id: {
-        Args: { p_post_id: string }
-        Returns: Database["public"]["Functions"]["get_paginated_turismo_posts"]["Returns"]
-      }
       get_paginated_turismo_posts: {
         Args: { p_cursor?: string; p_limit?: number }
         Returns: {
@@ -10260,6 +10930,28 @@ export type Database = {
         }[]
       }
       get_poll_results: { Args: { p_poll_id: string }; Returns: Json }
+      get_turismo_post_by_id: {
+        Args: { p_post_id: string }
+        Returns: {
+          avatar_url: string
+          background_id: string
+          created_at: string
+          description: string
+          duration_seconds: number
+          expires_at: string
+          full_name: string
+          height: number
+          id: string
+          media_type: string
+          media_url: string
+          poster_path: string
+          reactions_count: number
+          user_id: string
+          video_path: string
+          views_count: number
+          width: number
+        }[]
+      }
       get_turismo_post_viewers: {
         Args: { p_post_id: string }
         Returns: {
@@ -10626,6 +11318,10 @@ export type Database = {
         Returns: Json
       }
       rec_surface_events: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      rec_surface_help_requests: {
         Args: { p_limit?: number; p_offset?: number }
         Returns: Json
       }

@@ -739,3 +739,367 @@ export function fetchAudit(input: {
     p_offset: input.offset ?? 0,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Community Help
+//
+// The browser is never the financial authority here: calculateHelpSplit()
+// below is purely informational (a live 40/60 preview while the member
+// types), and the server independently recomputes the identical split inside
+// every create/submit/confirm RPC via the exact same SQL function. A
+// contribution's gross/platform/beneficiary amounts are never accepted as
+// client input anywhere in this module.
+// ---------------------------------------------------------------------------
+
+export const HELP_CATEGORIES = [
+  'medical', 'housing', 'education', 'legal', 'funeral', 'emergency', 'business_recovery', 'other',
+] as const;
+export type HelpCategory = (typeof HELP_CATEGORIES)[number];
+
+export const HELP_STATUSES = [
+  'draft', 'pending_review', 'active', 'rejected', 'suspended', 'goal_reached', 'closed', 'cancelled',
+] as const;
+export type HelpStatus = (typeof HELP_STATUSES)[number];
+
+export interface HelpChapterRow {
+  id: string;
+  city: string;
+}
+
+/** Active local chapters for a country's Community — the creation form's city
+ *  picker. A country with none yet is normal: the request simply stays
+ *  country-level (local_chapter_id null), reviewed by the National Leader. */
+export async function fetchHelpChapters(countryId: string): Promise<HelpChapterRow[]> {
+  const communityId = await rpc<string | null>('community_id_for_country', { p_country_id: countryId });
+  if (!communityId) return [];
+  const { data, error } = await supabase
+    .from('community_local_chapters')
+    .select('id,city')
+    .eq('community_id', communityId)
+    .eq('status', 'active')
+    .order('city');
+  if (error) throw new CommunityError(error.message, (error as { code?: string }).code);
+  return (data ?? []) as HelpChapterRow[];
+}
+
+export interface HelpCurrencyLimit {
+  currency: string;
+  min_target_amount: number;
+  max_target_amount: number;
+}
+
+/** Per-currency target bounds, for client-side form hints only — the server
+ *  re-validates against this exact same table inside create/update/submit. */
+export async function fetchHelpCurrencyLimits(): Promise<HelpCurrencyLimit[]> {
+  const { data, error } = await supabase.from('community_help_currency_limits').select('*');
+  if (error) throw new CommunityError(error.message, (error as { code?: string }).code);
+  return (data ?? []) as HelpCurrencyLimit[];
+}
+
+export interface HelpSplit {
+  platform_fee_bps: number;
+  platform_amount: number;
+  beneficiary_amount: number;
+}
+
+/** Live 40/60 preview while the member types the target amount. Informational
+ *  only — see the module note above. */
+export async function calculateHelpSplit(grossAmount: number): Promise<HelpSplit> {
+  const rows = await rpc<HelpSplit[]>('community_help_calculate_split', { p_gross_amount: grossAmount });
+  const row = rows?.[0];
+  if (!row) throw new CommunityError('Invalid amount', '22023');
+  return row;
+}
+
+export interface HelpDraftInput {
+  countryId: string;
+  localChapterId?: string | null;
+  title: string;
+  category: HelpCategory;
+  description: string;
+  objective: string;
+  currency: string;
+  targetAmount: number;
+}
+
+export interface HelpDraftResult {
+  id: string;
+  status: 'draft';
+  target_amount: number;
+  currency: string;
+  platform_fee_bps: number;
+  platform_amount: number;
+  beneficiary_amount: number;
+}
+
+export function createHelpDraft(input: HelpDraftInput) {
+  return rpc<HelpDraftResult>('community_help_create_draft', {
+    p_country_id: input.countryId,
+    p_local_chapter_id: input.localChapterId ?? null,
+    p_title: input.title,
+    p_category: input.category,
+    p_description: input.description,
+    p_objective: input.objective,
+    p_currency: input.currency,
+    p_target_amount: input.targetAmount,
+  });
+}
+
+export function updateHelpDraft(requestId: string, input: HelpDraftInput) {
+  return rpc<HelpDraftResult>('community_help_update_draft', {
+    p_request_id: requestId,
+    p_country_id: input.countryId,
+    p_local_chapter_id: input.localChapterId ?? null,
+    p_title: input.title,
+    p_category: input.category,
+    p_description: input.description,
+    p_objective: input.objective,
+    p_currency: input.currency,
+    p_target_amount: input.targetAmount,
+  });
+}
+
+export function submitHelpRequest(requestId: string) {
+  return rpc<{ ok: boolean; status: string }>('community_help_submit', { p_request_id: requestId });
+}
+
+/** Approve/reject a pending Help Request. Authorization is re-derived
+ *  server-side from the caller's leadership scope — requestId is a filter,
+ *  never a grant, exactly like reviewParticipation() above. */
+export function reviewHelpRequest(input: { requestId: string; decision: 'approve' | 'reject'; note?: string | null }) {
+  return rpc<{ ok: boolean; status: string }>('community_help_review', {
+    p_request_id: input.requestId,
+    p_decision: input.decision,
+    p_note: input.note ?? null,
+  });
+}
+
+export function suspendHelpRequest(input: { requestId: string; reason: string }) {
+  return rpc<{ ok: boolean; status: string }>('community_help_suspend', {
+    p_request_id: input.requestId,
+    p_reason: input.reason,
+  });
+}
+
+export function restoreHelpRequest(requestId: string) {
+  return rpc<{ ok: boolean; status: string }>('community_help_restore', { p_request_id: requestId });
+}
+
+export function cancelHelpRequest(input: { requestId: string; reason?: string | null }) {
+  return rpc<{ ok: boolean; status: string }>('community_help_cancel', {
+    p_request_id: input.requestId,
+    p_reason: input.reason ?? null,
+  });
+}
+
+export function closeHelpRequest(requestId: string) {
+  return rpc<{ ok: boolean; status: string }>('community_help_close', { p_request_id: requestId });
+}
+
+/** idempotencyKey must be a fresh UUID generated once per donation attempt
+ *  (e.g. `crypto.randomUUID()` when the form opens) and reused verbatim across
+ *  retries of that SAME attempt — never regenerated per retry, or the
+ *  idempotency guarantee this depends on is defeated. */
+export function contributeToHelpRequest(input: { requestId: string; amount: number; idempotencyKey: string }) {
+  return rpc<{ id: string; status: 'pending'; amount: number; currency: string; replay?: boolean }>(
+    'community_help_contribute',
+    { p_request_id: input.requestId, p_amount: input.amount, p_idempotency_key: input.idempotencyKey },
+  );
+}
+
+export interface HelpConfirmResult {
+  ok: boolean;
+  status: 'confirmed';
+  confirmed_total: number;
+  target_amount: number;
+  request_status: HelpStatus;
+  platform_amount: number;
+  beneficiary_amount: number;
+}
+
+/** The authoritative 40/60 split, computed server-side at the moment of
+ *  confirmation and returned here for the leader's UI — never taken from the
+ *  client, never the browser's earlier preview value. */
+export function confirmHelpContribution(input: { contributionId: string; note?: string | null }) {
+  return rpc<HelpConfirmResult>('community_help_confirm_contribution', {
+    p_contribution_id: input.contributionId,
+    p_note: input.note ?? null,
+  });
+}
+
+export function rejectHelpContribution(input: { contributionId: string; reason: string }) {
+  return rpc<{ ok: boolean; status: string }>('community_help_reject_contribution', {
+    p_contribution_id: input.contributionId,
+    p_reason: input.reason,
+  });
+}
+
+// Voiding a confirmed Help contribution reuses voidContribution() above —
+// community_void_contribution() was generalized to also cover help-sourced
+// rows, gated by community.help.manage instead of community.contributions.manage.
+
+export interface HelpPublicListRow {
+  id: string;
+  title: string;
+  category: HelpCategory;
+  description: string;
+  currency: string;
+  target_amount: number;
+  confirmed_gross: number;
+  progress_pct: number;
+  contributor_count: number;
+  status: HelpStatus;
+  country_name: string;
+  city: string | null;
+  requester_id: string;
+  requester_name: string | null;
+  requester_username: string | null;
+  requester_avatar_url: string | null;
+  requester_trust_count: number;
+  reviewed_at: string | null;
+  created_at: string;
+  total_count: number;
+}
+
+/** Approved Help Requests visible to the whole community — /community's
+ *  "Community Help" section. Only ever returns intentionally-public columns;
+ *  never leader_note/rejection_reason/suspension_reason. */
+export function fetchHelpPublicList(input: {
+  countryId?: string | null;
+  localChapterId?: string | null;
+  category?: HelpCategory | null;
+  limit?: number;
+  offset?: number;
+} = {}) {
+  return rpc<HelpPublicListRow[]>('community_help_public_list', {
+    p_country_id: input.countryId ?? null,
+    p_local_chapter_id: input.localChapterId ?? null,
+    p_category: input.category ?? null,
+    p_limit: input.limit ?? 12,
+    p_offset: input.offset ?? 0,
+  });
+}
+
+export interface HelpDetail {
+  id: string;
+  title: string;
+  category: HelpCategory;
+  description: string;
+  objective: string;
+  currency: string;
+  target_amount: number;
+  confirmed_gross: number;
+  progress_pct: number;
+  contributor_count: number;
+  status: HelpStatus;
+  country_name: string | null;
+  city: string | null;
+  requester_id: string;
+  requester_trust_count: number;
+  created_at: string;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  is_owner: boolean;
+  is_leader: boolean;
+  rejection_reason?: string | null;
+  suspension_reason?: string | null;
+  leader_note?: string | null;
+  reviewed_by_name?: string | null;
+}
+
+/** Mixed visibility in one call: rejection/suspension reasons only appear for
+ *  the owner or an in-scope leader; leader_note only for the leader. Not
+ *  found and not authorized are indistinguishable by design. */
+export function fetchHelpDetail(requestId: string) {
+  return rpc<HelpDetail>('community_help_detail', { p_request_id: requestId });
+}
+
+export interface HelpLeaderQueueRow extends HelpPublicListRow {
+  objective: string;
+  rejection_reason: string | null;
+  suspension_reason: string | null;
+  leader_note: string | null;
+  reviewed_by_name: string | null;
+  submitted_at: string | null;
+}
+
+export function fetchHelpLeaderQueue(input: {
+  countryId?: string | null;
+  city?: string | null;
+  status?: HelpStatus | null;
+  limit?: number;
+  offset?: number;
+} = {}) {
+  return rpc<HelpLeaderQueueRow[]>('community_help_leader_queue', {
+    p_country_id: input.countryId ?? null,
+    p_city: input.city ?? null,
+    p_status: input.status ?? null,
+    p_limit: input.limit ?? 25,
+    p_offset: input.offset ?? 0,
+  });
+}
+
+export interface HelpPendingContributionRow {
+  contribution_id: string;
+  help_request_id: string;
+  help_request_title: string;
+  user_id: string;
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  amount: number;
+  currency: string;
+  declared_at: string;
+  total_count: number;
+}
+
+export function fetchHelpPendingContributions(input: {
+  countryId?: string | null;
+  city?: string | null;
+  limit?: number;
+  offset?: number;
+} = {}) {
+  return rpc<HelpPendingContributionRow[]>('community_help_pending_contributions', {
+    p_country_id: input.countryId ?? null,
+    p_city: input.city ?? null,
+    p_limit: input.limit ?? 25,
+    p_offset: input.offset ?? 0,
+  });
+}
+
+export interface HelpMyRequestRow {
+  id: string;
+  title: string;
+  category: HelpCategory;
+  status: HelpStatus;
+  currency: string;
+  target_amount: number;
+  confirmed_gross: number;
+  progress_pct: number;
+  contributor_count: number;
+  country_name: string;
+  city: string | null;
+  rejection_reason: string | null;
+  suspension_reason: string | null;
+  created_at: string;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+}
+
+/** The member's own requests, any status (including drafts) — /profile/community. */
+export function fetchMyHelpRequests() {
+  return rpc<HelpMyRequestRow[]>('community_help_my_requests');
+}
+
+export interface HelpParticipationStats {
+  event_contributions_confirmed: number;
+  help_contributions_confirmed: number;
+  total_confirmed: number;
+}
+
+/** Confirmed-only event+help contribution counts for the caller — the public
+ *  "Contributed N times" trust signal is this same count for another user,
+ *  surfaced instead via requester_trust_count on the list/detail RPCs above. */
+export function fetchMyHelpParticipation() {
+  return rpc<HelpParticipationStats>('community_help_my_participation');
+}

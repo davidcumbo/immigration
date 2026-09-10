@@ -11,6 +11,7 @@ import { OTHER_DESTINATION_KEY, getDestinationLabel, getNationalityLabel } from 
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { Avatar } from '../components/Avatar';
+import { CommunityHelpSection } from '../components/community/CommunityHelpSection';
 
 export function CommunityPage() {
   const { t } = useLanguage();
@@ -113,6 +114,10 @@ export function CommunityPage() {
             </motion.div>
           ))
         )}
+      </div>
+
+      <div className="mb-20">
+        <CommunityHelpSection />
       </div>
 
       <PageFilterBar

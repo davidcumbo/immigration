@@ -15,6 +15,7 @@ import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Badge, EmptyState, SectionCard } from '../components/community/CommunityShared';
+import { CommunityHelpMemberSection } from '../components/community/CommunityHelpMemberSection';
 import { Skeleton } from '../components/ui/Skeleton';
 
 type Registration = {
@@ -112,6 +113,10 @@ export function InPersonCommunityPage() {
           .select('event_id, amount, currency, confirmed_at, event:events(title, city, countries(name))')
           .eq('user_id', userId)
           .eq('status', 'confirmed')
+          // community_contributions now also carries Community Help donations
+          // (event_id null, help_request_id set instead) — this section stays
+          // event-only, exactly as before; Community Help gets its own section.
+          .not('event_id', 'is', null)
           .order('confirmed_at', { ascending: false }),
       ]);
 
@@ -335,6 +340,8 @@ export function InPersonCommunityPage() {
             </div>
           )}
         </SectionCard>
+
+        <CommunityHelpMemberSection />
 
         <SectionCard title={t('cmRecentEvents')} icon={<Calendar size={16} className="text-accent" />}>
           {communityRegistrations.length === 0 ? (

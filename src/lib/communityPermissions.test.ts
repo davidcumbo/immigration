@@ -83,6 +83,15 @@ describe('role permission matrix', () => {
       expect(ROLE_PERMISSIONS.organizer).not.toContain(permission);
     }
   });
+
+  it('gives Community Help oversight to every leadership level but never an Organizer', () => {
+    for (const role of ['global_admin', 'country_leader', 'city_leader'] as const) {
+      expect(ROLE_PERMISSIONS[role]).toContain('community.help.read');
+      expect(ROLE_PERMISSIONS[role]).toContain('community.help.manage');
+    }
+    expect(ROLE_PERMISSIONS.organizer).not.toContain('community.help.read');
+    expect(ROLE_PERMISSIONS.organizer).not.toContain('community.help.manage');
+  });
 });
 
 describe('can()', () => {
@@ -155,7 +164,7 @@ describe('assignableBy()', () => {
 describe('visibleTabs()', () => {
   it('shows the Global Admin every tab', () => {
     expect(visibleTabs(context('global_admin'))).toEqual([
-      'overview', 'members', 'team', 'cities', 'events', 'contributions',
+      'overview', 'members', 'team', 'cities', 'events', 'contributions', 'help',
       'communications', 'incidents', 'reports', 'audit',
     ]);
   });
@@ -167,10 +176,17 @@ describe('visibleTabs()', () => {
 
   it('limits an Organizer to the event-shaped tabs', () => {
     // Contributions is event-shaped too: an Organizer reviews the participation
-    // requests for their own events. Still no country/city-level tabs.
+    // requests for their own events. Still no country/city-level tabs, and no
+    // Help tab — Community Help is never event-scoped.
     expect(visibleTabs(context('organizer'))).toEqual(['overview', 'events', 'contributions']);
     expect(visibleTabs(context('organizer'))).not.toContain('cities');
     expect(visibleTabs(context('organizer'))).not.toContain('audit');
+    expect(visibleTabs(context('organizer'))).not.toContain('help');
+  });
+
+  it('gives Country and City Leaders the Help tab', () => {
+    expect(visibleTabs(context('country_leader'))).toContain('help');
+    expect(visibleTabs(context('city_leader'))).toContain('help');
   });
 
   it('gives members and anonymous visitors no tabs, so the page renders a refusal', () => {

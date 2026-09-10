@@ -225,3 +225,109 @@ export const useCreateReport = () => useCommunityMutation(api.createReport);
 export const useSendCommunication = () => useCommunityMutation(api.sendCommunication);
 export const useReviewParticipation = () => useCommunityMutation(api.reviewParticipation);
 export const useVoidContribution = () => useCommunityMutation(api.voidContribution);
+
+// ---------------------------------------------------------------------------
+// Community Help
+// ---------------------------------------------------------------------------
+
+export function useHelpChapters(countryId: string | null) {
+  return useQuery({
+    queryKey: [KEY, 'help-chapters', countryId],
+    queryFn: () => api.fetchHelpChapters(countryId as string),
+    enabled: !!countryId,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useHelpCurrencyLimits() {
+  return useQuery({
+    queryKey: [KEY, 'help-currency-limits'],
+    queryFn: api.fetchHelpCurrencyLimits,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useHelpPublicList(
+  input: Parameters<typeof api.fetchHelpPublicList>[0],
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'help-public-list', input],
+    queryFn: () => api.fetchHelpPublicList(input),
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useHelpDetail(requestId: string | null) {
+  return useQuery({
+    queryKey: [KEY, 'help-detail', requestId],
+    queryFn: () => api.fetchHelpDetail(requestId as string),
+    enabled: !!requestId,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useHelpLeaderQueue(
+  input: Parameters<typeof api.fetchHelpLeaderQueue>[0],
+  enabled = true,
+) {
+  return useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [KEY, 'help-leader-queue', input],
+    queryFn: () => api.fetchHelpLeaderQueue(input),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useHelpPendingContributions(
+  input: Parameters<typeof api.fetchHelpPendingContributions>[0],
+  enabled = true,
+) {
+  return useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: [KEY, 'help-pending-contributions', input],
+    queryFn: () => api.fetchHelpPendingContributions(input),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useMyHelpRequests(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'my-help-requests'],
+    queryFn: api.fetchMyHelpRequests,
+    enabled,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useMyHelpParticipation(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'my-help-participation'],
+    queryFn: api.fetchMyHelpParticipation,
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export const useCreateHelpDraft = () => useCommunityMutation(api.createHelpDraft);
+export const useUpdateHelpDraft = () =>
+  useCommunityMutation((args: { requestId: string; input: api.HelpDraftInput }) =>
+    api.updateHelpDraft(args.requestId, args.input));
+export const useSubmitHelpRequest = () => useCommunityMutation(api.submitHelpRequest);
+export const useReviewHelpRequest = () => useCommunityMutation(api.reviewHelpRequest);
+export const useSuspendHelpRequest = () => useCommunityMutation(api.suspendHelpRequest);
+export const useRestoreHelpRequest = () => useCommunityMutation(api.restoreHelpRequest);
+export const useCancelHelpRequest = () => useCommunityMutation(api.cancelHelpRequest);
+export const useCloseHelpRequest = () => useCommunityMutation(api.closeHelpRequest);
+export const useContributeToHelpRequest = () => useCommunityMutation(api.contributeToHelpRequest);
+export const useConfirmHelpContribution = () => useCommunityMutation(api.confirmHelpContribution);
+export const useRejectHelpContribution = () => useCommunityMutation(api.rejectHelpContribution);

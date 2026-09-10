@@ -485,7 +485,7 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
   );
 }
 
-function ReasonModal({
+export function ReasonModal({
   title, description, label, hint, confirmLabel, required, busy, onCancel, onConfirm,
 }: {
   title: string;

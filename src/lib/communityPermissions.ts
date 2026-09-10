@@ -30,6 +30,8 @@ export const COMMUNITY_PERMISSIONS = [
   'community.attendance.read',
   'community.contributions.read',
   'community.contributions.manage',
+  'community.help.read',
+  'community.help.manage',
   'community.communications.send',
   'community.incidents.read',
   'community.incidents.manage',
@@ -85,6 +87,8 @@ export const ROLE_PERMISSIONS: Record<CommunityRole, readonly Permission[]> = {
     'community.attendance.read',
     'community.contributions.read',
     'community.contributions.manage',
+    'community.help.read',
+    'community.help.manage',
     'community.communications.send',
     'community.incidents.read',
     'community.incidents.manage',
@@ -102,6 +106,8 @@ export const ROLE_PERMISSIONS: Record<CommunityRole, readonly Permission[]> = {
     'community.attendance.read',
     'community.contributions.read',
     'community.contributions.manage',
+    'community.help.read',
+    'community.help.manage',
     'community.communications.send',
     'community.incidents.read',
     'community.incidents.manage',
@@ -199,6 +205,7 @@ export const COMMUNITY_TABS = [
   'cities',
   'events',
   'contributions',
+  'help',
   'communications',
   'incidents',
   'reports',
@@ -214,6 +221,7 @@ const TAB_PERMISSION: Record<CommunityTab, Permission> = {
   cities: 'community.dashboard.read',
   events: 'community.events.read',
   contributions: 'community.contributions.read',
+  help: 'community.help.read',
   communications: 'community.communications.send',
   incidents: 'community.incidents.read',
   reports: 'community.reports.read',
@@ -221,7 +229,8 @@ const TAB_PERMISSION: Record<CommunityTab, Permission> = {
 };
 
 /** Tabs this context may open. An Organizer only ever gets the event-shaped
- *  ones — there is no country or city dimension to their access. */
+ *  ones — there is no country or city dimension to their access, and Help
+ *  Requests are never event-scoped, so Organizers never see that tab. */
 export function visibleTabs(context: CommunityContext | null | undefined): CommunityTab[] {
   if (!context) return [];
   // An Organizer reviews the requests for their own events, so Contributions is
