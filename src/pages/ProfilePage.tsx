@@ -680,7 +680,19 @@ export function ProfilePage() {
         .order('created_at', { ascending: false })
         .limit(2);
       if (error) throw error;
-      return data || [];
+      // market_items.price is Postgres `numeric`, which PostgREST serializes as
+      // a JSON *string* ("5000.00") rather than a number, so that values it
+      // cannot represent exactly as a float are not silently rounded. The
+      // preview below formats it with .toFixed, which a string does not have —
+      // so leaving the raw row in place throws TypeError mid-render and takes
+      // the whole profile page down with it, for a two-item sidebar preview.
+      // It only surfaced once someone actually listed an item: before that this
+      // query returned [] and the empty branch rendered instead.
+      //
+      // Normalizing here rather than at the call site is what MarketPage
+      // already does with the same column (`price: Number(d.price)`), which is
+      // why its own dozen .toFixed calls are safe.
+      return (data || []).map((item) => ({ ...item, price: Number(item.price) }));
     },
     staleTime: 1000 * 60 * 5,
   });
