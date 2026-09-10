@@ -275,6 +275,61 @@ export function EventDetailPage() {
     : 0;
   const timeLabel = [event.start_time?.slice(0, 5), event.end_time?.slice(0, 5)].filter(Boolean).join(' – ');
 
+  // The one way into an event from this page. Pulled out of the JSX below
+  // because a second, cut-down copy of it used to live in the 'cancelou' branch:
+  // a bare "Participar" button with no amount field, which on an event that
+  // collects could never succeed — handleParticipate refuses an empty
+  // contribution and there was nowhere to type one. Keeping the flow in exactly
+  // one place is what stops a variant like that reappearing; the cancelled state
+  // now reports the cancellation instead of offering a broken button.
+  const participateBlock = (
+    <div className="space-y-3">
+      {event.contributions_enabled && (
+        <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-accent">
+            <Coins size={16} /> {t('evContributionRequired')}
+          </div>
+          <label className="block text-xs font-semibold text-muted-foreground">
+            {t('evContributionAmount')}
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={event.contribution_minimum ?? 0.01}
+              step="0.01"
+              inputMode="decimal"
+              value={contributionInput}
+              onChange={(e) => setContributionInput(e.target.value)}
+              className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/40"
+              placeholder="0.00"
+            />
+            <span className="shrink-0 text-sm font-bold text-muted-foreground">
+              {event.contribution_currency}
+            </span>
+          </div>
+          {event.contribution_minimum != null && (
+            <p className="text-xs font-semibold text-accent">
+              {t('evContributionMinimumIs')} {Number(event.contribution_minimum).toFixed(2)} {event.contribution_currency}
+            </p>
+          )}
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('evContributionExplain')}
+          </p>
+        </div>
+      )}
+      <button
+        onClick={handleParticipate}
+        disabled={isSubmitting || isFull}
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+        {isFull ? t('eventFull')
+          : event.contributions_enabled ? t('evRequestParticipation')
+          : t('participate')}
+      </button>
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-28 sm:px-6 md:py-8">
       <button
@@ -394,53 +449,7 @@ export function EventDetailPage() {
                 </div>
               )}
 
-              {!registration && !isPastEvent && (
-                <div className="space-y-3">
-                  {event?.contributions_enabled && (
-                    <div className="space-y-2 rounded-sm border border-accent/20 bg-surface p-4">
-                      <div className="flex items-center gap-2 text-sm font-bold text-accent">
-                        <Coins size={16} /> {t('evContributionRequired')}
-                      </div>
-                      <label className="block text-xs font-semibold text-muted-foreground">
-                        {t('evContributionAmount')}
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={event.contribution_minimum ?? 0.01}
-                          step="0.01"
-                          inputMode="decimal"
-                          value={contributionInput}
-                          onChange={(e) => setContributionInput(e.target.value)}
-                          className="h-10 w-full rounded-sm border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/40"
-                          placeholder="0.00"
-                        />
-                        <span className="shrink-0 text-sm font-bold text-muted-foreground">
-                          {event.contribution_currency}
-                        </span>
-                      </div>
-                      {event.contribution_minimum != null && (
-                        <p className="text-xs font-semibold text-accent">
-                          {t('evContributionMinimumIs')} {Number(event.contribution_minimum).toFixed(2)} {event.contribution_currency}
-                        </p>
-                      )}
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {t('evContributionExplain')}
-                      </p>
-                    </div>
-                  )}
-                  <button
-                    onClick={handleParticipate}
-                    disabled={isSubmitting || isFull}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-                    {isFull ? t('eventFull')
-                      : event?.contributions_enabled ? t('evRequestParticipation')
-                      : t('participate')}
-                  </button>
-                </div>
-              )}
+              {!registration && !isPastEvent && participateBlock}
 
               {registration?.status === 'pendente' && (
                 <div className="space-y-3 rounded-sm border border-border bg-surface p-4 text-center">
@@ -506,21 +515,15 @@ export function EventDetailPage() {
                 </div>
               )}
 
+              {/* Someone who cancelled is told so, rather than being offered the
+                  place again — a cancellation is a decision the page reports
+                  back, not a state it invites you straight out of. */}
               {registration?.status === 'cancelou' && (
-                isPastEvent ? (
-                  <div className="rounded-sm border border-border bg-surface p-4 text-center">
-                    <p className="text-sm font-semibold text-muted-foreground">{t('eventEnded')}</p>
-                  </div>
-                ) : (
-                  <button
-                    onClick={handleParticipate}
-                    disabled={isSubmitting}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
-                  >
-                    {isSubmitting && <Loader2 size={16} className="animate-spin" />}
-                    {t('participate')}
-                  </button>
-                )
+                <div className="rounded-sm border border-border bg-surface p-4 text-center">
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    {isPastEvent ? t('eventEnded') : t('evYouCancelled')}
+                  </p>
+                </div>
               )}
                 </>
               )}

@@ -3291,6 +3291,7 @@ const en: Record<string, string> = {
   "evRequestPending": "Request awaiting the leader's decision",
   "evRequestPendingHint": "Your ticket appears here as soon as your participation is accepted.",
   "evRequestRejected": "Your participation request was not accepted.",
+  "evYouCancelled": "You cancelled this event",
   "evContributionInvalid": "Enter a valid contribution amount.",
   "evYourContribution": "Your contribution",
   "evCollectContributions": "Collect contributions",
