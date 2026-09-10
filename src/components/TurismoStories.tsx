@@ -36,6 +36,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   const cachedReels = getReelsFromCache();
   const [selectedPost, setSelectedPost] = useState<TurismoPost | null>(null);
   const [isPostingInternal, setIsPostingInternal] = useState(false);
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const postIdFromUrl = searchParams.get('post');
   const hasInitializedFromUrl = useRef(false);
@@ -687,6 +688,14 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                           <p className="text-white text-xs leading-relaxed font-semibold bg-black/40 p-2.5 rounded-sm border border-border/40 select-text max-h-[120px] overflow-y-auto custom-scrollbar">
                             {post.description}
                           </p>
+                        )}
+                        {post.help_request_id && (
+                          <button
+                            onClick={() => navigate(`/ajuda-comunidade/${post.help_request_id}`)}
+                            className="mt-3 flex w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95"
+                          >
+                            {t('cmHelpViewRequestCta')}
+                          </button>
                         )}
                       </div>
                     </div>

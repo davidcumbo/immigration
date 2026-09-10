@@ -69,6 +69,14 @@ export interface LightboxStory {
    * use — this viewer draws the text natively instead.
    */
   background_id?: string | null;
+  /**
+   * Set only on the auto-generated Community Help story
+   * (community_help_sync_content_tag, supabase/migrations/20260910290000).
+   * Tapping the story navigates to its canonical detail page instead of
+   * doing nothing — the same way tapping the author avatar already goes to
+   * their profile.
+   */
+  help_request_id?: string | null;
 }
 
 interface StoryLightboxProps {
@@ -146,6 +154,11 @@ export function StoryLightbox({
   const goToProfile = (userId: string) => {
     onClose();
     navigate(`/profile/${userId}`);
+  };
+
+  const goToHelpRequest = (id: string) => {
+    onClose();
+    navigate(`/ajuda-comunidade/${id}`);
   };
 
   // Counted locally so a reaction and a view register immediately; the strip's
@@ -614,6 +627,14 @@ export function StoryLightbox({
                         <p className="text-sm font-bold text-white leading-tight max-h-24 overflow-y-auto scrollbar-hide">
                           {s.description}
                         </p>
+                      )}
+                      {s.help_request_id && (
+                        <button
+                          onClick={() => goToHelpRequest(s.help_request_id as string)}
+                          className="flex items-center justify-center gap-2 rounded-sm bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95"
+                        >
+                          {t('cmHelpViewRequestCta')}
+                        </button>
                       )}
                       <div className="flex items-center gap-2">
                         <button

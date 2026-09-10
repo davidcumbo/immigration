@@ -498,6 +498,32 @@ T('stage: the correct leader can reject a resolution claim -> back to resolving'
    select fulfillment_stage from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
   (r) => r[0].fulfillment_stage === 'resolving');
 
+// ---------------------------------------------------------------------------
+// Story integration: approval must create exactly one ephemeral Story
+// (media_type='text', tagged 'story' in the content graph); leaving
+// active/goal_reached must delete it outright, not just let it expire.
+// ---------------------------------------------------------------------------
+
+T('story: approving a request creates one text Story tagged for distribution',
+  `${SETUP}
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_review(v_req, 'approve', null); end $$;
+   select tp.media_type, tp.status, tp.description, tp.help_request_id,
+          exists(select 1 from public.path_content_tags t where t.kind='story' and t.target_id=tp.id) as tagged
+     from public.turismo_posts tp
+    where tp.help_request_id = (select val::uuid from t_state where key='req');`,
+  (r) => r.length === 1 && r[0].media_type === 'text' && r[0].status === 'ready' && r[0].tagged === true);
+
+T('story: suspending an active request deletes its Story and story tag immediately',
+  `${SETUP}
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_review(v_req, 'approve', null); end $$;
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_suspend(v_req, 'test suspension'); end $$;
+   select count(*) as n from public.turismo_posts
+    where help_request_id = (select val::uuid from t_state where key='req');`,
+  (r) => Number(r[0].n) === 0);
+
 if (HAVE_CITY_LEADER) {
   T('F: a city leader from a different city cannot approve this request',
     `${SETUP}

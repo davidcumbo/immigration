@@ -3271,6 +3271,7 @@ const en: Record<string, string> = {
   "cmHelpStageResolutionConfirmed": "Resolution confirmed.",
   "cmHelpStageResolutionRejected": "Sent back to the requester to keep resolving.",
   "cmHelpDetailNotFound": "This help request is not available.",
+  "cmHelpViewRequestCta": "View help request",
   "cmHelpSplitTarget": "Public target",
   "cmHelpSplitPlatform": "HIMMIH share",
   "cmHelpSplitBeneficiary": "Estimated amount you receive",

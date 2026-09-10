@@ -8656,6 +8656,7 @@ export type Database = {
           expires_at: string | null
           geom: unknown
           height: number | null
+          help_request_id: string | null
           id: string
           latitude: number | null
           longitude: number | null
@@ -8678,6 +8679,7 @@ export type Database = {
           expires_at?: string | null
           geom?: unknown
           height?: number | null
+          help_request_id?: string | null
           id?: string
           latitude?: number | null
           longitude?: number | null
@@ -8700,6 +8702,7 @@ export type Database = {
           expires_at?: string | null
           geom?: unknown
           height?: number | null
+          help_request_id?: string | null
           id?: string
           latitude?: number | null
           longitude?: number | null
@@ -8715,6 +8718,13 @@ export type Database = {
           width?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "turismo_posts_help_request_id_fkey"
+            columns: ["help_request_id"]
+            isOneToOne: false
+            referencedRelation: "community_help_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "turismo_posts_user_id_profiles_fkey"
             columns: ["user_id"]
@@ -10943,6 +10953,7 @@ export type Database = {
           expires_at: string
           full_name: string
           height: number
+          help_request_id: string
           id: string
           media_type: string
           media_url: string

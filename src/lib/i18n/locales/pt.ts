@@ -3271,6 +3271,7 @@ const pt: Record<string, string> = {
   "cmHelpStageResolutionConfirmed": "Resolução confirmada.",
   "cmHelpStageResolutionRejected": "Devolvido ao requerente para continuar a resolução.",
   "cmHelpDetailNotFound": "Este pedido de ajuda não está disponível.",
+  "cmHelpViewRequestCta": "Ver pedido de ajuda",
   "cmHelpSplitTarget": "Objetivo público",
   "cmHelpSplitPlatform": "Parte da HIMMIH",
   "cmHelpSplitBeneficiary": "Valor estimado para si",
