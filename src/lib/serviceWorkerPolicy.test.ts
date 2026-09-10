@@ -4,6 +4,7 @@ import {
   isBypassedPath,
   isHashedAssetPath,
   isObsoleteOwnedCache,
+  isSpaFallbackForAsset,
   keysToEvict,
   MAX_RUNTIME_CACHE_ENTRIES,
   ownedCacheNames,
@@ -53,6 +54,40 @@ describe('isHashedAssetPath — Vite content-hashed output only', () => {
 
   it('never matches an /api path even if it ends in .js', () => {
     expect(isHashedAssetPath('/api/assets/thing.js')).toBe(false);
+  });
+});
+
+describe('isSpaFallbackForAsset — a 200 is not proof the chunk exists', () => {
+  // Cloudflare Pages answers an unknown /assets/ path with index.html and HTTP
+  // 200, so status alone cannot tell a real chunk from a missing one. Caching
+  // the fallback under the chunk's URL is what turned one bad fetch into a
+  // permanent reload loop on 2026-09-10.
+  it('flags HTML served for a .js request', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.js', 'text/html; charset=utf-8')).toBe(true);
+  });
+
+  it('flags HTML served for a .css request', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.css', 'text/html')).toBe(true);
+  });
+
+  it('accepts a real script response', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.js', 'application/javascript')).toBe(false);
+  });
+
+  it('accepts a real stylesheet response', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.css', 'text/css; charset=utf-8')).toBe(false);
+  });
+
+  it('is case-insensitive about the header', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.js', 'TEXT/HTML')).toBe(true);
+  });
+
+  it('treats a missing content-type as cacheable rather than guessing', () => {
+    expect(isSpaFallbackForAsset('/assets/index-a1b2c3.js', null)).toBe(false);
+  });
+
+  it('never applies to a navigation response, which is HTML by design', () => {
+    expect(isSpaFallbackForAsset('/eventos', 'text/html')).toBe(false);
   });
 });
 

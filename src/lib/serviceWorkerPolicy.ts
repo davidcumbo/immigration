@@ -47,6 +47,27 @@ export function isHashedAssetPath(pathname: string): boolean {
 }
 
 /**
+ * True when a response to a hashed-asset request is really Cloudflare Pages'
+ * SPA fallback rather than the asset itself.
+ *
+ * Pages does not 404 an unknown path under /assets/ — it answers index.html
+ * with HTTP **200** (verified against production: `/assets/index-OLDHASH0.js`
+ * returns `200 text/html`). So `response.ok` is true for a chunk that does not
+ * exist, and a cache-first store that trusts `ok` will happily write a page of
+ * HTML under a .js URL and serve it back forever after. That is not a
+ * hypothetical: it is what put a desktop browser into a permanent reload loop
+ * on 2026-09-10 while the same account's phone, whose cache had never been
+ * poisoned, was completely fine.
+ *
+ * The content type is the only reliable signal here — the status code is 200
+ * and the body is a valid HTML document either way.
+ */
+export function isSpaFallbackForAsset(pathname: string, contentType: string | null): boolean {
+  if (!isHashedAssetPath(pathname)) return false;
+  return (contentType ?? '').toLowerCase().includes('text/html');
+}
+
+/**
  * Small, stable-path, unhashed files this Service Worker is allowed to
  * precache at install time — everything it needs to render the offline
  * fallback shell. Deliberately NOT the app's hashed JS/CSS (see
@@ -78,7 +99,12 @@ export interface CacheVersions {
  */
 export const CACHE_VERSIONS: CacheVersions = {
   shell: 'v1',
-  runtime: 'v1',
+  // v1 -> v2: a v1 store can contain SPA-fallback HTML written under a .js/.css
+  // URL (see isSpaFallbackForAsset), which is exactly the "old store is no
+  // longer safe to keep" case this field exists for. Bumping it makes every
+  // poisoned entry unreachable in one step instead of hoping each bad key is
+  // individually re-fetched.
+  runtime: 'v2',
 };
 
 export function shellCacheName(versions: CacheVersions = CACHE_VERSIONS): string {

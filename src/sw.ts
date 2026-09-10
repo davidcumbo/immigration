@@ -41,6 +41,7 @@ import {
   isBypassedPath,
   isHashedAssetPath,
   isObsoleteOwnedCache,
+  isSpaFallbackForAsset,
   keysToEvict,
   PRECACHE_PATHS,
   runtimeCacheName,
@@ -57,6 +58,16 @@ const OFFLINE_URL = '/offline.html';
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      // Dropped at INSTALL, not just at activate. Cache Storage is shared per
+      // origin, so deleting a superseded cache here takes effect while this
+      // worker is still only waiting — the OLD worker, still controlling every
+      // open tab, then misses on its next lookup and refetches from the
+      // network. That is what frees a tab already stuck serving a poisoned
+      // entry (see isSpaFallbackForAsset); waiting for activate would not,
+      // since activation needs every tab closed or an explicit update tap.
+      const stale = (await caches.keys()).filter((name) => isObsoleteOwnedCache(name));
+      await Promise.all(stale.map((name) => caches.delete(name)));
+
       const cache = await caches.open(SHELL_CACHE);
       // {cache: 'reload'} bypasses the browser HTTP cache for this fetch —
       // otherwise a freshly-deployed offline.html could be masked by an
@@ -142,13 +153,24 @@ async function handleNavigation(request: Request): Promise<Response> {
 }
 
 /** Cache-first for immutable, content-hashed JS/CSS — see isHashedAssetPath. */
-async function handleHashedAsset(request: Request): Promise<Response> {
+async function handleHashedAsset(request: Request, pathname: string): Promise<Response> {
   const cache = await caches.open(RUNTIME_CACHE);
   const cached = await cache.match(request);
-  if (cached) return cached;
+  // A cached entry that is really the SPA fallback was written by an older
+  // version of this file, which trusted `response.ok` on a 200 that carried
+  // index.html. Serving it back is what makes the poisoning permanent, so drop
+  // it and go to the network instead of returning it.
+  if (cached && !isSpaFallbackForAsset(pathname, cached.headers.get('content-type'))) return cached;
+  if (cached) await cache.delete(request);
 
   const response = await fetch(request);
-  if (response.ok) {
+  // Only a real asset is cacheable. Pages answers a chunk that does not exist
+  // with index.html and HTTP 200, so `ok` alone would store HTML under a .js
+  // URL and, being cache-first, keep serving it long after the real file is
+  // back. Such a response is still returned unchanged — main.tsx's
+  // vite:preloadError handler and public/boot-recovery.js own the recovery —
+  // it is only kept out of the cache.
+  if (response.ok && !isSpaFallbackForAsset(pathname, response.headers.get('content-type'))) {
     void putWithEviction(cache, request, response.clone());
   }
   return response;
@@ -168,7 +190,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isHashedAssetPath(url.pathname)) {
-    event.respondWith(handleHashedAsset(request));
+    event.respondWith(handleHashedAsset(request, url.pathname));
     return;
   }
 

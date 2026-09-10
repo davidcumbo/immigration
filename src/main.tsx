@@ -36,16 +36,23 @@ window.addEventListener('vite:preloadError', (event) => {
   sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
   window.location.reload();
 });
-// A tab can outlive several deploys. Once this load proves stable, clear the guard so a
+// A tab can outlive several deploys. Once this load proves stable, clear the guards so a
 // genuinely NEW stale-chunk failure later in the same tab still gets its one free reload
 // instead of falling straight through to the error boundary.
-window.setTimeout(() => sessionStorage.removeItem(CHUNK_RELOAD_KEY), 15000);
-
-// Reaching this line at all proves the entry bundle loaded, so public/boot-recovery.js can
-// release its own guard for this tab. That guard covers the one failure this file cannot:
-// a stale index.html whose entry chunk no longer exists, which Pages answers with HTML and a
-// 200 — the browser then refuses to run it as a module and nothing in this bundle ever starts.
-(window as any).__clearBootRecovery?.();
+//
+// public/boot-recovery.js's guard is released on the SAME timer, and that timing is the whole
+// point. It used to be cleared at module scope, on the reasoning that reaching that line proves
+// the entry bundle loaded — which is true, and still leaves a reload loop wide open: the entry
+// bundle loading says nothing about the LAZY chunks and CSS requested afterwards. When one of
+// those failed, boot-recovery reloaded, this file ran again and immediately handed back the one
+// reload it had just spent, and the tab reloaded forever. That is what flickered on a desktop
+// browser on 2026-09-10 (the same account's phone, with an unpoisoned Service Worker cache, was
+// fine). Tying the release to 15 seconds of an actually-stable page means a looping tab never
+// reaches it: it reloads exactly once, then stays up.
+window.setTimeout(() => {
+  sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+  (window as any).__clearBootRecovery?.();
+}, 15000);
 
 // Set both the theme attribute and browser chrome before the first paint to
 // avoid a flash of the wrong palette.
