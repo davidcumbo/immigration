@@ -329,5 +329,11 @@ export const useRestoreHelpRequest = () => useCommunityMutation(api.restoreHelpR
 export const useCancelHelpRequest = () => useCommunityMutation(api.cancelHelpRequest);
 export const useCloseHelpRequest = () => useCommunityMutation(api.closeHelpRequest);
 export const useContributeToHelpRequest = () => useCommunityMutation(api.contributeToHelpRequest);
+export const useUpdateHelpFulfillmentStage = () =>
+  useCommunityMutation((args: { requestId: string; stage: api.HelpFulfillmentStage }) =>
+    api.updateHelpFulfillmentStage(args.requestId, args.stage));
+export const useConfirmHelpResolution = () =>
+  useCommunityMutation((args: { requestId: string; decision: 'approve' | 'reject' }) =>
+    api.confirmHelpResolution(args.requestId, args.decision));
 export const useConfirmHelpContribution = () => useCommunityMutation(api.confirmHelpContribution);
 export const useRejectHelpContribution = () => useCommunityMutation(api.rejectHelpContribution);

@@ -762,6 +762,14 @@ export const HELP_STATUSES = [
 ] as const;
 export type HelpStatus = (typeof HELP_STATUSES)[number];
 
+/**
+ * Independent of `status` (the leader-approval lifecycle): this tracks how
+ * the requester's real-world situation is going, visible to everyone, and
+ * only ever advanced by the requester themselves, only forwards.
+ */
+export const HELP_FULFILLMENT_STAGES = ['received', 'resolving', 'pending_confirmation', 'resolved'] as const;
+export type HelpFulfillmentStage = (typeof HELP_FULFILLMENT_STAGES)[number];
+
 export interface MyCommunityCountry {
   id: string;
   name: string;
@@ -1008,6 +1016,7 @@ export interface HelpPublicListRow {
   progress_pct: number;
   contributor_count: number;
   status: HelpStatus;
+  fulfillment_stage: HelpFulfillmentStage;
   country_name: string;
   city: string | null;
   requester_id: string;
@@ -1052,10 +1061,14 @@ export interface HelpDetail {
   progress_pct: number;
   contributor_count: number;
   status: HelpStatus;
+  fulfillment_stage: HelpFulfillmentStage;
   country_name: string | null;
   city: string | null;
   requester_id: string;
   requester_trust_count: number;
+  requester_name: string | null;
+  requester_username: string | null;
+  requester_avatar_url: string | null;
   created_at: string;
   submitted_at: string | null;
   reviewed_at: string | null;
@@ -1072,6 +1085,32 @@ export interface HelpDetail {
  *  found and not authorized are indistinguishable by design. */
 export function fetchHelpDetail(requestId: string) {
   return rpc<HelpDetail>('community_help_detail', { p_request_id: requestId });
+}
+
+/**
+ * Advances the requester's own fulfillment stage (received -> resolving ->
+ * resolved). Server-side owner check + forward-only enforcement — this call
+ * carries no financial authority and never touches progress/amounts.
+ */
+export function updateHelpFulfillmentStage(requestId: string, stage: HelpFulfillmentStage) {
+  return rpc<{ ok: boolean; fulfillment_stage: HelpFulfillmentStage }>('community_help_update_stage', {
+    p_request_id: requestId,
+    p_stage: stage,
+  });
+}
+
+/**
+ * Leader-only: approve or reject a requester's "I say this is resolved"
+ * self-report. Approve stamps the verified 'resolved' stage; reject sends it
+ * back to 'resolving'. Same authorization shape as reviewHelpRequest —
+ * community_can('community.help.manage', ...) resolved server-side from the
+ * request's own scope, never from a client-supplied country/city.
+ */
+export function confirmHelpResolution(requestId: string, decision: 'approve' | 'reject') {
+  return rpc<{ ok: boolean; fulfillment_stage: HelpFulfillmentStage }>('community_help_confirm_resolution', {
+    p_request_id: requestId,
+    p_decision: decision,
+  });
 }
 
 export interface HelpLeaderQueueRow extends HelpPublicListRow {
@@ -1133,6 +1172,7 @@ export interface HelpMyRequestRow {
   category: HelpCategory;
   category_other: string | null;
   status: HelpStatus;
+  fulfillment_stage: HelpFulfillmentStage;
   currency: string;
   target_amount: number;
   confirmed_gross: number;

@@ -261,3 +261,17 @@ export function errorMessage(err: unknown, t: (key: string) => string): string {
   }
   return t('cmGenericError');
 }
+
+/**
+ * A lookup, not string concatenation — 'pending_confirmation' has an
+ * underscore, so `cmHelpStage${capitalize(stage)}` would look for a
+ * `cmHelpStagePending_confirmation` key that doesn't exist.
+ */
+export function helpStageLabel(t: (key: string) => string, stage: string): string {
+  return {
+    received: t('cmHelpStageReceived'),
+    resolving: t('cmHelpStageResolving'),
+    pending_confirmation: t('cmHelpStagePendingConfirmation'),
+    resolved: t('cmHelpStageResolved'),
+  }[stage] ?? stage;
+}

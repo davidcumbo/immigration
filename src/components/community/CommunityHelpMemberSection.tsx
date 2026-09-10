@@ -3,10 +3,10 @@ import { HandHeart, PlusCircle, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import {
-  useMyHelpRequests, useMyHelpParticipation, useCancelHelpRequest,
+  useMyHelpRequests, useMyHelpParticipation, useCancelHelpRequest, useUpdateHelpFulfillmentStage,
 } from '../../hooks/queries/useCommunityManagement';
-import type { HelpStatus } from '../../lib/communityClient';
-import { Badge, EmptyState, SectionCard, errorMessage, formatMoney } from './CommunityShared';
+import type { HelpFulfillmentStage, HelpStatus } from '../../lib/communityClient';
+import { Badge, EmptyState, SectionCard, errorMessage, formatMoney, helpStageLabel } from './CommunityShared';
 import { Skeleton } from '../ui/Skeleton';
 import { CommunityHelpCreateModal, type HelpDraftExisting } from './CommunityHelpCreateModal';
 
@@ -21,6 +21,23 @@ const STATUS_TONE: Record<HelpStatus, 'neutral' | 'accent' | 'danger' | 'muted'>
   cancelled: 'muted',
 };
 
+const STAGE_TONE: Record<HelpFulfillmentStage, 'neutral' | 'accent' | 'muted'> = {
+  received: 'neutral',
+  resolving: 'accent',
+  pending_confirmation: 'accent',
+  resolved: 'muted',
+};
+
+// The requester can self-report as far as pending_confirmation ("I say this
+// is resolved") — the final resolved stamp requires a leader's confirmation
+// (community_help_confirm_resolution), so there is no button past this point.
+const NEXT_STAGE: Record<HelpFulfillmentStage, HelpFulfillmentStage | null> = {
+  received: 'resolving',
+  resolving: 'pending_confirmation',
+  pending_confirmation: null,
+  resolved: null,
+};
+
 /** The member's own "Community Help" participation — /profile/community.
  *  Reuses the same design language (SectionCard, Badge, EmptyState) as the
  *  rest of this page rather than introducing a new visual style. */
@@ -32,6 +49,7 @@ export function CommunityHelpMemberSection() {
   const requestsQuery = useMyHelpRequests();
   const participationQuery = useMyHelpParticipation();
   const cancelRequest = useCancelHelpRequest();
+  const updateStage = useUpdateHelpFulfillmentStage();
 
   const rows = requestsQuery.data ?? [];
   const participation = participationQuery.data;
@@ -51,6 +69,15 @@ export function CommunityHelpMemberSection() {
     try {
       await cancelRequest.mutateAsync({ requestId: id });
       addToast(t('cmHelpCancelled'), 'success');
+    } catch (err) {
+      addToast(errorMessage(err, t), 'error');
+    }
+  };
+
+  const handleAdvanceStage = async (id: string, stage: HelpFulfillmentStage) => {
+    try {
+      await updateStage.mutateAsync({ requestId: id, stage });
+      addToast(t('cmHelpStageUpdated'), 'success');
     } catch (err) {
       addToast(errorMessage(err, t), 'error');
     }
@@ -92,6 +119,9 @@ export function CommunityHelpMemberSection() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate text-sm font-bold text-foreground">{row.title}</p>
                   <Badge tone={STATUS_TONE[row.status]}>{statusLabel(row.status)}</Badge>
+                  {['active', 'goal_reached'].includes(row.status) && (
+                    <Badge tone={STAGE_TONE[row.fulfillment_stage]}>{helpStageLabel(t, row.fulfillment_stage)}</Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-accent">
                   {row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`)}
@@ -104,6 +134,18 @@ export function CommunityHelpMemberSection() {
                 )}
                 {row.status === 'suspended' && row.suspension_reason && (
                   <p className="mt-1 text-xs font-semibold text-red-500">{row.suspension_reason}</p>
+                )}
+                {['active', 'goal_reached'].includes(row.status) && NEXT_STAGE[row.fulfillment_stage] && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      disabled={updateStage.isPending}
+                      onClick={() => handleAdvanceStage(row.id, NEXT_STAGE[row.fulfillment_stage] as HelpFulfillmentStage)}
+                      className="rounded-sm border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent transition-colors hover:bg-accent/20"
+                    >
+                      {t('cmHelpStageMarkAs').replace('{stage}', helpStageLabel(t, NEXT_STAGE[row.fulfillment_stage] as HelpFulfillmentStage))}
+                    </button>
+                  </div>
                 )}
               </div>
               {['draft', 'pending_review', 'active'].includes(row.status) && (

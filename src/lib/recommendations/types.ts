@@ -39,7 +39,8 @@ export type RecEntityKind =
   | 'job'
   | 'accommodation'
   | 'event'
-  | 'blog';
+  | 'blog'
+  | 'help_request';
 
 /** Behavioural event vocabulary. Mirrors the rec_record_events allowlist. */
 export type RecEventType =

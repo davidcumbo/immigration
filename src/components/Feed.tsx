@@ -15,6 +15,7 @@ import { CreatePostModal } from './CreatePostModal';
 import { TurismoFeedCard } from './TurismoFeedCard';
 import { TurismoJourneyFeedCard } from './TurismoJourneyFeedCard';
 import { EventFeedCard } from './EventFeedCard';
+import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
 import { PollFeedCard } from './PollFeedCard';
 import { AdFeedCard } from './AdFeedCard';
 import { adForFeedSlot, useFeedAds } from '../lib/feedAds';
@@ -348,6 +349,7 @@ export function Feed() {
       let turismoData: any[] | null = null;
       let journeysData: any[] | null = null;
       let eventsData: any[] | null = null;
+      let helpData: any[] | null = null;
 
       // Backend-ranked session for posts (§3 of the phase-3 brief). Gated by
       // homeFeedSessionsEnabled, which is already resolved per-viewer server-side — this
@@ -431,6 +433,7 @@ export function Feed() {
             turismoData = cached.turismo;
             journeysData = cached.journeys;
             eventsData = cached.events;
+            helpData = cached.help;
           }
         } catch {
           // Falls through to the direct Supabase reads below.
@@ -472,7 +475,7 @@ export function Feed() {
           .order('created_at', { ascending: false })
           .range(page * PAGE_SIZE_POSTS, (page + 1) * PAGE_SIZE_POSTS - 1);
 
-        const [postsRes, turismoRes, journeysRes, eventsRes] = await Promise.all([
+        const [postsRes, turismoRes, journeysRes, eventsRes, helpRes] = await Promise.all([
           // Already have session-ranked posts for this page: skip the redundant
           // chronological fetch entirely rather than running it and discarding the result.
           postsFromSession ? Promise.resolve({ data: null, error: null }) : postsQuery,
@@ -506,6 +509,10 @@ export function Feed() {
             .select('id, title, description, category, city, event_date, start_time, max_participants, participant_count, created_at, countries(name)')
             .order('created_at', { ascending: false })
             .range(page * 5, (page + 1) * 5 - 1),
+          // Same reasoning as get_cached_feed_page's feed_help CTE: this RPC has no
+          // offset of its own, so every direct-fetch page repeats the same 5 —
+          // an accepted degrade for a small, secondary feed element.
+          supabase.rpc('community_help_public_list', { p_limit: 5, p_offset: 0 }),
         ]);
 
         if (!postsFromSession) {
@@ -516,6 +523,7 @@ export function Feed() {
         turismoData = turismoRes.data;
         journeysData = journeysRes.data;
         eventsData = eventsRes.data;
+        helpData = helpRes.data;
       }
 
       // Oldest row this page returned — passed as next page's turismoCursor.
@@ -627,13 +635,33 @@ export function Feed() {
         ? { id: `event-group-${page}`, type: 'event_group', events: formattedEvents, timestamp: formattedEvents[0].timestamp }
         : null;
 
-      // Merge and sort posts, journeys and the event group chronologically by
-      // timestamp — each item stands on its own in the feed, independent of
-      // who else posted alongside it.
+      // Approved Community Help requests, exactly the same carousel-group
+      // treatment as events: community_help_public_list() already returns
+      // only status IN ('active','goal_reached') — nothing pending/rejected/
+      // suspended can ever reach the feed through this path.
+      const formattedHelp = (helpData || []).map((h: any) => ({
+        id: h.id,
+        title: h.title,
+        city: h.city,
+        country_name: h.country_name,
+        currency: h.currency,
+        target_amount: h.target_amount,
+        confirmed_gross: h.confirmed_gross,
+        progress_pct: h.progress_pct,
+        timestamp: h.reviewed_at || h.created_at,
+      }));
+      const helpGroup = formattedHelp.length > 0
+        ? { id: `help-group-${page}`, type: 'help_request_group', requests: formattedHelp, timestamp: formattedHelp[0].timestamp }
+        : null;
+
+      // Merge and sort posts, journeys, the event group and the help group
+      // chronologically by timestamp — each item stands on its own in the
+      // feed, independent of who else posted alongside it.
       const mergedItems = [
         ...formattedPosts,
         ...formattedJourneys,
-        ...(eventGroup ? [eventGroup] : [])
+        ...(eventGroup ? [eventGroup] : []),
+        ...(helpGroup ? [helpGroup] : [])
       ];
 
       // Sort DESC by timestamp to ensure newer items appear at the top
@@ -1366,6 +1394,11 @@ export function Feed() {
                   if (item.type === 'event_group' && item.events?.length > 0) {
                     return (
                       <EventFeedCard key={item.id} events={item.events} session={session} className="mb-0" />
+                    );
+                  }
+                  if (item.type === 'help_request_group' && item.requests?.length > 0) {
+                    return (
+                      <CommunityHelpFeedCard key={item.id} requests={item.requests} className="mb-0" />
                     );
                   }
                   if (item.type === 'ad') {

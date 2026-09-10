@@ -13,6 +13,7 @@ export interface FeedPagePayload {
   turismo: Record<string, unknown>[];
   journeys: Record<string, unknown>[];
   events: Record<string, unknown>[];
+  help: Record<string, unknown>[];
 }
 
 function isRecordArray(value: unknown): value is Record<string, unknown>[] {
@@ -25,7 +26,8 @@ export function isFeedPagePayload(value: unknown): value is FeedPagePayload {
   return isRecordArray(payload.posts)
     && isRecordArray(payload.turismo)
     && isRecordArray(payload.journeys)
-    && isRecordArray(payload.events);
+    && isRecordArray(payload.events)
+    && isRecordArray(payload.help);
 }
 
 export function loadFeedPage(

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { HandHeart, HeartHandshake, PlusCircle, Users } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
 import { useHelpPublicList } from '../../hooks/queries/useCommunityManagement';
 import type { HelpPublicListRow } from '../../lib/communityClient';
 import { Avatar } from '../Avatar';
 import { CardSkeleton } from '../ui/Skeleton';
-import { formatMoney } from './CommunityShared';
+import { formatMoney, helpStageLabel } from './CommunityShared';
 import { CommunityHelpCreateModal } from './CommunityHelpCreateModal';
 import { CommunityHelpContributeModal } from './CommunityHelpContributeModal';
 
@@ -80,11 +80,15 @@ export function CommunityHelpSection() {
 
 function HelpCard({ row, onContribute }: { row: HelpPublicListRow; onContribute: () => void }) {
   const { t, language } = useLanguage();
+  const navigate = useNavigate();
   const reachedGoal = row.status === 'goal_reached' || row.progress_pct >= 100;
   const location = [row.city, row.country_name].filter(Boolean).join(', ');
 
   return (
-    <div className="flex flex-col gap-3 rounded-sm border border-border bg-surface p-5 transition-all hover:border-accent/30">
+    <div
+      onClick={() => navigate(`/ajuda-comunidade/${row.id}`)}
+      className="flex cursor-pointer flex-col gap-3 rounded-sm border border-border bg-surface p-5 transition-all hover:border-accent/30"
+    >
       <div className="flex items-center gap-3">
         <Avatar
           src={row.requester_avatar_url}
@@ -92,11 +96,18 @@ function HelpCard({ row, onContribute }: { row: HelpPublicListRow; onContribute:
           iconClassName="h-5 w-5"
         />
         <div className="min-w-0">
-          <Link to={`/profile/${row.requester_id}`} className="block truncate text-sm font-semibold text-foreground hover:text-accent">
+          <Link
+            to={`/profile/${row.requester_id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="block truncate text-sm font-semibold text-foreground hover:text-accent"
+          >
             {row.requester_name || row.requester_username || '—'}
           </Link>
           <p className="truncate text-xs font-bold text-muted-foreground">{location}</p>
         </div>
+        <span className="ml-auto shrink-0 rounded-sm border border-border bg-surface-2 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          {helpStageLabel(t, row.fulfillment_stage)}
+        </span>
       </div>
 
       {row.requester_trust_count > 0 && (
@@ -137,7 +148,7 @@ function HelpCard({ row, onContribute }: { row: HelpPublicListRow; onContribute:
       <button
         type="button"
         disabled={reachedGoal}
-        onClick={onContribute}
+        onClick={(e) => { e.stopPropagation(); onContribute(); }}
         className="mt-1 flex items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95 disabled:opacity-40"
       >
         <HandHeart size={14} /> {reachedGoal ? t('cmHelpGoalReached') : t('cmHelpContributeCta')}

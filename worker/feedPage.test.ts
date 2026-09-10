@@ -45,6 +45,7 @@ const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', ty
 const POSTS = [{ id: 'p-1', title: 'Olá', content: 'texto', created_at: '2026-08-30T00:00:00Z', author_id: USER_ID }];
 const JOURNEYS = [{ id: 'j-1', title: 'Viagem', created_at: '2026-08-30T00:00:00Z', user_id: USER_ID }];
 const EVENTS = [{ id: 'e-1', title: 'Evento', created_at: '2026-08-30T00:00:00Z' }];
+const HELP = [{ id: 'h-1', title: 'Ajuda', created_at: '2026-08-30T00:00:00Z' }];
 const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
 
 const NO_CACHE_ENV: any = {
@@ -70,7 +71,7 @@ function stubUpstream() {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.includes('/rest/v1/rpc/get_cached_feed_page')) {
-      return new Response(JSON.stringify({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS }), {
+      return new Response(JSON.stringify({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP }), {
         status: 200, headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -149,7 +150,7 @@ describe('GET /api/feed/page — the RLS-leak-prevention filters', () => {
 
 describe('GET /api/feed/page — Redis behaviour', () => {
   it('serves a cache hit without querying Postgres, but still verifies the session', async () => {
-    redis.get.mockResolvedValue({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS });
+    redis.get.mockResolvedValue({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP });
     const calls = stubUpstream();
 
     const response = await get(CACHED_ENV, authed());

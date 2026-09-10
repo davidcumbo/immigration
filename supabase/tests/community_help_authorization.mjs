@@ -417,6 +417,87 @@ T("category='other' requires category_other; a non-'other' category ignores it",
    select val::jsonb as r from t_state where key='r';`,
   (r) => r[0].r.blocked === true && r[0].r.stored === 'Custom emigration situation');
 
+// ---------------------------------------------------------------------------
+// Fulfillment stage: the requester can self-report as far as
+// pending_confirmation, never straight to resolved; only the request's own
+// leader can confirm or reject that claim, gated by the identical
+// community_can('community.help.manage', ...) check as approve/suspend.
+// ---------------------------------------------------------------------------
+
+const APPROVE_AND_SELF_REPORT = `
+${SETUP}
+do $$
+declare v_req uuid := (select val::uuid from t_state where key='req');
+begin
+  ${claimsSql(A.leader)}
+  perform public.community_help_review(v_req, 'approve', null);
+end $$;
+do $$
+declare v_req uuid := (select val::uuid from t_state where key='req');
+begin
+  ${claimsSql(A.member)}
+  perform public.community_help_update_stage(v_req, 'resolving');
+  perform public.community_help_update_stage(v_req, 'pending_confirmation');
+end $$;
+`;
+
+T('stage: requester self-report reaches pending_confirmation (never resolved directly)',
+  `${APPROVE_AND_SELF_REPORT}
+   select fulfillment_stage from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
+  (r) => r[0].fulfillment_stage === 'pending_confirmation');
+
+T("stage: requester cannot set 'resolved' directly, even after pending_confirmation",
+  `${APPROVE_AND_SELF_REPORT}
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.member)}
+     perform public.community_help_update_stage(v_req, 'resolved');
+   end $$;`,
+  null);
+
+T("stage: a different member cannot confirm someone else's resolution claim",
+  `${APPROVE_AND_SELF_REPORT}
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.member2)}
+     perform public.community_help_confirm_resolution(v_req, 'approve');
+   end $$;`,
+  null);
+
+T("stage: a different country's leader cannot confirm a resolution claim",
+  `${APPROVE_AND_SELF_REPORT}
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.other_leader)}
+     perform public.community_help_confirm_resolution(v_req, 'approve');
+   end $$;`,
+  null);
+
+T('stage: the correct leader confirms the resolution claim -> resolved',
+  `${APPROVE_AND_SELF_REPORT}
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.leader)}
+     perform public.community_help_confirm_resolution(v_req, 'approve');
+   end $$;
+   select fulfillment_stage from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
+  (r) => r[0].fulfillment_stage === 'resolved');
+
+T('stage: the correct leader can reject a resolution claim -> back to resolving',
+  `${APPROVE_AND_SELF_REPORT}
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.leader)}
+     perform public.community_help_confirm_resolution(v_req, 'reject');
+   end $$;
+   select fulfillment_stage from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
+  (r) => r[0].fulfillment_stage === 'resolving');
+
 if (HAVE_CITY_LEADER) {
   T('F: a city leader from a different city cannot approve this request',
     `${SETUP}
@@ -435,7 +516,10 @@ if (HAVE_CITY_LEADER) {
 // ---------------------------------------------------------------------------
 const ERROR_CASES = new Set(['E: member cannot approve their own request',
   "G: a different country's leader cannot approve this request",
-  'F: a city leader from a different city cannot approve this request']);
+  'F: a city leader from a different city cannot approve this request',
+  "stage: requester cannot set 'resolved' directly, even after pending_confirmation",
+  "stage: a different member cannot confirm someone else's resolution claim",
+  "stage: a different country's leader cannot confirm a resolution claim"]);
 
 let failures = 0;
 for (const c of cases) {

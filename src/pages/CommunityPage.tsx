@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Search, MessageSquare, ChevronDown, ChevronUp, TrendingUp, UserPlus, Loader2, PlusCircle, X, Crown, Calendar, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
@@ -16,11 +16,21 @@ import { CommunityHelpSection } from '../components/community/CommunityHelpSecti
 export function CommunityPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [expandedCountry, setExpandedCountry] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
 
   const { data, isLoading } = useCommunityData();
+
+  // Every community_help_* notification was minted with a '?help=<id>' deep
+  // link before the dedicated /ajuda-comunidade/:id detail page existed.
+  // Redirecting here keeps every already-sent notification working forever
+  // instead of requiring a second migration to rewrite their stored link_path.
+  useEffect(() => {
+    const helpId = searchParams.get('help');
+    if (helpId) navigate(`/ajuda-comunidade/${helpId}`, { replace: true });
+  }, [searchParams, navigate]);
 
   useEffect(() => {
     const checkAdmin = async () => {

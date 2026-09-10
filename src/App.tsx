@@ -56,6 +56,7 @@ const CreateEventPage = lazy(() => import('./pages/CreateEventPage').then(m => (
 const EventsPage = lazy(routeImporters['/eventos']);
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => ({ default: m.EventDetailPage })));
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
+const CommunityHelpDetailPage = lazy(() => import('./pages/CommunityHelpDetailPage').then(m => ({ default: m.CommunityHelpDetailPage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
 const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
@@ -621,6 +622,7 @@ function AppContent() {
               {/* Protected Routes */}
               <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" replace />} />
               <Route path="/community" element={<CommunityPage />} />
+              <Route path="/ajuda-comunidade/:id" element={session ? <CommunityHelpDetailPage /> : <Navigate to="/auth" replace />} />
               <Route path="/community-management" element={session ? <CommunityManagementPage /> : <Navigate to="/auth" replace />} />
               {/* Creating an event is leader/coordinator/admin-only; CreateEventPage
                   renders its own gate, and the session check here keeps logged-out

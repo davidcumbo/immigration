@@ -2206,6 +2206,8 @@ export type Database = {
           created_at: string
           currency: string
           description: string
+          fulfillment_stage: string
+          fulfillment_stage_updated_at: string | null
           id: string
           leader_note: string | null
           local_chapter_id: string | null
@@ -2229,6 +2231,8 @@ export type Database = {
           created_at?: string
           currency: string
           description: string
+          fulfillment_stage?: string
+          fulfillment_stage_updated_at?: string | null
           id?: string
           leader_note?: string | null
           local_chapter_id?: string | null
@@ -2252,6 +2256,8 @@ export type Database = {
           created_at?: string
           currency?: string
           description?: string
+          fulfillment_stage?: string
+          fulfillment_stage_updated_at?: string | null
           id?: string
           leader_note?: string | null
           local_chapter_id?: string | null
@@ -10121,6 +10127,10 @@ export type Database = {
         Args: { p_contribution_id: string; p_note?: string }
         Returns: Json
       }
+      community_help_confirm_resolution: {
+        Args: { p_decision: string; p_request_id: string }
+        Returns: Json
+      }
       community_help_contribute: {
         Args: {
           p_amount: number
@@ -10162,6 +10172,7 @@ export type Database = {
           created_at: string
           currency: string
           description: string
+          fulfillment_stage: string
           id: string
           leader_note: string
           objective: string
@@ -10194,6 +10205,7 @@ export type Database = {
           country_name: string
           created_at: string
           currency: string
+          fulfillment_stage: string
           id: string
           progress_pct: number
           rejection_reason: string
@@ -10267,6 +10279,7 @@ export type Database = {
           created_at: string
           currency: string
           description: string
+          fulfillment_stage: string
           id: string
           progress_pct: number
           requester_avatar_url: string
@@ -10312,6 +10325,10 @@ export type Database = {
           p_target_amount: number
           p_title: string
         }
+        Returns: Json
+      }
+      community_help_update_stage: {
+        Args: { p_request_id: string; p_stage: string }
         Returns: Json
       }
       community_help_validate_target: {

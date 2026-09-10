@@ -9,6 +9,7 @@ import {
   useReviewHelpRequest,
   useSuspendHelpRequest,
   useRestoreHelpRequest,
+  useConfirmHelpResolution,
   useConfirmHelpContribution,
   useRejectHelpContribution,
   useVoidContribution,
@@ -21,7 +22,7 @@ import type { HelpStatus } from '../../lib/communityClient';
 import { ReasonModal } from './CommunityContributionsTab';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard,
-  displayName, errorMessage, formatDateTime, formatMoney, primaryButtonClass, secondaryButtonClass,
+  displayName, errorMessage, formatDateTime, formatMoney, helpStageLabel, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
@@ -39,6 +40,15 @@ const STATUS_TONE: Record<HelpStatus, 'neutral' | 'accent' | 'danger' | 'muted'>
 
 function categoryLabel(t: (key: string) => string, row: { category: string; category_other: string | null }): string {
   return row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`);
+}
+
+function StageBadge({ stage }: { stage: string }) {
+  const { t } = useLanguage();
+  return (
+    <span className="inline-block rounded-sm border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+      {helpStageLabel(t, stage)}
+    </span>
+  );
 }
 
 function StatusBadge({ status }: { status: HelpStatus }) {
@@ -82,6 +92,7 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const review = useReviewHelpRequest();
   const suspend = useSuspendHelpRequest();
   const restore = useRestoreHelpRequest();
+  const confirmResolution = useConfirmHelpResolution();
   const confirmContrib = useConfirmHelpContribution();
   const rejectContrib = useRejectHelpContribution();
   const voidContrib = useVoidContribution();
@@ -124,6 +135,15 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
     try {
       await restore.mutateAsync(id);
       addToast(t('cmHelpRestored'), 'success');
+    } catch (err) {
+      addToast(errorMessage(err, t), 'error');
+    }
+  };
+
+  const doConfirmResolution = async (id: string, decision: 'approve' | 'reject') => {
+    try {
+      await confirmResolution.mutateAsync({ requestId: id, decision });
+      addToast(t(decision === 'approve' ? 'cmHelpStageResolutionConfirmed' : 'cmHelpStageResolutionRejected'), 'success');
     } catch (err) {
       addToast(errorMessage(err, t), 'error');
     }
@@ -241,7 +261,12 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                     <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
                       {row.city || row.country_name}
                     </td>
-                    <td className="px-6 py-4"><StatusBadge status={row.status} /></td>
+                    <td className="px-6 py-4 space-y-1">
+                      <StatusBadge status={row.status} />
+                      {['active', 'goal_reached'].includes(row.status) && (
+                        <div><StageBadge stage={row.fulfillment_stage} /></div>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-sm font-semibold text-accent text-right whitespace-nowrap">
                       {formatMoney(row.confirmed_gross, row.currency, language)}
                       {' / '}
@@ -256,7 +281,9 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                           onReject={() => setRejecting({ id: row.id, name: row.title })}
                           onSuspend={() => setSuspending({ id: row.id, name: row.title })}
                           onRestore={() => doRestore(row.id)}
-                          busy={review.isPending || suspend.isPending || restore.isPending}
+                          onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
+                          onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
+                          busy={review.isPending || suspend.isPending || restore.isPending || confirmResolution.isPending}
                         />
                       ) : (
                         <Badge tone="muted">{t('cmContribReadOnly')}</Badge>
@@ -271,7 +298,10 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                   <div key={row.id} className="p-4 space-y-2">
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-sm font-semibold text-foreground truncate">{row.title}</p>
-                      <StatusBadge status={row.status} />
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <StatusBadge status={row.status} />
+                        {['active', 'goal_reached'].includes(row.status) && <StageBadge stage={row.fulfillment_stage} />}
+                      </div>
                     </div>
                     <p className="text-[11px] font-bold uppercase tracking-wide text-accent">{categoryLabel(t, row)}</p>
                     <p className="text-xs font-bold text-muted-foreground">
@@ -288,7 +318,9 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                           onReject={() => setRejecting({ id: row.id, name: row.title })}
                           onSuspend={() => setSuspending({ id: row.id, name: row.title })}
                           onRestore={() => doRestore(row.id)}
-                          busy={review.isPending || suspend.isPending || restore.isPending}
+                          onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
+                          onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
+                          busy={review.isPending || suspend.isPending || restore.isPending || confirmResolution.isPending}
                         />
                       </div>
                     )}
@@ -483,13 +515,15 @@ function StatusBadgeLabel({ status }: { status: HelpStatus }) {
 }
 
 function RowActions({
-  row, onApprove, onReject, onSuspend, onRestore, busy,
+  row, onApprove, onReject, onSuspend, onRestore, onConfirmResolution, onRejectResolution, busy,
 }: {
-  row: { id: string; status: HelpStatus };
+  row: { id: string; status: HelpStatus; fulfillment_stage: string };
   onApprove: () => void;
   onReject: () => void;
   onSuspend: () => void;
   onRestore: () => void;
+  onConfirmResolution: () => void;
+  onRejectResolution: () => void;
   busy: boolean;
 }) {
   const { t } = useLanguage();
@@ -507,9 +541,21 @@ function RowActions({
   }
   if (row.status === 'active' || row.status === 'goal_reached') {
     return (
-      <button type="button" disabled={busy} onClick={onSuspend} className={secondaryButtonClass}>
-        <Ban size={13} /> {t('cmHelpSuspend')}
-      </button>
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        {row.fulfillment_stage === 'pending_confirmation' && (
+          <>
+            <button type="button" disabled={busy} onClick={onConfirmResolution} className={primaryButtonClass}>
+              <Check size={13} /> {t('cmHelpStageConfirmResolved')}
+            </button>
+            <button type="button" disabled={busy} onClick={onRejectResolution} className={secondaryButtonClass}>
+              <X size={13} /> {t('cmHelpStageRejectResolution')}
+            </button>
+          </>
+        )}
+        <button type="button" disabled={busy} onClick={onSuspend} className={secondaryButtonClass}>
+          <Ban size={13} /> {t('cmHelpSuspend')}
+        </button>
+      </div>
     );
   }
   if (row.status === 'suspended') {
