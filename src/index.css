@@ -472,6 +472,22 @@ body:has(.fixed.inset-0 form) {
   background: var(--color-muted-foreground);
 }
 
+/* Keep page scrolling fully functional while hiding the browser viewport
+   scrollbar across every route. Internal scroll regions retain their own
+   deliberate scrollbar treatment above. */
+html,
+body {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Pre-loading optimizations */
 .preloading-container .animate-spin,
 .preloading-container .loader,
