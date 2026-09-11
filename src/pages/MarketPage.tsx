@@ -63,8 +63,16 @@ const ECOMMERCE_CATEGORIES = [
   { id: 'outros', dbCategory: 'apparel' as const, labelKey: 'catOtherProducts' }
 ];
 
+// The platform's own social currency, shown as PanfiloCoins / PpC.
+//
+// Its `id` stays 'E': that is the value already stored on every priced row in
+// market_items.currency, so renaming it would orphan existing listings. Only
+// the name and symbol people read changed.
+const COIN_NAME = 'PanfiloCoins';
+const COIN_SYMBOL = 'PpC';
+
 const ECOMMERCE_CURRENCIES = [
-  { id: 'E', symbol: 'E', labelKey: 'currencyEmigrantCoins', rate: 1.0 },
+  { id: 'E', symbol: COIN_SYMBOL, labelKey: 'currencyEmigrantCoins', rate: 1.0 },
   { id: 'EUR', symbol: '€', labelKey: 'currencyEur', rate: 10.0 },
   { id: 'USD', symbol: '$', labelKey: 'currencyUsd', rate: 9.5 },
   { id: 'GBP', symbol: '£', labelKey: 'currencyGbp', rate: 12.0 },
@@ -522,7 +530,7 @@ export function MarketPage() {
     }
   }, [session?.user?.id]);
 
-  // Handle Free EmigrantCoins Drop using security definer RPC
+  // Handle the free PanfiloCoins drop using the security definer RPC
   const handleClaimFreeCoins = async () => {
     if (!session) {
       addToast(t('toastLoginToRedeem'), 'error');
@@ -763,7 +771,7 @@ export function MarketPage() {
               </div>
             </div>
             <div className="px-2 py-0.5 bg-accent/10 text-accent text-xs font-semibold rounded-sm border border-accent/20">
-              EmigrantCoins
+              {COIN_NAME}
             </div>
           </div>
 
@@ -958,7 +966,7 @@ export function MarketPage() {
                               </div>
                               {item.currency && item.currency !== 'E' && (
                                 <span className="text-xs text-muted-foreground font-bold -mt-0.5">
-                                  Equiv. E {item.price.toFixed(1)}
+                                  Equiv. {COIN_SYMBOL} {item.price.toFixed(1)}
                                 </span>
                               )}
                             </div>
@@ -1092,7 +1100,7 @@ export function MarketPage() {
                     {newItemCurrency !== 'E' && newItemPrice && !isNaN(parseFloat(newItemPrice)) && (
                       <div className="text-sm text-accent/80 font-bold flex items-center gap-1 mt-1">
                         <span>{t('convertedToTransaction')}</span>
-                        <span className="font-semibold text-accent">E {(parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate).toFixed(1)} EmigrantCoins</span>
+                        <span className="font-semibold text-accent">{COIN_SYMBOL} {(parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate).toFixed(1)} {COIN_NAME}</span>
                       </div>
                     )}
                   </div>
@@ -1373,7 +1381,7 @@ export function MarketPage() {
                                 </div>
                                 {item.currency && item.currency !== 'E' && (
                                   <div className="text-xs text-muted-foreground font-bold">
-                                    E {item.price.toFixed(1)}
+                                    {COIN_SYMBOL} {item.price.toFixed(1)}
                                   </div>
                                 )}
                               </div>
@@ -1617,14 +1625,14 @@ export function MarketPage() {
                   <div className="h-[1px] bg-border my-1" />
                   <div className="flex justify-between text-xs">
                     <span className="text-foreground font-semibold">{t('totalToDebit')}</span>
-                    <span className="font-semibold text-accent">E {selectedItemForCheckout.price.toFixed(1)}</span>
+                    <span className="font-semibold text-accent">{COIN_SYMBOL} {selectedItemForCheckout.price.toFixed(1)}</span>
                   </div>
                 </div>
 
                 {/* Wallet Balance Check */}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground font-semibold">{t('yourCurrentBalance')}</span>
-                  <span className="font-semibold text-foreground">E {walletBalance.toFixed(2)}</span>
+                  <span className="font-semibold text-foreground">{COIN_SYMBOL} {walletBalance.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -1741,7 +1749,7 @@ export function MarketPage() {
                             </span>
                           </div>
                           <div className="text-sm text-muted-foreground font-bold">
-                            {t('equivalentTo')} <span className="text-accent">E {selectedItemDetail.price.toFixed(1)}</span> EmigrantCoins
+                            {t('equivalentTo')} <span className="text-accent">{COIN_SYMBOL} {selectedItemDetail.price.toFixed(1)}</span> {COIN_NAME}
                           </div>
                         </div>
                       ) : (
@@ -1750,7 +1758,7 @@ export function MarketPage() {
                           <span className="text-2xl font-semibold text-foreground tracking-tighter">
                             {selectedItemDetail.price.toFixed(1)}
                           </span>
-                          <span className="text-sm text-muted-foreground font-semibold ml-1">EmigrantCoins</span>
+                          <span className="text-sm text-muted-foreground font-semibold ml-1">{COIN_NAME}</span>
                         </div>
                       )}
                     </div>

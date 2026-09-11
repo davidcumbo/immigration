@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubFinance, hubQueryKeys } from '../../lib/professionalHub';
-import { getWallet } from '../../lib/creditsClient';
+import { supabase } from '../../lib/supabase';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import {
   SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, RowSkeletons,
@@ -25,10 +25,12 @@ import {
  *   approved/completed bookings priced by the service booked. It is grouped by
  *   currency because services.price is free text and the platform has no FX
  *   layer -- one blended figure would be invented, so it is not shown.
- * - Panfilos is the platform's existing wallet balance, read from the server.
- *   Today it is a PURCHASED balance, not an earned one.
- * - Earning Panfilos from content does not exist yet, so it is a locked card
- *   with no number rather than a fabricated balance.
+ * - PanfiloCoins is the platform's own social currency (market_wallets), the
+ *   one earned and spent in the Migrant Market. Balance, earned and spent all
+ *   come from the server. This is deliberately NOT the AI-credit wallet, which
+ *   is a separate purchased balance for AI usage and stays on /credits.
+ * - Earning PanfiloCoins from CONTENT does not exist yet, so that is a locked
+ *   card with no number rather than a fabricated balance.
  */
 export function FinanceSection({ business }: { business: HubBusinessProfile }) {
   const { t } = useLanguage();
@@ -42,10 +44,20 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
-  // The wallet is server-owned; this only renders what it returns.
+  // The wallet is server-owned and RLS-scoped to the caller; this only renders
+  // what it returns. Reading it by id keeps it honest: there is no client-side
+  // arithmetic deciding what someone's balance is.
   const { data: wallet, isLoading: walletLoading } = useQuery({
-    queryKey: ['professional-hub', 'wallet', user?.id],
-    queryFn: getWallet,
+    queryKey: ['professional-hub', 'coin-wallet', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('market_wallets')
+        .select('balance, total_earned, total_spent')
+        .eq('id', user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
     enabled: !!user?.id,
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
@@ -60,7 +72,6 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
   }
 
   const totals = data?.currency_totals ?? [];
-  const panfilos = Math.max(0, (wallet?.lifetime_purchased ?? 0) - (wallet?.lifetime_used ?? 0));
 
   const formatAmount = (value: number | null) =>
     value == null
@@ -123,16 +134,28 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
 
       {/* ---------------- Panfilos ---------------- */}
       <section>
-        <SectionHeading title="Panfilos" />
+        <SectionHeading title="PanfiloCoins" />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard
             icon={<Coins size={14} />}
-            label={t('creditsUnit') || 'Panfilos'}
-            value={`${panfilos} P`}
+            label={t('hubCoinBalance') || 'Saldo'}
+            value={`PpC ${(wallet?.balance ?? 0).toFixed(2)}`}
             loading={walletLoading}
             hint={t('hubPanfilosBalanceHint') || 'Saldo da sua carteira, calculado no servidor.'}
-            onClick={() => navigate('/credits')}
+            onClick={() => navigate('/market')}
+          />
+          <MetricCard
+            icon={<TrendingUp size={14} />}
+            label={t('coinsEarned') || 'Ganhas'}
+            value={`PpC ${(wallet?.total_earned ?? 0).toFixed(2)}`}
+            loading={walletLoading}
+          />
+          <MetricCard
+            icon={<Wallet size={14} />}
+            label={t('coinsSpent') || 'Gastas'}
+            value={`PpC ${(wallet?.total_spent ?? 0).toFixed(2)}`}
+            loading={walletLoading}
           />
 
           {/* No number, no button that does nothing -- just what is true today. */}
@@ -146,11 +169,12 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
             <div className="text-sm font-semibold text-muted-foreground">
               {t('hubNotAvailableYet') || 'Ainda não disponível'}
             </div>
-            <p className="text-xs font-bold text-muted-foreground mt-1.5">
-              {t('hubCreatorEarningsHint') || ''}
-            </p>
           </div>
         </div>
+
+        <p className="text-xs font-bold text-muted-foreground mt-3">
+          {t('hubCreatorEarningsHint') || ''}
+        </p>
       </section>
 
       {/* ---------------- History ---------------- */}
@@ -158,7 +182,7 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
         <SectionHeading
           title={t('hubRecentActivity') || 'Atividade recente'}
           right={
-            <HubButton onClick={() => navigate('/credits')}>
+            <HubButton onClick={() => navigate('/market')}>
               <Wallet size={12} />
               {t('hubOpenWallet') || 'Abrir carteira'}
             </HubButton>
