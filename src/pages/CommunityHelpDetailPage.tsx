@@ -18,27 +18,54 @@ const STAGE_RANK: Record<HelpFulfillmentStage, number> = {
 };
 
 /**
- * A read-only tracking timeline — reached stages red, not-yet-reached grey —
- * mirroring the requester's own three-button stepper (CommunityHelpMemberSection)
- * for anyone viewing the request, not just its owner. No click handlers here:
- * only the requester's own dashboard can advance a stage.
+ * A read-only tracking timeline mirroring the requester's own three-button
+ * stepper (CommunityHelpMemberSection) for anyone viewing the request, not
+ * just its owner. No click handlers here: only the requester's own
+ * dashboard can advance a stage, and only a leader's confirmation can ever
+ * reach 'resolved' — community_help_update_stage() refuses 'resolved' as a
+ * target for the requester server-side, regardless of what any UI shows.
+ *
+ * Three visual states per node, not two: a self-reported-but-unconfirmed
+ * final stage must never look identical to a leader-confirmed one, or the
+ * public reads "Resolvido" as official when it is only a claim awaiting
+ * review. 'todo' = grey filled. 'pending' = red OUTLINE, unfilled — visibly
+ * "in progress, not certified". 'done' = red filled — the only state that
+ * ever shows the word "Resolvido".
  */
+type StepState = 'done' | 'todo' | 'pending';
+
 function HelpStageTimeline({ stage }: Readonly<{ stage: HelpFulfillmentStage }>) {
   const { t } = useLanguage();
   const rank = STAGE_RANK[stage];
-  const steps = [
-    { key: 'received', label: t('cmHelpStageReceived'), reached: true, align: 'text-left' },
-    { key: 'resolving', label: t('cmHelpStageResolving'), reached: rank >= 1, align: 'text-center' },
-    { key: 'resolved', label: t('cmHelpStageResolved'), reached: rank >= 2, align: 'text-right' },
-  ] as const;
+  const thirdIsPending = rank === 2;
+  const steps: { key: string; label: string; state: StepState; align: string }[] = [
+    { key: 'received', label: t('cmHelpStageReceived'), state: 'done', align: 'text-left' },
+    { key: 'resolving', label: t('cmHelpStageResolving'), state: rank >= 1 ? 'done' : 'todo', align: 'text-center' },
+    {
+      key: 'resolved',
+      label: thirdIsPending ? t('cmHelpStagePendingConfirmation') : t('cmHelpStageResolved'),
+      state: rank >= 3 ? 'done' : thirdIsPending ? 'pending' : 'todo',
+      align: 'text-right',
+    },
+  ];
+  // The line arriving at a node reflects the requester's own progress
+  // (self-reported OR confirmed both count), distinct from the node's own
+  // filled/outline/grey treatment above.
+  const lineReached = [rank >= 1, rank >= 2];
 
   return (
     <div className="mb-5">
       <div className="flex items-center">
         {steps.map((step, i) => (
           <React.Fragment key={step.key}>
-            {i > 0 && <div className={`h-0.5 flex-1 ${step.reached ? 'bg-red-500' : 'bg-border'}`} />}
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 ${step.reached ? 'bg-red-500' : 'bg-border'}`} />
+            {i > 0 && <div className={`h-0.5 flex-1 ${lineReached[i - 1] ? 'bg-red-500' : 'bg-border'}`} />}
+            <span
+              className={
+                step.state === 'done' ? 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 bg-red-500'
+                : step.state === 'pending' ? 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-red-500 bg-surface-2'
+                : 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 bg-border'
+              }
+            />
           </React.Fragment>
         ))}
       </div>
@@ -46,7 +73,7 @@ function HelpStageTimeline({ stage }: Readonly<{ stage: HelpFulfillmentStage }>)
         {steps.map((step) => (
           <span
             key={step.key}
-            className={`${step.align} ${step.reached ? 'text-red-500' : 'text-muted-foreground/50'}`}
+            className={`${step.align} ${step.state === 'todo' ? 'text-muted-foreground/50' : 'text-red-500'}`}
           >
             {step.label}
           </span>
