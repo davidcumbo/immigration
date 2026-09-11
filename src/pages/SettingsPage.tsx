@@ -758,7 +758,7 @@ export function SettingsPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigate('/market')}
+                          onClick={() => navigate('/carteira')}
                           className="px-4 py-2.5 rounded-md border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           {t('hubOpenWallet') || 'Abrir carteira'}

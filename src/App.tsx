@@ -82,6 +82,7 @@ const ShortsPage = lazy(routeImporters['/shorts']);
 const VideosPage = lazy(() => import('./pages/VideosPage').then(m => ({ default: m.VideosPage })));
 const AdDetailPage = lazy(() => import('./pages/AdDetailPage').then(m => ({ default: m.AdDetailPage })));
 const MarketPage = lazy(() => import('./pages/MarketPage').then(m => ({ default: m.MarketPage })));
+const WalletPage = lazy(() => import('./pages/WalletPage').then(m => ({ default: m.WalletPage })));
 const RelationshipsPage = lazy(() => import('./pages/RelationshipsPage').then(m => ({ default: m.RelationshipsPage })));
 const PinsPage = lazy(() => import('./pages/PinsPage').then(m => ({ default: m.PinsPage })));
 const PinCameraView = lazy(() => import('./components/spatial/PinCameraView').then(m => ({ default: m.PinCameraView })));
@@ -613,6 +614,8 @@ function AppContent() {
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobsPage />} />
               <Route path="/market" element={<MarketPage />} />
+              {/* A balance is never public: no session, no wallet. */}
+              <Route path="/carteira" element={session ? <WalletPage /> : <Navigate to="/auth" replace />} />
               <Route path="/relationships" element={<RelationshipsPage />} />
               <Route path="/pins" element={session ? <PinsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/pins/camera" element={session ? <PinCameraView /> : <Navigate to="/auth" replace />} />

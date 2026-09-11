@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Tag, Search, PlusCircle, CreditCard, ChevronRight, Store, Calendar, TrendingUp, DollarSign, Wallet, ArrowRight, Download, Package, Check, X, ShieldAlert, Award, FileText, Sparkles, Plus, Trash2, Upload, Filter } from 'lucide-react';
+import { ShoppingBag, Tag, Search, CreditCard, ChevronRight, Store, Calendar, TrendingUp, DollarSign, Wallet, ArrowRight, Download, Package, Check, X, ShieldAlert, Award, FileText, Sparkles, Plus, Trash2, Upload, Filter } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
+import { useNavigate } from 'react-router-dom';
 
 interface MarketItem {
   id: string;
@@ -235,6 +236,7 @@ export function MarketPage() {
   const { t, language } = useLanguage();
   const { session, profile: userProfile } = useAuth();
   const { addToast } = useToast();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const marketItemsKey = queryKeys.market.list();
   const cachedMarketItems = queryClient.getQueryData<MarketItem[]>(marketItemsKey);
@@ -342,17 +344,11 @@ export function MarketPage() {
           total_spent: Number(data.total_spent || 0),
           total_earned: Number(data.total_earned || 0)
         });
-      } else {
-        // Fallback wallet creation if profile trigger didn't fire for any reason
-        const { error: insertError } = await supabase
-          .from('market_wallets')
-          .insert({ id: session.user.id, balance: 750.00 });
-        
-        if (!insertError) {
-          setWalletBalance(750.00);
-          setWalletStats({ total_spent: 0, total_earned: 0 });
-        }
       }
+      // No client-side wallet creation. This used to fall back to
+      // `insert({ balance: 750 })` — the browser deciding what a wallet starts
+      // with. RLS was already refusing it; the row is created server-side by
+      // the handle_new_profile_wallet trigger, and it opens empty.
     } catch (err) {
       console.error('Exceção ao buscar carteira:', err);
     }
@@ -524,26 +520,6 @@ export function MarketPage() {
   }, [session?.user?.id]);
 
   // Handle the free PanfiloCoins drop using the security definer RPC
-  const handleClaimFreeCoins = async () => {
-    if (!session) {
-      addToast(t('toastLoginToRedeem'), 'error');
-      return;
-    }
-    try {
-      const { error } = await supabase.rpc('claim_free_coins');
-      if (error) {
-        console.error('Erro no RPC claim_free_coins:', error);
-        addToast(t('errRedeemFailedPrefix') + error.message, 'error');
-      } else {
-        addToast(t('toastAidReceived'), 'success');
-        fetchWallet();
-      }
-    } catch (err: any) {
-      console.error('Exceção ao reivindicar moedas:', err);
-      addToast(t('toastErrRedeemCoins'), 'error');
-    }
-  };
-
   // Create Listing directly in market_items table
   const handleCreateListing = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -753,46 +729,41 @@ export function MarketPage() {
           
         </div>
 
-        {/* Wallet Balance Tracker Card */}
-        <div className="bg-surface border border-accent/30 p-6 rounded-sm flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-surface to-[#1e1d15]">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Wallet className="text-accent" size={20} />
-              <div>
-                <span className="text-xs font-semibold text-accent">{t('yourDigitalWallet')}</span>
-                <h3 className="text-xs font-bold text-foreground">{t('socialCurrencyActive')}</h3>
-              </div>
-            </div>
-            <div className="px-2 py-0.5 bg-accent/10 text-accent text-xs font-semibold rounded-sm border border-accent/20">
-              {COIN_NAME}
+        {/* A pointer to the wallet, not the wallet itself: holding money and
+            spending it are different jobs, and the balance lives on its own
+            page. The figure stays visible because it is what tells a shopper
+            whether they can afford something. */}
+        <div className="bg-surface border border-border p-6 rounded-sm flex flex-col justify-between">
+          <div className="flex items-center gap-2">
+            <Wallet className="text-accent" size={20} />
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-accent">{t('yourDigitalWallet')}</span>
+              <h3 className="text-xs font-bold text-muted-foreground">{COIN_NAME}</h3>
             </div>
           </div>
 
           <div className="my-5">
             <div className="flex items-baseline gap-1.5">
               <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
-              <span className="text-3xl font-semibold text-foreground tracking-tighter">
+              <span className="text-3xl font-semibold text-foreground tracking-tighter tabular-nums">
                 {walletBalance.toFixed(2)}
               </span>
             </div>
-            <p className="text-sm text-muted-foreground font-semibold mt-1">
-              {t('simulatedConsultancyBalance')}
-            </p>
           </div>
 
           <div className="space-y-2">
-            <button 
-              onClick={handleClaimFreeCoins}
+            <button
+              onClick={() => navigate('/carteira')}
               className="w-full py-2 bg-cta hover:bg-cta-hover text-cta-foreground text-center text-sm font-semibold rounded-sm transition-colors flex items-center justify-center gap-2"
             >
-              <PlusCircle size={14} />
-              <span>{t('redeemAid250')}</span>
+              <Wallet size={14} />
+              <span>{t('hubOpenWallet') || 'Abrir carteira'}</span>
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab('purchases')}
               className="w-full py-1.5 border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground text-center text-xs font-semibold rounded-sm transition-colors"
             >
-              Ver minhas compras ({purchasedItems.length})
+              {t('viewMyPurchases') || 'Ver minhas compras'} ({purchasedItems.length})
             </button>
           </div>
         </div>
