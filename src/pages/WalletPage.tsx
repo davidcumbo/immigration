@@ -12,9 +12,8 @@ import {
   SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, RowSkeletons,
   StatusBadge, HubButton,
 } from '../components/hub/HubPrimitives';
-import {
-  COIN_NAME, COIN_SYMBOL, fetchWalletOverview, formatCoins,
-} from '../lib/panfiloCoins';
+import { COIN_NAME, fetchWalletOverview } from '../lib/panfiloCoins';
+import { CoinAmount } from '../components/CoinAmount';
 
 /**
  * The digital wallet, on its own page.
@@ -84,18 +83,18 @@ export function WalletPage() {
                     <MetricCard
                       icon={<Coins size={14} />}
                       label={t('hubCoinBalance') || 'Saldo'}
-                      value={formatCoins(data?.balance)}
+                      value={<CoinAmount value={data?.balance} />}
                       hint={COIN_NAME}
                     />
                     <MetricCard
                       icon={<TrendingUp size={14} />}
                       label={t('coinsEarned') || 'Ganhas'}
-                      value={formatCoins(data?.total_earned)}
+                      value={<CoinAmount value={data?.total_earned} />}
                     />
                     <MetricCard
                       icon={<ArrowUpRight size={14} />}
                       label={t('coinsSpent') || 'Gastas'}
-                      value={formatCoins(data?.total_spent)}
+                      value={<CoinAmount value={data?.total_spent} />}
                     />
                   </>
                 )}
@@ -151,7 +150,7 @@ export function WalletPage() {
                                 : 'text-sm font-semibold text-foreground shrink-0 tabular-nums'
                             }
                           >
-                            {incoming ? '+' : '−'} {COIN_SYMBOL} {Number(m.price_paid).toFixed(2)}
+                            {incoming ? '+' : '−'} <CoinAmount value={m.price_paid} />
                           </span>
                         </li>
                       );

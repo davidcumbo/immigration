@@ -37,10 +37,25 @@ describe('profile market preview — numeric columns are normalized at the query
     expect(marketPreviewQuery).toMatch(/price:\s*Number\(/);
   });
 
-  it('still formats the preview price with toFixed, which is what requires the conversion', () => {
+  it('still formats the preview price, which is what requires the conversion', () => {
     // Paired deliberately: if this assertion is what breaks, the normalization
     // above is no longer load-bearing and can go. If the one above breaks while
     // this still passes, the crash is back.
-    expect(profileSource).toContain('item.price.toFixed(1)');
+    //
+    // The formatting moved out of this file: the preview now renders the price
+    // through <CoinAmount>, which is what calls toFixed. Same requirement, one
+    // level down — hence the companion assertion below.
+    expect(profileSource).toContain('<CoinAmount value={item.price}');
+  });
+
+  it('CoinAmount coerces before formatting, so a numeric string cannot crash a render', () => {
+    // The second layer, and the reason this crash class is now structurally
+    // hard to reintroduce: every price in the app formats through this one
+    // component, and it never trusts its input to already be a number.
+    const coinAmountSource = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/CoinAmount.tsx'),
+      'utf8',
+    );
+    expect(coinAmountSource).toMatch(/Number\(value \?\? 0\)\.toFixed\(/);
   });
 });

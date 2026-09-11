@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
 import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
+import { CoinAmount } from '../components/CoinAmount';
 import { useNavigate } from 'react-router-dom';
 
 interface MarketItem {
@@ -706,11 +707,13 @@ export function MarketPage() {
         subtitle={t('marketEcosystemDesc')}
       />
 
-      {/* Upper Grid: Wallet Tracker and Welcome Banner */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        
+      {/* The wallet used to sit beside this banner in a third column. It lives
+          on its own page now, so the banner takes the full width rather than
+          leaving a gap where the balance was. */}
+      <div className="mb-8">
+
         {/* Welcome and store introduction */}
-        <div className="lg:col-span-2 bg-surface border border-border p-6 rounded-sm flex flex-col justify-between relative overflow-hidden">
+        <div className="bg-surface border border-border p-6 rounded-sm flex flex-col justify-between relative overflow-hidden">
           <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-12 translate-y-12">
             <ShoppingBag size={240} className="text-accent" />
           </div>
@@ -729,44 +732,6 @@ export function MarketPage() {
           
         </div>
 
-        {/* A pointer to the wallet, not the wallet itself: holding money and
-            spending it are different jobs, and the balance lives on its own
-            page. The figure stays visible because it is what tells a shopper
-            whether they can afford something. */}
-        <div className="bg-surface border border-border p-6 rounded-sm flex flex-col justify-between">
-          <div className="flex items-center gap-2">
-            <Wallet className="text-accent" size={20} />
-            <div className="min-w-0">
-              <span className="text-xs font-semibold text-accent">{t('yourDigitalWallet')}</span>
-              <h3 className="text-xs font-bold text-muted-foreground">{COIN_NAME}</h3>
-            </div>
-          </div>
-
-          <div className="my-5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
-              <span className="text-3xl font-semibold text-foreground tracking-tighter tabular-nums">
-                {walletBalance.toFixed(2)}
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <button
-              onClick={() => navigate('/carteira')}
-              className="w-full py-2 bg-cta hover:bg-cta-hover text-cta-foreground text-center text-sm font-semibold rounded-sm transition-colors flex items-center justify-center gap-2"
-            >
-              <Wallet size={14} />
-              <span>{t('hubOpenWallet') || 'Abrir carteira'}</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('purchases')}
-              className="w-full py-1.5 border border-border hover:bg-surface-2 text-muted-foreground hover:text-foreground text-center text-xs font-semibold rounded-sm transition-colors"
-            >
-              {t('viewMyPurchases') || 'Ver minhas compras'} ({purchasedItems.length})
-            </button>
-          </div>
-        </div>
       </div>
 
       {activeTab === 'browse' && (
@@ -921,7 +886,7 @@ export function MarketPage() {
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-sm font-semibold text-accent">{COIN_SYMBOL}</span>
+                                    <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
                                     <span className="text-lg font-semibold text-foreground tracking-tighter">
                                       {item.price.toFixed(1)}
                                     </span>
@@ -930,7 +895,7 @@ export function MarketPage() {
                               </div>
                               {item.currency && item.currency !== 'E' && (
                                 <span className="text-xs text-muted-foreground font-bold -mt-0.5">
-                                  Equiv. {COIN_SYMBOL} {item.price.toFixed(1)}
+                                  Equiv. <CoinAmount value={item.price} decimals={1} />
                                 </span>
                               )}
                             </div>
@@ -1064,7 +1029,7 @@ export function MarketPage() {
                     {newItemCurrency !== 'E' && newItemPrice && !isNaN(parseFloat(newItemPrice)) && (
                       <div className="text-sm text-accent/80 font-bold flex items-center gap-1 mt-1">
                         <span>{t('convertedToTransaction')}</span>
-                        <span className="font-semibold text-accent">{COIN_SYMBOL} {(parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate).toFixed(1)} {COIN_NAME}</span>
+                        <span className="font-semibold text-accent"><CoinAmount value={parseFloat(newItemPrice) * getCurrencyObj(newItemCurrency).rate} decimals={1} /> {COIN_NAME}</span>
                       </div>
                     )}
                   </div>
@@ -1280,7 +1245,7 @@ export function MarketPage() {
                     <DollarSign size={14} className="text-accent" />
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
+                    <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
                     <h3 className="text-xl font-semibold text-foreground">{totalUserSalesValue.toFixed(1)}</h3>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('volumeInEmigrantCoins')}</p>
@@ -1338,14 +1303,14 @@ export function MarketPage() {
                                     </>
                                   ) : (
                                     <>
-                                      <span className="text-sm font-semibold text-accent">{COIN_SYMBOL}</span>
+                                      <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
                                       <span className="text-sm font-semibold text-foreground">{item.price.toFixed(1)}</span>
                                     </>
                                   )}
                                 </div>
                                 {item.currency && item.currency !== 'E' && (
                                   <div className="text-xs text-muted-foreground font-bold">
-                                    {COIN_SYMBOL} {item.price.toFixed(1)}
+                                    <CoinAmount value={item.price} decimals={1} />
                                   </div>
                                 )}
                               </div>
@@ -1451,7 +1416,7 @@ export function MarketPage() {
 
                         <div className="pt-3 border-t border-border/50 flex items-center justify-between mt-2">
                           <div className="flex items-baseline gap-0.5">
-                            <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
+                            <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
                             <span className="text-xs font-semibold text-foreground">{record.price.toFixed(1)}</span>
                           </div>
 
@@ -1589,14 +1554,14 @@ export function MarketPage() {
                   <div className="h-[1px] bg-border my-1" />
                   <div className="flex justify-between text-xs">
                     <span className="text-foreground font-semibold">{t('totalToDebit')}</span>
-                    <span className="font-semibold text-accent">{COIN_SYMBOL} {selectedItemForCheckout.price.toFixed(1)}</span>
+                    <CoinAmount value={selectedItemForCheckout.price} decimals={1} className="font-semibold text-accent" />
                   </div>
                 </div>
 
                 {/* Wallet Balance Check */}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground font-semibold">{t('yourCurrentBalance')}</span>
-                  <span className="font-semibold text-foreground">{COIN_SYMBOL} {walletBalance.toFixed(2)}</span>
+                  <CoinAmount value={walletBalance} className="font-semibold text-foreground" />
                 </div>
               </div>
 
@@ -1713,12 +1678,12 @@ export function MarketPage() {
                             </span>
                           </div>
                           <div className="text-sm text-muted-foreground font-bold">
-                            {t('equivalentTo')} <span className="text-accent">{COIN_SYMBOL} {selectedItemDetail.price.toFixed(1)}</span> {COIN_NAME}
+                            {t('equivalentTo')} <CoinAmount value={selectedItemDetail.price} decimals={1} className="text-accent" /> {COIN_NAME}
                           </div>
                         </div>
                       ) : (
                         <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
+                          <span className="text-[0.7em] font-normal text-accent opacity-60">{COIN_SYMBOL}</span>
                           <span className="text-2xl font-semibold text-foreground tracking-tighter">
                             {selectedItemDetail.price.toFixed(1)}
                           </span>

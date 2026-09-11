@@ -50,7 +50,3 @@ export async function fetchWalletOverview(): Promise<WalletOverview> {
   };
 }
 
-/** Formats an amount as PanfiloCoins, e.g. "PpC 1250.00". */
-export function formatCoins(value: number | null | undefined): string {
-  return `${COIN_SYMBOL} ${Number(value ?? 0).toFixed(2)}`;
-}

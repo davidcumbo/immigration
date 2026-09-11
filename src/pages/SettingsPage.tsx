@@ -39,7 +39,8 @@ import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
-import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
+import { COIN_NAME } from '../lib/panfiloCoins';
+import { CoinAmount } from '../components/CoinAmount';
 import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -752,7 +753,7 @@ export function SettingsPage() {
                         <div className="min-w-0">
                           <h4 className="font-medium text-sm text-foreground">{t('yourDigitalWallet') || 'Sua Carteira Digital'}</h4>
                           <p className="text-2xl font-semibold text-foreground mt-1 tabular-nums">
-                            {COIN_SYMBOL} {Number(coinWallet?.balance ?? 0).toFixed(2)}
+                            <CoinAmount value={coinWallet?.balance} />
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">{COIN_NAME}</p>
                         </div>
