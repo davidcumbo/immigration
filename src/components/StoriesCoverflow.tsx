@@ -15,6 +15,7 @@ import { StoryComposer } from './StoryComposer';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchRecommendations } from '../lib/recommendations/client';
+import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 
 /** Row shape of `get_paginated_turismo_posts` — the platform's story feed. */
 type TurismoStoryRow = LightboxStory;
@@ -110,24 +111,48 @@ export function StoriesCoverflow() {
     enabled: Boolean(session?.user?.id),
   });
 
+  // Independent of the ranking query above ON PURPOSE. The ranker (rec_surface_stories)
+  // already excludes blocked authors, but activeStories below falls back to the raw,
+  // unfiltered `expiredFiltered` list whenever the ranker hasn't resolved yet, failed, or
+  // returned nothing recognisable — and that fallback used to mean a blocked account's
+  // story could still appear during that window. This query is the belt-and-suspenders
+  // that keeps blocking correct even then: cheap, batched, and scoped to only the authors
+  // actually on the currently-loaded strip.
+  const storyAuthorIds = useMemo(
+    () => Array.from(new Set(expiredFiltered.map((story) => story.user_id))).sort(),
+    [expiredFiltered],
+  );
+
+  const { data: blockedAuthorIds } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.blockedAmong(session?.user?.id, 'stories', storyAuthorIds),
+    queryFn: () => fetchBlockedAmong(storyAuthorIds),
+    enabled: Boolean(session?.user?.id) && storyAuthorIds.length > 0,
+  });
+
   const activeStories = useMemo(() => {
+    const blocked = blockedAuthorIds ?? new Set<string>();
+    const notBlocked = blocked.size > 0
+      ? expiredFiltered.filter((story) => !blocked.has(story.user_id))
+      : expiredFiltered;
+
     const items = storyRanking?.items ?? [];
-    if (items.length === 0) return expiredFiltered;
+    if (items.length === 0) return notBlocked;
 
     // Anything the ranker excluded is REMOVED, not just demoted. On this surface the
     // exclusions are blocks and mutes, and a blocked account's story must not appear at
     // the end of the strip — it must not appear.
     const rank = new Map(items.map((item, index) => [item.id, index]));
-    const eligible = expiredFiltered.filter((story) => rank.has(story.id));
+    const eligible = notBlocked.filter((story) => rank.has(story.id));
     // If the ranker returned nothing recognisable (a shape change, a stale snapshot),
-    // fall back rather than emptying the strip.
-    if (eligible.length === 0) return expiredFiltered;
+    // fall back rather than emptying the strip — still block-filtered, via `notBlocked`.
+    if (eligible.length === 0) return notBlocked;
 
     return [...eligible].sort(
       (a, b) =>
         (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
     );
-  }, [expiredFiltered, storyRanking]);
+  }, [expiredFiltered, storyRanking, blockedAuthorIds]);
 
   const slides: CoverflowSlide[] = useMemo(
     () =>

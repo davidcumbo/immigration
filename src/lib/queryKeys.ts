@@ -341,6 +341,13 @@ export const queryKeys = {
      *  50-item page are different answers, not the same one truncated. */
     surface: (viewerId: ViewerId, surface: string, limit: number) =>
       [...viewerScoped(['recommendations', 'surface', surface], viewerId), limit] as const,
+    /** Which of a batch of already-fetched author ids are blocked with this viewer —
+     *  viewer-scoped because the answer is: whether a block exists is specific to who is
+     *  asking. `scope` distinguishes call sites (e.g. 'stories') sharing this shape, and
+     *  the id batch itself is part of the key since a different batch is a different
+     *  question, not the same cached answer truncated. */
+    blockedAmong: (viewerId: ViewerId, scope: string, ids: readonly string[]) =>
+      [...viewerScoped(['recommendations', 'blocked-among', scope], viewerId), ids] as const,
   },
 
   /**

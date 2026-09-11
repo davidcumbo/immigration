@@ -54,6 +54,28 @@ export async function unblockUser(userId: string): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * Given a batch of author/person ids already fetched from a shared, viewer-agnostic
+ * source (a feed page, a story strip), returns the subset blocked with the viewer in
+ * either direction — so already-cached content can still be filtered per viewer without
+ * folding a viewer-specific decision into the shared cache itself.
+ *
+ * Fails open (returns []) on error: this is a defence-in-depth filter layered on top of
+ * server-side exclusion that already applies in most paths, not the sole enforcement —
+ * a transient failure here must not take down the feed/story strip it filters.
+ */
+export async function fetchBlockedAmong(ids: (string | null | undefined)[]): Promise<Set<string>> {
+  const candidates = Array.from(new Set(ids.filter((id): id is string => !!id)));
+  if (candidates.length === 0) return new Set();
+  try {
+    const { data, error } = await supabase.rpc('rec_blocked_among', { p_ids: candidates });
+    if (error || !Array.isArray(data)) return new Set();
+    return new Set(data as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
 /** The viewer's own list. Only people THEY acted on — never who blocked them. */
 export async function fetchBlockedUsers(): Promise<BlockedUser[]> {
   const { data, error } = await supabase.rpc('my_blocked_users');

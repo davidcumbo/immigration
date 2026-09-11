@@ -6,11 +6,14 @@ import { Avatar } from './Avatar';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getReelsFromCache, saveReelsToCache } from '../lib/reelsCache';
 import { INFINITE_QUERY_MAX_PAGES } from '../lib/queryPolicy';
 import { filterActiveStories } from '../lib/storyExpiry';
+import { queryKeys } from '../lib/queryKeys';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { StoryComposer } from './StoryComposer';
 import { StoryVideo } from './StoryVideo';
@@ -111,7 +114,23 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   // persisted (`turismo-posts` is on the allowlist) and the RPC behind it
   // applies no expiry predicate of its own, so filtering at read time is what
   // covers both a restored snapshot and a fresh response. See storyExpiry.ts.
-  const posts = filterActiveStories(data?.pages.flat() || []);
+  const activeOnly = filterActiveStories(data?.pages.flat() || []);
+
+  // Same reasoning, for blocking instead of expiry: get_paginated_turismo_posts is a
+  // shared, viewer-agnostic RPC on purpose (see 20260829090000's header) and must stay
+  // that way, so a block in either direction is filtered here at read time instead —
+  // this is the platform's full-grid story view, so it must never show a blocked
+  // account's stories, or its own to a viewer who blocked it.
+  const authorIds = Array.from(new Set(activeOnly.map((post: any) => post.user_id))).sort();
+  const { data: blockedAuthorIds } = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.recommendations.blockedAmong(currentUserId, 'turismo-grid', authorIds),
+    queryFn: () => fetchBlockedAmong(authorIds),
+    enabled: Boolean(currentUserId) && authorIds.length > 0,
+  });
+  const posts = blockedAuthorIds && blockedAuthorIds.size > 0
+    ? activeOnly.filter((post: any) => !blockedAuthorIds.has(post.user_id))
+    : activeOnly;
 
   // One batched mint for every video story currently loaded. See the hook for why an id
   // that comes back without a token is a normal outcome rather than an error.
@@ -255,6 +274,11 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         .eq('id', postIdFromUrl)
         .maybeSingle();
       if (cancelled || !post) return;
+
+      // A blocked author's story stays unreachable even by direct link — same rule as
+      // the grid above, applied to the one row this fallback fetches outside it.
+      const blocked = await fetchBlockedAmong([post.user_id]);
+      if (cancelled || blocked.has(post.user_id)) return;
 
       const { data: author } = await supabase
         .from('profiles')

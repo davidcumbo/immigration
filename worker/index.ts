@@ -56,7 +56,7 @@ import { normalizeUserText, sanitizeAiContents, sanitizeAiSystemInstruction, TEX
 import { botDefenseResponse } from './botDefense';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
-import { loadFeedPage } from './cache/feed';
+import { loadFeedPage, type FeedPagePayload } from './cache/feed';
 import { loadProfileView } from './cache/profileView';
 import { loadBusinessSuggestions } from './cache/businessSuggestions';
 import {
@@ -2620,9 +2620,63 @@ async function handleFeedPage(request: Request, url: URL, env: Env): Promise<Res
   const turismoCursor = url.searchParams.get("turismoCursor") || null;
 
   const payload = await loadFeedPage(env, token, page, turismoCursor);
+  const filtered = await stripBlockedFromFeedPage(payload, token, env);
   // Private, not public: gated behind a verified session on every request, so a shared proxy
   // must never keep a copy of it even though the payload itself carries no per-caller data.
-  return json(payload, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
+  return json(filtered, 200, { "Cache-Control": "private, max-age=30", "Vary": "Authorization" });
+}
+
+/**
+ * Removes a blocked author's posts/stories from an already-loaded (and possibly
+ * cache-shared) feed page, per request.
+ *
+ * loadFeedPage()'s payload is cached under a key with no viewer in it — the underlying
+ * query is deliberately `status = 'approved'` only, never auth.uid()-dependent, so one
+ * cache entry is safe to serve to every viewer (see worker/cache/feed.ts and the RPC's own
+ * header comment). Blocking is exactly the kind of viewer-specific decision that must
+ * never be folded into that shared payload, so it is applied here instead, on the read
+ * side, after the cache has already answered — the same pattern handleProfileView() uses
+ * for the same reason.
+ */
+async function stripBlockedFromFeedPage(
+  payload: FeedPagePayload,
+  token: string,
+  env: Env,
+): Promise<FeedPagePayload> {
+  const candidateIds = new Set<string>();
+  for (const post of payload.posts) {
+    const id = (post as { author_id?: unknown }).author_id;
+    if (typeof id === "string") candidateIds.add(id);
+  }
+  for (const story of payload.turismo) {
+    const id = (story as { user_id?: unknown }).user_id;
+    if (typeof id === "string") candidateIds.add(id);
+  }
+  if (candidateIds.size === 0) return payload;
+
+  // Best-effort: a transient failure here must not take the whole feed page down.
+  const blockCheck = await callUserRpc(
+    "rec_blocked_among",
+    { p_ids: Array.from(candidateIds) },
+    token,
+    env,
+  ).catch(() => ({ ok: false, status: 0, data: null }));
+  if (!blockCheck.ok || !Array.isArray(blockCheck.data) || blockCheck.data.length === 0) {
+    return payload;
+  }
+
+  const blocked = new Set(blockCheck.data as string[]);
+  return {
+    ...payload,
+    posts: payload.posts.filter((post) => {
+      const id = (post as { author_id?: unknown }).author_id;
+      return typeof id !== "string" || !blocked.has(id);
+    }),
+    turismo: payload.turismo.filter((story) => {
+      const id = (story as { user_id?: unknown }).user_id;
+      return typeof id !== "string" || !blocked.has(id);
+    }),
+  };
 }
 
 /**
@@ -4214,12 +4268,29 @@ async function handleStoryPlaybackToken(request: Request, env: Env): Promise<Res
   // One request for the whole batch. The `status`/`expires_at` predicates are repeated here
   // even though RLS already applies its own, because RLS only checks expiry — it does not
   // know about drafts.
-  const rows = await callUserRest<Array<{ id: string }>>(
+  const rows = await callUserRest<Array<{ id: string; user_id: string }>>(
     `turismo_posts?id=in.(${ids.join(",")})&status=eq.ready&media_type=eq.video` +
-      `&expires_at=gt.${new Date().toISOString()}&select=id`,
+      `&expires_at=gt.${new Date().toISOString()}&select=id,user_id`,
     token, env
   );
   const allowed = new Set(Array.isArray(rows) ? rows.map((r) => r.id) : []);
+
+  // A blocked author's video story must not be mintable either — turismo_posts' own RLS
+  // has no block awareness (see 20260911090000_block_hides_content.sql), so this is
+  // checked here, the same way handleShortsPlaybackToken leans on shorts_get_one.
+  // Best-effort: a transient failure here must not take down every OTHER story's token.
+  if (Array.isArray(rows) && rows.length > 0) {
+    const authorIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
+    const blockCheck = await callUserRpc(
+      "rec_blocked_among", { p_ids: authorIds }, token, env,
+    ).catch(() => ({ ok: false, status: 0, data: null }));
+    if (blockCheck.ok && Array.isArray(blockCheck.data) && blockCheck.data.length > 0) {
+      const blockedAuthors = new Set(blockCheck.data as string[]);
+      for (const row of rows) {
+        if (blockedAuthors.has(row.user_id)) allowed.delete(row.id);
+      }
+    }
+  }
 
   const tokens: Record<string, { exp: number; sig: string }> = {};
   for (const id of ids) {

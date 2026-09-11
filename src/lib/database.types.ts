@@ -11190,6 +11190,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      rec_blocked_among: { Args: { p_ids: string[] }; Returns: string[] }
       rec_bridge_short_engagement: {
         Args: {
           p_completions: number

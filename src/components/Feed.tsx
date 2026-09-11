@@ -33,6 +33,7 @@ import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchFeedSessionPage, fetchRecConfig, fetchRecommendedOrder, openFeedSession } from '../lib/recommendations/client';
+import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { recordImpressions } from '../lib/recommendations/signals';
 import { mergeFeedInteractions } from '../lib/feedInteractionMutations';
 import { filterActiveStories } from '../lib/storyExpiry';
@@ -526,9 +527,33 @@ export function Feed() {
         helpData = helpRes.data;
       }
 
-      // Oldest row this page returned — passed as next page's turismoCursor.
+      // Oldest row this page returned — passed as next page's turismoCursor. Computed from
+      // the UNFILTERED postsData/turismoData above, deliberately before the block filter
+      // just below: pagination has to keep counting the real page size the server returned,
+      // or a page that happens to contain a blocked author's posts would look "short" and
+      // stop the infinite scroll early even though more content exists.
       const nextTurismoCursor =
         turismoData && turismoData.length > 0 ? turismoData[turismoData.length - 1].created_at : turismoCursor;
+
+      // Mutual blocking hides stories and feed posts, not just recommendation ranking
+      // (see 20260911090000_block_hides_content.sql). Session mode and the Worker's cache
+      // route already exclude blocked authors server-side, but this is the ONE place every
+      // path — session, cache, and the direct-fallback query above, which has no exclusion
+      // of its own — converges before rendering, so filtering here covers all of them
+      // uniformly regardless of which path actually produced postsData/turismoData.
+      let visiblePostsData = postsData;
+      let visibleTurismoData = turismoData;
+      if (session?.user?.id) {
+        const candidateIds = [
+          ...(postsData || []).map((p: any) => p.author_id),
+          ...(turismoData || []).map((t: any) => t.user_id),
+        ];
+        const blockedIds = await fetchBlockedAmong(candidateIds);
+        if (blockedIds.size > 0) {
+          visiblePostsData = (postsData || []).filter((p: any) => !blockedIds.has(p.author_id));
+          visibleTurismoData = (turismoData || []).filter((t: any) => !blockedIds.has(t.user_id));
+        }
+      }
 
       // Viewer interaction state (did I like/repost/save this?) is
       // DELIBERATELY not fetched here any more. This queryFn's result is
@@ -544,7 +569,7 @@ export function Feed() {
       // are safe, public, always-false placeholders, corrected at that merge.
 
       // Extract formatted items (same logic as before)
-      const formattedPosts = (postsData || []).map((post: any) => {
+      const formattedPosts = (visiblePostsData || []).map((post: any) => {
         const isBusinessPost = !!post.business_id && !!post.business;
         const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
         const handle = `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`;
@@ -678,7 +703,7 @@ export function Feed() {
       // feed even after the dedicated story surfaces stopped. Filtered again
       // at render below, since a snapshot can also expire while it sits in
       // localStorage between visits. See storyExpiry.ts.
-      const tData = filterActiveStories(turismoData || []);
+      const tData = filterActiveStories(visibleTurismoData || []);
       const interleaved: any[] = [...mergedItems];
       // Date-only, deliberately not per-viewer: this key decides whether the
       // experiences card appears at all and WHERE it sits in the page — i.e.
