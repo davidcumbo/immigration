@@ -24,7 +24,7 @@ import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent 
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -51,7 +51,13 @@ export function SpecialistSettingsPage() {
     continent_id: data?.continent_id || '',
     country_id: data?.country_id || '',
   });
-  const [activeSection, setActiveSection] = useState<'info' | 'contact' | 'appearance'>('info');
+  // The Professional Hub's My Page section deep-links straight to one group of
+  // fields (?section=contact), so the opening section comes from the URL.
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get('section');
+  const [activeSection, setActiveSection] = useState<'info' | 'contact' | 'appearance'>(
+    requestedSection === 'contact' || requestedSection === 'appearance' ? requestedSection : 'info',
+  );
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(() => !cachedBusinessProfile);
   const [isUploading, setIsUploading] = useState({ logo: false, cover: false });
@@ -236,7 +242,10 @@ export function SpecialistSettingsPage() {
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-6xl mx-auto px-1 sm:px-4 pb-16">
         <PageHeader
-          onBack={() => navigate('/settings')}
+          // Back returns where the user actually came from: the Hub's My Page
+          // deep-links with ?section=, everything else still reaches this from
+          // Settings.
+          onBack={() => navigate(requestedSection ? '/dashboard?section=mypage' : '/settings')}
           icon={<Briefcase className="text-accent shrink-0" size={28} />}
           title={t('specialistSettings') || 'Página do Especialista'}
           subtitle={t('editSpecialistDesc') || 'Edite as informações da sua página de especialista.'}

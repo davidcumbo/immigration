@@ -40,12 +40,14 @@ const SITES: MigratedSite[] = [
   {
     // The query DEFINITION moved into lib/interactiveMenuQuery.ts in Phase 4
     // (shared with BusinessPage.tsx, which had a duplicate copy of the same
-    // fetch). Only the post-save invalidation still lives in Dashboard, so the
-    // expected count here dropped from 2 to 1 — this test failing on that
-    // change is the mechanism working, not a false alarm: it forced the count
-    // to be re-derived rather than silently drifting.
-    file: 'src/pages/Dashboard.tsx',
-    keyExpression: "queryKeys.business.interactiveMenu(businessProfile?.id ?? '')",
+    // fetch), leaving only the post-save invalidation at the call site.
+    //
+    // That call site then moved again: the interactive menu was a card on the
+    // old Dashboard and is now a row in the Professional Hub's My Page section,
+    // so the invalidation lives there. Dashboard holds no menu key at all now —
+    // asserted separately below.
+    file: 'src/components/hub/MyPageSection.tsx',
+    keyExpression: 'queryKeys.business.interactiveMenu(business.id)',
     totalExpectedOccurrences: 1, // invalidation only; definition is in the shared module
   },
   {
@@ -96,6 +98,10 @@ describe('migrated query keys have a matching invalidation, not an orphaned one'
 
 describe('the shared interactive-menu query is genuinely shared', () => {
   const SHARED = fs.readFileSync(path.join(process.cwd(), 'src/lib/interactiveMenuQuery.ts'), 'utf8');
+  // The owner-side consumer moved: the interactive menu used to be edited from
+  // a card on Dashboard.tsx, and is now a row in the Professional Hub's My Page
+  // section. BusinessPage remains the public-display consumer.
+  const MY_PAGE = fs.readFileSync(path.join(process.cwd(), 'src/components/hub/MyPageSection.tsx'), 'utf8');
   const DASHBOARD = fs.readFileSync(path.join(process.cwd(), 'src/pages/Dashboard.tsx'), 'utf8');
   const BUSINESS_PAGE = fs.readFileSync(path.join(process.cwd(), 'src/components/BusinessPage.tsx'), 'utf8');
 
@@ -105,8 +111,14 @@ describe('the shared interactive-menu query is genuinely shared', () => {
   });
 
   it('is what both consumers actually call', () => {
-    expect(DASHBOARD).toContain('interactiveMenuQueryOptions(businessProfile?.id)');
+    expect(MY_PAGE).toContain('interactiveMenuQueryOptions(business.id)');
     expect(BUSINESS_PAGE).toContain('interactiveMenuQueryOptions(profile.id)');
+  });
+
+  it('the dashboard no longer reads the menu at all', () => {
+    // Its card became a My Page row; a reappearance here would mean the
+    // duplicate owner-side surface has grown back.
+    expect(DASHBOARD).not.toContain('interactiveMenuQueryOptions');
   });
 
   it('left no duplicate READ behind in either consumer', () => {
@@ -118,7 +130,7 @@ describe('the shared interactive-menu query is genuinely shared', () => {
     // from their save handlers, which is correct and untouched by Phase 4
     // (a read-migration phase). Asserting against `.from('x')` outright would
     // fail on those legitimate writes.
-    for (const [name, source] of [['Dashboard', DASHBOARD], ['BusinessPage', BUSINESS_PAGE]] as const) {
+    for (const [name, source] of [['MyPageSection', MY_PAGE], ['BusinessPage', BUSINESS_PAGE]] as const) {
       expect(source, `${name} still SELECTs interactive_menus directly`)
         .not.toMatch(/from\('interactive_menus'\)\s*\r?\n?\s*\.select/);
       expect(source, `${name} still SELECTs menu_services directly`)

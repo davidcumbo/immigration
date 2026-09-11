@@ -97,9 +97,15 @@ async function discoverActors() {
 }
 
 function preamble() {
+  // The privacy group switches to the `authenticated` role so RLS is actually
+  // enforced on the tables under test. That switch also drops this session's
+  // own right to write the scratch table, which would fail the test for a
+  // reason that has nothing to do with the property being tested -- so the
+  // grant happens here, while we still hold the privileges to make it.
   return `
 begin;
-create temp table results(check_name text, outcome text) on commit drop;`;
+create temp table results(check_name text, outcome text) on commit drop;
+grant insert, select on results to authenticated;`;
 }
 
 function actAs(uid) {
