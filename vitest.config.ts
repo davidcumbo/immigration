@@ -29,5 +29,19 @@ export default defineConfig({
     // reads it at import time fails to load. No-op under the node environment.
     setupFiles: ['src/test/setupStorage.ts'],
     include: ['src/**/*.test.ts', 'worker/**/*.test.ts'],
+    // A handful of files (worker/localJwtVerification.test.ts,
+    // src/lib/routePrefetch.test.ts, publicAccess.test.ts, serviceWorker.test.ts)
+    // call vi.resetModules() in beforeEach to get a genuinely fresh module-scope
+    // cache per test — load-bearing for what they actually test (JWKS/auth-result
+    // caching behaviour), not something that can just move to beforeAll. That
+    // means a cold, uncached re-transform of worker/index.ts (a large file with a
+    // large dependency graph) on every single test. As the codebase has grown
+    // this has started occasionally exceeding vitest's 5000ms/10000ms defaults
+    // under ordinary machine load — confirmed reproducible 3/3 runs on
+    // 2026-09-11, always in this exact hook, never a real hang (the import always
+    // completes, just sometimes past the default window). Raised rather than
+    // removing the reset: the slow part is legitimate work, not a bug.
+    testTimeout: 15000,
+    hookTimeout: 20000,
   },
 });

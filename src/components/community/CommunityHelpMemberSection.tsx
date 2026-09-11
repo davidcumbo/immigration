@@ -6,7 +6,7 @@ import {
   useMyHelpRequests, useMyHelpParticipation, useCancelHelpRequest, useUpdateHelpFulfillmentStage,
 } from '../../hooks/queries/useCommunityManagement';
 import type { HelpFulfillmentStage, HelpStatus } from '../../lib/communityClient';
-import { Badge, EmptyState, SectionCard, errorMessage, formatMoney, helpStageLabel } from './CommunityShared';
+import { Badge, EmptyState, SectionCard, errorMessage, formatMoney } from './CommunityShared';
 import { Skeleton } from '../ui/Skeleton';
 import { CommunityHelpCreateModal, type HelpDraftExisting } from './CommunityHelpCreateModal';
 
@@ -21,22 +21,81 @@ const STATUS_TONE: Record<HelpStatus, 'neutral' | 'accent' | 'danger' | 'muted'>
   cancelled: 'muted',
 };
 
-const STAGE_TONE: Record<HelpFulfillmentStage, 'neutral' | 'accent' | 'muted'> = {
-  received: 'neutral',
-  resolving: 'accent',
-  pending_confirmation: 'accent',
-  resolved: 'muted',
+// Independent from `status`/progress: this never reads or writes
+// target_amount, confirmed_gross or progress_pct. A request at 100% funded
+// can sit at "received" for weeks, and a request at 10% funded can already
+// be "resolved" — the two axes are deliberately uncoupled.
+const STAGE_RANK: Record<HelpFulfillmentStage, number> = {
+  received: 0, resolving: 1, pending_confirmation: 2, resolved: 3,
 };
 
-// The requester can self-report as far as pending_confirmation ("I say this
-// is resolved") — the final resolved stamp requires a leader's confirmation
-// (community_help_confirm_resolution), so there is no button past this point.
-const NEXT_STAGE: Record<HelpFulfillmentStage, HelpFulfillmentStage | null> = {
-  received: 'resolving',
-  resolving: 'pending_confirmation',
-  pending_confirmation: null,
-  resolved: null,
-};
+function StageStepButton({
+  label, state, onClick, disabled,
+}: {
+  label: string;
+  state: 'done' | 'active' | 'pending' | 'todo';
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  if (state === 'active' && onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        className="rounded-sm border border-accent bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent transition-colors hover:bg-accent/20 disabled:opacity-40"
+      >
+        {label}
+      </button>
+    );
+  }
+  const toneClass =
+    state === 'done' ? 'border-green-500/30 bg-green-500/10 text-green-600'
+    : state === 'pending' ? 'border-accent/30 bg-accent/10 text-accent animate-pulse'
+    : 'border-border bg-surface-2 text-muted-foreground/50';
+  return (
+    <span className={`rounded-sm border px-2.5 py-1 text-[11px] font-bold ${toneClass}`}>
+      {label}
+    </span>
+  );
+}
+
+/**
+ * Three explicit buttons — RECEBIDO / RESOLVENDO / RESOLVIDO — not a single
+ * "advance" button: the requester sees the whole path and clicks through it
+ * left to right, one stage unlocking the next. Only ever the requester's own
+ * dashboard renders this; community_help_update_stage() enforces the same
+ * ownership + forward-only + "never resolved directly" rules server-side
+ * regardless of what this component does or doesn't render.
+ */
+function HelpStageStepper({
+  stage, onAdvance, busy,
+}: {
+  stage: HelpFulfillmentStage;
+  onAdvance: (stage: HelpFulfillmentStage) => void;
+  busy: boolean;
+}) {
+  const { t } = useLanguage();
+  const rank = STAGE_RANK[stage];
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <StageStepButton label={t('cmHelpStageReceived')} state="done" />
+      <StageStepButton
+        label={t('cmHelpStageResolving')}
+        state={rank >= 1 ? 'done' : 'active'}
+        onClick={() => onAdvance('resolving')}
+        disabled={busy}
+      />
+      <StageStepButton
+        label={rank === 2 ? t('cmHelpStagePendingConfirmation') : t('cmHelpStageResolved')}
+        state={rank >= 3 ? 'done' : rank === 2 ? 'pending' : rank === 1 ? 'active' : 'todo'}
+        onClick={() => onAdvance('pending_confirmation')}
+        disabled={busy}
+      />
+    </div>
+  );
+}
 
 /** The member's own "Community Help" participation — /profile/community.
  *  Reuses the same design language (SectionCard, Badge, EmptyState) as the
@@ -119,9 +178,6 @@ export function CommunityHelpMemberSection() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate text-sm font-bold text-foreground">{row.title}</p>
                   <Badge tone={STATUS_TONE[row.status]}>{statusLabel(row.status)}</Badge>
-                  {['active', 'goal_reached'].includes(row.status) && (
-                    <Badge tone={STAGE_TONE[row.fulfillment_stage]}>{helpStageLabel(t, row.fulfillment_stage)}</Badge>
-                  )}
                 </div>
                 <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-accent">
                   {row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`)}
@@ -135,17 +191,12 @@ export function CommunityHelpMemberSection() {
                 {row.status === 'suspended' && row.suspension_reason && (
                   <p className="mt-1 text-xs font-semibold text-red-500">{row.suspension_reason}</p>
                 )}
-                {['active', 'goal_reached'].includes(row.status) && NEXT_STAGE[row.fulfillment_stage] && (
-                  <div className="mt-2">
-                    <button
-                      type="button"
-                      disabled={updateStage.isPending}
-                      onClick={() => handleAdvanceStage(row.id, NEXT_STAGE[row.fulfillment_stage] as HelpFulfillmentStage)}
-                      className="rounded-sm border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent transition-colors hover:bg-accent/20"
-                    >
-                      {t('cmHelpStageMarkAs').replace('{stage}', helpStageLabel(t, NEXT_STAGE[row.fulfillment_stage] as HelpFulfillmentStage))}
-                    </button>
-                  </div>
+                {['active', 'goal_reached'].includes(row.status) && (
+                  <HelpStageStepper
+                    stage={row.fulfillment_stage}
+                    busy={updateStage.isPending}
+                    onAdvance={(stage) => handleAdvanceStage(row.id, stage)}
+                  />
                 )}
               </div>
               {['draft', 'pending_review', 'active'].includes(row.status) && (

@@ -498,6 +498,34 @@ T('stage: the correct leader can reject a resolution claim -> back to resolving'
    select fulfillment_stage from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
   (r) => r[0].fulfillment_stage === 'resolving');
 
+T('stage: confirming a resolution notifies every distinct confirmed contributor exactly once',
+  `${SETUP}
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_review(v_req, 'approve', null); end $$;
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req'); v_res jsonb;
+   begin
+     ${claimsSql(A.member2)}
+     select public.community_help_contribute(v_req, 50, gen_random_uuid()) into v_res;
+     insert into t_state values ('contrib2', v_res->>'id') on conflict (key) do update set val = excluded.val;
+   end $$;
+   do $$
+   declare v_contrib uuid := (select val::uuid from t_state where key='contrib2');
+   begin ${claimsSql(A.leader)} perform public.community_help_confirm_contribution(v_contrib, null); end $$;
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.member)}
+     perform public.community_help_update_stage(v_req, 'resolving');
+     perform public.community_help_update_stage(v_req, 'pending_confirmation');
+   end $$;
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_confirm_resolution(v_req, 'approve'); end $$;
+   select count(*) as n, bool_and(link_path = '/ajuda-comunidade/' || (select val from t_state where key='req')) as link_ok
+     from public.notifications
+    where user_id = '${A.member2}' and dedupe_key = 'help_resolved:' || (select val from t_state where key='req') || ':${A.member2}';`,
+  (r) => Number(r[0].n) === 1 && r[0].link_ok === true);
+
 // ---------------------------------------------------------------------------
 // Story integration: approval must create exactly one ephemeral Story
 // (media_type='text', tagged 'story' in the content graph); leaving

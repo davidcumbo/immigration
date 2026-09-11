@@ -149,14 +149,21 @@ describe('GET /api/feed/page — the RLS-leak-prevention filters', () => {
 });
 
 describe('GET /api/feed/page — Redis behaviour', () => {
-  it('serves a cache hit without querying Postgres, but still verifies the session', async () => {
+  it('serves a cached feed page without re-querying Postgres for it, but still checks blocks and verifies the session', async () => {
     redis.get.mockResolvedValue({ posts: POSTS, turismo: [], journeys: JOURNEYS, events: EVENTS, help: HELP });
     const calls = stubUpstream();
 
     const response = await get(CACHED_ENV, authed());
 
     expect(response.status).toBe(200);
-    expect(calls.filter((c) => c.url.includes('/rest/v1/'))).toHaveLength(0);
+    // stripBlockedFromFeedPage (worker/index.ts) makes a real Postgres call — rec_blocked_among
+    // — on EVERY request, including a cache hit, so a blocked author's post/story can never leak
+    // through a shared cache entry warmed before the block existed. This asserts that specific
+    // call and nothing else touches Postgres: the cached feed payload itself must not be
+    // re-fetched, which is the invariant this test actually exists to protect.
+    const restCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
+    expect(restCalls).toHaveLength(1);
+    expect(restCalls[0].url).toContain('rec_blocked_among');
     expect(calls.some((c) => c.url.includes('/auth/v1/user'))).toBe(true);
   });
 

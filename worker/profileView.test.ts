@@ -152,7 +152,7 @@ describe('GET /api/profile/view — the RLS-leak-prevention filter', () => {
 });
 
 describe('GET /api/profile/view — Redis behaviour', () => {
-  it('serves a cache hit without querying Postgres, but still verifies the session', async () => {
+  it('serves a cached profile without re-querying Postgres for it, but still checks blocks and verifies the session', async () => {
     redis.get.mockResolvedValue({
       profile: PROFILE,
       posts: POSTS,
@@ -165,7 +165,14 @@ describe('GET /api/profile/view — Redis behaviour', () => {
     const response = await get(PROFILE_ID, CACHED_ENV, authed());
 
     expect(response.status).toBe(200);
-    expect(calls.filter((c) => c.url.includes('/rest/v1/'))).toHaveLength(0);
+    // The block check (handleProfileView, "checked uncached on every request, BEFORE the
+    // shared cache") is a real Postgres call that must run even on a cache hit — a blocked
+    // viewer must never read a warm cache straight through. This asserts that specific call
+    // and nothing else touches Postgres: the cached profile payload itself must not be
+    // re-fetched, which is the invariant this test actually exists to protect.
+    const restCalls = calls.filter((c) => c.url.includes('/rest/v1/'));
+    expect(restCalls).toHaveLength(1);
+    expect(restCalls[0].url).toContain('users_are_blocked');
     expect(calls.some((c) => c.url.includes('/auth/v1/user'))).toBe(true);
   });
 

@@ -427,9 +427,23 @@ delete from public.user_affinity_scores where user_id='${a}';
 
 -- SHORTS -> UNIFIED. One aggregated batch must credit the profile exactly once, and must
 -- put exactly one summary row in the shared log rather than importing per-event volume.
+--
+-- The short picked here MUST carry at least one attributable dimension (country/category/
+-- topics) or "credits the unified profile" is unwinnable no matter how correct the bridge
+-- is: rec_bridge_short_engagement only calls rec_credit_affinity() per-dimension, guarded
+-- by "IS NOT NULL" on each one, so a short with zero classified metadata credits nothing
+-- by design (not a bug -- there is nothing to attribute the interest to). Without this
+-- filter, a bare "limit 1" with no ORDER BY can land on exactly such a short, since
+-- Postgres does not guarantee which matching row it returns first -- confirmed by hand
+-- 2026-09-11: the same query returned a fully-tagged short with an explicit id ordering
+-- and a completely untagged one without it. This is a test-determinism fix, not a product change.
 select public.shorts_record_engagement(
-  (select id from public.shorts where status='published' and moderation_status='approved'
-     and deleted_at is null limit 1),
+  (select s.id from public.shorts s
+     left join public.path_content_tags t on t.kind = 'short' and t.target_id = s.id
+    where s.status = 'published' and s.moderation_status = 'approved' and s.deleted_at is null
+      and (s.country_id is not null or s.category is not null or t.country_id is not null
+           or (t.topics is not null and array_length(t.topics, 1) is not null))
+    limit 1),
   jsonb_build_array(
     jsonb_build_object('type','impression'),
     jsonb_build_object('type','watch','watch_ms',9000,'percent',85),
