@@ -28,7 +28,14 @@ export class CommunityError extends Error {
     this.kind =
       code === '42501' ? 'forbidden' :
       code === '53400' ? 'rate_limited' :
-      code === '22023' ? 'invalid' :
+      // '22023' (input validation) and 'P0001' (a state-transition business
+      // rule — e.g. community_help_cancel()'s "não pode ser cancelado no
+      // estado atual") both only ever carry short authored text by the same
+      // convention this file's own comment already documents for '22023'/
+      // 'P0002' — surfacing it is what lets a member see WHY a cancel/stage
+      // update was refused instead of a generic "something went wrong" for
+      // a perfectly legitimate, expected refusal.
+      code === '22023' || code === 'P0001' ? 'invalid' :
       code === 'P0002' ? 'not_found' : 'unknown';
   }
 }
@@ -179,6 +186,21 @@ export interface CommunityMemberDetail {
     confirmed_at: string;
   }[] | null;
   contributions_tracked: boolean;
+  /** Same gate pattern as contributions: null under members.read alone,
+   *  without community.help.read. Newest first; includes requests a leader
+   *  has since deleted (community_help_delete only ever runs with zero
+   *  contributions, so a deleted entry's amount_raised is always 0). */
+  help_requests: {
+    id: string;
+    title: string;
+    objective: string | null;
+    created_at: string;
+    status: string;
+    amount_raised: number;
+    currency: string;
+    deleted: boolean;
+  }[] | null;
+  help_requests_tracked: boolean;
   last_community_activity: string | null;
   community_status: 'active' | 'suspended';
   community_status_reason: string | null;
@@ -960,6 +982,36 @@ export function cancelHelpRequest(input: { requestId: string; reason?: string | 
 
 export function closeHelpRequest(requestId: string) {
   return rpc<{ ok: boolean; status: string }>('community_help_close', { p_request_id: requestId });
+}
+
+/** Leader-only, permanent. Refused (P0001) once any contribution exists —
+ *  use suspend/reject/close instead once money has moved; the immutable
+ *  ledger is never at risk (community_contributions.help_request_id is
+ *  ON DELETE RESTRICT at the DB level regardless of this check). */
+export function deleteHelpRequest(input: { requestId: string; reason?: string | null }) {
+  return rpc<{ ok: boolean }>('community_help_delete', {
+    p_request_id: input.requestId,
+    p_reason: input.reason ?? null,
+  });
+}
+
+export interface DeletedHelpRequestLogRow {
+  id: string;
+  title: string;
+  category: string;
+  category_other: string | null;
+  currency: string;
+  target_amount: number;
+  status_at_deletion: string;
+  fulfillment_stage_at_deletion: string;
+  reason: string | null;
+  deleted_at: string;
+}
+
+/** The requester's own view of requests a leader has since deleted — read
+ *  back from the audit-log snapshot, since the live row is gone. */
+export function fetchMyDeletedHelpRequests() {
+  return rpc<DeletedHelpRequestLogRow[]>('community_help_my_deleted_requests', {});
 }
 
 /** idempotencyKey must be a fresh UUID generated once per donation attempt

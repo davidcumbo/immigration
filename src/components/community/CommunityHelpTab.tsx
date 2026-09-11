@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HandHeart, Check, X, Ban, RotateCcw, Clock, Coins } from 'lucide-react';
+import { HandHeart, Check, X, Ban, RotateCcw, Clock, Coins, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -9,6 +9,7 @@ import {
   useReviewHelpRequest,
   useSuspendHelpRequest,
   useRestoreHelpRequest,
+  useDeleteHelpRequest,
   useConfirmHelpResolution,
   useConfirmHelpContribution,
   useRejectHelpContribution,
@@ -74,6 +75,7 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const [offset, setOffset] = useState(0);
   const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
   const [suspending, setSuspending] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const [rejectingContrib, setRejectingContrib] = useState<{ id: string; name: string; amount: string } | null>(null);
   const [voidingContrib, setVoidingContrib] = useState<{ id: string; name: string; amount: string } | null>(null);
 
@@ -92,6 +94,7 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const review = useReviewHelpRequest();
   const suspend = useSuspendHelpRequest();
   const restore = useRestoreHelpRequest();
+  const deleteRequest = useDeleteHelpRequest();
   const confirmResolution = useConfirmHelpResolution();
   const confirmContrib = useConfirmHelpContribution();
   const rejectContrib = useRejectHelpContribution();
@@ -136,6 +139,18 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
       await restore.mutateAsync(id);
       addToast(t('cmHelpRestored'), 'success');
     } catch (err) {
+      addToast(errorMessage(err, t), 'error');
+    }
+  };
+
+  const doDelete = async (id: string, reason: string) => {
+    try {
+      await deleteRequest.mutateAsync({ requestId: id, reason: reason || null });
+      addToast(t('cmHelpDeleted'), 'success');
+      setDeleting(null);
+    } catch (err) {
+      // e.g. P0001 "Este pedido tem contribuições associadas e não pode ser
+      // eliminado" -- the ledger-preserving refusal surfaces here verbatim.
       addToast(errorMessage(err, t), 'error');
     }
   };
@@ -281,9 +296,10 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                           onReject={() => setRejecting({ id: row.id, name: row.title })}
                           onSuspend={() => setSuspending({ id: row.id, name: row.title })}
                           onRestore={() => doRestore(row.id)}
+                          onDelete={() => setDeleting({ id: row.id, name: row.title })}
                           onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
                           onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
-                          busy={review.isPending || suspend.isPending || restore.isPending || confirmResolution.isPending}
+                          busy={review.isPending || suspend.isPending || restore.isPending || deleteRequest.isPending || confirmResolution.isPending}
                         />
                       ) : (
                         <Badge tone="muted">{t('cmContribReadOnly')}</Badge>
@@ -318,9 +334,10 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                           onReject={() => setRejecting({ id: row.id, name: row.title })}
                           onSuspend={() => setSuspending({ id: row.id, name: row.title })}
                           onRestore={() => doRestore(row.id)}
+                          onDelete={() => setDeleting({ id: row.id, name: row.title })}
                           onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
                           onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
-                          busy={review.isPending || suspend.isPending || restore.isPending || confirmResolution.isPending}
+                          busy={review.isPending || suspend.isPending || restore.isPending || deleteRequest.isPending || confirmResolution.isPending}
                         />
                       </div>
                     )}
@@ -493,6 +510,20 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
         />
       )}
 
+      {deleting && (
+        <ReasonModal
+          title={t('cmHelpDelete')}
+          description={deleting.name}
+          label={t('cmHelpDeleteReason')}
+          hint={t('cmHelpDeleteHint')}
+          confirmLabel={t('cmHelpDelete')}
+          required={false}
+          busy={deleteRequest.isPending}
+          onCancel={() => setDeleting(null)}
+          onConfirm={(reason) => doDelete(deleting.id, reason)}
+        />
+      )}
+
       {voidingContrib && (
         <ReasonModal
           title={t('cmContribVoid')}
@@ -515,18 +546,24 @@ function StatusBadgeLabel({ status }: { status: HelpStatus }) {
 }
 
 function RowActions({
-  row, onApprove, onReject, onSuspend, onRestore, onConfirmResolution, onRejectResolution, busy,
+  row, onApprove, onReject, onSuspend, onRestore, onDelete, onConfirmResolution, onRejectResolution, busy,
 }: {
   row: { id: string; status: HelpStatus; fulfillment_stage: string };
   onApprove: () => void;
   onReject: () => void;
   onSuspend: () => void;
   onRestore: () => void;
+  onDelete: () => void;
   onConfirmResolution: () => void;
   onRejectResolution: () => void;
   busy: boolean;
 }) {
   const { t } = useLanguage();
+  const deleteButton = (
+    <button type="button" disabled={busy} onClick={onDelete} className={secondaryButtonClass}>
+      <Trash2 size={13} /> {t('cmHelpDelete')}
+    </button>
+  );
   if (row.status === 'pending_review') {
     return (
       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -536,6 +573,7 @@ function RowActions({
         <button type="button" disabled={busy} onClick={onReject} className={secondaryButtonClass}>
           <X size={13} /> {t('cmContribReject')}
         </button>
+        {deleteButton}
       </div>
     );
   }
@@ -555,15 +593,22 @@ function RowActions({
         <button type="button" disabled={busy} onClick={onSuspend} className={secondaryButtonClass}>
           <Ban size={13} /> {t('cmHelpSuspend')}
         </button>
+        {deleteButton}
       </div>
     );
   }
   if (row.status === 'suspended') {
     return (
-      <button type="button" disabled={busy} onClick={onRestore} className={secondaryButtonClass}>
-        <RotateCcw size={13} /> {t('cmHelpRestore')}
-      </button>
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <button type="button" disabled={busy} onClick={onRestore} className={secondaryButtonClass}>
+          <RotateCcw size={13} /> {t('cmHelpRestore')}
+        </button>
+        {deleteButton}
+      </div>
     );
+  }
+  if (['rejected', 'closed', 'cancelled', 'draft'].includes(row.status)) {
+    return <div className="flex flex-wrap items-center justify-end gap-1.5">{deleteButton}</div>;
   }
   return null;
 }

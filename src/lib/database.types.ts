@@ -10272,6 +10272,10 @@ export type Database = {
         }
         Returns: Json
       }
+      community_help_delete: {
+        Args: { p_reason?: string; p_request_id: string }
+        Returns: Json
+      }
       community_help_detail: { Args: { p_request_id: string }; Returns: Json }
       community_help_leader_queue: {
         Args: {
@@ -10310,6 +10314,21 @@ export type Database = {
           target_amount: number
           title: string
           total_count: number
+        }[]
+      }
+      community_help_my_deleted_requests: {
+        Args: never
+        Returns: {
+          category: string
+          category_other: string
+          currency: string
+          deleted_at: string
+          fulfillment_stage_at_deletion: string
+          id: string
+          reason: string
+          status_at_deletion: string
+          target_amount: number
+          title: string
         }[]
       }
       community_help_my_participation: { Args: never; Returns: Json }

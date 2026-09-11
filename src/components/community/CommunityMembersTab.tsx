@@ -14,7 +14,7 @@ import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
   Badge, EmptyState, MobileList, Pagination, ResponsiveTable, RoleBadge, SectionCard,
-  dangerButtonClass, displayName, errorMessage, fieldClass, formatDate, secondaryButtonClass,
+  dangerButtonClass, displayName, errorMessage, fieldClass, formatDate, formatMoney, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
@@ -211,7 +211,7 @@ function MemberDetailModal({
   scope,
   onClose,
 }: CommunityTabProps & { userId: string; onClose: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const roleLabels = useRoleLabels();
   const { data, isLoading, error } = useCommunityMemberDetail(userId, scope.countryId, scope.city);
@@ -312,6 +312,40 @@ function MemberDetailModal({
                 </div>
               ) : (
                 <p className="text-xs font-bold text-muted-foreground">{t('cmNoContributions')}</p>
+              )}
+            </div>
+          )}
+
+          {/* Same visibility gate as Contribuições confirmadas above: absent
+              entirely when the viewer lacks community.help.read, not just empty. */}
+          {data.help_requests_tracked && (
+            <div>
+              <h4 className="text-sm font-semibold text-foreground mb-3">{t('cmHelpRequestsLog')}</h4>
+              {data.help_requests && data.help_requests.length > 0 ? (
+                <div className="border border-border rounded-sm divide-y divide-border">
+                  {data.help_requests.map((request) => (
+                    <div key={request.id} className="flex items-center justify-between gap-3 p-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-foreground truncate">{request.title}</p>
+                          {request.deleted && <Badge tone="danger">{t('cmHelpRequestDeleted')}</Badge>}
+                        </div>
+                        {request.objective && (
+                          <p className="text-xs font-bold text-muted-foreground truncate">{request.objective}</p>
+                        )}
+                        <p className="text-xs font-bold text-muted-foreground/70">{formatDate(request.created_at)}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-bold text-muted-foreground">{t('cmHelpAmountRaised')}</p>
+                        <span className="text-sm font-semibold text-accent">
+                          {formatMoney(request.amount_raised, request.currency, language)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs font-bold text-muted-foreground">{t('cmNoHelpRequests')}</p>
               )}
             </div>
           )}
