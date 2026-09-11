@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, Clapperboard, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText, Search, MessageSquare, Bell } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { Heart, MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Briefcase, Globe, Calendar, Rss, ArrowRight, Shield, Star, Plus, Bed, Home, ChevronRight, FileText, Search, MessageSquare, Bell, Youtube } from 'lucide-react';
+import { cn, getYouTubeEmbedUrl } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { useNavigate, Link } from 'react-router-dom';
@@ -41,13 +41,13 @@ import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PostSkeleton, Skeleton } from './ui/Skeleton';
 import { Avatar } from './Avatar';
-import { ShortsGrid } from './shorts/ShortsGrid';
+import { YouTubeVideoGrid, type YouTubeVideoPost } from './videos/YouTubeVideoGrid';
 // Lazy on purpose: Feed sits in the entry chunk, and pulling the player (ShortsFeed ->
 // ShortCard -> playback) in eagerly put ~25KB of video code into every Home load for
 // something only a tile tap needs. Measured: entry 609.86KB -> 635.36KB eager.
 const ShortViewerModal = lazy(() => import('./shorts/ShortViewerModal'));
 import type { ShortFeedItem, ShortPlaybackToken } from '../lib/shortsClient';
-import { fetchBrowseFeed, fetchPlaybackTokens, fetchViralShorts, isPlaybackTokenUsable } from '../lib/shortsClient';
+import { fetchViralShorts } from '../lib/shortsClient';
 import { ViralShortsRow } from './shorts/ViralShortsRow';
 import { SHORTS_PLAYBACK } from '../lib/shortsConfig';
 
@@ -156,10 +156,10 @@ const SIDEBAR_SPECIALISTS_FALLBACK = [
   },
 ];
 
-// How many Shorts the video tab's grid fetches per page. Larger than the vertical
-// player's own page size (SHORTS_PLAYBACK.feedPageSize) because a 3-column grid needs
-// several rows' worth of items to be worth a round trip.
-const SHORTS_GRID_PAGE_SIZE = 24;
+// How many YouTube video posts the video tab fetches per page. Each one mounts an iframe,
+// so this stays deliberately small — the same page size the standalone /videos page used
+// before the two video surfaces traded places.
+const YOUTUBE_PAGE_SIZE = 12;
 
 export function Feed() {
   const { session, profile } = useAuth();
@@ -330,7 +330,8 @@ export function Feed() {
     isRefetching,
   } = useInfiniteQuery({
     // The key still starts with FEED_QUERY_KEY, so the existing prefix invalidation
-    // (`['feed']`, from ProfilePage) still clears this alongside the Shorts grid query.
+    // (`['feed']`, from ProfilePage) still clears this alongside the Shorts browse grid,
+    // whose key stays rooted at 'feed' too (queryKeys.feed.shortsGrid).
     queryKey: FEED_QUERY_KEY,
     queryFn: async ({ pageParam }: { pageParam: FeedPageParam }) => {
       // Normalised rather than destructured directly: pageParam can come back
@@ -457,11 +458,10 @@ export function Feed() {
         // maintained by triggers (see the 20260808101000 migration) and read
         // directly; "did I like this?" is answered by one small batched query
         // below instead of embedding the whole stamps table per post.
-        // posts.youtube_url stays excluded from this feed: a pasted YouTube link used to be
-        // this platform's only "video post" and got its own tab here, but that tab now shows
-        // Shorts instead (see the separate Shorts-grid query below) — the text feed never
-        // showed these rows either, so this keeps that half unchanged rather than suddenly
-        // surfacing old YouTube-link posts nobody has seen in the main feed before.
+        // posts.youtube_url stays excluded from this feed: a post carrying a pasted YouTube
+        // link belongs to the Vídeos tab, which lists exactly those rows (see the separate
+        // YouTube query below). The text feed has never shown them, and this keeps that
+        // half unchanged.
         const postsQuery = supabase
           .from('posts')
           .select(`
@@ -753,9 +753,9 @@ export function Feed() {
   });
 
   // Flattened items for rendering. No client-side video filter any more — the query above
-  // already excludes youtube_url posts server-side, and video content now lives in the
-  // Shorts grid query below instead, so everything this query returns belongs in the text
-  // feed as-is.
+  // already excludes youtube_url posts server-side, and those rows are fetched by the
+  // Vídeos tab's own query below instead, so everything this query returns belongs in the
+  // text feed as-is.
   const feedItems = useMemo(() => data?.pages.flatMap(page => page.items) || [], [data]);
 
   // Viewer's own like/repost/save state for whatever posts are currently
@@ -927,90 +927,68 @@ export function Feed() {
     return withInserts;
   }, [personalizedFeedItems, feedAds]);
 
-  // --- Shorts grid (the "Vídeos" tab) ---------------------------------------------------
-  // Recency-ordered with a before-cursor, mirroring ShortViewerModal's own paging for the
-  // same shorts_browse_feed. Not exclusion-based like the swipe feed: a browse grid is
-  // expected to keep showing something already watched, the same way Instagram's own Reels
-  // tab does. Kept in its own query (rather than folded into the one above) because it is a
-  // completely different data shape — Shorts, not posts/journeys/events — and because it
-  // only needs to run at all while this tab is actually open.
+  // --- YouTube videos (the "Vídeos" tab) ------------------------------------------------
+  // The community's posts that carry a YouTube link, newest first. This is what the
+  // standalone /videos page used to list: the two video surfaces traded places, so Home's
+  // second tab now holds the YouTube videos and /videos holds the Shorts browse grid.
+  //
+  // Kept in its own query (rather than folded into the timeline above) because it is a
+  // completely different data shape — video posts only, not journeys/events/ads — and
+  // because it only needs to run at all while this tab is actually open. Same key the page
+  // used, so a visitor who had already loaded it still hits a warm cache.
   const {
-    data: shortsGridData,
-    fetchNextPage: fetchNextShortsPage,
-    hasNextPage: hasNextShortsPage,
-    isFetchingNextPage: isFetchingNextShortsPage,
-    isLoading: isLoadingShortsGrid,
+    data: youtubeData,
+    fetchNextPage: fetchNextYoutubePage,
+    hasNextPage: hasNextYoutubePage,
+    isFetchingNextPage: isFetchingNextYoutubePage,
+    isLoading: isLoadingYoutube,
+    isError: isYoutubeError,
   } = useInfiniteQuery({
-    queryKey: [...FEED_QUERY_KEY, 'shorts-grid'],
-    queryFn: async ({ pageParam }: { pageParam: string | null }) => {
-      const items = await fetchBrowseFeed(SHORTS_GRID_PAGE_SIZE, pageParam);
-      return { items, nextBefore: items.at(-1)?.published_at ?? null };
+    queryKey: ['youtube-video-posts'],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      const from = pageParam * YOUTUBE_PAGE_SIZE;
+      const { data: rows, error } = await supabase
+        .from('posts')
+        .select('id, title, youtube_url, created_at, author_id, business_id, author:profiles(full_name, avatar_url), business:business_profiles(id, business_name, logo_url, public_id)')
+        .eq('status', 'approved')
+        .not('youtube_url', 'is', null)
+        .order('created_at', { ascending: false })
+        .range(from, from + YOUTUBE_PAGE_SIZE - 1);
+
+      if (error) throw error;
+
+      // A row whose stored link is not a recognisable YouTube URL has nothing to embed —
+      // dropped here rather than rendered as an empty frame. The page param still advances
+      // on the RAW row count, so a page that filters down to nothing still pages on.
+      const videos = (rows || [])
+        .map((row: any) => ({ ...row, youtube_url: row.youtube_url || '' }))
+        .filter((row: YouTubeVideoPost) => !!getYouTubeEmbedUrl(row.youtube_url));
+
+      return {
+        videos: videos as YouTubeVideoPost[],
+        nextPage: rows?.length === YOUTUBE_PAGE_SIZE ? pageParam + 1 : undefined,
+      };
     },
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => (lastPage.items.length > 0 ? lastPage.nextBefore : undefined),
-    maxPages: INFINITE_QUERY_MAX_PAGES.shorts,
+    getNextPageParam: (lastPage) => lastPage.nextPage,
+    maxPages: INFINITE_QUERY_MAX_PAGES.feed,
     ...FEED_FRESHNESS,
-    // Unlike the vertical player, the grid does not loop — it behaves like Instagram's own
-    // Reels tab, which stops once it has shown everything rather than repeating.
     enabled: !isAnonymous && feedMode === 'video',
   });
 
-  const shortsGridItems = useMemo(
-    () => shortsGridData?.pages.flatMap((page) => page.items) ?? [],
-    [shortsGridData]
+  const youtubeVideos = useMemo(
+    () => youtubeData?.pages.flatMap((page) => page.videos) ?? [],
+    [youtubeData]
   );
 
-  const [shortsGridTokens, setShortsGridTokens] = useState<Record<string, ShortPlaybackToken>>({});
-
-  // Posters are served through the same tokenized media route as full playback — the
-  // bucket is never addressable directly, not even for a grid thumbnail.
-  useEffect(() => {
-    // `poster_path || video_path`, matching BusinessShortsTab and ViralShortsRow. The token
-    // minted here is also the one handed to the viewer when a tile is opened, so gating it
-    // on the thumbnail alone left a poster-less Short unplayable rather than merely
-    // unillustrated — which is exactly what happened to every Short posted from an iPhone,
-    // back when the poster route demanded a WebP that Safari cannot encode.
-    const ids = shortsGridItems
-      .filter((item) => (item.poster_path || item.video_path) && !isPlaybackTokenUsable(shortsGridTokens[item.id]))
-      .map((item) => item.id);
-    if (ids.length === 0) return;
-    let cancelled = false;
-    fetchPlaybackTokens(ids)
-      .then((minted) => {
-        if (!cancelled) setShortsGridTokens((current) => ({ ...current, ...minted }));
-      })
-      .catch(() => {
-        // A thumbnail that never gets a token falls back to the placeholder icon already
-        // rendered by ShortsGrid — not worth a toast for a grid the viewer is just browsing.
-      });
-    return () => { cancelled = true; };
-    // `shortsGridTokens` is deliberately absent — see BusinessShortsTab's identical guard.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shortsGridItems]);
-
-  // Tapping a tile opens the player over the feed, exactly like a business profile's
-  // Shorts tab does — no route change, so closing lands back on the same grid at the same
-  // scroll position instead of on /shorts with its own tab bar.
+  // The Short opened from the viral strip below, and the poster token that strip already
+  // holds — so the viewer paints the first frame without re-minting. The browse grid that
+  // used to be the other opener of this viewer now lives on /videos (ShortsBrowseGrid),
+  // which owns its own copy of this state.
   const [selectedShort, setSelectedShort] = useState<ShortFeedItem | null>(null);
-  // The poster token the surface that opened it already holds, so the viewer paints the
-  // first frame without re-minting. Tracked next to the selection rather than read out of
-  // the grid's map, because the viral row keeps its own tokens and both open this viewer.
   const [selectedShortToken, setSelectedShortToken] = useState<ShortPlaybackToken | undefined>();
-  // Which stream swiping on inside the viewer continues through — the browse grid's, or
-  // the viral row's ranking. Opening from one surface and paging into the other's order
-  // is how a viewer ends up somewhere they cannot explain.
-  const [shortsSource, setShortsSource] = useState<'browse' | 'viral'>('browse');
 
-  // Swiping on inside the viewer continues through the same browse feed the grid shows,
-  // picking up right after the Short that was opened (ShortsFeed passes the last item's
-  // published_at as `before`).
-  const loadBrowsePage = useCallback(
-    ({ before }: { excludeIds: string[]; before: string | null }) =>
-      fetchBrowseFeed(SHORTS_PLAYBACK.feedPageSize, before),
-    []
-  );
-
-  // The viral row's own continuation. Exclusion-based rather than cursor-based: its order
+  // The viral row's continuation. Exclusion-based rather than cursor-based: its order
   // is a score, not a timeline, so there is no `before` to page on — the viewer hands back
   // what it has already shown and the ranking answers with the next best.
   const loadViralPage = useCallback(
@@ -1027,9 +1005,9 @@ export function Feed() {
   }, [data, feedItems.length]);
 
   // Whichever tab is open drives the shared scroll-triggered pagination below.
-  const activeHasNextPage = feedMode === 'video' ? hasNextShortsPage : hasNextPage;
-  const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextShortsPage : isFetchingNextPage;
-  const activeFetchNextPage = feedMode === 'video' ? fetchNextShortsPage : fetchNextPage;
+  const activeHasNextPage = feedMode === 'video' ? hasNextYoutubePage : hasNextPage;
+  const activeIsFetchingNextPage = feedMode === 'video' ? isFetchingNextYoutubePage : isFetchingNextPage;
+  const activeFetchNextPage = feedMode === 'video' ? fetchNextYoutubePage : fetchNextPage;
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -1098,7 +1076,7 @@ export function Feed() {
                 <Link to="/search" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><Search size={15} /></Link>
                 <Link to="/messages" className="grid size-8 place-items-center rounded-sm border border-border text-muted-foreground"><MessageSquare size={15} /></Link>
               </div>
-              <button type="button" disabled className="px-4 text-sm font-bold text-muted-foreground">Shorts</button>
+              <button type="button" disabled className="px-4 text-sm font-bold text-muted-foreground">Vídeos</button>
             </nav>
             <PostSkeleton />
             <PostSkeleton />
@@ -1161,7 +1139,7 @@ export function Feed() {
                 `overflow-hidden`, which would kill `sticky`. Gap to the first
                 card matches the card-to-card gap (4px mobile, 10px desktop). */}
             {/* The + expands this same card in place — a "post a story" row
-                grows in above the Texto/+/Shorts row, "create a post" grows
+                grows in above the Texto/+/Vídeos row, "create a post" grows
                 in below it — rather than floating panels positioned off the
                 bar's own box, so nothing can render underneath any fixed
                 element above it (there no longer is one on Home, but the
@@ -1203,7 +1181,7 @@ export function Feed() {
               <div className="h-14 p-3 flex items-center gap-2">
                 {([
                   { mode: 'text' as const, icon: FileText, label: t('feedTabText') || 'Texto' },
-                  { mode: 'video' as const, icon: Clapperboard, label: t('feedTabShorts') || 'Shorts' },
+                  { mode: 'video' as const, icon: Youtube, label: t('feedTabVideos') || 'Vídeos' },
                 ]).map(({ mode, icon: Icon, label }, i) => (
                   <React.Fragment key={mode}>
                     {/* Everything that used to live in the site header on Home
@@ -1212,7 +1190,7 @@ export function Feed() {
                         tabs. Search/messages sit to the left of +, matching
                         their old left-to-right order in the header; the
                         header no longer renders any of these on Home (see
-                        Navbar). Texto/Shorts stay `flex-1` at the two
+                        Navbar). Texto/Vídeos stay `flex-1` at the two
                         extremities and simply get squeezed by the fixed-width
                         icons now sitting between them — their label is
                         icon-only below `sm:` so it never wraps or truncates
@@ -1333,23 +1311,21 @@ export function Feed() {
             </AnimatePresence>
 
             {feedMode === 'video' ? (
-              /* The Vídeos tab is the Shorts browse grid. It used to list posts carrying a
-                 pasted YouTube link — an older idea of "video post" that predates Shorts
-                 and sent people off-platform.
+              /* The Vídeos tab lists the community's YouTube videos — the content that
+                 used to live on the standalone /videos page, which now holds the Shorts
+                 browse grid this tab used to show.
                  Same lg:max-w-[640px]/mx-auto as the mode bar and the text feed's card
                  list above — the grid must stay on the feed's centre column rather than
                  stretching to the full col-span-8 slot whenever the bar above it narrows. */
               <div className="lg:max-w-[640px] lg:mx-auto">
-              <ShortsGrid
-                items={shortsGridItems}
-                tokens={shortsGridTokens}
-                loading={isLoadingShortsGrid}
-                emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-                onSelect={(short) => {
-                  setShortsSource('browse');
-                  setSelectedShortToken(shortsGridTokens[short.id]);
-                  setSelectedShort(short);
-                }}
+              <YouTubeVideoGrid
+                videos={youtubeVideos}
+                loading={isLoadingYoutube}
+                isError={isYoutubeError}
+                errorMessage={t('errorLoadingVideos') || 'Não foi possível carregar os vídeos.'}
+                emptyMessage={t('noVideoPosts') || 'Ainda não há vídeos publicados.'}
+                anonymousLabel={t('anonymous') || 'Anónimo'}
+                videoLabel={t('video') || 'Vídeo'}
               />
               </div>
             ) : (
@@ -1387,7 +1363,6 @@ export function Feed() {
                         className="mb-0"
                         enabled={!isAnonymous}
                         onSelect={(short, token) => {
-                          setShortsSource('viral');
                           setSelectedShortToken(token);
                           setSelectedShort(short);
                         }}
@@ -1445,7 +1420,7 @@ export function Feed() {
                   <PostSkeleton />
                 </div>
               )}
-              {!activeHasNextPage && (feedMode === 'video' ? shortsGridItems.length > 0 : visibleItems.length > 0) && (
+              {!activeHasNextPage && (feedMode === 'video' ? youtubeVideos.length > 0 : visibleItems.length > 0) && (
                 <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
               )}
             </div>
@@ -1762,14 +1737,13 @@ export function Feed() {
         <Suspense fallback={null}>
         <ShortViewerModal
           shortId={selectedShort.id}
-          // Not "for_you": this stream is shorts_browse_feed, which is deliberately
-          // unranked and unpersonalized, so bucketing its views with the ranked feed's
-          // would quietly distort that feed's own numbers. `direct` is the existing
-          // surface for "the viewer picked this exact Short" and is otherwise unused.
+          // Not "for_you": the viral strip is its own ranking, so bucketing its views with
+          // the ranked feed's would quietly distort that feed's own numbers. `direct` is
+          // the existing surface for "the viewer picked this exact Short".
           // The DB CHECK on short_view_events.surface allows only these four values.
           surface="direct"
-          loadPage={shortsSource === 'viral' ? loadViralPage : loadBrowsePage}
-          resetKey={`feed-${shortsSource}-${selectedShort.id}`}
+          loadPage={loadViralPage}
+          resetKey={`feed-viral-${selectedShort.id}`}
           initialShort={selectedShort}
           initialToken={selectedShortToken}
           emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
