@@ -3690,7 +3690,7 @@ const es: Record<string, string> = {
   "hubCreatorMetricsHint": "Las visualizaciones cualificadas, los nuevos Companheiros generados y los PanfiloCoins por contenido aparecerán aquí cuando exista el sistema de recompensas. Nada se estima mientras tanto.",
   "hubNotAvailableYet": "Aún no disponible",
   "hubCoinBalance": "Saldo",
-  "hubFinanceDesc": "La actividad profesional y los PanfiloCoins son contabilidades separadas y nunca se suman.",
+  "hubFinanceDesc": "Ingresos de sus servicios, en la moneda en que se creó cada servicio. El dinero digital permanece en la cartera digital, no aquí.",
   "hubProfessionalRevenue": "Ingresos profesionales",
   "hubProfessionalRevenueHint": "Calculada en el servidor a partir de las citas aprobadas y completadas, por moneda.",
   "hubNoRevenueYet": "Aún no hay citas aprobadas con precio.",

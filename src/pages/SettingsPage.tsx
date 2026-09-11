@@ -38,7 +38,8 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
+import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
 import { queryKeys } from '../lib/queryKeys';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -110,6 +111,24 @@ export function SettingsPage() {
     user?.identities?.some((identity) => identity.provider === 'google') ?? false;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // The digital wallet, surfaced in account settings as well as in the Market.
+  // Balance only: the wallet itself owns the full picture, and repeating
+  // earned/spent here would show three figures that do not reconcile (free
+  // grants land in the balance without counting as earned).
+  const { data: coinWallet } = useQuery({
+    queryKey: ['settings', 'coin-wallet', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('market_wallets')
+        .select('balance')
+        .eq('id', user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!user?.id,
+  });
   const [searchParams] = useSearchParams();
   // ?section=preferences lets other pages (e.g. Relationships) deep-link straight
   // to the preference that lives here.
@@ -725,6 +744,28 @@ export function SettingsPage() {
                   </h2>
 
                   <div className="space-y-6">
+                    {/* Matches the rounded-lg siblings in this legacy section on
+                        purpose -- a lone rounded-sm card here would read as a
+                        mistake rather than as the newer standard. */}
+                    <div className="p-6 bg-surface-2 rounded-lg border border-border">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <h4 className="font-medium text-sm text-foreground">{t('yourDigitalWallet') || 'Sua Carteira Digital'}</h4>
+                          <p className="text-2xl font-semibold text-foreground mt-1 tabular-nums">
+                            {COIN_SYMBOL} {Number(coinWallet?.balance ?? 0).toFixed(2)}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">{COIN_NAME}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/market')}
+                          className="px-4 py-2.5 rounded-md border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                          {t('hubOpenWallet') || 'Abrir carteira'}
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="p-6 bg-surface-2 rounded-lg border border-border space-y-4">
                       <div className="flex items-center justify-between">
                         <div>

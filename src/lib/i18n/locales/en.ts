@@ -3690,7 +3690,7 @@ const en: Record<string, string> = {
   "hubCreatorMetricsHint": "Qualified views, new Companheiros generated and PanfiloCoins per content will appear here once the rewards system exists. Nothing is estimated in the meantime.",
   "hubNotAvailableYet": "Not available yet",
   "hubCoinBalance": "Balance",
-  "hubFinanceDesc": "Professional activity and PanfiloCoins are separate books and are never added together.",
+  "hubFinanceDesc": "Revenue from your services, in the currency each service was created in. Digital money stays in the digital wallet, not here.",
   "hubProfessionalRevenue": "Professional revenue",
   "hubProfessionalRevenueHint": "Computed on the server from approved and completed bookings, per currency.",
   "hubNoRevenueYet": "No approved bookings with a price yet.",

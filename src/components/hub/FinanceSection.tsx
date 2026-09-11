@@ -1,63 +1,37 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Coins, Wallet, TrendingUp, Lock } from 'lucide-react';
+import { AlertCircle, Coins, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubFinance, hubQueryKeys } from '../../lib/professionalHub';
-import { supabase } from '../../lib/supabase';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import {
-  SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, RowSkeletons,
-  StatusBadge, HubButton,
+  SectionHeading, HubCard, EmptyState, MetricSkeletons, RowSkeletons,
+  StatusBadge,
 } from './HubPrimitives';
 
 /**
- * Finance.
+ * Finance -- money earned from services, and nothing else.
  *
- * The domain rule this section exists to hold: professional service revenue and
- * the Panfilos wallet are DIFFERENT accounting systems and are never added
- * together. They sit in separate blocks, each labelled with where its number
- * comes from, and there is no combined "total balance" anywhere.
+ * The owner's rule, and the reason no wallet appears here: digital money lives
+ * ONLY in the digital wallet (the Migrant Market). Finance is for what the
+ * professional earns selling services, shown in the currency each service was
+ * actually created in. The two are never mixed, and there is no combined total
+ * anywhere -- not even side by side, which invited reading them as one figure.
  *
- * - Professional revenue comes from hub_finance_summary(), computed in SQL from
- *   approved/completed bookings priced by the service booked. It is grouped by
- *   currency because services.price is free text and the platform has no FX
- *   layer -- one blended figure would be invented, so it is not shown.
- * - PanfiloCoins is the platform's own social currency (market_wallets), the
- *   one earned and spent in the Migrant Market. Balance, earned and spent all
- *   come from the server. This is deliberately NOT the AI-credit wallet, which
- *   is a separate purchased balance for AI usage and stays on /credits.
- * - Earning PanfiloCoins from CONTENT does not exist yet, so that is a locked
- *   card with no number rather than a fabricated balance.
+ * Revenue comes from hub_finance_summary(), computed in SQL from approved and
+ * completed bookings priced by the service booked, grouped by currency.
+ * services.price is free text and the platform has no FX layer, so a single
+ * blended number across currencies would be invented rather than measured.
  */
 export function FinanceSection({ business }: { business: HubBusinessProfile }) {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const navigate = useNavigate();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: hubQueryKeys.finance(user?.id ?? ''),
     queryFn: fetchHubFinance,
-    enabled: !!user?.id,
-    staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
-  });
-
-  // The wallet is server-owned and RLS-scoped to the caller; this only renders
-  // what it returns. Reading it by id keeps it honest: there is no client-side
-  // arithmetic deciding what someone's balance is.
-  const { data: wallet, isLoading: walletLoading } = useQuery({
-    queryKey: ['professional-hub', 'coin-wallet', user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('market_wallets')
-        .select('balance, total_earned, total_spent')
-        .eq('id', user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
     enabled: !!user?.id,
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
@@ -132,62 +106,9 @@ export function FinanceSection({ business }: { business: HubBusinessProfile }) {
         )}
       </section>
 
-      {/* ---------------- Panfilos ---------------- */}
-      <section>
-        <SectionHeading title="PanfiloCoins" />
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <MetricCard
-            icon={<Coins size={14} />}
-            label={t('hubCoinBalance') || 'Saldo'}
-            value={`PpC ${(wallet?.balance ?? 0).toFixed(2)}`}
-            loading={walletLoading}
-            hint={t('hubPanfilosBalanceHint') || 'Saldo da sua carteira, calculado no servidor.'}
-            onClick={() => navigate('/market')}
-          />
-          <MetricCard
-            icon={<TrendingUp size={14} />}
-            label={t('coinsEarned') || 'Ganhas'}
-            value={`PpC ${(wallet?.total_earned ?? 0).toFixed(2)}`}
-            loading={walletLoading}
-          />
-          <MetricCard
-            icon={<Wallet size={14} />}
-            label={t('coinsSpent') || 'Gastas'}
-            value={`PpC ${(wallet?.total_spent ?? 0).toFixed(2)}`}
-            loading={walletLoading}
-          />
-
-          {/* No number, no button that does nothing -- just what is true today. */}
-          <div className="bg-surface border border-border rounded-sm p-3 sm:p-4">
-            <div className="flex items-center gap-2 mb-2 text-muted-foreground">
-              <Lock size={14} />
-              <span className="text-xs font-bold truncate">
-                {t('hubCreatorEarnings') || 'Ganhos de criador'}
-              </span>
-            </div>
-            <div className="text-sm font-semibold text-muted-foreground">
-              {t('hubNotAvailableYet') || 'Ainda não disponível'}
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs font-bold text-muted-foreground mt-3">
-          {t('hubCreatorEarningsHint') || ''}
-        </p>
-      </section>
-
       {/* ---------------- History ---------------- */}
       <section>
-        <SectionHeading
-          title={t('hubRecentActivity') || 'Atividade recente'}
-          right={
-            <HubButton onClick={() => navigate('/market')}>
-              <Wallet size={12} />
-              {t('hubOpenWallet') || 'Abrir carteira'}
-            </HubButton>
-          }
-        />
+        <SectionHeading title={t('hubRecentActivity') || 'Atividade recente'} />
 
         <HubCard>
           {isLoading ? (
