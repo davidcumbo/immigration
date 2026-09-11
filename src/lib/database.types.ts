@@ -11138,7 +11138,6 @@ export type Database = {
       hub_finance_summary: { Args: never; Returns: Json }
       hub_overview: { Args: never; Returns: Json }
       hub_owned_business_id: { Args: never; Returns: string }
-      hub_parse_price: { Args: { p_price: string }; Returns: number }
       hub_require_business: { Args: never; Returns: string }
       hub_set_client_stage: {
         Args: { p_client_id: string; p_stage: string }
@@ -12058,6 +12057,7 @@ export type Database = {
         Args: { p_option_ids: string[]; p_poll_id: string }
         Returns: Json
       }
+      wallet_overview: { Args: { p_limit?: number }; Returns: Json }
       worker_create: {
         Args: { p_permissions?: Json; p_user_id: string }
         Returns: Json
