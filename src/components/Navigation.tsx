@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/safeUrl';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard, Youtube } from 'lucide-react';
+import { Home, Search, Bell, User, Menu, PlusCircle, MessageSquare, Globe, Users, BookOpen, LayoutDashboard, BarChart3, HelpCircle, LogIn, LogOut, ArrowLeft, GraduationCap, Languages, MapPin, MapPinned, X, Plane, Shield, Calendar, Building2, Pin, Briefcase, Send, Baby, Book, Wrench, Award, Heart, Info, Settings, TrendingUp, TrendingDown, ShoppingBag, Loader2, FileText, Ban, AlertTriangle, MoreHorizontal, Sparkles, UserCog, Star, Zap, Edit3, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -492,7 +492,7 @@ export function BottomNav({ onMenuClick, profile }: { onMenuClick?: () => void; 
   const navItems = [
     { icon: Home, label: t('feed'), path: '/' },
     { icon: MapPin, label: t('turismo'), path: '/turismo' },
-    { icon: Youtube, label: t('videos') || 'Vídeos', path: '/videos' },
+    { icon: Clapperboard, label: t('videos') || 'Vídeos', path: '/videos' },
     { icon: Users, label: t('community'), path: '/my-groups' },
     { icon: Menu, label: t('menu'), onClick: onMenuClick },
   ];
@@ -915,7 +915,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
             <div className="grid grid-cols-2 gap-2 px-4 pb-6 md:flex md:flex-col md:space-y-1.5 md:gap-0 md:px-2 md:pb-0">
               {[
                 { icon: MapPin, label: t('turismo') || 'Turismo', path: '/turismo' },
-                { icon: Youtube, label: t('videos') || 'Vídeos', path: '/videos' },
+                { icon: Clapperboard, label: t('videos') || 'Vídeos', path: '/videos' },
                 { icon: Users, label: t('myGroups') || 'Meus Grupos', path: '/my-groups' },
                 { icon: Calendar, label: t('events') || 'Eventos', path: '/eventos' },
                 { icon: Wrench, label: t('specialists') || 'Especialistas', path: '/specialists' },
