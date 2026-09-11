@@ -775,6 +775,35 @@ Para começar, conta-me: **o que te faz querer sair do país neste momento?**
     return { cleanContent, fields };
   };
 
+  // Pulls every [FIELD_SET]{"field":"...","value":"..."}[/FIELD_SET] marker out of an
+  // assistant message. Unlike [FIELD_REQUEST] (which renders an input for the *user* to
+  // fill), this is for values the model already extracted and confirmed from the user's
+  // own free-text reply ("David Cumbo, 15 de Dezembro de 1998, sou solteiro..." typed
+  // straight into the chat instead of the inline widget) — those values would otherwise
+  // never reach journey_profiles at all, since handleUpdateProfile only ever ran from
+  // handleSubmitDiscoveryField(s), which requires the user to interact with a rendered
+  // field. This persists immediately, no user interaction required.
+  const extractFieldSets = (content: string): { cleanContent: string; sets: { field: string; value: string }[] } => {
+    const regex = /\[FIELD_SET\]([\s\S]*?)\[\/FIELD_SET\]/gi;
+    const sets: { field: string; value: string }[] = [];
+    const seenFields = new Set<string>();
+    const cleanContent = content.replace(regex, (_, body) => {
+      try {
+        const parsed = JSON.parse(String(body).trim());
+        const field = typeof parsed?.field === 'string' ? parsed.field : null;
+        const value = typeof parsed?.value === 'string' ? parsed.value.trim() : '';
+        if (field && DISCOVERY_FIELD_SPECS[field] && value && !seenFields.has(field)) {
+          seenFields.add(field);
+          sets.push({ field, value });
+        }
+      } catch {
+        // Malformed marker — ignore it, still strip it from the displayed text.
+      }
+      return '';
+    }).trim();
+    return { cleanContent, sets };
+  };
+
   // Pulls a [DOCUMENT_REQUEST][...][/DOCUMENT_REQUEST] JSON array out of an assistant
   // message — one or more documents Panfilo.ai decided the user needs. The marker is
   // never shown; the documents it lists are created straight into the Documents tab.
@@ -1067,6 +1096,7 @@ CAMPOS REAIS DO PERFIL
 - O texto antes do marcador deve pedir explicitamente para preencher o campo abaixo. Normalmente pede um campo por vez; não inventes campos.
 - Entre a 3.ª e a 5.ª resposta, podes apresentar de uma vez os campos ainda vazios, exceto purpose, explicando que o preenchimento é opcional. Pede purpose apenas quando o plano já estiver compreendido.
 - Países devem ser países soberanos reais; corrige cidades/províncias ou erros antes de aceitar.
+- Se o utilizador já der o valor de um campo em texto livre (não pelo campo do formulário), confirma-o na resposta e regista-o de imediato com [FIELD_SET]{"field":"nome_exato","value":"valor"}[/FIELD_SET] — um marcador por campo — em vez de pedires [FIELD_REQUEST] para esse campo. Usa [FIELD_SET] só quando tiveres a certeza do valor; nomes de país exigem a mesma validação acima. date_of_birth tem de ir em formato AAAA-MM-DD; números (ex. number_of_dependents) em algarismos; campos de sim/não usam exatamente "true" ou "false".
 
 DOCUMENTOS E PLANO
 - Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
@@ -1198,6 +1228,19 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
 
         await beforeAssistantPersistence;
         await persistDiscoveryMessage('assistant', assistantContent);
+
+        // Values Panfilo confirmed from the user's own free-text reply — persist straight
+        // to the profile, exactly like handleSubmitDiscoveryField(s) does for the inline
+        // widget, but without requiring the user to interact with anything.
+        const { sets } = extractFieldSets(assistantContent);
+        if (sets.length > 0) {
+          const update = Object.fromEntries(
+            sets
+              .map(({ field, value }) => [field, parseDiscoveryFieldValue(field, value)])
+              .filter(([, value]) => value !== undefined)
+          ) as Partial<JourneyProfile>;
+          if (Object.keys(update).length > 0) await handleUpdateProfile(update);
+        }
 
         const { docs } = extractDocumentRequest(assistantContent);
         if (docs && user) {
@@ -3233,7 +3276,8 @@ Instruções administrativas adicionais: ${brainInstructions || 'nenhuma'}.`;
                       const isStarred = !!msg.id && discoveryStarredIds.has(msg.id);
                       if (showDiscoveryStarredOnly && !isStarred) return null;
                       const parsed = isUser ? null : extractFieldRequests(msg.content);
-                      const docsParsed = isUser ? null : extractDocumentRequest(parsed!.cleanContent);
+                      const fieldSetParsed = isUser ? null : extractFieldSets(parsed!.cleanContent);
+                      const docsParsed = isUser ? null : extractDocumentRequest(fieldSetParsed!.cleanContent);
                       const yesNoParsed = isUser ? null : extractYesNoCheck(docsParsed!.cleanContent);
                       const planParsed = isUser ? null : extractFinalPlan(yesNoParsed!.cleanContent);
                       // All hidden markers are stripped before display (FINAL_PLAN keeps its
