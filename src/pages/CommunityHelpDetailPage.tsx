@@ -7,6 +7,54 @@ import { useHelpDetail } from '../hooks/queries/useCommunityManagement';
 import { Avatar } from '../components/Avatar';
 import { CommunityHelpContributeModal } from '../components/community/CommunityHelpContributeModal';
 import { formatMoney, helpStageLabel } from '../components/community/CommunityShared';
+import type { HelpFulfillmentStage } from '../lib/communityClient';
+
+// Independent from status/progress — see CommunityHelpMemberSection.tsx's
+// identical note. 'pending_confirmation' counts as "reached" for the third
+// node: the requester has already done their part; only the leader's
+// confirmation (still pending) is left, which is not a fourth node here.
+const STAGE_RANK: Record<HelpFulfillmentStage, number> = {
+  received: 0, resolving: 1, pending_confirmation: 2, resolved: 3,
+};
+
+/**
+ * A read-only tracking timeline — reached stages red, not-yet-reached grey —
+ * mirroring the requester's own three-button stepper (CommunityHelpMemberSection)
+ * for anyone viewing the request, not just its owner. No click handlers here:
+ * only the requester's own dashboard can advance a stage.
+ */
+function HelpStageTimeline({ stage }: Readonly<{ stage: HelpFulfillmentStage }>) {
+  const { t } = useLanguage();
+  const rank = STAGE_RANK[stage];
+  const steps = [
+    { key: 'received', label: t('cmHelpStageReceived'), reached: true, align: 'text-left' },
+    { key: 'resolving', label: t('cmHelpStageResolving'), reached: rank >= 1, align: 'text-center' },
+    { key: 'resolved', label: t('cmHelpStageResolved'), reached: rank >= 2, align: 'text-right' },
+  ] as const;
+
+  return (
+    <div className="mb-5">
+      <div className="flex items-center">
+        {steps.map((step, i) => (
+          <React.Fragment key={step.key}>
+            {i > 0 && <div className={`h-0.5 flex-1 ${step.reached ? 'bg-red-500' : 'bg-border'}`} />}
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 ${step.reached ? 'bg-red-500' : 'bg-border'}`} />
+          </React.Fragment>
+        ))}
+      </div>
+      <div className="mt-1.5 grid grid-cols-3 text-[10px] font-bold uppercase tracking-wide">
+        {steps.map((step) => (
+          <span
+            key={step.key}
+            className={`${step.align} ${step.reached ? 'text-red-500' : 'text-muted-foreground/50'}`}
+          >
+            {step.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * /ajuda-comunidade/:id — the Community Help analogue of /eventos/:id.
@@ -123,6 +171,8 @@ export function CommunityHelpDetailPage() {
           </div>
 
           <aside className="border-t border-border bg-surface-2 p-5 sm:p-7 lg:border-l lg:border-t-0">
+            <HelpStageTimeline stage={row.fulfillment_stage} />
+
             <div className="space-y-1.5">
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
                 <div
