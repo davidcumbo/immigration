@@ -14,6 +14,7 @@ import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilte
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions } from '../lib/queryOptions';
+import { COIN_NAME, COIN_SYMBOL } from '../lib/panfiloCoins';
 
 interface MarketItem {
   id: string;
@@ -62,14 +63,6 @@ const ECOMMERCE_CATEGORIES = [
   { id: 'bebes_criancas', dbCategory: 'guides' as const, labelKey: 'catBabies' },
   { id: 'outros', dbCategory: 'apparel' as const, labelKey: 'catOtherProducts' }
 ];
-
-// The platform's own social currency, shown as PanfiloCoins / PpC.
-//
-// Its `id` stays 'E': that is the value already stored on every priced row in
-// market_items.currency, so renaming it would orphan existing listings. Only
-// the name and symbol people read changed.
-const COIN_NAME = 'PanfiloCoins';
-const COIN_SYMBOL = 'PpC';
 
 const ECOMMERCE_CURRENCIES = [
   { id: 'E', symbol: COIN_SYMBOL, labelKey: 'currencyEmigrantCoins', rate: 1.0 },
@@ -777,7 +770,7 @@ export function MarketPage() {
 
           <div className="my-5">
             <div className="flex items-baseline gap-1.5">
-              <span className="text-xs font-semibold text-accent">E</span>
+              <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
               <span className="text-3xl font-semibold text-foreground tracking-tighter">
                 {walletBalance.toFixed(2)}
               </span>
@@ -957,7 +950,7 @@ export function MarketPage() {
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-sm font-semibold text-accent">E</span>
+                                    <span className="text-sm font-semibold text-accent">{COIN_SYMBOL}</span>
                                     <span className="text-lg font-semibold text-foreground tracking-tighter">
                                       {item.price.toFixed(1)}
                                     </span>
@@ -1316,7 +1309,7 @@ export function MarketPage() {
                     <DollarSign size={14} className="text-accent" />
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-xs font-semibold text-accent">E</span>
+                    <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
                     <h3 className="text-xl font-semibold text-foreground">{totalUserSalesValue.toFixed(1)}</h3>
                   </div>
                   <p className="text-sm text-muted-foreground font-semibold mt-1">{t('volumeInEmigrantCoins')}</p>
@@ -1374,7 +1367,7 @@ export function MarketPage() {
                                     </>
                                   ) : (
                                     <>
-                                      <span className="text-sm font-semibold text-accent">E</span>
+                                      <span className="text-sm font-semibold text-accent">{COIN_SYMBOL}</span>
                                       <span className="text-sm font-semibold text-foreground">{item.price.toFixed(1)}</span>
                                     </>
                                   )}
@@ -1487,7 +1480,7 @@ export function MarketPage() {
 
                         <div className="pt-3 border-t border-border/50 flex items-center justify-between mt-2">
                           <div className="flex items-baseline gap-0.5">
-                            <span className="text-xs font-semibold text-accent">E</span>
+                            <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
                             <span className="text-xs font-semibold text-foreground">{record.price.toFixed(1)}</span>
                           </div>
 
@@ -1754,7 +1747,7 @@ export function MarketPage() {
                         </div>
                       ) : (
                         <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-xs font-semibold text-accent">E</span>
+                          <span className="text-xs font-semibold text-accent">{COIN_SYMBOL}</span>
                           <span className="text-2xl font-semibold text-foreground tracking-tighter">
                             {selectedItemDetail.price.toFixed(1)}
                           </span>

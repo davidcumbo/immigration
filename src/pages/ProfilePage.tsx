@@ -28,6 +28,7 @@ import { fetchProfileView } from '../lib/profileViewClient';
 import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
+import { COIN_SYMBOL } from '../lib/panfiloCoins';
 
 type ProfileTab = 'posts' | 'about' | 'reposts' | 'reservations' | 'saved' | 'journey';
 const isProfileTab = (value: unknown): value is ProfileTab =>
@@ -1064,7 +1065,7 @@ export function ProfilePage() {
               </div>
               <div className="flex-1 min-w-0">
                 <h4 className="text-sm font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
-                <p className="text-sm font-semibold text-accent mt-0.5">E {item.price.toFixed(1)}</p>
+                <p className="text-sm font-semibold text-accent mt-0.5">{COIN_SYMBOL} {item.price.toFixed(1)}</p>
               </div>
             </Link>
           ))
