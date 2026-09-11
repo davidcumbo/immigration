@@ -27,20 +27,11 @@ import type { Editor } from '@tiptap/react';
 import { useQuery } from '@tanstack/react-query';
 import { InteractiveMenu, InteractiveMenuData } from './InteractiveMenu';
 import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
+import { saveInteractiveMenu } from '../lib/interactiveMenuSave';
 import { InteractiveMenuEditor } from './InteractiveMenuEditor';
 import { FollowBusinessButton } from './FollowBusinessButton';
-import { AdComposerModal } from './ads/AdComposerModal';
 
 /** One of this page's own advertising submissions, as shown in the professional panel. */
-interface BusinessAdRow {
-  id: string;
-  title: string | null;
-  placement: string | null;
-  status: string | null;
-  review_note: string | null;
-  expires_at: string | null;
-  created_at: string | null;
-}
 import { BusinessShortsTab } from './shorts/BusinessShortsTab';
 import { PostSkeleton } from './ui/Skeleton';
 import { PostCard } from './PostCard';
@@ -272,10 +263,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const [showEditConfirmation, setShowEditConfirmation] = useState(false);
   const [showMenuEditor, setShowMenuEditor] = useState(false);
   const [isSavingMenu, setIsSavingMenu] = useState(false);
-  const [showProfessionalPanel, setShowProfessionalPanel] = useState(false);
-  // Sponsored advertising, submitted from the panel and approved by the administration.
-  const [showAdComposer, setShowAdComposer] = useState(false);
-  const [myAds, setMyAds] = useState<BusinessAdRow[]>([]);
   const [editForm, setEditForm] = useState<{
     business_name: string;
     categories: string[];
@@ -400,11 +387,16 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
     fetchStampedPosts();
     fetchRepostedPosts();
 
-    // Handle tab parameter and auto-scroll
+    // Handle tab parameter and auto-scroll. The Professional Hub deep-links
+    // here (Content -> posts/shorts), so any known tab is honoured, not just
+    // 'menu'; only 'menu' gets the scroll-into-view treatment.
     const tabParam = searchParams.get('tab');
+    if (tabParam === 'posts' || tabParam === 'shorts' || tabParam === 'services' || tabParam === 'reviews') {
+      setActiveTab(tabParam);
+    }
     if (tabParam === 'menu') {
       setActiveTab('menu');
-      
+
       // Give time for content to render then scroll
       setTimeout(() => {
         const menuTabElement = document.getElementById('menu-tab-content');
@@ -616,29 +608,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       fetchBookings();
     }
   }, [activeTab, profile.id, isOwner]);
-
-  /**
-   * This page's own advertising submissions. Only fetched once the owner actually opens the
-   * professional panel — the panel is where they are shown, and a visitor browsing the
-   * public profile has no reason to pay for this query.
-   *
-   * RLS returns a page's pending and rejected rows only to its owner (and to admins); this
-   * query does not filter on status for that reason — it cannot see anybody else's.
-   */
-  const fetchMyAds = React.useCallback(async () => {
-    const { data } = await supabase
-      .from('advertisements')
-      .select('id, title, placement, status, review_note, expires_at, created_at')
-      .eq('business_page_id', profile.id)
-      .order('created_at', { ascending: false })
-      .limit(20);
-    setMyAds((data ?? []) as BusinessAdRow[]);
-  }, [profile.id]);
-
-  React.useEffect(() => {
-    if (!isOwner || !showProfessionalPanel) return;
-    void fetchMyAds();
-  }, [isOwner, showProfessionalPanel, fetchMyAds]);
 
   // Real-time subscriptions only for owners
   React.useEffect(() => {
@@ -1088,80 +1057,7 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
   const handleSaveMenu = async (menuData: InteractiveMenuData) => {
     try {
       setIsSavingMenu(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // 1. Save or Update the main menu config
-      const { data: savedMenu, error: menuError } = await supabase
-        .from('interactive_menus')
-        .upsert({
-          business_id: profile.id,
-          description: menuData.description,
-          color: menuData.color,
-          checklist: menuData.checklist,
-          immigration_features: menuData.immigrationFeatures,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'business_id' })
-        .select()
-        .single();
-
-      if (menuError) throw menuError;
-
-      // 2. Synchronize Services (Update existing, Insert new, Delete removed)
-      const currentServiceIds = menuData.services.map(s => s.id).filter(id => id.length > 10); // Simple UUID check
-      
-      // Delete removed services
-      if (currentServiceIds.length > 0) {
-        await supabase.from('menu_services').delete().eq('menu_id', savedMenu.id).not('id', 'in', `(${currentServiceIds.join(',')})`);
-      } else {
-        await supabase.from('menu_services').delete().eq('menu_id', savedMenu.id);
-      }
-
-      const servicesToUpsert = menuData.services.map(s => ({
-        ...(s.id.length > 10 ? { id: s.id } : {}), // Keep ID if it's a real UUID
-        menu_id: savedMenu.id,
-        name: s.name,
-        price: s.price,
-        currency: s.currency,
-        description: s.description,
-        includes: s.includes,
-        steps: s.steps,
-        time: s.time,
-        requirements: s.requirements,
-        urgency_level: s.urgencyLevel || 'standard'
-      }));
-
-      // 3. Synchronize Packages
-      const currentPackageIds = menuData.packages.map(p => p.id).filter(id => id.length > 10);
-      
-      if (currentPackageIds.length > 0) {
-        await supabase.from('menu_packages').delete().eq('menu_id', savedMenu.id).not('id', 'in', `(${currentPackageIds.join(',')})`);
-      } else {
-        await supabase.from('menu_packages').delete().eq('menu_id', savedMenu.id);
-      }
-
-      const packagesToUpsert = menuData.packages.map(p => ({
-        ...(p.id.length > 10 ? { id: p.id } : {}),
-        menu_id: savedMenu.id,
-        name: p.name,
-        price: p.price,
-        currency: p.currency,
-        benefits: p.benefits,
-        type: p.type,
-        description: p.description,
-        focus: p.focus
-      }));
-
-      if (servicesToUpsert.length > 0) {
-        const { error: sError } = await supabase.from('menu_services').upsert(servicesToUpsert);
-        if (sError) throw sError;
-      }
-
-      if (packagesToUpsert.length > 0) {
-        const { error: pError } = await supabase.from('menu_packages').upsert(packagesToUpsert);
-        if (pError) throw pError;
-      }
-      
+      await saveInteractiveMenu(profile.id, menuData);
       await refetchInteractiveMenu(); // Re-fetch all to get new IDs
       setShowMenuEditor(false);
       addToast(t('menuSaved'), 'success');
@@ -1469,351 +1365,9 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 260, damping: 20 }}
       className={cn(
-        "min-h-screen bg-background text-foreground overflow-x-hidden",
-        showProfessionalPanel ? "p-4 md:p-8" : "overflow-y-auto"
+        "min-h-screen bg-background text-foreground overflow-x-hidden overflow-y-auto"
       )}
     >
-      {showProfessionalPanel ? (
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-border pb-8 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-1/4 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-            <div className="flex items-center gap-5">
-              <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20">
-                <LayoutDashboard size={28} />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3xl font-semibold text-foreground">{t('professionalPanel')}</h1>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-                  <p className="text-sm text-muted-foreground font-semibold opacity-85">{profile.name}</p>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => navigate('/specialist-settings')}
-                className="px-6 py-4 bg-surface hover:bg-surface-2 text-foreground rounded-sm font-semibold text-sm transition-all border border-border flex items-center gap-2"
-              >
-                <LucideSettings size={14} /> {t('settingsLabel')}
-              </button>
-              <button 
-                onClick={() => setShowProfessionalPanel(false)}
-                className="px-8 py-4 bg-white text-black hover:opacity-90 rounded-sm font-semibold text-sm transition-all active:scale-95"
-              >
-                {t('backToProfile')}
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-12">
-            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
-              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
-                <Zap size={20} />
-              </div>
-              <div className="font-sans text-3xl font-semibold mb-1">{profile.services?.length || 0}</div>
-              <div className="text-xs text-muted-foreground font-semibold">{t('activeServices')}</div>
-            </div>
-            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all cursor-pointer">
-              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
-                <Calendar size={20} />
-              </div>
-              <div className="font-sans text-3xl font-semibold mb-1">{bookings?.length || 0}</div>
-              <div className="text-xs text-muted-foreground font-semibold">{t('appointmentsLabel')}</div>
-            </div>
-            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all">
-              <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20 w-fit mb-6 group-hover:scale-105 transition-transform">
-                <Star size={20} />
-              </div>
-              <div className="font-sans text-3xl font-semibold mb-1">{averageRating}</div>
-              <div className="text-xs text-muted-foreground font-semibold">{t('viralAverage')}</div>
-            </div>
-            <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/30 transition-all bg-accent/5">
-              <div className="p-3 bg-accent/20 text-accent rounded-sm border border-accent/30 w-fit mb-6 group-hover:scale-105 transition-transform">
-                <Check size={20} />
-              </div>
-              <div className="font-sans text-3xl font-semibold mb-1">{profile.isVerified ? 'VIVO' : 'Pendente'}</div>
-              <div className="text-xs text-muted-foreground font-semibold">{t('verificationStatusShort')}</div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-8">
-              {/* Bookings Management */}
-              <div className="bg-surface border border-border rounded-sm overflow-hidden">
-                <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
-                      <Calendar size={20} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t('appointments')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">{t('manageAppointments')}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-6 space-y-8">
-                  {bookings.filter(b => b.status === 'pending').length > 0 && (
-                    <div className="space-y-3">
-                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('pendingRequests')}</p>
-                      {bookings.filter(b => b.status === 'pending').map((booking) => (
-                        <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
-                              <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
-                            </div>
-                            <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-foreground">{booking.user?.full_name}</p>
-                              <p className="text-xs text-muted-foreground">{booking.service?.title} • {booking.booking_date} {booking.booking_time}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button 
-                              onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
-                              title={t('message')}
-                            >
-                              <MessageSquare size={16} />
-                            </button>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'approved')}
-                              className="bg-cta text-cta-foreground px-4 py-3 rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5 active:scale-95 border border-accent/20"
-                            >
-                              <Check size={14} /> {t('approve')}
-                            </button>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'rejected')}
-                              className="bg-surface-2 text-muted-foreground border border-border px-4 py-3 rounded-sm text-xs font-semibold hover:bg-accent/10 hover:text-accent hover:border-accent/30 transition-all flex items-center gap-1.5 active:scale-95"
-                            >
-                              <X size={14} /> {t('reject')}
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {bookings.filter(b => b.status === 'approved').length > 0 && (
-                    <div className="space-y-3">
-                      <p className="text-sm font-semibold text-accent tracking-[0.2em] ml-1 mb-2">{t('confirmedAppointments')}</p>
-                      {bookings.filter(b => b.status === 'approved').reverse().slice(0, 10).map((booking) => (
-                        <div key={booking.id} className="bg-surface-2 border border-border rounded-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 group">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-sm overflow-hidden bg-surface border border-border">
-                              <Avatar src={booking.user?.avatar_url} className="w-full h-full" />
-                            </div>
-                            <div className="text-left font-medium">
-                              <p className="text-sm font-semibold text-foreground">{booking.user?.full_name}</p>
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span>{booking.service?.title}</span>
-                                <span className="w-1 h-1 bg-border rounded-full" />
-                                <span>{booking.booking_date} {booking.booking_time}</span>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button 
-                              onClick={() => navigate(`/messages?type=user&id=${booking.user_id}&businessId=${profile.id}`)}
-                              className="p-2.5 text-muted-foreground hover:text-accent hover:bg-foreground/5 border border-transparent hover:border-border rounded-sm transition-all"
-                              title={t('message')}
-                            >
-                              <MessageSquare size={16} />
-                            </button>
-                            <span className="flex items-center gap-1.5 text-xs font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20">
-                              <CheckCircle2 size={12} /> {t('confirmed')}
-                            </span>
-                            <button 
-                              onClick={() => updateBookingStatus(booking.id, 'cancelled')}
-                              className="p-2 text-muted-foreground hover:text-accent transition-colors opacity-0 group-hover:opacity-100"
-                              title={t('cancel')}
-                            >
-                              <X size={16} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {bookings.length === 0 && (
-                    <div className="py-20 text-center text-muted-foreground">
-                      <Calendar size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                      <p className="text-sm font-semibold opacity-80">{t('noBookingsYet')}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Services Management */}
-              <div className="bg-surface border border-border rounded-sm overflow-hidden">
-                <div className="p-6 border-b border-border flex items-center justify-between bg-surface-2/30">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-accent/10 text-accent rounded-sm border border-accent/20">
-                      <Zap size={20} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t('manageServicesBtn')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">{t('addOrEditOffers')}</p>
-                    </div>
-                  </div>
-                  <button 
-                    onClick={() => setShowCreateService(true)}
-                    className="px-6 py-4 bg-cta text-cta-foreground rounded-sm font-semibold text-sm hover:opacity-90 transition-all border border-accent/20 flex items-center gap-2"
-                  >
-                    <Plus size={16} /> {t('createServiceBtn')}
-                  </button>
-                </div>
-                <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {profile.services?.map((service) => (
-                    <div key={service.id} className="p-6 bg-surface-2/40 border border-border rounded-sm group hover:border-accent/40 transition-all">
-                      <div className="flex justify-between items-start mb-4">
-                        <h4 className="font-semibold text-foreground text-sm leading-tight">{service.title}</h4>
-                        <div className="flex items-center gap-2">
-                           <button className="p-2.5 hover:bg-foreground/5 border border-transparent hover:border-border text-muted-foreground hover:text-foreground rounded-sm transition-all"><Edit3 size={14} /></button>
-                           <button onClick={() => handleDeleteService(service.id)} className="p-2.5 hover:bg-accent/10 border border-transparent hover:border-accent/20 text-muted-foreground hover:text-accent rounded-sm transition-all"><Trash2 size={14} /></button>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs font-semibold mb-6">
-                        <span className="text-accent bg-accent/10 border border-accent/20 px-2.5 py-1 rounded-sm">{service.price} {service.currency || 'USD'}</span>
-                        <span className="text-border">•</span>
-                        <span className="text-muted-foreground flex items-center gap-1.5"><Clock size={12} className="text-accent/60" /> {service.duration}</span>
-                      </div>
-                      <p className="text-sm text-left text-muted-foreground font-semibold opacity-90 leading-relaxed">{service.description}</p>
-                    </div>
-                  ))}
-                  {(!profile.services || profile.services.length === 0) && (
-                    <div className="col-span-full py-20 text-center text-muted-foreground">
-                      <Zap size={64} className="mx-auto mb-6 opacity-30 text-accent" />
-                      <p className="text-sm font-semibold opacity-80">{t('noServiceAvailable')}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-8">
-              {/* Menu Creator */}
-              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group bg-surface-2">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
-                <div className="relative z-10">
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform">
-                      <FileText size={24} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t('interactiveMenuLabel')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">{t('strategicTool')}</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
-                    {t('interactiveMenuPitch')}
-                  </p>
-                  <button 
-                    onClick={() => setShowMenuEditor(true)}
-                    className="w-full py-4.5 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <Zap size={14} className="fill-current animate-pulse text-foreground" /> {interactiveMenu ? t('editMenu') : t('createMenu')}
-                  </button>
-                  {interactiveMenu && (
-                    <div className="mt-8 flex items-center gap-3 justify-center bg-accent/5 py-3.5 rounded-sm border border-accent/10">
-                       <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-                       <span className="text-xs font-semibold text-accent">{t('strategicMenuActive')}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Sponsored advertising. The page composes the ad here, but it only reaches
-                  the feed once the administration approves and sponsors it — the wording and
-                  the status list below both say so, so nobody is left waiting for something
-                  they think already published. */}
-              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
-                <div className="relative z-10">
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform">
-                      <Megaphone size={24} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t('sponsorMyPage')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">{t('adPlanLabel')}</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
-                    {t('sponsoredAdsPitch')}
-                  </p>
-                  <button
-                    onClick={() => setShowAdComposer(true)}
-                    className="w-full py-4.5 bg-cta text-cta-foreground border border-accent/20 font-semibold rounded-sm text-sm hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <Megaphone size={14} /> {t('sponsorMyPage')}
-                  </button>
-
-                  {myAds.length > 0 && (
-                    <div className="mt-8 space-y-2">
-                      <h4 className="text-xs font-semibold text-foreground mb-3">{t('myAdsTitle')}</h4>
-                      {myAds.map((row) => (
-                        <div key={row.id} className="flex items-start justify-between gap-3 rounded-sm border border-border bg-surface p-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-foreground">
-                              {row.title?.trim() || t('sponsored')}
-                            </p>
-                            <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
-                              {row.placement === 'cover' ? t('profileCover') : row.placement === 'feed' ? t('feedPlacement') : t('shortsPlacement')}
-                            </p>
-                            {/* The admin's reason is the only useful thing to show on a
-                                rejection — without it the page has no idea what to fix. */}
-                            {row.status === 'rejected' && row.review_note && (
-                              <p className="mt-1 text-[11px] font-semibold text-muted-foreground opacity-80">{row.review_note}</p>
-                            )}
-                          </div>
-                          <span className={cn(
-                            "shrink-0 rounded-sm border px-2 py-0.5 text-[10px] font-bold",
-                            row.status === 'active' ? "border-accent/30 bg-accent/10 text-accent"
-                              : row.status === 'rejected' ? "border-border bg-surface-2 text-muted-foreground"
-                              : "border-border bg-surface-2 text-foreground"
-                          )}>
-                            {row.status === 'active' ? t('adStatusActive') : row.status === 'rejected' ? t('adStatusRejected') : t('adStatusPending')}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Social Presence */}
-              <div className="bg-surface-2 border border-border rounded-sm p-8 relative overflow-hidden group bg-surface-2">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-3xl -mr-24 -mt-24 group-hover:bg-accent/10 transition-all duration-700" />
-                <div className="relative z-10">
-                  <div className="flex items-center gap-4 mb-8">
-                    <div className="p-4 bg-accent/10 text-accent rounded-sm border border-accent/20 group-hover:scale-105 transition-transform">
-                      <ImageIcon size={24} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t('socialPresence')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold">{t('digitalAuthority')}</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed mb-8 opacity-90">
-                    {t('digitalAuthorityDesc')}
-                  </p>
-                  <button 
-                    onClick={() => {
-                        setActiveTab('posts');
-                        setShowProfessionalPanel(false);
-                        setTimeout(() => setShowCreatePost(true), 500);
-                    }}
-                    className="w-full py-4.5 bg-surface hover:bg-surface-2 text-foreground font-semibold rounded-sm text-sm transition-all active:scale-95 border border-border"
-                  >
-                    {t('managePosts')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
         <div className="max-w-5xl mx-auto px-1 sm:px-4 lg:px-8 pt-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
 
@@ -1941,10 +1495,10 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
                   ) : (
                     <>
                       <button
-                        onClick={() => setShowProfessionalPanel(true)}
+                        onClick={() => navigate('/dashboard')}
                         className="min-w-[150px] flex-1 rounded-sm bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover sm:flex-none"
                       >
-                        {t('professionalPanelLower')}
+                        {t('hubOpenHub') || 'Hub Profissional'}
                       </button>
 
                       <FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />
@@ -2402,17 +1956,17 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
             
             {isOwner && (
               <div className="pt-6 mt-6 border-t border-border space-y-3">
-                <button 
+                <button
                   disabled={isDeactivated}
-                  onClick={() => setShowProfessionalPanel(true)}
+                  onClick={() => navigate('/dashboard')}
                   className={cn(
                     "w-full py-4 font-semibold rounded-sm transition-all flex items-center justify-center gap-2 text-sm active:scale-95 border",
-                    isDeactivated 
-                      ? "bg-surface-2 text-muted-foreground border-border cursor-not-allowed" 
+                    isDeactivated
+                      ? "bg-surface-2 text-muted-foreground border-border cursor-not-allowed"
                       : "bg-cta text-cta-foreground border-cta hover:opacity-90"
                   )}
                 >
-                  <LayoutDashboard size={14} /> Painel profissional
+                  <LayoutDashboard size={14} /> {t('hubOpenHub') || 'Hub Profissional'}
                   {isDeactivated && <Shield size={12} className="ml-1 opacity-50" />}
                 </button>
               </div>
@@ -2564,8 +2118,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
         </aside>
       </div> {/* grid grid-cols-1 lg:grid-cols-12 gap-6 */}
     </div> {/* max-w-7xl */}
-  </>
-  )}
       {/* Create Service Modal */}
       <AnimatePresence>
         {showCreateService && (
@@ -3296,19 +2848,6 @@ export function BusinessPage({ profile }: { profile: BusinessProfileProps }) {
           </div>
         )}
         <LoginRequiredModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
-      </AnimatePresence>
-
-      {/* Sponsored ad composer — the same component the admin dashboard uses, in the mode
-          that submits for approval instead of publishing live. */}
-      <AnimatePresence>
-        {showAdComposer && (
-          <AdComposerModal
-            mode="business"
-            businessPageId={profile.id}
-            onClose={() => setShowAdComposer(false)}
-            onCreated={fetchMyAds}
-          />
-        )}
       </AnimatePresence>
 
       {/* Menu Editor Modal */}

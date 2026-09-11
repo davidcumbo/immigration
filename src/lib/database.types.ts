@@ -6550,6 +6550,115 @@ export type Database = {
           },
         ]
       }
+      professional_client_notes: {
+        Row: {
+          author_id: string
+          body: string
+          business_id: string
+          client_id: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          business_id: string
+          client_id: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          business_id?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_client_notes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_notes_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_notes_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      professional_client_relationships: {
+        Row: {
+          business_id: string
+          client_id: string
+          created_at: string
+          stage: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          client_id: string
+          created_at?: string
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          client_id?: string
+          created_at?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "professional_client_relationships_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_relationships_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "professional_client_relationships_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           accompanying_count: number
@@ -11000,6 +11109,41 @@ export type Database = {
       }
       get_user_stats: { Args: { p_user_id: string }; Returns: Json }
       has_pending_compliance: { Args: never; Returns: boolean }
+      hub_add_client_note: {
+        Args: { p_body: string; p_client_id: string }
+        Returns: Json
+      }
+      hub_analytics: { Args: never; Returns: Json }
+      hub_client_detail: { Args: { p_client_id: string }; Returns: Json }
+      hub_clients: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_stage?: string
+        }
+        Returns: {
+          avatar_url: string
+          bookings_pending: number
+          bookings_total: number
+          client_id: string
+          full_name: string
+          last_interaction_at: string
+          next_appointment_at: string
+          note_count: number
+          stage: string
+        }[]
+      }
+      hub_delete_client_note: { Args: { p_note_id: string }; Returns: Json }
+      hub_finance_summary: { Args: never; Returns: Json }
+      hub_overview: { Args: never; Returns: Json }
+      hub_owned_business_id: { Args: never; Returns: string }
+      hub_parse_price: { Args: { p_price: string }; Returns: number }
+      hub_require_business: { Args: never; Returns: string }
+      hub_set_client_stage: {
+        Args: { p_client_id: string; p_stage: string }
+        Returns: Json
+      }
       increment_turismo_reactions: {
         Args: { post_id: string }
         Returns: undefined
