@@ -4,7 +4,6 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import {
   useMyHelpRequests, useMyHelpParticipation, useCancelHelpRequest, useUpdateHelpFulfillmentStage,
-  useMyDeletedHelpRequests,
 } from '../../hooks/queries/useCommunityManagement';
 import type { HelpFulfillmentStage, HelpStatus } from '../../lib/communityClient';
 import { Badge, EmptyState, SectionCard, errorMessage, formatDate, formatMoney } from './CommunityShared';
@@ -108,13 +107,11 @@ export function CommunityHelpMemberSection() {
 
   const requestsQuery = useMyHelpRequests();
   const participationQuery = useMyHelpParticipation();
-  const deletedQuery = useMyDeletedHelpRequests();
   const cancelRequest = useCancelHelpRequest();
   const updateStage = useUpdateHelpFulfillmentStage();
 
   const rows = requestsQuery.data ?? [];
   const participation = participationQuery.data;
-  const deletedRows = deletedQuery.data ?? [];
 
   const statusLabel = (status: HelpStatus): string => ({
     draft: t('cmHelpStatusDraft'),
@@ -175,7 +172,23 @@ export function CommunityHelpMemberSection() {
         <EmptyState message={t('cmHelpNoOwnRequests')} />
       ) : (
         <div className="divide-y divide-border">
-          {rows.map((row) => (
+          {rows.map((row) => row.deleted_at ? (
+            <div key={row.id} className="flex items-center justify-between gap-3 p-4 sm:p-5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-sm font-bold text-muted-foreground line-through">{row.title}</p>
+                  <Badge tone="danger">{t('cmHelpRequestDeleted')}</Badge>
+                </div>
+                <p className="mt-1 text-xs font-semibold text-muted-foreground/70">{formatDate(row.deleted_at)}</p>
+                {row.delete_reason && (
+                  <p className="mt-1 text-xs font-semibold text-muted-foreground/70">{row.delete_reason}</p>
+                )}
+              </div>
+              <span className="shrink-0 text-xs font-bold text-muted-foreground">
+                {formatMoney(row.confirmed_gross, row.currency, language)}
+              </span>
+            </div>
+          ) : (
             <div key={row.id} className="flex items-start justify-between gap-4 p-4 sm:p-5">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,27 +227,6 @@ export function CommunityHelpMemberSection() {
               )}
             </div>
           ))}
-        </div>
-      )}
-
-      {deletedRows.length > 0 && (
-        <div className="border-t border-border p-4 sm:p-5">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            {t('cmHelpDeletedLogTitle')}
-          </h4>
-          <div className="mt-2 space-y-2">
-            {deletedRows.map((row) => (
-              <div key={row.id} className="flex items-center justify-between gap-3 rounded-sm border border-border bg-surface-2 p-3">
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-muted-foreground line-through">{row.title}</p>
-                  <p className="text-[11px] font-semibold text-muted-foreground/70">{formatDate(row.deleted_at)}</p>
-                </div>
-                <span className="shrink-0 text-xs font-bold text-muted-foreground">
-                  {formatMoney(0, row.currency, language)}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 

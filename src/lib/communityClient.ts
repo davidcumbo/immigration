@@ -984,34 +984,20 @@ export function closeHelpRequest(requestId: string) {
   return rpc<{ ok: boolean; status: string }>('community_help_close', { p_request_id: requestId });
 }
 
-/** Leader-only, permanent. Refused (P0001) once any contribution exists —
- *  use suspend/reject/close instead once money has moved; the immutable
- *  ledger is never at risk (community_contributions.help_request_id is
- *  ON DELETE RESTRICT at the DB level regardless of this check). */
+/** Leader-only. A soft delete (deleted_at is set; the row itself is never
+ *  removed) — refused (P0001) if the request has any contribution UNLESS
+ *  fulfillment_stage is 'resolved' (leader-confirmed real-world
+ *  resolution). Use suspend/reject/close instead for money already moving
+ *  on a request that isn't resolved yet. The immutable ledger is never at
+ *  risk either way: a soft delete never exercises community_contributions
+ *  .help_request_id's ON DELETE RESTRICT at all. The row keeps showing up
+ *  (marked `deleted`) in the requester's own fetchMyHelpRequests() list —
+ *  that IS the "log stays with the member" surface, not a separate RPC. */
 export function deleteHelpRequest(input: { requestId: string; reason?: string | null }) {
   return rpc<{ ok: boolean }>('community_help_delete', {
     p_request_id: input.requestId,
     p_reason: input.reason ?? null,
   });
-}
-
-export interface DeletedHelpRequestLogRow {
-  id: string;
-  title: string;
-  category: string;
-  category_other: string | null;
-  currency: string;
-  target_amount: number;
-  status_at_deletion: string;
-  fulfillment_stage_at_deletion: string;
-  reason: string | null;
-  deleted_at: string;
-}
-
-/** The requester's own view of requests a leader has since deleted — read
- *  back from the audit-log snapshot, since the live row is gone. */
-export function fetchMyDeletedHelpRequests() {
-  return rpc<DeletedHelpRequestLogRow[]>('community_help_my_deleted_requests', {});
 }
 
 /** idempotencyKey must be a fresh UUID generated once per donation attempt
@@ -1237,6 +1223,11 @@ export interface HelpMyRequestRow {
   created_at: string;
   submitted_at: string | null;
   reviewed_at: string | null;
+  /** Set once a leader has deleted this request via deleteHelpRequest() —
+   *  the row is a soft delete and keeps showing up here (read-only log),
+   *  never physically removed. */
+  deleted_at: string | null;
+  delete_reason: string | null;
 }
 
 /** The member's own requests, any status (including drafts) — /profile/community. */

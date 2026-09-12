@@ -318,18 +318,6 @@ export function useMyHelpParticipation(enabled = true) {
   });
 }
 
-/** A requester's own view of requests a leader has since deleted -- the log
- *  survives in community_audit_log even though the live row is gone. */
-export function useMyDeletedHelpRequests(enabled = true) {
-  return useQuery({
-    queryKey: [KEY, 'my-deleted-help-requests'],
-    queryFn: api.fetchMyDeletedHelpRequests,
-    enabled,
-    staleTime: 30_000,
-    retry: false,
-  });
-}
-
 export const useCreateHelpDraft = () => useCommunityMutation(api.createHelpDraft);
 export const useUpdateHelpDraft = () =>
   useCommunityMutation((args: { requestId: string; input: api.HelpDraftInput }) =>

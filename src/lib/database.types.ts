@@ -2205,6 +2205,9 @@ export type Database = {
           community_id: string
           created_at: string
           currency: string
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           fulfillment_stage: string
           fulfillment_stage_updated_at: string | null
@@ -2230,6 +2233,9 @@ export type Database = {
           community_id: string
           created_at?: string
           currency: string
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description: string
           fulfillment_stage?: string
           fulfillment_stage_updated_at?: string | null
@@ -2255,6 +2261,9 @@ export type Database = {
           community_id?: string
           created_at?: string
           currency?: string
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           fulfillment_stage?: string
           fulfillment_stage_updated_at?: string | null
@@ -2294,6 +2303,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "financial_currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "community_help_requests_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "community_help_requests_deleted_by_fkey"
+            columns: ["deleted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "community_help_requests_requester_id_fkey"
@@ -10316,21 +10339,6 @@ export type Database = {
           total_count: number
         }[]
       }
-      community_help_my_deleted_requests: {
-        Args: never
-        Returns: {
-          category: string
-          category_other: string
-          currency: string
-          deleted_at: string
-          fulfillment_stage_at_deletion: string
-          id: string
-          reason: string
-          status_at_deletion: string
-          target_amount: number
-          title: string
-        }[]
-      }
       community_help_my_participation: { Args: never; Returns: Json }
       community_help_my_requests: {
         Args: never
@@ -10343,6 +10351,8 @@ export type Database = {
           country_name: string
           created_at: string
           currency: string
+          delete_reason: string
+          deleted_at: string
           fulfillment_stage: string
           id: string
           progress_pct: number

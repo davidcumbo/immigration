@@ -553,10 +553,12 @@ T('story: suspending an active request deletes its Story and story tag immediate
   (r) => Number(r[0].n) === 0);
 
 // ---------------------------------------------------------------------------
-// Leader delete: permanently removes a request but is blocked by ANY
-// confirmed contribution via a pre-check ahead of the FK's own ON DELETE
-// RESTRICT; the requester's own community_help_my_deleted_requests()
-// read-back is what makes the deletion survive as a log on their profile.
+// Leader delete: a SOFT delete (deleted_at set, row never removed) -- the
+// live row IS the log the requester keeps seeing via
+// community_help_my_requests(). Blocked by any confirmed contribution
+// UNLESS fulfillment_stage = 'resolved' (leader-confirmed real-world
+// resolution): the immutable community_contributions ledger is never at
+// risk either way, since a soft delete never touches the FK at all.
 // ---------------------------------------------------------------------------
 
 T('delete: a member cannot delete their own request',
@@ -579,7 +581,7 @@ T("delete: a different country's leader cannot delete this request",
    end $$;`,
   null);
 
-T('delete: the scoped leader can delete a request with zero contributions',
+T('delete: the scoped leader can delete a request with zero contributions (soft delete, row survives)',
   `${SETUP}
    do $$
    declare v_req uuid := (select val::uuid from t_state where key='req');
@@ -587,10 +589,11 @@ T('delete: the scoped leader can delete a request with zero contributions',
      ${claimsSql(A.leader)}
      perform public.community_help_delete(v_req, 'test cleanup');
    end $$;
-   select count(*) as n from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
-  (r) => Number(r[0].n) === 0);
+   select deleted_at is not null as deleted, delete_reason
+     from public.community_help_requests where id = (select val::uuid from t_state where key='req');`,
+  (r) => r.length === 1 && r[0].deleted === true && r[0].delete_reason === 'test cleanup');
 
-T('delete: a request with a confirmed contribution is refused, ledger preserved',
+T('delete: a request with a confirmed contribution NOT yet resolved is refused, ledger preserved',
   `${SETUP}
    do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
    begin ${claimsSql(A.leader)} perform public.community_help_review(v_req, 'approve', null); end $$;
@@ -607,7 +610,35 @@ T('delete: a request with a confirmed contribution is refused, ledger preserved'
    begin ${claimsSql(A.leader)} perform public.community_help_delete(v_req, null); end $$;`,
   null);
 
-T("delete: the requester sees title, date and amount raised in their own deleted-request log",
+T('delete: a RESOLVED request with a confirmed contribution CAN be deleted, contribution untouched',
+  `${SETUP}
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_review(v_req, 'approve', null); end $$;
+   do $$
+   declare v_req uuid := (select val::uuid from t_state where key='req'); v_res jsonb;
+   begin
+     ${claimsSql(A.member2)}
+     select public.community_help_contribute(v_req, 100, gen_random_uuid()) into v_res;
+     insert into t_state values ('contrib', v_res->>'id') on conflict (key) do update set val = excluded.val;
+   end $$;
+   do $$ declare v_contrib uuid := (select val::uuid from t_state where key='contrib');
+   begin ${claimsSql(A.leader)} perform public.community_help_confirm_contribution(v_contrib, null); end $$;
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin
+     ${claimsSql(A.member)}
+     perform public.community_help_update_stage(v_req, 'resolving');
+     perform public.community_help_update_stage(v_req, 'pending_confirmation');
+   end $$;
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_confirm_resolution(v_req, 'approve'); end $$;
+   do $$ declare v_req uuid := (select val::uuid from t_state where key='req');
+   begin ${claimsSql(A.leader)} perform public.community_help_delete(v_req, 'resolved, archiving'); end $$;
+   select
+     (select deleted_at is not null from public.community_help_requests where id = (select val::uuid from t_state where key='req')) as deleted,
+     (select count(*) from public.community_contributions where help_request_id = (select val::uuid from t_state where key='req') and status = 'confirmed') as contrib_count;`,
+  (r) => r[0].deleted === true && Number(r[0].contrib_count) === 1);
+
+T("delete: the requester still sees a deleted request (title, date, amount raised) via their own list",
   `${SETUP}
    do $$
    declare v_req uuid := (select val::uuid from t_state where key='req');
@@ -616,9 +647,10 @@ T("delete: the requester sees title, date and amount raised in their own deleted
      perform public.community_help_delete(v_req, 'spam');
    end $$;
    do $$ begin ${claimsSql(A.member)} end $$;
-   select title, reason from public.community_help_my_deleted_requests()
+   select title, delete_reason, deleted_at is not null as deleted, confirmed_gross
+     from public.community_help_my_requests()
     where id = (select val::uuid from t_state where key='req');`,
-  (r) => r.length === 1 && r[0].title === 'Test help request' && r[0].reason === 'spam');
+  (r) => r.length === 1 && r[0].title === 'Test help request' && r[0].delete_reason === 'spam' && r[0].deleted === true);
 
 if (HAVE_CITY_LEADER) {
   T('F: a city leader from a different city cannot approve this request',
@@ -644,7 +676,7 @@ const ERROR_CASES = new Set(['E: member cannot approve their own request',
   "stage: a different country's leader cannot confirm a resolution claim",
   'delete: a member cannot delete their own request',
   "delete: a different country's leader cannot delete this request",
-  'delete: a request with a confirmed contribution is refused, ledger preserved']);
+  'delete: a request with a confirmed contribution NOT yet resolved is refused, ledger preserved']);
 
 let failures = 0;
 for (const c of cases) {
