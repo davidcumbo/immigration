@@ -9,6 +9,7 @@ import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import { registerServiceWorker } from './lib/serviceWorker';
+import { hideBootSplash } from './lib/bootSplash';
 import './index.css';
 
 // Note: no QueryClientProvider here. App.tsx wraps its entire tree in
@@ -112,4 +113,10 @@ loadLocale(resolveInitialLanguage())
         </ErrorBoundary>
       </StrictMode>,
     );
+    // Double rAF: the first fires once the browser has scheduled a frame after
+    // render()'s DOM mutations, the second confirms that frame actually
+    // painted — removing index.html's static boot splash (see bootSplash.ts)
+    // only once the real app is guaranteed to be on screen underneath it,
+    // never before, so the crossfade never dips to a blank frame.
+    requestAnimationFrame(() => requestAnimationFrame(hideBootSplash));
   });

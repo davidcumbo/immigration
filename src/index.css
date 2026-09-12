@@ -154,6 +154,12 @@
 
   body {
     overflow-x: clip;
+    /* Backstop for usePullToRefresh.ts's own event.preventDefault(): stops
+       Chrome/Android's native pull-to-refresh (a full page reload) and the
+       native overscroll bounce from competing with our own indicator for the
+       same downward-pull-at-scrollTop-0 gesture. contain (not none) keeps
+       normal horizontal/programmatic scroll chaining intact. */
+    overscroll-behavior-y: contain;
   }
 
   body {

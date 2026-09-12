@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useBooking } from '../lib/BookingContext';
 import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
+import { PullToRefresh } from './ui/PullToRefresh';
 import { PostCard, PostProps } from './PostCard';
 import { Stories } from './Stories';
 import { StoryComposer } from './StoryComposer';
@@ -752,6 +753,15 @@ export function Feed() {
     enabled: !isAnonymous,
   });
 
+  // Pull-to-refresh (PullToRefresh.tsx): discards every already-loaded page and
+  // refetches just the first one, rather than re-fetching every page the user
+  // has scrolled through — a pull is "give me what's new at the top", not "redo
+  // all the work already done this session".
+  const handlePullToRefresh = useCallback(
+    () => queryClient.resetQueries({ queryKey: FEED_QUERY_KEY, exact: true }),
+    [queryClient],
+  );
+
   // Flattened items for rendering. No client-side video filter any more — the query above
   // already excludes youtube_url posts server-side, and those rows are fetched by the
   // Vídeos tab's own query below instead, so everything this query returns belongs in the
@@ -1093,7 +1103,7 @@ export function Feed() {
   }
 
   return (
-    <>
+    <PullToRefresh onRefresh={handlePullToRefresh}>
       {/* Full-bleed stories gallery: sits at the top of the page content (below
           the site header, which reserves its own 32px via App.tsx's `pt-8`) and
           spans the platform's full content width — deliberately outside the
@@ -1763,7 +1773,7 @@ export function Feed() {
           navigate(`/blog?slug=${encodeURIComponent(news.slug)}`);
         }}
       />
-    </>
+    </PullToRefresh>
   );
 }
 

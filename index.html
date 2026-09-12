@@ -4,6 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 
+    <!-- Boot splash (native-style launch screen, installed-app only — see
+         #boot-splash markup near the end of <body> for the full rationale).
+         This tiny synchronous script has to run before body's first paint, so
+         it's placed as early in <head> as possible; the style block right
+         after it is what actually makes #boot-splash visible or not, based on
+         the attribute this sets. -->
+    <script>
+      (function () {
+        try {
+          var standalone = window.matchMedia('(display-mode: standalone)').matches
+            || window.navigator.standalone === true; // legacy iOS Safari flag
+          if (standalone) document.documentElement.setAttribute('data-standalone-boot', '1');
+        } catch (e) { /* matchMedia/navigator unavailable — just skip the splash */ }
+      })();
+    </script>
+    <style>
+      #boot-splash { display: none; }
+      html[data-standalone-boot] #boot-splash {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+        background: #000000;
+      }
+      #boot-splash img {
+        width: 96px;
+        height: 96px;
+        animation: boot-splash-pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes boot-splash-pulse {
+        0%, 100% { opacity: 0.55; transform: scale(0.96); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+      #boot-splash.boot-splash-hidden {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms ease-out;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash img { animation: none; }
+      }
+    </style>
+
     <title>HIMMIH — Plataforma Global de Imigração, Vistos e Mobilidade Internacional</title>
     <meta name="description" content="Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH acompanha todo o processo." />
     <meta name="keywords" content="imigração, vistos, emigração, mobilidade internacional, especialistas em imigração, alojamento para migrantes, empregos no estrangeiro, comunidade de imigrantes, processo de visto, morar fora" />
@@ -88,6 +133,31 @@
     </script>
   </head>
   <body>
+    <!-- Native-style launch screen: icon on a solid black ground, matching an
+         installed app's own OS-generated splash (manifest background_color is
+         also #000000 — see public/manifest.webmanifest — so there's no visible
+         seam between this and whatever the OS shows first). Only ever visible
+         in standalone/home-screen mode (see the <head> script above) — a plain
+         browser tab never sees it, same as Instagram's own web vs. app split.
+         Plain static markup on purpose: it has to paint before the stylesheet,
+         the fonts, or any JS has loaded, which is the whole point (replacing
+         what would otherwise be a blank flash on a cold app launch). Removed
+         (not just hidden) by src/lib/bootSplash.ts once React has painted the
+         real app, right after main.tsx's initial render. -->
+    <div id="boot-splash">
+      <img src="/icons/icon-192.png" alt="" width="96" height="96" />
+    </div>
+    <script>
+      // Insurance against a genuinely broken load (main.tsx never running at
+      // all) leaving a visitor stuck on a black screen forever: force it away
+      // after a generous timeout regardless of whether the app ever signals
+      // "ready". bootSplash.ts's own removal races this harmlessly — whichever
+      // runs first wins, the other is a no-op (the element is simply gone).
+      window.setTimeout(function () {
+        var el = document.getElementById('boot-splash');
+        if (el) el.remove();
+      }, 8000);
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
