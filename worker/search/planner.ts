@@ -253,10 +253,26 @@ export function planQuery(rawQuery: string, options: PlanOptions): QueryPlan {
   const locationMatch = LOCATION_PATTERN.exec(normalizedQuery);
   const locationHint = locationMatch ? locationMatch[1].trim() : null;
 
-  // Strategy. Short queries and name lookups go lexical even when AI Search is available:
-  // a two-word name is answered exactly by the trigram/prefix index, and a vector round
-  // trip would only add latency to a query that already has a precise answer.
-  const shortQuery = tokens.length <= 2 && normalizedQuery.length <= 24;
+  // Strategy.
+  //
+  // Two cases stay on lexical even when AI Search is available, because a vector round
+  // trip would only add latency to a query that already has a precise answer:
+  //   - a name lookup (handled above via exactNameIntent);
+  //   - a genuinely trivial token (<=4 chars: a prefix, an acronym, "US", "PT") — a
+  //     fuzzy/prefix trigram match answers these exactly and embeddings add nothing;
+  //   - a short query the lexicon already recognizes with HIGH confidence (score >= 2,
+  //     the same threshold entity_lookup uses above) — type-weight boosting has already
+  //     done its job for those.
+  //
+  // Everything else short — a single common word the lexicon does NOT recognize, and that
+  // is not name-shaped ("Imagens", "Conteúdo", a city the lexicon has never heard of) —
+  // still gets a hybrid attempt. This is deliberately NOT the same query twice: AI
+  // Search's own retrieval_type is "hybrid" (vector + keyword, fused with RRF), so an
+  // exact substring match is never lost, only ever supplemented by a semantic one that can
+  // find something related when the literal match returns nothing at all.
+  const veryShortQuery = normalizedQuery.length <= 4;
+  const confidentLexicalMatch = lexical.score >= 2;
+  const shortQuery = tokens.length <= 2 && (veryShortQuery || confidentLexicalMatch);
   const strategy: SearchStrategy =
     !options.aiSearchAvailable || exactNameIntent || shortQuery ? 'lexical' : 'hybrid';
 

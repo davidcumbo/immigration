@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
-  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard,
+  AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, BadgeCheck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
+import { FollowBusinessButton } from '../components/FollowBusinessButton';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
@@ -182,6 +183,21 @@ export function SearchPage() {
     [activeCategory],
   );
 
+  /**
+   * Which content types the current query actually has something for — the smart-tabs
+   * signal. Only recorded from an UNNARROWED ("all") fetch, so switching into a category
+   * tab does not shrink this back down to just that tab's own type: the bar has to stay
+   * stable while the user is filtering, not flicker as they narrow.
+   *
+   * Deliberately NOT re-derived with a second fetch when the user is already inside a
+   * narrowed tab and types a new query — that would mean every search costs an extra
+   * broad round trip just to keep tab visibility current, which trades away exactly the
+   * "one query, one round trip" property this feature is built around for a cosmetic
+   * detail. The tab bar simply keeps showing the previous query's tabs for that one edge
+   * case until the user returns to "Todos".
+   */
+  const [availableTypes, setAvailableTypes] = useState<Set<SearchEntityType>>(new Set());
+
   const execute = useCallback(async (query: string, types: readonly SearchEntityType[] | undefined, cursor: string | null) => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -197,6 +213,9 @@ export function SearchPage() {
       setGroups(response.groups);
       setNextCursor(response.nextCursor);
       setDegraded(response.degraded);
+      if (!types && !cursor) {
+        setAvailableTypes(new Set(response.results.map((result) => result.type)));
+      }
     } catch (caught) {
       if (controller.signal.aborted || (caught as Error)?.name === 'AbortError') return;
       setError((caught as Error)?.message || t('somethingWentWrong') || 'Search failed.');
@@ -315,6 +334,24 @@ export function SearchPage() {
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
+  /**
+   * Smart tabs: "Todos" always shows; every other tab only shows once the current query
+   * actually has something for it. Before a query is run — or on the rare tie-break case
+   * above — that leaves just "Todos", which is the point: a wall of empty categories
+   * before the visitor has even searched is exactly the clutter this avoids. The
+   * currently-active tab always stays visible even if its own type ran dry (e.g. paging
+   * exhausted it), so a selection never vanishes out from under the person who picked it.
+   */
+  const visibleTabs = useMemo(
+    () => CATEGORY_TABS.filter((tab) => (
+      tab.id === 'all'
+      || tab.id === activeCategory
+      || !tab.types
+      || tab.types.some((type) => availableTypes.has(type))
+    )),
+    [availableTypes, activeCategory],
+  );
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-5xl mx-auto px-4">
@@ -351,7 +388,7 @@ export function SearchPage() {
           </PageFilterBar>
 
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2">
-            {CATEGORY_TABS.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -443,7 +480,9 @@ export function SearchPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: Math.min(index * 0.02, 0.2) }}
                       >
-                        <PersonRow result={result} onOpen={trackOpen} t={t} />
+                        {result.type === 'business'
+                          ? <SpecialistRow result={result} onOpen={trackOpen} t={t} />
+                          : <PersonRow result={result} onOpen={trackOpen} t={t} />}
                       </motion.div>
                     ))}
                   </div>
@@ -471,7 +510,9 @@ export function SearchPage() {
                       >
                         {result.type === 'profile'
                           ? <PersonRow result={result} onOpen={trackOpen} t={t} bordered />
-                          : <ResultCard result={result} onOpen={trackOpen} t={t} />}
+                          : result.type === 'business'
+                            ? <SpecialistRow result={result} onOpen={trackOpen} t={t} bordered />
+                            : <ResultCard result={result} onOpen={trackOpen} t={t} />}
                       </motion.div>
                     ))}
                   </div>
@@ -556,6 +597,57 @@ function PersonRow({
           {t('messageBtn')}
         </Link>
         <AccompanyButton userId={result.id} userName={result.title} surface="search" iconOnly />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A specialist/business result — same dense row density as PersonRow, but NOT a person:
+ * a business logo instead of a face avatar, a "Especialista" badge plus its category so it
+ * visually reads as a specialist rather than a generic person, and FollowBusinessButton
+ * (business_followers) instead of AccompanyButton (person-to-person accompany) for the
+ * action — the two follow systems are deliberately separate on this platform, and using
+ * the wrong one here would silently no-op or misrepresent what following a listing means.
+ */
+function SpecialistRow({
+  result, onOpen, t, bordered,
+}: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string; bordered?: boolean }) {
+  const verified = Boolean((result.meta as { verified?: boolean } | undefined)?.verified);
+
+  return (
+    <div className={cn('flex items-center gap-3 p-4', bordered && 'rounded-sm border border-border bg-surface')}>
+      <Link
+        to={result.link}
+        onClick={() => onOpen(result)}
+        className="h-14 w-14 shrink-0 overflow-hidden rounded-sm border border-border bg-surface-2"
+      >
+        {result.thumbnail
+          ? <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+          : <div className="flex h-full w-full items-center justify-center"><Briefcase size={20} className="text-accent" /></div>}
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link to={result.link} onClick={() => onOpen(result)} className="block">
+          <div className="flex items-center gap-1.5">
+            <h3 className="truncate text-sm font-semibold text-foreground">{result.title}</h3>
+            {verified && <BadgeCheck size={14} className="shrink-0 text-accent" />}
+          </div>
+        </Link>
+        <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">
+          <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1 py-0 text-[10px] font-bold text-accent">
+            {t('specialist')}
+          </span>
+          {result.category && <span className="truncate">· {result.category}</span>}
+          {result.location && (
+            <span className="flex items-center gap-1 truncate">
+              <MapPin size={10} className="shrink-0 text-accent" />
+              {result.location}
+            </span>
+          )}
+        </p>
+      </div>
+      <div className="shrink-0">
+        <FollowBusinessButton businessId={result.id} showCount={false} iconOnly />
       </div>
     </div>
   );

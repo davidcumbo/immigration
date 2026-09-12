@@ -10,7 +10,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AccommodationCardSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -49,6 +49,7 @@ interface Accommodation {
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const accommodationsKey = queryKeys.catalog.accommodations();
@@ -220,15 +221,49 @@ export function AccommodationsPage() {
   };
 
   const filteredAccommodations = accommodations.filter(acc => {
-    const matchesSearch = 
+    const matchesSearch =
       acc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       acc.location_city.toLowerCase().includes(searchTerm.toLowerCase()) ||
       acc.location_country.toLowerCase().includes(searchTerm.toLowerCase());
-    
+
     const matchesType = selectedType === 'all' || acc.property_type === selectedType;
-    
+
     return matchesSearch && matchesType;
   });
+
+  // --- The accommodation detail PAGE (/accommodations/:id) -------------------------------
+  //
+  // Was a modal ("Accommodation Detail Modal", opened by a card click) — moved to a real,
+  // navigable, back-button-able page, same reasoning as the Market item page: a search
+  // result, a shared link or a browser back/forward press must all land on real content,
+  // not on the list tab with a dialog that never opens because the state driving it lives
+  // on a page the visitor never loaded. Content is unchanged from that modal — every field
+  // came from the listing form and nothing here was invented for this page.
+  if (accId) {
+    if (!selectedAccommodation) {
+      return (
+        <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 text-foreground sm:px-6 lg:px-8">
+          <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={t('accommodations')} />
+          {loading ? (
+            <div className="space-y-4 py-8">
+              <Skeleton className="aspect-video w-full rounded-sm" />
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
+                <Home size={28} className="text-muted-foreground" />
+              </div>
+              <h3 className="text-base font-semibold text-foreground">{t('noAccommodationsFound')}</h3>
+              <p className="max-w-sm text-sm font-semibold text-muted-foreground">{t('tryDifferentSearchDesc')}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+    return <AccommodationDetailPage accommodation={selectedAccommodation} isOwner={selectedAccommodation.owner_id === session?.user?.id} />;
+  }
 
   return (
     <div className="min-h-screen bg-background pb-20 text-foreground">
@@ -380,7 +415,7 @@ export function AccommodationsPage() {
                     </div>
                     <button 
                       className="px-4 py-3 bg-surface-2 border border-border hover:bg-border text-foreground font-semibold text-xs rounded-sm transition-all flex items-center gap-2 active:scale-95" 
-                      onClick={() => setSelectedAccommodation(acc)}
+                      onClick={() => navigate(`/accommodations/${acc.id}`)}
                     >
                       {t('viewDetails')}
                       <ArrowRight size={14} />
@@ -392,16 +427,6 @@ export function AccommodationsPage() {
           </div>
         )}
       </div>
-
-      {/* Accommodation Detail Modal */}
-      <AnimatePresence>
-        {selectedAccommodation && (
-          <AccommodationDetailModal 
-            accommodation={selectedAccommodation} 
-            onClose={() => setSelectedAccommodation(null)} 
-          />
-        )}
-      </AnimatePresence>
 
       {/* Create Accommodation Modal */}
       <AnimatePresence>
@@ -419,7 +444,19 @@ export function AccommodationsPage() {
   );
 }
 
-function AccommodationDetailModal({ accommodation, onClose }: { accommodation: Accommodation; onClose: () => void }) {
+/**
+ * The accommodation detail PAGE (/accommodations/:id).
+ *
+ * Was a modal ("Accommodation Detail Modal", a fixed-inset overlay opened only by a card
+ * click inside the list) — rebuilt as a real page: a search result, a shared link or a
+ * browser back/forward press must land on real content, not on the list tab with a dialog
+ * that only ever opened from in-app state. Content is unchanged from that modal (same
+ * gallery, same fields, same contact-owner flow) — only the chrome moved from a centered
+ * dialog to a page with its own PageHeader back button, and the two-column layout that used
+ * to be capped at 90vh with an internal scrollbar now flows with the page like every other
+ * detail page on the platform, stacking to one column on narrow screens.
+ */
+function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Accommodation; isOwner: boolean }) {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [activeImage, setActiveImage] = useState(0);
@@ -458,30 +495,16 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/90 backdrop-blur-md"
-      />
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9, y: 20 }}
-        className="relative w-full max-w-5xl bg-surface border border-border rounded-sm overflow-hidden max-h-[90vh] flex flex-col md:flex-row"
-      >
-        <button 
-          onClick={onClose}
-          className="absolute top-4 right-4 z-10 p-2 bg-black/50 hover:bg-black/80 text-white rounded-sm transition-all border border-transparent hover:border-border"
-        >
-          <X size={24} />
-        </button>
-
-        {/* Left Side: Photos */}
-        <div className="w-full md:w-3/5 bg-black flex flex-col">
-          <div className="flex-1 relative overflow-hidden flex items-center justify-center">
+    <div className="mx-auto min-h-screen max-w-5xl bg-background pb-20 text-foreground">
+      <div className="px-4 sm:px-6 lg:px-8">
+        <PageHeader backTo="/accommodations" icon={<Home className="shrink-0 text-accent" size={28} />} title={accommodation.title} />
+      </div>
+      <div className="overflow-hidden rounded-sm border border-border bg-surface md:flex">
+        {/* Left Side: Photos — a fixed height here, not flex-1: in a modal, flex-1 could
+            expand into the dialog's own max-h-[90vh] viewport clamp, but a normal page
+            has no such ceiling to fill, so this needs its own explicit size. */}
+        <div className="flex h-72 w-full flex-col bg-black sm:h-96 md:h-auto md:min-h-[520px] md:w-3/5">
+          <div className="relative flex flex-1 items-center justify-center overflow-hidden">
             <AnimatePresence mode="wait">
               <motion.img 
                 key={activeImage}
@@ -514,7 +537,9 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
         </div>
 
         {/* Right Side: Details */}
-        <div className="w-full md:w-2/5 p-8 overflow-y-auto custom-scrollbar flex flex-col bg-surface">
+        {/* No inner scroll here: that was the modal's own max-h-[90vh] clamp. A normal page
+            has one scroller — the page itself. */}
+        <div className="flex w-full flex-col bg-surface p-6 sm:p-8 md:w-2/5">
           <div className="flex-1">
             <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-4">
               <MapPin size={14} />
@@ -597,8 +622,12 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
             </div>
 
             <AnimatePresence>
-              {showChat ? (
-                <motion.form 
+              {isOwner ? (
+                <div className="w-full cursor-not-allowed rounded-sm border border-border bg-surface-2 py-3 text-center text-sm font-semibold text-muted-foreground">
+                  {t('yourListing')}
+                </div>
+              ) : showChat ? (
+                <motion.form
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
@@ -647,7 +676,7 @@ function AccommodationDetailModal({ accommodation, onClose }: { accommodation: A
             </AnimatePresence>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

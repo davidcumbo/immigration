@@ -24,12 +24,20 @@ export function FollowBusinessButton({
   className,
   showCount = true,
   onCountChange,
+  iconOnly = false,
 }: {
   businessId: string;
   isOwner?: boolean;
   className?: string;
   showCount?: boolean;
   onCountChange?: (count: number | null) => void;
+  /**
+   * Collapses to a symbol-only button BELOW the `sm` breakpoint (the "Seguir"/"A seguir"
+   * label returns at `sm:` and up) — for a dense list row (SearchPage's specialist rows),
+   * where the full-width button crowds a mobile-width card. Off by default so every
+   * existing call site (BusinessPage, suggestion rails) is completely unaffected.
+   */
+  iconOnly?: boolean;
 }) {
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -109,8 +117,12 @@ export function FollowBusinessButton({
       <button
         onClick={toggle}
         disabled={busy}
+        aria-label={following ? t('followingButton') : t('follow')}
         className={cn(
-          "px-5 md:px-6 py-2 md:py-2.5 rounded-sm font-semibold text-sm md:text-xs tracking-[0.1em] border transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60",
+          "rounded-sm font-semibold tracking-[0.1em] border transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60",
+          iconOnly
+            ? "p-2 sm:px-5 sm:py-2 md:px-6 md:py-2.5 text-sm sm:text-sm md:text-xs"
+            : "px-5 md:px-6 py-2 md:py-2.5 text-sm md:text-xs",
           following
             ? "bg-surface-2 text-foreground border-border hover:bg-border"
             : "bg-cta text-cta-foreground border-cta hover:opacity-90"
@@ -119,7 +131,9 @@ export function FollowBusinessButton({
         {busy
           ? <Loader2 size={14} className="animate-spin shrink-0" />
           : following ? <UserCheck size={14} className="shrink-0" /> : <UserPlus size={14} className="shrink-0" />}
-        <span>{following ? t('followingButton') : t('follow')}</span>
+        <span className={cn(iconOnly && 'hidden sm:inline')}>
+          {following ? t('followingButton') : t('follow')}
+        </span>
       </button>
       {showCount && followers}
     </div>
