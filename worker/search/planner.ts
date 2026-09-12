@@ -35,6 +35,7 @@ export type SearchIntent =
   | 'event'
   | 'service'
   | 'community'
+  | 'media'
   | 'general';
 
 /**
@@ -136,6 +137,28 @@ const INTENT_LEXICON: Readonly<Record<Exclude<SearchIntent, 'entity_lookup' | 'g
     'communaute', 'communautes', 'groupe', 'groupes', 'association', 'membres',
     'comunidad', 'grupo', 'grupos', 'asociacion', 'miembros',
   ],
+  // Format words, not topical ones - "Youtube" is not ABOUT anything, so no caption or
+  // post body will ever mention it on its own. This intent exists specifically so a
+  // navigational query for a media KIND still lands on shorts/posts/articles instead of
+  // depending on their text to coincidentally mention it (see the projection-side keyword
+  // fix in 20260912150000_search_media_intent_keywords.sql, which is what actually makes
+  // these queries retrievable at all - this lexicon entry only affects ranking/section order).
+  //
+  // Tokens reach scoreIntent already accent-folded (see foldText in planQuery), so every
+  // stem below is written unaccented - an accented entry would simply never match. Each
+  // concept appears as exactly ONE stem, not one entry per inflection: 'short' already
+  // covers 'shorts' by the same prefix rule that lets 'aluga' cover 'aluguer' above, so
+  // listing both would double-count a single query as two independent lexicon hits (the
+  // 'visto'/'vistos' collision documented below, but by accident instead of on purpose) and
+  // wrongly cross the >=2 confidence threshold that forces the lexical-only path - exactly
+  // what a bare format word like "Imagens" must NOT do, since nothing may lexically match
+  // the word "imagens" itself. 'imag' is deliberately short because it is the only common
+  // stem across imagem/imagens/image/images/imagen/imagenes in one entry.
+  media: [
+    'video', 'youtube', 'short', 'reels', 'curto', 'imag', 'foto', 'photo',
+    'conteudo', 'content', 'contenu', 'contenido', 'publicac', 'post',
+    'artigo', 'article', 'articulo', 'noticia', 'news', 'actualite', 'picture',
+  ],
 };
 
 /** Which types an intent promotes, and by how much. Bounded so relevance stays dominant. */
@@ -148,6 +171,7 @@ const INTENT_BOOSTS: Readonly<Record<SearchIntent, Readonly<Partial<Record<Searc
   support:       { help_request: 2.2, community_group: 0.5, post: 0.3 },
   event:         { event: 2.2, community_group: 0.4 },
   community:     { community_group: 2.0, profile: 0.4 },
+  media:         { short: 2.2, post: 1.6, blog_post: 1.0 },
   entity_lookup: { profile: 2.2, business: 1.8, community_group: 0.3 },
   general:       {},
 };
@@ -161,6 +185,7 @@ const PRIMARY_TYPES: Readonly<Record<SearchIntent, readonly SearchEntityType[]>>
   support:       ['help_request'],
   event:         ['event'],
   community:     ['community_group'],
+  media:         ['short', 'post'],
   entity_lookup: ['profile', 'business'],
   general:       [],
 };
@@ -264,9 +289,12 @@ export function planQuery(rawQuery: string, options: PlanOptions): QueryPlan {
   //     the same threshold entity_lookup uses above) — type-weight boosting has already
   //     done its job for those.
   //
-  // Everything else short — a single common word the lexicon does NOT recognize, and that
-  // is not name-shaped ("Imagens", "Conteúdo", a city the lexicon has never heard of) —
-  // still gets a hybrid attempt. This is deliberately NOT the same query twice: AI
+  // Everything else short — a single common word the lexicon does not recognize with high
+  // confidence (a single media-intent hit like "Imagens"/"Conteúdo" scores 1, not 2 — it
+  // gets its type boost but still takes the hybrid path, since it names a KIND of content
+  // rather than a specific one and AI Search is what actually finds instances of it), or a
+  // city the lexicon has never heard of — still gets a hybrid attempt. This is deliberately
+  // NOT the same query twice: AI
   // Search's own retrieval_type is "hybrid" (vector + keyword, fused with RRF), so an
   // exact substring match is never lost, only ever supplemented by a semantic one that can
   // find something related when the literal match returns nothing at all.
