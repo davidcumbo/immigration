@@ -25,6 +25,7 @@ export function AccompanyButton({
   className,
   surface,
   size = 'default',
+  iconOnly = false,
 }: {
   userId: string;
   userName?: string | null;
@@ -32,6 +33,15 @@ export function AccompanyButton({
   /** Where this button rendered, for the recommendation-conversion event. */
   surface?: string;
   size?: 'default' | 'sm';
+  /**
+   * Collapses the "Acompanhar"/"Acompanhando" label to a symbol-only button BELOW the `sm`
+   * breakpoint (the label returns at `sm:` and up) — for a dense row like SearchPage's
+   * People list, where the full-text pill crowds a mobile-width card. Off by default so
+   * every existing call site (profile pages, Feed cards) is completely unaffected; the
+   * accessible name (aria-label) always carries the full "Acompanhar <name>" text
+   * regardless of this flag, so screen readers see no difference.
+   */
+  iconOnly?: boolean;
 }) {
   const { session } = useAuth();
   const { t } = useLanguage();
@@ -90,7 +100,9 @@ export function AccompanyButton({
         aria-label={rel.isAccompanying ? stopLabel : accompanyLabel}
         className={cn(
           'inline-flex items-center justify-center gap-1.5 rounded-sm border font-black tracking-[0.04em] transition-all active:scale-95 disabled:opacity-60',
-          size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
+          iconOnly
+            ? cn(size === 'sm' ? 'p-1.5' : 'p-2', 'sm:gap-1.5', size === 'sm' ? 'sm:px-3 sm:py-1.5 sm:text-[11px]' : 'sm:px-4 sm:py-2 sm:text-xs')
+            : size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
           rel.isAccompanying
             ? 'border-border bg-surface-2 text-foreground hover:bg-border'
             : 'border-cta bg-cta text-cta-foreground hover:opacity-90'
@@ -103,8 +115,12 @@ export function AccompanyButton({
         ) : (
           <UserPlus size={size === 'sm' ? 12 : 14} className="shrink-0" />
         )}
-        <span>{rel.isAccompanying ? t('accompanying') || 'Acompanhando' : t('accompany') || 'Acompanhar'}</span>
-        {rel.isAccompanying && <ChevronDown size={12} className="shrink-0" />}
+        <span className={cn(iconOnly && 'hidden sm:inline')}>
+          {rel.isAccompanying ? t('accompanying') || 'Acompanhando' : t('accompany') || 'Acompanhar'}
+        </span>
+        {rel.isAccompanying && (
+          <ChevronDown size={12} className={cn('shrink-0', iconOnly && 'hidden sm:block')} />
+        )}
       </button>
 
       <AnimatePresence>

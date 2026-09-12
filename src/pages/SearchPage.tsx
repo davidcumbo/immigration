@@ -16,6 +16,7 @@ import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilte
 import { recordRecEvent, recordSearch } from '../lib/recommendations/signals';
 import type { RecEntityKind } from '../lib/recommendations/types';
 import { formatShortCount } from '../lib/shortsConfig';
+import { flagEmojiToCountryCode } from '../lib/flagEmoji';
 import {
   SEARCH_MIN_QUERY_LENGTH,
   runSearch,
@@ -59,7 +60,7 @@ const CATEGORY_TABS: readonly CategoryTab[] = [
   { id: 'market', labelKey: 'market', types: ['market_item', 'service'] },
   { id: 'events', labelKey: 'events', types: ['event'] },
   { id: 'education', labelKey: 'education', types: ['scholarship'] },
-  { id: 'content', labelKey: 'posts', types: ['post', 'short', 'blog_post', 'turismo_journey'] },
+  { id: 'content', labelKey: 'contentLabel', types: ['post', 'short', 'blog_post', 'turismo_journey'] },
   { id: 'help', labelKey: 'help', types: ['help_request'] },
 ];
 
@@ -69,7 +70,7 @@ const GROUP_LABEL_KEYS: Record<SearchGroup, string> = {
   opportunities: 'jobs',
   commerce: 'market',
   places: 'destination',
-  content: 'posts',
+  content: 'contentLabel',
   help: 'help',
 };
 
@@ -84,8 +85,8 @@ const TYPE_LABEL_KEYS: Record<SearchEntityType, string> = {
   event: 'events',
   market_item: 'market',
   short: 'videos',
-  post: 'post',
-  blog_post: 'blog',
+  post: 'postLabel',
+  blog_post: 'articleLabel',
   help_request: 'help',
   turismo_journey: 'travel',
   country: 'destination',
@@ -294,7 +295,7 @@ export function SearchPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-5xl mx-auto px-1 sm:px-4">
+      <div className="max-w-5xl mx-auto px-4">
         <PageHeader
           backTo="/"
           icon={<SearchIcon className="text-accent shrink-0" size={28} />}
@@ -347,7 +348,7 @@ export function SearchPage() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-1 sm:px-4 py-8">
+      <div className="max-w-5xl mx-auto px-4 py-8">
         {degraded && !loading && (
           <div className="mb-6 flex items-center gap-3 rounded-sm border border-border bg-surface-2 px-4 py-3">
             <AlertTriangle size={16} className="shrink-0 text-accent" />
@@ -525,35 +526,49 @@ function PersonRow({
         >
           {t('messageBtn')}
         </Link>
-        <AccompanyButton userId={result.id} userName={result.title} surface="search" />
+        <AccompanyButton userId={result.id} userName={result.title} surface="search" iconOnly />
       </div>
     </div>
   );
 }
 
 /**
- * The community/group tile: cover image + name + member count, matching the platform's
- * other cover-photo cards (TurismoFeedCard, EventFeedCard) rather than a generic icon row —
- * a group is a place, and a place gets a photo.
+ * The community/group tile: cover image (or the group's flag, the same avatar
+ * community_groups already carries and CommunityGroupsPage already renders via
+ * flagcdn.com — reused verbatim rather than falling back to a generic icon) + name +
+ * member count.
+ *
+ * `h-full` + `flex flex-col` on the root and `flex-1 justify-between` on the content block
+ * are what make every tile in a row match height regardless of a one-line vs. two-line
+ * name or a present-vs-absent member count: CSS Grid already stretches each grid item
+ * (the motion.div wrapper) to the row's tallest neighbor, but that stretch only reaches
+ * the tile's own visible border if the tile itself is told to fill it.
  */
 function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
   const members = result.metrics?.members;
+  const flag = typeof result.meta?.flag === 'string' ? (result.meta.flag as string) : null;
+  const flagCode = flag ? flagEmojiToCountryCode(flag) : null;
+
   return (
     <Link
       to={result.link}
       onClick={() => onOpen(result)}
-      className="group block overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-accent/40"
+      className="group flex h-full flex-col overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-accent/40"
     >
-      <div className="aspect-[4/3] w-full overflow-hidden bg-surface-2">
+      <div className="aspect-[4/3] w-full shrink-0 overflow-hidden bg-surface-2">
         {result.thumbnail ? (
           <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+        ) : flagCode ? (
+          <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" className="h-full w-full object-cover" />
+        ) : flag ? (
+          <div className="flex h-full w-full items-center justify-center text-4xl">{flag}</div>
         ) : (
           <div className="flex h-full w-full items-center justify-center">
             <Users size={28} className="text-accent" />
           </div>
         )}
       </div>
-      <div className="p-3">
+      <div className="flex flex-1 flex-col justify-between p-3">
         <h3 className="line-clamp-2 text-sm font-semibold text-foreground transition-colors group-hover:text-accent">
           {result.title}
         </h3>

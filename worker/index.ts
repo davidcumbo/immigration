@@ -2819,13 +2819,33 @@ async function handleSearch(request: Request, url: URL, env: Env): Promise<Respo
   const params = parseSearchParams(url);
   if (isValidationError(params)) return json({ error: params.error }, params.status);
 
+  // Location personalization, at zero cost: `request.cf` is Cloudflare's own edge
+  // geolocation, present on every request the network already terminated — reading it is
+  // not a database call, not a second round trip, not even a network hop. This is
+  // deliberately the ONLY personalization signal wired into the hot path.
+  //
+  // The platform's full behavioural profile (rec_viewer_profile — affinity scores across
+  // topics/countries/cities, follows, joined groups, negative feedback) is NOT joined into
+  // this request. That function is built for a page-level personalization read (a feed
+  // load), not a per-keystroke one: it does a windowed aggregate over
+  // user_affinity_scores plus several more joins, and the spec this feature was built
+  // against is explicit that personalization must not add expensive per-search database
+  // work. Wiring it in would trade the "1 round trip, cheap" guarantee for a marginal
+  // reranking benefit on top of relevance ordering that is already the dominant signal.
+  // If deeper history-based reranking is wanted despite that cost, it belongs behind its
+  // own decision, not folded in silently here.
+  const edgeLocation = (request as { cf?: { country?: string; city?: string } }).cf;
+  const personalization = edgeLocation?.country || edgeLocation?.city
+    ? { country: edgeLocation.country ?? null, city: edgeLocation.city ?? null }
+    : null;
+
   const startedAt = Date.now();
   try {
     const outcome = await executeSearch(params, env, {
       // The ONE database entry point for a search request. Everything else in this
       // feature is pure computation.
       callRpc: (fn, args) => callUserRpc(fn, args, token, env),
-    });
+    }, personalization);
 
     // Server-side observability. The raw query string is NEVER logged — a search term can
     // contain a name, an address or a health condition, and this platform's logging policy
